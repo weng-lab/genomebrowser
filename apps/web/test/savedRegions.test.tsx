@@ -249,7 +249,15 @@ it("adds a region by coordinates typed in one box, which start as the view's", a
   expect(coordinates()!.textContent).toContain("Enter coordinates like");
   expect(box().getAttribute("aria-invalid")).toBe("true");
   expect(saved().highlights).toEqual([]);
-  // Coordinates are never looked up as a gene.
+  // Coordinates, even half typed, are never looked up as a gene, after the search's pause either.
+  await type(box(), "chr3:181");
+  await type(box(), "chr3 181711924");
+  await act(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 400);
+      }),
+  );
   expect(server.screenGraphql).not.toHaveBeenCalled();
 
   // Coordinates may be on another chromosome than the one shown.

@@ -33,9 +33,11 @@ export const geneSearchAssembly = (assembly: AssemblyDefinition) => searchAssemb
 /** The app's route that relays searches to the lab's gateway with its key. */
 const graphqlUrl = "/api/screen-graphql";
 
-/** Text that starts like coordinates, such as `chr1:` or three BED fields, is read as them. */
-const looksLikeCoordinates = (text: string) =>
-  /^\S+\s*:/.test(text.trim()) || text.trim().split(/\s+/).length === 3;
+/**
+ * Text that starts like coordinates, such as `chr1:` or a BED line's fields, is read as them;
+ * gene names have no spaces.
+ */
+const looksLikeCoordinates = (text: string) => /^\S+\s*:|\s/.test(text.trim());
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -47,9 +49,8 @@ export function useRegionSearch(assembly: AssemblyDefinition) {
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const searchAssembly = geneSearchAssembly(assembly);
-  // Coordinates never need a search, and nor does an assembly the search lacks.
-  const geneName =
-    text !== null && searchAssembly && !regionFromText(text, assembly).ok ? text : "";
+  // Coordinates, even half typed, never need a search, and nor does an assembly the search lacks.
+  const geneName = text !== null && searchAssembly && !looksLikeCoordinates(text) ? text : "";
   const search = useEntityAutocomplete(geneName, {
     queries: ["Gene"],
     assembly: searchAssembly ?? "GRCh38",
