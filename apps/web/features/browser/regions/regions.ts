@@ -148,7 +148,8 @@ const regionTextFormat = "Enter coordinates like chr11:5,225,001-5,305,000";
 /**
  * The region typed or pasted as one box of text, such as `chr11:5,225,001-5,305,000`, or why it
  * is not one. Positions are one-based and inclusive, as regions show them; three BED fields read
- * as BED. The region must lie on one of the assembly's chromosomes, within its length.
+ * as BED. The region must lie on one of the assembly's chromosomes, within its length; the
+ * chromosome's name may be typed in any case, such as `chrx`.
  */
 export function regionFromText(text: string, assembly: AssemblyDefinition): RegionTextResult {
   let typed: GenomicRegion;
@@ -157,19 +158,26 @@ export function regionFromText(text: string, assembly: AssemblyDefinition): Regi
   } catch {
     return { ok: false, error: regionTextFormat };
   }
-  const result = normalizeRegion(typed, assembly);
-  if (!result.ok) {
-    if (result.code === "UNKNOWN_CHROMOSOME")
-      return { ok: false, error: `${typed.chromosome} is not a chromosome in ${assembly.id}` };
-    if (result.code !== "OUTSIDE_CHROMOSOME")
-      return { ok: false, error: "End must be after start" };
-  }
-  if (!result.ok || result.clamped) {
-    const length = formatPosition(assembly.chromosomes[typed.chromosome]);
-    return {
-      ok: false,
-      error: `Coordinates must be within ${typed.chromosome}, which ends at ${length}`,
-    };
-  }
-  return { ok: true, region: result.region };
+  const chromosome = chromosomeNamed(typed.chromosome, assembly);
+  if (chromosome === undefined)
+    return { ok: false, error: `${typed.chromosome} is not a chromosome in ${assembly.id}` };
+  const result = normalizeRegion({ ...typed, chromosome }, assembly);
+  if (result.ok && !result.clamped) return { ok: true, region: result.region };
+  if (!result.ok && (result.code === "REVERSED_REGION" || result.code === "ZERO_WIDTH_REGION"))
+    return { ok: false, error: "End must be after start" };
+  // Positions too large to count exactly are not coordinates at all.
+  if (!result.ok && result.code !== "OUTSIDE_CHROMOSOME")
+    return { ok: false, error: regionTextFormat };
+  const length = formatPosition(assembly.chromosomes[chromosome]);
+  return {
+    ok: false,
+    error: `Coordinates must be within ${chromosome}, which runs from 1 to ${length}`,
+  };
+}
+
+/** The assembly's name for `typed`, matched exactly or else ignoring case. */
+function chromosomeNamed(typed: string, assembly: AssemblyDefinition) {
+  if (Object.hasOwn(assembly.chromosomes, typed)) return typed;
+  const folded = typed.toLowerCase();
+  return Object.keys(assembly.chromosomes).find((name) => name.toLowerCase() === folded);
 }
