@@ -20,7 +20,7 @@ type AddRegionFormProps = {
 
 /**
  * The Regions section's form for a new region: its name, then saving the current view, or
- * coordinates on the shown chromosome, which start as the view's.
+ * typed coordinates, which start as the view's and may be on any chromosome.
  */
 export function AddRegionForm({
   id,

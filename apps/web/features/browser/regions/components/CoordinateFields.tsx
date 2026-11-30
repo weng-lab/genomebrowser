@@ -1,90 +1,70 @@
 "use client";
 
-import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import type { AssemblyDefinition, GenomicRegion } from "@weng-lab/genomebrowser";
+import {
+  formatDisplayRegion,
+  type AssemblyDefinition,
+  type GenomicRegion,
+} from "@weng-lab/genomebrowser";
 import { useId, useState } from "react";
 import { FormCardActions, formCardSx } from "../../../../shared/ui/FormCard";
-import { positionsOf, regionFromPositions, type Positions } from "../regions";
-
-type FieldError = { field: keyof Positions; text: string };
+import { regionFromText } from "../regions";
 
 /**
- * Start and end positions being typed for a region on one chromosome, while they are open,
- * and the field at fault when they are not a region.
+ * Coordinates being typed for a region, as one box of text, while they are open, and why they
+ * are not a region when they are not.
  */
 export function useCoordinates() {
-  const [draft, setDraft] = useState<{ chromosome: string; positions: Positions } | null>(null);
-  const [error, setError] = useState<FieldError | null>(null);
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   return {
-    positions: draft?.positions ?? null,
+    text,
     error,
-    /** Opens the fields at `region`'s positions, on its chromosome. */
+    /** Opens the box at `region`'s coordinates. */
     open: (region: GenomicRegion) => {
-      setDraft({ chromosome: region.chromosome, positions: positionsOf(region) });
+      setText(formatDisplayRegion(region));
       setError(null);
     },
     close: () => {
-      setDraft(null);
+      setText(null);
       setError(null);
     },
-    change: (field: keyof Positions, value: string) => {
-      if (draft) setDraft({ ...draft, positions: { ...draft.positions, [field]: value } });
-      if (error?.field === field) setError(null);
+    change: (value: string) => {
+      setText(value);
+      setError(null);
     },
     /** The typed region, or undefined after showing why there is none. */
     read: (assembly: AssemblyDefinition) => {
-      if (!draft) return undefined;
-      const result = regionFromPositions(draft.chromosome, draft.positions, assembly);
+      if (text === null) return undefined;
+      const result = regionFromText(text, assembly);
       if (result.ok) return result.region;
-      setError({ field: result.field, text: result.error });
+      setError(result.error);
       return undefined;
     },
-    /** Shows `text` against `field`, such as when the browser refuses the region. */
-    fail: (field: keyof Positions, text: string) => setError({ field, text }),
+    /** Shows `error`, such as when the browser refuses the region. */
+    fail: (error: string) => setError(error),
   };
 }
 
 export type Coordinates = ReturnType<typeof useCoordinates>;
 
 type CoordinateFieldsProps = {
-  coordinates: Coordinates & { positions: Positions };
+  coordinates: Coordinates & { text: string };
   /** Called by Escape, and by Cancel, which close the coordinates but not what holds them. */
   onCancel: () => void;
   /** Draws a border around the fields, to set them apart within a larger form. */
   framed?: boolean;
 };
 
-/** Start and end positions, the error that keeps them from applying, then Apply and Cancel. */
+/**
+ * One box for a region's coordinates, such as `chr11:5,225,001-5,305,000`, so they can be pasted
+ * whole; the error that keeps them from applying; then Apply and Cancel.
+ */
 export function CoordinateFields({ coordinates, onCancel, framed = true }: CoordinateFieldsProps) {
-  const { positions, error, change } = coordinates;
+  const { text, error, change } = coordinates;
   const errorId = useId();
-  const field = (key: keyof Positions, label: string) => {
-    const invalid = error?.field === key;
-    return (
-      <TextField
-        label={label}
-        value={positions[key]}
-        onChange={(event) => change(key, event.target.value)}
-        size="small"
-        error={invalid}
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The user's click opened the coordinates to edit them.
-        autoFocus={key === "start"}
-        slotProps={{
-          inputLabel: { shrink: true },
-          htmlInput: {
-            inputMode: "numeric",
-            autoComplete: "off",
-            "aria-describedby": invalid ? errorId : undefined,
-          },
-          input: { sx: { fontFamily: "monospace" } },
-        }}
-        sx={{ flex: 1, minWidth: 0 }}
-      />
-    );
-  };
   return (
     <Paper
       component="fieldset"
@@ -103,13 +83,29 @@ export function CoordinateFields({ coordinates, onCancel, framed = true }: Coord
         ...(framed ? {} : { border: 0, bgcolor: "transparent" }),
       }}
     >
-      <Box sx={{ display: "flex", gap: 1.5 }}>
-        {field("start", "Start")}
-        {field("end", "End")}
-      </Box>
+      <TextField
+        label="Coordinates"
+        value={text}
+        onChange={(event) => change(event.target.value)}
+        size="small"
+        fullWidth
+        error={error !== null}
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The user's click opened the coordinates to edit them.
+        autoFocus
+        inputRef={selectOnOpen}
+        slotProps={{
+          inputLabel: { shrink: true },
+          htmlInput: {
+            autoComplete: "off",
+            spellCheck: false,
+            "aria-describedby": error ? errorId : undefined,
+          },
+          input: { sx: { fontFamily: "monospace" } },
+        }}
+      />
       {error ? (
         <Typography id={errorId} variant="body2" color="error">
-          {error.text}
+          {error}
         </Typography>
       ) : null}
       <FormCardActions submitLabel="Apply" onCancel={onCancel} />
@@ -117,7 +113,9 @@ export function CoordinateFields({ coordinates, onCancel, framed = true }: Coord
   );
 }
 
+/** Selects the coordinates the box opens with, so pasting a region replaces them. */
+const selectOnOpen = (input: HTMLInputElement | null) => input?.select();
+
 /** Whether the coordinates are open, narrowing them for `CoordinateFields`. */
-export const isOpen = (
-  coordinates: Coordinates,
-): coordinates is Coordinates & { positions: Positions } => coordinates.positions !== null;
+export const isOpen = (coordinates: Coordinates): coordinates is Coordinates & { text: string } =>
+  coordinates.text !== null;

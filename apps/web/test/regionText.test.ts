@@ -1,0 +1,39 @@
+import { hg38 } from "@weng-lab/genomebrowser";
+import { expect, it } from "vitest";
+import { regionFromText } from "../features/browser/regions/regions";
+
+const read = (text: string) => regionFromText(text, hg38);
+
+it("reads one-based coordinates pasted whole, with or without commas", () => {
+  const region = { ok: true, region: { chromosome: "chr11", start: 5_225_000, end: 5_305_000 } };
+  expect(read("chr11:5,225,001-5,305,000")).toEqual(region);
+  expect(read(" chr11:5225001-5305000 ")).toEqual(region);
+  expect(read("chr11 : 5,225,001 - 5,305,000")).toEqual(region);
+  // Three BED fields, as copied from a BED file, are zero-based already.
+  expect(read("chr11\t5225000\t5305000")).toEqual(region);
+  // One position is one base.
+  expect(read("chr11:10")).toMatchObject({ ok: true, region: { start: 9, end: 10 } });
+});
+
+it("refuses text that is not coordinates instead of reading other ones", () => {
+  for (const typed of ["", "5,225,001-5,305,000", "chr11:5,2,250,001-5,305,000", "chr11:0-10"])
+    expect(read(typed)).toEqual({
+      ok: false,
+      error: "Enter coordinates like chr11:5,225,001-5,305,000",
+    });
+  expect(read("chr11:10-9")).toMatchObject({ ok: false });
+});
+
+it("refuses chromosomes the assembly lacks and coordinates beyond the chromosome", () => {
+  expect(read("chrZ:1-10")).toEqual({ ok: false, error: "chrZ is not a chromosome in hg38" });
+  expect(read("chr11\t10\t10")).toEqual({ ok: false, error: "End must be after start" });
+  const length = hg38.chromosomes.chr11;
+  expect(read(`chr11:1-${length}`)).toMatchObject({ ok: true });
+  expect(read(`chr11:1-${length + 1}`)).toEqual({
+    ok: false,
+    error: `Coordinates must be within chr11, which ends at ${length.toLocaleString("en-US")}`,
+  });
+  expect(read(`chr11:${length + 1}-${length + 2}`)).toMatchObject({
+    error: expect.stringMatching(/^Coordinates must be within chr11/),
+  });
+});

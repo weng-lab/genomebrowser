@@ -105,7 +105,7 @@ function RegionMenu({
           if (!region) return;
           const result = moveRegion(browserStore, highlight.id, region);
           if (result.ok) onClose();
-          else coordinates.fail("end", result.error);
+          else coordinates.fail(result.error);
         }}
       >
         <CoordinateFields coordinates={coordinates} onCancel={coordinates.close} framed={false} />
