@@ -164,3 +164,30 @@ it("refuses a body declared too large without reading it", async () => {
   expect(read).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("stops reading a body sent without its length once it passes the limit", async () => {
+  // A 1 MB body in 1 KB chunks, with no length declared.
+  let pulled = 0;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        pulled += 1;
+        if (pulled > 1024) controller.close();
+        else controller.enqueue(new Uint8Array(1024).fill(32));
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const request = new Request("http://localhost/api/screen-graphql", {
+    method: "POST",
+    body,
+    duplex: "half",
+  } as RequestInit);
+  expect(request.headers.get("content-length")).toBeNull();
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  const relay = createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch });
+
+  expect((await relay(request)).status).toBe(413);
+  expect(pulled).toBeLessThan(20);
+  expect(fetch).not.toHaveBeenCalled();
+});
