@@ -5,7 +5,8 @@ Saved regions and groups lets a user bookmark the current genomic view or custom
 ## Sub-features
 
 - `regions-add-current` saves the current browser view as a named highlight in the `Saved regions` list.
-- `regions-add-coordinates` saves a region by typing or pasting coordinates such as `chr12:53,380,001-53,395,000` into one `Coordinates` box, on any chromosome of the assembly.
+- `regions-add-coordinates` saves a region by typing or pasting coordinates such as `chr12:53,380,001-53,395,000` into the one `Coordinates or gene` box, on any chromosome of the assembly.
+- `regions-add-gene` saves a gene's span as a region from the same box: type a gene name, then choose it from the suggestions or Apply a name that matches one exactly. A blank region name takes the gene's name. Gene search needs `SCREEN_API_KEY` and is offered on hg38 and mm10; on other assemblies the button and box say `Coordinates` only.
 - `regions-jump` clicking a saved region row moves the genome browser to that region and marks the row `aria-current="location"`.
 - `regions-group` creates a colored group containing selected regions, collapses/expands it, and toggles group highlight visibility.
 - `regions-delete` deletes a single region, a group with its regions, or all regions via confirmation dialog.
@@ -25,7 +26,8 @@ Preconditions:
 - `@weng-lab/web` is healthy (`verify-web.mjs doctor` passes) and a fresh `hg38` session is open at `/browser/<id>` with the left panel expanded showing `No regions yet`.
 
 - **Add current region.** Click `Add region`, enter a name, and save. Run `verify-web.mjs browser find role button click --name "Add region" --exact`, `verify-web.mjs browser find role textbox fill --name "Region name" "Promoter A"`, and `verify-web.mjs browser find role button click --name "Add current region"`. The form closes, `Promoter A` appears inside the `Saved regions` list with its coordinates, and `All changes saved` appears.
-- **Add region by coordinates.** Open `Add region` again, expand coordinates, and apply. Run `verify-web.mjs browser find role button click --name "Add region" --exact`, `verify-web.mjs browser find role textbox fill --name "Region name" "Enhancer B"`, `verify-web.mjs browser find role button click --name "Add by coordinates"`, `verify-web.mjs browser find role textbox fill --name "Coordinates" "chr12:53,380,001-53,395,000"`, and `verify-web.mjs browser find role button click --name "Apply"`. `Enhancer B` appears in `Saved regions`.
+- **Add region by coordinates.** Open `Add region` again, expand coordinates, and apply. Run `verify-web.mjs browser find role button click --name "Add region" --exact`, `verify-web.mjs browser find role textbox fill --name "Region name" "Enhancer B"`, `verify-web.mjs browser find role button click --name "Add by coordinates or gene"`, `verify-web.mjs browser find role combobox fill --name "Coordinates or gene" "chr12:53,380,001-53,395,000"`, and `verify-web.mjs browser find role button click --name "Apply"`. `Enhancer B` appears in `Saved regions`.
+- **Add region by gene.** Open `Add region`, click `Add by coordinates or gene`, and type `SOX2` into `Coordinates or gene` (`verify-web.mjs browser find role combobox fill --name "Coordinates or gene" "SOX2"`). Suggestions appear under the box; choose `SOX2` or click `Apply`. A region named `SOX2` on chr3 appears in `Saved regions`. Without `SCREEN_API_KEY`, no suggestions appear and Apply reports that no gene has that name.
 - **Jump to saved region.** Click `Enhancer B` in `Saved regions` (`verify-web.mjs browser find text "Enhancer B" click`). Confirm the toolbar region updates to the saved `chr12` coordinates and the `Enhancer B` row becomes the current location.
 - **Create, collapse, and hide a group.** Open `Add group`: `verify-web.mjs browser find role button click --name "Add group" --exact`. Name it `Regulatory`: `verify-web.mjs browser find role textbox fill --name "Group name" "Regulatory"`. Check `Promoter A` and `Enhancer B` from the `Add regions` checkboxes (locate via `verify-web.mjs browser snapshot -i`), then click `verify-web.mjs browser find role button click --name "Create group"`. Confirm the `Regulatory` group header shows count `2` with both regions underneath. Click `verify-web.mjs browser find role button click --name "Hide highlights in Regulatory" --exact` and confirm both rows append `· Hidden`.
 - **Confirm persistence.** Wait for `All changes saved` (`verify-web.mjs browser wait --text "All changes saved"`), reload (`verify-web.mjs browser reload`), and confirm the `Regulatory` group and both hidden regions persist.
@@ -34,7 +36,7 @@ Preconditions:
 
 ## Gotchas
 
-- `Add by coordinates` submits via the `Apply` button inside the `Coordinates` fieldset, whereas saving the current view submits via `Add current region`.
-- Pressing `Escape` inside the `Coordinates` fieldset closes only the coordinate fields, not the whole `Add region` form.
+- `Add by coordinates or gene` submits via the `Apply` button inside the `Coordinates or gene` fieldset, whereas saving the current view submits via `Add current region`.
+- Pressing `Escape` inside the `Coordinates or gene` fieldset closes the suggestions first, then the box, not the whole `Add region` form. A region's `Edit coordinates` menu still uses a `Coordinates`-only box.
 - Panel open/closed state persists across reloads; if the left panel was collapsed earlier, reopen it (`Show left panel` or `Ctrl+B`) before looking for `Add region`.
 - Saved regions and groups autosave with the session; wait for `All changes saved` before reloading to assert persistence.

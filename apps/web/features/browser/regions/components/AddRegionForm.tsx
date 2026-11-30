@@ -6,7 +6,7 @@ import TextField from "@mui/material/TextField";
 import type { BrowserStoreInstance, GenomicRegion } from "@weng-lab/genomebrowser";
 import { useRef, useState } from "react";
 import { FormCard, FormCardActions, formButtonSx } from "../../../../shared/ui/FormCard";
-import { CoordinateFields, isOpen, useCoordinates } from "./CoordinateFields";
+import { isSearchOpen, RegionSearchFields, useRegionSearch } from "./RegionSearchFields";
 
 type AddRegionFormProps = {
   id: string;
@@ -19,8 +19,10 @@ type AddRegionFormProps = {
 };
 
 /**
- * The Regions section's form for a new region: its name, then saving the current view, or
- * typed coordinates, which start as the view's and may be on any chromosome.
+ * The Regions section's form for a new region: its name, then saving the current view, or a
+ * region typed in one box: coordinates, which start as the view's and may be on any
+ * chromosome, or a gene's name, whose span the region takes and whose name it takes when it
+ * has no other.
  */
 export function AddRegionForm({
   id,
@@ -30,26 +32,28 @@ export function AddRegionForm({
   onCancel,
 }: AddRegionFormProps) {
   const [name, setName] = useState("");
-  // While open, the form submits the typed coordinates instead of the view.
-  const coordinates = useCoordinates();
+  const useBrowserStore = browserStore;
+  const assembly = useBrowserStore((state) => state.assembly);
+  // While open, the form submits the box instead of the view.
+  const search = useRegionSearch(assembly);
   const refocus = useRef(false);
 
   const submit = () => {
-    const { region, assembly } = browserStore.getState();
-    if (!isOpen(coordinates)) return onAdd(name, region);
-    const typed = coordinates.read(assembly);
-    if (typed) onAdd(name, typed);
+    if (!isSearchOpen(search)) return onAdd(name, browserStore.getState().region);
+    const found = search.read();
+    if (found) onAdd(name.trim() || (found.gene ?? ""), found.region);
   };
-  const closeCoordinates = () => {
+  const closeSearch = () => {
     refocus.current = true;
-    coordinates.close();
+    search.close();
   };
 
   return (
     <FormCard id={id} label="Add region" onSubmit={submit} onCancel={onCancel}>
       <TextField
         label="Region name"
-        placeholder={defaultName}
+        // A gene names the region unless it is given another name.
+        placeholder={search.gene ?? defaultName}
         value={name}
         onChange={(event) => setName(event.target.value)}
         size="small"
@@ -58,13 +62,13 @@ export function AddRegionForm({
         autoFocus
         slotProps={{ inputLabel: { shrink: true } }}
       />
-      {isOpen(coordinates) ? (
-        <CoordinateFields coordinates={coordinates} onCancel={closeCoordinates} />
+      {isSearchOpen(search) ? (
+        <RegionSearchFields search={search} onCancel={closeSearch} />
       ) : (
         <>
           <Button
             ref={(button) => {
-              // Back from the coordinates, focus returns to what opened them.
+              // Back from the box, focus returns to what opened it.
               if (button && refocus.current) {
                 refocus.current = false;
                 button.focus();
@@ -72,10 +76,10 @@ export function AddRegionForm({
             }}
             size="small"
             startIcon={<Add />}
-            onClick={() => coordinates.open(browserStore.getState().region)}
+            onClick={() => search.open(browserStore.getState().region)}
             sx={{ ...formButtonSx, alignSelf: "flex-start" }}
           >
-            Add by coordinates
+            {search.searchingGenes ? "Add by coordinates or gene" : "Add by coordinates"}
           </Button>
           <FormCardActions submitLabel="Add current region" onCancel={onCancel} />
         </>

@@ -1,16 +1,14 @@
 "use client";
 
-import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import {
   formatDisplayRegion,
   type AssemblyDefinition,
   type GenomicRegion,
 } from "@weng-lab/genomebrowser";
 import { useId, useState } from "react";
-import { FormCardActions, formCardSx } from "../../../../shared/ui/FormCard";
 import { regionFromText } from "../regions";
+import { FieldGroup } from "./FieldGroup";
 
 /**
  * Coordinates being typed for a region, as one box of text, while they are open, and why they
@@ -66,22 +64,11 @@ export function CoordinateFields({ coordinates, onCancel, framed = true }: Coord
   const { text, error, change } = coordinates;
   const errorId = useId();
   return (
-    <Paper
-      component="fieldset"
-      variant="outlined"
-      aria-label="Coordinates"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        // Escape here leaves the coordinates, not what holds them.
-        event.stopPropagation();
-        onCancel();
-      }}
-      sx={{
-        ...formCardSx,
-        m: 0,
-        minWidth: 0,
-        ...(framed ? {} : { border: 0, bgcolor: "transparent" }),
-      }}
+    <FieldGroup
+      label="Coordinates"
+      error={error ? { id: errorId, text: error } : null}
+      onCancel={onCancel}
+      framed={framed}
     >
       <TextField
         label="Coordinates"
@@ -103,13 +90,7 @@ export function CoordinateFields({ coordinates, onCancel, framed = true }: Coord
           input: { sx: { fontFamily: "monospace" } },
         }}
       />
-      {error ? (
-        <Typography id={errorId} variant="body2" color="error">
-          {error}
-        </Typography>
-      ) : null}
-      <FormCardActions submitLabel="Apply" onCancel={onCancel} />
-    </Paper>
+    </FieldGroup>
   );
 }
 
