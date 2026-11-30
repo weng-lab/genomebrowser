@@ -138,3 +138,29 @@ it("refuses signed-out users, a missing key, and oversized queries without calli
   ).toBe(413);
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("refuses a body declared too large without reading it", async () => {
+  const read = vi.fn<() => void>();
+  // Nothing is pulled until the body is read.
+  const body = new ReadableStream(
+    {
+      pull(controller) {
+        read();
+        controller.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const request = new Request("http://localhost/api/screen-graphql", {
+    method: "POST",
+    headers: { "content-length": String(1024 * 1024) },
+    body,
+    duplex: "half",
+  } as RequestInit);
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  const relay = createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch });
+
+  expect((await relay(request)).status).toBe(413);
+  expect(read).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});

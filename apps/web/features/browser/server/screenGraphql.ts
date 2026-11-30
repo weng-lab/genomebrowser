@@ -4,7 +4,7 @@ import type { Identity } from "../../account/server/identity";
 /** The lab's GraphQL gateway, which the browser's gene search reads. */
 export const screenGraphqlEndpoint = "https://screen.api.wenglab.org/graphql";
 
-/** Searches are small queries; anything larger is refused before it is read. */
+/** Searches are small queries; anything larger is refused. */
 const maxQueryBytes = 16 * 1024;
 
 /**
@@ -81,8 +81,11 @@ export function createScreenGraphql({
       Response.json({ message }, { status, headers });
     if (!(await identity.userId())) return refuse(401, "Sign in to search");
     if (!apiKey) return refuse(503, "Search is not configured");
+    const tooLarge = () => refuse(413, "Search queries are limited to 16 KB");
+    // A body declared too large is refused unread; one sent without its length, once read.
+    if (Number(request.headers.get("content-length")) > maxQueryBytes) return tooLarge();
     const body = await request.arrayBuffer();
-    if (body.byteLength > maxQueryBytes) return refuse(413, "Search queries are limited to 16 KB");
+    if (body.byteLength > maxQueryBytes) return tooLarge();
     const variables = geneVariables(body);
     if (!variables) return refuse(400, "Only gene search is available");
 
