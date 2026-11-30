@@ -49,3 +49,19 @@ it("refuses chromosomes the assembly lacks and coordinates beyond the chromosome
     error: expect.stringMatching(/^Coordinates must be within chr11/),
   });
 });
+
+it("ignores case only for a name the assembly lacks, and only when one chromosome matches", () => {
+  const assembly = {
+    ...hg38,
+    chromosomes: { chr1: 1000, CHR1: 1000, chrUn_a: 1000, chrUN_A: 1000 },
+  };
+  const chromosomeOf = (text: string) => {
+    const result = regionFromText(text, assembly);
+    return result.ok ? result.region.chromosome : result.error;
+  };
+  // A name the assembly has is never read as another that differs in case.
+  expect(chromosomeOf("CHR1\t10\t20")).toBe("CHR1");
+  expect(chromosomeOf("chr1:11-20")).toBe("chr1");
+  // Two chromosomes match chrun_a ignoring case, so it names neither.
+  expect(chromosomeOf("chrun_a:11-20")).toBe("chrun_a is not a chromosome in hg38");
+});

@@ -175,9 +175,13 @@ export function regionFromText(text: string, assembly: AssemblyDefinition): Regi
   };
 }
 
-/** The assembly's name for `typed`, matched exactly or else ignoring case. */
+/**
+ * The assembly's name for `typed`: the chromosome it names exactly, or else the only one it
+ * names ignoring case. Names that differ only in case are never mistaken for each other.
+ */
 function chromosomeNamed(typed: string, assembly: AssemblyDefinition) {
   if (Object.hasOwn(assembly.chromosomes, typed)) return typed;
   const folded = typed.toLowerCase();
-  return Object.keys(assembly.chromosomes).find((name) => name.toLowerCase() === folded);
+  const matches = Object.keys(assembly.chromosomes).filter((name) => name.toLowerCase() === folded);
+  return matches.length === 1 ? matches[0] : undefined;
 }
