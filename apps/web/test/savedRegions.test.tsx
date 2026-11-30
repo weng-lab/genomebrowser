@@ -347,6 +347,30 @@ it("adds a gene's span as a region from the same box, named for the gene", async
       expect.objectContaining({ name: "Neighbor", region: sox21Region }),
     ]),
   );
+
+  // When the search fails, it says so, rather than that no gene has the name or what an
+  // earlier lookup suggested.
+  await click(add);
+  await click(button(form()!, "Add by coordinates or gene"));
+  await type(box(), "sox");
+  await option("SOX2");
+  server.screenGraphql.mockImplementation(async () =>
+    Response.json({ message: "Search is not configured" }, { status: 503 }),
+  );
+  await type(box(), "hbb");
+  await vi.waitFor(() =>
+    expect(server.screenGraphql).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ body: expect.stringContaining('"hbb"') }),
+    ),
+  );
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain("Looking up genes"));
+  expect(document.querySelectorAll('[role="option"]')).toHaveLength(0);
+  await click(button(fields()!, "Apply"));
+  expect(fields()!.textContent).toContain(
+    "Gene search is not available right now. Enter coordinates instead.",
+  );
+  expect(saved().highlights).toHaveLength(2);
 });
 
 it("makes an empty group from the heading, with no color, that regions join and leave", async () => {

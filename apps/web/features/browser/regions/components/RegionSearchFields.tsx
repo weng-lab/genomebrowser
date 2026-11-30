@@ -33,11 +33,16 @@ export const geneSearchAssembly = (assembly: AssemblyDefinition) => searchAssemb
 /** The app's route that relays searches to the lab's gateway with its key. */
 const graphqlUrl = "/api/screen-graphql";
 
-/**
- * Text that starts like coordinates, such as `chr1:` or a BED line's fields, is read as them;
- * gene names have no spaces.
- */
-const looksLikeCoordinates = (text: string) => /^\S+\s*:|\s/.test(text.trim());
+/** Text that starts like a locus, such as `chr1:` or `chr11:5,225,001-5,305,000`. */
+const startsLikeLocus = /^\S+\s*:/;
+/** Text in fields, as a BED line is; gene names have no spaces. */
+const hasFields = /\s/;
+
+/** Text that looks like coordinates, even half typed, is read as them and never as a gene. */
+const looksLikeCoordinates = (text: string) => {
+  const typed = text.trim();
+  return startsLikeLocus.test(typed) || hasFields.test(typed);
+};
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -57,7 +62,9 @@ export function useRegionSearch(assembly: AssemblyDefinition) {
     graphqlUrl,
     limit: 5,
   });
-  const genes = geneName ? toGenes(search.data ?? [], geneName) : [];
+  // A failed lookup suggests nothing, not the genes an earlier lookup found.
+  const failed = geneName !== "" && !search.loading && search.error !== null;
+  const genes = geneName && !failed ? toGenes(search.data ?? [], geneName) : [];
   /** The suggested gene the text names exactly, if any. */
   const named = text === null ? undefined : genes.find((gene) => sameName(gene.name, text));
 
@@ -100,9 +107,11 @@ export function useRegionSearch(assembly: AssemblyDefinition) {
       setError(
         search.loading
           ? "Still looking up genes. Try again in a moment."
-          : genes.length
-            ? "Choose a gene from the suggestions"
-            : `No gene in ${assembly.id} is named ${text.trim()}`,
+          : failed
+            ? "Gene search is not available right now. Enter coordinates instead."
+            : genes.length
+              ? "Choose a gene from the suggestions"
+              : `No gene in ${assembly.id} is named ${text.trim()}`,
       );
       return undefined;
     },
