@@ -1,3 +1,8 @@
+// @vitest-environment jsdom
+
+import { useEntityAutocomplete } from "@weng-lab/ui-components";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import {
   createScreenGraphql,
@@ -63,15 +68,54 @@ it("refuses anything but a gene search before the key is used", async () => {
   expect(await statusOf(withVariables({ assembly: "hg19" }))).toBe(400);
   expect(await statusOf(withVariables({ idprefix: "ENSG00000181449" }))).toBe(400);
   expect(await statusOf(withVariables({ name_prefix: "" }))).toBe(400);
+  expect(await statusOf(withVariables({ name_prefix: ["SOX2", "HBB"] }))).toBe(400);
   expect(await statusOf(withVariables({ limit: 10_000 }))).toBe(400);
   expect(await statusOf(withVariables({ accession: "EH38E0000001" }))).toBe(400);
   expect(fetch).not.toHaveBeenCalled();
 
-  // An Ensembl ID searches in place of a name.
-  fetch.mockResolvedValue(Response.json({ data: { gene: [] } }));
+  // A one-item list, which GraphQL reads the same as a lone name, and an Ensembl ID both search.
+  fetch.mockImplementation(async () => Response.json({ data: { gene: [] } }));
+  expect(await statusOf(withVariables({ name_prefix: ["SOX2"] }))).toBe(200);
   expect(
     await statusOf(withVariables({ name_prefix: undefined, idprefix: "ENSG00000181449" })),
   ).toBe(200);
+});
+
+it("relays the gene search exactly as `@weng-lab/ui-components` sends it", async () => {
+  (
+    globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  const gateway = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: { gene: [] } }));
+  const relay = createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch: gateway });
+  const replies: number[] = [];
+  // The page's requests go to the relay as they would to the app's route.
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    const reply = await relay(new Request(new URL(url, "http://localhost"), init));
+    replies.push(reply.status);
+    return reply;
+  });
+  function Search({ text }: { text: string }) {
+    useEntityAutocomplete(text, {
+      queries: ["Gene"],
+      assembly: "GRCh38",
+      graphqlUrl: "/api/screen-graphql",
+      limit: 5,
+    });
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  try {
+    for (const text of ["SOX2", "ENSG00000181449"]) {
+      await act(async () => root.render(createElement(Search, { text })));
+      await vi.waitFor(() => expect(replies.length).toBeGreaterThan(0));
+      expect(replies).not.toContain(400);
+      replies.length = 0;
+    }
+    expect(gateway).toHaveBeenCalled();
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
 });
 
 it("refuses signed-out users, a missing key, and oversized queries without calling the gateway", async () => {

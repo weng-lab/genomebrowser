@@ -46,10 +46,12 @@ const assemblies = new Set(["grch38", "mm10"]);
 const maxPrefixLength = 100;
 const maxLimit = 50;
 
+type Prefix = string | [string];
+
 type GeneVariables = {
   assembly: string;
-  name_prefix?: string;
-  idprefix?: string;
+  name_prefix?: Prefix;
+  idprefix?: Prefix;
   version?: number;
   limit?: number;
   includealiassearch?: boolean;
@@ -129,8 +131,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isPrefix(value: unknown): value is string {
-  return typeof value === "string" && value.trim().length > 0 && value.length <= maxPrefixLength;
+/**
+ * One name or ID to search for. GraphQL reads a lone string as a one-item list, so the search
+ * may send either; more than one is refused.
+ */
+function isPrefix(value: unknown): value is Prefix {
+  const prefix = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  return typeof prefix === "string" && prefix.trim().length > 0 && prefix.length <= maxPrefixLength;
 }
 
 function isCount(value: unknown, max: number): value is number {
