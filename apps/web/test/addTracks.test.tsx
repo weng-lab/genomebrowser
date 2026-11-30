@@ -362,6 +362,7 @@ it("reads the first sheet of an uploaded Excel workbook, taking each formula's l
       .map(({ base, metadata }) => [base.title, base.display, metadata]),
   ).toEqual([
     ["Signal", "dense", { Replicate: 2, Treated: true, Released: "2024-03-20" }],
-    ["Peaks", expect.anything(), { Replicate: 1.5, Treated: false }],
+    // Saved as 0.30000000000000004, as a formula such as =0.1+0.2 leaves it.
+    ["Peaks", expect.anything(), { Replicate: 0.3, Treated: false }],
   ]);
 });

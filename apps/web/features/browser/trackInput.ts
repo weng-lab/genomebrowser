@@ -101,7 +101,10 @@ async function readWorkbook(name: string, bytes: ArrayBuffer): Promise<TrackFile
   return { ok: true, text: toTabSeparated(rows.map((row) => row.map(cellText))) };
 }
 
-/** A workbook cell as the text a copied cell holds: TRUE or FALSE, and dates as ISO dates. */
+/**
+ * A workbook cell as the text a copied cell holds: TRUE or FALSE, numbers to the 15 significant
+ * digits a spreadsheet shows, and dates as ISO dates.
+ */
 function cellText(value: CellValue | null) {
   if (value === null) return "";
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
@@ -109,7 +112,10 @@ function cellText(value: CellValue | null) {
     const iso = value.toISOString();
     return iso.endsWith("T00:00:00.000Z") ? iso.slice(0, "YYYY-MM-DD".length) : iso;
   }
-  return String(value);
+  // Spreadsheets show at most 15 significant digits, so a formula's 0.30000000000000004 reads as
+  // the 0.3 its cell shows.
+  if (typeof value === "number") return String(Number(value.toPrecision(15)));
+  return value;
 }
 
 const firstLine = (text: string) => text.split(/\r\n|\n|\r/).find((line) => line.trim() !== "");
