@@ -50,6 +50,8 @@ const types = new Map<string, UrlTrackType>([
   ]),
   // UCSC's name for gene files, as track lines use it. Its other names match the type IDs.
   ["biggenepred", "gene"],
+  // cCRE files by the short name, as typed without the template's dropdown.
+  ["ccre", "ccre-bigbed"],
 ]);
 const presets = new Map<string, BigBedPreset>(
   bigBedPresetSchema.options.flatMap((preset) => [
@@ -69,8 +71,9 @@ const choices = (values: readonly string[]) => disjunction.format(values);
  * holding text without one. Each row below it is one track:
  *
  * - An empty cell leaves the choice to the file or the type, and gives the track no field.
- * - `Type` takes the Add tracks dialog's names, the type IDs, such as `bigwig`, or UCSC's names,
- *   such as `bigGenePred`.
+ * - `Type` takes the Add tracks dialog's names, the type IDs, such as `bigwig`, UCSC's names,
+ *   such as `bigGenePred`, or `cCRE`.
+ * - `URL` and `BAI index URL` take absolute HTTP or HTTPS URLs.
  * - `Color` takes `#RRGGBB` or `R,G,B`, and `BED columns` a preset or its count, such as `6`.
  * - Cells are trimmed, and numbers read as the metadata editor reads them.
  *
@@ -159,6 +162,7 @@ function readRow(row: readonly string[], columns: readonly (Column | undefined)[
         request.title = cell;
         break;
       case "indexUrl":
+        if (!parseUrl(cell)) return `BAI index URL "${cell}" is not an absolute HTTP or HTTPS URL.`;
         request.indexUrl = cell;
         break;
       case "type": {

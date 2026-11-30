@@ -60,19 +60,21 @@ it.each([
     ],
   },
   {
-    read: "type IDs, the dialog's and UCSC's type names, R,G,B colors, and BED column counts",
+    read: "type IDs, the dialog's and UCSC's type names, cCRE, R,G,B colors, and BED column counts",
     text: [
       row("URL", "Type", "Color", "BED columns"),
       row(`${host}/g.bb`, "gene (biggenepred)", "0,128,0", ""),
       row(`${host}/c.bb`, "ccre-bigbed", "", ""),
       row(`${host}/f.bb`, "", "", "9"),
       row(`${host}/u.bb`, "bigGenePred", "", ""),
+      row(`${host}/r.bb`, "cCRE", "", ""),
     ].join("\n"),
     tracks: [
       { line: 2, request: { url: `${host}/g.bb`, type: "gene", color: "#008000" } },
       { line: 3, request: { url: `${host}/c.bb`, type: "ccre-bigbed" } },
       { line: 4, request: { url: `${host}/f.bb`, bedSchema: "bed9" } },
       { line: 5, request: { url: `${host}/u.bb`, type: "gene" } },
+      { line: 6, request: { url: `${host}/r.bb`, type: "ccre-bigbed" } },
     ],
   },
   {
@@ -132,16 +134,18 @@ it("reports each row that can't become a track, and reads the others", () => {
       "BED columns",
       "Replicate (number)",
       "Treated (true/false)",
+      "BAI index URL",
     ),
-    row(`${host}/good.bw`, "", "", "", "", "", ""),
-    row("", "BigWig", "", "", "", "", ""),
-    row("ftp://data.example.test/s.bw", "", "", "", "", "", ""),
-    row(`${host}/s.bw`, "bigWig 6", "", "", "", "", ""),
-    row(`${host}/s.bw`, "", "tall", "", "", "", ""),
-    row(`${host}/s.bw`, "", "", "green", "", "", ""),
-    row(`${host}/s.bb`, "", "", "", "bed12", "", ""),
-    row(`${host}/s.bw`, "", "", "", "", "1,000", ""),
-    row(`${host}/s.bw`, "", "", "", "", "", "yes"),
+    row(`${host}/good.bw`, "", "", "", "", "", "", ""),
+    row("", "BigWig", "", "", "", "", "", ""),
+    row("ftp://data.example.test/s.bw", "", "", "", "", "", "", ""),
+    row(`${host}/s.bw`, "bigWig 6", "", "", "", "", "", ""),
+    row(`${host}/s.bw`, "", "tall", "", "", "", "", ""),
+    row(`${host}/s.bw`, "", "", "green", "", "", "", ""),
+    row(`${host}/s.bb`, "", "", "", "bed12", "", "", ""),
+    row(`${host}/s.bw`, "", "", "", "", "1,000", "", ""),
+    row(`${host}/s.bw`, "", "", "", "", "", "yes", ""),
+    row(`${host}/r.bam`, "", "", "", "", "", "", "data/r.bai"),
   ].join("\n");
 
   expect(readTracks(text)).toEqual({
@@ -156,6 +160,7 @@ it("reports each row that can't become a track, and reads the others", () => {
       { line: 8, message: expect.stringContaining('BED columns "bed12"') },
       { line: 9, message: expect.stringContaining('Replicate "1,000" is not a number') },
       { line: 10, message: expect.stringContaining('Treated "yes" is not TRUE or FALSE') },
+      { line: 11, message: expect.stringContaining('BAI index URL "data/r.bai" is not') },
     ],
     unit: "Row",
   });
