@@ -8,9 +8,10 @@ Run `pnpm web templates`, which runs `uv run scripts/trackTemplates.py` and writ
 workbooks to `public/templates`. Edit the example's tracks, the header notes, and the guide
 text below, then run it again and commit the workbooks with this script.
 
-The column names, type names, and values here follow the table reader in
-`features/browser/trackTable.ts`. `test/trackTemplates.test.ts` reads both workbooks back
-with it, so a column the reader doesn't know fails the tests.
+The column names, type names, dropdown values, and the 50-track limit here follow the app:
+the table reader in `features/browser/trackTable.ts`, the lists in `urlTrackTypes.ts`, and
+`maxSessionTracks`. `test/trackTemplates.test.ts` reads both workbooks back with the reader
+and checks each dropdown against those lists, so a value that drifts fails the tests.
 """
 
 import sys
