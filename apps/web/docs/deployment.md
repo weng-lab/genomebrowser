@@ -101,7 +101,7 @@ An agent's MCP call and the client's command stream can run in different functio
 
 ## Gene search
 
-Set `SCREEN_API_KEY` to a key for the lab's GraphQL gateway, from [console.wenglab.org](https://console.wenglab.org/). The browser's gene search posts to `/api/screen-graphql`, which relays signed-in users' queries to `https://screen.api.wenglab.org/graphql` with the key, so the key never reaches the page. Without it, gene search answers `Search is not configured` and the rest of the app works.
+Set `SCREEN_API_KEY` to a key for the lab's GraphQL gateway, from [console.wenglab.org](https://console.wenglab.org/). The browser's gene search posts to `/api/screen-graphql`, which relays signed-in users' gene lookups, and nothing else, to `https://screen.api.wenglab.org/graphql` with the key, so the key never reaches the page or serves other queries. Without it, gene search answers `Search is not configured` and the rest of the app works.
 
 ## Apply migrations
 
