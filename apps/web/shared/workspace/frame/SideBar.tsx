@@ -1,53 +1,58 @@
-import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
-import { SIDE_BAR_WIDTH } from "./layout";
-import type { WorkspaceNavigationItem } from "../types";
+import type { MouseEvent, ReactNode } from "react";
+import { NavRail, type NavRailItem } from "../../ui/NavRail";
+import { routeMatch, useShownLeftPanel } from "../navigation";
+import { usePanelState } from "../panels/panelState";
+import type { WorkspaceNavigation, WorkspaceNavigationItem } from "../types";
 
-type SideBarProps = { navigation: readonly WorkspaceNavigationItem[]; footer?: ReactNode };
-export function SideBar({ navigation, footer }: SideBarProps) {
+type SideBarProps = {
+  navigation: WorkspaceNavigation;
+  brand?: ReactNode;
+  footer?: ReactNode;
+};
+
+/**
+ * The workspace's navigation rail: Next.js links, with the current route's entry selected.
+ * On its page, an entry with a panel is a button that shows or hides that left panel.
+ */
+export function SideBar({ navigation, brand, footer }: SideBarProps) {
   const pathname = usePathname();
-  const pageLink = (item: WorkspaceNavigationItem) => {
-    const exact = item.href === pathname;
-    const current =
-      exact || (item.href !== "/" && pathname.startsWith(`${item.href.replace(/\/$/, "")}/`));
-    return (
-      <Tooltip key={item.href} title={item.label} placement="right">
-        <IconButton
-          component={Link}
-          href={item.href}
-          aria-label={item.label}
-          aria-current={exact ? "page" : current ? "location" : undefined}
-          color={current ? "primary" : "default"}
-        >
-          {item.icon}
-        </IconButton>
-      </Tooltip>
-    );
+  const leftOpen = usePanelState((state) => state.leftOpen);
+  const toggle = usePanelState((state) => state.toggle);
+  const showLeft = usePanelState((state) => state.showLeft);
+  const shownPanel = useShownLeftPanel();
+
+  const toItem = ({ href, label, icon, panel }: WorkspaceNavigationItem): NavRailItem => {
+    const current = routeMatch(href, pathname);
+    if (panel === undefined) return { href, label, icon, current };
+    if (current === undefined)
+      return {
+        href,
+        label,
+        icon,
+        // The page opens with the panel shown, unless the link opens elsewhere, such as a new tab.
+        onClick: (event: MouseEvent) => {
+          if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) showLeft(panel);
+        },
+      };
+    const shown = leftOpen && shownPanel === panel;
+    return {
+      label,
+      icon,
+      expanded: shown,
+      controls: "left-panel",
+      onClick: () => (shown ? toggle("left") : showLeft(panel)),
+    };
   };
   return (
-    <Box
-      component="nav"
+    <NavRail
       aria-label="Workspace"
-      sx={{
-        display: "flex",
-        flexDirection: "column",
-        flexShrink: 0,
-        alignItems: "center",
-        gap: 0.5,
-        width: SIDE_BAR_WIDTH,
-        p: 0.5,
-        borderRight: 1,
-        borderColor: "divider",
-      }}
-    >
-      {navigation.filter((item) => item.placement !== "bottom").map(pageLink)}
-      <Box sx={{ flexGrow: 1 }} />
-      {navigation.filter((item) => item.placement === "bottom").map(pageLink)}
-      {footer}
-    </Box>
+      brand={brand}
+      sections={navigation.sections.map((items) => items.map(toItem))}
+      bottom={navigation.bottom?.map(toItem)}
+      footer={footer}
+      linkComponent={Link}
+    />
   );
 }

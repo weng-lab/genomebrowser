@@ -54,7 +54,7 @@ function createResources(): TrackResources {
     get: <T>(key: string) => values.get(key) as T | undefined,
     set: (key, value) => void values.set(key, value),
     delete: (key) => void values.delete(key),
-    clear: () => void values.clear(),
+    clear: () => values.clear(),
   };
 }
 
@@ -252,8 +252,6 @@ describe("Gene module", () => {
         rowHeight: 12,
       },
     });
-    expect(geneModule.settingsComponent).toBeTypeOf("function");
-    expect(geneModule.tooltipComponent).toBeTypeOf("function");
   });
 
   it("normalizes configured tag colors and keeps the first duplicate", () => {

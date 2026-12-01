@@ -2,12 +2,14 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": ["**/dist/**", "**/node_modules/**"],
   "plugins": ["unicorn", "typescript", "oxc", "react", "jsx-a11y", "vitest", "import"],
+  "jsPlugins": ["./tools/lint/oxlint-plugin.mjs"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/jsx-key": "error",
     "react/jsx-no-duplicate-props": "error",
     "no-debugger": "error",
     "no-async-promise-executor": "error",
+    "no-promise-executor-return": "error",
     "no-unsafe-finally": "error",
     "jsx-a11y/alt-text": "error",
     "jsx-a11y/aria-props": "error",
@@ -17,23 +19,55 @@
     "jsx-a11y/tabindex-no-positive": "error",
     "vitest/no-focused-tests": "error",
     "no-unused-vars": "error",
+    "eqeqeq": "error",
+    "preserve-caught-error": "error",
+    "no-eval": "error",
+    "import/no-self-import": "error",
     "react/exhaustive-deps": "error",
-    "typescript/await-thenable": "off",
-    "typescript/no-array-delete": "off",
-    "typescript/no-base-to-string": "off",
-    "typescript/no-duplicate-type-constituents": "off",
-    "typescript/no-floating-promises": "off",
-    "typescript/no-for-in-array": "off",
-    "typescript/no-implied-eval": "off",
-    "typescript/no-meaningless-void-operator": "off",
-    "typescript/no-misused-spread": "off",
-    "typescript/no-redundant-type-constituents": "off",
-    "typescript/no-unsafe-unary-minus": "off",
-    "typescript/no-useless-default-assignment": "off",
-    "typescript/prefer-string-starts-ends-with": "off",
-    "typescript/require-array-sort-compare": "off",
-    "typescript/restrict-template-expressions": "off",
-    "typescript/unbound-method": "off"
+    "typescript/await-thenable": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "disallowTypeAnnotations": false
+      }
+    ],
+    "typescript/no-array-delete": "error",
+    "typescript/no-confusing-non-null-assertion": "error",
+    "typescript/no-duplicate-type-constituents": "error",
+    "typescript/no-for-in-array": "error",
+    "typescript/no-implied-eval": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/no-meaningless-void-operator": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-misused-spread": "error",
+    "typescript/no-redundant-type-constituents": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-unsafe-unary-minus": "error",
+    "typescript/no-useless-default-assignment": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-string-starts-ends-with": "error",
+    "typescript/require-array-sort-compare": "error",
+    "typescript/restrict-template-expressions": "error",
+    "typescript/return-await": ["error", "error-handling-correctness-only"],
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      {
+        "allowDefaultCaseForExhaustiveSwitch": true,
+        "considerDefaultExhaustiveForUnions": true
+      }
+    ],
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "unicorn/prefer-set-has": "error",
+    "typescript/no-base-to-string": "error",
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "ignoreVoid": false
+      }
+    ],
+    "typescript/unbound-method": "off",
+    "genomebrowser/no-own-source-mock": "error",
+    "genomebrowser/store-hook-name": "error"
   },
   "overrides": [
     {
@@ -68,6 +102,40 @@
               {
                 "regex": "^@weng-lab/[^/]+/(?:src|dist)(?:/|$)|^(?:\\.\\./)+(?:packages/)?(?:reader|tracks|ui)/(?:src|dist)(?:/|$)",
                 "message": "Import other libraries through their public package exports."
+              }
+            ],
+            "paths": [
+              {
+                "name": "@mui/material",
+                "importNames": [
+                  "CssBaseline",
+                  "ScopedCssBaseline",
+                  "GlobalStyles",
+                  "ThemeProvider"
+                ],
+                "message": "Packages render inside host sites: take styles from the host's theme instead of setting global styles or a theme."
+              },
+              {
+                "name": "@mui/material/styles",
+                "importNames": ["ThemeProvider"],
+                "message": "Packages render inside host sites: take styles from the host's theme instead of setting a theme."
+              },
+              {
+                "name": "@mui/material/CssBaseline",
+                "message": "Packages render inside host sites: do not reset the host's global styles."
+              },
+              {
+                "name": "@mui/material/ScopedCssBaseline",
+                "message": "Packages render inside host sites: do not reset the host's styles."
+              },
+              {
+                "name": "@mui/material/GlobalStyles",
+                "message": "Packages render inside host sites: do not set global styles."
+              },
+              {
+                "name": "@emotion/react",
+                "importNames": ["Global", "ThemeProvider"],
+                "message": "Packages render inside host sites: do not set global styles or a theme."
               }
             ]
           }
@@ -145,6 +213,40 @@
                 "regex": "^@weng-lab/[^/]+/(?:src|dist)(?:/|$)|^(?:\\.\\./)+(?:packages/)?(?:core|reader|ui)/(?:src|dist)(?:/|$)",
                 "message": "Import other libraries through their public package exports."
               }
+            ],
+            "paths": [
+              {
+                "name": "@mui/material",
+                "importNames": [
+                  "CssBaseline",
+                  "ScopedCssBaseline",
+                  "GlobalStyles",
+                  "ThemeProvider"
+                ],
+                "message": "Packages render inside host sites: take styles from the host's theme instead of setting global styles or a theme."
+              },
+              {
+                "name": "@mui/material/styles",
+                "importNames": ["ThemeProvider"],
+                "message": "Packages render inside host sites: take styles from the host's theme instead of setting a theme."
+              },
+              {
+                "name": "@mui/material/CssBaseline",
+                "message": "Packages render inside host sites: do not reset the host's global styles."
+              },
+              {
+                "name": "@mui/material/ScopedCssBaseline",
+                "message": "Packages render inside host sites: do not reset the host's styles."
+              },
+              {
+                "name": "@mui/material/GlobalStyles",
+                "message": "Packages render inside host sites: do not set global styles."
+              },
+              {
+                "name": "@emotion/react",
+                "importNames": ["Global", "ThemeProvider"],
+                "message": "Packages render inside host sites: do not set global styles or a theme."
+              }
             ]
           }
         ]
@@ -176,6 +278,40 @@
               {
                 "regex": "^@weng-lab/[^/]+/(?:src|dist)(?:/|$)|^(?:\\.\\./)+(?:packages/)?(?:core|reader|tracks)/(?:src|dist)(?:/|$)",
                 "message": "Import other libraries through their public package exports."
+              }
+            ],
+            "paths": [
+              {
+                "name": "@mui/material",
+                "importNames": [
+                  "CssBaseline",
+                  "ScopedCssBaseline",
+                  "GlobalStyles",
+                  "ThemeProvider"
+                ],
+                "message": "Packages render inside host sites: take styles from the host's theme instead of setting global styles or a theme."
+              },
+              {
+                "name": "@mui/material/styles",
+                "importNames": ["ThemeProvider"],
+                "message": "Packages render inside host sites: take styles from the host's theme instead of setting a theme."
+              },
+              {
+                "name": "@mui/material/CssBaseline",
+                "message": "Packages render inside host sites: do not reset the host's global styles."
+              },
+              {
+                "name": "@mui/material/ScopedCssBaseline",
+                "message": "Packages render inside host sites: do not reset the host's styles."
+              },
+              {
+                "name": "@mui/material/GlobalStyles",
+                "message": "Packages render inside host sites: do not set global styles."
+              },
+              {
+                "name": "@emotion/react",
+                "importNames": ["Global", "ThemeProvider"],
+                "message": "Packages render inside host sites: do not set global styles or a theme."
               }
             ]
           }
@@ -329,21 +465,75 @@
       }
     },
     {
-      "files": ["apps/web/{app,composition,features,shared}/**"],
+      "files": ["apps/web/shared/ui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@weng-lab/*"],
+                "message": "Design-system components own presentation; product behavior belongs in features."
+              },
+              {
+                "regex": "(?:^|/)(?:workspace)(?:/|$)",
+                "message": "Design-system components sit below the workspace frame. Move what both need into shared/ui."
+              },
+              {
+                "regex": "(?:^|/)(?:features|app|composition|session|commands|server)(?:/|$)",
+                "message": "Keep design-system components independent of product features, routes, session state, and server code."
+              },
+              {
+                "group": [
+                  "drizzle-orm",
+                  "drizzle-orm/**",
+                  "drizzle-kit",
+                  "drizzle-kit/**",
+                  "pg",
+                  "pg/**"
+                ],
+                "message": "Database access belongs in feature server modules and server composition."
+              },
+              {
+                "group": ["redis", "redis/**"],
+                "message": "Redis connections belong in feature server modules and server composition."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/{agent,app,composition,features,shared}/**"],
       "rules": {
         "import/no-cycle": "error"
       }
     },
     {
-      "files": ["apps/web/**"],
+      "files": ["apps/web/agent/**"],
       "rules": {
-        "typescript/no-floating-promises": [
+        "no-restricted-imports": [
           "error",
           {
-            "ignoreVoid": false
+            "patterns": [
+              {
+                "regex": "(?:^|/)(?:app|composition)(?:/|$)",
+                "message": "Agent definitions run in Eve; they must not import Next.js routes or composition."
+              },
+              {
+                "group": [
+                  "drizzle-orm",
+                  "drizzle-orm/**",
+                  "drizzle-kit",
+                  "drizzle-kit/**",
+                  "pg",
+                  "pg/**"
+                ],
+                "message": "Database access belongs in Next.js feature server modules, not Eve agent files."
+              }
+            ]
           }
-        ],
-        "typescript/no-misused-promises": "error"
+        ]
       }
     },
     {
@@ -373,6 +563,22 @@
               {
                 "group": ["redis", "redis/**"],
                 "message": "Redis connections belong in feature server modules and server composition."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/*/test/**", "apps/*/test/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@weng-lab/[^/]+/(?:src|dist|test)(?:/|$)|^(?:\\.\\./)+(?:packages/)?(?:core|create|reader|render-probe|tracks|ui)/(?:src|dist|test)(?:/|$)",
+                "message": "Tests reach other packages through their public exports, not their src, dist, or test directories."
               }
             ]
           }

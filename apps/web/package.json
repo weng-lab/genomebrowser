@@ -3,8 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname localhost",
-    "build": "next build",
+    "dev": "node scripts/dev.mjs",
+    "eval": "eve eval",
+    "design": "vite design --port 3100",
+    "build": "node -e \"if (!process.env.VERCEL) require('node:child_process').execFileSync(process.execPath, ['node_modules/eve/bin/eve.js', 'build'], { stdio: 'inherit' })\" && next build",
     "start": "next start --hostname localhost",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "oxlint .",
@@ -16,6 +18,7 @@
     "db:stop": "docker compose stop",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "templates": "uv run scripts/trackTemplates.py",
     "sessions:import-sqlite": "node --env-file-if-exists=.env.local scripts/importSqliteSessions.ts"
   },
   "dependencies": {
@@ -34,13 +37,16 @@
     "@weng-lab/genomebrowser": "workspace:*",
     "@weng-lab/genomebrowser-tracks": "workspace:*",
     "@weng-lab/genomebrowser-ui": "workspace:*",
+    "@weng-lab/ui-components": "catalog:",
     "drizzle-orm": "^0.45.4",
     "effect": "^4.0.5",
+    "eve": "^1.3.0",
     "google-auth-library": "^11.3.1",
     "next": "catalog:",
     "pg": "^8.23.1",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "read-excel-file": "^9.3.20",
     "redis": "^6.3.1",
     "server-only": "^0.0.1",
     "zod": "catalog:",
@@ -55,10 +61,12 @@
     "@types/react-dom": "catalog:",
     "@weng-lab/render-probe": "workspace:*",
     "drizzle-kit": "^0.31.11",
+    "fflate": "^0.8.3",
     "jsdom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:native",
+    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }

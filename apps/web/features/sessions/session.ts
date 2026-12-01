@@ -12,7 +12,10 @@ export type SessionState = {
   status: "loading" | "ready" | "unavailable" | "signed-out";
   /** The account's saved sessions, sorted by name. */
   sessions: readonly Session[];
-  /** The restored session shown in the browser. Only open, create, copy, remove, and close replace it. */
+  /**
+   * The restored session shown in the browser. Only open, create, copy, remove, removeAll, and
+   * close replace it.
+   */
   active:
     | {
         id: string;
@@ -28,14 +31,21 @@ export type SessionState = {
     | undefined;
   /** Saving of the active session's edits. */
   saveStatus: SaveStatus | undefined;
-  /** The open, create, copy, remove, or close operation in progress. They run one at a time. */
-  pending: { operation: "open" | "create" | "copy" | "remove" | "close"; id?: string } | undefined;
+  /** The open, create, copy, remove, removeAll, or close operation in progress. They run one at a time. */
+  pending:
+    | {
+        operation: "open" | "create" | "copy" | "remove" | "removeAll" | "close";
+        id?: string;
+      }
+    | undefined;
   /** Why the latest operation or save failed, for display. */
   error: string | undefined;
   /**
    * Restore a saved session after saving every edit to the active one. If either
    * step fails, the active session stays open with its edits. A newer request
-   * to open a session supersedes an older one.
+   * to open a session supersedes an older one. When it would replace the open
+   * session and the user is asked and declines, nothing changes; the same holds
+   * for `create` and `copy`.
    */
   open(id: string): Promise<void>;
   /** Create a session for a supported assembly, then open it like `open`. */
@@ -51,6 +61,12 @@ export type SessionState = {
   overwrite(): Promise<void>;
   /** Delete a session. For the active session, an outstanding write finishes first. */
   remove(id: string): Promise<void>;
+  /**
+   * Delete every listed session, one at a time like `remove`, with the active session last,
+   * or kept open when `keepActive` is set. Stops at the first that cannot be deleted, keeping
+   * it and the rest.
+   */
+  removeAll(options?: { keepActive?: boolean }): Promise<void>;
   /**
    * Close the active session after saving every edit, or without saving when
    * `discard` is set, then run `next`, such as signing out. Nothing opens until
@@ -96,17 +112,28 @@ export function createSession({
   transport,
   createStores,
   navigation,
+  confirmReplace,
 }: {
   transport: SessionTransport;
   /** Fresh stores at an assembly's defaults, or undefined when it is not supported. */
   createStores: (assembly: string) => SessionStores | undefined;
   /** Show the active session, or none, once an operation settles. */
   navigation: { show(id: string | undefined): void };
+  /**
+   * Asked whenever `open`, `create`, or `copy` would replace the open session.
+   * Returns undefined to replace it at once, or resolves whether to replace it
+   * once the user has chosen. Only the newest request waits for an answer: an
+   * older one is dropped whatever its answer, so one choice replaces the
+   * session at most once. Without it, sessions are replaced without asking.
+   */
+  confirmReplace?: () => Promise<boolean> | undefined;
 }) {
   let scope: Scope.Closeable | undefined;
   let current: Current | undefined;
   let opening: { pending: Pending; done: Promise<void>; fiber: Fiber.Fiber<void> } | undefined;
   let listing: Fiber.Fiber<void> | undefined;
+  // The one replacement waiting for the user's answer. A newer request takes its place.
+  let asking: object | undefined;
   // The shown error, while it is about edits the active session has not saved.
   let saveError: string | undefined;
   const lock = Semaphore.makeUnsafe(1);
@@ -118,6 +145,7 @@ export function createSession({
     rename,
     overwrite,
     remove,
+    removeAll,
     close,
   }));
   const { getState: get, setState: set } = store;
@@ -125,13 +153,13 @@ export function createSession({
   function run(effect: Effect.Effect<void>, within = scope) {
     if (!within) return undefined;
     const fiber = Effect.runSync(Effect.forkIn(effect, within));
-    const done = new Promise<void>((resolve) =>
+    const done = new Promise<void>((resolve) => {
       fiber.addObserver((exit) => {
         if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause))
           console.error(Cause.pretty(exit.cause));
         resolve();
-      }),
-    );
+      });
+    });
     return { fiber, done };
   }
 
@@ -204,9 +232,30 @@ export function createSession({
     current = next;
   }
 
-  /** After a failed operation, show the session that is still open. */
+  /** After a failed or declined operation, show the session that is still open. */
   function stay() {
     if (current) navigation.show(current.id);
+  }
+
+  /**
+   * Run `replace`, which opens another session in place of the open one, unless
+   * `confirmReplace` asks the user and they keep the open one. While the user is
+   * asked, a newer request takes over the question and this one does nothing.
+   */
+  function replacing(replace: () => Promise<void>): Promise<void> {
+    const asked = current ? confirmReplace?.() : undefined;
+    if (!asked) {
+      // Replacing at once also settles an older request the user was still asked about.
+      asking = undefined;
+      return replace();
+    }
+    const request = {};
+    asking = request;
+    return asked.then((confirmed) => {
+      if (asking !== request) return;
+      asking = undefined;
+      return confirmed ? replace() : stay();
+    });
   }
 
   /**
@@ -357,6 +406,12 @@ export function createSession({
     });
 
   function open(id: string): Promise<void> {
+    // The open session, or one already opening, replaces nothing more, so it never asks.
+    const replaces = current && current.id !== id && opening?.pending.id !== id;
+    return replaces ? replacing(() => openNow(id)) : openNow(id);
+  }
+
+  function openNow(id: string): Promise<void> {
     if (opening?.pending.id === id) return opening.done;
     if (!opening && get().active?.id === id) return Promise.resolve();
     // The newest request wins. Saving the active session continues regardless.
@@ -410,7 +465,9 @@ export function createSession({
           : "Could not create the session. Try again.",
       );
     });
-    return run(exclusive({ operation: "create" }, operation))?.done ?? Promise.resolve();
+    return replacing(
+      () => run(exclusive({ operation: "create" }, operation))?.done ?? Promise.resolve(),
+    );
   }
 
   function copy(id: string): Promise<void> {
@@ -463,7 +520,9 @@ export function createSession({
         { takeOver },
       );
     });
-    return run(exclusive({ operation: "copy", id }, operation))?.done ?? Promise.resolve();
+    return replacing(
+      () => run(exclusive({ operation: "copy", id }, operation))?.done ?? Promise.resolve(),
+    );
   }
 
   function rename(name: string): void {
@@ -497,9 +556,12 @@ export function createSession({
     return run(operation, target.scope)?.done ?? Promise.resolve();
   }
 
-  function remove(id: string): Promise<void> {
-    const name = get().sessions.find((session) => session.id === id)?.name ?? "the session";
-    const operation = Effect.gen(function* () {
+  /**
+   * Delete a session, closing it first when it is active. Fails, leaving it open and saving,
+   * when the server keeps it.
+   */
+  const deleteSession = (id: string) =>
+    Effect.gen(function* () {
       const target = current?.id === id ? current : undefined;
       // A write the server already accepted finishes first, so no write follows the deletion.
       if (target) yield* target.autosave.pause;
@@ -515,7 +577,7 @@ export function createSession({
           }
           yield* target.autosave.resume;
         }
-        return failed(removed.failure, `Could not delete “${name}”. Try again.`);
+        return yield* Effect.fail(removed.failure);
       }
       changeList((sessions) => sessions.filter((session) => session.id !== id));
       if (!target) return;
@@ -524,7 +586,39 @@ export function createSession({
       navigation.show(undefined);
       yield* Scope.close(target.scope, Exit.void);
     });
+
+  function remove(id: string): Promise<void> {
+    const name = get().sessions.find((session) => session.id === id)?.name ?? "the session";
+    const operation = deleteSession(id).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => failed(error, `Could not delete “${name}”. Try again.`)),
+      ),
+    );
     return run(exclusive({ operation: "remove", id }, operation))?.done ?? Promise.resolve();
+  }
+
+  function removeAll({ keepActive = false }: { keepActive?: boolean } = {}): Promise<void> {
+    const operation = Effect.gen(function* () {
+      const active = current?.id;
+      // The active session goes last, so it stays open if another cannot be deleted.
+      const ids = get()
+        .sessions.map(({ id }) => id)
+        .filter((id) => !keepActive || id !== active)
+        .toSorted((a, b) => Number(a === active) - Number(b === active));
+      for (const id of ids) yield* deleteSession(id);
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() =>
+          failed(
+            error,
+            keepActive
+              ? "Could not delete every other session. Try again."
+              : "Could not delete every session. Try again.",
+          ),
+        ),
+      ),
+    );
+    return run(exclusive({ operation: "removeAll" }, operation))?.done ?? Promise.resolve();
   }
 
   function close({

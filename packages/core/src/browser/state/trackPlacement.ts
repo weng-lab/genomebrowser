@@ -203,7 +203,7 @@ export function getAdjacentTrackSetPlacement(
     };
   if (direction === "up" ? !movement.canMoveUp : !movement.canMoveDown) return { ok: true };
 
-  const neighbor = direction === "up" ? movement.previous! : movement.next!;
+  const neighbor = direction === "up" ? movement.previous : movement.next;
   const beforeTrackId =
     direction === "up"
       ? neighbor.trackIds[0]

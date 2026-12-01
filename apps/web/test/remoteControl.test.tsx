@@ -237,6 +237,74 @@ it("applies a region command in the browser, replies with the region, and saves 
   );
 });
 
+it("locks the browser while an agent holds control, until it releases it or the user takes it back", async () => {
+  await enableRemoteControl();
+  await act(async () => route.back());
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const control = (name: string, id: string) =>
+    act(async () =>
+      latest().send({ commandId: id, name, expiresAt: Date.now() + 5000, params: {} }),
+    );
+  // The browser and its toolbar, and the saved regions, lock; the agent panel does not.
+  const locked = () =>
+    Boolean(document.querySelector("main [inert]")) &&
+    Boolean(document.querySelector("#left-panel [inert]"));
+  const unlocked = () => document.querySelectorAll("[inert]").length === 0;
+  expect(unlocked()).toBe(true);
+
+  await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e01");
+  await vi.waitFor(() => expect(locked()).toBe(true));
+  // No run of the agent panel took it, so the tab cannot stop this agent and says so.
+  expect(text()).toContain(
+    "An agent has control of the browser. Taking it back does not stop the agent.",
+  );
+  expect(reply()).toMatchObject({ result: { ok: true, value: { held: true } } });
+  // The agent's own commands still reach the browser while it holds control.
+  await setRegion("chr1", 1000);
+  expect(region()).toBe("chr1:1,001-2,000");
+
+  expect(document.querySelector("#right-panel [inert]")).toBeNull();
+
+  await control("release_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e02");
+  await vi.waitFor(() => expect(unlocked()).toBe(true));
+
+  // A dialog the user had open, which renders outside the locked browser, closes.
+  await act(async () =>
+    [...document.querySelectorAll("button")]
+      .find((button) => button.textContent === "Sort tracks")!
+      .click(),
+  );
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
+
+  await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e03");
+  await vi.waitFor(() => expect(locked()).toBe(true));
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  await act(async () =>
+    [...document.querySelectorAll("button")]
+      .find((button) => button.textContent === "Take back control")!
+      .click(),
+  );
+  await vi.waitFor(() => expect(unlocked()).toBe(true));
+});
+
+it("gives control back when remote control detaches from the session", async () => {
+  await enableRemoteControl();
+  await act(async () => route.back());
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await act(async () =>
+    latest().send({
+      commandId: "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e04",
+      name: "take_control",
+      expiresAt: Date.now() + 5000,
+      params: {},
+    }),
+  );
+  await vi.waitFor(() => expect(document.querySelectorAll("[inert]").length).toBeGreaterThan(0));
+  await act(async () => route.push(`/browser/${beta}`));
+  await vi.waitFor(() => expect(heading()).toBe("Beta"));
+  expect(document.querySelectorAll("[inert]").length).toBe(0);
+});
+
 it("rejects unknown commands and invalid parameters without changing the region", async () => {
   await enableRemoteControl();
   await act(async () => route.back());
@@ -287,29 +355,30 @@ it("sorts tracks for the agent, replies with the new order, and saves it", async
   const savedTitles = () => server.stored.get(alpha)!.snapshot.tracks.map(({ base }) => base.title);
   const before = savedTitles();
 
-  await sort(["subject"]);
+  await sort([{ field: "subject" }]);
   expect(reply(0).result).toEqual({
     ok: false,
     code: "UNKNOWN_SORT_FIELD",
     error: 'Unknown sort field "subject". Available fields: "title", "type"',
   });
-  await sort(["type", "type"]);
+  await sort([{ field: "type" }, { field: "type", direction: "descending" }]);
   expect(reply(1).result).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
 
-  await sort(["type", "title"]);
+  // A new session's ruler is pinned, so it stays on top.
+  await sort([{ field: "title", direction: "descending" }]);
   expect(reply(2).result).toEqual({
     ok: true,
     value: {
       tracks: [
+        { id: "ruler", title: "Coordinates" },
         { id: "ccres", title: "Human cCREs" },
         { id: "genes", title: "GENCODE 50 basic" },
-        { id: "ruler", title: "Coordinates" },
       ],
     },
   });
   expect(before).toEqual(["Coordinates", "GENCODE 50 basic", "Human cCREs"]);
   await vi.waitFor(() =>
-    expect(savedTitles()).toEqual(["Human cCREs", "GENCODE 50 basic", "Coordinates"]),
+    expect(savedTitles()).toEqual(["Coordinates", "Human cCREs", "GENCODE 50 basic"]),
   );
 });
 
@@ -320,6 +389,31 @@ const runCommand = (name: string, params: object) =>
 const savedMetadata = () =>
   server.stored.get(alpha)!.snapshot.tracks.map(({ base, metadata }) => [base.id, metadata]);
 
+it("sorts tracks by a metadata field for the agent", async () => {
+  await enableRemoteControl();
+  await runCommand("set_track_metadata", { trackIds: ["genes"], set: { Replicate: 10 } });
+  await runCommand("set_track_metadata", { trackIds: ["ccres"], set: { Replicate: 2 } });
+
+  await runCommand("sort_tracks", { by: [{ field: "meta:Donor" }] });
+  expect(reply(2).result).toEqual({
+    ok: false,
+    code: "UNKNOWN_SORT_FIELD",
+    error: 'Unknown sort field "meta:Donor". Available fields: "title", "type", "meta:Replicate"',
+  });
+
+  await runCommand("sort_tracks", { by: [{ field: "meta:Replicate" }] });
+  expect(reply(3).result).toEqual({
+    ok: true,
+    value: {
+      tracks: [
+        { id: "ruler", title: "Coordinates" },
+        { id: "ccres", title: "Human cCREs" },
+        { id: "genes", title: "GENCODE 50 basic" },
+      ],
+    },
+  });
+});
+
 it("lists and tags tracks for the agent, replies with their metadata, and saves it", async () => {
   await enableRemoteControl();
 
@@ -328,7 +422,7 @@ it("lists and tags tracks for the agent, replies with their metadata, and saves 
     ok: true,
     value: {
       tracks: [
-        { id: "ruler", title: "Coordinates", type: "ruler", pinned: false, metadata: {} },
+        { id: "ruler", title: "Coordinates", type: "ruler", pinned: true, metadata: {} },
         { id: "genes", title: "GENCODE 50 basic", type: "gene", pinned: false, metadata: {} },
         { id: "ccres", title: "Human cCREs", type: "ccre-bigbed", pinned: false, metadata: {} },
       ],
@@ -993,14 +1087,25 @@ it("detaches once the session's edits can no longer be saved", async () => {
   await act(async () => route.back());
   const stream = latest();
   act(() => stream.onopen!());
+  await act(async () =>
+    stream.send({
+      commandId: "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e05",
+      name: "take_control",
+      expiresAt: Date.now() + 5000,
+      params: {},
+    }),
+  );
+  await vi.waitFor(() => expect(document.querySelectorAll("[inert]").length).toBeGreaterThan(0));
   server.stored.delete(alpha);
   await click('button[aria-label="Pan right"]');
   await vi.waitFor(() => expect(stream.closed).toBe(true));
   expect(text()).toContain(
     "This session's changes can no longer be saved, so agents cannot control it.",
   );
+  // No agent reaches the session now, so it holds nothing.
+  expect(document.querySelectorAll("[inert]").length).toBe(0);
   await setRegion("chr6", 6000);
-  expect(reply().result).toMatchObject({ ok: false, code: "SESSION_CLOSED" });
+  expect(reply(1).result).toMatchObject({ ok: false, code: "SESSION_CLOSED" });
   expect(region()).not.toContain("chr6");
   expect(Stream.opened).toEqual([stream]);
 });
@@ -1013,7 +1118,7 @@ it.each([false, true])(
     await setRegion("chr1", 1000);
     const stream = latest();
     const deletion = server.hold("DELETE");
-    await click('button[aria-label="Sessions"]');
+    await click('button[aria-label="Session menu"]');
     await click('button[aria-label="Actions for session Alpha"]');
     await act(async () =>
       [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]

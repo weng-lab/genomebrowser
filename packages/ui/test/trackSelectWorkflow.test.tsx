@@ -25,6 +25,7 @@ const trackSelectContentProbe = vi.hoisted(() => ({
   current: undefined as TrackSelectState | undefined,
 }));
 
+// oxlint-disable-next-line genomebrowser/no-own-source-mock -- These cases read TrackSelect's internal state through this stub; move them to the user workflow.
 vi.mock("../src/TrackSelect/layout/trackSelectContent", async () => {
   const { useTrackSelectState } = await import("../src/TrackSelect/session/useTrackSelectState");
 
@@ -457,7 +458,7 @@ describe("TrackSelect session workflow", () => {
     await act(async () => {
       result.current.actions.selectActiveCollectionTracks(new Set(["alpha::one"]));
     });
-    trackCollections[0]!.tracks[0]!.config = { url: "" };
+    trackCollections[0].tracks[0].config = { url: "" };
     await act(async () => result.current.actions.submitSelection());
 
     expect(result.current.state.submitError).toMatch(/signal input is invalid/);

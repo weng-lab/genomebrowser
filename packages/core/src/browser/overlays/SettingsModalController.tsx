@@ -1,3 +1,4 @@
+import { TrackMetadataControls } from "../settings/metadata/TrackMetadataControls";
 import { TrackDownloadControls } from "../download/TrackDownloadControls";
 import { DefaultSettingsModal } from "../settings/DefaultSettingsModal";
 import { DefaultTrackSetSettings } from "../settings/DefaultTrackSetSettings";
@@ -49,6 +50,7 @@ export function SettingsModalController() {
           }}
         >
           {ModuleSettingsComponent ? <TrackSettingsPanel trackId={trackId} /> : null}
+          <TrackMetadataControls trackId={trackId} />
           <TrackDownloadControls trackId={trackId} />
         </fieldset>
       </DefaultSettingsModal>

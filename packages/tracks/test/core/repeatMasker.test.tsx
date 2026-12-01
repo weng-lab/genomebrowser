@@ -11,10 +11,10 @@ import {
   type RepeatMaskerConfig,
   type RepeatMaskerData,
 } from "@weng-lab/genomebrowser-tracks/repeatmasker";
-import { mountTrack, type MountedTrack } from "../mountTrack";
+import { mountTrack } from "../mountTrack";
 import { standardRepeatFile } from "../fixtures/repeatMaskerStandard";
 import { exampleBigRmsk } from "../fixtures/bigRmsk";
-import { sources, serveRepeatMasker } from "../fixtures/repeatMasker";
+import { requestUrl, sources, serveRepeatMasker } from "../fixtures/repeatMasker";
 
 const region = { chromosome: "chr1", start: 0, end: 3000 };
 function track(config: Partial<RepeatMaskerConfig> = {}) {
@@ -50,7 +50,6 @@ function context(
     },
   };
 }
-const mounted: MountedTrack[] = [];
 async function markup(
   data: RepeatMaskerData,
   display: "full" | "pack" | "dense",
@@ -65,11 +64,9 @@ async function markup(
     data,
     region,
   });
-  mounted.push(view);
   return view.content;
 }
 afterEach(async () => {
-  for (const view of mounted.splice(0)) await view.unmount();
   vi.unstubAllGlobals();
 });
 
@@ -78,7 +75,7 @@ describe("RepeatMasker public module", () => {
     const fetch = serveRepeatMasker(),
       ctx = context();
     const standard = await module.fetch(ctx);
-    expect(fetch.mock.calls.every(([url]) => String(url) === sources.standard)).toBe(true);
+    expect(fetch.mock.calls.every(([url]) => requestUrl(url) === sources.standard)).toBe(true);
     expect(standard).toMatchObject({
       view: "standard",
       data: {
@@ -101,7 +98,7 @@ describe("RepeatMasker public module", () => {
     ).toHaveLength(10);
     const count = fetch.mock.calls.length;
     const joined = await module.fetch({ ...ctx, track: track({ view: "joined" }) });
-    expect(fetch.mock.calls.slice(count).every(([url]) => String(url) === sources.joined)).toBe(
+    expect(fetch.mock.calls.slice(count).every(([url]) => requestUrl(url) === sources.joined)).toBe(
       true,
     );
     expect(joined).toMatchObject({
@@ -152,14 +149,14 @@ describe("RepeatMasker public module", () => {
     expect(
       renderToStaticMarkup(
         <Tooltip
-          item={standard.data.repeats[0]!}
+          item={standard.data.repeats[0]}
           context={{ ...track({ view: "joined" }), metadata: {} }}
         />,
       ),
     ).toContain("SW score");
     expect(
       renderToStaticMarkup(
-        <Tooltip item={joined.data[0]!} context={{ ...track(), metadata: {} }} />,
+        <Tooltip item={joined.data[0]} context={{ ...track(), metadata: {} }} />,
       ),
     ).toContain("24.2%");
   });

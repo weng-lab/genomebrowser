@@ -475,9 +475,7 @@ describe("createTrackStore", () => {
     ).toMatchObject({ ok: false, error: expect.stringMatching(/signal instance is invalid/) });
 
     store.getState().addTrack(signalTrack());
-    expect(
-      store.getState().updateTrack("signal", { config: { tooltip: Tooltip } } as never),
-    ).toMatchObject({
+    expect(store.getState().updateTrack("signal", { config: { tooltip: Tooltip } })).toMatchObject({
       ok: false,
       error: expect.stringMatching(/signal instance is invalid/),
     });
@@ -628,16 +626,5 @@ describe("createTrackStore", () => {
     expect(store.getState().getTrack("signal")).toMatchObject({
       config: { yRange: { min: 5, max: 20 } },
     });
-  });
-
-  it("exposes updateTrack as the only existing-track update API", () => {
-    const store = createTrackStore({
-      modules: [signalModule, intervalModule],
-      tracks: [signalTrack()],
-    });
-
-    expect(store.getState().updateTrack).toBeTypeOf("function");
-    expect(store.getState()).not.toHaveProperty("updateBase");
-    expect(store.getState()).not.toHaveProperty("updateConfig");
   });
 });

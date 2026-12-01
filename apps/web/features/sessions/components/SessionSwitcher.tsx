@@ -1,20 +1,26 @@
 "use client";
 
-import ArrowDropDown from "@mui/icons-material/ArrowDropDown";
+import ExpandMore from "@mui/icons-material/ExpandMore";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Popover from "@mui/material/Popover";
 import { useId, useRef, useState } from "react";
 import { narrowTitleRow } from "../../../shared/workspace/frame/layout";
-import { NewSessionDialog } from "./NewSessionDialog";
 import { SessionMenu } from "./SessionMenu";
 import { SessionTitle } from "./SessionTitle";
 
+type SessionSwitcherProps = {
+  /** Called when the menu's All sessions is chosen, to show every saved session. */
+  onAllSessions: () => void;
+  /** Called when the menu's New session is chosen, to ask for the session's name and assembly. */
+  onNewSession: () => void;
+};
+
 /**
  * The browser's title: the open session's name, which renames it when clicked,
- * and an arrow that opens the menu of recent sessions and the New session dialog.
+ * and an arrow that opens the menu of recent sessions.
  */
-export function SessionSwitcher() {
+export function SessionSwitcher({ onAllSessions, onNewSession }: SessionSwitcherProps) {
   // The whole title, so the menu lines up with the name's left edge. Set only while the
   // menu is open: Popover reads its anchor's document, which the server render lacks.
   const title = useRef<HTMLDivElement>(null);
@@ -22,20 +28,20 @@ export function SessionSwitcher() {
   const menuOpen = anchor !== null;
   const close = () => setAnchor(null);
   const menuId = useId();
-  const [creating, setCreating] = useState(false);
   return (
     <Box ref={title} sx={switcherSx}>
       <SessionTitle />
       <IconButton
         size="small"
-        sx={{ flexShrink: 0 }}
-        aria-label="Sessions"
+        color="primary"
+        sx={{ flexShrink: 0, ml: 1 }}
+        aria-label="Session menu"
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
         aria-controls={menuOpen ? menuId : undefined}
         onClick={() => setAnchor(title.current)}
       >
-        <ArrowDropDown fontSize="small" />
+        <ExpandMore fontSize="small" />
       </IconButton>
       <Popover
         id={menuId}
@@ -49,11 +55,11 @@ export function SessionSwitcher() {
           onDone={close}
           onNewSession={() => {
             close();
-            setCreating(true);
+            onNewSession();
           }}
+          onAllSessions={onAllSessions}
         />
       </Popover>
-      <NewSessionDialog open={creating} onClose={() => setCreating(false)} />
     </Box>
   );
 }

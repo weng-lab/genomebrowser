@@ -23,10 +23,9 @@ it("round-trips track sets alongside metadata and saved-region groups, clearing 
     color: "#123456",
     hidden: true,
   });
-  stores.useRegionGroupStore.getState().addToNewGroup("promoter", {
-    name: "Saved regions",
-    color: "#123456",
-  });
+  stores.useRegionGroupStore
+    .getState()
+    .createGroup({ name: "Saved regions", color: "#123456" }, ["promoter"]);
   const saved = snapshot(stores);
   expect(saved).toMatchObject({
     trackSets: [

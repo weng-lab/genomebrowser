@@ -38,9 +38,16 @@ const savedRegion = (id: string) => server.stored.get(id)?.snapshot.browser.regi
 /** Let fibers, requests, and timers run for `ms` of fake time. */
 async function advance(ms: number) {
   for (let elapsed = 0; elapsed < ms; elapsed += 50) {
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
     await vi.advanceTimersByTimeAsync(Math.min(50, ms - elapsed));
   }
+}
+/** List the saved sessions again, as focusing the window does, until there are `count`. */
+async function listAll(count: number) {
+  window.dispatchEvent(new Event("focus"));
+  await vi.waitFor(() => expect(state().sessions).toHaveLength(count));
 }
 /** Whether closing the tab now asks for confirmation. */
 function closeTab() {
@@ -286,7 +293,9 @@ it("flushes immediately when closing during the debounce", async () => {
   await advance(50);
   expect(puts()).toHaveLength(0);
   const closing = state().close();
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
   await closing;
   expect(savedRegion(id)).toBe(1000);
   expect(puts()).toHaveLength(1);
@@ -476,6 +485,79 @@ it("resumes saving when deleting the active session fails", async () => {
   await vi.waitFor(() => expect(state().active!.signal.aborted).toBe(true));
 });
 
+it("deletes every session, the active one last after its outstanding write", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  const c = server.add("C", defaults());
+  await listAll(3);
+  await state().open(b);
+  const write = server.hold("PUT");
+  setRegion(1000);
+  await vi.waitFor(() => expect(puts()).toHaveLength(1));
+  const removing = state().removeAll();
+  await advance(500);
+  // The others go while the active session's write is still out.
+  expect(server.writes().map(({ method, id }) => [method, id])).toEqual([
+    ["PUT", b],
+    ["DELETE", a],
+    ["DELETE", c],
+  ]);
+
+  write.release();
+  await removing;
+  expect(server.writes().map(({ method, id }) => [method, id])).toEqual([
+    ["PUT", b],
+    ["DELETE", a],
+    ["DELETE", c],
+    ["DELETE", b],
+  ]);
+  expect(server.stored.size).toBe(0);
+  expect(state()).toMatchObject({ active: undefined, saveStatus: undefined, sessions: [] });
+  expect(state().error).toBeUndefined();
+  expect(shown.at(-1)).toBeUndefined();
+});
+
+it("stops deleting every session at the first failure, keeping the active one open", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  const c = server.add("C", defaults());
+  await listAll(3);
+  await state().open(a);
+  const first = server.hold("DELETE");
+  server.fail("DELETE");
+  const removing = state().removeAll();
+  first.release();
+  await removing;
+  expect(writes()).toEqual(["DELETE", "DELETE"]);
+  expect([...server.stored.keys()]).toEqual([a, c]);
+  expect(state().sessions.map(({ id }) => id)).toEqual([a, c]);
+  expect(state().active!.id).toBe(a);
+  expect(state().active!.signal.aborted).toBe(false);
+  expect(state().error).toBe("Could not delete every session. Try again.");
+  expect(server.stored.has(b)).toBe(false);
+});
+
+it("deletes every session but the active one, which stays open and saving", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  const c = server.add("C", defaults());
+  await listAll(3);
+  await state().open(b);
+  await state().removeAll({ keepActive: true });
+  expect(server.writes().map(({ method, id }) => [method, id])).toEqual([
+    ["DELETE", a],
+    ["DELETE", c],
+  ]);
+  expect([...server.stored.keys()]).toEqual([b]);
+  expect(state().sessions.map(({ id }) => id)).toEqual([b]);
+  expect(state().active!.id).toBe(b);
+  expect(state().active!.signal.aborted).toBe(false);
+  expect(state().error).toBeUndefined();
+
+  setRegion(1000);
+  await vi.waitFor(() => expect(puts()).toHaveLength(1));
+});
+
 it("keeps edits to a session deleted elsewhere unsaved until they are discarded", async () => {
   const id = server.add("Session", defaults());
   const other = server.add("Other", defaults());
@@ -609,7 +691,10 @@ it("saves and closes the active session before an account change, which nothing 
   setRegion(1000);
   let finish!: () => void;
   const change = vi.fn<() => Promise<void>>(
-    () => new Promise<void>((resolve) => (finish = resolve)),
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
   );
   const closing = state().close({ next: change });
   await vi.waitFor(() => expect(change).toHaveBeenCalledOnce());

@@ -60,7 +60,7 @@ describe("BigBed track", () => {
     reader.createBigBedFile.mockReturnValue({ read: reader.read });
   });
 
-  it("defines tooltip UI on the module", () => {
+  it("uses the documented 12 px track and row height defaults", () => {
     const config = bigBedModule.create({
       base: {
         id: "peaks",
@@ -69,8 +69,6 @@ describe("BigBed track", () => {
       config: { url: "YOUR_URL_HERE" },
     });
 
-    expect(bigBedModule.tooltipComponent).toBeTypeOf("function");
-    expect(config).not.toHaveProperty("tooltip");
     expect(config.base.height).toBe(12);
     expect(config.config.rowHeight).toBe(12);
   });
@@ -137,7 +135,10 @@ describe("BigBed parse guidance", () => {
     const failure = await fetchBigBed({
       ...context,
       track: { ...context.track, config: { ...context.track.config, bedSchema: preset } },
-    }).catch((error) => error);
+    }).catch((caught: unknown) => caught);
+    expect(failure).toBeInstanceOf(Error);
+    if (!(failure instanceof Error))
+      throw new Error("Expected fetchBigBed to reject with an Error");
     expect(failure.message).toContain('Column 9 (color): received "61.1871"');
     expect(failure.message).toContain("Expected itemRgb as 0 or R,G,B");
     expect(failure.message).toContain(

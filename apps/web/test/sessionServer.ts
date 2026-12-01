@@ -1,6 +1,6 @@
 import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { vi } from "vitest";
-import { accountSettingsSchema } from "../features/account/settings";
+import { accountSettingsSchema, agentPreferencesSchema } from "../features/account/settings";
 import {
   maxSessionBytes,
   sessionInputSchema,
@@ -40,6 +40,8 @@ export function installSessionServer() {
     user: "user_alice" as string | null,
     /** Session requests, oldest first. */
     requests,
+    /** Saved agent preferences by user. Users without them have none. */
+    agentPreferences: new Map<string, string>(),
     /** Saved Remote Control preferences by user. Users without one have it on. */
     remoteControl: new Map<string, boolean>(),
     /** Settings requests, oldest first: `GET`, or the preference a `PUT` saved. */
@@ -64,7 +66,12 @@ export function installSessionServer() {
     /** Hold the next request of `method` until released or failed. */
     hold(method: string) {
       let open!: (outcome: Outcome) => void;
-      gates.push({ method, gate: new Promise((resolve) => (open = resolve)) });
+      gates.push({
+        method,
+        gate: new Promise((resolve) => {
+          open = resolve;
+        }),
+      });
       return {
         release: () => open(undefined),
         fail: (status = 503) => open(Response.json({ message: "Unavailable" }, { status })),
@@ -77,6 +84,14 @@ export function installSessionServer() {
      * with that status instead, and `"silent"` never answers until the request is aborted.
      */
     files: new Map<string, Uint8Array | number | "silent">(),
+    /** Answers agent thread requests; by default no session has a conversation yet. */
+    agentThread: vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+      Response.json({ conversationId: null }),
+    ),
+    /** Answers the browser's searches, such as for genes; by default none match. */
+    screenGraphql: vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+      Response.json({ data: { gene: [] } }),
+    ),
     /** Answers command results that tabs post for remote control. */
     replies: vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       Response.json({ ok: true }),
@@ -161,9 +176,9 @@ export function installSessionServer() {
     const signal = init.signal ?? undefined;
     signal?.throwIfAborted();
     if (file === "silent")
-      return new Promise<never>((_, reject) =>
-        signal?.addEventListener("abort", () => reject(signal.reason)),
-      );
+      return new Promise<never>((_, reject) => {
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      });
     if (typeof file === "number") return new Response(null, { status: file });
     const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init.headers).get("Range") ?? "");
     if (!range) return new Response(file.slice(), { status: 200 });
@@ -180,14 +195,32 @@ export function installSessionServer() {
     if (file !== undefined) return serveFile(file, init);
     const url = new URL(input, "http://localhost");
     if (/^\/api\/sessions\/[^/]+\/commands$/.test(url.pathname)) return server.replies(input, init);
+    if (url.pathname === "/api/screen-graphql") return server.screenGraphql(input, init);
+    if (/^\/api\/sessions\/[^/]+\/agent-thread$/.test(url.pathname))
+      return server.agentThread(input, init);
+    if (url.pathname === "/api/account/agent-preferences") {
+      const owner = server.user;
+      if (!owner) return rejected("UNAUTHENTICATED", 401);
+      if (init.method === "PUT") {
+        if (typeof init.body !== "string") throw new Error("Expected a JSON preferences body");
+        const input = agentPreferencesSchema.safeParse(JSON.parse(init.body));
+        if (!input.success) return rejected("INVALID_INPUT", 400);
+        server.agentPreferences.set(owner, input.data.text.trim());
+      }
+      return json({ text: server.agentPreferences.get(owner) ?? "" });
+    }
     const settings = url.pathname === "/api/account/settings";
     if (!settings && !url.pathname.startsWith("/api/sessions"))
       throw new Error(`Unexpected request ${input}`);
+    if (init.body !== undefined && init.body !== null && typeof init.body !== "string") {
+      throw new Error(`Expected string request body for ${input}`);
+    }
+    const rawBody = init.body ?? undefined;
     const request: Request = {
       method: `${settings ? "settings " : ""}${init.method ?? "GET"}`,
       id: url.pathname.split("/")[3],
-      body: init.body ? JSON.parse(String(init.body)) : undefined,
-      bytes: init.body ? new TextEncoder().encode(String(init.body)).byteLength : 0,
+      body: rawBody ? JSON.parse(rawBody) : undefined,
+      bytes: rawBody ? new TextEncoder().encode(rawBody).byteLength : 0,
     };
     if (settings)
       server.settingsRequests.push(

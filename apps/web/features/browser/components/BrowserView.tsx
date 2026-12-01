@@ -3,21 +3,19 @@
 import { useState } from "react";
 import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { GenomeBrowser } from "@weng-lab/genomebrowser";
-import {
-  DownloadImageDialog,
-  InteractionControls,
-  ManagementControls,
-  NavigationControls,
-  RegionControls,
-  TrackSortDialog,
-} from "@weng-lab/genomebrowser-ui";
+import { ControlToolbar, DownloadImageDialog, TrackSortDialog } from "@weng-lab/genomebrowser-ui";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
+import DownloadIcon from "@mui/icons-material/Download";
+import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
+import SortIcon from "@mui/icons-material/Sort";
 import { useSession } from "../../sessions/SessionProvider";
 import { useBrowserSvgRef } from "../BrowserSvg";
-import { getTrackSortOptions, getTrackSortValues } from "../trackSort";
-import { AddTracksButton, AddTracksDialog } from "./AddTracksDialog";
+import { getTrackSortOptions } from "../trackSort";
+import { AgentControlBoundary } from "../../agent/components/AgentControlBoundary";
+import { useAgentControl } from "../../agent/RemoteControlProvider";
+import { AddTracksDialog } from "./AddTracksDialog";
 
 /** The open session's browser, or why none is shown. `sessionId` is the session in the URL. */
 export function BrowserView({ sessionId }: { sessionId?: string }) {
@@ -26,7 +24,13 @@ export function BrowserView({ sessionId }: { sessionId?: string }) {
   return (
     <Box>
       <SessionAlert />
-      {stores ? <BrowserContent key={id} stores={stores} /> : <NoSession sessionId={sessionId} />}
+      {stores ? (
+        <AgentControlBoundary banner>
+          <BrowserContent key={id} stores={stores} />
+        </AgentControlBoundary>
+      ) : (
+        <NoSession sessionId={sessionId} />
+      )}
     </Box>
   );
 }
@@ -90,38 +94,55 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  // Dialogs and the search list render outside the inert browser, so taking
+  // control closes the ones that change the session and resets the search.
+  const { held } = useAgentControl();
+  const [heldBefore, setHeldBefore] = useState(held);
+  if (held !== heldBefore) {
+    setHeldBefore(held);
+    if (held) {
+      setSortOpen(false);
+      setAddOpen(false);
+    }
+  }
   // Read the tracks when Sort is clicked rather than subscribing, so track changes
   // do not re-render the controls. A sort is a one-time operation.
   const [sortOptions, setSortOptions] = useState(() =>
-    getTrackSortOptions(useTrackStore.getState().tracks),
+    getTrackSortOptions(useTrackStore.getState()),
   );
   const openSort = () => {
-    setSortOptions(getTrackSortOptions(useTrackStore.getState().tracks));
+    setSortOptions(getTrackSortOptions(useTrackStore.getState()));
     setSortOpen(true);
   };
 
   return (
     <>
-      <Box
-        role="group"
-        aria-label="Genome browser controls"
-        sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 1, mb: 2 }}
-      >
-        <RegionControls
+      <Box key={held ? "held" : "free"} sx={{ mb: 2 }}>
+        <ControlToolbar
           browserStore={useBrowserStore}
           search={{
             assembly: "GRCh38",
             graphqlUrl: "/api/screen-graphql",
             queries: ["Coordinate"],
           }}
-        />
-        <NavigationControls browserStore={useBrowserStore} />
-        <InteractionControls browserStore={useBrowserStore} />
-        <ManagementControls
-          onSortTracks={openSort}
-          onDownloadImage={() => setDownloadOpen(true)}
-          // A temporary placement (#368), until the collections design settles.
-          managementActions={<AddTracksButton onClick={() => setAddOpen(true)} />}
+          managementActions={
+            <>
+              <Button size="small" startIcon={<SortIcon />} onClick={openSort}>
+                Sort tracks
+              </Button>
+              <Button
+                size="small"
+                startIcon={<DownloadIcon />}
+                onClick={() => setDownloadOpen(true)}
+              >
+                Download
+              </Button>
+              {/* A temporary placement (#368), until the collections design settles. */}
+              <Button size="small" startIcon={<PlaylistAddIcon />} onClick={() => setAddOpen(true)}>
+                Add tracks
+              </Button>
+            </>
+          }
         />
       </Box>
       <GenomeBrowser browserStore={useBrowserStore} trackStore={useTrackStore} svgRef={svgRef} />
@@ -141,7 +162,6 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
         open={sortOpen}
         onClose={() => setSortOpen(false)}
         options={sortOptions}
-        getMetadata={getTrackSortValues}
       />
     </>
   );

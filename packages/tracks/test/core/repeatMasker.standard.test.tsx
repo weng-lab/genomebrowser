@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type TrackFetchContext, type TrackResources } from "@weng-lab/genomebrowser";
+import type { TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
 import {
   repeatMaskerModule as module,
   type RepeatMaskerConfig,
   type RepeatMaskerData,
 } from "@weng-lab/genomebrowser-tracks/repeatmasker";
 import { sources } from "../fixtures/repeatMasker";
-import { mountTrack, type MountedTrack } from "../mountTrack";
+import { mountTrack } from "../mountTrack";
 import { standardRepeatFile, serveRepeats } from "../fixtures/repeatMaskerStandard";
 
 const region = { chromosome: "chr1", start: 0, end: 3000 };
@@ -50,7 +50,6 @@ async function fetchView(context: TrackFetchContext<RepeatMaskerConfig>) {
   if (result.view !== "standard") throw new Error("Expected standard data");
   return result.data;
 }
-const mounted: MountedTrack[] = [];
 async function mount(
   data: StandardData | undefined,
   display: "dense" | "pack" | "full",
@@ -58,7 +57,7 @@ async function mount(
   interaction?: { onClick: (item: unknown) => void },
 ) {
   const track = createTrack();
-  const view = await mountTrack({
+  return mountTrack({
     module,
     track: { base: { ...track.base, display }, config: track.config },
     interaction,
@@ -66,15 +65,12 @@ async function mount(
     region: testRegion,
     assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
   });
-  mounted.push(view);
-  return view;
 }
 async function markup(data: StandardData, display: "dense" | "pack" | "full", testRegion = region) {
   return (await mount(data, display, testRegion)).content;
 }
 
 afterEach(async () => {
-  for (const view of mounted.splice(0)) await view.unmount();
   vi.unstubAllGlobals();
 });
 
@@ -121,10 +117,10 @@ describe("standard RepeatMasker BED6+11", () => {
     expect(full.querySelectorAll("[data-repeatmasker-category]")).toHaveLength(10);
     expect(full.querySelectorAll("[data-repeatmasker-block]")).toHaveLength(11);
     const blocks = full.querySelectorAll("[data-repeatmasker-block]");
-    expect(blocks[0]!.getAttribute("y")).not.toBe(blocks[1]!.getAttribute("y"));
-    expect(Number(blocks[0]!.getAttribute("x"))).toBeCloseTo(100 / 3);
-    expect(Number(blocks[0]!.getAttribute("width"))).toBeCloseTo(60);
-    expect(blocks[0]!.getAttribute("fill")).toBe("rgb(69,69,69)");
+    expect(blocks[0].getAttribute("y")).not.toBe(blocks[1].getAttribute("y"));
+    expect(Number(blocks[0].getAttribute("x"))).toBeCloseTo(100 / 3);
+    expect(Number(blocks[0].getAttribute("width"))).toBeCloseTo(60);
+    expect(blocks[0].getAttribute("fill")).toBe("rgb(69,69,69)");
     expect(full.querySelector("[data-repeatmasker-strand='-']")).not.toBeNull();
     // The third repeat spans [700, 880): x = 700 / 3, width = 180 / 3 at 1000 px for 3000 bp.
     const third = Array.from(blocks).find(
@@ -219,11 +215,11 @@ describe("standard RepeatMasker BED6+11", () => {
         cell.getAttribute("fill"),
       ),
     );
-    expect(cells[500]!.getAttribute("fill")).toBe("rgb(0,0,0)");
+    expect(cells[500].getAttribute("fill")).toBe("rgb(0,0,0)");
     // Unsorted, partially overlapping regions cover [100, 280), not 240 distinct bases.
     const partial = [
-      { ...repeats[0]!, start: 200, end: 280 },
-      { ...repeats[1]!, start: 100, end: 260 },
+      { ...repeats[0], start: 200, end: 280 },
+      { ...repeats[1], start: 100, end: 260 },
     ];
     for (const records of [partial, [...partial].reverse()]) {
       const view = await markup({ kind: "repeats", repeats: records }, "dense", {
@@ -243,7 +239,7 @@ describe("standard RepeatMasker BED6+11", () => {
     const crowded: StandardData = {
       kind: "repeats",
       repeats: Array.from({ length: 1500 }, (_, index) => ({
-        ...data.repeats[0]!,
+        ...data.repeats[0],
         repeatId: index,
       })),
     };

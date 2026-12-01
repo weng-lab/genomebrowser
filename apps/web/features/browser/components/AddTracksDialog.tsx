@@ -4,9 +4,7 @@
 // design settles. The review flow is expected to move into that design, so keep it independent of
 // the dialog and of the session, which it reaches only through `addTracksFromUrls` in `add`.
 
-import Add from "@mui/icons-material/Add";
 import Close from "@mui/icons-material/Close";
-import PlaylistAdd from "@mui/icons-material/PlaylistAdd";
 import UploadFile from "@mui/icons-material/UploadFile";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -16,11 +14,20 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
+import Link from "@mui/material/Link";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
+import {
+  TrackMetadataEditor,
+  metadataFromRows,
+  metadataRows,
+  type TrackMetadataRow,
+  type TrackStoreInstance,
+} from "@weng-lab/genomebrowser";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { parseCustomTracks, sortByPriority, type LineError } from "../customTracks";
+import { isHexColor } from "../../../shared/ui/color";
+import { sortByPriority, type LineError } from "../customTracks";
+import { readTrackFile, readTracks } from "../trackInput";
 import {
   addTracksFromUrls,
   defaultColor,
@@ -32,27 +39,19 @@ import {
 import {
   bigBedPresetSchema,
   trackVisibilitySchema,
+  urlTrackTypeLabels,
   urlTrackTypeSchema,
   type BigBedPreset,
   type TrackVisibility,
   type UrlTrackType,
 } from "../urlTrackTypes";
 
-/** Opens the Add tracks dialog. */
-export function AddTracksButton({ onClick }: { onClick: () => void }) {
-  return (
-    <Button size="small" startIcon={<PlaylistAdd />} onClick={onClick}>
-      Add tracks
-    </Button>
-  );
-}
-
 type AddTracksDialogProps = { trackStore: TrackStoreInstance; open: boolean; onClose: () => void };
 
 /**
- * Adds tracks from pasted or uploaded file URLs and UCSC track lines. Reviewing reads the text
- * into one row per track, which can be edited; adding checks every file and adds all the rows or
- * none, showing each failure on its row.
+ * Adds tracks from pasted or uploaded file URLs, UCSC track lines, or a table of tracks. Reviewing
+ * reads the text into one row per track, which can be edited; adding checks every file and adds
+ * all the rows or none, showing each failure on its row.
  */
 export function AddTracksDialog({ trackStore, open, onClose }: AddTracksDialogProps) {
   // The add in progress. Every way of closing stops it at once, since the content stays mounted
@@ -62,8 +61,12 @@ export function AddTracksDialog({ trackStore, open, onClose }: AddTracksDialogPr
     pending.current?.abort();
     onClose();
   };
-  // Leaving the session while files are checked stops the add too.
+  // Leaving the session while files are checked stops the add too, as does closing
+  // the dialog from outside, such as when the agent takes control.
   useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (!open) pending.current?.abort();
+  }, [open]);
   const startAdd = () => {
     pending.current = new AbortController();
     return pending.current.signal;
@@ -76,32 +79,24 @@ export function AddTracksDialog({ trackStore, open, onClose }: AddTracksDialogPr
   );
 }
 
-/** A metadata field being edited. `key` identifies it while its name changes. */
-type MetadataField = { key: string; name: string; value: string };
 type RowRequest = Omit<TrackRequest, "metadata">;
 type Row = {
   key: string;
   request: RowRequest;
-  fields: MetadataField[];
+  /** The metadata being edited, as the settings dialog's editor edits it. */
+  fields: TrackMetadataRow[];
   /** The title was filled in from the file name and hasn't been edited, so it follows the URL. */
   titleFromFile: boolean;
   failure?: string;
 };
 
-const hexColor = /^#[0-9a-f]{6}$/i;
+// The spreadsheet template and example, from `public/templates`. `pnpm web templates` writes
+// them with `scripts/trackTemplates.py`.
+const templateUrl = "/templates/genome-browser-tracks-template.xlsx";
+const exampleUrl = "/templates/genome-browser-tracks-example.xlsx";
+
 // Empty text means no choice, so the file or the type decides.
 const optionalText = (value: string) => value.trim() || undefined;
-// Far more than the URLs and track lines of a session's most tracks.
-const maxUploadBytes = 1_000_000;
-// Collection views and sorting use these names for a track's own values, so a metadata field
-// can't take one. The agent's metadata commands refuse them too.
-const builtInFields = new Set(["id", "title", "type"]);
-
-const newField = (name = "", value = ""): MetadataField => ({
-  key: crypto.randomUUID(),
-  name,
-  value,
-});
 
 type AddTracksFormProps = {
   trackStore: TrackStoreInstance;
@@ -112,7 +107,8 @@ type AddTracksFormProps = {
 
 function AddTracksForm({ trackStore, startAdd, onClose }: AddTracksFormProps) {
   const [text, setText] = useState("");
-  const [lineErrors, setLineErrors] = useState<LineError[]>([]);
+  // The lines or table rows that can't be tracks, which stop the review.
+  const [failedLines, setFailedLines] = useState<{ unit: "Line" | "Row"; errors: LineError[] }>();
   // Undefined while pasting; the rows to add once the text is reviewed.
   const [rows, setRows] = useState<Row[]>();
   const [adding, setAdding] = useState(false);
@@ -120,48 +116,51 @@ function AddTracksForm({ trackStore, startAdd, onClose }: AddTracksFormProps) {
   const fileInput = useRef<HTMLInputElement>(null);
 
   function review(content: string) {
-    const { tracks, errors } = parseCustomTracks(content);
-    setLineErrors(errors);
+    const reading = readTracks(content);
+    setFailedLines(undefined);
     setError(undefined);
-    if (errors.length > 0) return;
+    if (!reading.ok) {
+      setError(reading.error);
+      return;
+    }
+    const { tracks, errors, unit } = reading;
+    if (errors.length > 0) {
+      setFailedLines({ unit, errors });
+      return;
+    }
     if (tracks.length === 0) {
-      setError("Paste at least one file URL or track line.");
+      setError(
+        unit === "Row"
+          ? "Add a row for each track below the table's first row, which names its columns."
+          : "Paste at least one file URL or track line.",
+      );
       return;
     }
     setRows(
-      sortByPriority(tracks).map(({ request: { metadata = {}, ...request } }) => ({
+      sortByPriority(tracks).map(({ request: { metadata, ...request } }) => ({
         key: crypto.randomUUID(),
         // Show the title the track gets from its file name, ready to edit.
         request: { ...request, title: request.title ?? titleFromUrl(request.url) },
-        fields: Object.entries(metadata).map(([name, value]) => newField(name, String(value))),
+        fields: metadataRows(metadata),
         titleFromFile: request.title === undefined,
       })),
     );
   }
 
-  // Reads the chosen file as if its text were pasted, then reviews it.
+  // Reads the chosen file into the paste box, as if its text or cells were pasted, then reviews it.
   async function upload(input: HTMLInputElement) {
     const file = input.files?.[0];
     // Choosing the same file again, after editing it, reads it again.
     input.value = "";
     if (!file) return;
-    if (file.size > maxUploadBytes) {
-      setLineErrors([]);
-      setError(
-        `${file.name} is larger than 1 MB. Upload a file of URLs or track lines, not the track data itself.`,
-      );
+    const read = await readTrackFile(file);
+    if (!read.ok) {
+      setFailedLines(undefined);
+      setError(read.error);
       return;
     }
-    let content: string;
-    try {
-      content = await file.text();
-    } catch {
-      setLineErrors([]);
-      setError(`${file.name} could not be read. Choose the file again, or paste its text.`);
-      return;
-    }
-    setText(content);
-    review(content);
+    setText(read.text);
+    review(read.text);
   }
 
   // Editing a row clears its failure, since the next add checks it again.
@@ -216,16 +215,28 @@ function AddTracksForm({ trackStore, startAdd, onClose }: AddTracksFormProps) {
         {rows === undefined ? (
           <>
             <Typography variant="body2" color="text.secondary">
-              Paste hosted file URLs or UCSC track lines, one per line, or upload a .txt or .csv
-              file of them. BigWig, BigBed, BigGenePred, and BAM files can be added; you can review
-              each track before adding.
+              Paste hosted file URLs or UCSC track lines, one per line, or cells copied from a
+              spreadsheet whose first row names the columns, starting with URL. Or upload a .txt,
+              .tsv, .csv, or .xlsx file of them. BigWig, BigBed, BigGenePred, and BAM files can be
+              added; you can review each track before adding.
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Start a spreadsheet from the{" "}
+              <Link href={templateUrl} download>
+                template
+              </Link>
+              , or see an{" "}
+              <Link href={exampleUrl} download>
+                example with tracks filled in
+              </Link>
+              . Each has a sheet that explains the columns.
             </Typography>
             <TextField
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- The dialog opens to paste.
               autoFocus
               multiline
               minRows={6}
-              label="URLs or track lines"
+              label="URLs, track lines, or spreadsheet cells"
               value={text}
               onChange={(event) => setText(event.target.value)}
               slotProps={{
@@ -236,15 +247,19 @@ function AddTracksForm({ trackStore, startAdd, onClose }: AddTracksFormProps) {
               ref={fileInput}
               type="file"
               hidden
-              aria-label="File of URLs or track lines"
-              accept=".txt,.csv,text/plain,text/csv"
+              aria-label="File of URLs, track lines, or a table of tracks"
+              accept=".txt,.tsv,.csv,.xlsx,text/plain,text/tab-separated-values,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={(event) => void upload(event.target)}
             />
-            {lineErrors.length > 0 && (
-              <Box component="ul" aria-label="Lines that can't be added" sx={{ m: 0, pl: 3 }}>
-                {lineErrors.map(({ line, message }) => (
+            {failedLines && (
+              <Box
+                component="ul"
+                aria-label={`${failedLines.unit}s that can't be added`}
+                sx={{ m: 0, pl: 3 }}
+              >
+                {failedLines.errors.map(({ line, message }) => (
                   <Typography key={line} component="li" variant="body2" color="error">
-                    Line {line}: {message}
+                    {failedLines.unit} {line}: {message}
                   </Typography>
                 ))}
               </Box>
@@ -325,38 +340,19 @@ function updated(
 
 /** The row as a request, or why it can't be added before its files are checked. */
 function rowRequest({ request, fields }: Row): TrackRequest | string {
-  const metadata = new Map<string, string>();
-  for (const field of fields) {
-    const name = field.name.trim();
-    const value = field.value.trim();
-    if (name === "") {
-      if (value === "") continue;
-      return "Name each metadata field, or remove it.";
-    }
-    if (builtInFields.has(name))
-      return `A metadata field can't be named "${name}", which is the track's own ${name}. Choose another name.`;
-    if (metadata.has(name)) return `Two metadata fields are named "${name}". Rename or remove one.`;
-    // How a field without a value is stored waits on the shared metadata editor (#435).
-    if (value === "") return `Enter a value for "${name}", or remove the field.`;
-    metadata.set(name, value);
-  }
-  return metadata.size > 0 ? { ...request, metadata: Object.fromEntries(metadata) } : request;
+  const result = metadataFromRows(fields);
+  // The editor already says under each field what's wrong with it.
+  if (!result.ok) return "Finish or fix the metadata fields above.";
+  const { metadata } = result;
+  return Object.keys(metadata).length > 0 ? { ...request, metadata } : request;
 }
-
-const typeLabels: Record<UrlTrackType, string> = {
-  bigwig: "BigWig",
-  bigbed: "BigBed",
-  gene: "Gene (BigGenePred)",
-  "ccre-bigbed": "cCRE (BigBed)",
-  bam: "BAM",
-};
 
 type RequestRowProps = {
   index: number;
   row: Row;
   disabled: boolean;
   onChange: (update: Partial<RowRequest>) => void;
-  onFieldsChange: (fields: MetadataField[]) => void;
+  onFieldsChange: (fields: TrackMetadataRow[]) => void;
   onRemove: () => void;
 };
 
@@ -423,8 +419,8 @@ function RequestRow({
             label="Type"
             value={request.type}
             disabled={disabled}
-            empty={inferred ? `From the URL: ${typeLabels[inferred]}` : "Choose a type"}
-            options={urlTrackTypeSchema.options.map((value) => [value, typeLabels[value]])}
+            empty={inferred ? `From the URL: ${urlTrackTypeLabels[inferred]}` : "Choose a type"}
+            options={urlTrackTypeSchema.options.map((value) => [value, urlTrackTypeLabels[value]])}
             onChange={(value) => onChange({ type: value })}
           />
           <Choice<TrackVisibility>
@@ -480,7 +476,7 @@ function RequestRow({
           <Close fontSize="small" />
         </IconButton>
       </Box>
-      <MetadataFields fields={fields} disabled={disabled} onChange={onFieldsChange} />
+      <TrackMetadataEditor value={fields} disabled={disabled} onChange={onFieldsChange} />
       {failure && (
         <Typography variant="body2" color="error">
           {failure}
@@ -503,7 +499,7 @@ type ColorFieldProps = {
 
 /** A track's color, typed as `#RRGGBB` or picked. */
 function ColorField({ trackName, color, fallback, effect, disabled, onChange }: ColorFieldProps) {
-  const picked = color && hexColor.test(color) ? color : (fallback ?? "#000000");
+  const picked = color && isHexColor(color) ? color : (fallback ?? "#000000");
   return (
     <TextField
       size="small"
@@ -585,66 +581,6 @@ function colorEffect(type: UrlTrackType | undefined, preset: BigBedPreset | unde
     default:
       return undefined;
   }
-}
-
-type MetadataFieldsProps = {
-  fields: MetadataField[];
-  disabled: boolean;
-  onChange: (fields: MetadataField[]) => void;
-};
-
-/** Name and value pairs for one track's metadata, until the shared metadata editor (#435). */
-function MetadataFields({ fields, disabled, onChange }: MetadataFieldsProps) {
-  const change = (key: string, update: Partial<MetadataField>) =>
-    onChange(fields.map((field) => (field.key === key ? { ...field, ...update } : field)));
-  return (
-    <Box
-      component="fieldset"
-      aria-label="Metadata"
-      sx={{ border: 0, m: 0, p: 0, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}
-    >
-      {fields.map((field) => (
-        <Box key={field.key} sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-          <TextField
-            // oxlint-disable-next-line jsx-a11y/no-autofocus -- A field just added is typed into next.
-            autoFocus={field.name === "" && field.value === ""}
-            size="small"
-            label="Field"
-            value={field.name}
-            disabled={disabled}
-            onChange={(event) => change(field.key, { name: event.target.value })}
-            sx={{ flex: 1 }}
-          />
-          <TextField
-            size="small"
-            label="Value"
-            value={field.value}
-            disabled={disabled}
-            onChange={(event) => change(field.key, { value: event.target.value })}
-            sx={{ flex: 2 }}
-          />
-          <IconButton
-            aria-label={`Remove the field ${field.name || "without a name"}`}
-            size="small"
-            onClick={() => onChange(fields.filter(({ key }) => key !== field.key))}
-            disabled={disabled}
-          >
-            <Close fontSize="small" />
-          </IconButton>
-        </Box>
-      ))}
-      <Box>
-        <Button
-          size="small"
-          startIcon={<Add />}
-          disabled={disabled}
-          onClick={() => onChange([...fields, newField()])}
-        >
-          Add metadata field
-        </Button>
-      </Box>
-    </Box>
-  );
 }
 
 /** A grid cell spanning `span` of a row's four columns on wider screens. */
