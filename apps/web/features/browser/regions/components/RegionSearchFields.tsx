@@ -46,14 +46,22 @@ const looksLikeCoordinates = (text: string) => {
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+type RegionSearchOptions = {
+  /** Whether a gene's name can give the region; without it, only coordinates can. */
+  genes?: boolean;
+};
+
 /**
  * Text being typed for a region, as coordinates or a gene's name, while it is open; the genes
  * its name suggests; and why it is not a region when it is not.
  */
-export function useRegionSearch(assembly: AssemblyDefinition) {
+export function useRegionSearch(
+  assembly: AssemblyDefinition,
+  { genes: byGene = true }: RegionSearchOptions = {},
+) {
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const searchAssembly = geneSearchAssembly(assembly);
+  const searchAssembly = byGene ? geneSearchAssembly(assembly) : undefined;
   // Coordinates, even half typed, never need a search, and nor does an assembly the search lacks.
   const geneName = text !== null && searchAssembly && !looksLikeCoordinates(text) ? text : "";
   const search = useEntityAutocomplete(geneName, {
@@ -115,6 +123,8 @@ export function useRegionSearch(assembly: AssemblyDefinition) {
       );
       return undefined;
     },
+    /** Shows `error`, such as when the browser refuses the region. */
+    fail: (error: string) => setError(error),
   };
 }
 
@@ -133,7 +143,10 @@ function toGenes(results: readonly Result[], text: string): Gene[] {
 
 type RegionSearchFieldsProps = {
   search: RegionSearch & { text: string };
+  /** Called by Escape, and by Cancel, which close the box but not what holds it. */
   onCancel: () => void;
+  /** Draws a border around the box, to set it apart within a larger form. */
+  framed?: boolean;
 };
 
 /**
@@ -141,7 +154,7 @@ type RegionSearchFieldsProps = {
  * a gene's name, which suggests genes as it is typed; why it does not apply; then Apply and
  * Cancel.
  */
-export function RegionSearchFields({ search, onCancel }: RegionSearchFieldsProps) {
+export function RegionSearchFields({ search, onCancel, framed }: RegionSearchFieldsProps) {
   const { text, error, genes, loading, change, searchingGenes } = search;
   const errorId = useId();
   const label = searchingGenes ? "Coordinates or gene" : "Coordinates";
@@ -150,6 +163,7 @@ export function RegionSearchFields({ search, onCancel }: RegionSearchFieldsProps
       label={label}
       error={error ? { id: errorId, text: error } : null}
       onCancel={onCancel}
+      framed={framed}
     >
       <Autocomplete<Gene, false, false, true>
         freeSolo

@@ -7,6 +7,9 @@ export const screenGraphqlEndpoint = "https://screen.api.wenglab.org/graphql";
 /** Searches are small queries; anything larger is refused. */
 const maxQueryBytes = 16 * 1024;
 
+/** How long the gateway has to answer a search before the relay gives up on it. */
+const gatewayTimeoutMs = 10_000;
+
 /**
  * The gene search `@weng-lab/ui-components` sends. The relay sends this text, never the page's,
  * so the key can only look up genes.
@@ -89,12 +92,19 @@ export function createScreenGraphql({
     const variables = geneVariables(body);
     if (!variables) return refuse(400, "Only gene search is available");
 
-    const reply = await fetch(screenGraphqlEndpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ query: geneQuery, variables }),
-      cache: "no-store",
-    });
+    let reply: Response;
+    try {
+      reply = await fetch(screenGraphqlEndpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ query: geneQuery, variables }),
+        cache: "no-store",
+        // Stops when the page drops the search, as each keystroke does, or the gateway hangs.
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(gatewayTimeoutMs)]),
+      });
+    } catch {
+      return refuse(502, "Search is not available");
+    }
     const contentType = reply.headers.get("content-type");
     return new Response(reply.body, {
       status: reply.status,
@@ -103,7 +113,6 @@ export function createScreenGraphql({
   };
 }
 
-/** The gene search's variables, or undefined when the body asks for anything else. */
 /**
  * The request's body, read until it passes `limit` bytes, so a large body sent without its
  * length is never held whole; undefined when it is larger.
@@ -128,6 +137,7 @@ async function readUpTo(request: Request, limit: number): Promise<Uint8Array | u
   }
 }
 
+/** The gene search's variables, or undefined when the body asks for anything else. */
 function geneVariables(body: Uint8Array): GeneVariables | undefined {
   let parsed: unknown;
   try {

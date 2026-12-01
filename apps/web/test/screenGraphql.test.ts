@@ -191,3 +191,36 @@ it("stops reading a body sent without its length once it passes the limit", asyn
   expect(pulled).toBeLessThan(20);
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("stops the gateway's search when the page drops it, and answers 502 when the gateway fails", async () => {
+  let gatewaySignal: AbortSignal | undefined;
+  const fetch = vi.fn<typeof globalThis.fetch>(
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        gatewaySignal = init!.signal!;
+        gatewaySignal.addEventListener("abort", () => reject(gatewaySignal!.reason));
+      }),
+  );
+  const relay = createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch });
+  const page = new AbortController();
+  const request = new Request("http://localhost/api/screen-graphql", {
+    method: "POST",
+    body: query,
+    signal: page.signal,
+  });
+
+  const reply = relay(request);
+  await vi.waitFor(() => expect(gatewaySignal).toBeDefined());
+  expect(gatewaySignal!.aborted).toBe(false);
+  page.abort();
+  expect(gatewaySignal!.aborted).toBe(true);
+  expect((await reply).status).toBe(502);
+
+  // A gateway that cannot be reached is a 502 too, not an unhandled error.
+  fetch.mockImplementation(async () => {
+    throw new TypeError("fetch failed");
+  });
+  const failed = await relay(search());
+  expect(failed.status).toBe(502);
+  expect(await failed.json()).toEqual({ message: "Search is not available" });
+});
