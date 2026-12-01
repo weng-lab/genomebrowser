@@ -67,7 +67,9 @@ export function createSessionTransport(base = "/api/sessions") {
     /** Fails with `NOT_FOUND` for a deleted session rather than recreating it. */
     update: (id: string, input: SessionUpdate) =>
       request(`/${encodeURIComponent(id)}`, sessionSchema, json("PUT", input)),
-    remove: (id: string) => request(`/${encodeURIComponent(id)}`, z.null(), { method: "DELETE" }),
+    /** With `keepalive`, the request finishes even if the page closes. */
+    remove: (id: string, { keepalive = false } = {}) =>
+      request(`/${encodeURIComponent(id)}`, z.null(), { method: "DELETE", keepalive }),
   };
 }
 

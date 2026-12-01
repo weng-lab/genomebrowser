@@ -1110,50 +1110,36 @@ it("detaches once the session's edits can no longer be saved", async () => {
   expect(Stream.opened).toEqual([stream]);
 });
 
-it.each([false, true])(
-  "blocks commands during DELETE and recovers only on failure=%s",
-  async (fails) => {
-    await enableRemoteControl();
-    await act(async () => route.back());
-    await setRegion("chr1", 1000);
-    const stream = latest();
-    const deletion = server.hold("DELETE");
-    await click('button[aria-label="Session menu"]');
-    await click('button[aria-label="Actions for session Alpha"]');
-    await act(async () =>
-      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-        .find((item) => item.textContent === "Delete")!
-        .click(),
-    );
-    await vi.waitFor(() => expect(server.writes().at(-1)?.method).toBe("DELETE"));
-    expect(stream.closed).toBe(true);
-    const before = region();
-    // A successful DELETE may already have committed while its response is delayed.
-    if (!fails) server.stored.delete(alpha);
-    await setRegion("chr6", 6000);
-    expect(reply(server.replies.mock.calls.length - 1).result).toMatchObject({
-      ok: false,
-      code: "SESSION_CLOSED",
-    });
-    expect(region()).toBe(before);
+it("blocks commands once a session is deleted, and reconnects it when undone", async () => {
+  await enableRemoteControl();
+  await act(async () => route.back());
+  await setRegion("chr1", 1000);
+  const stream = latest();
+  await click('button[aria-label="Session menu"]');
+  await click('button[aria-label="Actions for session Alpha"]');
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((item) => item.textContent === "Delete")!
+      .click(),
+  );
+  await vi.waitFor(() => expect(heading()).not.toBe("Alpha"));
+  expect(stream.closed).toBe(true);
+  // With the session closed, a command on the closed connection reaches nothing.
+  const replies = server.replies.mock.calls.length;
+  await setRegion("chr6", 6000);
+  expect(server.replies.mock.calls.length).toBe(replies);
+  expect(server.stored.get(alpha)!.snapshot.browser.region.chromosome).toBe("chr1");
 
-    if (fails) {
-      deletion.fail();
-      await vi.waitFor(() => expect(latest()).not.toBe(stream));
-      expect(heading()).toBe("Alpha");
-      expect(region()).toBe(before);
-      await setRegion("chr2", 2000);
-      expect(reply(server.replies.mock.calls.length - 1).result.ok).toBe(true);
-      await vi.waitFor(() =>
-        expect(server.stored.get(alpha)!.snapshot.browser.region.chromosome).toBe("chr2"),
-      );
-    } else {
-      deletion.release();
-      await vi.waitFor(() => expect(heading()).not.toBe("Alpha"));
-      expect(Stream.opened).toEqual([stream]);
-    }
-  },
-);
+  await click(".MuiSnackbar-root button");
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await vi.waitFor(() => expect(latest()).not.toBe(stream));
+  await setRegion("chr2", 2000);
+  expect(reply(server.replies.mock.calls.length - 1).result.ok).toBe(true);
+  await vi.waitFor(() =>
+    expect(server.stored.get(alpha)!.snapshot.browser.region.chromosome).toBe("chr2"),
+  );
+  expect(server.writes().map(({ method }) => method)).not.toContain("DELETE");
+});
 
 it("budgets remote-control renders when a connected session is replaced", async () => {
   await enableRemoteControl();

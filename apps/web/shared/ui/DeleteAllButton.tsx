@@ -22,7 +22,7 @@ type DeleteAllButtonProps = {
 
 /**
  * A full-width button at the foot of a panel that deletes everything in it, after asking,
- * since that cannot be undone.
+ * since that removes so much at once.
  */
 export function DeleteAllButton({
   label,
