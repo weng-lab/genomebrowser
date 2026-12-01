@@ -6,7 +6,7 @@ Add custom tracks lets a user paste or upload hosted BigWig, BigBed, BigGenePred
 
 - `add-tracks-parse-errors` rejects empty input, non-HTTP(S) URLs, or malformed UCSC track lines with per-line error messages before review.
 - `add-tracks-review` parses valid URLs or track lines into editable rows showing inferred title, type, color, and metadata fields.
-- `add-tracks-table` reads cells pasted from a spreadsheet, or an uploaded `.tsv` or `.csv`, as a table: the first row names the columns, starting with `URL`, and other columns become metadata fields typed by a `(text)`, `(number)`, or `(true/false)` ending. Each row becomes an editable review row.
+- `add-tracks-table` reads cells pasted from a spreadsheet, an uploaded `.tsv` or `.csv`, or the first sheet of an uploaded Excel `.xlsx` workbook as a table: the first row names the columns, starting with `URL`, and other columns become metadata fields typed by a `(text)`, `(number)`, or `(true/false)` ending. Each row becomes an editable review row.
 - `add-tracks-table-errors` lists cells that can't be read by spreadsheet row (`Row <n>: …`), and rejects a table whose first row has no `URL` column, repeats a column, or leaves a column with values unnamed, before review.
 - `add-tracks-validation-failure` checks remote files when adding, adds none if any file fails, and shows the failure reason on the failing row with a `Remove <n> failed row(s)` action.
 - `add-tracks-success` adds valid remote tracks to the browser, renders them below existing tracks, and persists them in the saved session.
@@ -14,7 +14,7 @@ Add custom tracks lets a user paste or upload hosted BigWig, BigBed, BigGenePred
 ## How to get to it (user POV)
 
 - Open a session at `/browser/<id>` and click `Add tracks` in the browser toolbar.
-- Paste one or more URLs or UCSC track lines into `URLs, track lines, or spreadsheet cells`, or click `Upload a file` to load a `.txt`, `.tsv`, or `.csv` file.
+- Paste one or more URLs or UCSC track lines into `URLs, track lines, or spreadsheet cells`, or click `Upload a file` to load a `.txt`, `.tsv`, `.csv`, or `.xlsx` file.
 - Copy cells from a spreadsheet, with its header row, and paste them into the same box.
 - Click `Review`, adjust any row fields (`URL`, `Title`, `Type`, `Visibility`, `Color`, `BED columns` / `BAI index URL`, metadata), and click `Add <n> track(s)`.
 
@@ -39,4 +39,5 @@ Preconditions:
 - Closing the dialog while `Checking files…` is active cancels the check and adds nothing.
 - Text is read as a table only when its first line holds a tab, as copied spreadsheet cells do, or is just `URL`. Cells separated by spaces are read as URLs or track lines.
 - Table rows are numbered as the spreadsheet numbers them: the header is row 1, and blank rows count.
+- An `.xlsx` upload reads only the first sheet, and each formula gives the result the spreadsheet last saved.
 - If `downloads.wenglab.org` is unreachable from the test environment, report `add-tracks-success` as blocked by network reachability rather than weakening the file check.
