@@ -10,6 +10,7 @@ import {
   type AccountSettingsStore,
 } from "../features/account/server/settings";
 import type { AgentAccount } from "../features/agent/server/access";
+import { createScreenGraphql } from "../features/browser/server/screenGraphql";
 import { readCommandCredential } from "../features/agent/server/credential";
 import { agentRedisNamespace } from "../features/agent/server/deployment";
 import { createAgentThreads, type AgentThreads } from "../features/agent/server/threads";
@@ -51,6 +52,11 @@ export async function getAccountSettings(): Promise<AccountSettingsStore> {
 /** Agent threads of the signed-in user's sessions. */
 export async function getAgentThreads(): Promise<AgentThreads> {
   return (await getServices()).agentThreads;
+}
+
+/** Relays the signed-in user's searches, such as for genes, to the lab's GraphQL gateway. */
+export function getScreenGraphql() {
+  return createScreenGraphql({ identity: clerkIdentity, apiKey: process.env.SCREEN_API_KEY });
 }
 
 /** The signed-in account, as its browser tabs act for it. */

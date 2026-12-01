@@ -121,10 +121,9 @@ it("renames, recolors, moves, hides, visits, and deletes regions, saving them", 
     ),
   );
   const coordinates = () => menu()!.querySelector('form[aria-label="Edit coordinates"]')!;
-  const positions = () => [...coordinates().querySelectorAll("input")];
-  expect(positions().map((input) => input.value)).toEqual(["5,225,001", "5,305,000"]);
-  await type(positions()[0], "5,280,601");
-  await type(positions()[1], "5,281,000");
+  const box = () => coordinates().querySelector("input")!;
+  expect(box().value).toBe("chr11:5,225,001-5,305,000");
+  await type(box(), "chr11:5,280,601-5,281,000");
   await click(button(coordinates(), "Apply"));
   await vi.waitFor(() => expect(menu()).toBeNull());
   const hs2 = { chromosome: "chr11", start: 5_280_600, end: 5_281_000 };
@@ -214,7 +213,7 @@ it("adds the current view as a region, named Region and a number unless named", 
   expect(cards()).toHaveLength(2);
 });
 
-it("adds a region by coordinates on the shown chromosome, which start as the view's", async () => {
+it("adds a region by coordinates typed in one box, which start as the view's", async () => {
   await act(async () => root!.render(<WorkspaceApp />));
   const add = await vi.waitFor(() => {
     const found = container!.querySelector<HTMLButtonElement>('button[aria-label="Add region"]');
@@ -222,34 +221,47 @@ it("adds a region by coordinates on the shown chromosome, which start as the vie
     return found!;
   });
   const form = () => container!.querySelector<HTMLFormElement>('form[aria-label="Add region"]');
-  const coordinates = () => form()!.querySelector('fieldset[aria-label="Coordinates"]');
-  const position = (index: number) => coordinates()!.querySelectorAll("input")[index];
+  const coordinates = () => form()!.querySelector('fieldset[aria-label="Coordinates or gene"]');
+  const box = () => coordinates()!.querySelector("input")!;
 
   await click(add);
-  await click(button(form()!, "Add by coordinates"));
+  await click(button(form()!, "Add by coordinates or gene"));
   expect(button(form()!, "Add current region")).toBeUndefined();
-  expect([position(0).value, position(1).value]).toEqual(["5,225,001", "5,305,000"]);
-  expect(document.activeElement).toBe(position(0));
+  expect(coordinates()!.querySelectorAll("input")).toHaveLength(1);
+  expect(box().value).toBe("chr11:5,225,001-5,305,000");
+  // It opens focused and selected, so a pasted region replaces the view's.
+  expect(document.activeElement).toBe(box());
+  expect([box().selectionStart, box().selectionEnd]).toEqual([0, box().value.length]);
 
-  // Escape and Cancel leave the coordinates, keeping the form open.
+  // Escape and Cancel leave the box, keeping the form open.
   await act(async () =>
-    position(0).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    box().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
   );
   expect(coordinates()).toBeNull();
-  expect(document.activeElement).toBe(button(form()!, "Add by coordinates"));
-  await click(button(form()!, "Add by coordinates"));
+  expect(document.activeElement).toBe(button(form()!, "Add by coordinates or gene"));
+  await click(button(form()!, "Add by coordinates or gene"));
   await click(button(coordinates()!, "Cancel"));
   expect(coordinates()).toBeNull();
 
-  await click(button(form()!, "Add by coordinates"));
-  await type(position(1), "5,000,000");
+  await click(button(form()!, "Add by coordinates or gene"));
+  await type(box(), "chr11:5,225,001-5,000,000");
   await click(button(coordinates()!, "Apply"));
-  expect(coordinates()!.textContent).toContain("End must be after start");
-  expect(position(1).getAttribute("aria-invalid")).toBe("true");
+  expect(coordinates()!.textContent).toContain("Enter coordinates like");
+  expect(box().getAttribute("aria-invalid")).toBe("true");
   expect(saved().highlights).toEqual([]);
+  // Coordinates, even half typed, are never looked up as a gene, after the search's pause either.
+  await type(box(), "chr3:181");
+  await type(box(), "chr3 181711924");
+  await act(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 400);
+      }),
+  );
+  expect(server.screenGraphql).not.toHaveBeenCalled();
 
-  await type(position(0), "5,300,001");
-  await type(position(1), "5,310,000");
+  // Coordinates may be on another chromosome than the one shown.
+  await type(box(), "chr12:53,380,001-53,395,000");
   await type(form()!.querySelector("input")!, "HS3");
   await click(button(coordinates()!, "Apply"));
   expect(form()).toBeNull();
@@ -257,10 +269,108 @@ it("adds a region by coordinates on the shown chromosome, which start as the vie
     expect(saved().highlights).toEqual([
       expect.objectContaining({
         name: "HS3",
-        region: { chromosome: "chr11", start: 5_300_000, end: 5_310_000 },
+        region: { chromosome: "chr12", start: 53_380_000, end: 53_395_000 },
       }),
     ]),
   );
+});
+
+it("adds a gene's span as a region from the same box, named for the gene", async () => {
+  // The search gives spans one-based and inclusive; regions are zero-based and half-open.
+  const sox2 = { chromosome: "chr3", start: 181_711_925, end: 181_714_436 };
+  const sox21 = { chromosome: "chr13", start: 94_709_622, end: 94_712_399 };
+  const sox2Region = { ...sox2, start: 181_711_924 };
+  const sox21Region = { ...sox21, start: 94_709_621 };
+  server.screenGraphql.mockImplementation(async (_url, init) => {
+    const { variables } = JSON.parse(init.body as string);
+    const prefix = String(variables.name_prefix).toUpperCase();
+    const gene = [
+      { id: "ENSG00000125285", name: "SOX21", description: "SRY-box 21", coordinates: sox21 },
+      { id: "ENSG00000181449", name: "SOX2", description: "SRY-box 2", coordinates: sox2 },
+    ].filter((each) => each.name.startsWith(prefix));
+    return Response.json({ data: { gene } });
+  });
+  await act(async () => root!.render(<WorkspaceApp />));
+  const add = await vi.waitFor(() => {
+    const found = container!.querySelector<HTMLButtonElement>('button[aria-label="Add region"]');
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  const form = () => container!.querySelector<HTMLFormElement>('form[aria-label="Add region"]');
+  const fields = () => form()!.querySelector('fieldset[aria-label="Coordinates or gene"]');
+  const box = () => fields()!.querySelector("input")!;
+  const nameField = () => form()!.querySelector("input")!;
+  const option = (name: string) =>
+    vi.waitFor(() => {
+      const found = [...document.querySelectorAll('[role="option"]')].find(
+        (item) => item.querySelector("p")?.textContent === name,
+      );
+      expect(found).toBeDefined();
+      return found!;
+    });
+
+  await click(add);
+  await click(button(form()!, "Add by coordinates or gene"));
+
+  // A name the search does not know is refused.
+  await type(box(), "notagene");
+  await vi.waitFor(() => expect(server.screenGraphql).toHaveBeenCalled());
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain("Looking up genes"));
+  await click(button(fields()!, "Apply"));
+  expect(fields()!.textContent).toContain("No gene in hg38 is named notagene");
+  expect(saved().highlights).toEqual([]);
+
+  // Choosing a suggestion puts the gene's name in the box, and the gene names the region.
+  await type(box(), "sox");
+  await click(await option("SOX2"));
+  expect(box().value).toBe("SOX2");
+  expect(nameField().placeholder).toBe("SOX2");
+  await click(button(fields()!, "Apply"));
+  expect(form()).toBeNull();
+  await vi.waitFor(() =>
+    expect(saved().highlights).toEqual([
+      expect.objectContaining({ name: "SOX2", region: sox2Region }),
+    ]),
+  );
+
+  // A typed name that matches a gene exactly applies without choosing it, and a given name wins.
+  await click(add);
+  await click(button(form()!, "Add by coordinates or gene"));
+  await type(nameField(), "Neighbor");
+  await type(box(), "sox21");
+  await option("SOX21");
+  await click(button(fields()!, "Apply"));
+  expect(form()).toBeNull();
+  await vi.waitFor(() =>
+    expect(saved().highlights).toEqual([
+      expect.objectContaining({ name: "SOX2" }),
+      expect.objectContaining({ name: "Neighbor", region: sox21Region }),
+    ]),
+  );
+
+  // When the search fails, it says so, rather than that no gene has the name or what an
+  // earlier lookup suggested.
+  await click(add);
+  await click(button(form()!, "Add by coordinates or gene"));
+  await type(box(), "sox");
+  await option("SOX2");
+  server.screenGraphql.mockImplementation(async () =>
+    Response.json({ message: "Search is not configured" }, { status: 503 }),
+  );
+  await type(box(), "hbb");
+  await vi.waitFor(() =>
+    expect(server.screenGraphql).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ body: expect.stringContaining('"hbb"') }),
+    ),
+  );
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain("Looking up genes"));
+  expect(document.querySelectorAll('[role="option"]')).toHaveLength(0);
+  await click(button(fields()!, "Apply"));
+  expect(fields()!.textContent).toContain(
+    "Gene search is not available right now. Enter coordinates instead.",
+  );
+  expect(saved().highlights).toHaveLength(2);
 });
 
 it("makes an empty group from the heading, with no color, that regions join and leave", async () => {

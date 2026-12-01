@@ -37,6 +37,7 @@
     "@weng-lab/genomebrowser": "workspace:*",
     "@weng-lab/genomebrowser-tracks": "workspace:*",
     "@weng-lab/genomebrowser-ui": "workspace:*",
+    "@weng-lab/ui-components": "catalog:",
     "drizzle-orm": "^0.45.4",
     "effect": "^4.0.5",
     "eve": "^1.3.0",

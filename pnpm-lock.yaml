@@ -326,6 +326,9 @@ importers:
       '@weng-lab/genomebrowser-ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@weng-lab/ui-components':
+        specifier: 'catalog:'
+        version: 3.3.0(59bfb49a3883a6dad5009e1152269108)
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)

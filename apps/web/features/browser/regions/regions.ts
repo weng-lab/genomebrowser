@@ -1,10 +1,12 @@
-import type {
-  AssemblyDefinition,
-  BrowserHighlightMutationResult,
-  BrowserStoreInstance,
-  GenomicRegion,
-  Highlight,
-  MutationFailure,
+import {
+  normalizeRegion,
+  parseDisplayRegion,
+  type AssemblyDefinition,
+  type BrowserHighlightMutationResult,
+  type BrowserStoreInstance,
+  type GenomicRegion,
+  type Highlight,
+  type MutationFailure,
 } from "@weng-lab/genomebrowser";
 import { hexColorMessage, isHexColor, swatchColors } from "../../../shared/ui/color";
 
@@ -132,55 +134,54 @@ export function regionOf(highlight: Highlight, shownChromosome: string): Genomic
 export const sameRegion = (a: GenomicRegion, b: GenomicRegion) =>
   a.chromosome === b.chromosome && a.start === b.start && a.end === b.end;
 
-/** Typed start and end positions: one-based and inclusive, as regions show them. */
-export type Positions = { start: string; end: string };
-
-export type PositionsResult =
-  | { ok: true; region: GenomicRegion }
-  | { ok: false; field: keyof Positions; error: string };
-
 /** A position as regions show it, with its digits grouped by commas. */
 export const formatPosition = (position: number) => position.toLocaleString("en-US");
 
-/** Shows `region`'s bounds as the positions a person would type for it. */
-export const positionsOf = (region: Pick<GenomicRegion, "start" | "end">): Positions => ({
-  start: formatPosition(region.start + 1),
-  end: formatPosition(region.end),
-});
+/** `region`'s positions as a person reads them: one-based and inclusive, without a chromosome. */
+export const positionsText = (region: Pick<GenomicRegion, "start" | "end">) =>
+  `${formatPosition(region.start + 1)}-${formatPosition(region.end)}`;
+
+export type RegionTextResult = { ok: true; region: GenomicRegion } | { ok: false; error: string };
+
+const regionTextFormat = "Enter coordinates like chr11:5,225,001-5,305,000";
 
 /**
- * Reads a typed position: plain digits, or digits that commas group in threes. A misplaced
- * comma is refused, so a typo cannot quietly read as another position.
+ * The region typed or pasted as one box of text, such as `chr11:5,225,001-5,305,000`, or why it
+ * is not one. Positions are one-based and inclusive, as regions show them; three BED fields read
+ * as BED. The region must lie on one of the assembly's chromosomes, within its length; the
+ * chromosome's name may be typed in any case, such as `chrx`.
  */
-function readPosition(text: string) {
-  const typed = text.trim();
-  return /^(\d+|\d{1,3}(,\d{3})+)$/.test(typed) ? Number(typed.replaceAll(",", "")) : undefined;
+export function regionFromText(text: string, assembly: AssemblyDefinition): RegionTextResult {
+  let typed: GenomicRegion;
+  try {
+    typed = parseDisplayRegion(text);
+  } catch {
+    return { ok: false, error: regionTextFormat };
+  }
+  const chromosome = chromosomeNamed(typed.chromosome, assembly);
+  if (chromosome === undefined)
+    return { ok: false, error: `${typed.chromosome} is not a chromosome in ${assembly.id}` };
+  const result = normalizeRegion({ ...typed, chromosome }, assembly);
+  if (result.ok && !result.clamped) return { ok: true, region: result.region };
+  if (!result.ok && (result.code === "REVERSED_REGION" || result.code === "ZERO_WIDTH_REGION"))
+    return { ok: false, error: "End must be after start" };
+  // Positions too large to count exactly are not coordinates at all.
+  if (!result.ok && result.code !== "OUTSIDE_CHROMOSOME")
+    return { ok: false, error: regionTextFormat };
+  const length = formatPosition(assembly.chromosomes[chromosome]);
+  return {
+    ok: false,
+    error: `Coordinates must be within ${chromosome}, which runs from 1 to ${length}`,
+  };
 }
 
-const positionFormat = (field: string) => `${field} must be a position like 5,225,001`;
-
 /**
- * The region on `chromosome` between typed `positions`, or the field at fault and why. The
- * region must lie within the chromosome.
+ * The assembly's name for `typed`: the chromosome it names exactly, or else the only one it
+ * names ignoring case. Names that differ only in case are never mistaken for each other.
  */
-export function regionFromPositions(
-  chromosome: string,
-  positions: Positions,
-  assembly: AssemblyDefinition,
-): PositionsResult {
-  const start = readPosition(positions.start);
-  const end = readPosition(positions.end);
-  const length = assembly.chromosomes[chromosome];
-  if (start === undefined) return { ok: false, field: "start", error: positionFormat("Start") };
-  if (start < 1) return { ok: false, field: "start", error: "Start must be a position from 1" };
-  if (end === undefined) return { ok: false, field: "end", error: positionFormat("End") };
-  if (end < 1) return { ok: false, field: "end", error: "End must be a position from 1" };
-  if (end < start) return { ok: false, field: "end", error: "End must be after start" };
-  if (length !== undefined && end > length)
-    return {
-      ok: false,
-      field: "end",
-      error: `End must be within ${chromosome}, which ends at ${formatPosition(length)}`,
-    };
-  return { ok: true, region: { chromosome, start: start - 1, end } };
+function chromosomeNamed(typed: string, assembly: AssemblyDefinition) {
+  if (Object.hasOwn(assembly.chromosomes, typed)) return typed;
+  const folded = typed.toLowerCase();
+  const matches = Object.keys(assembly.chromosomes).filter((name) => name.toLowerCase() === folded);
+  return matches.length === 1 ? matches[0] : undefined;
 }

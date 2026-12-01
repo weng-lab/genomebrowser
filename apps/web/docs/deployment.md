@@ -99,6 +99,10 @@ Set `REDIS_URL` to a Redis server that supports publish/subscribe and Lua script
 
 An agent's MCP call and the client's command stream can run in different function instances, and Redis passes commands and replies between them. It holds no application data, only short-lived leases naming each session's connection. Every key starts with the deployment's ID, so Preview and Production can share a server without one deployment's agents reaching another's clients. Without Redis, sessions still save, but MCP calls fail with `RELAY_UNAVAILABLE`.
 
+## Gene search
+
+Set `SCREEN_API_KEY` to a key for the lab's GraphQL gateway, from [console.wenglab.org](https://console.wenglab.org/). The browser's gene search posts to `/api/screen-graphql`, which relays signed-in users' gene lookups, and nothing else, to `https://screen.api.wenglab.org/graphql` with the key, so the key never reaches the page or serves other queries. Without it, the route answers `Search is not configured`, the box says gene search is not available, and coordinates and the rest of the app still work.
+
 ## Apply migrations
 
 Builds do not run migrations. Preview and Production have separate databases, so apply reviewed migrations to both before deploying code that needs them. A migration takes effect at once for every deployment using that database, so prefer changes the deployed code tolerates, such as adding columns.
@@ -167,15 +171,16 @@ Open the deployment, sign in, create a session, change the region, then reload a
 
 To check remote control, open a session with remote control on and confirm the AI Assist panel shows Connected. If it keeps reconnecting, find `Remote control request failed` or `Command relay Redis error` in the runtime logs for `/api/sessions/<id>/commands`.
 
-| Error                                                             | Cause and fix                                                                                               |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Clerk `host_invalid` in the browser                               | Production instance keys on a domain outside `wenglab.org`. Use development keys or a `wenglab.org` domain. |
-| `… is required for Cloud SQL`                                     | A Cloud SQL variable is missing for that environment. Set it and redeploy.                                  |
-| `The audience in ID Token … does not match the expected audience` | The Google provider does not allow `https://vercel.com/TEAM_SLUG`. Add it as an allowed audience.           |
-| `Permission 'iam.serviceAccounts.getAccessToken' denied`          | No `roles/iam.workloadIdentityUser` binding for this environment's subject. Add the binding.                |
-| `password authentication failed`                                  | `DB_USER` or `DB_PASSWORD` is wrong.                                                                        |
-| `column … does not exist` or `relation … does not exist`          | The database schema is behind the code. Apply the migrations.                                               |
-| `permission denied for table …`                                   | The app's login lacks grants on a table. Grant access as the table owner.                                   |
-| `REDIS_URL must be set for agent commands`                        | `REDIS_URL` is missing for that environment. Set it and redeploy.                                           |
+| Error                                                                   | Cause and fix                                                                                               |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Clerk `host_invalid` in the browser                                     | Production instance keys on a domain outside `wenglab.org`. Use development keys or a `wenglab.org` domain. |
+| `… is required for Cloud SQL`                                           | A Cloud SQL variable is missing for that environment. Set it and redeploy.                                  |
+| `The audience in ID Token … does not match the expected audience`       | The Google provider does not allow `https://vercel.com/TEAM_SLUG`. Add it as an allowed audience.           |
+| `Permission 'iam.serviceAccounts.getAccessToken' denied`                | No `roles/iam.workloadIdentityUser` binding for this environment's subject. Add the binding.                |
+| `password authentication failed`                                        | `DB_USER` or `DB_PASSWORD` is wrong.                                                                        |
+| `column … does not exist` or `relation … does not exist`                | The database schema is behind the code. Apply the migrations.                                               |
+| `permission denied for table …`                                         | The app's login lacks grants on a table. Grant access as the table owner.                                   |
+| `REDIS_URL must be set for agent commands`                              | `REDIS_URL` is missing for that environment. Set it and redeploy.                                           |
+| Gene search says it is not available; `/api/screen-graphql` answers 503 | `SCREEN_API_KEY` is missing for that environment. Set it and redeploy.                                      |
 
 [Back to the app README](../README.md)

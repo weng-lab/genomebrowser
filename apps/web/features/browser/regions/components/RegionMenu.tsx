@@ -29,7 +29,7 @@ import {
   setRegionColor,
   setRegionsHidden,
 } from "../regions";
-import { CoordinateFields, isOpen, useCoordinates } from "./CoordinateFields";
+import { isSearchOpen, RegionSearchFields, useRegionSearch } from "./RegionSearchFields";
 
 type RegionMenuProps = {
   highlight: Highlight;
@@ -79,10 +79,12 @@ function RegionMenu({
   const useBrowserStore = browserStore;
   const useRegionGroupStore = regionGroupStore;
   const shownChromosome = useBrowserStore((state) => state.region.chromosome);
+  const assembly = useBrowserStore((state) => state.assembly);
   const groups = useRegionGroupStore((state) => state.groups);
   const current = groups.find((group) => group.regionIds.includes(highlight.id));
   const [groupMenu, setGroupMenu] = useState<HTMLElement | null>(null);
-  const coordinates = useCoordinates();
+  // Editing moves the region, which keeps its name, so only coordinates are read.
+  const coordinates = useRegionSearch(assembly, { genes: false });
   const hidden = highlight.hidden === true;
   const act = (action: () => void) => () => {
     onClose();
@@ -94,21 +96,21 @@ function RegionMenu({
       action();
     });
 
-  if (isOpen(coordinates))
+  if (isSearchOpen(coordinates))
     return (
       <Box
         component="form"
         aria-label="Edit coordinates"
         onSubmit={(event) => {
           event.preventDefault();
-          const region = coordinates.read(browserStore.getState().assembly);
-          if (!region) return;
-          const result = moveRegion(browserStore, highlight.id, region);
+          const found = coordinates.read();
+          if (!found) return;
+          const result = moveRegion(browserStore, highlight.id, found.region);
           if (result.ok) onClose();
-          else coordinates.fail("end", result.error);
+          else coordinates.fail(result.error);
         }}
       >
-        <CoordinateFields coordinates={coordinates} onCancel={coordinates.close} framed={false} />
+        <RegionSearchFields search={coordinates} onCancel={coordinates.close} framed={false} />
       </Box>
     );
 
