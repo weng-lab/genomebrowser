@@ -18,6 +18,7 @@
     "db:stop": "docker compose stop",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "templates": "uv run scripts/trackTemplates.py",
     "sessions:import-sqlite": "node --env-file-if-exists=.env.local scripts/importSqliteSessions.ts"
   },
   "dependencies": {
@@ -59,6 +60,7 @@
     "@types/react-dom": "catalog:",
     "@weng-lab/render-probe": "workspace:*",
     "drizzle-kit": "^0.31.11",
+    "fflate": "^0.8.3",
     "jsdom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

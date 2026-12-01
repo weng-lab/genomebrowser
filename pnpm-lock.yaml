@@ -390,6 +390,9 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       jsdom:
         specifier: 'catalog:'
         version: 26.1.0(supports-color@8.1.1)
