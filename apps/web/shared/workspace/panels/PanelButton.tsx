@@ -6,7 +6,7 @@ import { visuallyHidden } from "../../ui/theme";
 import { narrowTitleRow } from "../frame/layout";
 
 type PanelButtonProps = {
-  /** The panel's title, which the button shows. */
+  /** The main tab's title, which the button shows. */
   title: string;
   icon?: ReactNode;
   open: boolean;
@@ -14,19 +14,19 @@ type PanelButtonProps = {
 };
 
 /**
- * Shows or hides the right panel from the page's title row. It stays in place while the
- * panel is open, highlighted, and the panel's own close button hides it too.
+ * Shows the page's main right panel tab from the title row, opening it if it was closed, or
+ * hides the right panel while that tab shows. It stays in place, highlighted while the tab shows.
+ * It names no shortcut: Ctrl+Alt+B hides the whole panel whichever tab shows.
  */
 export function PanelButton({ title, icon, open, onToggle }: PanelButtonProps) {
   return (
-    <Tooltip title={`${open ? "Hide" : "Show"} ${title} panel (Ctrl+Alt+B)`} placement="bottom">
+    <Tooltip title={`${open ? "Hide" : "Show"} ${title}`} placement="bottom">
       <Button
         variant="outlined"
         size="small"
         startIcon={icon}
         aria-expanded={open}
         aria-controls="right-panel"
-        aria-keyshortcuts="Control+Alt+b"
         onClick={onToggle}
         sx={[buttonSx, icon !== undefined && iconOnlyWhenNarrowSx, open && openSx]}
       >
@@ -57,7 +57,7 @@ const iconOnlyWhenNarrowSx = {
   [narrowTitleRow]: { minWidth: 0, px: 0.75, "& .MuiButton-startIcon": { mx: 0 } },
 } as const;
 
-/** Filled with the primary color while the panel is open, like the panel's title row. */
+/** Filled with the primary color while its tab shows, like the panel's title row. */
 const openSx = {
   color: "primary.contrastText",
   borderColor: "primary.main",

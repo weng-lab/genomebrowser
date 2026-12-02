@@ -12,7 +12,7 @@ Settings and MCP remote control lets a signed-in user allow or disallow AI agent
 ## How to get to it (user POV)
 
 - Click `Settings` at the bottom of the left navigation rail (or visit `/settings`) and toggle `Allow agents to control my open session`.
-- On `/browser/<id>`, view the `AI Assist` right panel (open by default; toggle with `Hide AI Assist panel (Ctrl+Alt+B)` / `Show AI Assist panel (Ctrl+Alt+B)` or `Ctrl+Alt+B`).
+- On `/browser/<id>`, view the `AI Assist` tab in the right panel (shown by default). The title row's `AI Assist` button shows or hides it; `Ctrl+Alt+B` or `Hide right panel` hides or shows the whole right panel.
 - Connect an MCP client to `http://localhost:<port>/api/mcp` with `Authorization: Bearer <clerk-session-token>` and the open session's `sessionId` from `/browser/<id>`.
 
 ## Driving it with verify-web

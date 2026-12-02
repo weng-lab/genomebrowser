@@ -6,6 +6,7 @@ Agent chat lets a signed-in user ask the integrated agent in the browser's `AI A
 
 - `chat-send` sends a message from `Message the agent` with `Send` (or Enter), shows it under `You` in the `Agent conversation` log, and shows the agent's reply and tool steps under `Agent`.
 - `chat-stop` shows `Stop` and `Working…` while a run is in progress; `Stop` ends the run and keeps changes already applied.
+- `chat-tab` shows the chat as the `AI Assist` tab, the first tab in the right panel's tab strip. `Close AI Assist` on the tab removes it from the strip but keeps the conversation and any run going; the `AI Assist` button in the title row opens it again as it was.
 - `chat-thread` keeps one conversation per session: it reappears after a reload, and `New conversation` (shown only when no run is in progress) starts it clean.
 - `chat-switch-warning` asks `Your agent is still working. Switching sessions will stop it.` before opening another session during a run.
 - `control-lock` dims the browser and shows `The agent has control of the browser while it works.` with `Stop` while the agent holds control; an external MCP client's hold shows `Take back control` instead.
@@ -13,7 +14,7 @@ Agent chat lets a signed-in user ask the integrated agent in the browser's `AI A
 
 ## How to get to it (user POV)
 
-- On `/browser/<id>`, open the `AI Assist` right panel (open by default; toggle with `Ctrl+Alt+B`). The message box is enabled once the panel reads `Connected.`.
+- On `/browser/<id>`, the right panel shows the `AI Assist` tab by default. If the tab is closed or the panel hidden, click the `AI Assist` button at the right end of the title row. `Ctrl+Alt+B` and the panel's `Hide right panel` button hide or show the whole right panel and keep its tabs. The message box is enabled once the tab reads `Connected.`.
 - Click `Settings` in the navigation rail (or visit `/settings`) and find `Agent preferences`.
 
 ## Driving it with verify-web
@@ -26,6 +27,7 @@ Preconditions:
 
 - **Send a message.** Fill `Message the agent` (`verify-web.mjs browser find label "Message the agent" fill "Go to chr12:53385000-53400000"`), click `Send`, and wait for `Working…` to disappear. The `Agent conversation` log shows the message under `You`, a tool step, and a reply under `Agent`, and the browser toolbar shows the new `chr12` region.
 - **Stop a run.** Send a request of several steps, click `Stop` while `Working…` shows, and confirm the run ends, the input re-enables, and changes made before Stop remain.
+- **Close and reopen the tab.** Send a message, click `Close AI Assist` (`verify-web.mjs browser find role button click --name "Close AI Assist" --exact`) while `Working…` shows, then click the title row's `AI Assist` button. The tab returns with the same log, and the run either still shows `Working…` or has finished with its reply.
 - **Keep the thread.** Reload (`verify-web.mjs browser reload`) and confirm the earlier messages reappear. Click `New conversation` and confirm the log is empty.
 - **Save preferences.** On `/settings`, fill `Preferences`, click `Save`, wait for `Saved`, reload, and confirm the text remains. Clear it and save again to restore the default.
 - **Proof.** Record a short video of a send and its reply (`verify-web.mjs record start agent-chat/send` … `record stop`), and screenshot the dimmed browser with its control banner if the agent took control.

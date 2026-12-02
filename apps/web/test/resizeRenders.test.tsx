@@ -60,7 +60,7 @@ it("budgets content renders when resizing the left panel", async () => {
       <WorkspacePage
         title="Browser"
         left={{ title: "Sessions", children: <LeftContent /> }}
-        right={{ title: "Assistant", children: <RightContent /> }}
+        right={[{ id: "assistant", title: "Assistant", children: <RightContent /> }]}
       >
         <CenterContent />
       </WorkspacePage>

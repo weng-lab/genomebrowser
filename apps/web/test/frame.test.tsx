@@ -26,7 +26,7 @@ function setup() {
           title="Home"
           subtitle="Overview"
           left={{ title: "Projects", children: <p>Project list</p> }}
-          right={{ title: "Assistant", children: <p>Assistant content</p> }}
+          right={[{ id: "assistant", title: "Assistant", children: <p>Assistant content</p> }]}
         >
           <p>Home content</p>
         </WorkspacePage>
@@ -40,7 +40,10 @@ it("renders native navigation and page-owned title, content, and panels", () => 
   expect(container.querySelector("header h1")?.textContent).toBe("Overview");
   expect(container.querySelector("main")?.textContent).toBe("Home content");
   expect(container.querySelector("#left-panel h2")?.textContent).toBe("Projects");
-  expect(container.querySelector("#right-panel h2")?.textContent).toBe("Assistant");
+  expect(container.querySelector('#right-panel [role="tab"]')?.textContent).toBe("Assistant");
+  expect(container.querySelector('#right-panel [role="tabpanel"]')?.textContent).toBe(
+    "Assistant content",
+  );
 });
 it("collapses independently and restores panels through accessible controls", () => {
   setup();
@@ -52,7 +55,7 @@ it("collapses independently and restores panels through accessible controls", ()
   act(() => toggle.click());
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
 });
-it("keeps the right panel's button in the title row and closes the panel from its own button", () => {
+it("keeps the right panel's button in the title row and hides the panel from its own button", () => {
   setup();
   const button = () =>
     container.querySelector<HTMLButtonElement>('header button[aria-controls="right-panel"]')!;
@@ -61,7 +64,7 @@ it("keeps the right panel's button in the title row and closes the panel from it
 
   act(() =>
     container
-      .querySelector<HTMLButtonElement>('button[aria-label="Close Assistant panel"]')!
+      .querySelector<HTMLButtonElement>('#right-panel button[aria-label="Hide right panel"]')!
       .click(),
   );
   expect(container.querySelector("#right-panel")?.hasAttribute("inert")).toBe(true);

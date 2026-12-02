@@ -10,10 +10,12 @@ import { useShownLeftPanel } from "./navigation";
 import { PageTitleRow } from "./frame/PageTitleRow";
 import { PanelButton } from "./panels/PanelButton";
 import { PanelToggleButton } from "./panels/PanelToggleButton";
+import { OpenTabProvider, useRightTabs } from "./panels/rightTabs";
 import { SidePanel } from "./panels/SidePanel";
+import { TabbedPanel } from "./panels/TabbedPanel";
 import { useTransitionEnabled } from "./useTransitionEnabled";
 import { usePanelState } from "./panels/panelState";
-import type { WorkspacePanel } from "./types";
+import type { WorkspacePanel, WorkspaceTab } from "./types";
 
 export type WorkspacePageProps = {
   title: string;
@@ -28,7 +30,12 @@ export type WorkspacePageProps = {
    * entry names one.
    */
   left?: WorkspacePanel | readonly WorkspacePanel[];
-  right?: WorkspacePanel;
+  /**
+   * The tabs the right panel can show. Only open tabs show: content inside the page opens one
+   * with `useOpenTab`. The first is the page's main tab: it starts open, and the title row's
+   * button shows it. Closing it keeps its content mounted, so it reopens as it was.
+   */
+  right?: readonly WorkspaceTab[];
   children: ReactNode;
 };
 export function WorkspacePage({
@@ -42,10 +49,12 @@ export function WorkspacePage({
 }: WorkspacePageProps) {
   const leftOpen = usePanelState((state) => state.leftOpen);
   const shownLeftId = useShownLeftPanel();
-  const rightOpen = usePanelState((state) => state.rightOpen);
   const toggle = usePanelState((state) => state.toggle);
+  const setOpen = usePanelState((state) => state.setOpen);
   const toggleLeft = () => toggle("left");
-  const toggleRight = () => toggle("right");
+  const tabs = useRightTabs(right ?? []);
+  const { main } = tabs;
+  const mainShown = tabs.visible && tabs.active === main;
   const transitionEnabled = useTransitionEnabled(usePathname());
   const leftPanels = left === undefined ? [] : "children" in left ? [left] : left;
   const shownLeft: WorkspacePanel | undefined =
@@ -57,8 +66,8 @@ export function WorkspacePage({
     preventDefault: true,
     stopPropagation: true,
   });
-  useHotkey({ key: "B", ctrl: true, alt: true }, toggleRight, {
-    enabled: right !== undefined,
+  useHotkey({ key: "B", ctrl: true, alt: true }, tabs.toggle, {
+    enabled: main !== undefined,
     ignoreInputs: true,
     requireReset: true,
     preventDefault: true,
@@ -66,60 +75,65 @@ export function WorkspacePage({
   });
 
   return (
-    <Box
-      sx={{ position: "relative", display: "flex", flexGrow: 1, minWidth: 0, overflow: "hidden" }}
-    >
-      <Header
-        leftToggle={
-          shownLeft && (
-            <PanelToggleButton
-              side="left"
-              open={leftOpen}
-              onToggle={toggleLeft}
-              tooltipPlacement="bottom"
-            />
-          )
-        }
-      />
-      <SidePanel side="left" panel={shownLeft} open={leftOpen} animate={transitionEnabled} />
-      <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
-        <PageTitleRow
-          label={title}
-          title={subtitle}
-          heading={heading}
-          actions={
-            (actions || right) && (
-              <>
-                {actions}
-                {actions && right && <Divider orientation="vertical" sx={{ height: 32, mx: 1 }} />}
-                {right && (
-                  <PanelButton
-                    title={right.title}
-                    icon={right.icon}
-                    open={rightOpen}
-                    onToggle={toggleRight}
-                  />
-                )}
-              </>
+    <OpenTabProvider value={tabs.openTab}>
+      <Box
+        sx={{ position: "relative", display: "flex", flexGrow: 1, minWidth: 0, overflow: "hidden" }}
+      >
+        <Header
+          leftToggle={
+            shownLeft && (
+              <PanelToggleButton
+                side="left"
+                open={leftOpen}
+                onToggle={toggleLeft}
+                tooltipPlacement="bottom"
+              />
             )
           }
-          clearLeftToggle={shownLeft !== undefined && !leftOpen}
-          animate={transitionEnabled}
         />
-        <Box
-          component="main"
-          sx={{ flexGrow: 1, minHeight: 0, overflow: "auto", p: 1, bgcolor: "background.subtle" }}
-        >
-          {children}
+        <SidePanel side="left" panel={shownLeft} open={leftOpen} animate={transitionEnabled} />
+        <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
+          <PageTitleRow
+            label={title}
+            title={subtitle}
+            heading={heading}
+            actions={
+              (actions || main) && (
+                <>
+                  {actions}
+                  {actions && main && <Divider orientation="vertical" sx={{ height: 32, mx: 1 }} />}
+                  {main && (
+                    <PanelButton
+                      title={main.title}
+                      icon={main.icon}
+                      open={mainShown}
+                      onToggle={() => (mainShown ? setOpen("right", false) : tabs.openTab(main.id))}
+                    />
+                  )}
+                </>
+              )
+            }
+            clearLeftToggle={shownLeft !== undefined && !leftOpen}
+            animate={transitionEnabled}
+          />
+          <Box
+            component="main"
+            sx={{ flexGrow: 1, minHeight: 0, overflow: "auto", p: 1, bgcolor: "background.subtle" }}
+          >
+            {children}
+          </Box>
         </Box>
+        <TabbedPanel
+          main={main}
+          shown={tabs.shown}
+          active={tabs.active}
+          open={tabs.visible}
+          animate={transitionEnabled}
+          onSelect={tabs.selectTab}
+          onClose={tabs.closeTab}
+          onHide={() => setOpen("right", false)}
+        />
       </Box>
-      <SidePanel
-        side="right"
-        panel={right}
-        open={rightOpen}
-        animate={transitionEnabled}
-        onClose={toggleRight}
-      />
-    </Box>
+    </OpenTabProvider>
   );
 }

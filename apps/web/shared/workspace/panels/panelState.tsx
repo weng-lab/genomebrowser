@@ -19,6 +19,7 @@ type PanelState = {
   leftWidth: number;
   rightWidth: number;
   toggle: (side: Side) => void;
+  setOpen: (side: Side, open: boolean) => void;
   setWidth: (side: Side, width: number) => void;
   /** Shows the left panel with `id`, opening the left side if it is collapsed. */
   showLeft: (id: string) => void;
@@ -34,6 +35,7 @@ function createPanelState() {
       set((state) =>
         side === "left" ? { leftOpen: !state.leftOpen } : { rightOpen: !state.rightOpen },
       ),
+    setOpen: (side, open) => set(side === "left" ? { leftOpen: open } : { rightOpen: open }),
     setWidth: (side, width) => set(side === "left" ? { leftWidth: width } : { rightWidth: width }),
     showLeft: (id) => set({ leftPanel: id, leftOpen: true }),
   }));

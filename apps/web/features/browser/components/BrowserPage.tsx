@@ -8,7 +8,7 @@ import { AgentPanel } from "../../agent/components/AgentPanel";
 import { SaveStatus } from "../../sessions/components/SaveStatus";
 import { SessionsPanel } from "../../sessions/components/SessionsPanel";
 import { SessionSwitcher } from "../../sessions/components/SessionSwitcher";
-import { browserPanels } from "../panels";
+import { browserPanels, browserTabs } from "../panels";
 import { BrowserTools } from "./BrowserTools";
 
 /**
@@ -44,7 +44,14 @@ export function BrowserPage({ children }: { children: ReactNode }) {
           children: <SessionsPanel creating={creating} onCreatingChange={setCreating} />,
         },
       ]}
-      right={{ title: "AI Assist", icon: <AutoAwesome />, children: <AgentPanel /> }}
+      right={[
+        {
+          id: browserTabs.assist,
+          title: "AI Assist",
+          icon: <AutoAwesome />,
+          children: <AgentPanel />,
+        },
+      ]}
     >
       {children}
     </WorkspacePage>
