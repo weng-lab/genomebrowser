@@ -604,6 +604,8 @@ it("deletes the open session, offering to undo it, and shows the empty browser",
   expect(button("Session menu")?.getAttribute("aria-expanded")).toBe("true");
   expect(sessionNames()).toEqual(["Beta"]);
   expect(offer()).toBe("Deleted AlphaUndo");
+  // The open menu does not hide the offer from screen readers.
+  expect(document.querySelector(".MuiSnackbar-root")?.closest('[aria-hidden="true"]')).toBeNull();
   expect(server.stored.has(a)).toBe(true);
 
   await click(withText(".MuiSnackbar-root button", "Undo"));
@@ -618,6 +620,26 @@ it("deletes the open session, offering to undo it, and shows the empty browser",
   await pressEscape();
   await vi.waitFor(() => expect(server.stored.has(a)).toBe(false));
   expect(sessionNames()).toEqual(["Beta"]);
+});
+
+it("gives Undo focus when deleting a session from the Sessions panel takes away its row", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await click(railButton("Sessions"));
+  await vi.waitFor(() => expect(button("Actions for session Beta")).not.toBeNull());
+
+  button("Actions for session Beta")!.focus();
+  await click(button("Actions for session Beta"));
+  await click(actionItem("Delete"));
+  await vi.waitFor(() => expect(offer()).toBe("Deleted BetaUndo"));
+  expect(button("Actions for session Beta")).toBeNull();
+  const undo = withText(".MuiSnackbar-root button", "Undo");
+  expect(document.activeElement).toBe(undo);
+
+  await click(undo);
+  await vi.waitFor(() => expect(button("Actions for session Beta")).not.toBeNull());
 });
 
 /**
