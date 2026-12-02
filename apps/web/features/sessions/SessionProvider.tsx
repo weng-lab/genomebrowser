@@ -125,6 +125,7 @@ function SessionDeleted() {
   const message = useSession(({ deleted }) =>
     deleted?.length === 1 ? `Deleted ${deleted[0].name}` : `Deleted ${deleted?.length} sessions`,
   );
+  const first = useSession(({ deleted }) => deleted?.[0].id);
   const undoDelete = useSession((state) => state.undoDelete);
   const confirmDelete = useSession((state) => state.confirmDelete);
   return (
@@ -133,6 +134,10 @@ function SessionDeleted() {
       message={message}
       onUndo={() => void undoDelete()}
       onClose={() => void confirmDelete()}
+      // The first restored session's actions, where a listed session shows them.
+      focusAfterUndo={() =>
+        document.querySelector<HTMLElement>(`[data-session-actions="${first}"]`)
+      }
     />
   );
 }

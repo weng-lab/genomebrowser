@@ -40,10 +40,12 @@ async function openSessions() {
 const actionItem = (label: string) => withText('[role="menu"] [role="menuitem"]', label);
 /** The offer to undo a deletion, with its button's label. */
 const offer = () => document.querySelector(".MuiSnackbar-root")?.textContent;
-/** Press Escape, which dismisses the offer to undo a deletion. */
+/** Press Escape on Undo, which dismisses the offer to undo a deletion. */
 const pressEscape = () =>
   act(async () => {
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    withText(".MuiSnackbar-root button", "Undo")!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
   });
 /** Delete the session named `name` from its actions menu in the session menu. */
 async function deleteSession(name: string) {
@@ -640,6 +642,37 @@ it("gives Undo focus when deleting a session from the Sessions panel takes away 
 
   await click(undo);
   await vi.waitFor(() => expect(button("Actions for session Beta")).not.toBeNull());
+  // Focus moves to the row Undo brought back, rather than leaving with the offer.
+  await vi.waitFor(() => expect(document.activeElement).toBe(button("Actions for session Beta")));
+  await vi.waitFor(() => expect(offer()).toBeUndefined());
+  expect(document.activeElement).toBe(button("Actions for session Beta"));
+});
+
+it("keeps the offer to undo a deletion when Escape cancels something else", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await click(railButton("Sessions"));
+  await vi.waitFor(() => expect(button("Actions for session Beta")).not.toBeNull());
+  await click(button("Actions for session Beta"));
+  await click(actionItem("Delete"));
+  await vi.waitFor(() => expect(offer()).toBe("Deleted BetaUndo"));
+
+  // Escape in the New session form closes the form only.
+  await click(button("New session"));
+  const name = () => newSessionForm()?.querySelector<HTMLInputElement>("input:not([aria-hidden])");
+  await vi.waitFor(() => expect(name()).toBeTruthy());
+  await act(async () =>
+    name()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  expect(newSessionForm()).toBeNull();
+  expect(offer()).toBe("Deleted BetaUndo");
+  expect(server.writes()).toEqual([]);
+
+  // Escape on the offer dismisses it, which deletes the session.
+  await pressEscape();
+  await vi.waitFor(() => expect(server.writes().map(({ method }) => method)).toEqual(["DELETE"]));
 });
 
 /**

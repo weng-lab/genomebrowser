@@ -83,9 +83,11 @@ export type SessionState = {
    */
   undoDelete(): Promise<void>;
   /**
-   * Delete the `deleted` sessions for good, one at a time, ending their undo. Stops at the first
-   * the server keeps, listing it and the rest again. It is also confirmed before another
-   * deletion, before `close` runs `next`, and as the tab closes.
+   * Delete the `deleted` sessions for good, one at a time, ending their undo. They stay left
+   * out of `sessions` and cannot be opened until the server answers. Stops at the first the
+   * server keeps, listing it and the rest again. It is also confirmed before another deletion,
+   * before `close` runs `next`, and once the tab is hidden or closes. Resolves once every
+   * deletion confirmed so far has finished.
    */
   confirmDelete(): Promise<void>;
   /**
@@ -118,6 +120,9 @@ const idle = {
 } satisfies Partial<SessionState>;
 
 const unavailable = (error: SessionRequestError) => error.code === "UNAVAILABLE";
+const deletedError = "This session was deleted.";
+const notAllDeleted = (keepActive: boolean) =>
+  `Could not delete every ${keepActive ? "other " : ""}session. Try again.`;
 /** “Copy of” a name, within the longest name sessions accept. */
 const copyName = (name: string) =>
   `Copy of ${name}`.slice(0, sessionInputSchema.shape.name.maxLength ?? undefined);
@@ -158,9 +163,16 @@ export function createSession({
   let asking: object | undefined;
   // The shown error, while it is about edits the active session has not saved.
   let saveError: string | undefined;
-  // The sessions `deleted` shows, until their deletion is confirmed or undone, and which of
-  // them was open.
-  let deleting: { sessions: readonly Session[]; reopen: string | undefined } | undefined;
+  // The sessions `deleted` shows, until their deletion is confirmed or undone, which of them
+  // was open, and whether the open one was kept.
+  let deleting:
+    | { sessions: readonly Session[]; reopen: string | undefined; keepActive: boolean }
+    | undefined;
+  // Sessions whose deletion was confirmed, until the server answers, with whether it was sent.
+  // Like waiting ones, they are left out of the list and cannot be opened.
+  const confirming = new Map<string, boolean>();
+  // Settles once every deletion confirmed so far has.
+  let confirmed = Promise.resolve();
   const lock = Semaphore.makeUnsafe(1);
   const store = createStore<SessionState>()(() => ({
     ...idle,
@@ -215,15 +227,20 @@ export function createSession({
     )?.fiber;
   }
 
+  /** Whether a session is being deleted, so it is as good as deleted until undone or kept. */
+  function isDeleted(id: string) {
+    return confirming.has(id) || !!deleting?.sessions.some((deleted) => deleted.id === id);
+  }
+
   /**
    * Show saved sessions with the active one's name, which may not be saved yet, leaving out
-   * the one waiting to be deleted.
+   * ones being deleted.
    */
   function showList(sessions: readonly Session[]) {
     const active = get().active;
     set({
       sessions: sessions
-        .filter(({ id }) => !deleting?.sessions.some((deleted) => deleted.id === id))
+        .filter(({ id }) => !isDeleted(id))
         .map((session) =>
           session.id === active?.id && session.name !== active.name
             ? { ...session, name: active.name }
@@ -436,7 +453,18 @@ export function createSession({
       }
     });
 
+  /** Refuse to open a session being deleted, such as when history leads back to it. */
+  function refuseDeleted() {
+    set({ error: deletedError });
+    stay();
+  }
+
   function open(id: string): Promise<void> {
+    // Before asking whether to switch, since there is nothing to switch to.
+    if (isDeleted(id)) {
+      refuseDeleted();
+      return Promise.resolve();
+    }
     // The open session, or one already opening, replaces nothing more, so it never asks.
     const replaces = current && current.id !== id && opening?.pending.id !== id;
     return replaces ? replacing(() => openNow(id)) : openNow(id);
@@ -445,16 +473,12 @@ export function createSession({
   function openNow(id: string): Promise<void> {
     if (opening?.pending.id === id) return opening.done;
     if (!opening && get().active?.id === id) return Promise.resolve();
-    // Until it is undone, it is as good as deleted, such as when history leads back to it.
-    if (deleting?.sessions.some((deleted) => deleted.id === id)) {
-      set({ error: "This session was deleted." });
-      stay();
-      return Promise.resolve();
-    }
     // The newest request wins. Saving the active session continues regardless.
     opening?.fiber.interruptUnsafe();
     const pending: Pending = { operation: "open", id };
     const operation = Effect.gen(function* () {
+      // A deletion that ran while this waited, such as Delete all, may have taken it away.
+      if (isDeleted(id)) return refuseDeleted();
       if (current?.id === id) return navigation.show(id);
       const loaded = yield* Effect.result(load(id));
       if (Result.isFailure(loaded)) {
@@ -643,12 +667,15 @@ export function createSession({
    * one that was open. Read them once the open one's last save is acknowledged, so undoing
    * lists them as saved.
    */
-  function takeAway(sessions: readonly Session[], reopen: string | undefined) {
+  function takeAway(
+    sessions: readonly Session[],
+    { reopen, keepActive = false }: { reopen: string | undefined; keepActive?: boolean },
+  ) {
     if (sessions.length === 0) return;
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
     void confirmDelete();
     const ids = new Set(sessions.map(({ id }) => id));
-    deleting = { sessions, reopen };
+    deleting = { sessions, reopen, keepActive };
     set({ deleted: sessions.map(({ id, name }) => ({ id, name })) });
     changeList((listed) => listed.filter(({ id }) => !ids.has(id)));
   }
@@ -657,10 +684,14 @@ export function createSession({
     const name = get().sessions.find((session) => session.id === id)?.name ?? "the session";
     const operation = Effect.gen(function* () {
       const target = current?.id === id ? current : undefined;
-      if (target && !(yield* closeSaved(target))) return yield* deleteSession(id);
+      if (target && !(yield* closeSaved(target))) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
+        void confirmDelete();
+        return yield* deleteSession(id);
+      }
       takeAway(
         get().sessions.filter((session) => session.id === id),
-        target?.id,
+        { reopen: target?.id },
       );
     }).pipe(
       Effect.catch((error) =>
@@ -682,13 +713,9 @@ export function createSession({
       const kept = keepActive ? current?.id : undefined;
       takeAway(
         get().sessions.filter(({ id }) => id !== kept),
-        reopen,
+        { reopen, keepActive },
       );
-    }).pipe(
-      Effect.catch((error) =>
-        Effect.sync(() => failed(error, "Could not delete every session. Try again.")),
-      ),
-    );
+    }).pipe(Effect.catch((error) => Effect.sync(() => failed(error, notAllDeleted(keepActive)))));
     return run(exclusive({ operation: "removeAll" }, operation))?.done ?? Promise.resolve();
   }
 
@@ -705,6 +732,8 @@ export function createSession({
     if (!taken) return Promise.resolve();
     const ids = new Set(taken.sessions.map(({ id }) => id));
     changeList((listed) => [...listed.filter(({ id }) => !ids.has(id)), ...taken.sessions]);
+    // Such as after history led back to one of them.
+    if (get().error === deletedError) set({ error: undefined });
     // Never in place of a session opened or opening since, such as one being created, which
     // undoing should not close.
     return taken.reopen && !current && !opening && !get().pending
@@ -712,23 +741,52 @@ export function createSession({
       : Promise.resolve();
   }
 
-  function confirmDelete(): Promise<void> {
+  /**
+   * Delete a session whose deletion was confirmed, in a request that outlives the page, then
+   * drop it from the list. A list read already in progress is read again, so it cannot bring
+   * the session back.
+   */
+  const send = (id: string) =>
+    Effect.suspend(() => {
+      if (confirming.has(id)) confirming.set(id, true);
+      return transport.remove(id, { keepalive: true });
+    }).pipe(
+      Effect.catch((error) => (error.code === "NOT_FOUND" ? Effect.void : Effect.fail(error))),
+      Effect.tap(() =>
+        Effect.sync(() => {
+          confirming.delete(id);
+          changeList((sessions) => sessions.filter((session) => session.id !== id));
+        }),
+      ),
+    );
+
+  /**
+   * Confirm the waiting deletion, one session at a time, stopping at the first the server
+   * keeps, which stays saved with the rest. `atOnce` sends every one together instead, for
+   * when the page may be frozen or gone before the next could start.
+   */
+  function confirm({ atOnce = false } = {}): Promise<void> {
     const taken = takeDeletion();
-    if (!taken) return Promise.resolve();
-    const { sessions } = taken;
-    // One at a time, stopping at the first the server keeps, which stays saved with the rest.
-    const operation = Effect.forEach(
-      sessions,
-      ({ id }) =>
-        transport
-          .remove(id)
-          .pipe(
-            Effect.catch((error) =>
-              error.code === "NOT_FOUND" ? Effect.void : Effect.fail(error),
-            ),
-          ),
-      { discard: true },
-    ).pipe(
+    if (!taken) return confirmed;
+    const { sessions, keepActive } = taken;
+    for (const { id } of sessions) confirming.set(id, false);
+    const sendAll = atOnce
+      ? Effect.forEach(sessions, ({ id }) => Effect.result(send(id)), {
+          concurrency: "unbounded",
+        }).pipe(
+          Effect.flatMap((results) => {
+            const kept = results.find(Result.isFailure);
+            return kept ? Effect.fail(kept.failure) : Effect.void;
+          }),
+        )
+      : Effect.forEach(sessions, ({ id }) => send(id), { discard: true });
+    const operation = sendAll.pipe(
+      // Including ones never sent after the server kept an earlier one.
+      Effect.ensuring(
+        Effect.sync(() => {
+          for (const { id } of sessions) confirming.delete(id);
+        }),
+      ),
       Effect.catch((error) =>
         Effect.sync(() => {
           // Whichever are still saved are listed again.
@@ -737,21 +795,33 @@ export function createSession({
             error,
             sessions.length === 1
               ? `Could not delete “${sessions[0].name}”. Try again.`
-              : "Could not delete every session. Try again.",
+              : notAllDeleted(keepActive),
           );
         }),
       ),
     );
-    return run(operation)?.done ?? Promise.resolve();
+    const task = run(operation);
+    if (task) confirmed = Promise.all([confirmed, task.done]).then(() => undefined);
+    return confirmed;
+  }
+
+  function confirmDelete(): Promise<void> {
+    return confirm();
   }
 
   /**
-   * Confirm the waiting deletion as the page goes away, in requests that outlive it. Their
-   * failures cannot be shown, and leave those sessions saved.
+   * As the page is hidden or closes, confirm the waiting deletion at once, ending its undo,
+   * and send the confirmed deletions not yet sent. A hidden page may be frozen or discarded
+   * without closing, and meanwhile other tabs would still list and open its sessions.
    */
   function sendDeletion() {
-    for (const { id } of takeDeletion()?.sessions ?? [])
+    for (const [id, sent] of confirming) {
+      if (sent) continue;
+      confirming.set(id, true);
       Effect.runFork(Effect.ignore(transport.remove(id, { keepalive: true })));
+    }
+    // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
+    void confirm({ atOnce: true });
   }
 
   function close({
@@ -776,7 +846,8 @@ export function createSession({
       }
       closed = true;
       if (!next) return;
-      // Before an account change, while the account can still delete it.
+      // Before an account change, while the account can still delete them, including
+      // deletions already being sent.
       yield* Effect.promise(() => confirmDelete());
       const changed = yield* Effect.result(Effect.tryPromise(async () => next()));
       if (Result.isFailure(changed)) set({ error: "Could not change accounts. Try again." });
@@ -795,14 +866,22 @@ export function createSession({
     const warn = (event: BeforeUnloadEvent) => {
       if (current?.autosave.dirty()) event.preventDefault();
     };
+    const hidden = () => {
+      if (document.visibilityState === "hidden") sendDeletion();
+    };
     window.addEventListener("focus", refresh);
     window.addEventListener("beforeunload", warn);
+    document.addEventListener("visibilitychange", hidden);
+    // Where hiding a closing page does not report it.
     window.addEventListener("pagehide", sendDeletion);
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("pagehide", sendDeletion);
-      sendDeletion();
+      // Stopping follows an account change, which may have been made elsewhere, so a waiting
+      // deletion could only be sent with another account's credentials. It stays saved.
+      deleting = undefined;
       setCurrent(undefined);
       scope = opening = listing = undefined;
       Effect.runFork(Scope.close(lifetime, Exit.void));

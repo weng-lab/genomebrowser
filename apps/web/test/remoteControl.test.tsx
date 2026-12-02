@@ -1141,6 +1141,45 @@ it("blocks commands once a session is deleted, and reconnects it when undone", a
   expect(server.writes().map(({ method }) => method)).not.toContain("DELETE");
 });
 
+it("blocks commands while deleting a session whose edits cannot be saved, recovering if that fails", async () => {
+  await enableRemoteControl();
+  await act(async () => route.back());
+  const stream = latest();
+  // The write and the one Delete sends at once both fail, so it is deleted at once, without undo.
+  server.fail("PUT");
+  server.fail("PUT");
+  await setRegion("chr1", 1000);
+  await vi.waitFor(() => expect(text()).toContain("Retrying…"));
+  const deletion = server.hold("DELETE");
+  await click('button[aria-label="Session menu"]');
+  await click('button[aria-label="Actions for session Alpha"]');
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((item) => item.textContent === "Delete")!
+      .click(),
+  );
+  await vi.waitFor(() => expect(server.writes().at(-1)?.method).toBe("DELETE"));
+  expect(stream.closed).toBe(true);
+  const before = region();
+  await setRegion("chr6", 6000);
+  expect(reply(server.replies.mock.calls.length - 1).result).toMatchObject({
+    ok: false,
+    code: "SESSION_CLOSED",
+  });
+  expect(region()).toBe(before);
+
+  deletion.fail();
+  await vi.waitFor(() => expect(latest()).not.toBe(stream));
+  expect(heading()).toBe("Alpha");
+  await setRegion("chr2", 2000);
+  expect(reply(server.replies.mock.calls.length - 1).result.ok).toBe(true);
+  // Once the backoff after the failed writes ends.
+  await vi.waitFor(
+    () => expect(server.stored.get(alpha)!.snapshot.browser.region.chromosome).toBe("chr2"),
+    { timeout: 5000 },
+  );
+});
+
 it("budgets remote-control renders when a connected session is replaced", async () => {
   await enableRemoteControl();
   await act(async () => route.back());
