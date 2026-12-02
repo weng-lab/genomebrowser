@@ -116,6 +116,10 @@ export function installSessionServer() {
     agentThread: vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       Response.json({ conversationId: null }),
     ),
+    /** Answers the browser's searches, such as for genes; by default none match. */
+    screenGraphql: vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+      Response.json({ data: { gene: [] } }),
+    ),
     /** Answers command results that tabs post for remote control. */
     replies: vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
       Response.json({ ok: true }),
@@ -247,6 +251,7 @@ export function installSessionServer() {
     if (file !== undefined) return serveFile(file, init);
     const url = new URL(input, "http://localhost");
     if (/^\/api\/sessions\/[^/]+\/commands$/.test(url.pathname)) return server.replies(input, init);
+    if (url.pathname === "/api/screen-graphql") return server.screenGraphql(input, init);
     if (/^\/api\/sessions\/[^/]+\/agent-thread$/.test(url.pathname))
       return server.agentThread(input, init);
     if (url.pathname === "/api/account/agent-preferences") {

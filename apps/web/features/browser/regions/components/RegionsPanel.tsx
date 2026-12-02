@@ -24,7 +24,7 @@ import { EmptyState } from "../../../../shared/ui/EmptyState";
 import { SectionHeader } from "../../../../shared/ui/SectionHeader";
 import {
   nextRegionName,
-  positionsOf,
+  positionsText,
   regionName,
   regionOf,
   sameRegion,
@@ -226,11 +226,10 @@ function Regions({ browserStore, regionGroupStore }: StoresProps) {
               candidates={highlights
                 .filter((highlight) => ungrouped.has(highlight) || highlight.id === form.regionId)
                 .map((highlight) => {
-                  const { start, end } = positionsOf(highlight.region);
                   return {
                     id: highlight.id,
                     name: regionName(highlight),
-                    positions: `${start}-${end}`,
+                    positions: positionsText(highlight.region),
                   };
                 })}
               initialRegionIds={form.regionId === undefined ? [] : [form.regionId]}
