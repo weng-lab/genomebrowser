@@ -8,19 +8,14 @@ import {
   type Highlight,
   type MutationFailure,
 } from "@weng-lab/genomebrowser";
-import { hexColorMessage, isHexColor, swatchColors } from "../../../shared/ui/color";
+import { hexColorMessage, isHexColor } from "../../../shared/ui/color";
+import { colorInTurn } from "./regionColor";
 
 /**
  * Saved regions are the browser's highlights. A region keeps its highlight's ID for life and
  * shows the highlight's name, or its ID when it has none. Hiding the highlight keeps the
  * region and its style. They save with the session.
  */
-
-/**
- * The color the `index`th new region or group takes: the color row's swatches in turn, from
- * blue, so its menu shows that color chosen.
- */
-export const colorInTurn = (index: number) => swatchColors[(index + 1) % swatchColors.length].color;
 
 /**
  * The name a new region takes when it is not given one: “Region” and the number after the
