@@ -805,6 +805,35 @@ it("takes every session but the active one away, which stays open and saving", a
   await vi.waitFor(() => expect(puts()).toHaveLength(1));
 });
 
+it("keeps a newly created session with unsaved edits when the page hides during Delete all but current", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  await listAll(2);
+  await state().create({ name: "New", assembly: "hg38" });
+  const created = state().active!.id;
+  // Its first save is still out when the offer starts.
+  const write = server.hold("PATCH");
+  setFontSize(14);
+  await vi.waitFor(() => expect(puts()).toHaveLength(1));
+  await state().removeAll({ keepActive: true });
+  expect(state().deleted!.map(({ id }) => id)).toEqual([a, b]);
+
+  hide();
+  await vi.waitFor(() => expect(server.stored.has(a) || server.stored.has(b)).toBe(false));
+  write.release();
+  await vi.waitFor(() => expect(state().saveStatus).toBe("saved"));
+  expect(
+    server
+      .writes()
+      .filter(({ method }) => method === "DELETE")
+      .map(({ id }) => id),
+  ).toEqual([a, b]);
+  expect([...server.stored.keys()]).toEqual([created]);
+  expect(savedFontSize(created)).toBe(14);
+  expect(state().active!.id).toBe(created);
+  expect(state().sessions.map(({ id }) => id)).toEqual([created]);
+});
+
 it("keeps edits to a session deleted elsewhere unsaved until they are discarded", async () => {
   const id = server.add("Session", defaults());
   const other = server.add("Other", defaults());
