@@ -1,3 +1,4 @@
+import { openTrackSettings } from "../trackActions";
 // @vitest-environment jsdom
 
 import { act } from "react";
@@ -139,10 +140,7 @@ async function mount(
       />,
     ),
   );
-  const button = [...container.querySelectorAll("[aria-label]")].find(
-    (element) => element.getAttribute("aria-label") === `Settings for ${title}`,
-  )!;
-  await act(async () => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await openTrackSettings(title, container);
   return { root, container, useBrowserStore, useTrackStore, id };
 }
 
@@ -309,10 +307,10 @@ describe("track image downloads through the public hook and settings", () => {
     expect(combined.querySelector("[data-track-id]")?.getAttribute("data-track-id")).toBe(
       "second-reference",
     );
-    const buttons = container.querySelectorAll<SVGGElement>(
-      '[aria-label="Settings for Coordinate ruler"]',
+    await openTrackSettings(
+      "Coordinate ruler",
+      container.querySelector('[data-track-id="reference"]')!,
     );
-    await act(async () => buttons[1].dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(api.rulerTrackId).toBe("reference");
     expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.disabled).toBe(
       true,
@@ -500,11 +498,7 @@ describe("track image downloads through the public hook and settings", () => {
       cleanups.push(cleanup);
       return cleanup;
     });
-    await act(async () =>
-      container
-        .querySelector('[aria-label="Settings for Pending track"]')!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true })),
-    );
+    await openTrackSettings("Pending track", container);
     let finishEncoding!: BlobCallback;
     vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation((callback) => {
       finishEncoding = callback;

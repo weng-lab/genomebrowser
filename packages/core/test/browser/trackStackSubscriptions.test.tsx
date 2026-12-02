@@ -78,13 +78,24 @@ describe("TrackStack subscriptions", () => {
         const handle = trackRow(id).querySelector('rect[style*="cursor: grab"]');
         if (!handle) throw new Error("Drag handle not found");
         await mutate(() => {
-          handle.dispatchEvent(pointerEvent("pointerdown", 200, pointerType));
+          const row = trackRow(id);
+          const y = Number(row.getAttribute("transform")!.match(/translate\(0,([^)]+)\)/)![1]);
+          handle.dispatchEvent(
+            pointerEvent(
+              "pointerdown",
+              y + Number(row.getAttribute("data-track-height")) / 2,
+              pointerType,
+            ),
+          );
         });
       };
-      const move = () => document.dispatchEvent(pointerEvent("pointermove", -200, pointerType));
-      const drop = () => document.dispatchEvent(pointerEvent("pointerup", -200, pointerType));
+      const edgeBelowPins = Number(trackRow("first").getAttribute("data-track-height")) + 1;
+      const move = () =>
+        document.dispatchEvent(pointerEvent("pointermove", edgeBelowPins, pointerType));
+      const drop = () =>
+        document.dispatchEvent(pointerEvent("pointerup", edgeBelowPins, pointerType));
       await startDrag("third");
-      expect(document.head.textContent).toContain("cursor: grabbing");
+      expect(document.querySelector("[data-track-drag-overlay]")).not.toBeNull();
       await mutate(move);
       expect(trackRow("first").getAttribute("transform")).toBe("translate(0,0)");
       await mutate(drop);
@@ -93,10 +104,10 @@ describe("TrackStack subscriptions", () => {
       await startDrag("second");
       await mutate(move);
       await mutate(() => {
-        document.dispatchEvent(pointerEvent("pointercancel", -200, pointerType));
+        document.dispatchEvent(pointerEvent("pointercancel", edgeBelowPins, pointerType));
       });
       expect(useTrackStore.getState().order).toEqual(["first", "third", "second"]);
-      expect(document.head.textContent).not.toContain("cursor: grabbing");
+      expect(document.querySelector("[data-track-drag-overlay]")).toBeNull();
 
       await startDrag("second");
       await mutate(move);

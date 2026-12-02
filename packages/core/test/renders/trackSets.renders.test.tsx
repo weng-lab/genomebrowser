@@ -9,6 +9,7 @@ import {
   fetchOnChange,
 } from "../../src/lib";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { chooseTrackSetAction, openTrackSetMenu } from "../trackSetActions";
 
 function Signal({ data, color }: { data: number; color: string }) {
   return <rect data-signal={data} width={20} height={20} fill={color} />;
@@ -102,39 +103,46 @@ it("hides set children from layout and fetch demand without destroying their set
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(document.querySelectorAll("[data-track-id]")).toHaveLength(1);
   expect(document.querySelector('[data-track-set-id="set"]')).not.toBeNull();
-  const outline = () => document.querySelector<SVGRectElement>('[data-track-set-outline="set"]');
-  expect(outline()).not.toBeNull();
-  expect(outline()!.getAttribute("height")).toBe("31");
+  const bracket = () => document.querySelector('[data-track-set-bracket="set"]');
+  const groupBottom = () =>
+    Number(
+      document
+        .querySelector('[data-track-id="outside"]')!
+        .getAttribute("transform")!
+        .match(/translate\(0,([^\)]+)\)/)![1],
+    );
+  expect(bracket()).not.toBeNull();
+  expect(groupBottom()).toBe(24);
   await probe.measure(() => useTrackStore.getState().updateTrackSet("set", { visible: true }));
-  expect(outline()!.getAttribute("height")).toBe("142");
+  expect(groupBottom()).toBe(111);
   expect(fetch).toHaveBeenCalledTimes(4);
   expect(document.querySelectorAll("[data-track-id]")).toHaveLength(4);
   const renamed = await probe.measure(() =>
     useTrackStore.getState().updateTrackSet("set", { title: "Renamed signals" }),
   );
-  expect(renamed.pick("BrowserCanvas", "TrackStack", "TrackRow", "Signal", "TrackSetHeader"))
+  expect(renamed.pick("BrowserCanvas", "TrackStack", "TrackRow", "Signal", "TrackSetGutter"))
     .toMatchInlineSnapshot(`
     {
       "BrowserCanvas": 0,
       "Signal": 0,
       "TrackRow": 0,
-      "TrackSetHeader": 1,
+      "TrackSetGutter": 1,
       "TrackStack": 0,
     }
   `);
   await probe.measure(() => useTrackStore.getState().setTrackVisibility("two", false));
   expect(document.querySelector('[data-track-id="two"]')).toBeNull();
-  expect(outline()!.getAttribute("height")).toBe("105");
+  expect(groupBottom()).toBe(74);
   expect(useTrackStore.getState().getTrack("two")!.config).toEqual({ value: 2 });
   await probe.measure(() => useTrackStore.getState().updateTrackSet("set", { visible: false }));
   await probe.measure(() => useTrackStore.getState().updateTrackSet("set", { visible: true }));
   expect(fetch).toHaveBeenCalledTimes(4);
   expect(document.querySelectorAll("[data-track-id]")).toHaveLength(3);
-  expect(outline()!.getAttribute("height")).toBe("105");
+  expect(groupBottom()).toBe(74);
   await probe.measure(() => useTrackStore.getState().updateTrack("one", { base: { height: 40 } }));
-  expect(outline()!.getAttribute("height")).toBe("125");
+  expect(groupBottom()).toBe(94);
   await probe.measure(() => useTrackStore.getState().ungroupTrackSet("set"));
-  expect(outline()).toBeNull();
+  expect(bracket()).toBeNull();
   expect(document.querySelector('[data-track-set-id="set"]')).toBeNull();
   expect(document.querySelectorAll("[data-track-id]")).toHaveLength(3);
 });
@@ -162,11 +170,7 @@ it("cancels hidden children and ignores a late response while preserving healthy
     <GenomeBrowser sizing="fixed" browserStore={useBrowserStore} trackStore={useTrackStore} />,
   );
   expect(useBrowserStore.getState().isLoading).toBe(true);
-  await probe.measure(() =>
-    document
-      .querySelector<SVGGElement>('[aria-label="Hide track set Signals"]')!
-      .dispatchEvent(new MouseEvent("click", { bubbles: true })),
-  );
+  await chooseTrackSetAction(probe, "Signals", "Hide track set Signals");
   expect(signal?.aborted).toBe(true);
   expect(useBrowserStore.getState().isLoading).toBe(false);
   await probe.measure(() => finish(999));
@@ -231,9 +235,9 @@ it("previews and commits membership drags without refetching, and cancels stale 
     useTrackStore.getState().updateTrackSet("set", { allowTrackTransfer: false }),
   );
   await probe.measure(start);
-  await probe.measure(() => pointer("pointermove", y("two") + 1));
+  await probe.measure(() => pointer("pointermove", y("two") + 8));
   expect(document.querySelector("[data-track-drop-preview]")).toBeNull();
-  await probe.measure(() => pointer("pointerup", y("two") + 1));
+  await probe.measure(() => pointer("pointerup", y("two") + 8));
   expect(useTrackStore.getState().trackSets[0].trackIds).toEqual(["one", "two", "three"]);
   await probe.measure(() =>
     pointer(
@@ -265,11 +269,7 @@ it("previews and commits membership drags without refetching, and cancels stale 
   await probe.measure(() =>
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
   );
-  await probe.measure(() =>
-    document
-      .querySelector('[aria-label="Settings for track set Signals"]')!
-      .dispatchEvent(new MouseEvent("click", { bubbles: true })),
-  );
+  await chooseTrackSetAction(probe, "Signals", "Settings for track set Signals");
   const transfer = document.querySelector<HTMLInputElement>(
     'input[role="switch"][type="checkbox"]:not(:checked)',
   )!;
@@ -286,7 +286,7 @@ it("previews and commits membership drags without refetching, and cancels stale 
       .click(),
   );
   await probe.measure(start);
-  const preview = await probe.measure(() => pointer("pointermove", y("two") + 1));
+  const preview = await probe.measure(() => pointer("pointermove", y("two") + 8));
   expect(preview.pick("BrowserCanvas", "TrackStack", "TrackRow", "Signal", "TrackDragOverlay"))
     .toMatchInlineSnapshot(`
    {
@@ -299,7 +299,7 @@ it("previews and commits membership drags without refetching, and cancels stale 
  `);
   expect(document.querySelector('[data-track-drop-preview][data-drop-set="set"]')).not.toBeNull();
   expect(useTrackStore.getState().order).toEqual(["one", "two", "three", "outside"]);
-  await probe.measure(() => pointer("pointerup", y("two") + 1));
+  await probe.measure(() => pointer("pointerup", y("two") + 8));
   expect(useTrackStore.getState().order).toEqual(["one", "outside", "two", "three"]);
   expect(useTrackStore.getState().trackSets[0].trackIds).toContain("outside");
   expect(fetch).toHaveBeenCalledTimes(4);
@@ -342,7 +342,7 @@ it("previews and commits membership drags without refetching, and cancels stale 
   expect(fetch).toHaveBeenCalledTimes(4);
 });
 
-it("moves and pins the whole set from accessible header controls while respecting pinned boundaries", async () => {
+it("moves and pins the whole set from its keyboard menu while respecting pinned boundaries", async () => {
   const pinned = module.create({
     base: { id: "pinned", title: "Pinned", height: 20 },
     config: { value: 5 },
@@ -364,39 +364,68 @@ it("moves and pins the whole set from accessible header controls while respectin
   probe = await renderWithProbe(
     <GenomeBrowser sizing="fixed" browserStore={useBrowserStore} trackStore={useTrackStore} />,
   );
-  const button = (label: string) => document.querySelector<SVGGElement>(`[aria-label="${label}"]`)!;
-  const click = (label: string) =>
-    button(label).dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  expect(button("Move track set Signals down")).not.toBeNull();
-  await probe.measure(() => click("Move track set Signals down"));
+  const action = (label: string) => chooseTrackSetAction(probe!, "Signals", label);
+  const menuItem = (label: string) =>
+    document.querySelector<HTMLElement>(`[role^="menuitem"][aria-label="${label}"]`)!;
+  const closeMenu = () =>
+    probe!.measure(() =>
+      menuItem("Move track set Signals up").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      ),
+    );
+  await action("Move track set Signals down");
   expect(useTrackStore.getState().order).toEqual(["pinned", "outside", "three", "one", "two"]);
-  expect(button("Move track set Signals down").getAttribute("aria-disabled")).toBe("true");
+  await openTrackSetMenu(probe, "Signals");
+  expect(menuItem("Move track set Signals down").getAttribute("aria-disabled")).toBe("true");
   await probe.measure(() =>
-    button("Move track set Signals up").dispatchEvent(
+    menuItem("Move track set Signals up").dispatchEvent(
       new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
     ),
   );
   expect(useTrackStore.getState().order).toEqual(["pinned", "outside", "one", "two", "three"]);
-  await probe.measure(() => click("Move track set Signals up"));
+  await action("Move track set Signals up");
   expect(useTrackStore.getState().order).toEqual(["pinned", "one", "two", "outside", "three"]);
-  expect(button("Move track set Signals up").getAttribute("aria-disabled")).toBe("true");
-  await probe.measure(() => click("Move track set Signals up"));
-  expect(useTrackStore.getState().order).toEqual(["pinned", "one", "two", "outside", "three"]);
-  await probe.measure(() =>
-    button("Pin track set Signals").dispatchEvent(
-      new KeyboardEvent("keydown", { key: " ", bubbles: true }),
-    ),
-  );
+  await openTrackSetMenu(probe, "Signals");
+  expect(menuItem("Move track set Signals up").getAttribute("aria-disabled")).toBe("true");
+  await closeMenu();
+  await action("Pin track set Signals");
   expect(useTrackStore.getState().pinnedTrackIds).toEqual(["pinned", "one", "two"]);
-  expect(button("Unpin track set Signals").getAttribute("aria-pressed")).toBe("true");
-  expect(button("Move track set Signals down").getAttribute("aria-disabled")).toBe("true");
-  await probe.measure(() => click("Move track set Signals down"));
-  expect(useTrackStore.getState().order).toEqual(["pinned", "one", "two", "outside", "three"]);
-  await probe.measure(() => click("Unpin track set Signals"));
+  await openTrackSetMenu(probe, "Signals");
+  expect(menuItem("Unpin track set Signals").getAttribute("aria-checked")).toBe("true");
+  expect(menuItem("Move track set Signals down").getAttribute("aria-disabled")).toBe("true");
+  await closeMenu();
+  await action("Unpin track set Signals");
   expect(useTrackStore.getState().pinnedTrackIds).toEqual(["pinned"]);
-  await probe.measure(() => click("Hide track set Signals"));
-  await probe.measure(() => click("Move track set Signals down"));
+  await action("Hide track set Signals");
+  await action("Move track set Signals down");
   expect(useTrackStore.getState().order).toEqual(["pinned", "outside", "one", "two", "three"]);
   expect(document.querySelector('[data-track-id="one"]')).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(5);
+});
+
+it("keeps expanded track sets flush with the plot and aligns standalone data", async () => {
+  const useTrackStore = createTrackStore({
+    modules: [module],
+    tracks,
+    trackSets: [{ id: "set", title: "Signals", trackIds: ["one", "two", "three"] }],
+  });
+  const useBrowserStore = createBrowserStore({
+    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    region: { chromosome: "chr1", start: 1000, end: 2000 },
+    trackWidth: 800,
+  });
+  probe = await renderWithProbe(
+    <GenomeBrowser sizing="fixed" browserStore={useBrowserStore} trackStore={useTrackStore} />,
+  );
+  const row = (id: string) => document.querySelector(`[data-track-id="${id}"]`)!;
+  expect(row("one").getAttribute("transform")).toBe("translate(0,0)");
+  expect(row("outside").getAttribute("transform")).toBe("translate(0,111)");
+  expect(row("one").getAttribute("data-track-margin")).toBe("40");
+  expect(row("outside").getAttribute("data-track-margin")).toBe("40");
+  expect(
+    [...document.querySelectorAll('svg[aria-label="Genome browser"] text')].some(
+      (node) => node.textContent === "Signals",
+    ),
+  ).toBe(false);
+  expect(document.querySelector('[aria-label="Actions for track set Signals"]')).not.toBeNull();
 });

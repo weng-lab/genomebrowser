@@ -20,6 +20,7 @@ import {
   parseTrackSet,
   validateTrackSets,
   retainTrackSets,
+  ungroupReducedTrackSets,
   orderTrackSets,
   isContiguousOrder,
   type TrackSet,
@@ -102,18 +103,21 @@ export function createTrackStore<
       const result = getUniqueTrackIdsResult(tracks);
       if (!result.ok) return result;
       const state = get();
-      const trackSets = retainTrackSets(state.trackSets, tracks);
-      const valid = validateTrackSets(trackSets, tracks);
-      if (!valid.ok) return valid;
       const ids = new Set(tracks.map((track) => track.base.id));
       const hiddenTrackIds = state.hiddenTrackIds.filter((id) => ids.has(id));
-      setState({
-        ...getOrderedTracks(tracks, state.pinnedTrackIds, trackSets),
-        trackSets,
+      const membership = ungroupReducedTrackSets(state.trackSets, {
+        trackSets: retainTrackSets(state.trackSets, tracks),
         hiddenTrackIds:
           hiddenTrackIds.length === state.hiddenTrackIds.length
             ? state.hiddenTrackIds
             : hiddenTrackIds,
+        pinnedTrackIds: state.pinnedTrackIds,
+      });
+      const valid = validateTrackSets(membership.trackSets, tracks);
+      if (!valid.ok) return valid;
+      setState({
+        ...getOrderedTracks(tracks, membership.pinnedTrackIds, membership.trackSets),
+        ...membership,
       });
       return mutationOk;
     }
@@ -204,9 +208,18 @@ export function createTrackStore<
         return mutationOk;
       },
       moveTrackItem: (source, destination) => {
-        const result = getTrackPlacement(get(), source, destination);
+        const state = get();
+        const result = getTrackPlacement(state, source, destination);
         if (!result.ok) return result;
-        if (result.state) setState(result.state);
+        if (result.state)
+          setState({
+            ...result.state,
+            ...ungroupReducedTrackSets(state.trackSets, {
+              trackSets: result.state.trackSets,
+              hiddenTrackIds: state.hiddenTrackIds,
+              pinnedTrackIds: state.pinnedTrackIds,
+            }),
+          });
         return mutationOk;
       },
       moveTrackSet: (id, direction) => {

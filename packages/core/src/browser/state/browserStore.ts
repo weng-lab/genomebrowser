@@ -178,7 +178,7 @@ export function createBrowserStore(input: BrowserStoreInput): BrowserStoreInstan
       },
       assembly,
       region: initialRegionResult.region,
-      marginWidth: parsedInput.marginWidth ?? 50,
+      marginWidth: parsedInput.marginWidth ?? 24,
       trackWidth: parsedInput.trackWidth ?? 1000,
       fontSize: parsedInput.fontSize ?? 10,
       titleSize: parsedInput.titleSize ?? 12,

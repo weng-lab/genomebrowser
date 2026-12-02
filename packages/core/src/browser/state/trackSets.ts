@@ -165,6 +165,58 @@ export function retainTrackSets(
   });
 }
 
+/** Ungroup parents reduced to one member, preserving the survivor's visibility and pin priority. */
+export function ungroupReducedTrackSets(
+  previous: readonly TrackSet[],
+  next: {
+    trackSets: readonly TrackSet[];
+    hiddenTrackIds: readonly string[];
+    pinnedTrackIds: readonly string[];
+  },
+) {
+  if (next.trackSets === previous) return next;
+  const previousById = new Map(previous.map((trackSet) => [trackSet.id, trackSet]));
+  const reduced = next.trackSets.filter(
+    (trackSet) =>
+      trackSet.trackIds.length === 1 && (previousById.get(trackSet.id)?.trackIds.length ?? 0) > 1,
+  );
+  if (!reduced.length) return next;
+
+  const removed = new Set(reduced.map((trackSet) => trackSet.id));
+  const hidden = new Set(next.hiddenTrackIds);
+  const pinTransfers = new Map<string, string>();
+  const pinPriority = new Map(next.pinnedTrackIds.map((id, index) => [id, index]));
+  for (const trackSet of reduced) {
+    const survivor = trackSet.trackIds[0];
+    if (!trackSet.visible) hidden.add(survivor);
+    const original = previousById.get(trackSet.id)!;
+    let firstPin: string | undefined;
+    let firstPriority = Infinity;
+    for (const id of original.trackIds) {
+      const priority = pinPriority.get(id);
+      if (priority !== undefined && priority < firstPriority) {
+        firstPin = id;
+        firstPriority = priority;
+      }
+    }
+    if (firstPin && firstPin !== survivor) pinTransfers.set(firstPin, survivor);
+  }
+
+  // Keep the parent's earliest pin priority, even if that member was deleted.
+  const transferredPins = new Set(pinTransfers.values());
+  const pinnedTrackIds = pinTransfers.size
+    ? next.pinnedTrackIds.flatMap((id) => {
+        const survivor = pinTransfers.get(id);
+        return survivor ? [id, survivor] : transferredPins.has(id) ? [] : [id];
+      })
+    : next.pinnedTrackIds;
+  return {
+    trackSets: next.trackSets.filter((trackSet) => !removed.has(trackSet.id)),
+    hiddenTrackIds: hidden.size === next.hiddenTrackIds.length ? next.hiddenTrackIds : [...hidden],
+    pinnedTrackIds,
+  };
+}
+
 /** The same ordering path handles standalone tracks, track sets and reserved pin IDs. */
 export function orderTrackSets(
   tracks: AnyTrackInstance[],

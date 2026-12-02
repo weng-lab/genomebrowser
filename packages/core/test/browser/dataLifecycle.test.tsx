@@ -197,7 +197,7 @@ describe("browser data lifecycle", () => {
         (height - Number(background.getAttribute("height"))) / 2,
       );
       expect(t.container.querySelector("script")).toBeNull();
-      expect(t.container.querySelector("foreignObject")).toBeNull();
+      expect(t.container.querySelector("[clip-path] foreignObject")).toBeNull();
       expect(t.container.querySelector("dialog")).toBeNull();
       expect(t.text("b")).toBe("b");
       expect(t.useBrowserStore.getState().isLoading).toBe(false);

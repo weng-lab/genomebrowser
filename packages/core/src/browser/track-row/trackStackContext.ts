@@ -10,6 +10,7 @@ import type { BrowserPan } from "../viewport/useBrowserPan";
  */
 export type TrackStackContextValue = {
   marginWidth: number;
+  gutterWidth: number;
   trackWidth: number;
   titleSize: number;
   registerContentGroup: RegisterContentGroup;

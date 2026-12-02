@@ -1,3 +1,4 @@
+import { openTrackSettings } from "../trackActions";
 // @vitest-environment jsdom
 
 import { createBrowserContextValue } from "./createBrowserContextValue";
@@ -245,11 +246,7 @@ describe("useGenomeBrowser", () => {
         createSVGPoint: () => point,
         getScreenCTM: () => ({ inverse: () => ({}) }),
       });
-      await act(async () => {
-        host
-          .querySelector('[aria-label="Settings for Shared"]')!
-          .dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      });
+      await openTrackSettings("Shared", host);
       await act(async () => {
         host
           .querySelector("[data-renderer]")!

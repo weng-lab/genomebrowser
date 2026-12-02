@@ -1046,7 +1046,7 @@ it("budgets session readers when the open session changes", async () => {
   `);
 });
 
-it("renders saved groups and their settings and autosaves header visibility changes", async () => {
+it("renders saved groups and their settings and autosaves gutter visibility changes", async () => {
   const id = server.add("Grouped session", {
     ...defaults(),
     trackSets: [
@@ -1059,6 +1059,11 @@ it("renders saved groups and their settings and autosaves header visibility chan
     expect(document.querySelector('[data-track-set-id="annotations"]')).not.toBeNull(),
   );
   expect(document.querySelector('[data-track-id="genes"]')).toBeNull();
+  await act(async () =>
+    document
+      .querySelector('[aria-label="Show track set Annotations"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true })),
+  );
   const settings = document.querySelector('[aria-label="Settings for track set Annotations"]');
   expect(settings).not.toBeNull();
   await act(async () => {

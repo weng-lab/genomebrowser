@@ -225,7 +225,13 @@ export async function mountTrack<M extends HostedModule>({
     },
     /** Opens the track's settings from its settings button and returns the dialog. */
     async openSettings() {
-      const button = container.querySelector('[role="button"][aria-label^="Settings for"]');
+      const opener = container.querySelector('button[aria-label^="Actions for track"]');
+      if (opener) await pointer("click", opener);
+      const button =
+        container.querySelector('button[aria-label^="Settings for"]') ??
+        document.querySelector(
+          '[role="dialog"][aria-label^="Actions for track"] button[aria-label^="Settings for"]',
+        );
       if (!button) throw new Error("Track has no settings button");
       await pointer("click", button);
       const dialog = container.querySelector("dialog");

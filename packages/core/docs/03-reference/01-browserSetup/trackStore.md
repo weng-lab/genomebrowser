@@ -37,13 +37,15 @@ For creating custom track types, see [custom track modules](../../02-guides/cust
 | ---------------- | --------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `modules`        | `readonly AnyTrackModule[]` | Required | Modules available to initial tracks, later mutations, and collection UI. Each module must have a unique `type`. An empty array is allowed for an empty store.  |
 | `tracks`         | `AnyTrackInstance[]`        | `[]`     | Initial runtime instances, validated through their registered modules. Track IDs must be unique.                                                               |
+| `trackSets`      | `readonly TrackSetInput[]`  | `[]`     | Runtime parents referencing existing child tracks. See [track sets](trackSets.md).                                                                             |
+| `hiddenTrackIds` | `readonly string[]`         | `[]`     | Independently hidden track IDs; unknown initial IDs are discarded.                                                                                             |
 | `pinnedTrackIds` | `readonly string[]`         | `[]`     | IDs to place first, in top-to-bottom order. Missing IDs are reserved for later additions. The store copies the list and keeps the first occurrence of each ID. |
 
 `TrackStoreOptions<Modules, Track>` preserves the supplied module-array and track types when describing factory input. `Modules` extends `readonly AnyTrackModule[]`; `Track` extends `AnyTrackInstance`. Both default to those broad types. The factory infers `Modules` from the supplied modules and returns `TrackStoreInstance<Modules>`. Its registry retains those module types; stored tracks remain heterogeneous `AnyTrackInstance` values.
 
 Construction throws for duplicate module types, duplicate track IDs, unknown track types, or module-invalid initial instances. Register every module the store will need at creation; its registry has no action for adding modules later. Registering a module makes its type available but does not add a track.
 
-Initial `trackSets?: readonly TrackSetInput[]` and `hiddenTrackIds?: readonly string[]` both default to `[]`. Sets reference existing child IDs and are validated before construction. The store exposes the resolved `trackSets: readonly TrackSet[]` and `hiddenTrackIds: readonly string[]`; hidden tracks remain in `tracks` and `order`. See [track sets](trackSets.md) for membership, visibility, ordering and group actions.
+Initial `trackSets?: readonly TrackSetInput[]` and `hiddenTrackIds?: readonly string[]` both default to `[]`. Sets reference existing child IDs and are validated before construction. The store exposes the resolved `trackSets: readonly TrackSet[]` and `hiddenTrackIds: readonly string[]`; hidden tracks remain in `tracks` and `order`. See [track sets](trackSets.md) for membership, visibility, ordering, and parent actions.
 
 ## TrackStore and TrackStoreInstance
 
@@ -54,6 +56,8 @@ Initial `trackSets?: readonly TrackSetInput[]` and `hiddenTrackIds?: readonly st
 | `tracks`         | `AnyTrackInstance[]`      | Validated instances in display order, including pinned tracks first. |
 | `order`          | `string[]`                | The same order represented by each instance's `base.id`.             |
 | `pinnedTrackIds` | `readonly string[]`       | Configured pins, including IDs whose tracks are absent.              |
+| `trackSets`      | `readonly TrackSet[]`     | Resolved parents; children remain in `tracks` and `order`.           |
+| `hiddenTrackIds` | `readonly string[]`       | Independently hidden tracks, in addition to parent visibility.       |
 | `registry`       | `ModuleRegistry<Modules>` | The modules available to this store, indexed by track type.          |
 
 `TrackStoreInstance<Modules>` is `UseBoundStore<StoreApi<TrackStore<Modules>>>`: a Zustand selector hook with `getState()`, `subscribe()`, and the underlying store API. Use the track actions to preserve validation and ordering; direct state writes or mutations of returned objects bypass those checks. Unsubscribe from external subscriptions when their owner is disposed. Unmounting a browser does not discard an application-owned store.
@@ -138,7 +142,7 @@ if (!added.ok) console.error(added.error);
 
 ### removeTrack
 
-`removeTrack(id: string): TrackMutationResult` removes an existing track. A missing ID produces a failure result. Removing a pinned track retains its ID in `pinnedTrackIds`, so adding it again restores its pinned placement.
+`removeTrack(id: string): TrackMutationResult` removes an existing track. A missing ID produces a failure result. Removing a pinned track retains its ID in `pinnedTrackIds`, so adding it again restores its pinned placement. If removing members leaves one child in a previously larger track set, the store automatically ungroups it while preserving its effective visibility, pin priority and position. This also applies to membership reductions through `setTracks` and `applyTrackChanges`.
 
 ## Updating a track
 

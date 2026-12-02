@@ -86,3 +86,53 @@ it("rejects invalid saved group membership before altering live browser stores",
   expect(() => restore(stores, bad)).toThrow();
   expect(snapshot(stores)).toEqual(original);
 });
+
+it("restores saved content while keeping the app's compact control column", () => {
+  const stores = createStores("hg38")!;
+  const marginWidth = stores.useBrowserStore.getState().marginWidth;
+  const saved = snapshot(stores);
+  saved.browser.marginWidth = 130;
+  saved.browser.region = { chromosome: "chr17", start: 43_000_000, end: 43_100_000 };
+  restore(stores, saved);
+  expect(snapshot(stores)).toEqual({
+    ...saved,
+    browser: { ...saved.browser, marginWidth },
+  });
+});
+
+it("saves automatic ungrouping and the survivor's visibility across session restoration", () => {
+  const stores = createStores("hg38")!;
+  stores.useTrackStore.getState().createTrackSet({
+    id: "annotations",
+    title: "Annotations",
+    trackIds: ["genes", "ccres"],
+    visible: false,
+  });
+  const remaining = stores.useTrackStore.getState().getTrack("ccres");
+  expect(stores.useTrackStore.getState().moveTrackItem({ kind: "track", id: "genes" }, {})).toEqual(
+    { ok: true },
+  );
+  const saved = snapshot(stores);
+  expect(saved.trackSets).toBeUndefined();
+  expect(saved.hiddenTrackIds).toEqual(["ccres"]);
+  const restored = createStores("hg38")!;
+  restore(restored, sessionSnapshotSchema.parse(JSON.parse(JSON.stringify(saved))));
+  expect(snapshot(restored)).toEqual(saved);
+  expect(restored.useTrackStore.getState().getTrack("ccres")).toEqual(remaining);
+});
+
+it("round-trips a track set created by grouping two existing tracks", () => {
+  const stores = createStores("hg38")!;
+  expect(
+    stores.useTrackStore
+      .getState()
+      .moveTrackItem({ kind: "track", id: "genes" }, { groupWithTrackId: "ccres" }),
+  ).toEqual({ ok: true });
+  const saved = snapshot(stores);
+  expect(saved.trackSets).toEqual([
+    { id: "track-set-1", title: "Track set 1", trackIds: ["ccres", "genes"], visible: true },
+  ]);
+  const restored = createStores("hg38")!;
+  restore(restored, sessionSnapshotSchema.parse(JSON.parse(JSON.stringify(saved))));
+  expect(snapshot(restored)).toEqual(saved);
+});

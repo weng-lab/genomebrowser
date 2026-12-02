@@ -1,6 +1,7 @@
 import type { AnyTrackInstance, TrackMutationResult } from "../../modules/types";
 import {
   canTransferTrack,
+  findTrackSet,
   getTrackBlocks,
   getTrackSet,
   indexTrackSets,
@@ -12,7 +13,9 @@ import {
 export type TrackMoveSource = { kind: "track" | "set"; id: string };
 
 /** Omit trackSetId for a standalone position; omit beforeTrackId to append. */
-export type TrackMoveDestination = { trackSetId?: string; beforeTrackId?: string };
+export type TrackMoveDestination =
+  | { trackSetId?: string; beforeTrackId?: string; groupWithTrackId?: never }
+  | { groupWithTrackId: string; trackSetId?: never; beforeTrackId?: never };
 
 type PlacementState = TrackSetOrder & { tracks: AnyTrackInstance[]; order: string[] };
 type PlacementFailure = Exclude<TrackMutationResult, { ok: true }>;
@@ -36,6 +39,16 @@ export function getTrackPlacement(
   source: TrackMoveSource,
   destination: TrackMoveDestination,
 ): PlacementResult {
+  if (destination.groupWithTrackId !== undefined) {
+    if (destination.trackSetId !== undefined || destination.beforeTrackId !== undefined)
+      return {
+        ok: false,
+        code: "INVALID_TRACK_SET",
+        error: "Choose either a grouping target or a move destination.",
+      };
+    return groupWithTrack(state, source, destination.groupWithTrackId);
+  }
+
   const setsByTrackId = indexTrackSets(state.trackSets);
   const placement: Placement = {
     state,
@@ -65,6 +78,38 @@ export function getTrackPlacement(
     ok: true,
     state: { tracks: order.map((id) => placement.tracksById.get(id)!), order, trackSets },
   };
+}
+
+/** Build a candidate parent, then reuse the same membership, pin and transfer validation. */
+function groupWithTrack(
+  state: PlacementState,
+  source: TrackMoveSource,
+  targetId: string,
+): PlacementResult {
+  if (source.kind !== "track" || source.id === targetId)
+    return {
+      ok: false,
+      code: "INVALID_TRACK_SET",
+      error: "A new track set needs two different tracks.",
+    };
+  if (!state.tracks.some((track) => track.base.id === targetId))
+    return { ok: false, code: "TRACK_NOT_FOUND", error: "The target track no longer exists." };
+
+  const existing = findTrackSet(targetId, state.trackSets);
+  if (existing) return getTrackPlacement(state, source, { trackSetId: existing.id });
+
+  const used = new Set([...state.order, ...state.trackSets.map((trackSet) => trackSet.id)]);
+  let number = 1;
+  while (used.has(`track-set-${number}`)) number++;
+  const parent: TrackSet = {
+    id: `track-set-${number}`,
+    title: `Track set ${number}`,
+    trackIds: [targetId],
+    visible: true,
+  };
+  return getTrackPlacement({ ...state, trackSets: [...state.trackSets, parent] }, source, {
+    trackSetId: parent.id,
+  });
 }
 
 function validatePlacement(placement: Placement): PlacementFailure | undefined {

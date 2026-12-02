@@ -42,7 +42,7 @@ export function restore(session: SessionStores, input: SessionSnapshot) {
   const saved = sessionSnapshotSchema.parse(input);
   // Validate the browser and track stores before changing live state. Runtime actions and
   // registered modules stay local; only serializable session values are restored.
-  const { assembly } = session.useBrowserStore.getState();
+  const { assembly, marginWidth } = session.useBrowserStore.getState();
   if (saved.browser.assembly !== assembly.id)
     throw new Error(`Cannot restore a ${saved.browser.assembly} session into ${assembly.id}`);
   const browser = createBrowserStore({ ...saved.browser, assembly }).getState();
@@ -54,7 +54,8 @@ export function restore(session: SessionStores, input: SessionSnapshot) {
     hiddenTrackIds: saved.hiddenTrackIds,
   }).getState();
   const { assembly: _assembly, ...values } = saved.browser;
-  session.useBrowserStore.setState({ ...values, region: browser.region });
+  // Control-column width follows the current app layout, including for older sessions.
+  session.useBrowserStore.setState({ ...values, marginWidth, region: browser.region });
   // After the highlights, which the groups follow. Saved groups may hold stale or repeated
   // members, or none, from older sessions or the sessions API.
   session.useRegionGroupStore.setState({

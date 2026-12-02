@@ -10,6 +10,7 @@ import {
   type TrackSettingsProps,
 } from "../../src/lib";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
+import { chooseTrackSetAction, openTrackSetMenu } from "../trackSetActions";
 
 function Settings({
   track,
@@ -75,13 +76,10 @@ it.each(["mixed", "same"])(
     probe = await renderWithProbe(
       <GenomeBrowser sizing="fixed" browserStore={useBrowserStore} trackStore={useTrackStore} />,
     );
-    expect(
-      document.querySelector('[aria-label="Settings for track set Regulatory data"]'),
-    ).not.toBeNull();
-    const opened = await probe.measure(() =>
-      document
-        .querySelector<SVGGElement>('[aria-label="Settings for track set Regulatory data"]')!
-        .dispatchEvent(new MouseEvent("click", { bubbles: true })),
+    const opened = await chooseTrackSetAction(
+      probe,
+      "Regulatory data",
+      "Settings for track set Regulatory data",
     );
     expect(opened.pick("DefaultTrackSetSettings", "Signal")).toMatchInlineSnapshot(`
     {
@@ -165,7 +163,7 @@ it("inherits the host theme for group chrome and the default dialog without chan
       mode: "light",
       background: { paper: "#fafafa" },
       divider: "#526374",
-      text: { primary: "#123456" },
+      text: { primary: "#123456", secondary: "#526374" },
     },
     typography: { fontFamily: "Georgia" },
   });
@@ -174,7 +172,7 @@ it("inherits the host theme for group chrome and the default dialog without chan
       mode: "dark",
       background: { paper: "#101820" },
       divider: "#789abc",
-      text: { primary: "#e0e8f0" },
+      text: { primary: "#e0e8f0", secondary: "#789abc" },
     },
     typography: { fontFamily: "Georgia" },
   });
@@ -185,21 +183,17 @@ it("inherits the host theme for group chrome and the default dialog without chan
   );
   probe = await renderWithProbe(tree(light));
   const header = () => document.querySelector<SVGGElement>('[data-track-set-id="set"]')!;
-  const outline = () => document.querySelector('[data-track-set-outline="set"]')!;
+  const bracket = () => document.querySelector('[data-track-set-bracket="set"]')!;
   expect(header().querySelector("rect")!.getAttribute("fill")).toBe("#fafafa");
-  expect(outline().getAttribute("stroke")).toBe("#526374");
-  expect(header().style.color).toBe("rgb(18, 52, 86)");
+  expect(bracket().getAttribute("stroke")).toBe("currentColor");
+  expect(getComputedStyle(header()).color).toBe("rgb(82, 99, 116)");
   expect(header().style.fontFamily).toBe("Georgia");
   await probe.measure(() => probe!.rerender(tree(dark)));
   expect(header().querySelector("rect")!.getAttribute("fill")).toBe("#101820");
-  expect(outline().getAttribute("stroke")).toBe("#789abc");
-  expect(header().style.color).toBe("rgb(224, 232, 240)");
+  expect(bracket().getAttribute("stroke")).toBe("currentColor");
+  expect(getComputedStyle(header()).color).toBe("rgb(120, 154, 188)");
   expect(stores.trackStore.getState().getTrack("one")!.base.color).toBe("#00b3cc");
-  await probe.measure(() =>
-    document
-      .querySelector('[aria-label="Settings for track set Signals"]')!
-      .dispatchEvent(new MouseEvent("click", { bubbles: true })),
-  );
+  await chooseTrackSetAction(probe, "Signals", "Settings for track set Signals");
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   expect(getComputedStyle(document.querySelector("dialog")!).backgroundColor).toBe(
     "rgb(16, 24, 32)",
@@ -258,13 +252,12 @@ it("uses the host palette for a track-set drag preview and cancels it without ch
 it("drags track-set settings, preserves child state, and returns focus when closed", async () => {
   const stores = groupStores();
   probe = await renderWithProbe(<GenomeBrowser sizing="fixed" {...stores} />);
-  const opener = document.querySelector<SVGGElement>(
-    '[aria-label="Settings for track set Signals"]',
-  )!;
-  await probe.measure(() => {
-    opener.focus();
-    opener.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  });
+  const opener = await openTrackSetMenu(probe, "Signals");
+  await probe.measure(() =>
+    document
+      .querySelector<HTMLElement>('[role="menuitem"][aria-label="Settings for track set Signals"]')!
+      .click(),
+  );
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(dialog).not.toBeNull();
   expect(document.activeElement).toBe(dialog);

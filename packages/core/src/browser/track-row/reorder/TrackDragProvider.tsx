@@ -6,7 +6,7 @@ import { useGenomeBrowser, type GenomeBrowserStores } from "../../state/browserC
 import type { BrowserStore } from "../../state/browserStore";
 import type { TrackStore } from "../../state/trackStore";
 import type { TrackMoveSource } from "../../state/trackPlacement";
-import { TRACK_SET_HEADER_HEIGHT, TRACK_SET_TITLE_X } from "../layout/trackLayout";
+import { TRACK_SET_EMPTY_HEIGHT, TRACK_SET_GUTTER_WIDTH } from "../layout/trackLayout";
 import { TrackDragContext, type StartTrackDrag } from "./trackDragContext";
 import {
   getDragBlocks,
@@ -18,8 +18,8 @@ import {
 
 // A click must travel this far before it can change membership or ordering.
 const MIN_DRAG_DISTANCE = 5;
-// Permit an append drop just below the final row, matching one header's height.
-const APPEND_DROP_ALLOWANCE = TRACK_SET_HEADER_HEIGHT;
+// Permit an append drop just below the final row, matching the collapsed marker height.
+const APPEND_DROP_ALLOWANCE = TRACK_SET_EMPTY_HEIGHT;
 const LABEL_WIDTH = 300;
 const LABEL_INSET = 40;
 const LABEL_HEIGHT = 22;
@@ -29,8 +29,10 @@ const LABEL_BASELINE = 15;
 
 type DragSession = GenomeBrowserStores & {
   source: TrackMoveSource;
+  onActivate?: () => void;
   pointerId: number;
   startY: number;
+  startX: number;
   y: number;
   height: number;
   capture: SVGElement;
@@ -49,12 +51,13 @@ export function TrackDragProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<DragSession | null>(null);
   const [preview, setPreview] = useState<TrackDrop | null>(null);
   const start = useCallback<StartTrackDrag>(
-    (source, event) => {
+    (source, event, onActivate) => {
       const next = prepareDragSession(source, event, { useTrackStore, useBrowserStore });
       if (!next) return;
 
       event.preventDefault();
       event.stopPropagation();
+      next.onActivate = onActivate;
       next.capture.setPointerCapture?.(next.pointerId);
       setPreview(null);
       setSession(next);
@@ -79,6 +82,7 @@ export function TrackDragProvider({ children }: { children: ReactNode }) {
     <TrackDragContext value={start}>
       {children}
       {session &&
+        (!session.onActivate || preview) &&
         createPortal(<TrackDragOverlay session={session} preview={preview} />, session.svg)}
     </TrackDragContext>
   );
@@ -116,6 +120,7 @@ function prepareDragSession(
     capture: event.currentTarget,
     pointerId: event.pointerId,
     startY: point.y,
+    startX: point.x,
   };
 }
 
@@ -173,6 +178,8 @@ function listenToDrag(
 
     const next = dropAtPointer(session, event);
     updatePreview((current) =>
+      current?.kind === next?.kind &&
+      current?.destination.groupWithTrackId === next?.destination.groupWithTrackId &&
       current?.y === next?.y &&
       current?.destination.trackSetId === next?.destination.trackSetId &&
       current?.destination.beforeTrackId === next?.destination.beforeTrackId
@@ -190,7 +197,12 @@ function listenToDrag(
       point &&
       Math.abs(point.y - session.startY) > MIN_DRAG_DISTANCE &&
       drop;
+    const activate =
+      isCurrentDrag(session) &&
+      point &&
+      Math.hypot(point.x - session.startX, point.y - session.startY) <= MIN_DRAG_DISTANCE;
     finish();
+    if (activate) session.onActivate?.();
     if (commit) session.useTrackStore.getState().moveTrackItem(session.source, commit.destination);
   };
   const cancel = (event: globalThis.PointerEvent) => {
@@ -249,11 +261,13 @@ function TrackDragOverlay({
 
   return (
     <g
+      data-track-drag-overlay=""
       data-track-export-exclude=""
       style={{ cursor: "grabbing", fontFamily: theme.typography.fontFamily }}
     >
       <rect width={width} height={session.totalHeight} fill="transparent" />
       <rect
+        data-track-group-source={preview?.kind === "group" ? session.source.id : undefined}
         y={session.y}
         width={width}
         height={session.height}
@@ -266,17 +280,31 @@ function TrackDragOverlay({
       {preview && (
         <g
           data-track-drop-preview=""
+          data-drop-kind={preview.kind}
           data-drop-set={preview.destination.trackSetId ?? ""}
           pointerEvents="none"
         >
-          <line
-            x1={preview.destination.trackSetId ? TRACK_SET_TITLE_X : 0}
-            x2={width}
-            y1={preview.y}
-            y2={preview.y}
-            stroke={theme.palette.primary.main}
-            strokeWidth={3}
-          />
+          {preview.kind === "group" ? (
+            <rect
+              data-track-group-preview={preview.target.id}
+              y={preview.target.y}
+              width={width}
+              height={preview.target.height}
+              fill={theme.palette.primary.main}
+              fillOpacity={theme.palette.action.selectedOpacity}
+              stroke={theme.palette.primary.main}
+              strokeWidth={2}
+            />
+          ) : (
+            <line
+              x1={preview.destination.trackSetId ? TRACK_SET_GUTTER_WIDTH : 0}
+              x2={width}
+              y1={preview.y}
+              y2={preview.y}
+              stroke={theme.palette.primary.main}
+              strokeWidth={3}
+            />
+          )}
           <rect
             x={labelX}
             y={labelY}

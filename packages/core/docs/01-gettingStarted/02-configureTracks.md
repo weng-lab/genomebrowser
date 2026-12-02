@@ -168,6 +168,10 @@ Declare `annotationTrack` after the browser store and before the track store, th
 
 The callback can also receive a second argument containing the track's current `base` and `config`. This keeps application actions tied to the latest validated settings rather than values captured when the track was created. Custom modules define their own items and event handlers, as shown in [Create a custom track](../02-guides/customTracks.md).
 
+## Group related tracks
+
+To manage several tracks together, use a runtime track set. The [track-set guide](../02-guides/trackSets.md) shows two BigWigs and one BigBed with shared parent controls, drag-created sets, membership transfers, and independent child settings.
+
 ## Continue
 
 [Navigate and select regions](03-navigationAndSelection.md) covers panning, zooming, and highlighting regions across the track display.

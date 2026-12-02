@@ -37,7 +37,7 @@ Use `subscribe(listener)` for external subscriptions and unsubscribe when their 
 | `assembly`           | `AssemblyDefinition`      | Required                                              | Sequence names and bounds, fixed for this store's lifetime.                            |
 | `region`             | `GenomicRegion`           | Required                                              | Initial zero-based, half-open visible region. Supply an object; parse text explicitly. |
 | `basePairDetail`     | `BasePairDetailSettings`  | `{ maxVisibleBases: 100 }`                            | Inclusive viewport cutoff in bp for nucleotide detail.                                 |
-| `marginWidth`        | `number`                  | `50`                                                  | Positive finite left gutter width in logical SVG units.                                |
+| `marginWidth`        | `number`                  | `24`                                                  | Positive finite left gutter width in logical SVG units.                                |
 | `trackWidth`         | `number`                  | `1000`                                                | Positive finite track width for fixed sizing, excluding the margin.                    |
 | `fontSize`           | `number`                  | `10`                                                  | Positive finite font size in logical SVG units.                                        |
 | `titleSize`          | `number`                  | `12`                                                  | Positive finite track-title font size in logical SVG units.                            |

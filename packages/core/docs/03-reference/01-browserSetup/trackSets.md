@@ -1,85 +1,143 @@
 # Track sets
 
-A track set is a one-level runtime container for existing tracks. Each child keeps its module, configuration, fetch resources, renderer, tooltip and error boundary. A set does not have a fetcher or combine datasets. A track collection is a catalog for selecting tracks; it is not a runtime track set.
+A track set is a one-level runtime parent for configured tracks. Each child retains its module, configuration, fetch resources, renderer, tooltip, and error boundary. The parent manages membership, order, and visibility without fetching or combining datasets.
+
+For a complete two-BigWig/one-BigBed example, see [Group tracks into track sets](../../02-guides/trackSets.md).
+
+## TrackSet and TrackSetInput
+
+Import the public types from `@weng-lab/genomebrowser`. Pass `TrackSetInput` values to `createTrackStore({ trackSets })` or to the store's `createTrackSet` action.
+
+| Field                | Input type          | Default                    | Description                                                                                 |
+| -------------------- | ------------------- | -------------------------- | ------------------------------------------------------------------------------------------- |
+| `id`                 | `string`            | Required                   | Nonempty ID, unique across tracks and track sets.                                           |
+| `title`              | `string`            | Required                   | Trimmed, nonempty title shown in tooltips, menus, and settings.                             |
+| `trackIds`           | `readonly string[]` | Required                   | Nonempty list of existing track IDs. A track can belong to only one set.                    |
+| `visible`            | `boolean`           | `true`                     | Parent visibility, independent of each child's visibility.                                  |
+| `allowTrackTransfer` | `boolean`           | Omitted, behaves as `true` | Permit individual tracks to enter or leave. Internal reordering does not change membership. |
+
+`TrackSet` is the readonly resolved shape with a required `visible: boolean`; `allowTrackTransfer` remains optional. Nested sets, duplicate members, duplicate set IDs, and missing child IDs are rejected. Child order follows the store's track order rather than the membership array. Creation and pinning keep a set's children contiguous.
 
 ## Create a set
 
-After adding the child tracks to a store, create a set through its action:
+After adding the child tracks, group them through the store. This imperative example runs outside React and assumes `useTrackStore` already contains the named tracks:
 
 ```ts
-useTrackStore.getState().createTrackSet({
+import type { TrackSetInput } from "@weng-lab/genomebrowser";
+
+const regulatory: TrackSetInput = {
   id: "regulatory",
   title: "Regulatory data",
   trackIds: ["signal-one", "signal-two", "annotations"],
-});
+};
+const result = useTrackStore.getState().createTrackSet(regulatory);
+if (!result.ok) console.error(result.error);
 ```
 
-This example assumes those IDs already exist. Alternatively pass `trackSets` to `createTrackStore`, alongside `tracks`. `TrackSetInput` requires `id`, `title` and a nonempty `readonly string[]` of `trackIds`; `visible` defaults to `true`. Optional `allowTrackTransfer` also behaves as `true` when omitted. `TrackSet` is the readonly resolved shape with `visible: boolean`.
-
-A track may belong to one set. Nested sets, duplicate members, duplicate set IDs and missing child IDs are rejected. A set ID must also differ from track IDs. Membership references IDs rather than copying track configuration. Child order follows the store's track order, not the order of the membership array. Creating or pinning a set keeps its children contiguous.
+Inside React, select actions and displayed values through the bound store hook. See [state and action access](../../01-gettingStarted/01-firstBrowser.md#access-browser-state-and-actions).
 
 ## Actions
 
-All actions return the store's [TrackMutationResult](trackStore.md#mutation-results).
+All actions return the store's [TrackMutationResult](trackStore.md#mutation-results). A failed mutation leaves state unchanged. Store construction throws for invalid initial membership.
 
-| Action                                                          | Behavior                                                                                                                            |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `createTrackSet(input)`                                         | Validate membership and insert the set header before its children.                                                                  |
-| `updateTrackSet(id, { title?, visible?, allowTrackTransfer? })` | Rename the set, show/hide its children, or enable/disable membership transfers without overwriting child settings.                  |
-| `setTrackVisibility(trackId, visible)`                          | Change one child's independent visibility, also available for standalone tracks.                                                    |
-| `updateTrackSetDisplay(id, display)`                            | Validate the mode against every child, then commit all changes atomically.                                                          |
-| `moveTrackSet(id, direction)`                                   | Use `"up"` or `"down"` to move the children together past the adjacent set or standalone track. Pinned sets must be unpinned first. |
-| `ungroupTrackSet(id)`                                           | Remove the parent while retaining every child, its configuration, order and individual visibility.                                  |
+| Action                                                          | Behavior                                                                                                                                           |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTrackSet(input)`                                         | Validate membership and keep existing child tracks together.                                                                                       |
+| `updateTrackSet(id, { title?, visible?, allowTrackTransfer? })` | Rename, show/hide, or control transfers without changing membership or child configuration.                                                        |
+| `setTrackVisibility(trackId, visible)`                          | Set independent child visibility; also works for standalone tracks.                                                                                |
+| `updateTrackSetDisplay(id, display)`                            | Validate the display against every child, then commit all changes atomically.                                                                      |
+| `moveTrackItem(source, destination)`                            | Reorder or transfer a track, move a whole set, or create a pair. See [placement](#movetrackitem-trackmovesource-and-trackmovedestination).         |
+| `moveTrackSet(id, direction)`                                   | Move past the adjacent set or standalone track with `"up"` or `"down"`. At a boundary, succeed without moving. Pinned sets must be unpinned first. |
+| `ungroupTrackSet(id)`                                           | Remove the parent, retaining child tracks, configuration, order, individual visibility, and pins. Parent visibility no longer suppresses children. |
 
-`trackSets` and `hiddenTrackIds` are store state and optional constructor inputs. Save them with the configured tracks to restore an embedding's state. Core does not persist them. Removing tracks prunes their membership and visibility; a set disappears when its last child is removed. `INVALID_TRACK_SET` reports invalid membership or metadata; `TRACK_SET_NOT_FOUND` reports an unknown parent ID.
+`INVALID_TRACK_SET` reports invalid parent metadata, conflicting IDs, duplicate membership, or unsupported nesting. `TRACK_SET_NOT_FOUND` reports an unknown parent. `TRACK_NOT_FOUND` reports a missing child or insertion anchor. `INVALID_TRACK_ORDER` reports an anchor outside its specified destination set or an order that splits set members. `INTERACTION_BLOCKED` reports a prohibited membership transfer or pinned placement. Display changes can also return module validation failures.
 
-Hiding a set suppresses rendering and new fetch demand for its children, aborts their pending requests and ignores late results. Successful child data and resources remain cached while the tracks exist. Showing the set reuses results that still cover the current demand, or fetches new data as necessary. One child's error does not replace healthy siblings.
+## Visibility, pinning, and membership reduction
+
+A child renders only when its parent is visible and its ID is absent from `hiddenTrackIds`. Showing a parent does not enable independently hidden children. Hiding a parent suppresses new fetch demand, aborts pending requests, and ignores late results. Successful data and resources remain cached while the tracks exist; showing a child reuses compatible results or fetches for current demand. One child's error does not replace healthy siblings.
+
+Removing or moving members prunes membership. If a previously larger set is reduced to one child, the parent is automatically removed and the survivor becomes standalone in place. Its configuration, effective visibility, and pin priority are preserved. Empty parents are removed too. This also applies to reductions through `setTracks` and `applyTrackChanges`. Internal reordering does not ungroup a set, and explicitly created or restored single-child sets remain valid.
+
+Pinning any child makes its entire set a pinned block. The browser's pin toggle pins/unpins all children while preserving other pins. Pinned tracks and sets cannot move or change membership; tracks cannot enter pinned sets or move above pinned blocks. Unpin before rearranging.
 
 ## Settings UI
 
-`GenomeBrowser` includes a MUI settings dialog for each set; no settings component prop is required. Open it through the rightmost gear in the header. Show/hide the parent, enable/disable moving tracks into or out of the set, independently enable children, choose a display mode supported by every child, and remove the set while retaining its tracks. Expand a child to edit its module settings. [TrackSettingsPanel](../03-trackDefinition/trackSettings.md#tracksettingspanel) scopes same-type batch changes to the set. Move and pin controls live in the header.
+`GenomeBrowser` supplies a MUI settings window and controls without an extra settings-component prop. A thin bracket in a 16-unit left gutter spans each set; expanded sets add no full-width parent row or always-visible name. Hover or focus reveals the title. Click the bracket's dots for Settings and adjacent Move up/Move down actions. Right-click the bracket for the complete menu, including pin and show/hide actions.
 
-The settings window follows the individual track settings layout: a compact 550-pixel width constrained to the viewport, a draggable "Configure" header with a close icon, and a padded scrollable body. Open it beside the gear, drag the header to reposition it, or press Escape to close it. Closing restores focus to the control that opened it. The parent controls are grouped above expandable child settings; removing a set keeps its tracks. The browser remains accessible while this window is open.
+The settings window applies changes live. It offers `Show track set`, `Allow moving tracks into or out of this set`, independent child checkboxes, and expandable regular child settings. Same-type batch updates through [TrackSettingsPanel](../03-trackDefinition/trackSettings.md#tracksettingspanel) are scoped to the set. Rename the parent through `updateTrackSet`; the built-in form has no title field.
 
-A thin rounded outline encloses the header and its visible children, ending before the next standalone track or set. It follows child visibility and row height; collapsing a set leaves an outline around its header. Header colors, typography, icon states, corner radii and the dialog inherit the host's MUI theme. Core does not install a theme provider or global CSS reset. Scientific track colors remain in each track's configuration.
+`Display all children` lists only the intersection of supported display modes. A disabled `Mixed` value appears only when the current child modes differ. With no common mode, the control is disabled. `Remove track set` keeps its tracks and closes the window.
 
-The header provides show/hide, move-up, move-down, pin and settings icons. Each icon has a hover title and a keyboard-accessible button label. Movement skips over the adjacent set or standalone track. Pinned sets cannot move; the pin toggle affects every child while preserving other pinned tracks. Move and pin controls are disabled while data is loading.
+The window uses a compact, viewport-constrained layout with a draggable Configure header, close icon, and scrollable body. Escape closes it and restores focus to its connected opener. The browser remains accessible while it is open. Gutter colors, menus, and settings inherit the host's MUI theme; scientific colors come from track configuration. Core installs no theme provider or global reset.
+
+Hidden sets retain a compact marker whose arrow shows them again. A visible set with all children independently hidden retains its menu so settings can enable a child. Move and pin controls are disabled while interactions are blocked; hiding remains available to cancel requests.
 
 ## Dragging and membership
 
-Drag a track by the blank area in its left control margin. Drop inside a set's header or between its child rows to join or reorder within the set. Drop above a set's header, at the bottom edge of its last visible child, or beside a standalone track to leave the set. The themed drop line is indented for an inside drop and spans the browser for an outside drop; its label names the destination. A collapsed set accepts a drop on its header and keeps the new child hidden until shown.
+Drag a track by the blank area of its left control bar. Drag the parent bracket to move the whole set. No mutation occurs until release.
 
-Set `allowTrackTransfer: false` when creating or updating a set to prevent individual tracks from entering or leaving it. Both the source and destination must allow a membership change. Invalid drag targets have no drop preview, the corresponding menu actions are disabled, and `moveTrackItem` returns `INTERACTION_BLOCKED` without changing state. Reordering children within that set and moving the whole set remain available. The settings switch can re-enable transfers. This option does not prevent explicit track deletion, removing the parent with `ungroupTrackSet`, or replacing store state.
+| Drag target                                                            | Preview                                                                  | Result on release                                                                               |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Middle half of another standalone track                                | Both rows outlined; `Create track set with <title>`                      | New set, target first and dragged track second. Generated ID is unique; title is `Track set N`. |
+| Top/bottom quarter of a standalone track, or a root insertion position | `Move track here` for a standalone source                                | Reorder without creating a parent, including when no sets exist.                                |
+| Any position inside the current set, including its exact boundaries    | `Reorder within track set: <title>`                                      | Only change child order; preserve membership.                                                   |
+| Standalone position outside the source's set                           | `Move out of track set`                                                  | Leave the parent and become standalone.                                                         |
+| Interior of a different set                                            | `Move to track set: <title>`                                             | Join the destination at the indicated position.                                                 |
+| Outer edge band of a different set                                     | Root insertion line; standalone or leaving label according to the source | Place before/after the whole destination set without joining it.                                |
+| Middle of a hidden set's marker                                        | `Add to track set: <title>`                                              | Join the hidden set; remain hidden until shown.                                                 |
+| Another block while dragging a whole set                               | `Move track set here`                                                    | Reorder the whole set; never nest or merge parents.                                             |
+
+The middle-half target is geometric, not time-based. Continuing toward a standalone target's outer quarters switches from grouping to reordering. The current set owns its full bounds; a child must leave them before it can become standalone. Inside-set lines are indented, while root insertion lines span the browser.
+
+Set `allowTrackTransfer: false` to block individual tracks entering or leaving. Both source and destination must allow a membership change. Internal reordering and moving the whole unpinned set remain available. Invalid drag targets have no preview, and corresponding transfer-menu actions are disabled. This setting does not prevent explicit child deletion, `ungroupTrackSet`, or replacing store state.
+
+Escape, pointer cancellation, window blur, resizing, store replacement, and intervening layout/data changes cancel a drag. Successful placement retains track configuration, individual visibility, and reusable data. Leaving a two-member set automatically ungroups the survivor in the same operation.
+
+For keyboard alternatives, focus a track's left-margin handle and press Enter, Space, Shift+F10, or the Context Menu key. Choose Move to track set or Remove from track set; removing places the child immediately after its former set. Arrow keys navigate menu items and Escape closes the menu. Per-track top/bottom controls reorder within the current set. The bracket popup and context menu offer adjacent Move up/Move down actions.
+
+## moveTrackItem, TrackMoveSource and TrackMoveDestination
+
+Import `TrackMoveSource` and `TrackMoveDestination` from `@weng-lab/genomebrowser`. `moveTrackItem(source, destination)` atomically updates membership, `tracks`, and `order`. Invalid moves publish no partial state; dropping at an unchanged position succeeds without changing order.
+
+`TrackMoveSource` has `kind: "track" | "set"` and an existing track or set `id`. `TrackMoveDestination` is either `{ trackSetId?, beforeTrackId? }` or `{ groupWithTrackId }`; the forms cannot be combined.
+
+| Destination                     | Placement                                                                                                                |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `{ trackSetId, beforeTrackId }` | Inside the named set, before one of its children.                                                                        |
+| `{ trackSetId }`                | Append to that set.                                                                                                      |
+| `{ beforeTrackId }`             | Standalone before that track; an anchor in a set means before its entire set.                                            |
+| `{}`                            | Append as a standalone track or whole set at the end.                                                                    |
+| `{ groupWithTrackId }`          | Create a pair at a standalone target, or append to its existing set without nesting. Source must be an individual track. |
+
+The following imperative examples are independent operations against a store containing these IDs:
 
 ```ts
-useTrackStore.getState().updateTrackSet("regulatory", { allowTrackTransfer: false });
-```
-
-Drag the set's title to move all its children together. Sets cannot be nested. Pinned tracks and sets are stationary, and tracks cannot enter pinned sets. Escape, pointer cancellation, window blur, resizing, store replacement and intervening layout/data changes cancel a drag. Nothing changes until drop; successful placement retains each leaf's configuration, individual visibility and reusable data.
-
-For keyboard access, focus a track's left-margin handle and press Enter, Space, Shift+F10 or the Context Menu key. Use the native menu's Move to track set or Remove from track set actions; arrow keys move between menu items and Escape closes it. Removing through the menu places the child immediately after its former set. Per-track top/bottom controls reorder a child within its current set. The header also provides Move up/Move down icons.
-
-### moveTrackItem, TrackMoveSource and TrackMoveDestination
-
-The store's `moveTrackItem(source, destination)` action atomically updates membership, `tracks` and `order`. It returns `TrackMutationResult`; invalid moves publish no partial update.
-
-```ts
+// Join a set, or reorder within it when already a member.
 useTrackStore
   .getState()
   .moveTrackItem(
     { kind: "track", id: "signal-one" },
     { trackSetId: "regulatory", beforeTrackId: "annotations" },
   );
+
+// Leave a set or reposition a standalone track at the end.
+useTrackStore.getState().moveTrackItem({ kind: "track", id: "signal-one" }, {});
+
+// Create a pair, or join the target's existing set.
 useTrackStore
   .getState()
-  .moveTrackItem({ kind: "track", id: "signal-one" }, { beforeTrackId: "standalone-track" });
+  .moveTrackItem({ kind: "track", id: "signal-one" }, { groupWithTrackId: "standalone-track" });
+
+// Move all children to the end without changing membership.
 useTrackStore.getState().moveTrackItem({ kind: "set", id: "regulatory" }, {});
 ```
 
-`TrackMoveSource` has `kind: "track" | "set"` and an existing `id`. `TrackMoveDestination` has optional `trackSetId` and `beforeTrackId`. Omit `trackSetId` for a standalone position; omit `beforeTrackId` to append to the destination. When targeting a set, the anchor must belong to that set. A root anchor inside a set means before the entire set. Track sets can only target root positions. Moving the final child out removes its now-empty parent. Hidden children retain their individual visibility; a hidden destination suppresses its new member's fetch demand.
+Check each returned result before assuming the move succeeded. All pin and transfer restrictions apply. Whole sets may target only root positions. A hidden destination suppresses its new member's fetch demand without overwriting that member's independent visibility.
 
-## Prototype limits
+## Persistence and supported scope
 
-Sets support one level of membership, visibility, shared display updates and movement as a unit. Pinning a child through the browser settings pins/unpins its entire set. Unpin a track or set before moving it or changing its membership.
+The host owns persistence. Save ordered track configuration, `trackSets`, `hiddenTrackIds`, and `pinnedTrackIds`; recreate tracks and pass the saved fields to `createTrackStore`. Core does not save browser state or serialize modules, callbacks, cached data, or resources. See the [persistence guide](../../02-guides/trackSets.md#save-and-restore-a-browsing-setup).
 
-Image downloads contain the visible child tracks; parent headers are not included. Signal overlays, shared numerical scales and inherited settings are outside this first version. The web app saves membership, transfer settings, parent visibility and independently hidden children with its session snapshots. Collection catalogs remain separate from runtime sets.
+Track sets keep plots separate. Nesting, signal overlays, shared numerical scales, and inherited settings are outside this feature. Image downloads contain visible child tracks and titles, excluding brackets and controls. A track collection is a catalog for selecting tracks; catalog groups do not create runtime sets.
+
+[Back to browser setup](README.md) ? [Track store](trackStore.md) ? [Complete export index](../README.md#public-export-index)

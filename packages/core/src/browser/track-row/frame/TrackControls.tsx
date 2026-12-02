@@ -1,5 +1,10 @@
 import { useShallow } from "zustand/react/shallow";
-import { useRef } from "react";
+import { memo, useRef, useState } from "react";
+import Box from "@mui/material/Box";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
+import { ControlActions, ControlActionsPopover, type ControlAction } from "../ControlActions";
+import { useTrackDrag } from "../reorder/trackDragContext";
 import type { DrawnTrack } from "../../../modules/types";
 import { findTrackSet, isTrackPinned, getTrackBlocks } from "../../state/trackSets";
 
@@ -10,7 +15,8 @@ import {
 } from "../../state/browserContextState";
 import { BottomIcon, SettingsIcon, TopIcon } from "./icons";
 
-export function TrackControls({
+// Region-only redraws must not rebuild the controls and their MUI subtree.
+export const TrackControls = memo(function TrackControls({
   track,
   marginWidth,
   wrapperHeight,
@@ -20,10 +26,14 @@ export function TrackControls({
   wrapperHeight: number;
 }) {
   const { useTrackStore } = useGenomeBrowser();
-  const settingsButtonRef = useRef<SVGGElement>(null);
+  const bar = useRef<SVGForeignObjectElement>(null);
+  const [anchor, setAnchor] = useState<SVGElement | null>(null);
+  const startDrag = useTrackDrag();
+  const compact = wrapperHeight < 80;
+  if (!compact && anchor) setAnchor(null);
   const openSettings = useSettingsStore((state) => state.openSettings);
   const moveTrackItem = useTrackStore((state) => state.moveTrackItem);
-  const trackSet = useTrackStore((state) => findTrackSet(track.base.id, state.trackSets));
+  const trackSetId = useTrackStore((state) => findTrackSet(track.base.id, state.trackSets)?.id);
   const { isInteractionBlocked, runTrackMutation } = useTrackMutationGate();
   const trackId = track.base.id;
   const isPinned = useTrackStore((state) =>
@@ -45,90 +55,107 @@ export function TrackControls({
   const canMove = !isInteractionBlocked && !isPinned;
   const canMoveTop = canMove && index >= 0 && trackId !== scope[0];
   const canMoveBottom = canMove && index >= 0 && trackId !== scope.at(-1);
-  const controlsCenterY = wrapperHeight / 2;
-  const iconY = controlsCenterY - 7.5;
-
   const moveTrack = (target: "top" | "bottom") => {
     runTrackMutation(() =>
       moveTrackItem(
         { kind: "track", id: trackId },
-        { trackSetId: trackSet?.id, beforeTrackId: target === "top" ? scope[0] : undefined },
+        { trackSetId, beforeTrackId: target === "top" ? scope[0] : undefined },
       ),
     );
   };
 
-  const handleOpenSettings = (event: React.MouseEvent<SVGGElement>) => {
-    event.stopPropagation();
-    const rect = settingsButtonRef.current?.getBoundingClientRect();
-    openSettings(trackId, rect ? { x: rect.left, y: rect.top } : { x: 0, y: 0 });
-  };
+  const showActions = () => setAnchor(bar.current);
+  const actions: ControlAction[] = [
+    {
+      label: `Settings for ${track.base.title}`,
+      icon: <SettingsIcon width={16} height={16} fill="currentColor" />,
+      run: () => {
+        setAnchor(null);
+        const rect = bar.current?.getBoundingClientRect();
+        openSettings(trackId, { x: rect?.right ?? 0, y: rect?.top ?? 0 });
+      },
+    },
+    {
+      label: `Move ${track.base.title} to top`,
+      icon: <TopIcon width={16} height={16} fill="currentColor" />,
+      disabled: !canMoveTop,
+      run: () => {
+        setAnchor(null);
+        moveTrack("top");
+      },
+    },
+    {
+      label: `Move ${track.base.title} to bottom`,
+      icon: <BottomIcon width={16} height={16} fill="currentColor" />,
+      disabled: !canMoveBottom,
+      run: () => {
+        setAnchor(null);
+        moveTrack("bottom");
+      },
+    },
+  ];
 
   return (
     <g>
-      <g
-        role="button"
-        aria-label={`Settings for ${track.base.title}`}
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            openSettings(trackId, { x: 0, y: 0 });
-          }
+      <foreignObject
+        ref={bar}
+        x={0}
+        y={2}
+        width={marginWidth}
+        height={Math.max(1, wrapperHeight - 4)}
+        style={{ touchAction: canMove ? "none" : "auto" }}
+        onPointerDown={(event) => {
+          if (canMove)
+            startDrag({ kind: "track", id: trackId }, event, compact ? showActions : undefined);
         }}
-        ref={settingsButtonRef}
-        onClick={handleOpenSettings}
-        onMouseDown={(event) => event.stopPropagation()}
-        style={{ cursor: "pointer" }}
       >
-        <circle
-          cx={marginWidth / 10 + 7.5}
-          cy={controlsCenterY}
-          r={7.5}
-          strokeWidth={0}
-          fill="transparent"
-        />
-        <SettingsIcon x={marginWidth / 10} y={iconY} height={15} width={15} fill="#000000" />
-      </g>
-      <g
-        onClick={canMoveTop ? () => moveTrack("top") : undefined}
-        onMouseDown={(event) => event.stopPropagation()}
-        style={{ cursor: canMoveTop ? "pointer" : "default" }}
-      >
-        <circle
-          cx={marginWidth / 10 + 22.5}
-          cy={controlsCenterY}
-          r={7.5}
-          strokeWidth={0}
-          fill="transparent"
-        />
-        <TopIcon
-          x={marginWidth / 10 + 15}
-          y={iconY}
-          height={15}
-          width={15}
-          fill={canMoveTop ? "#000000" : "#cccccc"}
-        />
-      </g>
-      <g
-        onClick={canMoveBottom ? () => moveTrack("bottom") : undefined}
-        onMouseDown={(event) => event.stopPropagation()}
-        style={{ cursor: canMoveBottom ? "pointer" : "default" }}
-      >
-        <circle
-          cx={marginWidth / 10 + 37.5}
-          cy={controlsCenterY}
-          r={7.5}
-          strokeWidth={0}
-          fill="transparent"
-        />
-        <BottomIcon
-          x={marginWidth / 10 + 30}
-          y={iconY}
-          height={15}
-          width={15}
-          fill={canMoveBottom ? "#000000" : "#cccccc"}
-        />
-      </g>
+        <Box
+          sx={{
+            height: "100%",
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: 0.5,
+            bgcolor: "action.hover",
+            "&:hover": { bgcolor: "action.selected" },
+            cursor: canMove ? "grab" : "default",
+          }}
+        >
+          {compact ? (
+            <Tooltip title={`Actions for ${track.base.title}`} disableInteractive placement="right">
+              <IconButton
+                size="small"
+                aria-label={`Actions for track ${track.base.title}`}
+                aria-haspopup="dialog"
+                aria-expanded={Boolean(anchor)}
+                onClick={(event) => {
+                  if (event.detail === 0 || !canMove) showActions();
+                }}
+                sx={{ width: "100%", height: "100%", p: 0, borderRadius: 0.5 }}
+              >
+                <svg width={16} height={16} viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx={12} cy={5} r={1.5} />
+                  <circle cx={12} cy={12} r={1.5} />
+                  <circle cx={12} cy={19} r={1.5} />
+                </svg>
+              </IconButton>
+            </Tooltip>
+          ) : (
+            <ControlActions
+              label={`Controls for ${track.base.title}`}
+              actions={actions}
+              size={22}
+            />
+          )}
+        </Box>
+      </foreignObject>
+      <ControlActionsPopover
+        label={`Actions for track ${track.base.title}`}
+        anchor={anchor}
+        onClose={() => setAnchor(null)}
+        actions={actions}
+      />
     </g>
   );
-}
+});
