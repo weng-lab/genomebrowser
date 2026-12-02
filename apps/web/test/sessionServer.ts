@@ -24,6 +24,8 @@ type Request = {
     patch?: SessionPatch;
   };
   bytes: number;
+  /** Whether the request outlives the page. */
+  keepalive?: boolean;
 };
 type Stored = {
   owner: string;
@@ -277,6 +279,7 @@ export function installSessionServer() {
       id: url.pathname.split("/")[3],
       body: rawBody ? JSON.parse(rawBody) : undefined,
       bytes: rawBody ? new TextEncoder().encode(rawBody).byteLength : 0,
+      keepalive: init.keepalive,
     };
     if (settings)
       server.settingsRequests.push(

@@ -38,6 +38,15 @@ async function openSessions() {
 }
 /** The open actions menu's item named `label`. */
 const actionItem = (label: string) => withText('[role="menu"] [role="menuitem"]', label);
+/** The offer to undo a deletion, with its button's label. */
+const offer = () => document.querySelector(".MuiSnackbar-root")?.textContent;
+/** Press Escape on Undo, which dismisses the offer to undo a deletion. */
+const pressEscape = () =>
+  act(async () => {
+    withText(".MuiSnackbar-root button", "Undo")!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+  });
 /** Delete the session named `name` from its actions menu in the session menu. */
 async function deleteSession(name: string) {
   await click(button(`Actions for session ${name}`));
@@ -460,7 +469,7 @@ it("lists every saved session to search in the left panel, and creates one", asy
   );
 });
 
-it("deletes every session from the Sessions panel after asking", async () => {
+it("deletes every session from the Sessions panel after asking, offering to undo it", async () => {
   const a = server.add("Alpha", defaults());
   server.add("Beta", defaults());
   await visit(`/browser/${a}`);
@@ -482,11 +491,25 @@ it("deletes every session from the Sessions panel after asking", async () => {
   await click(withText('[role="dialog"] button', "Delete all"));
   await vi.waitFor(() => expect(heading()).toBe("No session open"));
   expect(route.pathname()).toBe("/browser");
-  expect(server.stored.size).toBe(0);
   expect(text()).toContain("No saved sessions yet.");
   expect(deleteAll()?.disabled).toBe(true);
   // Focus leaves the disabled button for the heading's New session.
   expect(document.activeElement).toBe(button("New session"));
+  expect(offer()).toBe("Deleted 2 sessionsUndo");
+  expect(server.stored.size).toBe(2);
+
+  // Undo brings both back and reopens the open one.
+  await click(withText(".MuiSnackbar-root button", "Undo"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await vi.waitFor(() => expect(deleteAll()?.disabled).toBe(false));
+  expect(text()).not.toContain("No saved sessions yet.");
+
+  // Dismissing the offer deletes them.
+  await click(deleteAll());
+  await click(withText('[role="dialog"] button', "Delete all"));
+  await vi.waitFor(() => expect(offer()).toBe("Deleted 2 sessionsUndo"));
+  await pressEscape();
+  await vi.waitFor(() => expect(server.stored.size).toBe(0));
 });
 
 it("deletes every session but the open one from the Sessions panel", async () => {
@@ -502,10 +525,12 @@ it("deletes every session but the open one from the Sessions panel", async () =>
 
   await click(deleteAll());
   await click(withText('[role="dialog"] button', "Delete all but current"));
-  await vi.waitFor(() => expect([...server.stored.keys()]).toEqual([a]));
+  await vi.waitFor(() => expect(offer()).toBe("Deleted 2 sessionsUndo"));
   expect(heading()).toBe("Alpha");
   expect(route.pathname()).toBe(`/browser/${a}`);
   await vi.waitFor(() => expect(deleteAll()?.disabled).toBe(false));
+  await pressEscape();
+  await vi.waitFor(() => expect([...server.stored.keys()]).toEqual([a]));
 
   // With no other session saved, only deleting all is offered.
   await click(deleteAll());
@@ -570,7 +595,7 @@ it("offers to retry a session URL that could not be opened", async () => {
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
 });
 
-it("deletes the open session and shows the empty browser", async () => {
+it("deletes the open session, offering to undo it, and shows the empty browser", async () => {
   const a = server.add("Alpha", defaults());
   server.add("Beta", defaults());
   await visit(`/browser/${a}`);
@@ -584,7 +609,74 @@ it("deletes the open session and shows the empty browser", async () => {
   // The menu stays open to switch to or create another session.
   expect(button("Session menu")?.getAttribute("aria-expanded")).toBe("true");
   expect(sessionNames()).toEqual(["Beta"]);
-  expect(server.stored.has(a)).toBe(false);
+  expect(offer()).toBe("Deleted AlphaUndo");
+  // The open menu does not hide the offer from screen readers.
+  expect(document.querySelector(".MuiSnackbar-root")?.closest('[aria-hidden="true"]')).toBeNull();
+  expect(server.stored.has(a)).toBe(true);
+
+  await click(withText(".MuiSnackbar-root button", "Undo"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  expect(route.pathname()).toBe(`/browser/${a}`);
+  await openSessions();
+  expect(sessionNames()).toEqual(["Alpha", "Beta"]);
+
+  // Dismissing the offer deletes it.
+  await deleteSession("Alpha");
+  await vi.waitFor(() => expect(offer()).toBe("Deleted AlphaUndo"));
+  await pressEscape();
+  await vi.waitFor(() => expect(server.stored.has(a)).toBe(false));
+  expect(sessionNames()).toEqual(["Beta"]);
+});
+
+it("gives Undo focus when deleting a session from the Sessions panel takes away its row", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await click(railButton("Sessions"));
+  await vi.waitFor(() => expect(button("Actions for session Beta")).not.toBeNull());
+
+  button("Actions for session Beta")!.focus();
+  await click(button("Actions for session Beta"));
+  await click(actionItem("Delete"));
+  await vi.waitFor(() => expect(offer()).toBe("Deleted BetaUndo"));
+  expect(button("Actions for session Beta")).toBeNull();
+  const undo = withText(".MuiSnackbar-root button", "Undo");
+  expect(document.activeElement).toBe(undo);
+
+  await click(undo);
+  await vi.waitFor(() => expect(button("Actions for session Beta")).not.toBeNull());
+  // Focus moves to the row Undo brought back, rather than leaving with the offer.
+  await vi.waitFor(() => expect(document.activeElement).toBe(button("Actions for session Beta")));
+  await vi.waitFor(() => expect(offer()).toBeUndefined());
+  expect(document.activeElement).toBe(button("Actions for session Beta"));
+});
+
+it("keeps the offer to undo a deletion when Escape cancels something else", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await click(railButton("Sessions"));
+  await vi.waitFor(() => expect(button("Actions for session Beta")).not.toBeNull());
+  await click(button("Actions for session Beta"));
+  await click(actionItem("Delete"));
+  await vi.waitFor(() => expect(offer()).toBe("Deleted BetaUndo"));
+
+  // Escape in the New session form closes the form only.
+  await click(button("New session"));
+  const name = () => newSessionForm()?.querySelector<HTMLInputElement>("input:not([aria-hidden])");
+  await vi.waitFor(() => expect(name()).toBeTruthy());
+  await act(async () =>
+    name()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  expect(newSessionForm()).toBeNull();
+  expect(offer()).toBe("Deleted BetaUndo");
+  expect(server.writes()).toEqual([]);
+
+  // Escape on the offer dismisses it, which deletes the session.
+  await pressEscape();
+  await vi.waitFor(() => expect(server.writes().map(({ method }) => method)).toEqual(["DELETE"]));
 });
 
 /**
@@ -823,7 +915,6 @@ it("keeps conflict recovery if the server reports CONFLICT, even after another s
   await openSessions();
   await deleteSession("Beta");
   await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha", "Gamma"]));
-  expect(server.stored.has(beta)).toBe(false);
   expect(saveOver()).toBeTruthy();
   expect(discard()).toBeTruthy();
 
@@ -843,7 +934,9 @@ it("keeps conflict recovery if the server reports CONFLICT, even after another s
   await openSessions();
   await deleteSession("Gamma");
   await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
-  expect(server.stored.has(gamma)).toBe(false);
+  // Deleting Gamma confirms Beta's deletion; Gamma's can still be undone.
+  await vi.waitFor(() => expect(server.stored.has(beta)).toBe(false));
+  expect(server.stored.has(gamma)).toBe(true);
   expect(saveOver()).toBeTruthy();
   expect(discard()).toBeTruthy();
 

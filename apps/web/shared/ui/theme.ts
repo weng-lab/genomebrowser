@@ -130,6 +130,18 @@ export const theme = createTheme({
         secondary: { marginTop: 6 },
       },
     },
+    // Snackbars, such as Undo after a deletion, are near-black with a light blue action, which
+    // stays readable on them where the navy primary would not.
+    MuiSnackbarContent: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          backgroundColor: theme.palette.text.primary,
+          color: theme.palette.primary.contrastText,
+          borderRadius: controlRadius(theme),
+        }),
+        action: ({ theme }) => ({ "& .MuiButton-root": { color: theme.palette.secondary.main } }),
+      },
+    },
     MuiTooltip: {
       defaultProps: { enterDelay: 500 },
       styleOverrides: {

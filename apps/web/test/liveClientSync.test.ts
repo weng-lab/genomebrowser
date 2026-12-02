@@ -182,8 +182,10 @@ it("syncs panning and browser edits across tabs via revision hints without echo,
   expect(clientA.state().saveStatus).toBe("saved");
   expect(clientB.state().saveStatus).toBe("saved");
 
-  // 5) Deleting in Client B immediately notifies Client A and ends saving.
+  // 5) Deleting in Client B, once confirmed, immediately notifies Client A and ends saving.
   await clientB.state().remove(id);
+  // The deletion reaches the server once its undo ends.
+  await clientB.state().confirmDelete();
   await vi.waitFor(() => expect(clientA.state().saveStatus).toBe("failed"));
   expect(clientA.state().error).toBe(
     "This session was deleted elsewhere. Its changes cannot be saved.",
@@ -236,6 +238,8 @@ it("keeps a conflicted tab frozen against remote updates until overwrite, while 
   await vi.waitFor(() => expect(clientA.state().saveStatus).toBe("conflict"));
 
   await clientB.state().remove(id);
+  // The deletion reaches the server once its undo ends.
+  await clientB.state().confirmDelete();
   await vi.waitFor(() => expect(clientA.state().saveStatus).toBe("failed"));
   expect(clientA.state().active?.signal.aborted).toBe(true);
 });

@@ -71,7 +71,9 @@ export function createSessionTransport(base = "/api/sessions") {
     /** Merge a partial live edit onto the server's latest revision and broadcast to open tabs. */
     patch: (id: string, input: SessionPatchRequest) =>
       request(`/${encodeURIComponent(id)}`, savedSessionSchema, json("PATCH", input)),
-    remove: (id: string) => request(`/${encodeURIComponent(id)}`, z.null(), { method: "DELETE" }),
+    /** With `keepalive`, the request finishes even if the page closes. */
+    remove: (id: string, { keepalive = false } = {}) =>
+      request(`/${encodeURIComponent(id)}`, z.null(), { method: "DELETE", keepalive }),
     /** SSE endpoint streaming live updates and deletions for one session. */
     eventsUrl: (id: string, sinceRevision: number) =>
       `${base}/${encodeURIComponent(id)}/events?sinceRevision=${sinceRevision}`,

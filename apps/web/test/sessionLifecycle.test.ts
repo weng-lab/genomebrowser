@@ -46,6 +46,11 @@ async function listAll(count: number) {
   window.dispatchEvent(new Event("focus"));
   await vi.waitFor(() => expect(state().sessions).toHaveLength(count));
 }
+/** Hide the page, as switching tabs or apps does. */
+function hide() {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  document.dispatchEvent(new Event("visibilitychange"));
+}
 /** Whether closing the tab now asks for confirmation. */
 function closeTab() {
   const event = new Event("beforeunload", { cancelable: true });
@@ -102,6 +107,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stop();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -429,34 +435,244 @@ it("opens only the newest requested session", async () => {
   expect(shown).toEqual([c]);
 });
 
-it("deletes the active session after its outstanding write and never writes it again", async () => {
+it("closes the active session once its edits save, deletes it only when confirmed, and never writes it again", async () => {
   const id = server.add("Session", defaults());
   await state().open(id);
   const oldStores = stores();
   const write = server.hold("PATCH");
   setFontSize(14);
   await vi.waitFor(() => expect(puts()).toHaveLength(1));
+  setFontSize(16);
   const removing = state().remove(id);
   await advance(500);
   expect(writes()).toEqual(["PATCH"]);
+  expect(state().active!.id).toBe(id);
 
   write.release();
   await removing;
-  expect(writes()).toEqual(["PATCH", "DELETE"]);
-  expect(server.stored.has(id)).toBe(false);
-  expect(state()).toMatchObject({ active: undefined, saveStatus: undefined, sessions: [] });
+  // The edit made during the write is saved too, so undoing would bring it back.
+  expect(writes()).toEqual(["PATCH", "PATCH"]);
+  expect(savedFontSize(id)).toBe(16);
+  expect(state()).toMatchObject({
+    active: undefined,
+    saveStatus: undefined,
+    sessions: [],
+    deleted: [{ id, name: "Session" }],
+  });
   expect(shown.at(-1)).toBeUndefined();
+  expect(closeTab()).toBe(false);
+  // Listing again, as focusing the window does, still leaves it out.
+  window.dispatchEvent(new Event("focus"));
+  await advance(100);
+  expect(state().sessions).toEqual([]);
+
+  await state().confirmDelete();
+  expect(writes()).toEqual(["PATCH", "PATCH", "DELETE"]);
+  expect(server.stored.has(id)).toBe(false);
+  expect(state().deleted).toBeUndefined();
 
   oldStores.useBrowserStore.setState({ fontSize: 22 });
   await advance(3000);
-  expect(writes()).toEqual(["PATCH", "DELETE"]);
+  expect(writes()).toEqual(["PATCH", "PATCH", "DELETE"]);
 });
 
-it("resumes saving when deleting the active session fails", async () => {
+it("brings back a deleted session, reopening it only in place of no session", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  await listAll(2);
+  await state().open(a);
+  setFontSize(14);
+  await state().remove(a);
+  expect(state().sessions.map(({ id }) => id)).toEqual([b]);
+  // History may lead back to it, but it cannot be opened until it is undone.
+  await state().open(a);
+  expect(state().active).toBeUndefined();
+  expect(state().error).toBe("This session was deleted.");
+
+  await state().undoDelete();
+  expect(state().deleted).toBeUndefined();
+  expect(state().sessions.map(({ id }) => id)).toEqual([a, b]);
+  expect(state().active!.id).toBe(a);
+  expect(stores().useBrowserStore.getState().fontSize).toBe(14);
+  expect(state().error).toBeUndefined();
+  expect(shown.at(-1)).toBe(a);
+
+  // Once another session opens, undoing lists the deleted one but leaves the other open.
+  await state().remove(a);
+  await state().open(b);
+  await state().open(a);
+  expect(state().error).toBe("This session was deleted.");
+  await state().undoDelete();
+  expect(state().sessions.map(({ id }) => id)).toEqual([a, b]);
+  expect(state().active!.id).toBe(b);
+  expect(state().error).toBeUndefined();
+  expect(writes()).toEqual(["PATCH"]);
+  expect(server.stored.size).toBe(2);
+
+  // Nor in place of one still being created.
+  await state().remove(b);
+  const creating = state().create({ name: "New", assembly: "hg38" });
+  await state().undoDelete();
+  await creating;
+  expect(state().active!.name).toBe("New");
+  expect(state().sessions.map(({ name }) => name)).toEqual(["A", "B", "New"]);
+});
+
+it("confirms a waiting deletion before the next one, and lists it again if the server keeps it", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  const c = server.add("C", defaults());
+  await listAll(3);
+  await state().remove(a);
+  expect(writes()).toEqual([]);
+  await state().remove(b);
+  await vi.waitFor(() => expect(writes()).toEqual(["DELETE"]));
+  expect(server.stored.has(a)).toBe(false);
+  expect(state().deleted).toEqual([{ id: b, name: "B" }]);
+  expect(state().sessions.map(({ id }) => id)).toEqual([c]);
+
+  server.fail("DELETE");
+  await state().confirmDelete();
+  expect(state().error).toBe("Could not delete “B”. Try again.");
+  await vi.waitFor(() => expect(state().sessions.map(({ id }) => id)).toEqual([b, c]));
+  expect(state().deleted).toBeUndefined();
+});
+
+it("deletes a waiting session once the page is hidden, sending the rest as it goes away", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  const c = server.add("C", defaults());
+  const d = server.add("D", defaults());
+  await listAll(4);
+  await state().removeAll();
+  // A hidden page may be discarded without going away, so every one is sent at once.
+  server.hold("DELETE");
+  hide();
+  await vi.waitFor(() => expect(writes()).toEqual(["DELETE", "DELETE", "DELETE", "DELETE"]));
+  expect(server.writes().every(({ keepalive }) => keepalive)).toBe(true);
+  expect(state().deleted).toBeUndefined();
+  expect([...server.stored.keys()]).toEqual([a]);
+
+  // Going away sends again only what was never sent, here none.
+  window.dispatchEvent(new Event("pagehide"));
+  await advance(100);
+  expect(writes()).toHaveLength(4);
+  for (const id of [b, c, d]) expect(server.stored.has(id)).toBe(false);
+});
+
+it("sends confirmed deletions not yet sent as the page goes away", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  const c = server.add("C", defaults());
+  await listAll(3);
+  await state().removeAll();
+  server.hold("DELETE");
+  // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
+  void state().confirmDelete();
+  await vi.waitFor(() => expect(writes()).toEqual(["DELETE"]));
+  window.dispatchEvent(new Event("pagehide"));
+  await vi.waitFor(() => expect(writes()).toHaveLength(3));
+  expect(server.writes().map(({ id, keepalive }) => [id, keepalive])).toEqual([
+    [a, true],
+    [b, true],
+    [c, true],
+  ]);
+  expect([...server.stored.keys()]).toEqual([a]);
+});
+
+it("changes accounts only once deletions confirmed before have finished", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  await listAll(2);
+  await state().remove(a);
+  const deletion = server.hold("DELETE");
+  // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
+  void state().confirmDelete();
+  await vi.waitFor(() => expect(writes()).toEqual(["DELETE"]));
+  const change = vi.fn<() => void>();
+  const closing = state().close({ next: change });
+  await advance(500);
+  expect(change).not.toHaveBeenCalled();
+  deletion.release();
+  await closing;
+  expect(change).toHaveBeenCalledOnce();
+  expect(server.stored.has(a)).toBe(false);
+
+  // One still waiting is confirmed first too.
+  await state().remove(b);
+  await state().close({ next: change });
+  expect(writes()).toEqual(["DELETE", "DELETE"]);
+  expect(server.stored.size).toBe(0);
+  expect(change).toHaveBeenCalledTimes(2);
+});
+
+it("keeps a session unlisted and closed until the server answers its confirmed deletion", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  await listAll(2);
+  await state().remove(a);
+  const deletion = server.hold("DELETE");
+  const confirming = state().confirmDelete();
+  await vi.waitFor(() => expect(writes()).toEqual(["DELETE"]));
+  // The server still lists it, but it stays out of the list and cannot be opened.
+  const lists = () => server.requests.filter(({ method, id }) => method === "GET" && !id).length;
+  const listed = lists();
+  window.dispatchEvent(new Event("focus"));
+  await vi.waitFor(() => expect(lists()).toBe(listed + 1));
+  await advance(100);
+  expect(state().sessions.map(({ id }) => id)).toEqual([b]);
+  await state().open(a);
+  expect(state().active).toBeUndefined();
+  expect(state().error).toBe("This session was deleted.");
+
+  deletion.release();
+  await confirming;
+  window.dispatchEvent(new Event("focus"));
+  await advance(100);
+  expect(state().sessions.map(({ id }) => id)).toEqual([b]);
+});
+
+it("keeps a waiting deletion saved when the account changes elsewhere", async () => {
+  const a = server.add("A", defaults());
+  await listAll(1);
+  await state().remove(a);
+  // The new account's credentials must not carry the old account's deletion.
+  stop();
+  server.user = "user_bob";
+  start();
+  await vi.waitFor(() => expect(state().status).toBe("ready"));
+  await advance(7000);
+  expect(writes()).toEqual([]);
+  expect(server.stored.has(a)).toBe(true);
+});
+
+it("refuses to open a session that a deletion requested earlier takes away", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  await listAll(2);
+  await state().open(a);
+  const write = server.hold("PATCH");
+  setFontSize(14);
+  await vi.waitFor(() => expect(puts()).toHaveLength(1));
+  const removing = state().removeAll();
+  const opening = state().open(b);
+  write.release();
+  await removing;
+  await opening;
+  expect(state().active).toBeUndefined();
+  expect(state().error).toBe("This session was deleted.");
+  expect(server.requests.some(({ method, id }) => method === "GET" && id === b)).toBe(false);
+});
+
+it("deletes the active session at once when its edits cannot be saved, resuming saving if that fails", async () => {
   const id = server.add("Session", defaults());
   await state().open(id);
   const previous = state().active!;
+  // The write and the one Delete sends at once both fail, so the edit cannot be saved.
+  server.fail("PATCH");
+  server.fail("PATCH");
   setFontSize(16);
+  await vi.waitFor(() => expect(state().saveStatus).toBe("retrying"));
   const deletion = server.hold("DELETE");
   const removing = state().remove(id);
   await vi.waitFor(() => expect(writes()).toContain("DELETE"));
@@ -472,14 +688,16 @@ it("resumes saving when deleting the active session fails", async () => {
   expect(state().error).toBe("Could not delete “Session”. Try again.");
 
   setFontSize(18);
-  await vi.waitFor(() => expect(savedFontSize(id)).toBe(18));
+  // After the retry backoff of the two failed writes.
+  await advance(3000);
+  expect(savedFontSize(id)).toBe(18);
   // Terminal save failure must also abort the renewed attachment.
   server.stored.delete(id);
   setFontSize(20);
   await vi.waitFor(() => expect(state().active!.signal.aborted).toBe(true));
 });
 
-it("deletes every session, the active one last after its outstanding write", async () => {
+it("takes every session away once the active one's edits save, until confirmed or undone", async () => {
   const a = server.add("A", defaults());
   const b = server.add("B", defaults());
   const c = server.add("C", defaults());
@@ -490,66 +708,130 @@ it("deletes every session, the active one last after its outstanding write", asy
   await vi.waitFor(() => expect(puts()).toHaveLength(1));
   const removing = state().removeAll();
   await advance(500);
-  // The others go while the active session's write is still out.
-  expect(server.writes().map(({ method, id }) => [method, id])).toEqual([
-    ["PATCH", b],
-    ["DELETE", a],
-    ["DELETE", c],
-  ]);
+  expect(state().active!.id).toBe(b);
 
   write.release();
   await removing;
+  expect(writes()).toEqual(["PATCH"]);
+  expect(state()).toMatchObject({ active: undefined, saveStatus: undefined, sessions: [] });
+  expect(state().deleted!.map(({ id }) => id)).toEqual([a, b, c]);
+  expect(shown.at(-1)).toBeUndefined();
+
+  // Undoing brings back every one and reopens the one that was open.
+  await state().undoDelete();
+  expect(state().sessions.map(({ id }) => id)).toEqual([a, b, c]);
+  expect(state().active!.id).toBe(b);
+  expect(stores().useBrowserStore.getState().fontSize).toBe(14);
+
+  await state().removeAll();
+  await state().confirmDelete();
   expect(server.writes().map(({ method, id }) => [method, id])).toEqual([
     ["PATCH", b],
     ["DELETE", a],
-    ["DELETE", c],
     ["DELETE", b],
+    ["DELETE", c],
   ]);
   expect(server.stored.size).toBe(0);
-  expect(state()).toMatchObject({ active: undefined, saveStatus: undefined, sessions: [] });
+  expect(state().sessions).toEqual([]);
   expect(state().error).toBeUndefined();
-  expect(shown.at(-1)).toBeUndefined();
 });
 
-it("stops deleting every session at the first failure, keeping the active one open", async () => {
+it("stops confirming at the first deletion the server keeps, listing it and the rest again", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  const c = server.add("C", defaults());
+  await listAll(3);
+  await state().removeAll();
+  const first = server.hold("DELETE");
+  server.fail("DELETE");
+  const confirming = state().confirmDelete();
+  first.release();
+  await confirming;
+  expect(writes()).toEqual(["DELETE", "DELETE"]);
+  expect([...server.stored.keys()]).toEqual([b, c]);
+  expect(state().error).toBe("Could not delete every session. Try again.");
+  await vi.waitFor(() => expect(state().sessions.map(({ id }) => id)).toEqual([b, c]));
+  expect(server.stored.has(a)).toBe(false);
+});
+
+it("deletes the active session at once when its edits cannot be saved, and the rest with undo", async () => {
   const a = server.add("A", defaults());
   const b = server.add("B", defaults());
   const c = server.add("C", defaults());
   await listAll(3);
   await state().open(a);
-  const first = server.hold("DELETE");
-  server.fail("DELETE");
-  const removing = state().removeAll();
-  first.release();
-  await removing;
-  expect(writes()).toEqual(["DELETE", "DELETE"]);
-  expect([...server.stored.keys()]).toEqual([a, c]);
-  expect(state().sessions.map(({ id }) => id)).toEqual([a, c]);
-  expect(state().active!.id).toBe(a);
-  expect(state().active!.signal.aborted).toBe(false);
-  expect(state().error).toBe("Could not delete every session. Try again.");
-  expect(server.stored.has(b)).toBe(false);
+  server.fail("PATCH");
+  server.fail("PATCH");
+  setFontSize(14);
+  await vi.waitFor(() => expect(state().saveStatus).toBe("retrying"));
+  await state().removeAll();
+  expect(writes()).toEqual(["PATCH", "PATCH", "DELETE"]);
+  expect(server.stored.has(a)).toBe(false);
+  expect(state().active).toBeUndefined();
+  expect(state().deleted!.map(({ id }) => id)).toEqual([b, c]);
+
+  await state().undoDelete();
+  expect(state().sessions.map(({ id }) => id)).toEqual([b, c]);
+  expect(state().active).toBeUndefined();
 });
 
-it("deletes every session but the active one, which stays open and saving", async () => {
+it("takes every session but the active one away, which stays open and saving", async () => {
   const a = server.add("A", defaults());
   const b = server.add("B", defaults());
   const c = server.add("C", defaults());
   await listAll(3);
   await state().open(b);
   await state().removeAll({ keepActive: true });
+  expect(writes()).toEqual([]);
+  expect(state().sessions.map(({ id }) => id)).toEqual([b]);
+  expect(state().deleted!.map(({ id }) => id)).toEqual([a, c]);
+  expect(state().active!.id).toBe(b);
+  expect(state().active!.signal.aborted).toBe(false);
+
+  await state().undoDelete();
+  expect(state().sessions.map(({ id }) => id)).toEqual([a, b, c]);
+  expect(state().active!.id).toBe(b);
+
+  await state().removeAll({ keepActive: true });
+  await state().confirmDelete();
   expect(server.writes().map(({ method, id }) => [method, id])).toEqual([
     ["DELETE", a],
     ["DELETE", c],
   ]);
   expect([...server.stored.keys()]).toEqual([b]);
-  expect(state().sessions.map(({ id }) => id)).toEqual([b]);
-  expect(state().active!.id).toBe(b);
-  expect(state().active!.signal.aborted).toBe(false);
   expect(state().error).toBeUndefined();
 
   setFontSize(14);
   await vi.waitFor(() => expect(puts()).toHaveLength(1));
+});
+
+it("keeps a newly created session with unsaved edits when the page hides during Delete all but current", async () => {
+  const a = server.add("A", defaults());
+  const b = server.add("B", defaults());
+  await listAll(2);
+  await state().create({ name: "New", assembly: "hg38" });
+  const created = state().active!.id;
+  // Its first save is still out when the offer starts.
+  const write = server.hold("PATCH");
+  setFontSize(14);
+  await vi.waitFor(() => expect(puts()).toHaveLength(1));
+  await state().removeAll({ keepActive: true });
+  expect(state().deleted!.map(({ id }) => id)).toEqual([a, b]);
+
+  hide();
+  await vi.waitFor(() => expect(server.stored.has(a) || server.stored.has(b)).toBe(false));
+  write.release();
+  await vi.waitFor(() => expect(state().saveStatus).toBe("saved"));
+  expect(
+    server
+      .writes()
+      .filter(({ method }) => method === "DELETE")
+      .map(({ id }) => id),
+  ).toEqual([a, b]);
+  expect([...server.stored.keys()]).toEqual([created]);
+  expect(savedFontSize(created)).toBe(14);
+  expect(state().active!.id).toBe(created);
+  expect(state().sessions.map(({ id }) => id)).toEqual([created]);
 });
 
 it("keeps edits to a session deleted elsewhere unsaved until they are discarded", async () => {
@@ -1081,7 +1363,7 @@ it("reports a failed account change as failed, not as unsaved edits", async () =
   start();
 });
 
-it("stops retrying a lost write once its session is deleted", async () => {
+it("resends a lost write at once when its session is deleted, then stops writing", async () => {
   const id = server.add("Session", defaults());
   await state().open(id);
   server.lose("PATCH");
@@ -1089,7 +1371,9 @@ it("stops retrying a lost write once its session is deleted", async () => {
   await vi.waitFor(() => expect(state().saveStatus).toBe("retrying"));
   await state().remove(id);
   expect(state().active).toBeUndefined();
+  expect(writes()).toEqual(["PATCH", "PATCH"]);
+  await state().confirmDelete();
   await advance(5000);
-  expect(writes()).toEqual(["PATCH", "DELETE"]);
+  expect(writes()).toEqual(["PATCH", "PATCH", "DELETE"]);
   expect(server.stored.has(id)).toBe(false);
 });

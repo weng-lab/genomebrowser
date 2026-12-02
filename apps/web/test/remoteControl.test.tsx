@@ -1017,59 +1017,72 @@ it("detaches once the session's edits can no longer be saved", async () => {
   expect(Stream.opened).toEqual([stream]);
 });
 
-it.each([false, true])(
-  "blocks commands during DELETE and recovers only on failure=%s",
-  async (fails) => {
-    server.files.set(`${dataHost}/signal.bw`, files.bigWig);
-    server.files.set(`${dataHost}/after.bw`, files.bigWig);
-    await enableRemoteControl();
-    await act(async () => route.back());
-    await addTracks([{ url: `${dataHost}/signal.bw` }]);
-    await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() =>
-      expect(savedTracks().map(({ base }) => base.title)).toEqual([...startingTitles, "signal"]),
-    );
-    const stream = latest();
-    const deletion = server.hold("DELETE");
-    await click('button[aria-label="Session menu"]');
-    await click('button[aria-label="Actions for session Alpha"]');
-    await act(async () =>
-      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-        .find((item) => item.textContent === "Delete")!
-        .click(),
-    );
-    await vi.waitFor(() => expect(server.writes().at(-1)?.method).toBe("DELETE"));
-    expect(stream.closed).toBe(true);
-    // A successful DELETE may already have committed while its response is delayed.
-    if (!fails) server.stored.delete(alpha);
-    await addTracks([{ url: `${dataHost}/after.bw` }]);
-    expect(reply(server.replies.mock.calls.length - 1).result).toMatchObject({
-      ok: false,
-      code: "SESSION_CLOSED",
-    });
+const titles = () => savedTracks().map(({ base }) => base.title);
+const deleteAlpha = async () => {
+  await click('button[aria-label="Session menu"]');
+  await click('button[aria-label="Actions for session Alpha"]');
+  await act(async () =>
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((item) => item.textContent === "Delete")!
+      .click(),
+  );
+};
 
-    if (fails) {
-      deletion.fail();
-      await vi.waitFor(() => expect(latest()).not.toBe(stream));
-      expect(heading()).toBe("Alpha");
-      expect(savedTracks().map(({ base }) => base.title)).toEqual([...startingTitles, "signal"]);
-      await addTracks([{ url: `${dataHost}/after.bw` }]);
-      await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(3));
-      expect(reply(2).result.ok).toBe(true);
-      await vi.waitFor(() =>
-        expect(savedTracks().map(({ base }) => base.title)).toEqual([
-          ...startingTitles,
-          "signal",
-          "after",
-        ]),
-      );
-    } else {
-      deletion.release();
-      await vi.waitFor(() => expect(heading()).not.toBe("Alpha"));
-      expect(Stream.opened).toEqual([stream]);
-    }
-  },
-);
+it("blocks commands once a session is deleted, and reconnects it when undone", async () => {
+  server.files.set(`${dataHost}/signal.bw`, files.bigWig);
+  server.files.set(`${dataHost}/after.bw`, files.bigWig);
+  await enableRemoteControl();
+  await act(async () => route.back());
+  await addTracks([{ url: `${dataHost}/signal.bw` }]);
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(titles()).toEqual([...startingTitles, "signal"]));
+  const stream = latest();
+  await deleteAlpha();
+  await vi.waitFor(() => expect(heading()).not.toBe("Alpha"));
+  expect(stream.closed).toBe(true);
+  // With the session closed, a command on the closed connection reaches nothing.
+  await addTracks([{ url: `${dataHost}/after.bw` }]);
+  expect(server.replies).toHaveBeenCalledTimes(1);
+  expect(titles()).toEqual([...startingTitles, "signal"]);
+
+  await click(".MuiSnackbar-root button");
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await vi.waitFor(() => expect(latest()).not.toBe(stream));
+  await addTracks([{ url: `${dataHost}/after.bw` }]);
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(2));
+  expect(reply(1).result.ok).toBe(true);
+  await vi.waitFor(() => expect(titles()).toEqual([...startingTitles, "signal", "after"]));
+  expect(server.writes().map(({ method }) => method)).not.toContain("DELETE");
+});
+
+it("blocks commands while deleting a session whose edits cannot be saved, recovering if that fails", async () => {
+  server.files.set(`${dataHost}/after.bw`, files.bigWig);
+  await enableRemoteControl();
+  await act(async () => route.back());
+  const stream = latest();
+  // The write and the one Delete sends at once both fail, so it is deleted at once, without undo.
+  server.fail("PATCH");
+  server.fail("PATCH");
+  await click('button[aria-label="Highlight"]');
+  await vi.waitFor(() => expect(text()).toContain("Retrying…"));
+  const deletion = server.hold("DELETE");
+  await deleteAlpha();
+  await vi.waitFor(() => expect(server.writes().at(-1)?.method).toBe("DELETE"));
+  expect(stream.closed).toBe(true);
+  await addTracks([{ url: `${dataHost}/after.bw` }]);
+  expect(reply(0).result).toMatchObject({ ok: false, code: "SESSION_CLOSED" });
+
+  deletion.fail();
+  await vi.waitFor(() => expect(latest()).not.toBe(stream));
+  expect(heading()).toBe("Alpha");
+  await addTracks([{ url: `${dataHost}/after.bw` }]);
+  // Once the backoff after the failed writes ends.
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(2), { timeout: 5000 });
+  expect(reply(1).result.ok).toBe(true);
+  await vi.waitFor(() => expect(titles()).toEqual([...startingTitles, "after"]), {
+    timeout: 5000,
+  });
+});
 
 it("budgets remote-control renders when a connected session is replaced", async () => {
   await enableRemoteControl();
