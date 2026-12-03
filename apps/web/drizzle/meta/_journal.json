@@ -43,6 +43,13 @@
       "when": 1795631849456,
       "tag": "0005_session_recent_save_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796422192950,
+      "tag": "0006_collections",
+      "breakpoints": true
     }
   ]
 }

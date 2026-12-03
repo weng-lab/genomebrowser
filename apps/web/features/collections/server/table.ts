@@ -1,0 +1,55 @@
+import { sql } from "drizzle-orm";
+import {
+  bigserial,
+  boolean,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { TrackEntry } from "../schema";
+
+/** Users' collections. Each holds tracks of its one assembly. */
+export const collectionsTable = pgTable(
+  "collections",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Clerk user ID. */
+    owner: text().notNull(),
+    assembly: text().notNull(),
+    name: text().notNull(),
+    /** Gets the tracks a save puts in no named collection. At most one per owner and assembly. */
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("collections_owner_idx").on(table.owner, table.assembly),
+    uniqueIndex("collections_default_idx")
+      .on(table.owner, table.assembly)
+      .where(sql`${table.isDefault}`),
+  ],
+);
+
+/**
+ * The tracks of each collection, held by value: copying a track to another collection makes a
+ * new row. A collection's tracks are deleted with it.
+ */
+export const collectionTracksTable = pgTable(
+  "collection_tracks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    collectionId: uuid("collection_id")
+      .notNull()
+      .references(() => collectionsTable.id, { onDelete: "cascade" }),
+    /** Orders a collection's tracks by when they were added. */
+    position: bigserial({ mode: "number" }).notNull(),
+    entry: jsonb().$type<TrackEntry>().notNull(),
+    /** The Library track this one was copied from, if any. */
+    origin: text(),
+  },
+  (table) => [index("collection_tracks_collection_idx").on(table.collectionId, table.position)],
+);

@@ -1,0 +1,160 @@
+import { z } from "zod";
+import { browserSnapshotSchema } from "../browser/snapshot.ts";
+
+// The limits of one account's collections. Change them here.
+/** The most collections an account keeps, across assemblies. */
+export const maxCollections = 50;
+/** The most tracks one collection holds. */
+export const maxCollectionTracks = 500;
+/** The most tracks one request adds or names. */
+export const maxTracksPerRequest = 200;
+
+/** The name the default collection starts with. Users can rename it. */
+export const defaultCollectionName = "Default collection";
+
+const snapshotTrackSchema = browserSnapshotSchema.shape.tracks.element;
+
+/**
+ * A track as a collection holds it, as a recipe: its type, display settings, configuration, and
+ * metadata, complete so that a session can take it without the track modules filling in
+ * defaults. The collection track's own ID names it.
+ */
+export const trackEntrySchema = snapshotTrackSchema.omit({ source: true }).extend({
+  base: snapshotTrackSchema.shape.base.omit({ id: true }),
+});
+export type TrackEntry = z.infer<typeof trackEntrySchema>;
+
+/** Collections and their tracks are named by database-generated UUIDs. */
+export const collectionIdSchema = z.uuid();
+export const collectionTrackIdSchema = z.uuid();
+
+/** A Library track's qualified track ID (`collection::entry`). */
+export const libraryTrackIdSchema = z
+  .string()
+  .regex(/^[^:]+::[^:]+$/, "Expected a Library track ID, such as collection::entry");
+
+export const collectionNameSchema = z.string().trim().min(1).max(200);
+const assemblySchema = z.string().min(1);
+
+/**
+ * One track of a collection, held by value: the same file in two collections is two tracks, each
+ * with its own settings. A track copied from the Library records it as its `origin`.
+ */
+export const collectionTrackSchema = z.strictObject({
+  id: collectionTrackIdSchema,
+  entry: trackEntrySchema,
+  origin: libraryTrackIdSchema.optional(),
+});
+export type CollectionTrack = z.infer<typeof collectionTrackSchema>;
+
+/**
+ * One of the acting user's collections, with its tracks in the order they were added. The
+ * default collection gets the tracks a save puts in no named collection.
+ */
+export const collectionSchema = z.strictObject({
+  id: collectionIdSchema,
+  assembly: z.string(),
+  name: z.string(),
+  isDefault: z.boolean(),
+  tracks: z.array(collectionTrackSchema),
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+export type Collection = z.infer<typeof collectionSchema>;
+
+/** The acting user's collections for one assembly, oldest first. */
+export const collectionsOverviewSchema = z.strictObject({
+  collections: z.array(collectionSchema),
+});
+export type CollectionsOverview = z.infer<typeof collectionsOverviewSchema>;
+
+/** A track to add: its entry, and the Library track it was copied from, if any. */
+export const newTrackSchema = z.strictObject({
+  entry: trackEntrySchema,
+  origin: libraryTrackIdSchema.optional(),
+});
+export type NewTrack = z.infer<typeof newTrackSchema>;
+
+const newTracksSchema = z.array(newTrackSchema).min(1).max(maxTracksPerRequest);
+
+const trackIdsSchema = z
+  .array(collectionTrackIdSchema)
+  .min(1)
+  .max(maxTracksPerRequest)
+  .transform((ids) => [...new Set(ids)]);
+
+export const createCollectionInputSchema = z.strictObject({
+  assembly: assemblySchema,
+  name: collectionNameSchema,
+  /** Tracks the collection starts with. */
+  tracks: newTracksSchema.optional(),
+});
+export type CreateCollectionInput = z.input<typeof createCollectionInputSchema>;
+
+export const renameCollectionInputSchema = z.strictObject({ name: collectionNameSchema });
+
+export const addTracksInputSchema = z.strictObject({ tracks: newTracksSchema });
+export type AddTracksInput = z.input<typeof addTracksInputSchema>;
+
+/** Tracks saved without naming a collection, which go to the assembly's default collection. */
+export const saveTracksInputSchema = z.strictObject({
+  assembly: assemblySchema,
+  tracks: newTracksSchema,
+});
+export type SaveTracksInput = z.input<typeof saveTracksInputSchema>;
+
+export const editTrackInputSchema = z.strictObject({ entry: trackEntrySchema });
+
+export const collectionTracksInputSchema = z.strictObject({ trackIds: trackIdsSchema });
+
+/** Tracks to copy or move to another collection of the same assembly. */
+export const transferTracksInputSchema = z.strictObject({
+  to: collectionIdSchema,
+  trackIds: trackIdsSchema,
+});
+
+/** A collection after tracks were added to it, and the IDs of the added tracks. */
+export const addedTracksSchema = z.strictObject({
+  collection: collectionSchema,
+  added: z.array(z.string()),
+});
+export type AddedTracks = z.infer<typeof addedTracksSchema>;
+
+export const removedTracksSchema = z.strictObject({
+  collection: collectionSchema,
+  removed: z.array(z.string()),
+});
+export type RemovedTracks = z.infer<typeof removedTracksSchema>;
+
+export const movedTracksSchema = z.strictObject({
+  from: collectionSchema,
+  to: collectionSchema,
+  moved: z.array(z.string()),
+});
+export type MovedTracks = z.infer<typeof movedTracksSchema>;
+
+export const collectionsErrorCodeSchema = z.enum([
+  "INVALID_INPUT",
+  "UNAUTHENTICATED",
+  "NOT_FOUND",
+  "TRACK_NOT_FOUND",
+  "ASSEMBLY_MISMATCH",
+  "LIMIT",
+]);
+export type CollectionsErrorCode = z.infer<typeof collectionsErrorCodeSchema>;
+
+/** The body of a rejected collections request. Server failures have no code. */
+export const collectionsErrorSchema = z.object({
+  code: collectionsErrorCodeSchema,
+  message: z.string(),
+});
+
+export class CollectionsError extends Error {
+  constructor(
+    readonly code: CollectionsErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "CollectionsError";
+  }
+}
