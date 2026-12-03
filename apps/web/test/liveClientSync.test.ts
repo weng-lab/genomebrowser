@@ -92,9 +92,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("syncs track-set membership and visibility through ungrouping", async () => {
+it("syncs track order and restores a hidden child when its set dissolves", async () => {
   const initial = snapshot(createStores("hg38")!);
-  const id = server.add("Grouped session", initial);
+  const id = server.add("Grouped session", { ...initial, pinnedTrackIds: [] });
   const clientA = openClient();
   const clientB = openClient();
   await clientA.state().open(id);
@@ -111,20 +111,23 @@ it("syncs track-set membership and visibility through ungrouping", async () => {
   };
   const track = tracksB().getTrack("ccres");
   expect(tracksA().createTrackSet(trackSet)).toEqual({ ok: true });
+  expect(tracksA().reorderTracks(["genes", "ccres", "ruler"])).toEqual({ ok: true });
   expect(tracksA().setTrackVisibility("ccres", false)).toEqual({ ok: true });
   await vi.waitFor(() =>
     expect(tracksB()).toMatchObject({
       trackSets: [trackSet],
       hiddenTrackIds: ["ccres"],
+      order: ["genes", "ccres", "ruler"],
     }),
   );
   expect(tracksB().getTrack("ccres")).toBe(track);
 
-  expect(tracksA().ungroupTrackSet(trackSet.id)).toEqual({ ok: true });
+  expect(tracksA().moveTrackItem({ kind: "track", id: "genes" }, {})).toEqual({ ok: true });
   await vi.waitFor(() =>
     expect(tracksB()).toMatchObject({
       trackSets: [],
       hiddenTrackIds: [],
+      order: ["ccres", "ruler", "genes"],
     }),
   );
   expect(tracksB().getTrack("ccres")).toBe(track);

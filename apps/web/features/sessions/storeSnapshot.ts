@@ -124,6 +124,7 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
   const existingById = new Map(
     currentTracksState.tracks.map((track) => [track.base.id, track] as const),
   );
+  // The snapshot supplies the order, even for tracks whose local objects are reused.
   const resolvedTracks: AnyTrackInstance[] = [];
   const trackSets = saved.trackSets ?? [];
   const hiddenTrackIds = saved.hiddenTrackIds ?? [];
