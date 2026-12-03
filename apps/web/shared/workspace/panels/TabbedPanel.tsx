@@ -4,7 +4,7 @@ import IconButton from "@mui/material/IconButton";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Tooltip from "@mui/material/Tooltip";
-import { type ComponentProps, type KeyboardEvent, type MouseEvent, useId } from "react";
+import { type ComponentProps, type KeyboardEvent, type MouseEvent, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
 import { primarySurfaceSx, visuallyHidden } from "../../ui/theme";
@@ -50,13 +50,15 @@ export function TabbedPanel({
   const shownMain = main !== undefined && shown.includes(main);
   const mounted = main && !shownMain ? [...shown, main] : shown;
 
-  /** Closes a tab from the keyboard, moving focus to the tab that shows next. */
+  const strip = useRef<HTMLDivElement>(null);
+
+  /**
+   * Closes a tab from the keyboard and focuses the tab that shows next. Closing the last tab
+   * hides the panel, and hiding moves focus out of it.
+   */
   const closeFromKeyboard = (id: string) => {
-    const index = shown.findIndex((tab) => tab.id === id);
-    const rest = shown.filter((tab) => tab.id !== id);
-    const next = id === active?.id ? rest[Math.min(index, rest.length - 1)] : active;
     flushSync(() => onClose(id));
-    if (next) document.getElementById(tabId(next.id))?.focus();
+    strip.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
   };
 
   return (
@@ -83,6 +85,7 @@ export function TabbedPanel({
       >
         <Box sx={{ ...titleRowSx(), ...primarySurfaceSx, pl: 0, pr: 0.5 }}>
           <Tabs
+            ref={strip}
             value={active?.id ?? false}
             onChange={(_, id: string) => onSelect(id)}
             variant="scrollable"
@@ -156,26 +159,32 @@ export function TabbedPanel({
           </Tabs>
           <PanelToggleButton side="right" open onToggle={onHide} tooltipPlacement="bottom" />
         </Box>
-        {mounted.map((tab) => {
-          const inStrip = tab !== main || shownMain;
-          return (
-            <Box
-              key={tab.id}
-              id={panelId(tab.id)}
-              role={inStrip ? "tabpanel" : undefined}
-              aria-labelledby={inStrip ? tabId(tab.id) : undefined}
-              hidden={tab !== active}
-              sx={{
-                display: tab === active ? "flex" : "none",
-                flexDirection: "column",
-                flexGrow: 1,
-                minHeight: 0,
-              }}
-            >
-              {tab.children}
-            </Box>
-          );
-        })}
+        <Box sx={{ position: "relative", flexGrow: 1, minHeight: 0 }}>
+          {mounted.map((tab) => {
+            const inStrip = tab !== main || shownMain;
+            const showing = tab === active;
+            return (
+              <Box
+                key={tab.id}
+                id={panelId(tab.id)}
+                role={inStrip ? "tabpanel" : undefined}
+                aria-labelledby={inStrip ? tabId(tab.id) : undefined}
+                inert={!showing}
+                // Tabs that do not show are stacked out of sight but stay laid out, so they keep
+                // their scroll position and can still scroll, as the chat does to a new reply.
+                sx={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  visibility: showing ? "visible" : "hidden",
+                }}
+              >
+                {tab.children}
+              </Box>
+            );
+          })}
+        </Box>
       </Box>
     </Resizable>
   );

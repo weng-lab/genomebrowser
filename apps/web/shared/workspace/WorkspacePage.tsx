@@ -4,7 +4,7 @@ import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { Header } from "./frame/Header";
 import { useShownLeftPanel } from "./navigation";
 import { PageTitleRow } from "./frame/PageTitleRow";
@@ -50,9 +50,10 @@ export function WorkspacePage({
   const leftOpen = usePanelState((state) => state.leftOpen);
   const shownLeftId = useShownLeftPanel();
   const toggle = usePanelState((state) => state.toggle);
-  const setOpen = usePanelState((state) => state.setOpen);
   const toggleLeft = () => toggle("left");
-  const tabs = useRightTabs(right ?? []);
+  // Hiding the right panel from inside it moves focus to the main tab's button.
+  const mainButton = useRef<HTMLButtonElement>(null);
+  const tabs = useRightTabs(right ?? [], () => mainButton.current?.focus());
   const { main } = tabs;
   const mainShown = tabs.visible && tabs.active === main;
   const transitionEnabled = useTransitionEnabled(usePathname());
@@ -104,10 +105,11 @@ export function WorkspacePage({
                   {actions && main && <Divider orientation="vertical" sx={{ height: 32, mx: 1 }} />}
                   {main && (
                     <PanelButton
+                      ref={mainButton}
                       title={main.title}
                       icon={main.icon}
                       open={mainShown}
-                      onToggle={() => (mainShown ? setOpen("right", false) : tabs.openTab(main.id))}
+                      onToggle={() => (mainShown ? tabs.hide() : tabs.openTab(main.id))}
                     />
                   )}
                 </>
@@ -131,7 +133,7 @@ export function WorkspacePage({
           animate={transitionEnabled}
           onSelect={tabs.selectTab}
           onClose={tabs.closeTab}
-          onHide={() => setOpen("right", false)}
+          onHide={tabs.hide}
         />
       </Box>
     </OpenTabProvider>

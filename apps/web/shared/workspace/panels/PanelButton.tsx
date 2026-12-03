@@ -1,7 +1,7 @@
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Tooltip from "@mui/material/Tooltip";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { visuallyHidden } from "../../ui/theme";
 import { narrowTitleRow } from "../frame/layout";
 
@@ -11,6 +11,8 @@ type PanelButtonProps = {
   icon?: ReactNode;
   open: boolean;
   onToggle: () => void;
+  /** Lets the page return focus here, such as when the panel hides with focus inside it. */
+  ref?: Ref<HTMLButtonElement>;
 };
 
 /**
@@ -18,10 +20,11 @@ type PanelButtonProps = {
  * hides the right panel while that tab shows. It stays in place, highlighted while the tab shows.
  * It names no shortcut: Ctrl+Alt+B hides the whole panel whichever tab shows.
  */
-export function PanelButton({ title, icon, open, onToggle }: PanelButtonProps) {
+export function PanelButton({ title, icon, open, onToggle, ref }: PanelButtonProps) {
   return (
     <Tooltip title={`${open ? "Hide" : "Show"} ${title}`} placement="bottom">
       <Button
+        ref={ref}
         variant="outlined"
         size="small"
         startIcon={icon}

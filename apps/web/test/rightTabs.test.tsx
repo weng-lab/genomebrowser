@@ -23,41 +23,43 @@ function Counter({ name }: { name: string }) {
   return <button onClick={() => setCount((value) => value + 1)}>{`${name} ${count}`}</button>;
 }
 
+const TITLES: Record<string, string> = {
+  assist: "Assist",
+  settings: "Settings",
+  download: "Download",
+  sort: "Sort",
+};
+
 function Opener() {
   const openTab = useOpenTab();
   return (
     <>
-      <button onClick={() => openTab("settings")}>Open settings</button>
-      <button onClick={() => openTab("download")}>Open download</button>
+      {["settings", "download", "sort"].map((id) => (
+        <button key={id} onClick={() => openTab(id)}>{`Open ${id}`}</button>
+      ))}
     </>
   );
 }
 
-function setup() {
-  setTestPathname("/browser");
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
+/** Renders the page listing the tabs with `ids`; rendering again keeps the page mounted. */
+function render(ids = Object.keys(TITLES)) {
+  if (!root) {
+    setTestPathname("/browser");
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+  }
   act(() =>
     root!.render(
       <Workspace navigation={{ sections: [] }}>
         <WorkspacePage
           title="Browser"
-          right={[
-            { id: "assist", title: "Assist", icon: <span />, children: <Counter name="Assist" /> },
-            {
-              id: "settings",
-              title: "Settings",
-              icon: <span />,
-              children: <Counter name="Settings" />,
-            },
-            {
-              id: "download",
-              title: "Download",
-              icon: <span />,
-              children: <Counter name="Download" />,
-            },
-          ]}
+          right={ids.map((id) => ({
+            id,
+            title: TITLES[id],
+            icon: <span />,
+            children: <Counter name={TITLES[id]} />,
+          }))}
         >
           <Opener />
         </WorkspacePage>
@@ -65,13 +67,14 @@ function setup() {
     ),
   );
 }
+const setup = () => render();
 
 const tabs = () =>
   [...container.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
 const selected = () =>
   container.querySelector('#right-panel [role="tab"][aria-selected="true"]')?.textContent;
 const shownContent = () =>
-  container.querySelector<HTMLElement>('#right-panel [role="tabpanel"]:not([hidden])')?.textContent;
+  container.querySelector<HTMLElement>('#right-panel [role="tabpanel"]:not([inert])')?.textContent;
 const panelHidden = () => container.querySelector("#right-panel")!.hasAttribute("inert");
 const click = (selector: string) =>
   act(() => container.querySelector<HTMLElement>(selector)!.click());
@@ -162,4 +165,36 @@ it("closes the focused tab with Delete and focuses the tab that shows next", () 
   });
   expect(tabs()).toEqual(["Assist"]);
   expect(document.activeElement?.textContent).toBe("Assist");
+});
+
+it("shows the closed tab's visible neighbor after another open tab drops out of the page", () => {
+  setup();
+  clickText("Open download");
+  clickText("Open settings");
+  clickText("Open sort");
+  clickText("Open download");
+  expect(tabs()).toEqual(["Assist", "Download", "Settings", "Sort"]);
+
+  // The settings tab's track is removed, so the page stops listing it.
+  render(["assist", "download", "sort"]);
+  expect(tabs()).toEqual(["Assist", "Download", "Sort"]);
+  const download = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
+  download.focus();
+  act(() => {
+    download.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+  });
+  expect(selected()).toBe("Sort");
+  expect(shownContent()).toBe("Sort 0");
+  expect(document.activeElement?.textContent).toBe("Sort");
+});
+
+it("moves focus to the title row's button when the last tab closes from the keyboard", () => {
+  setup();
+  const assist = container.querySelector<HTMLElement>('#right-panel [role="tab"]')!;
+  assist.focus();
+  act(() => {
+    assist.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+  });
+  expect(panelHidden()).toBe(true);
+  expect(document.activeElement).toBe(container.querySelector(mainButton));
 });
