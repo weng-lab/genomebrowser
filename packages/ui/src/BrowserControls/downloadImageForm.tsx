@@ -1,0 +1,265 @@
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import FormControl from "@mui/material/FormControl";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Checkbox from "@mui/material/Checkbox";
+import FormGroup from "@mui/material/FormGroup";
+import FormLabel from "@mui/material/FormLabel";
+import InputAdornment from "@mui/material/InputAdornment";
+import LinearProgress from "@mui/material/LinearProgress";
+import Radio from "@mui/material/Radio";
+import RadioGroup from "@mui/material/RadioGroup";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import DownloadIcon from "@mui/icons-material/Download";
+import {
+  useBrowserDownload,
+  type BrowserStoreInstance,
+  type TrackImageFormat,
+} from "@weng-lab/genomebrowser";
+
+/** What an image includes and how it is saved, which a host can keep between downloads. */
+export type DownloadImageChoices = {
+  format: TrackImageFormat;
+  /** PNG resolution, as a multiple of the browser's size. */
+  scale: number;
+  includeTitles: boolean;
+  includeRuler: boolean;
+};
+
+const defaultDownloadImageChoices: DownloadImageChoices = {
+  format: "svg",
+  scale: 2,
+  includeTitles: true,
+  includeRuler: true,
+};
+
+export type DownloadImageFormProps = {
+  browserStore: BrowserStoreInstance;
+  /** The same ref passed to the GenomeBrowser's `svgRef`. */
+  svgRef: RefObject<SVGSVGElement | null>;
+  /** The choices the form starts with, read on mount, such as the last ones used. */
+  defaultChoices?: DownloadImageChoices;
+  /** Called with the choices whenever one changes, so the host can offer them again later. */
+  onChoicesChange?: (choices: DownloadImageChoices) => void;
+  /** Called after the browser starts downloading an image. */
+  onDownloaded?: () => void;
+  /** Adds a Cancel button, which calls it. */
+  onCancel?: () => void;
+  /**
+   * Set while the host is closing the form but still shows it, such as during a dialog's
+   * closing animation. A download that has not started yet is abandoned. Unmounting the form
+   * abandons it too.
+   */
+  closing?: boolean;
+};
+
+const formats: { value: TrackImageFormat; label: string; description: string }[] = [
+  { value: "svg", label: "SVG", description: "Vector image for publications and editing" },
+  { value: "png", label: "PNG", description: "Raster image for slides and documents" },
+];
+
+const contentOptions: {
+  key: "includeTitles" | "includeRuler";
+  label: string;
+  description: string;
+}[] = [
+  { key: "includeTitles", label: "Track titles", description: "Name above each track" },
+  { key: "includeRuler", label: "Ruler", description: "Coordinate ruler tracks" },
+];
+
+const scales = [
+  { value: 1, label: "1×", description: "Screen" },
+  { value: 2, label: "2×", description: "High resolution" },
+  { value: 3, label: "3×", description: "Print" },
+];
+
+/**
+ * Choose a format, resolution, and contents, then download every track of the browser as one
+ * image. `DownloadImageDialog` shows it in a dialog; a host can also show it in its own panel.
+ */
+export function DownloadImageForm({
+  browserStore,
+  svgRef,
+  defaultChoices = defaultDownloadImageChoices,
+  onChoicesChange,
+  onDownloaded,
+  onCancel,
+  closing = false,
+}: DownloadImageFormProps) {
+  const useBrowserStore = browserStore;
+  const isLoading = useBrowserStore((state) => state.isLoading);
+  const { download, isDownloading, error, defaultFilename } = useBrowserDownload(
+    browserStore,
+    svgRef,
+  );
+  const [choices, setChoices] = useState(defaultChoices);
+  const { format, scale } = choices;
+  // A typed name belongs to one export, so it starts empty each time the form mounts.
+  const [filename, setFilename] = useState("");
+  const [isStarting, setIsStarting] = useState(false);
+  const live = useRef(!closing);
+  const isBusy = isStarting || isDownloading;
+  const formatLabelId = useId();
+  const resolutionLabelId = useId();
+
+  useEffect(() => {
+    live.current = !closing;
+    return () => {
+      live.current = false;
+    };
+  }, [closing]);
+
+  const change = (patch: Partial<DownloadImageChoices>) => {
+    const next = { ...choices, ...patch };
+    setChoices(next);
+    onChoicesChange?.(next);
+  };
+
+  const handleDownload = async () => {
+    setIsStarting(true);
+    // Capturing a large browser blocks the page, so show progress before it starts.
+    await nextPaint();
+    if (!live.current) return;
+    const { includeTitles, includeRuler } = choices;
+    const options = { includeTitles, includeRuler, filename };
+    // The guard below checks whether the form closed during the download.
+    // react-doctor-disable-next-line react-doctor/async-defer-await
+    const downloaded = await download(format, format === "png" ? { ...options, scale } : options);
+    if (!live.current) return;
+    setIsStarting(false);
+    if (downloaded) onDownloaded?.();
+  };
+
+  return (
+    <Stack spacing={2}>
+      <Typography variant="body2" color="text.secondary">
+        Includes every track and highlight in the current region.
+      </Typography>
+      <TextField
+        label="File name"
+        size="small"
+        fullWidth
+        disabled={isBusy}
+        value={filename}
+        placeholder={defaultFilename}
+        onChange={(event) => setFilename(event.target.value)}
+        slotProps={{
+          inputLabel: { shrink: true },
+          input: {
+            endAdornment: <InputAdornment position="end">.{format}</InputAdornment>,
+          },
+        }}
+      />
+      <FormControl disabled={isBusy}>
+        <FormLabel id={formatLabelId}>Format</FormLabel>
+        <RadioGroup
+          aria-labelledby={formatLabelId}
+          value={format}
+          onChange={(event) => change({ format: event.target.value as TrackImageFormat })}
+        >
+          {formats.map((option) => (
+            <FormControlLabel
+              key={option.value}
+              value={option.value}
+              control={<Radio size="small" />}
+              label={<OptionLabel label={option.label} description={option.description} />}
+            />
+          ))}
+        </RadioGroup>
+      </FormControl>
+      {format === "png" && (
+        <FormControl disabled={isBusy}>
+          <FormLabel id={resolutionLabelId}>Resolution</FormLabel>
+          <RadioGroup
+            row
+            aria-labelledby={resolutionLabelId}
+            value={scale}
+            onChange={(event) => change({ scale: Number(event.target.value) })}
+          >
+            {scales.map((option) => (
+              <FormControlLabel
+                key={option.value}
+                value={option.value}
+                control={<Radio size="small" />}
+                label={<OptionLabel label={option.label} description={option.description} />}
+              />
+            ))}
+          </RadioGroup>
+          <Typography variant="caption" color="text.secondary">
+            Very tall browsers may exceed PNG size limits. Choose SVG for those.
+          </Typography>
+        </FormControl>
+      )}
+      <FormControl component="fieldset" disabled={isBusy}>
+        <FormLabel component="legend">Include</FormLabel>
+        <FormGroup>
+          {contentOptions.map((option) => (
+            <FormControlLabel
+              key={option.key}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={choices[option.key]}
+                  onChange={(event) => change({ [option.key]: event.target.checked })}
+                />
+              }
+              label={<OptionLabel label={option.label} description={option.description} />}
+            />
+          ))}
+        </FormGroup>
+      </FormControl>
+      {isLoading && !isBusy && (
+        <Typography variant="caption" color="text.secondary">
+          Waiting for tracks to finish loading…
+        </Typography>
+      )}
+      {isBusy && (
+        <Stack component="output" spacing={0.5}>
+          <Typography variant="caption" color="text.secondary">
+            Preparing image…
+          </Typography>
+          <LinearProgress aria-label="Preparing image" />
+        </Stack>
+      )}
+      {error && !isBusy && (
+        <Alert severity="error" sx={{ py: 0 }}>
+          {error}
+        </Alert>
+      )}
+      <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+        <Button
+          variant="contained"
+          startIcon={<DownloadIcon />}
+          disabled={isBusy || isLoading}
+          onClick={() => void handleDownload()}
+        >
+          Download {format.toUpperCase()}
+        </Button>
+      </Stack>
+    </Stack>
+  );
+}
+
+function OptionLabel({ label, description }: { label: string; description: string }) {
+  return (
+    <Typography variant="body2" component="span">
+      {label}{" "}
+      <Typography variant="caption" component="span" color="text.secondary">
+        {description}
+      </Typography>
+    </Typography>
+  );
+}
+
+// Resolve after the browser has painted pending updates.
+function nextPaint() {
+  return new Promise<void>((resolve) => {
+    const next = () => setTimeout(resolve, 0);
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(next);
+    else next();
+  });
+}

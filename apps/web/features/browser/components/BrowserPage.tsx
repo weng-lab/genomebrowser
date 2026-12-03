@@ -1,15 +1,18 @@
 "use client";
 
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
+import Download from "@mui/icons-material/Download";
 import { useState, type ReactNode } from "react";
 import { usePanelState } from "../../../shared/workspace/panels/panelState";
-import { WorkspacePage } from "../../../shared/workspace/WorkspacePage";
+import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspace/WorkspacePage";
 import { AgentPanel } from "../../agent/components/AgentPanel";
 import { SaveStatus } from "../../sessions/components/SaveStatus";
 import { SessionsPanel } from "../../sessions/components/SessionsPanel";
 import { SessionSwitcher } from "../../sessions/components/SessionSwitcher";
+import { useSession } from "../../sessions/SessionProvider";
 import { browserPanels, browserTabs } from "../panels";
 import { BrowserTools } from "./BrowserTools";
+import { DownloadImageTab } from "./DownloadImageTab";
 
 /**
  * The browser's frame around `children`, the browser route's page. The browser layout
@@ -24,7 +27,7 @@ export function BrowserPage({ children }: { children: ReactNode }) {
   const [creating, setCreating] = useState(false);
   const showSessions = () => showLeft(browserPanels.sessions);
   return (
-    <WorkspacePage
+    <SessionWorkspacePage
       title="Browser"
       heading={
         <SessionSwitcher
@@ -51,9 +54,25 @@ export function BrowserPage({ children }: { children: ReactNode }) {
           icon: <AutoAwesome />,
           children: <AgentPanel />,
         },
+        {
+          id: browserTabs.downloadImage,
+          title: "Download image",
+          icon: <Download />,
+          children: <DownloadImageTab />,
+        },
       ]}
     >
       {children}
-    </WorkspacePage>
+    </SessionWorkspacePage>
   );
+}
+
+/**
+ * The page's frame, with right panel tabs that belong to the open session: switching sessions
+ * closes every tab but AI Assist. Reading the session here, not in `BrowserPage`, keeps the
+ * page's heading and panels from rendering again when the session changes.
+ */
+function SessionWorkspacePage(props: Omit<WorkspacePageProps, "rightScope">) {
+  const sessionId = useSession((session) => session.active?.id);
+  return <WorkspacePage {...props} rightScope={sessionId} />;
 }

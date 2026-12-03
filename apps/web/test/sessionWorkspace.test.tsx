@@ -1004,6 +1004,28 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
   },
 );
 
+it("opens Download image as a right panel tab, and closes it when the open session changes", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const rightTabs = () =>
+    [...document.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
+  const shownTab = () =>
+    document.querySelector('#right-panel [role="tabpanel"]:not([inert])')?.textContent;
+
+  await click(withText("button", "Download"));
+  expect(rightTabs()).toEqual(["AI Assist", "Download image"]);
+  expect(shownTab()).toContain("Download SVG");
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+  // The tab downloaded Alpha's browser, so Beta starts without it.
+  await openSessions();
+  await click(link("Beta"));
+  await vi.waitFor(() => expect(heading()).toBe("Beta"));
+  expect(rightTabs()).toEqual(["AI Assist"]);
+});
+
 it("asks a signed-out user to sign in", async () => {
   server.user = null;
   clerk.signIn(null);

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { GenomeBrowser } from "@weng-lab/genomebrowser";
-import { ControlToolbar, DownloadImageDialog, TrackSortDialog } from "@weng-lab/genomebrowser-ui";
+import { ControlToolbar, TrackSortDialog } from "@weng-lab/genomebrowser-ui";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -11,7 +11,9 @@ import DownloadIcon from "@mui/icons-material/Download";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import SortIcon from "@mui/icons-material/Sort";
 import { useSession } from "../../sessions/SessionProvider";
+import { useOpenTab } from "../../../shared/workspace/panels/rightTabs";
 import { useBrowserSvgRef } from "../BrowserSvg";
+import { browserTabs } from "../panels";
 import { getTrackSortOptions } from "../trackSort";
 import { AgentControlBoundary } from "../../agent/components/AgentControlBoundary";
 import { useAgentControl } from "../../agent/RemoteControlProvider";
@@ -91,7 +93,7 @@ function NoSession({ sessionId }: { sessionId?: string }) {
 function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
   const { useBrowserStore, useTrackStore } = stores;
   const svgRef = useBrowserSvgRef();
-  const [downloadOpen, setDownloadOpen] = useState(false);
+  const openTab = useOpenTab();
   const [sortOpen, setSortOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   // Dialogs and the search list render outside the inert browser, so taking
@@ -133,7 +135,7 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
               <Button
                 size="small"
                 startIcon={<DownloadIcon />}
-                onClick={() => setDownloadOpen(true)}
+                onClick={() => openTab(browserTabs.downloadImage)}
               >
                 Download
               </Button>
@@ -146,12 +148,6 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
         />
       </Box>
       <GenomeBrowser browserStore={useBrowserStore} trackStore={useTrackStore} svgRef={svgRef} />
-      <DownloadImageDialog
-        browserStore={useBrowserStore}
-        svgRef={svgRef}
-        open={downloadOpen}
-        onClose={() => setDownloadOpen(false)}
-      />
       <AddTracksDialog
         trackStore={useTrackStore}
         open={addOpen}

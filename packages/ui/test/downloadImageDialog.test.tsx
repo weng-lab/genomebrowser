@@ -4,7 +4,7 @@ import { createBrowserStore, type BrowserStoreInstance } from "@weng-lab/genomeb
 import { act, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DownloadImageDialog, ManagementControls } from "../src/lib";
+import { DownloadImageDialog, DownloadImageForm, ManagementControls } from "../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -149,6 +149,37 @@ describe("DownloadImageDialog opened from the Manage group", () => {
     expect(hook.download).not.toHaveBeenCalled();
   });
 });
+
+describe("DownloadImageForm in a host's own panel", () => {
+  it("abandons a download that has not started when the host removes the form", async () => {
+    const browserStore = createBrowserStore({
+      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      region: { chromosome: "chr1", start: 100, end: 200 },
+    });
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    act(() => root?.render(<PanelHost browserStore={browserStore} />));
+
+    act(() => getButton("Download SVG").click());
+    expect(container.textContent).toContain("Preparing image");
+    act(() => getButton("Close panel").click());
+    await settle();
+    expect(hook.download).not.toHaveBeenCalled();
+  });
+});
+
+// A host that shows the form in its own panel, as the web app's right panel does.
+function PanelHost({ browserStore }: { browserStore: BrowserStoreInstance }) {
+  const [open, setOpen] = useState(true);
+  const svgRef = useRef<SVGSVGElement>(null);
+  return (
+    <>
+      <button onClick={() => setOpen(false)}>Close panel</button>
+      {open && <DownloadImageForm browserStore={browserStore} svgRef={svgRef} />}
+    </>
+  );
+}
 
 // Hosts own dialog visibility, as the web app does.
 function Host({ browserStore }: { browserStore: BrowserStoreInstance }) {
