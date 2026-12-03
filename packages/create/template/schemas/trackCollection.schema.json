@@ -6,6 +6,10 @@
       "type": "string",
       "minLength": 1
     },
+    "version": {
+      "type": "number",
+      "const": 1
+    },
     "assembly": {
       "type": "string",
       "minLength": 1
@@ -155,10 +159,6 @@
                 },
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "ruler"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -180,6 +180,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "ruler"
               }
             },
             "required": [
@@ -270,10 +274,6 @@
                 ],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "dynseq"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -295,6 +295,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "dynseq"
               }
             },
             "required": [
@@ -372,10 +376,6 @@
                 ],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "bigbed"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -397,6 +397,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "bigbed"
               }
             },
             "required": [
@@ -482,10 +486,6 @@
                 ],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "bigwig"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -507,6 +507,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "bigwig"
               }
             },
             "required": [
@@ -604,10 +608,6 @@
                 ],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "bulkbed"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -629,6 +629,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "bulkbed"
               }
             },
             "required": [
@@ -714,10 +718,6 @@
                 ],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "cave"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -739,6 +739,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "cave"
               }
             },
             "required": [
@@ -805,10 +809,6 @@
                 ],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "ccre-bigbed"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -830,6 +830,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "ccre-bigbed"
               }
             },
             "required": [
@@ -925,10 +929,6 @@
                 ],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "gene"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -950,6 +950,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "gene"
               }
             },
             "required": [
@@ -1175,10 +1179,6 @@
                 ],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "methylc"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -1200,6 +1200,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "methylc"
               }
             },
             "required": [
@@ -1442,9 +1446,140 @@
                 ],
                 "additionalProperties": false
               },
+              "metadata": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
               "type": {
                 "type": "string",
                 "const": "bam"
+              }
+            },
+            "required": [
+              "base",
+              "config",
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "base": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "display": {
+                    "default": "full",
+                    "type": "string",
+                    "enum": [
+                      "full",
+                      "pack",
+                      "dense"
+                    ]
+                  },
+                  "height": {
+                    "default": 240,
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "color": {
+                    "default": "#333333",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              "config": {
+                "type": "object",
+                "properties": {
+                  "sources": {
+                    "type": "object",
+                    "properties": {
+                      "standard": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "joined": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "standard",
+                      "joined"
+                    ]
+                  },
+                  "view": {
+                    "default": "standard",
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "joined"
+                    ]
+                  },
+                  "rowHeight": {
+                    "default": 24,
+                    "type": "number",
+                    "minimum": 1
+                  },
+                  "showLabels": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "showStrandArrows": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "highlightClassOnHover": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "showUnalignedExtents": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "maxDetailBases": {
+                    "default": 1000000,
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "sources"
+                ],
+                "additionalProperties": false
               },
               "metadata": {
                 "type": "object",
@@ -1467,6 +1602,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "repeatmasker"
               }
             },
             "required": [
@@ -1481,6 +1620,7 @@
     }
   },
   "required": [
+    "version",
     "assembly",
     "id",
     "tracks"

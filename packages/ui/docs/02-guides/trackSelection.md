@@ -13,6 +13,7 @@ import type { TrackCollection } from "@weng-lab/genomebrowser";
 
 export const trackCollections = [
   {
+    version: 1,
     assembly: "hg38",
     id: "signals",
     label: "Signal tracks",

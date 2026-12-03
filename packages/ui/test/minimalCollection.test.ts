@@ -18,6 +18,7 @@ const signalModule = defineTrackModule({
 });
 const registry = createTrackStore({ modules: [signalModule] }).getState().registry;
 const minimal: TrackCollection = {
+  version: 1,
   assembly: "lab/custom-v1",
   id: "signals",
   tracks: [
@@ -134,9 +135,9 @@ describe("portable track collections", () => {
     );
   });
 
-  it("exposes only assembly, id and tracks as required collection fields in JSON Schema", () => {
+  it("exposes only version, assembly, id and tracks as required collection fields in JSON Schema", () => {
     expect(generateTrackCollectionJsonSchema(registry.modules)).toMatchObject({
-      required: ["assembly", "id", "tracks"],
+      required: ["version", "assembly", "id", "tracks"],
       properties: {
         tracks: {
           items: {
