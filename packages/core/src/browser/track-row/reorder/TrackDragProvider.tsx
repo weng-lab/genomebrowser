@@ -16,7 +16,7 @@ import {
   type TrackDrop,
 } from "./trackDragGeometry";
 
-// A click must travel this far before it can change membership or ordering.
+// A drop requires vertical travel beyond this distance, in logical SVG units.
 const MIN_DRAG_DISTANCE = 5;
 // Permit an append drop just below the final row, matching the collapsed marker height.
 const APPEND_DROP_ALLOWANCE = TRACK_SET_EMPTY_HEIGHT;
@@ -82,7 +82,7 @@ export function TrackDragProvider({ children }: { children: ReactNode }) {
     <TrackDragContext value={start}>
       {children}
       {session &&
-        (!session.onActivate || preview) &&
+        preview &&
         createPortal(<TrackDragOverlay session={session} preview={preview} />, session.svg)}
     </TrackDragContext>
   );
@@ -143,10 +143,10 @@ function isCurrentDrag(session: DragSession) {
   );
 }
 
-function dropAtPointer(session: DragSession, event: globalThis.PointerEvent) {
-  const point = svgPoint(session.svg, event.clientX, event.clientY);
+function getDrop(session: DragSession, point: ReturnType<typeof svgPoint>) {
   if (
     !point ||
+    Math.abs(point.y - session.startY) <= MIN_DRAG_DISTANCE ||
     point.x < 0 ||
     point.x > session.width ||
     point.y < 0 ||
@@ -176,7 +176,7 @@ function listenToDrag(
     event.preventDefault();
     if (!isCurrentDrag(session)) return finish();
 
-    const next = dropAtPointer(session, event);
+    const next = getDrop(session, svgPoint(session.svg, event.clientX, event.clientY));
     updatePreview((current) =>
       current?.kind === next?.kind &&
       current?.destination.groupWithTrackId === next?.destination.groupWithTrackId &&
@@ -190,20 +190,14 @@ function listenToDrag(
   const up = (event: globalThis.PointerEvent) => {
     if (ended || event.pointerId !== session.pointerId) return;
     event.preventDefault();
+    if (!isCurrentDrag(session)) return finish();
     const point = svgPoint(session.svg, event.clientX, event.clientY);
-    const drop = dropAtPointer(session, event);
-    const commit =
-      isCurrentDrag(session) &&
-      point &&
-      Math.abs(point.y - session.startY) > MIN_DRAG_DISTANCE &&
-      drop;
+    const drop = getDrop(session, point);
     const activate =
-      isCurrentDrag(session) &&
-      point &&
-      Math.hypot(point.x - session.startX, point.y - session.startY) <= MIN_DRAG_DISTANCE;
+      point && Math.hypot(point.x - session.startX, point.y - session.startY) <= MIN_DRAG_DISTANCE;
     finish();
-    if (activate) session.onActivate?.();
-    if (commit) session.useTrackStore.getState().moveTrackItem(session.source, commit.destination);
+    if (drop) session.useTrackStore.getState().moveTrackItem(session.source, drop.destination);
+    else if (activate) session.onActivate?.();
   };
   const cancel = (event: globalThis.PointerEvent) => {
     if (event.pointerId === session.pointerId) finish();
@@ -245,19 +239,13 @@ function listenToDrag(
   };
 }
 
-function TrackDragOverlay({
-  session,
-  preview,
-}: {
-  session: DragSession;
-  preview: TrackDrop | null;
-}) {
+function TrackDragOverlay({ session, preview }: { session: DragSession; preview: TrackDrop }) {
   const theme = useTheme();
   const width = session.width;
   const inset = Math.min(LABEL_INSET, width / 2);
   const labelWidth = Math.min(LABEL_WIDTH, width - inset * 2);
   const labelX = (width - labelWidth) / 2;
-  const labelY = Math.max(0, (preview?.y ?? 0) - LABEL_HEIGHT - LABEL_LINE_GAP);
+  const labelY = Math.max(0, preview.y - LABEL_HEIGHT - LABEL_LINE_GAP);
 
   return (
     <g
@@ -267,7 +255,7 @@ function TrackDragOverlay({
     >
       <rect width={width} height={session.totalHeight} fill="transparent" />
       <rect
-        data-track-group-source={preview?.kind === "group" ? session.source.id : undefined}
+        data-track-group-source={preview.kind === "group" ? session.source.id : undefined}
         y={session.y}
         width={width}
         height={session.height}
@@ -277,55 +265,53 @@ function TrackDragOverlay({
         strokeDasharray="4 3"
         pointerEvents="none"
       />
-      {preview && (
-        <g
-          data-track-drop-preview=""
-          data-drop-kind={preview.kind}
-          data-drop-set={preview.destination.trackSetId ?? ""}
-          pointerEvents="none"
-        >
-          {preview.kind === "group" ? (
-            <rect
-              data-track-group-preview={preview.target.id}
-              y={preview.target.y}
-              width={width}
-              height={preview.target.height}
-              fill={theme.palette.primary.main}
-              fillOpacity={theme.palette.action.selectedOpacity}
-              stroke={theme.palette.primary.main}
-              strokeWidth={2}
-            />
-          ) : (
-            <line
-              x1={preview.destination.trackSetId ? TRACK_SET_GUTTER_WIDTH : 0}
-              x2={width}
-              y1={preview.y}
-              y2={preview.y}
-              stroke={theme.palette.primary.main}
-              strokeWidth={3}
-            />
-          )}
+      <g
+        data-track-drop-preview=""
+        data-drop-kind={preview.kind}
+        data-drop-set={preview.destination.trackSetId ?? ""}
+        pointerEvents="none"
+      >
+        {preview.kind === "group" ? (
           <rect
-            x={labelX}
-            y={labelY}
-            width={labelWidth}
-            height={LABEL_HEIGHT}
-            fill={theme.palette.background.paper}
+            data-track-group-preview={preview.target.id}
+            y={preview.target.y}
+            width={width}
+            height={preview.target.height}
+            fill={theme.palette.primary.main}
+            fillOpacity={theme.palette.action.selectedOpacity}
             stroke={theme.palette.primary.main}
-            rx={theme.shape.borderRadius}
+            strokeWidth={2}
           />
-          <svg x={labelX} y={labelY} width={labelWidth} height={LABEL_HEIGHT} overflow="hidden">
-            <text
-              x={LABEL_PADDING}
-              y={LABEL_BASELINE}
-              fontSize={theme.typography.caption.fontSize}
-              fill={theme.palette.text.primary}
-            >
-              {preview.label}
-            </text>
-          </svg>
-        </g>
-      )}
+        ) : (
+          <line
+            x1={preview.destination.trackSetId ? TRACK_SET_GUTTER_WIDTH : 0}
+            x2={width}
+            y1={preview.y}
+            y2={preview.y}
+            stroke={theme.palette.primary.main}
+            strokeWidth={3}
+          />
+        )}
+        <rect
+          x={labelX}
+          y={labelY}
+          width={labelWidth}
+          height={LABEL_HEIGHT}
+          fill={theme.palette.background.paper}
+          stroke={theme.palette.primary.main}
+          rx={theme.shape.borderRadius}
+        />
+        <svg x={labelX} y={labelY} width={labelWidth} height={LABEL_HEIGHT} overflow="hidden">
+          <text
+            x={LABEL_PADDING}
+            y={LABEL_BASELINE}
+            fontSize={theme.typography.caption.fontSize}
+            fill={theme.palette.text.primary}
+          >
+            {preview.label}
+          </text>
+        </svg>
+      </g>
     </g>
   );
 }

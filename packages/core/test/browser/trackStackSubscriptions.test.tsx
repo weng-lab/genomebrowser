@@ -95,8 +95,9 @@ describe("TrackStack subscriptions", () => {
       const drop = () =>
         document.dispatchEvent(pointerEvent("pointerup", edgeBelowPins, pointerType));
       await startDrag("third");
-      expect(document.querySelector("[data-track-drag-overlay]")).not.toBeNull();
+      expect(document.querySelector("[data-track-drag-overlay]")).toBeNull();
       await mutate(move);
+      expect(document.querySelector("[data-track-drop-preview]")).not.toBeNull();
       expect(trackRow("first").getAttribute("transform")).toBe("translate(0,0)");
       await mutate(drop);
       expect(useTrackStore.getState().order).toEqual(["first", "third", "second"]);

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import {
@@ -76,9 +76,11 @@ it("keeps tall-track controls inline and opens short-track actions without chang
   await click("Close settings");
   await click("Actions for track Short");
   await probe!.measure(() => store.getState().updateTrack("short", { base: { height: 100 } }));
-  expect(
-    document.querySelector('[role="dialog"][aria-label="Actions for track Short"]'),
-  ).toBeNull();
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector('[role="dialog"][aria-label="Actions for track Short"]'),
+    ).toBeNull(),
+  );
   await probe!.measure(() => store.getState().updateTrack("short", { base: { height: 16 } }));
   expect(
     document.querySelector('[role="dialog"][aria-label="Actions for track Short"]'),
@@ -104,4 +106,39 @@ it("opens three bracket actions and moves the entire set across standalone track
   await click("Actions for track set Signals");
   await click("Settings for track set Signals");
   expect(document.querySelector('input[aria-label="Show Tall"]')).not.toBeNull();
+});
+
+it.each([
+  ["click jitter", 3, 3, true],
+  ["exact vertical threshold", 0, 5, true],
+  ["mostly horizontal movement", 8, 3, false],
+])("keeps the drag preview hidden for %s on compact handles", async (_, dx, dy, opensActions) => {
+  const store = await mount();
+  const svg = document.querySelector('svg[aria-label="Genome browser"]')!;
+  Object.assign(svg, {
+    createSVGPoint: () => ({
+      x: 0,
+      y: 0,
+      matrixTransform() {
+        return { x: this.x, y: this.y };
+      },
+    }),
+    getScreenCTM: () => ({ inverse: () => ({}) }),
+  });
+  const handle = button("Actions for track Short");
+  const row = document.querySelector('[data-track-id="short"]')!;
+  const y = Number(row.getAttribute("transform")!.match(/translate\(0,([^)]+)\)/)![1]) + 8;
+  const pointer = (type: string, x: number, y: number, target: EventTarget) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+    Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true } });
+    target.dispatchEvent(event);
+  };
+  const before = store.getState();
+  await probe!.measure(() => pointer("pointerdown", 25, y, handle));
+  await probe!.measure(() => pointer("pointermove", 25 + dx, y + dy, document));
+  expect(Boolean(document.querySelector("[data-track-drag-overlay]"))).toBe(false);
+  await probe!.measure(() => pointer("pointerup", 25 + dx, y + dy, document));
+  const actions = document.querySelector('[role="dialog"][aria-label="Actions for track Short"]');
+  expect(Boolean(actions)).toBe(opensActions);
+  expect(store.getState()).toBe(before);
 });

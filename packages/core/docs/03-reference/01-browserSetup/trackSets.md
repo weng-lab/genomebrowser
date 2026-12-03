@@ -74,7 +74,7 @@ Hidden sets retain a compact marker whose arrow shows them again. A visible set 
 
 ## Dragging and membership
 
-Drag a track by the blank area of its left control bar. Drag the parent bracket to move the whole set. No mutation occurs until release.
+Drag a track by the blank area of its left control bar. Drag the parent bracket to move the whole set. A drop preview appears over a valid target after more than five logical SVG units of vertical travel. Releasing a compact control within five units of the starting point opens its actions. A drop changes order or membership only on release.
 
 | Drag target                                                            | Preview                                                                  | Result on release                                                                               |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
