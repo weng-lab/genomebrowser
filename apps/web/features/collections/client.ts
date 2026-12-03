@@ -1,0 +1,111 @@
+import { z } from "zod";
+import {
+  addedTracksSchema,
+  collectionSchema,
+  collectionsErrorSchema,
+  collectionsOverviewSchema,
+  movedTracksSchema,
+  removedTracksSchema,
+  type CollectionsErrorCode,
+  type CreateCollectionInput,
+  type NewTrack,
+  type TrackEntry,
+} from "./schema";
+
+/**
+ * A failed collections request. `UNAVAILABLE` covers network failures, server errors, and
+ * unexpected responses; retrying may succeed. Every other code is final.
+ */
+export class CollectionsRequestError extends Error {
+  constructor(
+    readonly code: CollectionsErrorCode | "UNAVAILABLE",
+    message: string,
+  ) {
+    super(message);
+    this.name = "CollectionsRequestError";
+  }
+}
+
+const unavailable = () =>
+  new CollectionsRequestError("UNAVAILABLE", "Collections are unavailable. Try again.");
+
+/**
+ * The collections routes of this app. Each request rejects with `CollectionsRequestError`;
+ * aborting `signal` aborts it. With `keepalive`, a deletion outlives the page.
+ */
+export function createCollectionsClient(base = "/api") {
+  async function request<A>(
+    path: string,
+    schema: z.ZodType<A>,
+    { body, method = body === undefined ? "GET" : "POST", signal, keepalive }: RequestOptions = {},
+  ): Promise<A> {
+    let response: Response;
+    let parsed: unknown;
+    try {
+      response = await fetch(`${base}${path}`, {
+        method,
+        cache: "no-store",
+        headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal,
+        keepalive,
+      });
+      parsed = response.status === 204 ? null : await response.json();
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw unavailable();
+    }
+    if (!response.ok) {
+      const rejected = collectionsErrorSchema.safeParse(parsed);
+      throw rejected.success && response.status < 500
+        ? new CollectionsRequestError(rejected.data.code, rejected.data.message)
+        : unavailable();
+    }
+    const result = schema.safeParse(parsed);
+    if (!result.success) throw unavailable();
+    return result.data;
+  }
+
+  const collection = (id: string) => `/collections/${encodeURIComponent(id)}`;
+  return {
+    /** The user's collections for an assembly, with their tracks. */
+    list: (assembly: string, signal?: AbortSignal) =>
+      request(`/collections?assembly=${encodeURIComponent(assembly)}`, collectionsOverviewSchema, {
+        signal,
+      }),
+    create: (input: CreateCollectionInput) =>
+      request("/collections", collectionSchema, { body: input }),
+    rename: (id: string, name: string) =>
+      request(collection(id), collectionSchema, { method: "PATCH", body: { name } }),
+    remove: (id: string, { keepalive = false } = {}) =>
+      request(collection(id), z.null(), { method: "DELETE", keepalive }),
+    addTracks: (id: string, tracks: NewTrack[]) =>
+      request(`${collection(id)}/tracks`, addedTracksSchema, { body: { tracks } }),
+    /** Add tracks to the assembly's default collection, created on first use. */
+    saveTracks: (assembly: string, tracks: NewTrack[]) =>
+      request("/collections/default/tracks", addedTracksSchema, { body: { assembly, tracks } }),
+    editTrack: (id: string, trackId: string, entry: TrackEntry) =>
+      request(`${collection(id)}/tracks/${encodeURIComponent(trackId)}`, collectionSchema, {
+        method: "PUT",
+        body: { entry },
+      }),
+    removeTracks: (id: string, trackIds: string[], { keepalive = false } = {}) =>
+      request(`${collection(id)}/tracks/remove`, removedTracksSchema, {
+        body: { trackIds },
+        keepalive,
+      }),
+    copyTracks: (id: string, to: string, trackIds: string[]) =>
+      request(`${collection(id)}/tracks/copy`, addedTracksSchema, { body: { to, trackIds } }),
+    moveTracks: (id: string, to: string, trackIds: string[]) =>
+      request(`${collection(id)}/tracks/move`, movedTracksSchema, { body: { to, trackIds } }),
+  };
+}
+
+type RequestOptions = {
+  body?: unknown;
+  method?: string;
+  signal?: AbortSignal;
+  keepalive?: boolean;
+};
+
+export type CollectionsClient = ReturnType<typeof createCollectionsClient>;
