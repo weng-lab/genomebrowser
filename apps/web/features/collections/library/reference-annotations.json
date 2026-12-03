@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "reference-annotations",
+  "label": "Reference annotations",
+  "description": "Placeholder: gene and cCRE annotations, until curated collections replace it.",
+  "tracks": [
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-50-basic",
+        "title": "GENCODE 50 basic",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.basic.annotation.bb"
+      },
+      "metadata": { "Source": "GENCODE" }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-40-comprehensive",
+        "title": "GENCODE 40 comprehensive",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v40.comprehensive.annotation.bb"
+      },
+      "metadata": { "Source": "GENCODE" }
+    },
+    {
+      "type": "ccre-bigbed",
+      "base": {
+        "id": "ccres",
+        "title": "Human cCREs, all ENCODE biosamples",
+        "display": "dense",
+        "height": 20,
+        "color": "#000000"
+      },
+      "config": { "url": "https://downloads.wenglab.org/GRCh38-cCREs.DCC.bigBed" },
+      "metadata": { "Source": "ENCODE" }
+    }
+  ]
+}
