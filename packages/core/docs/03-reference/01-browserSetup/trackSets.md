@@ -66,7 +66,7 @@ Pinning any child makes its entire set a pinned block. The browser's pin toggle 
 
 The settings window applies changes live. It offers `Show track set`, `Allow moving tracks into or out of this set`, independent child checkboxes, and expandable regular child settings. Same-type batch updates through [TrackSettingsPanel](../03-trackDefinition/trackSettings.md#tracksettingspanel) are scoped to the set. Rename the parent through `updateTrackSet`; the built-in form has no title field.
 
-`Display all children` lists only the intersection of supported display modes. A disabled `Mixed` value appears only when the current child modes differ. With no common mode, the control is disabled. `Remove track set` makes its children visible as standalone tracks and closes the window.
+`Display all children` lists only the intersection of supported display modes. A disabled `Mixed` value appears only when the current child modes differ. With no common mode, the control is disabled. `Remove track set` makes its children visible as standalone tracks and closes the window. Removing the open parent through another control or the store API also closes its settings. Creating a new set later does not reopen that window, even if the generated ID is reused.
 
 The window uses a compact, viewport-constrained layout with a draggable Configure header, close icon, and scrollable body. Escape closes it and restores focus to its connected opener. The browser remains accessible while it is open. Gutter colors, menus, and settings inherit the host's MUI theme; scientific colors come from track configuration. Core installs no theme provider or global reset.
 

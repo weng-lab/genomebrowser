@@ -115,7 +115,7 @@ Hovering the left track margin, including the color strip and track controls, hi
 
 ## Track context menu
 
-Right-click a track's data area to open its context menu. `GenomeBrowser` owns the menu state internally.
+Right-click a track's data area to open its context menu. `GenomeBrowser` owns the menu state internally. The menu opens above the track-set settings window and follows the host theme's modal stacking level, so overlapping actions remain clickable.
 
 The menu shows registered display names and a remove button. Actions are disabled while browser interactions are blocked, and a successful action closes it. Clicking outside, pressing Escape, or scrolling outside the menu dismisses it. Scrolling within a tall menu keeps it open. Resizing the viewport recalculates its placement.
 

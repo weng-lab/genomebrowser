@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useTheme } from "@mui/material/styles";
 import {
   canTransferTrack,
   findTrackSet,
@@ -13,6 +14,7 @@ import {
 } from "../state/browserContextState";
 
 export function ContextMenuController() {
+  const theme = useTheme();
   const registry = useRegistry();
   const open = useContextMenuStore((state) => state.open);
   const trackId = useContextMenuStore((state) => state.trackId);
@@ -94,7 +96,7 @@ export function ContextMenuController() {
       ref={menuRef}
       role="menu"
       aria-label={`Actions for ${track.base.title}`}
-      style={menuStyle}
+      style={{ ...menuStyle, zIndex: theme.zIndex.modal + 1 }}
       onContextMenu={(event) => event.preventDefault()}
       onKeyDown={(event) => {
         const buttons = [
@@ -243,7 +245,6 @@ const menuStyle = {
   overflow: "auto",
   background: "#ffffff",
   boxShadow: "0 0 5px 0 rgba(0, 0, 0, 0.5)",
-  zIndex: 20,
   fontSize: "12px",
 } satisfies CSSProperties;
 

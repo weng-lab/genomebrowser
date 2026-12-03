@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import Accordion from "@mui/material/Accordion";
 import AccordionDetails from "@mui/material/AccordionDetails";
@@ -39,6 +39,16 @@ export function DefaultTrackSetSettings({
   const [error, setError] = useState("");
   const members = useMemo(() => new Set(trackSet?.trackIds), [trackSet]);
   const childIds = useMemo(() => order.filter((id) => members.has(id)), [order, members]);
+
+  useEffect(() => {
+    const closeIfRemoved = () => {
+      if (!getTrackSet(trackSetId, useTrackStore.getState().trackSets)) closeSettings();
+    };
+    // Observe removal even when React batches it with creation of a set reusing the ID.
+    const unsubscribe = useTrackStore.subscribe(closeIfRemoved);
+    closeIfRemoved();
+    return unsubscribe;
+  }, [useTrackStore, trackSetId, closeSettings]);
 
   if (!trackSet) return null;
 
@@ -99,11 +109,7 @@ export function DefaultTrackSetSettings({
         <Button
           size="small"
           title="Keep all member tracks as standalone tracks"
-          onClick={() => {
-            const result = removeTrackSet(trackSet.id);
-            report(result);
-            if (result.ok) closeSettings();
-          }}
+          onClick={() => report(removeTrackSet(trackSet.id))}
         >
           Remove track set
         </Button>
