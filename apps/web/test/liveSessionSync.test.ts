@@ -117,6 +117,11 @@ function createMemorySessions(): Sessions & { loadCount: number } {
     async authorize(id) {
       if (!rows.has(id)) throw new SessionError("NOT_FOUND", "Session not found");
     },
+    async containing(trackIds) {
+      return [...rows]
+        .filter(([, row]) => row.snapshot.tracks.some(({ base }) => trackIds.includes(base.id)))
+        .map(([id]) => id);
+    },
   };
 }
 

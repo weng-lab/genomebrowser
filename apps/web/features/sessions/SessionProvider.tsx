@@ -155,7 +155,8 @@ export function useHoldSession(reason: string | undefined) {
   }, [setHold, reason]);
 }
 
-function useSessionStore() {
+/** The session store itself, for operations that read the open session when they run. */
+export function useSessionStore() {
   const store = useContext(SessionContext);
   if (!store) throw new Error("useSession must be used within SessionProvider");
   return store;

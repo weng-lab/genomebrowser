@@ -59,6 +59,8 @@ export type Sessions = {
   remove(id: string): Promise<void>;
   /** Succeeds when the acting user owns the session, without loading it. */
   authorize(id: string): Promise<void>;
+  /** The IDs of the acting user's sessions that hold a track with any of these IDs. */
+  containing(trackIds: readonly string[]): Promise<string[]>;
 };
 
 export const maxRecentSaveIds = 128;
@@ -212,6 +214,21 @@ export function createSessions({
         .from(sessionsTable)
         .where(owned(owner, id));
       if (!session) throw notFound();
+    },
+
+    async containing(trackIds) {
+      if (trackIds.length === 0) return [];
+      const owner = await actingUser();
+      const rows = await db
+        .select({ id: sessionsTable.id })
+        .from(sessionsTable)
+        .where(
+          and(
+            eq(sessionsTable.owner, owner),
+            sql`exists (select 1 from jsonb_array_elements(${sessionsTable.snapshot}->'tracks') as track where track->'base'->>'id' = any(${sql.param([...trackIds])}::text[]))`,
+          ),
+        );
+      return rows.map(({ id }) => id);
     },
   };
 }

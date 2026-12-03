@@ -55,6 +55,8 @@ export type SessionService = {
   /** Delete from PostgreSQL and notify all open clients immediately. */
   remove(id: string): Promise<void>;
   authorize(id: string): Promise<void>;
+  /** The IDs of the acting user's sessions that hold a track with any of these IDs. */
+  containing(trackIds: readonly string[]): Promise<string[]>;
   /**
    * Subscribe to live `updated` hints and `deleted` notices for `id`, checking
    * PostgreSQL for catch-up updates after subscribing so no concurrent event is
@@ -178,6 +180,7 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
     },
 
     authorize: (id) => sessions.authorize(id),
+    containing: (trackIds) => sessions.containing(trackIds),
 
     async subscribe(id, onEvent, signal, { sinceRevision, onDisconnect } = {}) {
       await sessions.authorize(id);

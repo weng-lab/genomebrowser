@@ -12,6 +12,7 @@ import {
 import type { AgentAccount } from "../features/agent/server/access";
 import { createScreenGraphql } from "../features/browser/server/screenGraphql";
 import { createCollections, type Collections } from "../features/collections/server/collections";
+import type { CollectionSessions } from "../features/collections/server/sessionTracks";
 import { readCommandCredential } from "../features/agent/server/credential";
 import { agentRedisNamespace } from "../features/agent/server/deployment";
 import { createAgentThreads, type AgentThreads } from "../features/agent/server/threads";
@@ -135,6 +136,12 @@ export async function getSessionService(): Promise<SessionService> {
     sessions: (await getServices()).sessions,
     bus: getSessionBus(),
   });
+}
+
+/** The signed-in user's collections with their live sessions, which some operations change together. */
+export async function getCollectionSessions(): Promise<CollectionSessions> {
+  const [{ collections }, sessions] = await Promise.all([getServices(), getSessionService()]);
+  return { collections, sessions };
 }
 
 /** Authoritative live session service for an MCP caller's verified user ID. */
