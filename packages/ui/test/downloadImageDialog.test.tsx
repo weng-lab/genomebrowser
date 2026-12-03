@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { createBrowserStore, type BrowserStoreInstance } from "@weng-lab/genomebrowser";
-import { act, useRef, useState } from "react";
+import { act, useRef, useState, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DownloadImageDialog, DownloadImageForm, ManagementControls } from "../src/lib";
@@ -152,20 +152,38 @@ describe("DownloadImageDialog opened from the Manage group", () => {
 
 describe("DownloadImageForm in a host's own panel", () => {
   it("abandons a download that has not started when the host removes the form", async () => {
-    const browserStore = createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
-      region: { chromosome: "chr1", start: 100, end: 200 },
-    });
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-    act(() => root?.render(<PanelHost browserStore={browserStore} />));
+    mount(<PanelHost browserStore={createTestBrowserStore()} />);
 
     act(() => getButton("Download SVG").click());
-    expect(container.textContent).toContain("Preparing image");
+    expect(container?.textContent).toContain("Preparing image");
     act(() => getButton("Close panel").click());
     await settle();
     expect(hook.download).not.toHaveBeenCalled();
+  });
+
+  it("confirms a download and clears the typed name for the next one", async () => {
+    mount(<PanelHost browserStore={createTestBrowserStore()} />);
+
+    typeInto(getFilenameField(), "figure-1");
+    await clickAndSettle("Download SVG");
+    expect(hook.download).toHaveBeenLastCalledWith("svg", { ...defaults, filename: "figure-1" });
+    expect(container?.textContent).toContain("Downloaded SVG image.");
+    expect(getFilenameField().value).toBe("");
+
+    act(() => getRadio("PNG").click());
+    await clickAndSettle("Download PNG");
+    expect(hook.download).toHaveBeenLastCalledWith("png", { ...defaults, scale: 2 });
+    expect(container?.textContent).toContain("Downloaded PNG image.");
+  });
+
+  it("does not confirm a download that fails", async () => {
+    hook.download.mockResolvedValue(false);
+    mount(<PanelHost browserStore={createTestBrowserStore()} />);
+
+    typeInto(getFilenameField(), "figure-1");
+    await clickAndSettle("Download SVG");
+    expect(container?.textContent).not.toContain("Downloaded");
+    expect(getFilenameField().value).toBe("figure-1");
   });
 });
 
@@ -198,15 +216,23 @@ function Host({ browserStore }: { browserStore: BrowserStoreInstance }) {
   );
 }
 
-function mountControls(): BrowserStoreInstance {
-  const browserStore = createBrowserStore({
+function createTestBrowserStore(): BrowserStoreInstance {
+  return createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 1_000 } },
     region: { chromosome: "chr1", start: 100, end: 200 },
   });
+}
+
+function mount(element: ReactElement) {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  act(() => root?.render(<Host browserStore={browserStore} />));
+  act(() => root?.render(element));
+}
+
+function mountControls(): BrowserStoreInstance {
+  const browserStore = createTestBrowserStore();
+  mount(<Host browserStore={browserStore} />);
   return browserStore;
 }
 

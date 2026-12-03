@@ -32,7 +32,7 @@ export function BrowserWithDownloadPanel() {
 }
 ```
 
-The form stays in place after a download, so people can download the view again in another format.
+The form stays in place after a download, so people can download the view again in another format. It confirms each download with **Downloaded SVG image.** or **Downloaded PNG image.** and clears a typed file name, which belongs to one download.
 
 ## Examples
 
@@ -86,14 +86,14 @@ export function DownloadPanel({ browserStore, svgRef }: DownloadPanelProps) {
 
 ### DownloadImageChoices
 
-| Field           | Type             | Description                                                     |
-| --------------- | ---------------- | --------------------------------------------------------------- |
-| `format`        | `"svg" \| "png"` | The image format.                                               |
-| `scale`         | `number`         | PNG resolution as a multiple of the browser's size: 1, 2, or 3. |
-| `includeTitles` | `boolean`        | Whether the image shows each track's title.                     |
-| `includeRuler`  | `boolean`        | Whether the image includes coordinate ruler tracks.             |
+| Field           | Type             | Description                                         |
+| --------------- | ---------------- | --------------------------------------------------- |
+| `format`        | `"svg" \| "png"` | The image format.                                   |
+| `scale`         | `1 \| 2 \| 3`    | PNG resolution as a multiple of the browser's size. |
+| `includeTitles` | `boolean`        | Whether the image shows each track's title.         |
+| `includeRuler`  | `boolean`        | Whether the image includes coordinate ruler tracks. |
 
-The fields and their behavior match [`DownloadImageDialog`](DownloadImageDialog.md#behavior): the **File name** field shows the default name as its placeholder and starts empty each time the form mounts, **Download** is disabled while tracks load, and failures appear above the buttons. Unmounting the form before an image is ready abandons it.
+The fields and their behavior match [`DownloadImageDialog`](DownloadImageDialog.md#behavior): the **File name** field shows the default name as its placeholder and starts empty each time the form mounts and after each download, **Download** is disabled while tracks load, and failures appear above the buttons. Unmounting the form before an image is ready abandons it.
 
 ## Accessibility
 

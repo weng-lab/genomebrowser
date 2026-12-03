@@ -24,7 +24,7 @@ import {
 export type DownloadImageChoices = {
   format: TrackImageFormat;
   /** PNG resolution, as a multiple of the browser's size. */
-  scale: number;
+  scale: 1 | 2 | 3;
   includeTitles: boolean;
   includeRuler: boolean;
 };
@@ -70,7 +70,7 @@ const contentOptions: {
   { key: "includeRuler", label: "Ruler", description: "Coordinate ruler tracks" },
 ];
 
-const scales = [
+const scales: { value: DownloadImageChoices["scale"]; label: string; description: string }[] = [
   { value: 1, label: "1×", description: "Screen" },
   { value: 2, label: "2×", description: "High resolution" },
   { value: 3, label: "3×", description: "Print" },
@@ -97,9 +97,11 @@ export function DownloadImageForm({
   );
   const [choices, setChoices] = useState(defaultChoices);
   const { format, scale } = choices;
-  // A typed name belongs to one export, so it starts empty each time the form mounts.
+  // A typed name belongs to one export, so it starts empty and clears after a download.
   const [filename, setFilename] = useState("");
   const [isStarting, setIsStarting] = useState(false);
+  // The format of the last image downloaded, confirmed until the next download starts.
+  const [downloaded, setDownloaded] = useState<TrackImageFormat>();
   const live = useRef(!closing);
   const isBusy = isStarting || isDownloading;
   const formatLabelId = useId();
@@ -120,6 +122,7 @@ export function DownloadImageForm({
 
   const handleDownload = async () => {
     setIsStarting(true);
+    setDownloaded(undefined);
     // Capturing a large browser blocks the page, so show progress before it starts.
     await nextPaint();
     if (!live.current) return;
@@ -127,10 +130,13 @@ export function DownloadImageForm({
     const options = { includeTitles, includeRuler, filename };
     // The guard below checks whether the form closed during the download.
     // react-doctor-disable-next-line react-doctor/async-defer-await
-    const downloaded = await download(format, format === "png" ? { ...options, scale } : options);
+    const saved = await download(format, format === "png" ? { ...options, scale } : options);
     if (!live.current) return;
     setIsStarting(false);
-    if (downloaded) onDownloaded?.();
+    if (!saved) return;
+    setFilename("");
+    setDownloaded(format);
+    onDownloaded?.();
   };
 
   return (
@@ -177,7 +183,9 @@ export function DownloadImageForm({
             row
             aria-labelledby={resolutionLabelId}
             value={scale}
-            onChange={(event) => change({ scale: Number(event.target.value) })}
+            onChange={(event) =>
+              change({ scale: Number(event.target.value) as DownloadImageChoices["scale"] })
+            }
           >
             {scales.map((option) => (
               <FormControlLabel
@@ -223,6 +231,11 @@ export function DownloadImageForm({
           </Typography>
           <LinearProgress aria-label="Preparing image" />
         </Stack>
+      )}
+      {downloaded && !isBusy && (
+        <Typography component="output" variant="caption" color="text.secondary">
+          Downloaded {downloaded.toUpperCase()} image.
+        </Typography>
       )}
       {error && !isBusy && (
         <Alert severity="error" sx={{ py: 0 }}>

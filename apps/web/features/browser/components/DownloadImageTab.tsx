@@ -1,7 +1,6 @@
 "use client";
 
 import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
 import { DownloadImageForm } from "@weng-lab/genomebrowser-ui";
 import { useSession } from "../../sessions/SessionProvider";
 import { useBrowserSvgRef } from "../BrowserSvg";
@@ -13,15 +12,12 @@ import { useBrowserSvgRef } from "../BrowserSvg";
 export function DownloadImageTab() {
   const stores = useSession((session) => session.active?.stores);
   const svgRef = useBrowserSvgRef();
+  // The tab opens from the browser's toolbar and closes when the open session changes, so
+  // a session is open whenever it shows.
+  if (!stores) return null;
   return (
     <Box sx={{ p: 2, flex: 1, minHeight: 0, overflow: "auto" }}>
-      {stores ? (
-        <DownloadImageForm browserStore={stores.useBrowserStore} svgRef={svgRef} />
-      ) : (
-        <Typography variant="body2" color="text.secondary">
-          Open a session to download its browser as an image.
-        </Typography>
-      )}
+      <DownloadImageForm browserStore={stores.useBrowserStore} svgRef={svgRef} />
     </Box>
   );
 }

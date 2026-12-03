@@ -56,7 +56,8 @@ export function DownloadImageDialog({
           <CloseIcon />
         </IconButton>
       </DialogTitle>
-      <DialogContent sx={{ p: { xs: 1.5, sm: 2 }, "&&": { pt: 2 } }}>
+      {/* MUI drops the top padding under a title; keep the 8px gap the dialog has always had. */}
+      <DialogContent sx={{ p: { xs: 1.5, sm: 2 }, "&&": { pt: 1 } }}>
         <DownloadImageForm
           browserStore={browserStore}
           svgRef={svgRef}

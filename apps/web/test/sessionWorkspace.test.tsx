@@ -1016,6 +1016,8 @@ it("opens Download image as a right panel tab, and closes it when the open sessi
 
   await click(withText("button", "Download"));
   expect(rightTabs()).toEqual(["AI Assist", "Download image"]);
+  // Opening it moves focus there, as opening the dialog did.
+  expect(document.activeElement?.textContent).toBe("Download image");
   expect(shownTab()).toContain("Download SVG");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 
