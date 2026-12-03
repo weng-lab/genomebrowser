@@ -508,6 +508,58 @@
       }
     },
     {
+      "files": ["apps/web/platform/**"],
+      "excludeFiles": ["apps/web/platform/server/**", "**/*.test.*", "**/*.spec.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "(?:^|/)(?:features|shared|app|composition|agent)(?:/|$)",
+                "message": "apps/web/platform/ is domain-agnostic infrastructure and must not import features, shared, app, composition, or agent."
+              },
+              {
+                "regex": "(?:^|/)server(?:/|$)",
+                "message": "Non-server platform modules must not import server-only code."
+              },
+              {
+                "group": [
+                  "server-only",
+                  "drizzle-orm",
+                  "drizzle-orm/**",
+                  "drizzle-kit",
+                  "drizzle-kit/**",
+                  "pg",
+                  "pg/**",
+                  "redis",
+                  "redis/**"
+                ],
+                "message": "Server-only drivers belong in platform/server, feature server modules, or server composition."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/platform/server/**"],
+      "excludeFiles": ["**/*.test.*", "**/*.spec.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "(?:^|/)(?:features|shared|app|composition|agent)(?:/|$)",
+                "message": "apps/web/platform/ is domain-agnostic infrastructure and must not import features, shared, app, composition, or agent."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["apps/web/{agent,app,composition,features,platform,shared}/**"],
       "rules": {
         "import/no-cycle": "error"

@@ -122,6 +122,7 @@ describe.skipIf(!available)("Eve agent chat", () => {
     await cp(resolve("test/fixtures/eve-model.ts"), resolve(directory, "agent/agent.ts"));
     await symlink(resolve("node_modules"), resolve(directory, "node_modules"), "dir");
     await symlink(resolve("features"), resolve(directory, "features"), "dir");
+    await symlink(resolve("platform"), resolve(directory, "platform"), "dir");
     await symlink(resolve("shared"), resolve(directory, "shared"), "dir");
     const evePort = await freePort();
     eve = `http://127.0.0.1:${evePort}`;
