@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import IconButton from "@mui/material/IconButton";
 import Popover from "@mui/material/Popover";
 import Stack from "@mui/material/Stack";
-import Tooltip from "@mui/material/Tooltip";
+import { ControlTooltip } from "./ControlTooltip";
 
 export type ControlAction = {
   label: string;
@@ -29,13 +29,7 @@ export function ControlActions({
       onPointerDown={(event) => event.stopPropagation()}
     >
       {actions.map((action) => (
-        <Tooltip
-          key={action.label}
-          title={action.label}
-          describeChild
-          disableInteractive
-          placement="right"
-        >
+        <ControlTooltip key={action.label} title={action.label} placement="right">
           <span>
             <IconButton
               size="small"
@@ -47,7 +41,7 @@ export function ControlActions({
               {action.icon}
             </IconButton>
           </span>
-        </Tooltip>
+        </ControlTooltip>
       ))}
     </Stack>
   );

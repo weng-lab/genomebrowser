@@ -107,7 +107,7 @@ New browser stores default to a 24-unit left margin. Settings and top/bottom act
 
 Dragging over the middle half of another standalone track outlines both tracks; releasing creates a track set. The top and bottom quarters show the reorder line instead. See [track sets](trackSets.md#dragging-and-membership).
 
-Existing explicit margins, including widths restored from saved sessions, remain unchanged. Set `marginWidth: 24` for the compact column when configuring a browser. Controls, tooltips, and popups inherit the host's MUI theme. Individual settings forms and their dialog remain the same.
+Existing explicit margins, including widths restored from saved sessions, remain unchanged. Set `marginWidth: 24` for the compact column when configuring a browser. Controls, tooltips, and popups inherit the host's MUI theme. Control hints dismiss when an interaction starts, a menu is opened, Escape is pressed, or the window loses focus, scrolls, or resizes. They return on a fresh hover or keyboard Tab focus; restored focus after activating a control does not reopen a stale hint. Individual settings forms and their dialog remain the same.
 
 ## Track row hover
 

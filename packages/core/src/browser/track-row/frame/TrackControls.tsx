@@ -2,7 +2,7 @@ import { useShallow } from "zustand/react/shallow";
 import { memo, useRef, useState } from "react";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
+import { ControlTooltip } from "../ControlTooltip";
 import { ControlActions, ControlActionsPopover, type ControlAction } from "../ControlActions";
 import { useTrackDrag } from "../reorder/trackDragContext";
 import type { DrawnTrack } from "../../../modules/types";
@@ -123,7 +123,11 @@ export const TrackControls = memo(function TrackControls({
           }}
         >
           {compact ? (
-            <Tooltip title={`Actions for ${track.base.title}`} disableInteractive placement="right">
+            <ControlTooltip
+              title={`Actions for ${track.base.title}`}
+              disabled={Boolean(anchor)}
+              placement="right"
+            >
               <IconButton
                 size="small"
                 aria-label={`Actions for track ${track.base.title}`}
@@ -140,7 +144,7 @@ export const TrackControls = memo(function TrackControls({
                   <circle cx={12} cy={19} r={1.5} />
                 </svg>
               </IconButton>
-            </Tooltip>
+            </ControlTooltip>
           ) : (
             <ControlActions
               label={`Controls for ${track.base.title}`}

@@ -6,7 +6,7 @@ import IconButton from "@mui/material/IconButton";
 import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import Tooltip from "@mui/material/Tooltip";
+import { ControlTooltip } from "./ControlTooltip";
 import { useTheme } from "@mui/material/styles";
 import {
   useGenomeBrowser,
@@ -119,12 +119,7 @@ function TrackSetBracket({
         fill={theme.palette.background.paper}
         pointerEvents="none"
       />
-      <Tooltip
-        title={menuOpen ? "" : trackSet.title}
-        describeChild
-        disableInteractive
-        disableHoverListener={menuOpen}
-      >
+      <ControlTooltip title={trackSet.title} disabled={menuOpen}>
         <g
           role="button"
           tabIndex={busy || pinned ? -1 : 0}
@@ -154,7 +149,7 @@ function TrackSetBracket({
             pointerEvents="none"
           />
         </g>
-      </Tooltip>
+      </ControlTooltip>
       <TrackSetControl
         trackSet={trackSet}
         menuOpen={menuOpen}
@@ -182,12 +177,7 @@ function TrackSetControl({
   const startDrag = useTrackDrag();
   const control = useRef<SVGForeignObjectElement>(null);
   return (
-    <Tooltip
-      title={menuOpen ? "" : trackSet.title}
-      describeChild
-      disableInteractive
-      disableHoverListener={menuOpen}
-    >
+    <ControlTooltip title={trackSet.title} disabled={menuOpen}>
       <foreignObject
         ref={control}
         x={0}
@@ -243,7 +233,7 @@ function TrackSetControl({
           </svg>
         </IconButton>
       </foreignObject>
-    </Tooltip>
+    </ControlTooltip>
   );
 }
 
