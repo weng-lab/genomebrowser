@@ -2,6 +2,9 @@
  * Repository rules that Oxlint's built-in rules cannot express. Each message states the fix.
  */
 
+import { existsSync } from "node:fs";
+import { dirname, isAbsolute, posix, resolve } from "node:path";
+
 const isFunction = (node) =>
   node?.type === "ArrowFunctionExpression" || node?.type === "FunctionExpression";
 
@@ -70,7 +73,471 @@ const storeHookName = {
   },
 };
 
+/**
+ * Allowed cross-feature dependencies in `apps/web/features/**`.
+ * Unlisted features default to `[]` (no cross-feature dependencies allowed).
+ * Must remain strictly acyclic; tested in `tools/lint/policy.test.mjs`.
+ */
+export const allowedFeatureDeps = {
+  sessions: ["browser", "account"],
+  mcp: ["sessions", "account"],
+  agent: ["mcp", "sessions", "account"],
+};
+
+/**
+ * Temporary shrinking baseline of existing cross-feature imports in `apps/web/features/**`.
+ * Grouped by upcoming cleanup stage; future PRs must only delete entries from this list.
+ * `tools/lint/policy.test.mjs` fails if any entry becomes stale (no longer imported).
+ */
+export const legacyCrossFeatureImports = {
+  // Stage 2a: fold assemblies into browser & extract shared browser/session schemas and auth boundary
+  "apps/web/features/assemblies/assemblies.ts": ["apps/web/features/browser/regions/regionGroups"],
+  "apps/web/features/browser/server/screenGraphql.ts": [
+    "apps/web/features/account/server/identity",
+  ],
+  "apps/web/features/browser/trackMetadataCore.ts": ["apps/web/features/sessions/schema"],
+  "apps/web/features/browser/urlTracks.ts": ["apps/web/features/sessions/schema"],
+  "apps/web/features/sessions/SessionProvider.tsx": ["apps/web/features/assemblies/assemblies"],
+  "apps/web/features/sessions/components/NewSessionForm.tsx": [
+    "apps/web/features/assemblies/assemblies",
+  ],
+
+  // Stage 2b: move browser/session commands & remote-control browser wiring to owning features
+  "apps/web/features/agent/RemoteControlProvider.tsx": [
+    "apps/web/features/browser/BrowserSvg",
+    "apps/web/features/browser/urlTracks",
+  ],
+  "apps/web/features/agent/commands/addTracksFromUrls.ts": [
+    "apps/web/features/browser/urlTrackTypes",
+  ],
+  "apps/web/features/agent/commands/define.ts": ["apps/web/features/browser/urlTracks"],
+  "apps/web/features/agent/commands/setRegion.ts": [
+    "apps/web/features/assemblies/regions",
+    "apps/web/features/browser/region",
+  ],
+  "apps/web/features/agent/commands/setTrackMetadata.ts": [
+    "apps/web/features/browser/trackMetadataCore",
+  ],
+  "apps/web/features/agent/commands/sortTracks.ts": ["apps/web/features/browser/trackSortCore"],
+
+  // Stage 3a: invert mcp -> agent dependency
+  "apps/web/features/mcp/server/mcp.ts": [
+    "apps/web/features/agent/commands",
+    "apps/web/features/agent/server/access",
+    "apps/web/features/agent/server/relay",
+    "apps/web/features/agent/server/stateCommands",
+  ],
+
+  // Stage 3b: lift browser page/tool/panel composition out of features/browser
+  "apps/web/features/browser/components/BrowserPage.tsx": [
+    "apps/web/features/agent/components/AgentPanel",
+    "apps/web/features/sessions/components/SaveStatus",
+    "apps/web/features/sessions/components/SessionsPanel",
+    "apps/web/features/sessions/components/SessionSwitcher",
+  ],
+  "apps/web/features/browser/components/BrowserTools.tsx": [
+    "apps/web/features/agent/RemoteControlProvider",
+    "apps/web/features/agent/components/AgentControlBoundary",
+    "apps/web/features/sessions/components/CurrentSessionCard",
+  ],
+  "apps/web/features/browser/components/BrowserView.tsx": [
+    "apps/web/features/agent/RemoteControlProvider",
+    "apps/web/features/agent/components/AgentControlBoundary",
+    "apps/web/features/sessions/SessionProvider",
+  ],
+  "apps/web/features/browser/regions/components/RegionsPanel.tsx": [
+    "apps/web/features/sessions/SessionProvider",
+  ],
+
+  // Stage 4: decouple account & settings from sessions/agent
+  "apps/web/features/account/components/AccountControls.tsx": [
+    "apps/web/features/sessions/SessionProvider",
+  ],
+  "apps/web/features/settings/components/AgentPreferencesSetting.tsx": [
+    "apps/web/features/account/settings",
+  ],
+  "apps/web/features/settings/components/SettingsView.tsx": [
+    "apps/web/features/agent/RemoteControlProvider",
+  ],
+};
+
+const legacyCrossFeatureSets = new Map(
+  Object.entries(legacyCrossFeatureImports).map(([from, targets]) => [from, new Set(targets)]),
+);
+
+const DB_PACKAGES = ["drizzle-orm", "drizzle-kit", "pg"];
+const REDIS_PACKAGES = ["redis"];
+const COMMAND_FORBIDDEN_PACKAGES = [
+  "react",
+  "react-dom",
+  "@weng-lab/genomebrowser-ui",
+  "@weng-lab/genomic-reader",
+  "server-only",
+];
+
+function toPosix(filePath) {
+  return filePath.replaceAll("\\", "/");
+}
+
+function matchesPackage(spec, pkg) {
+  return spec === pkg || spec.startsWith(`${pkg}/`);
+}
+
+function matchesAnyPackage(spec, pkgs) {
+  return pkgs.some((pkg) => matchesPackage(spec, pkg));
+}
+
+function hasSegment(pathStr, segment) {
+  return pathStr.split("/").includes(segment);
+}
+
+/**
+ * Normalize a relative import from `fromRel` (e.g. `apps/web/features/a/foo.ts`)
+ * into a canonical repo-relative path without extension or trailing `/index`.
+ */
+export function normalizeRelativeImport(fromRel, spec) {
+  const normalized = posix.normalize(posix.join(posix.dirname(fromRel), spec));
+  return normalized.replace(/\.(?:[cm]?[jt]sx?)$/, "").replace(/\/index$/, "");
+}
+
+function getWebPaths(context) {
+  const filename = context.filename ?? context.getFilename?.();
+  if (!filename || filename === "<input>") return null;
+  const cwd = context.cwd ?? context.getCwd?.() ?? process.cwd();
+  const abs = isAbsolute(filename) ? filename : resolve(cwd, filename);
+  const absPosix = toPosix(abs);
+  const marker = "/apps/web/";
+  const index = absPosix.lastIndexOf(marker);
+  if (index === -1) return null;
+  return { abs, rel: absPosix.slice(index + 1) };
+}
+
+function isTestFile(rel) {
+  return (
+    rel.startsWith("apps/web/test/") ||
+    /(?:^|\/)__tests__\//.test(rel) ||
+    /\.(?:test|spec)\.[^/]+$/.test(rel)
+  );
+}
+
+function webLayer(rel, { isTarget = false } = {}) {
+  const rest = rel.slice("apps/web/".length);
+  const parts = rest.split("/");
+  const top = parts[0];
+  if (top === "features" && (isTarget ? parts.length >= 2 : parts.length >= 3)) {
+    return {
+      layer: "feature",
+      feature: parts[1],
+      isServer: parts.includes("server"),
+      isCommand: parts[2] === "commands",
+    };
+  }
+  if (top === "platform") {
+    return { layer: "platform", isServer: parts[1] === "server" };
+  }
+  if (top === "shared") {
+    return { layer: "shared", sub: parts[1] };
+  }
+  if (top === "agent") return { layer: "agent" };
+  if (top === "app") return { layer: "app", isApi: parts[1] === "api" };
+  if (top === "composition")
+    return { layer: "composition", isServerEntry: rest === "composition/server.ts" };
+  if (top === "scripts") return { layer: "scripts" };
+  if (rest === "drizzle.config.ts") return { layer: "drizzle-config" };
+  return { layer: "other" };
+}
+
+function canUseDatabase(info) {
+  return (
+    (info.layer === "platform" && info.isServer) ||
+    (info.layer === "feature" && info.isServer) ||
+    (info.layer === "composition" && info.isServerEntry) ||
+    info.layer === "scripts" ||
+    info.layer === "drizzle-config"
+  );
+}
+
+function canUseRedis(info) {
+  return (
+    (info.layer === "platform" && info.isServer) ||
+    (info.layer === "feature" && info.isServer) ||
+    (info.layer === "composition" && info.isServerEntry)
+  );
+}
+
+function canUsePlatformServer(info) {
+  return (
+    (info.layer === "platform" && info.isServer) ||
+    (info.layer === "feature" && info.isServer) ||
+    (info.layer === "composition" && info.isServerEntry) ||
+    info.layer === "agent" ||
+    (info.layer === "app" && info.isApi) ||
+    info.layer === "scripts"
+  );
+}
+
+function resolvesToTsxModule(fromAbs, spec) {
+  if (/\.[cm]?tsx$/i.test(spec)) return true;
+  if (!fromAbs || !spec.startsWith(".")) return false;
+  const absTarget = resolve(dirname(fromAbs), spec);
+  return existsSync(`${absTarget}.tsx`) || existsSync(resolve(absTarget, "index.tsx"));
+}
+
+const importBoundaries = {
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Enforce layer, cross-feature, isomorphism, and server import boundaries in apps/web.",
+    },
+    messages: {
+      violation: "{{message}}",
+    },
+  },
+  create(context) {
+    const paths = getWebPaths(context);
+    if (!paths || isTestFile(paths.rel)) return {};
+
+    const { abs: fromAbs, rel: fromRel } = paths;
+    const from = webLayer(fromRel);
+
+    function report(node, message) {
+      context.report({ node, messageId: "violation", data: { message } });
+    }
+
+    function checkSpecifier(node, spec) {
+      if (typeof spec !== "string") return;
+
+      // 1. Database and Redis driver placement across apps/web
+      if (matchesAnyPackage(spec, DB_PACKAGES) && !canUseDatabase(from)) {
+        const message =
+          from.layer === "agent"
+            ? "Database access belongs in Next.js feature server modules, not Eve agent files."
+            : "Database access belongs in platform/server, feature server modules, composition/server.ts, or scripts.";
+        report(node, message);
+        return;
+      }
+
+      if (matchesAnyPackage(spec, REDIS_PACKAGES) && !canUseRedis(from)) {
+        report(
+          node,
+          "Redis connections belong in platform/server, feature server modules, or composition/server.ts.",
+        );
+        return;
+      }
+
+      const isRelative = spec.startsWith(".");
+      const targetRel = isRelative ? normalizeRelativeImport(fromRel, spec) : null;
+      const target =
+        targetRel && targetRel.startsWith("apps/web/")
+          ? webLayer(targetRel, { isTarget: true })
+          : null;
+
+      // Prevent non-server code from reaching server-only platform infrastructure
+      if (target?.layer === "platform" && target.isServer && !canUsePlatformServer(from)) {
+        report(
+          node,
+          "Platform server modules may only be imported from server modules, Eve agent code, API routes, composition/server.ts, or scripts.",
+        );
+        return;
+      }
+
+      // 2. Platform layer isolation
+      if (from.layer === "platform") {
+        if (
+          target &&
+          (target.layer === "feature" ||
+            target.layer === "shared" ||
+            target.layer === "app" ||
+            target.layer === "composition" ||
+            target.layer === "agent")
+        ) {
+          report(
+            node,
+            "apps/web/platform/ is domain-agnostic infrastructure and must not import features, shared, app, composition, or agent.",
+          );
+          return;
+        }
+        if (
+          !from.isServer &&
+          (matchesPackage(spec, "server-only") || (isRelative && hasSegment(targetRel, "server")))
+        ) {
+          report(node, "Non-server platform modules must not import server-only code.");
+          return;
+        }
+      }
+
+      // 3. Shared layer isolation (including shared/workspace and shared/ui)
+      if (from.layer === "shared") {
+        if (matchesPackage(spec, "server-only")) {
+          report(node, "Shared modules must not import server-only.");
+          return;
+        }
+        if (
+          target &&
+          (target.layer === "feature" ||
+            target.layer === "platform" ||
+            target.layer === "app" ||
+            target.layer === "composition" ||
+            target.layer === "agent")
+        ) {
+          report(
+            node,
+            "Shared modules must not depend on features, platform, app, composition, or agent.",
+          );
+          return;
+        }
+        if (isRelative && hasSegment(targetRel, "server")) {
+          report(node, "Shared modules must not import server modules.");
+          return;
+        }
+        if (from.sub === "workspace") {
+          if (spec.startsWith("@weng-lab/")) {
+            report(
+              node,
+              "Workspace components own presentation; product behavior belongs in features.",
+            );
+            return;
+          }
+          if (
+            isRelative &&
+            (hasSegment(targetRel, "session") || hasSegment(targetRel, "commands"))
+          ) {
+            report(
+              node,
+              "Keep the workspace shell independent of domain pages, session state, and server implementation.",
+            );
+            return;
+          }
+        }
+        if (from.sub === "ui") {
+          if (spec.startsWith("@weng-lab/")) {
+            report(
+              node,
+              "Design-system components own presentation; product behavior belongs in features.",
+            );
+            return;
+          }
+          if (target?.layer === "shared" && target.sub === "workspace") {
+            report(
+              node,
+              "Design-system components sit below the workspace frame. Move what both need into shared/ui.",
+            );
+            return;
+          }
+          if (
+            isRelative &&
+            (hasSegment(targetRel, "session") || hasSegment(targetRel, "commands"))
+          ) {
+            report(
+              node,
+              "Keep design-system components independent of product features, routes, session state, and server code.",
+            );
+            return;
+          }
+        }
+      }
+
+      // 4. Eve agent layer isolation
+      if (from.layer === "agent") {
+        if (matchesPackage(spec, "server-only")) {
+          report(
+            node,
+            "Eve agent modules run in Nitro outside Next.js and must not import server-only.",
+          );
+          return;
+        }
+        if (target && (target.layer === "app" || target.layer === "composition")) {
+          report(
+            node,
+            "Agent definitions run in Eve; they must not import Next.js routes or composition.",
+          );
+          return;
+        }
+      }
+
+      // 5. Feature layer boundaries (app/composition/agent, isomorphic commands, cross-feature allowlist)
+      if (from.layer === "feature") {
+        if (
+          target &&
+          (target.layer === "app" || target.layer === "composition" || target.layer === "agent")
+        ) {
+          report(
+            node,
+            "Features expose capabilities to routes, composition, and Eve; they must not import app, composition, or apps/web/agent.",
+          );
+          return;
+        }
+
+        if (from.isCommand) {
+          if (matchesAnyPackage(spec, COMMAND_FORBIDDEN_PACKAGES) || spec.startsWith("@mui/")) {
+            report(
+              node,
+              `Command modules under features/*/commands/ must stay isomorphic and cannot import ${spec}.`,
+            );
+            return;
+          }
+          if (
+            isRelative &&
+            (resolvesToTsxModule(fromAbs, spec) ||
+              hasSegment(targetRel, "components") ||
+              hasSegment(targetRel, "server"))
+          ) {
+            report(
+              node,
+              `Command modules under features/*/commands/ must stay isomorphic and cannot import UI/TSX or server module ${spec}.`,
+            );
+            return;
+          }
+        }
+
+        if (target?.layer === "feature" && target.feature !== from.feature) {
+          const allowed = allowedFeatureDeps[from.feature] ?? [];
+          if (!allowed.includes(target.feature)) {
+            const legacyTargets = legacyCrossFeatureSets.get(fromRel);
+            if (!legacyTargets?.has(targetRel)) {
+              report(
+                node,
+                `Feature "${from.feature}" may not import from feature "${target.feature}" (${targetRel}). Allowed dependencies for "${from.feature}": ${allowed.length > 0 ? allowed.join(", ") : "none"}.`,
+              );
+            }
+          }
+        }
+      }
+    }
+
+    return {
+      Program(node) {
+        if (from.layer === "feature" && from.isCommand && fromRel.endsWith(".tsx")) {
+          report(
+            node,
+            "Command modules under features/*/commands/ must be isomorphic .ts files, not .tsx.",
+          );
+        }
+      },
+      ImportDeclaration(node) {
+        checkSpecifier(node.source, node.source?.value);
+      },
+      ExportNamedDeclaration(node) {
+        if (node.source) checkSpecifier(node.source, node.source.value);
+      },
+      ExportAllDeclaration(node) {
+        if (node.source) checkSpecifier(node.source, node.source.value);
+      },
+      ImportExpression(node) {
+        if (node.source?.type === "Literal" && typeof node.source.value === "string") {
+          checkSpecifier(node.source, node.source.value);
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "genomebrowser" },
-  rules: { "no-own-source-mock": noOwnSourceMock, "store-hook-name": storeHookName },
+  rules: {
+    "no-own-source-mock": noOwnSourceMock,
+    "store-hook-name": storeHookName,
+    "import-boundaries": importBoundaries,
+  },
 };
