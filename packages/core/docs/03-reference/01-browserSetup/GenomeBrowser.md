@@ -119,7 +119,7 @@ Right-click a track's data area to open its context menu. `GenomeBrowser` owns t
 
 The menu shows registered display names and a remove button. Actions are disabled while browser interactions are blocked, and a successful action closes it. Clicking outside, pressing Escape, or scrolling outside the menu dismisses it. Scrolling within a tall menu keeps it open. Resizing the viewport recalculates its placement.
 
-The choices are native buttons. The component does not implement ARIA menu roles, arrow-key menu navigation, or automatic focus placement/restoration. An application that supplies its own menu must implement its keyboard and focus behavior.
+Opening the menu focuses its first enabled action. Use the arrow keys to move through enabled actions and Home or End to jump to either end. Escape closes the menu and returns focus to the opener. Tab and Shift+Tab close the menu and continue keyboard navigation from the opener.
 
 ## Notes
 

@@ -77,6 +77,36 @@ it("switches targets, commits display changes, and removes only the selected tra
   expect(menuButton("remove")).toBeNull();
 });
 
+it.each([false, true])(
+  "navigates menu items with arrows and closes on Tab with Shift %s",
+  async (shiftKey) => {
+    const opener = container.querySelector<HTMLButtonElement>("button")!;
+    await act(async () => opener.focus());
+    await openMenu(20, 20);
+    expect(document.activeElement).toBe(menuButton("full"));
+    expect([...menu().querySelectorAll("button")].map((button) => button.tabIndex)).toEqual([
+      -1, -1, -1,
+    ]);
+    await act(async () =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      ),
+    );
+    expect(document.activeElement).toBe(menuButton("dense"));
+
+    const tab = new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => document.activeElement!.dispatchEvent(tab));
+    expect(menuButton("remove")).toBeNull();
+    expect(tab.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(opener);
+  },
+);
+
 // Positioning cases remain provisional until real-browser coverage replaces synthetic geometry.
 describe("track context menu positioning", () => {
   it.each(['[data-testid="test"]', '[aria-label="Genome browser"] rect[x="120"][y="0"]'])(

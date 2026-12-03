@@ -26,6 +26,7 @@ export function ContextMenuController() {
   const removeTrack = useTrackStore((state) => state.removeTrack);
   const { isInteractionBlocked, runTrackMutation } = useTrackMutationGate();
   const menuRef = useRef<HTMLDivElement>(null);
+  const focusBeforeMenu = useRef<HTMLElement | SVGElement | null>(null);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
 
   useLayoutEffect(() => {
@@ -45,10 +46,16 @@ export function ContextMenuController() {
   }, [open, position, track]);
 
   useEffect(() => {
-    if (!open) return;
+    const menu = menuRef.current;
+    if (!open || !menu) return;
 
     const previouslyFocused = document.activeElement;
-    menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    focusBeforeMenu.current =
+      previouslyFocused instanceof HTMLElement || previouslyFocused instanceof SVGElement
+        ? previouslyFocused
+        : null;
+    const firstAction = menu.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    (firstAction ?? menu).focus();
     const handlePointerDown = (event: PointerEvent) => {
       if (menuRef.current?.contains(event.target as Node)) return;
       closeContextMenu();
@@ -68,9 +75,9 @@ export function ContextMenuController() {
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("scroll", handleScroll, true);
-      if (previouslyFocused instanceof SVGElement || previouslyFocused instanceof HTMLElement) {
-        if (previouslyFocused.isConnected) previouslyFocused.focus();
-      }
+      const returnTo = focusBeforeMenu.current;
+      focusBeforeMenu.current = null;
+      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
     };
   }, [closeContextMenu, open]);
 
@@ -95,13 +102,23 @@ export function ContextMenuController() {
     <div
       ref={menuRef}
       role="menu"
+      tabIndex={-1}
       aria-label={`Actions for ${track.base.title}`}
       style={{ ...menuStyle, zIndex: theme.zIndex.modal + 1 }}
       onContextMenu={(event) => event.preventDefault()}
       onKeyDown={(event) => {
+        if (event.key === "Tab") {
+          // Resume native tab navigation from the opener without restoring focus again on cleanup.
+          const returnTo = focusBeforeMenu.current;
+          focusBeforeMenu.current = null;
+          if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+          closeContextMenu();
+          return;
+        }
         const buttons = [
           ...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
         ];
+        if (!buttons.length) return;
         const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
         const next =
           event.key === "ArrowDown"
@@ -131,7 +148,7 @@ export function ContextMenuController() {
           onClick={() => handleDisplayClick(display)}
         />
       ))}
-      {displayOptions.length > 0 && <div style={separatorStyle} />}
+      {displayOptions.length > 0 && <hr style={separatorStyle} />}
       <TrackSetMenuItems
         trackId={trackId}
         disabled={isInteractionBlocked}
@@ -196,7 +213,7 @@ function TrackSetMenuItems({
           onClick={() => select()}
         />
       )}
-      {!!trackSets.length && <div style={separatorStyle} />}
+      {!!trackSets.length && <hr style={separatorStyle} />}
     </>
   );
 }
@@ -222,6 +239,7 @@ function MenuButton({
     <button
       type="button"
       role="menuitem"
+      tabIndex={-1}
       style={{
         ...buttonStyle,
         background: selected ? "#d0d0d0" : hovered && !disabled ? "#f0f0f0" : "#ffffff",
@@ -263,6 +281,8 @@ const buttonStyle = {
 } satisfies CSSProperties;
 
 const separatorStyle = {
+  border: 0,
+  margin: 0,
   height: "1px",
   background: "#cccccc",
 } satisfies CSSProperties;
