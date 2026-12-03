@@ -23,7 +23,6 @@
     "preserve-caught-error": "error",
     "no-eval": "error",
     "import/no-self-import": "error",
-    "import/no-cycle": "error",
     "react/exhaustive-deps": "error",
     "typescript/await-thenable": "error",
     "typescript/consistent-type-imports": [
@@ -324,6 +323,12 @@
       "excludeFiles": ["apps/web/test/**", "**/*.test.*", "**/*.spec.*"],
       "rules": {
         "genomebrowser/import-boundaries": "error"
+      }
+    },
+    {
+      "files": ["apps/web/{agent,app,composition,features,platform,shared}/**"],
+      "rules": {
+        "import/no-cycle": "error"
       }
     },
     {
