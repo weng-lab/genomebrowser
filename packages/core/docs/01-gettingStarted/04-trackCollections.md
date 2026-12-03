@@ -18,6 +18,7 @@ import { trackModules } from "./browserState";
 
 export const trackCollections = [
   {
+    version: 1,
     id: "signals",
     label: "Signal tracks",
     assembly: "hg38",

@@ -3,6 +3,7 @@ import { compileTrackCollections } from "../src/TrackSelect/collection/collectio
 import type { TrackCollection } from "@weng-lab/genomebrowser";
 
 const collection = {
+  version: 1,
   assembly: "hg38",
   id: "catalog",
   label: "Catalog",

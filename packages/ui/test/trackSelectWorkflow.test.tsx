@@ -91,6 +91,7 @@ function collectionTrack(id: string, group: string): TrackCollection["tracks"][n
 
 const collections: TrackCollection[] = [
   {
+    version: 1,
     assembly: "hg38",
     id: "alpha",
     label: "Alpha",
@@ -102,6 +103,7 @@ const collections: TrackCollection[] = [
     ],
   },
   {
+    version: 1,
     assembly: "hg38",
     id: "beta",
     label: "Beta",

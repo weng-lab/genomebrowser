@@ -6,6 +6,10 @@
       "type": "string",
       "minLength": 1
     },
+    "version": {
+      "type": "number",
+      "const": 1
+    },
     "assembly": {
       "type": "string",
       "minLength": 1
@@ -144,10 +148,6 @@
                 },
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "ruler"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -169,6 +169,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "ruler"
               }
             },
             "required": ["base", "config", "type"],
@@ -246,10 +250,6 @@
                 "required": ["url", "twoBitUrl"],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "dynseq"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -271,6 +271,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "dynseq"
               }
             },
             "required": ["base", "config", "type"],
@@ -329,10 +333,6 @@
                 "required": ["url"],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "bigbed"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -354,6 +354,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "bigbed"
               }
             },
             "required": ["base", "config", "type"],
@@ -427,10 +431,6 @@
                 "required": ["url"],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "bigwig"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -452,6 +452,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "bigwig"
               }
             },
             "required": ["base", "config", "type"],
@@ -528,10 +532,6 @@
                 "required": ["datasets"],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "bulkbed"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -553,6 +553,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "bulkbed"
               }
             },
             "required": ["base", "config", "type"],
@@ -623,10 +627,6 @@
                 "required": ["neurotransmitter", "age"],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "cave"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -648,6 +648,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "cave"
               }
             },
             "required": ["base", "config", "type"],
@@ -702,10 +706,6 @@
                 "required": ["url"],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "ccre-bigbed"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -727,6 +727,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "ccre-bigbed"
               }
             },
             "required": ["base", "config", "type"],
@@ -806,10 +810,6 @@
                 "required": ["url"],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "gene"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -831,6 +831,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "gene"
               }
             },
             "required": ["base", "config", "type"],
@@ -1013,10 +1017,6 @@
                 "required": ["urls"],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "methylc"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -1038,6 +1038,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "methylc"
               }
             },
             "required": ["base", "config", "type"],
@@ -1255,10 +1259,6 @@
                 "required": ["url", "indexUrl"],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "bam"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -1280,6 +1280,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "bam"
               }
             },
             "required": ["base", "config", "type"],
@@ -1371,10 +1375,6 @@
                 "required": ["sources"],
                 "additionalProperties": false
               },
-              "type": {
-                "type": "string",
-                "const": "repeatmasker"
-              },
               "metadata": {
                 "type": "object",
                 "propertyNames": {
@@ -1396,6 +1396,10 @@
                     }
                   ]
                 }
+              },
+              "type": {
+                "type": "string",
+                "const": "repeatmasker"
               }
             },
             "required": ["base", "config", "type"],
@@ -1405,6 +1409,6 @@
       }
     }
   },
-  "required": ["assembly", "id", "tracks"],
+  "required": ["version", "assembly", "id", "tracks"],
   "additionalProperties": false
 }

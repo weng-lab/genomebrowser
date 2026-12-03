@@ -48,6 +48,7 @@ const defaultView: TrackCollectionView = {
 
 const collections: TrackCollection[] = [
   {
+    version: 1,
     assembly: "hg38",
     id: "alpha",
     label: "Alpha",
@@ -74,6 +75,7 @@ const collections: TrackCollection[] = [
     ],
   },
   {
+    version: 1,
     assembly: "hg38",
     id: "beta",
     label: "Beta",
@@ -146,6 +148,7 @@ describe("TrackSelect default track reconciliation", () => {
     const tagged = compileTrackCollections([
       validateTrackCollection(
         {
+          version: 1,
           assembly: "hg38",
           id: "tagged",
           tracks: [
