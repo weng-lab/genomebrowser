@@ -386,7 +386,8 @@
                   "!../../browser/region",
                   "!../../browser/trackMetadataCore",
                   "!../../browser/trackSortCore",
-                  "!../../browser/urlTrackTypes"
+                  "!../../browser/urlTrackTypes",
+                  "!../../../platform/commands"
                 ],
                 "allowTypeImports": true,
                 "message": "Command definitions load in the browser and the MCP server. Import schemas, pure React-free helpers, types, and other command files; reach browser code through CommandApp."
@@ -507,7 +508,7 @@
       }
     },
     {
-      "files": ["apps/web/{agent,app,composition,features,shared}/**"],
+      "files": ["apps/web/{agent,app,composition,features,platform,shared}/**"],
       "rules": {
         "import/no-cycle": "error"
       }
@@ -541,12 +542,7 @@
     },
     {
       "files": ["apps/web/app/**", "apps/web/composition/**"],
-      "excludeFiles": [
-        "apps/web/composition/server.ts",
-        "apps/web/composition/server/**",
-        "**/*.test.*",
-        "**/*.spec.*"
-      ],
+      "excludeFiles": ["apps/web/composition/server.ts", "**/*.test.*", "**/*.spec.*"],
       "rules": {
         "no-restricted-imports": [
           "error",

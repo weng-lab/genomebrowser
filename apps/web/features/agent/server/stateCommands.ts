@@ -2,7 +2,7 @@ import "server-only";
 import type { SessionMutationOutcome, SessionService } from "../../sessions/server/service";
 import type { SessionSnapshot } from "../../sessions/snapshot.ts";
 import { commands, type Command, type StateCommand, type StateCommandOutcome } from "../commands";
-import type { CommandResult } from "../commands/protocol";
+import type { CommandResult } from "../../../platform/commands";
 
 /**
  * Execute a state agent command directly against `SessionService` using the

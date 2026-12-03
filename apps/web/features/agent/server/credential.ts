@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { sessionIdSchema } from "../../sessions/schema";
-import { agentRedisNamespace } from "./deployment";
-import { withAgentRedis } from "./redis";
+import { agentRedisNamespace } from "../../../platform/server/deployment";
+import { withAgentRedis } from "../../../platform/server/accessRedis";
 
 // Imported by both Next.js and Eve's Nitro runtime, so this file cannot import `server-only`.
 

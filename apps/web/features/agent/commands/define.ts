@@ -1,13 +1,22 @@
 import type { BrowserImage, GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import type { z } from "zod";
+import {
+  defineBrowserCommand as defineGenericBrowserCommand,
+  defineStateCommand as defineGenericStateCommand,
+  longestCommandMs,
+  type BrowserCommand as GenericBrowserCommand,
+  type Command as GenericCommand,
+  type CommandFailure,
+  type CommandOutcome,
+  type StateCommand as GenericStateCommand,
+  type StateCommandOutcome as GenericStateCommandOutcome,
+} from "../../../platform/commands";
 import type { TrackRequest, UrlTracksOutcome } from "../../browser/urlTracks";
 import type { SessionSnapshot } from "../../sessions/snapshot.ts";
 
-export type CommandFailure = { ok: false; code: string; error: string };
-export type CommandOutcome<Value> = { ok: true; value: Value } | CommandFailure;
-export type StateCommandOutcome<Value> =
-  | { ok: true; value: Value; snapshot?: SessionSnapshot }
-  | CommandFailure;
+export { longestCommandMs };
+export type { CommandFailure, CommandOutcome };
+export type StateCommandOutcome<Value> = GenericStateCommandOutcome<SessionSnapshot, Value>;
 
 /**
  * What a browser-only command acts on in the browser tab: the open session's
@@ -32,23 +41,6 @@ export type CommandApp = {
   control: { take(): void; release(): void };
 };
 
-type CommandBase<
-  Params extends z.ZodObject = z.ZodObject,
-  Result extends z.ZodObject = z.ZodObject,
-> = {
-  /** Tool name, in snake_case. */
-  name: string;
-  /** Shown to agents. Say what the command does and how to fill in its parameters. */
-  description: string;
-  params: Params;
-  result: Result;
-  /**
-   * How long the tab may take to reply, in milliseconds, when five seconds is not enough. At most
-   * `longestCommandMs`.
-   */
-  timeoutMs?: number;
-};
-
 /**
  * A command that operates purely on `SessionSnapshot`. MCP runs it directly on
  * the server (with 0..N open tabs) through `SessionService`.
@@ -56,12 +48,7 @@ type CommandBase<
 export type StateCommand<
   Params extends z.ZodObject = z.ZodObject,
   Result extends z.ZodObject = z.ZodObject,
-> = CommandBase<Params, Result> & {
-  target: "state";
-  /** `"read"` loads from PostgreSQL without writing; `"write"` persists via `SessionService.mutate`. */
-  access: "read" | "write";
-  run(snapshot: SessionSnapshot, params: z.output<Params>): StateCommandOutcome<z.input<Result>>;
-};
+> = GenericStateCommand<SessionSnapshot, Params, Result>;
 
 /**
  * A command that requires browser DOM/CORS access (`export_image`, `add_tracks_from_urls`).
@@ -70,49 +57,21 @@ export type StateCommand<
 export type BrowserCommand<
   Params extends z.ZodObject = z.ZodObject,
   Result extends z.ZodObject = z.ZodObject,
-> = CommandBase<Params, Result> & {
-  target: "browser";
-  /**
-   * Whether a success changes the open session. Its reply then waits until the
-   * session has saved the change, so state commands that follow see it.
-   */
-  changesSession?: boolean;
-  run(
-    app: CommandApp,
-    params: z.output<Params>,
-    signal: AbortSignal,
-  ): CommandOutcome<z.input<Result>> | Promise<CommandOutcome<z.input<Result>>>;
-};
+> = GenericBrowserCommand<CommandApp, Params, Result>;
 
 export type Command<
   Params extends z.ZodObject = z.ZodObject,
   Result extends z.ZodObject = z.ZodObject,
-> = StateCommand<Params, Result> | BrowserCommand<Params, Result>;
-
-/**
- * The longest a command may wait for its tab: under the MCP SDKs' default 60-second request
- * timeout and the MCP route's `maxDuration` of 60 seconds.
- */
-export const longestCommandMs = 55_000;
-
-function checked<C extends Command>(command: C): C {
-  if ("sessionId" in command.params.shape) {
-    throw new Error(`${command.name} must not declare sessionId; the MCP tool adds it`);
-  }
-  if (command.timeoutMs !== undefined && command.timeoutMs > longestCommandMs) {
-    throw new Error(`${command.name} may wait at most ${longestCommandMs} ms for its tab`);
-  }
-  return command;
-}
+> = GenericCommand<SessionSnapshot, CommandApp, Params, Result>;
 
 export function defineStateCommand<Params extends z.ZodObject, Result extends z.ZodObject>(
   command: Omit<StateCommand<Params, Result>, "target">,
 ): StateCommand<Params, Result> {
-  return checked({ target: "state", ...command });
+  return defineGenericStateCommand(command);
 }
 
 export function defineBrowserCommand<Params extends z.ZodObject, Result extends z.ZodObject>(
   command: Omit<BrowserCommand<Params, Result>, "target">,
 ): BrowserCommand<Params, Result> {
-  return checked({ target: "browser", ...command });
+  return defineGenericBrowserCommand(command);
 }

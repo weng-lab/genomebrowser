@@ -7,7 +7,7 @@ import {
   type CommandMessage,
   type CommandReply,
   type CommandResult,
-} from "../commands/protocol";
+} from "../../../platform/commands";
 import { tabLeaseKey } from "./tabPresence";
 
 type RelayRedisPublisher = {

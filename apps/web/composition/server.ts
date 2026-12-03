@@ -12,7 +12,7 @@ import {
 import type { AgentAccount } from "../features/agent/server/access";
 import { createScreenGraphql } from "../features/browser/server/screenGraphql";
 import { readCommandCredential } from "../features/agent/server/credential";
-import { agentRedisNamespace } from "../features/agent/server/deployment";
+import { agentRedisNamespace } from "../platform/server/deployment";
 import { createAgentThreads, type AgentThreads } from "../features/agent/server/threads";
 import { createCommandRelay, type CommandRelay } from "../features/agent/server/relay";
 import { createMcpEndpoint, type McpCaller } from "../features/mcp/server/mcp";
@@ -23,8 +23,8 @@ import {
 } from "../features/sessions/server/bus";
 import { createSessions, type Sessions } from "../features/sessions/server/sessions";
 import { createSessionService, type SessionService } from "../features/sessions/server/service";
-import { connectDatabase } from "./server/database";
-import { createRedisConnection, type RedisConnection } from "./server/redis";
+import { connectDatabase } from "../platform/server/database";
+import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
 
 type Services = {
   db: NodePgDatabase;
