@@ -11,6 +11,7 @@ import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 const modules = [bigWigModule] as const;
 const collection = validateTrackCollection(
   {
+    version: 1,
     assembly: "hg38",
     id: "signals",
     tracks: [
@@ -33,7 +34,7 @@ Replace `YOUR_URL_HERE` with your data URL. Pass `tracks` to a [track store](../
 
 `validateTrackCollection(input, modules)` accepts an `unknown` object and a readonly module list, not a JSON string. If loading a string, parse it with `JSON.parse` first and handle parsing failures separately.
 
-Validation checks the collection structure, each module's creation schema, duplicate track and view IDs, and every field referenced by columns, grouping, and leaf labels. It throws an `Error` containing validation details on failure. An empty module list or duplicate module types also throws.
+Validation checks the collection structure and format version, each module's creation schema, duplicate track and view IDs, and every field referenced by columns, grouping, and leaf labels. It throws an `Error` containing validation details on failure. An empty module list or duplicate module types also throws.
 
 Validation runs each module's defaults and transforms to check the input, then discards that parsed track result. Creating a track parses the original input again, so it does not apply transforms to already-transformed values. Keep transforms free of side effects because they can run more than once.
 

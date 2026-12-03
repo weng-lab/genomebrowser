@@ -20,6 +20,11 @@ const TrackCollectionViewSchema = z.strictObject({
 
 const TrackCollectionBaseSchema = z.strictObject({
   $schema: z.string().min(1).optional(),
+  /**
+   * The collection format's version. A change to the format increases it, so collections
+   * saved or exported in an earlier format can be recognized and migrated.
+   */
+  version: z.literal(1, { error: "Must be 1, the current collection format version" }),
   assembly: z.string().min(1),
   id: z.string().min(1),
   label: z.string().min(1).optional(),

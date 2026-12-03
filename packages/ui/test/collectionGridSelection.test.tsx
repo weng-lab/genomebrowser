@@ -11,6 +11,7 @@ import type { TrackCollection } from "@weng-lab/genomebrowser";
   true;
 
 const collection = {
+  version: 1,
   assembly: "hg38",
   id: "catalog",
   label: "Collection",
