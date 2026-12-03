@@ -49,7 +49,8 @@ export type RequestFailure = { index: number; code: string; error: string };
 export type UrlTracksOutcome =
   | { ok: true; tracks: AddedUrlTrack[] }
   | (Failure & { failures?: RequestFailure[] });
-type ResolvedTrack = { ok: true; track: AnyTrackInstance; added: AddedUrlTrack };
+/** A track created from a request, and what it reports once added. */
+export type ResolvedTrack = { ok: true; track: AnyTrackInstance; added: AddedUrlTrack };
 
 // File extensions that name a track type, matched case-insensitively at the end of the path.
 const extensionTypes: [extension: string, type: UrlTrackType][] = [
@@ -150,6 +151,26 @@ export async function addTracksFromUrls(
 ): Promise<UrlTracksOutcome> {
   const refused = limitFailure(trackStore, requests.length);
   if (refused) return refused;
+  const checked = await checkTracksFromUrls(requests, signal);
+  if (!checked.ok) return checked;
+  // Commands run concurrently, so another add may have filled the session during the checks.
+  const filled = limitFailure(trackStore, requests.length);
+  if (filled) return filled;
+  const applied = trackStore
+    .getState()
+    .applyTrackChanges({ add: checked.tracks.map(({ track }) => track) });
+  if (!applied.ok) return applied;
+  return { ok: true, tracks: checked.tracks.map(({ added }) => added) };
+}
+
+/**
+ * Check that the browser can read each URL's files as a track and create the tracks, in order,
+ * without adding them anywhere. Creates every track or none, as `addTracksFromUrls` adds them.
+ */
+export async function checkTracksFromUrls(
+  requests: readonly TrackRequest[],
+  signal: AbortSignal,
+): Promise<{ ok: true; tracks: ResolvedTrack[] } | (Failure & { failures?: RequestFailure[] })> {
   let results: (ResolvedTrack | Failure)[];
   try {
     results = await Promise.all(requests.map((request) => resolveTrack(request, signal)));
@@ -174,14 +195,7 @@ export async function addTracksFromUrls(
       failures,
     };
   }
-  // Commands run concurrently, so another add may have filled the session during the checks.
-  const filled = limitFailure(trackStore, requests.length);
-  if (filled) return filled;
-  const applied = trackStore
-    .getState()
-    .applyTrackChanges({ add: resolved.map(({ track }) => track) });
-  if (!applied.ok) return applied;
-  return { ok: true, tracks: resolved.map(({ added }) => added) };
+  return { ok: true, tracks: resolved };
 }
 
 /** Infers a URL's track type and title, then checks its files. An abort rejects. */

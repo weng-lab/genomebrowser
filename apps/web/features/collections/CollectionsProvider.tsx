@@ -1,17 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { useStore } from "zustand";
+import { useEffect, useState, type ReactNode } from "react";
 import { supportedAssemblies } from "../assemblies/assemblies";
 import { useSession, useSessionStore } from "../sessions/SessionProvider";
 import { createCollectionsClient } from "./client";
-import {
-  createCollectionsStore,
-  type CollectionsState,
-  type CollectionsStore,
-} from "./collectionsStore";
-
-const CollectionsContext = createContext<CollectionsStore | null>(null);
+import { createCollectionsStore } from "./collectionsStore";
+import { CollectionsNotice } from "./components/CollectionsNotice";
+import { CollectionsContext } from "./useCollections";
 
 /**
  * Owns the user's saved tracks and collections for the open session's assembly, or the first
@@ -49,12 +44,11 @@ function AssemblyCollections({ assembly, children }: { assembly: string; childre
     }),
   );
   useEffect(() => start(), [start]);
-  return <CollectionsContext value={store}>{children}</CollectionsContext>;
-}
-
-/** Select collections state or operations. Select single values so unrelated changes do not render. */
-export function useCollections<T>(selector: (state: CollectionsState) => T): T {
-  const store = useContext(CollectionsContext);
-  if (!store) throw new Error("useCollections must be used within CollectionsProvider");
-  return useStore(store, selector);
+  return (
+    <CollectionsContext value={store}>
+      {children}
+      {/* Here rather than in a page, so it outlasts the view the operation came from. */}
+      <CollectionsNotice />
+    </CollectionsContext>
+  );
 }

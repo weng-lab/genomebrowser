@@ -15,6 +15,7 @@ import { useBrowserSvgRef } from "../BrowserSvg";
 import { getTrackSortOptions } from "../trackSort";
 import { AgentControlBoundary } from "../../agent/components/AgentControlBoundary";
 import { useAgentControl } from "../../agent/RemoteControlProvider";
+import { addTracksFromUrls } from "../urlTracks";
 import { AddTracksDialog } from "./AddTracksDialog";
 
 /** The open session's browser, or why none is shown. `sessionId` is the session in the URL. */
@@ -153,7 +154,7 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
         onClose={() => setDownloadOpen(false)}
       />
       <AddTracksDialog
-        trackStore={useTrackStore}
+        add={(requests, signal) => addTracksFromUrls(useTrackStore, requests, signal)}
         open={addOpen}
         onClose={() => setAddOpen(false)}
       />

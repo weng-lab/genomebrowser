@@ -49,5 +49,6 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Browser navigation and image export](./browser-navigation.md) covers coordinate search, pan/zoom controls, track sorting, and SVG/PNG download.
 - [Saved regions and groups](./saved-regions.md) covers saving the current view or custom coordinates, jumping to regions, grouping, hiding, and deleting regions.
 - [Add custom tracks](./add-tracks.md) covers pasting, reviewing, validating, and adding hosted BigWig, BigBed, BigGenePred, and BAM tracks, including tables of tracks from spreadsheets.
+- [Tracks and collections](./collections.md) covers the Collections page (My tracks, collections, the Library), saving tracks by URL, adding tracks or whole collections to sessions, Undo, deleting tracks everywhere, and the browser's Tracks panel.
 - [Settings and MCP remote control](./remote-control.md) covers toggling Remote Control, checking AI Assist connection status, and verifying `/api/mcp` command execution.
 - [Agent chat, preferences, and control](./agent-chat.md) covers messaging the agent in AI Assist, stopping a run, keeping or resetting a session's conversation, the agent's control banner, and saving agent preferences.

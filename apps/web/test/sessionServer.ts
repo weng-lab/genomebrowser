@@ -267,6 +267,9 @@ export function installSessionServer() {
       }
       return json({ text: server.agentPreferences.get(owner) ?? "" });
     }
+    // The user has saved no tracks or collections; the Library needs no server.
+    if (url.pathname === "/api/collections" && (init.method ?? "GET") === "GET")
+      return server.user ? json({ tracks: [], collections: [] }) : rejected("UNAUTHENTICATED", 401);
     const settings = url.pathname === "/api/account/settings";
     if (!settings && !url.pathname.startsWith("/api/sessions"))
       throw new Error(`Unexpected request ${input}`);

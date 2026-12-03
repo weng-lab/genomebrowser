@@ -2,7 +2,7 @@
 
 // TEMPORARY PLACEMENT (#368): adding tracks from URLs lives in this dialog until the collections
 // design settles. The review flow is expected to move into that design, so keep it independent of
-// the dialog and of the session, which it reaches only through `addTracksFromUrls` in `add`.
+// where the tracks go, which the caller's `add` decides: the open session, or My tracks.
 
 import Close from "@mui/icons-material/Close";
 import UploadFile from "@mui/icons-material/UploadFile";
@@ -22,19 +22,18 @@ import {
   metadataFromRows,
   metadataRows,
   type TrackMetadataRow,
-  type TrackStoreInstance,
 } from "@weng-lab/genomebrowser";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isHexColor } from "../../../shared/ui/color";
 import { sortByPriority, type LineError } from "../customTracks";
 import { readTrackFile, readTracks } from "../trackInput";
 import {
-  addTracksFromUrls,
   defaultColor,
   headerBedPreset,
   titleFromUrl,
   typeFromUrl,
   type TrackRequest,
+  type UrlTracksOutcome,
 } from "../urlTracks";
 import {
   bigBedPresetSchema,
@@ -46,14 +45,25 @@ import {
   type UrlTrackType,
 } from "../urlTrackTypes";
 
-type AddTracksDialogProps = { trackStore: TrackStoreInstance; open: boolean; onClose: () => void };
+type AddTracksDialogProps = {
+  /** Adds the checked requests, every one or none, such as to the open session. */
+  add: AddTracks;
+  open: boolean;
+  onClose: () => void;
+};
+
+/** Adds track requests, every one or none, until `signal` aborts. */
+export type AddTracks = (
+  requests: TrackRequest[],
+  signal: AbortSignal,
+) => Promise<UrlTracksOutcome>;
 
 /**
  * Adds tracks from pasted or uploaded file URLs, UCSC track lines, or a table of tracks. Reviewing
  * reads the text into one row per track, which can be edited; adding checks every file and adds
  * all the rows or none, showing each failure on its row.
  */
-export function AddTracksDialog({ trackStore, open, onClose }: AddTracksDialogProps) {
+export function AddTracksDialog({ add, open, onClose }: AddTracksDialogProps) {
   // The add in progress. Every way of closing stops it at once, since the content stays mounted
   // while the dialog fades out, and an add that ended then would still add its tracks.
   const pending = useRef<AbortController>(undefined);
@@ -74,7 +84,7 @@ export function AddTracksDialog({ trackStore, open, onClose }: AddTracksDialogPr
   return (
     <Dialog open={open} onClose={close} fullWidth maxWidth="md">
       {/* The dialog unmounts its content once closed, so each opening starts empty. */}
-      <AddTracksForm trackStore={trackStore} startAdd={startAdd} onClose={close} />
+      <AddTracksForm add={add} startAdd={startAdd} onClose={close} />
     </Dialog>
   );
 }
@@ -99,13 +109,13 @@ const exampleUrl = "/templates/genome-browser-tracks-example.xlsx";
 const optionalText = (value: string) => value.trim() || undefined;
 
 type AddTracksFormProps = {
-  trackStore: TrackStoreInstance;
+  add: AddTracks;
   /** Starts an add, returning the signal that closing the dialog aborts. */
   startAdd: () => AbortSignal;
   onClose: () => void;
 };
 
-function AddTracksForm({ trackStore, startAdd, onClose }: AddTracksFormProps) {
+function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormProps) {
   const [text, setText] = useState("");
   // The lines or table rows that can't be tracks, which stop the review.
   const [failedLines, setFailedLines] = useState<{ unit: "Line" | "Row"; errors: LineError[] }>();
@@ -193,7 +203,7 @@ function AddTracksForm({ trackStore, startAdd, onClose }: AddTracksFormProps) {
     setAdding(true);
     setError(undefined);
     try {
-      const outcome = await addTracksFromUrls(trackStore, requests, signal);
+      const outcome = await addRequests(requests, signal);
       if (signal.aborted) return;
       if (outcome.ok) onClose();
       else if (outcome.failures) {
