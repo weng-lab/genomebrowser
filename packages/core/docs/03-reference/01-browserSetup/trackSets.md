@@ -65,6 +65,8 @@ Pinning any child makes its entire set a pinned block. The browser's pin toggle 
 
 Import `getTrackBlocks` from `@weng-lab/genomebrowser` and pass the track store's current state. It returns one `TrackBlock` per standalone track or set, in display order. Each block contains its `id`, its ordered `trackIds`, its effective `pinned` flag, and `trackSet` for a grouped block. Any pinned member pins the whole block. Hidden tracks remain in the result.
 
+For server code, import `getTrackBlocks`, `getTrackSortFields`, or `sortTrackItems` from `@weng-lab/genomebrowser/track-order`. This entry point loads without React or the browser UI.
+
 The `TrackSetOrder` input contains `order`, `trackSets`, and `pinnedTrackIds`. This supports consumers that need to compute an order without splitting sets. Flatten the resulting block order to track IDs before calling [reorderTracks](trackStore.md#reordertracks).
 
 ## Settings UI

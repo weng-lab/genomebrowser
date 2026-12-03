@@ -90,6 +90,8 @@ function SessionActions({ id, name }: { id: string; name: string | undefined }) 
         size="small"
         aria-label={label}
         title={label}
+        // Where focus returns after undoing the session's deletion.
+        data-session-actions={id}
         aria-haspopup="menu"
         aria-controls={anchor ? menuId : undefined}
         aria-expanded={anchor ? "true" : undefined}

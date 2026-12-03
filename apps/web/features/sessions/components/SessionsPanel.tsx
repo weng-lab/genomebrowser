@@ -126,7 +126,8 @@ export function SessionsPanel({ creating, onCreatingChange }: SessionsPanelProps
 /**
  * Deletes every saved session, whatever the search shows, after asking. While a session is
  * open and others are saved, the confirmation also offers to delete all but the open one.
- * Disabled while there are none, or while sessions are unavailable or another operation runs.
+ * Either can be undone, like deleting one session. Disabled while there are none, or while
+ * sessions are unavailable or another operation runs.
  */
 function DeleteAllSessions({ onDelete }: { onDelete: () => void }) {
   const disabled = useSession(

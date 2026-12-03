@@ -38,6 +38,15 @@ async function openSessions() {
 }
 /** The open actions menu's item named `label`. */
 const actionItem = (label: string) => withText('[role="menu"] [role="menuitem"]', label);
+/** The offer to undo a deletion, with its button's label. */
+const offer = () => document.querySelector(".MuiSnackbar-root")?.textContent;
+/** Press Escape on Undo, which dismisses the offer to undo a deletion. */
+const pressEscape = () =>
+  act(async () => {
+    withText(".MuiSnackbar-root button", "Undo")!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+  });
 /** Delete the session named `name` from its actions menu in the session menu. */
 async function deleteSession(name: string) {
   await click(button(`Actions for session ${name}`));
@@ -70,8 +79,9 @@ const leftPanelTitle = () => document.querySelector("#left-panel h2")?.textConte
 const newSessionForm = () => document.querySelector('form[aria-label="New session"]');
 const withText = (selector: string, content: string) =>
   [...document.querySelectorAll(selector)].find((element) => element.textContent === content);
-const savedRegion = (id: string) => server.stored.get(id)!.snapshot.browser.region;
-const pendingPut = () => vi.waitFor(() => expect(server.requests.at(-1)?.method).toBe("PUT"));
+const savedMode = (id: string) => server.stored.get(id)!.snapshot.browser.selectionMode;
+const isPressed = (label: string) => button(label)?.getAttribute("aria-pressed") === "true";
+const pendingPut = () => vi.waitFor(() => expect(server.requests.at(-1)?.method).toBe("PATCH"));
 function closeTab() {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
@@ -136,7 +146,9 @@ it("creates a session, saves edits, and keeps it open across workspace pages", a
   const before = region();
   await click(button("Pan right"));
   expect(region()).not.toBe(before);
+  await click(button("Highlight"));
   await vi.waitFor(() => expect(closeTab()).toBe(false));
+  expect(savedMode(id)).toBe("highlight");
   expect(server.stored.get(id)!.snapshot.browser.region).not.toEqual(defaults().browser.region);
 
   const edited = region();
@@ -145,6 +157,7 @@ it("creates a session, saves edits, and keeps it open across workspace pages", a
   await click(document.querySelector('nav a[aria-label="Browser"]'));
   await vi.waitFor(() => expect(route.pathname()).toBe(`/browser/${id}`));
   expect(region()).toBe(edited);
+  expect(isPressed("Highlight")).toBe(true);
   expect(sessionLoads()).toEqual([]);
   // Panel children that reset per session must not share a key.
   expect(errors.mock.calls.flat().join("\n")).not.toContain("same key");
@@ -351,7 +364,7 @@ it("renames the open session from its title and saves the name", async () => {
   await keyDown("Enter");
   expect(heading()).toBe("Promoter scan");
   await vi.waitFor(() => expect(server.stored.get(a)!.name).toBe("Promoter scan"));
-  expect(server.writes().map(({ method }) => method)).toEqual(["PUT"]);
+  expect(server.writes().map(({ method }) => method)).toEqual(["PATCH"]);
 });
 
 it("lists the open session and the three most recently saved others", async () => {
@@ -456,7 +469,7 @@ it("lists every saved session to search in the left panel, and creates one", asy
   );
 });
 
-it("deletes every session from the Sessions panel after asking", async () => {
+it("deletes every session from the Sessions panel after asking, offering to undo it", async () => {
   const a = server.add("Alpha", defaults());
   server.add("Beta", defaults());
   await visit(`/browser/${a}`);
@@ -478,11 +491,25 @@ it("deletes every session from the Sessions panel after asking", async () => {
   await click(withText('[role="dialog"] button', "Delete all"));
   await vi.waitFor(() => expect(heading()).toBe("No session open"));
   expect(route.pathname()).toBe("/browser");
-  expect(server.stored.size).toBe(0);
   expect(text()).toContain("No saved sessions yet.");
   expect(deleteAll()?.disabled).toBe(true);
   // Focus leaves the disabled button for the heading's New session.
   expect(document.activeElement).toBe(button("New session"));
+  expect(offer()).toBe("Deleted 2 sessionsUndo");
+  expect(server.stored.size).toBe(2);
+
+  // Undo brings both back and reopens the open one.
+  await click(withText(".MuiSnackbar-root button", "Undo"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await vi.waitFor(() => expect(deleteAll()?.disabled).toBe(false));
+  expect(text()).not.toContain("No saved sessions yet.");
+
+  // Dismissing the offer deletes them.
+  await click(deleteAll());
+  await click(withText('[role="dialog"] button', "Delete all"));
+  await vi.waitFor(() => expect(offer()).toBe("Deleted 2 sessionsUndo"));
+  await pressEscape();
+  await vi.waitFor(() => expect(server.stored.size).toBe(0));
 });
 
 it("deletes every session but the open one from the Sessions panel", async () => {
@@ -498,10 +525,12 @@ it("deletes every session but the open one from the Sessions panel", async () =>
 
   await click(deleteAll());
   await click(withText('[role="dialog"] button', "Delete all but current"));
-  await vi.waitFor(() => expect([...server.stored.keys()]).toEqual([a]));
+  await vi.waitFor(() => expect(offer()).toBe("Deleted 2 sessionsUndo"));
   expect(heading()).toBe("Alpha");
   expect(route.pathname()).toBe(`/browser/${a}`);
   await vi.waitFor(() => expect(deleteAll()?.disabled).toBe(false));
+  await pressEscape();
+  await vi.waitFor(() => expect([...server.stored.keys()]).toEqual([a]));
 
   // With no other session saved, only deleting all is offered.
   await click(deleteAll());
@@ -566,7 +595,7 @@ it("offers to retry a session URL that could not be opened", async () => {
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
 });
 
-it("deletes the open session and shows the empty browser", async () => {
+it("deletes the open session, offering to undo it, and shows the empty browser", async () => {
   const a = server.add("Alpha", defaults());
   server.add("Beta", defaults());
   await visit(`/browser/${a}`);
@@ -580,7 +609,74 @@ it("deletes the open session and shows the empty browser", async () => {
   // The menu stays open to switch to or create another session.
   expect(button("Session menu")?.getAttribute("aria-expanded")).toBe("true");
   expect(sessionNames()).toEqual(["Beta"]);
-  expect(server.stored.has(a)).toBe(false);
+  expect(offer()).toBe("Deleted AlphaUndo");
+  // The open menu does not hide the offer from screen readers.
+  expect(document.querySelector(".MuiSnackbar-root")?.closest('[aria-hidden="true"]')).toBeNull();
+  expect(server.stored.has(a)).toBe(true);
+
+  await click(withText(".MuiSnackbar-root button", "Undo"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  expect(route.pathname()).toBe(`/browser/${a}`);
+  await openSessions();
+  expect(sessionNames()).toEqual(["Alpha", "Beta"]);
+
+  // Dismissing the offer deletes it.
+  await deleteSession("Alpha");
+  await vi.waitFor(() => expect(offer()).toBe("Deleted AlphaUndo"));
+  await pressEscape();
+  await vi.waitFor(() => expect(server.stored.has(a)).toBe(false));
+  expect(sessionNames()).toEqual(["Beta"]);
+});
+
+it("gives Undo focus when deleting a session from the Sessions panel takes away its row", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await click(railButton("Sessions"));
+  await vi.waitFor(() => expect(button("Actions for session Beta")).not.toBeNull());
+
+  button("Actions for session Beta")!.focus();
+  await click(button("Actions for session Beta"));
+  await click(actionItem("Delete"));
+  await vi.waitFor(() => expect(offer()).toBe("Deleted BetaUndo"));
+  expect(button("Actions for session Beta")).toBeNull();
+  const undo = withText(".MuiSnackbar-root button", "Undo");
+  expect(document.activeElement).toBe(undo);
+
+  await click(undo);
+  await vi.waitFor(() => expect(button("Actions for session Beta")).not.toBeNull());
+  // Focus moves to the row Undo brought back, rather than leaving with the offer.
+  await vi.waitFor(() => expect(document.activeElement).toBe(button("Actions for session Beta")));
+  await vi.waitFor(() => expect(offer()).toBeUndefined());
+  expect(document.activeElement).toBe(button("Actions for session Beta"));
+});
+
+it("keeps the offer to undo a deletion when Escape cancels something else", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await click(railButton("Sessions"));
+  await vi.waitFor(() => expect(button("Actions for session Beta")).not.toBeNull());
+  await click(button("Actions for session Beta"));
+  await click(actionItem("Delete"));
+  await vi.waitFor(() => expect(offer()).toBe("Deleted BetaUndo"));
+
+  // Escape in the New session form closes the form only.
+  await click(button("New session"));
+  const name = () => newSessionForm()?.querySelector<HTMLInputElement>("input:not([aria-hidden])");
+  await vi.waitFor(() => expect(name()).toBeTruthy());
+  await act(async () =>
+    name()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  expect(newSessionForm()).toBeNull();
+  expect(offer()).toBe("Deleted BetaUndo");
+  expect(server.writes()).toEqual([]);
+
+  // Escape on the offer dismisses it, which deletes the session.
+  await pressEscape();
+  await vi.waitFor(() => expect(server.writes().map(({ method }) => method)).toEqual(["DELETE"]));
 });
 
 /**
@@ -607,9 +703,8 @@ it("copies the open session with its unsaved edits and opens the copy", async ()
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
 
   // Copy while the edit is still unsaved: both sessions get it.
-  const save = server.hold("PUT");
-  await click(button("Pan right"));
-  const edited = region();
+  const save = server.hold("PATCH");
+  await click(button("Highlight"));
   await openSessions();
   await click(button("Actions for session Alpha"));
   await click(actionItem("Save a copy"));
@@ -617,18 +712,16 @@ it("copies the open session with its unsaved edits and opens the copy", async ()
   await vi.waitFor(() => expect(heading()).toBe("Copy of Alpha"));
   const copy = [...server.stored.keys()].find((id) => id !== alpha)!;
   expect(route.pathname()).toBe(`/browser/${copy}`);
-  expect(region()).toBe(edited);
-  expect(server.stored.get(alpha)!.snapshot.browser.region).not.toEqual(
-    customized("chr2").browser.region,
-  );
+  expect(isPressed("Highlight")).toBe(true);
+  expect(savedMode(alpha)).toBe("highlight");
   expect(server.stored.get(copy)!.snapshot).toEqual(server.stored.get(alpha)!.snapshot);
   expect(sessionNames()).toEqual(["Copy of Alpha", "Alpha"]);
 
   // Edits to the copy leave the original alone.
   const original = server.stored.get(alpha)!.snapshot;
-  await click(button("Pan right"));
+  await click(button("Zoom"));
   await vi.waitFor(() => expect(closeTab()).toBe(false));
-  expect(savedRegion(copy)).not.toEqual(original.browser.region);
+  expect(savedMode(copy)).toBe("zoom");
   expect(server.stored.get(alpha)!.snapshot).toEqual(original);
 });
 
@@ -655,11 +748,14 @@ it.each(["saved elsewhere", "deleted elsewhere"])(
     const alpha = server.add("Alpha", defaults());
     await visit(`/browser/${alpha}`);
     await vi.waitFor(() => expect(heading()).toBe("Alpha"));
-    if (change === "saved elsewhere") Object.assign(server.stored.get(alpha)!, { revision: 2 });
-    else server.stored.delete(alpha);
+    if (change === "saved elsewhere") {
+      server
+        .hold("PATCH")
+        .respond(Response.json({ code: "CONFLICT", message: "Conflict" }, { status: 409 }));
+    } else server.stored.delete(alpha);
     const original = server.stored.get(alpha);
-    await click(button("Pan right"));
-    await vi.waitFor(() => expect(server.writes().at(-1)?.method).toBe("PUT"));
+    await click(button("Highlight"));
+    await vi.waitFor(() => expect(server.writes().at(-1)?.method).toBe("PATCH"));
     await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
 
     // An edit made while the copy is created moves to it too.
@@ -667,16 +763,15 @@ it.each(["saved elsewhere", "deleted elsewhere"])(
     await openSessions();
     await click(button("Actions for session Alpha"));
     await click(actionItem("Save a copy"));
-    await click(button("Pan right"));
-    const edited = region();
+    await click(button("Zoom"));
     creating.release();
     await vi.waitFor(() => expect(heading()).toBe("Copy of Alpha"));
     const copy = [...server.stored.keys()].find((id) => id !== alpha)!;
     expect(route.pathname()).toBe(`/browser/${copy}`);
-    expect(region()).toBe(edited);
+    expect(isPressed("Zoom")).toBe(true);
     expect(document.querySelector('[role="alert"]')).toBeNull();
     await vi.waitFor(() => expect(closeTab()).toBe(false));
-    expect(savedRegion(copy)).not.toEqual(defaults().browser.region);
+    expect(savedMode(copy)).toBe("zoom");
     expect(server.stored.get(alpha)).toEqual(original);
   },
 );
@@ -686,9 +781,8 @@ it("keeps the open session's edits when it cannot be reached to copy it", async 
   await visit(`/browser/${alpha}`);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
 
-  const save = server.hold("PUT");
-  await click(button("Pan right"));
-  const edited = region();
+  const save = server.hold("PATCH");
+  await click(button("Highlight"));
   await openSessions();
   await click(button("Actions for session Alpha"));
   await click(actionItem("Save a copy"));
@@ -697,10 +791,10 @@ it("keeps the open session's edits when it cannot be reached to copy it", async 
     expect(text()).toContain("Could not save “Alpha”. Its changes are kept here."),
   );
   expect(heading()).toBe("Alpha");
-  expect(region()).toBe(edited);
+  expect(isPressed("Highlight")).toBe(true);
   expect(server.stored.size).toBe(1);
   await vi.waitFor(() => expect(closeTab()).toBe(false), { timeout: 3000 });
-  expect(savedRegion(alpha)).not.toEqual(defaults().browser.region);
+  expect(savedMode(alpha)).toBe("highlight");
 });
 
 it.each(["Sign out", "Manage account"])("saves before Clerk %s", async (action) => {
@@ -708,15 +802,15 @@ it.each(["Sign out", "Manage account"])("saves before Clerk %s", async (action) 
   const a = server.add("Alpha", defaults());
   await visit(`/browser/${a}`);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
-  const write = server.hold("PUT");
-  await click(button("Pan right"));
+  const write = server.hold("PATCH");
+  await click(button("Highlight"));
   await account(action);
   await pendingPut();
   expect(change).not.toHaveBeenCalled();
 
   await act(async () => write.release());
   await vi.waitFor(() => expect(change).toHaveBeenCalledOnce());
-  expect(savedRegion(a)).not.toEqual(defaults().browser.region);
+  expect(savedMode(a)).toBe("highlight");
   expect(route.pathname()).toBe("/browser");
   expect(closeTab()).toBe(false);
 });
@@ -728,9 +822,8 @@ it.each(["Sign out", "Manage account"])(
     const a = server.add("Alpha", defaults());
     await visit(`/browser/${a}`);
     await vi.waitFor(() => expect(heading()).toBe("Alpha"));
-    const first = server.hold("PUT");
-    await click(button("Pan right"));
-    const edited = region();
+    const first = server.hold("PATCH");
+    await click(button("Highlight"));
     await account(action);
     await pendingPut();
     await act(async () => first.fail());
@@ -739,10 +832,10 @@ it.each(["Sign out", "Manage account"])(
     await click(withText('[role="dialog"] button', "Stay"));
     await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
     expect(heading()).toBe("Alpha");
-    expect(region()).toBe(edited);
+    expect(isPressed("Highlight")).toBe(true);
     expect(closeTab()).toBe(true);
 
-    const second = server.hold("PUT");
+    const second = server.hold("PATCH");
     await account(action);
     await vi.waitFor(() => expect(server.writes()).toHaveLength(2));
     await act(async () => second.fail());
@@ -752,7 +845,7 @@ it.each(["Sign out", "Manage account"])(
     await vi.waitFor(() => expect(change).toHaveBeenCalledOnce());
     expect(closeTab()).toBe(false);
     expect(server.writes()).toHaveLength(2);
-    expect(savedRegion(a)).toEqual(defaults().browser.region);
+    expect(savedMode(a)).toBe(defaults().browser.selectionMode);
   },
 );
 
@@ -760,8 +853,8 @@ it("discards the open session when the account changes elsewhere", async () => {
   const a = server.add("Alpha", defaults());
   await visit(`/browser/${a}`);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
-  const write = server.hold("PUT");
-  await click(button("Pan right"));
+  const write = server.hold("PATCH");
+  await click(button("Highlight"));
   await pendingPut();
   server.user = "user_bob";
   act(() => clerk.signIn("user_bob"));
@@ -776,7 +869,7 @@ it("offers to close a session deleted elsewhere without saving its edits", async
   await visit(`/browser/${a}`);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
   server.stored.delete(a);
-  await click(button("Pan right"));
+  await click(button("Highlight"));
   await vi.waitFor(() =>
     expect(document.querySelector('[role="alert"]')?.textContent).toBe(
       "This session was deleted elsewhere. Its changes cannot be saved.",
@@ -788,31 +881,23 @@ it("offers to close a session deleted elsewhere without saving its edits", async
   expect(closeTab()).toBe(false);
 });
 
-it("offers to save over a version saved elsewhere, keeping the edits until then", async () => {
+it("merges an edit with a rename saved elsewhere without conflict", async () => {
   const a = server.add("Alpha", defaults());
   await visit(`/browser/${a}`);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
   const status = () => document.querySelector("header output")?.textContent;
   expect(status()).toBe("All changes saved");
   Object.assign(server.stored.get(a)!, { name: "Elsewhere", revision: 2 });
-  await click(button("Pan right"));
-  const edited = region();
-  await vi.waitFor(() => expect(status()).toBe("Changed elsewhere"));
-  expect(document.querySelector('[role="alert"]')?.textContent).toBe(
-    "This session was saved in another tab or window since these changes were made. Save them over that version, or close without saving.",
-  );
-  expect(server.stored.get(a)!.name).toBe("Elsewhere");
-  expect(closeTab()).toBe(true);
-
-  await click(withText("button", "Save over it"));
+  await click(button("Highlight"));
   await vi.waitFor(() => expect(status()).toBe("All changes saved"));
   expect(document.querySelector('[role="alert"]')).toBeNull();
-  expect(server.stored.get(a)).toMatchObject({ name: "Alpha", revision: 3 });
-  expect(region()).toBe(edited);
+  expect(server.stored.get(a)).toMatchObject({ name: "Elsewhere", revision: 3 });
+  expect(heading()).toBe("Elsewhere");
+  expect(isPressed("Highlight")).toBe(true);
   expect(closeTab()).toBe(false);
 });
 
-it("keeps conflict recovery after another session is deleted", async () => {
+it("keeps conflict recovery if the server reports CONFLICT, even after another session is deleted", async () => {
   const alpha = server.add("Alpha", defaults());
   const beta = server.add("Beta", defaults());
   const gamma = server.add("Gamma", defaults());
@@ -822,14 +907,14 @@ it("keeps conflict recovery after another session is deleted", async () => {
   const saveOver = () => withText("button", "Save over it");
   const discard = () => withText("button", "Close without saving");
 
-  Object.assign(server.stored.get(alpha)!, { name: "Elsewhere", revision: 2 });
-  await click(button("Pan right"));
-  const kept = region();
+  server
+    .hold("PATCH")
+    .respond(Response.json({ code: "CONFLICT", message: "Conflict" }, { status: 409 }));
+  await click(button("Highlight"));
   await vi.waitFor(() => expect(status()).toBe("Changed elsewhere"));
   await openSessions();
   await deleteSession("Beta");
   await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha", "Gamma"]));
-  expect(server.stored.has(beta)).toBe(false);
   expect(saveOver()).toBeTruthy();
   expect(discard()).toBeTruthy();
 
@@ -837,26 +922,28 @@ it("keeps conflict recovery after another session is deleted", async () => {
   await vi.waitFor(() => expect(status()).toBe("All changes saved"));
   expect(saveOver()).toBeUndefined();
   expect(discard()).toBeUndefined();
-  expect(server.stored.get(alpha)).toMatchObject({ name: "Alpha", revision: 3 });
-  expect(region()).toBe(kept);
+  expect(isPressed("Highlight")).toBe(true);
   expect(closeTab()).toBe(false);
-  const saved = savedRegion(alpha);
+  const saved = savedMode(alpha);
 
-  Object.assign(server.stored.get(alpha)!, { revision: 4 });
-  await click(button("Pan right"));
+  server
+    .hold("PATCH")
+    .respond(Response.json({ code: "CONFLICT", message: "Conflict" }, { status: 409 }));
+  await click(button("Zoom"));
   await vi.waitFor(() => expect(status()).toBe("Changed elsewhere"));
   await openSessions();
   await deleteSession("Gamma");
   await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
-  expect(server.stored.has(gamma)).toBe(false);
+  // Deleting Gamma confirms Beta's deletion; Gamma's can still be undone.
+  await vi.waitFor(() => expect(server.stored.has(beta)).toBe(false));
+  expect(server.stored.has(gamma)).toBe(true);
   expect(saveOver()).toBeTruthy();
   expect(discard()).toBeTruthy();
 
   await click(discard());
   await vi.waitFor(() => expect(route.pathname()).toBe("/browser"));
   expect(closeTab()).toBe(false);
-  expect(savedRegion(alpha)).toEqual(saved);
-  expect(server.stored.get(alpha)!.revision).toBe(4);
+  expect(savedMode(alpha)).toEqual(saved);
 });
 
 it.each(["standalone tracks", "a track set and a standalone track"])(
@@ -934,12 +1021,12 @@ it("budgets session readers for an edit and its save acknowledgement", async () 
   const id = server.add("Alpha", defaults());
   await visit(`/browser/${id}`);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
-  const write = server.hold("PUT");
+  const write = server.hold("PATCH");
 
   const edit = await probe!.measure(async () => {
-    const pan = button("Pan right")!;
-    pan.click();
-    await vi.waitFor(() => expect(server.requests.at(-1)?.method).toBe("PUT"));
+    const highlight = button("Highlight")!;
+    highlight.click();
+    await vi.waitFor(() => expect(server.requests.at(-1)?.method).toBe("PATCH"));
   });
   expect(edit.pick("SessionSwitcher", "SessionTitle", "BrowserView", "SessionAlert", "SaveStatus"))
     .toMatchInlineSnapshot(`

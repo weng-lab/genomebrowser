@@ -5,13 +5,8 @@ import {
   type TrackStore,
   type TrackStoreInstance,
 } from "@weng-lab/genomebrowser";
-import {
-  applyTrackSort,
-  type TrackSortDirection,
-  type TrackSortOption,
-  type TrackSortRule,
-  type TrackSortValue,
-} from "@weng-lab/genomebrowser-ui";
+import type { TrackSortOption, TrackSortValue } from "@weng-lab/genomebrowser-ui";
+import { sortTrackList, type SortRequest } from "./trackSortCore";
 
 /** Title plus fields with different values among the blocks the dialog can move. */
 export function getTrackSortOptions(
@@ -36,7 +31,7 @@ function valueKey(value: TrackSortValue) {
 }
 
 /** One level of a sort by field ID. Ascending when no direction is given. */
-export type TrackSortRequest = { field: string; direction?: TrackSortDirection };
+export type TrackSortRequest = SortRequest;
 
 type SortOutcome = { ok: true } | { ok: false; code: string; error: string };
 
@@ -49,18 +44,8 @@ export function sortTracks(
   trackStore: TrackStoreInstance,
   sort: readonly TrackSortRequest[],
 ): SortOutcome {
-  const available = getTrackSortFields(trackStore.getState().tracks);
-  const rules: TrackSortRule[] = [];
-  const unknown: string[] = [];
-  for (const { field, direction = "ascending" } of sort) {
-    const option = available.find(({ id }) => id === field);
-    if (option) rules.push({ option, direction });
-    else unknown.push(`"${field}"`);
-  }
-  if (unknown.length > 0) {
-    const ids = available.map(({ id }) => `"${id}"`).join(", ");
-    const error = `Unknown sort field ${unknown.join(", ")}. Available fields: ${ids}`;
-    return { ok: false, code: "UNKNOWN_SORT_FIELD", error };
-  }
-  return applyTrackSort(trackStore, rules);
+  const { tracks, trackSets, pinnedTrackIds, reorderTracks } = trackStore.getState();
+  const sorted = sortTrackList({ tracks, trackSets, pinnedTrackIds }, sort);
+  if (!sorted.ok) return sorted;
+  return reorderTracks(sorted.tracks.map(({ base }) => base.id));
 }

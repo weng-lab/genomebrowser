@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -14,6 +14,7 @@ import { DeleteAllButton } from "../shared/ui/DeleteAllButton";
 import { NavRail } from "../shared/ui/NavRail";
 import { StatusTag } from "../shared/ui/StatusTag";
 import { SwatchPicker } from "../shared/ui/SwatchPicker";
+import { UndoSnackbar } from "../shared/ui/UndoSnackbar";
 import { swatchColors } from "../shared/ui/color";
 
 // A browser store for the toolbar preview, as in the UI package's ControlToolbar docs.
@@ -77,6 +78,9 @@ export function Gallery() {
       </Section>
       <Section title="ConfirmDeleteDialog" source="shared/ui/ConfirmDeleteDialog.tsx">
         <ConfirmDeleteDialogExample />
+      </Section>
+      <Section title="UndoSnackbar" source="shared/ui/UndoSnackbar.tsx">
+        <UndoSnackbarExample />
       </Section>
       <Section title="SwatchPicker" source="shared/ui/SwatchPicker.tsx">
         <SwatchPickerExample />
@@ -149,6 +153,32 @@ function ConfirmDeleteDialogExample() {
         onConfirm={() => {}}
         alternative={{ label: "Delete all but current", onConfirm: () => {} }}
         onClose={close}
+      />
+    </Row>
+  );
+}
+
+/** The offer to undo a deletion, which shows at the bottom left of the window. */
+function UndoSnackbarExample() {
+  const [deleted, setDeleted] = useState<number>();
+  // Each deletion is a new offer, so a second one replaces the shown one.
+  const count = useRef(0);
+  return (
+    <Row>
+      <Button
+        variant="outlined"
+        onClick={() => {
+          count.current += 1;
+          setDeleted(count.current);
+        }}
+      >
+        Delete a session
+      </Button>
+      <UndoSnackbar
+        id={deleted === undefined ? undefined : String(deleted)}
+        message={`Deleted session ${deleted}`}
+        onUndo={() => setDeleted(undefined)}
+        onClose={() => setDeleted(undefined)}
       />
     </Row>
   );

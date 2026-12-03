@@ -1,6 +1,13 @@
-import { createBrowserStore, createTrackStore } from "@weng-lab/genomebrowser";
+import {
+  createBrowserStore,
+  createTrackStore,
+  getTrackBlocks,
+  type TrackSet,
+  type AnyTrackInstance,
+} from "@weng-lab/genomebrowser";
 import { normalizeGroups, type SessionStores } from "../browser/regions/regionGroups";
 import { sessionSnapshotSchema, type SessionSnapshot } from "./snapshot.ts";
+import { deepEqual, isDerivedHeightTrack, sameTrackForSync, syncedBrowserKeys } from "./syncSchema";
 
 /** Serializable browser, track, and region-group state, as saved and as returned to agents. */
 export function snapshot(session: SessionStores): SessionSnapshot {
@@ -71,4 +78,130 @@ export function restore(session: SessionStores, input: SessionSnapshot) {
     trackSets: tracks.trackSets,
     hiddenTrackIds: tracks.hiddenTrackIds,
   });
+}
+
+/**
+ * Apply a remote snapshot onto live stores while preserving object identity for
+ * every unchanged field and track (so TrackDataController and track rows do not
+ * refetch or re-render unnecessarily) and keeping local renderer-derived track
+ * heights on unchanged tracks so tabs at different widths do not ping-pong.
+ * Every store's next state is built and validated before any store changes, so
+ * a snapshot that fails validation leaves the stores as they were.
+ */
+export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapshot) {
+  const currentBrowser = session.useBrowserStore.getState();
+  if (saved.browser.assembly !== currentBrowser.assembly.id) {
+    throw new Error(
+      `Cannot apply a ${saved.browser.assembly} session into ${currentBrowser.assembly.id}`,
+    );
+  }
+
+  // 1) Browser store: patch only fields whose values changed (order-insensitively).
+  const normalizedRegion = createBrowserStore({
+    assembly: currentBrowser.assembly,
+    region: saved.browser.region,
+  }).getState().region;
+  const browserUpdates: Record<string, unknown> = {};
+  let browserChanged = false;
+
+  for (const key of syncedBrowserKeys) {
+    const incoming = key === "region" ? normalizedRegion : saved.browser[key];
+    if (!deepEqual(currentBrowser[key], incoming)) {
+      browserUpdates[key] = incoming;
+      browserChanged = true;
+    }
+  }
+
+  // 2) Region groups: patch only when normalized groups differ.
+  const nextGroups = normalizeGroups(
+    saved.regionGroups,
+    saved.browser.highlights.map((highlight) => highlight.id),
+  );
+  const groupsChanged = !deepEqual(session.useRegionGroupStore.getState().groups, nextGroups);
+
+  // 3) Track store: reuse existing track object references whenever unchanged.
+  const currentTracksState = session.useTrackStore.getState();
+  const existingById = new Map(
+    currentTracksState.tracks.map((track) => [track.base.id, track] as const),
+  );
+  const resolvedTracks: AnyTrackInstance[] = [];
+  const trackSets = saved.trackSets ?? [];
+  const hiddenTrackIds = saved.hiddenTrackIds ?? [];
+  const setsChanged = !deepEqual(currentTracksState.trackSets, trackSets);
+  const visibilityChanged = !deepEqual(currentTracksState.hiddenTrackIds, hiddenTrackIds);
+  let tracksChanged =
+    saved.tracks.length !== currentTracksState.tracks.length ||
+    !deepEqual(currentTracksState.pinnedTrackIds, saved.pinnedTrackIds);
+
+  for (let i = 0; i < saved.tracks.length; i++) {
+    const incoming = saved.tracks[i];
+    const existing = existingById.get(incoming.base.id);
+    if (existing && sameTrackForSync(existing, incoming)) {
+      resolvedTracks.push(existing);
+      if (currentTracksState.tracks[i] !== existing) tracksChanged = true;
+      continue;
+    }
+    tracksChanged = true;
+    const adjusted =
+      existing &&
+      isDerivedHeightTrack(incoming) &&
+      existing.type === incoming.type &&
+      existing.base.display === incoming.base.display &&
+      deepEqual(existing.config, incoming.config)
+        ? { ...incoming, base: { ...incoming.base, height: existing.base.height } }
+        : incoming;
+    const validated = createTrackStore({
+      modules: currentTracksState.registry.modules,
+      tracks: [adjusted],
+    }).getState().tracks[0];
+    resolvedTracks.push(
+      existing?.interaction !== undefined
+        ? { ...validated, interaction: existing.interaction }
+        : validated,
+    );
+  }
+
+  // Every track is valid, so apply all three. The groups follow the highlights.
+  if (browserChanged) {
+    session.useBrowserStore.setState(
+      browserUpdates as Partial<ReturnType<typeof session.useBrowserStore.getState>>,
+    );
+  }
+  if (groupsChanged) session.useRegionGroupStore.setState({ groups: nextGroups });
+  if (tracksChanged || setsChanged || visibilityChanged) {
+    const ordered =
+      tracksChanged || setsChanged
+        ? orderTracksWithPins(resolvedTracks, saved.pinnedTrackIds, trackSets)
+        : { tracks: currentTracksState.tracks, order: currentTracksState.order };
+    session.useTrackStore.setState({
+      tracks: ordered.tracks,
+      order: ordered.order,
+      pinnedTrackIds: deepEqual(currentTracksState.pinnedTrackIds, saved.pinnedTrackIds)
+        ? currentTracksState.pinnedTrackIds
+        : [...new Set(saved.pinnedTrackIds)],
+      trackSets: setsChanged ? trackSets : currentTracksState.trackSets,
+      hiddenTrackIds: visibilityChanged ? hiddenTrackIds : currentTracksState.hiddenTrackIds,
+    });
+  }
+}
+
+function orderTracksWithPins(
+  tracks: AnyTrackInstance[],
+  pinnedTrackIds: readonly string[],
+  trackSets: readonly TrackSet[],
+) {
+  const byId = new Map(tracks.map((track) => [track.base.id, track]));
+  const blocks = getTrackBlocks({ order: [...byId.keys()], pinnedTrackIds, trackSets });
+  const byTrackId = new Map(
+    blocks.flatMap((block) => block.trackIds.map((id) => [id, block] as const)),
+  );
+  const ordered = new Set(
+    pinnedTrackIds.flatMap((id) => {
+      const block = byTrackId.get(id);
+      return block ? [block] : [];
+    }),
+  );
+  for (const block of blocks) ordered.add(block);
+  const order = [...ordered].flatMap(({ trackIds }) => trackIds);
+  return { tracks: order.map((id) => byId.get(id)!), order };
 }
