@@ -119,6 +119,19 @@ it.each(["pointerdown", "contextmenu", "blur", "Escape"])(
   },
 );
 
+it("adds no global dismissal listeners when tracks and controls mount", async () => {
+  const documentListeners = vi.spyOn(document, "addEventListener");
+  const windowListeners = vi.spyOn(window, "addEventListener");
+  await act(async () =>
+    store
+      .getState()
+      .addTrack(module.create({ base: { id: "two", title: "Two", height: 16 }, config: {} })),
+  );
+  expect(container.querySelector('[aria-label="Actions for track Two"]')).not.toBeNull();
+  expect(documentListeners.mock.calls.filter(([name]) => name === "contextmenu")).toEqual([]);
+  expect(windowListeners.mock.calls.filter(([name]) => name === "blur")).toEqual([]);
+});
+
 it("discards data tooltip content when its renderer context changes", async () => {
   await hoverData();
   await advance();
