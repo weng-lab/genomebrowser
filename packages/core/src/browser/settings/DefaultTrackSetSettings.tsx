@@ -100,11 +100,18 @@ export function DefaultTrackSetSettings({
       <Stack spacing={1.5}>
         <Typography variant="subtitle2">Tracks</Typography>
         <Typography variant="body2" color="text.secondary">
-          Each child keeps its own data and settings. Hide the track set to pause its data requests.
+          {trackSet.visible
+            ? "Hide the track set to pause its data requests."
+            : "Checked tracks will appear when you turn on Show track set."}
         </Typography>
         <TrackSetSortControls trackSet={trackSet} />
         {childIds.map((id) => (
-          <TrackSetChild key={id} trackId={id} scopeTrackIds={trackSet.trackIds} />
+          <TrackSetChild
+            key={id}
+            trackId={id}
+            scopeTrackIds={trackSet.trackIds}
+            parentVisible={trackSet.visible}
+          />
         ))}
       </Stack>
       <Box sx={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
@@ -176,21 +183,29 @@ function TrackSetDisplay({ trackSetId }: { trackSetId: string }) {
 function TrackSetChild({
   trackId,
   scopeTrackIds,
+  parentVisible,
 }: {
   trackId: string;
   scopeTrackIds: readonly string[];
+  parentVisible: boolean;
 }) {
   const { useTrackStore, useBrowserStore } = useGenomeBrowser();
   const title = useTrackStore((state) => state.getTrack(trackId)?.base.title);
-  const visible = useTrackStore((state) => !state.hiddenTrackIds.includes(trackId));
+  const showWithSet = useTrackStore((state) => !state.hiddenTrackIds.includes(trackId));
   const setVisibility = useTrackStore((state) => state.setTrackVisibility);
   const busy = useBrowserStore((state) => state.isLoading);
   return (
     <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
       <Checkbox
         sx={{ mt: 0.5 }}
-        checked={visible}
-        slotProps={{ input: { "aria-label": `Show ${title}` } }}
+        checked={showWithSet}
+        slotProps={{
+          input: {
+            "aria-label": parentVisible
+              ? `Show ${title}`
+              : `Show ${title} when the track set is shown`,
+          },
+        }}
         onChange={(_, checked) => setVisibility(trackId, checked)}
       />
       <Accordion disableGutters sx={{ flex: 1, minWidth: 0 }}>

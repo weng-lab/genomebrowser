@@ -157,6 +157,32 @@ function groupStores() {
   };
 }
 
+it("configures which children will appear before showing a hidden set", async () => {
+  const stores = groupStores();
+  stores.trackStore.getState().updateTrackSet("set", { visible: false });
+  stores.trackStore.getState().setTrackVisibility("one", false);
+  probe = await renderWithProbe(<GenomeBrowser sizing="fixed" {...stores} />);
+  await chooseTrackSetAction(probe, "Signals", "Settings for track set Signals");
+  const dialog = document.querySelector('[role="dialog"]')!;
+  const child = dialog.querySelector<HTMLInputElement>(
+    '[aria-label="Show Signal one when the track set is shown"]',
+  )!;
+  expect(dialog.textContent).toContain(
+    "Checked tracks will appear when you turn on Show track set.",
+  );
+  expect(child.checked).toBe(false);
+  await probe.measure(() => child.click());
+  expect(child.checked).toBe(true);
+  expect(document.querySelector('[data-track-id="one"]')).toBeNull();
+
+  const showSet = [...dialog.querySelectorAll("label")]
+    .find((label) => label.textContent === "Show track set")!
+    .querySelector("input")!;
+  await probe.measure(() => showSet.click());
+  expect(document.querySelector('[data-track-id="one"]')).not.toBeNull();
+  expect(child.getAttribute("aria-label")).toBe("Show Signal one");
+});
+
 it("inherits the host theme for group chrome and the default dialog without changing scientific colors", async () => {
   const stores = groupStores();
   const light = createTheme({
