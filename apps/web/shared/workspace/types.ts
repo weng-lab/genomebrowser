@@ -33,4 +33,6 @@ export type WorkspacePanel = {
 export type WorkspaceTab = WorkspacePanel & {
   /** Names what the tab shows, so opening it again shows the open tab instead of a second one. */
   id: string;
+  /** Required: a tab that is not shown is only its icon, with the title in a tooltip. */
+  icon: ReactNode;
 };

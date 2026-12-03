@@ -3,10 +3,11 @@ import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
-import { type KeyboardEvent, type MouseEvent, useId } from "react";
+import Tooltip from "@mui/material/Tooltip";
+import { type ComponentProps, type KeyboardEvent, type MouseEvent, useId } from "react";
 import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
-import { primarySurfaceSx } from "../../ui/theme";
+import { primarySurfaceSx, visuallyHidden } from "../../ui/theme";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { PanelToggleButton } from "./PanelToggleButton";
 import { Resizable } from "./Resizable";
@@ -27,8 +28,9 @@ type TabbedPanelProps = {
 };
 
 /**
- * The right panel: a strip of closable tabs in its title row, like an editor's, over the
- * shown tab's content. Open tabs stay mounted while another shows, so their state survives.
+ * The right panel: a compact strip of closable tabs in its title row over the shown tab's
+ * content. Inactive tabs shrink to their icon, so many fit in a narrow panel. Open tabs stay
+ * mounted while another shows, so their state survives.
  */
 export function TabbedPanel({
   main,
@@ -87,63 +89,70 @@ export function TabbedPanel({
             scrollButtons="auto"
             textColor="inherit"
             aria-label="Right panel tabs"
-            slotProps={{ indicator: { sx: { bgcolor: "primary.contrastText" } } }}
-            sx={{ flexGrow: 1, minWidth: 0, alignSelf: "stretch", minHeight: 0 }}
+            // The selected tab draws its own inset underline.
+            slotProps={{ indicator: { sx: { display: "none" } } }}
+            sx={{
+              flexGrow: 1,
+              minWidth: 0,
+              alignSelf: "stretch",
+              minHeight: 0,
+              pl: 0.5,
+              "& .MuiTabs-list": { gap: 0.25, height: "100%" },
+            }}
           >
-            {shown.map((tab) => (
-              <Tab
-                key={tab.id}
-                value={tab.id}
-                id={tabId(tab.id)}
-                aria-controls={panelId(tab.id)}
-                aria-keyshortcuts="Delete"
-                // A div, so the close button inside it is not a button inside a button.
-                component="div"
-                icon={
-                  tab.icon ? (
+            {shown.map((tab) => {
+              const selected = tab === active;
+              return (
+                <CompactTab
+                  key={tab.id}
+                  value={tab.id}
+                  // Inactive tabs show only their icon, so the tooltip names them.
+                  tooltip={selected ? "" : tab.title}
+                  id={tabId(tab.id)}
+                  aria-controls={panelId(tab.id)}
+                  aria-keyshortcuts="Delete"
+                  icon={
                     <Box component="span" aria-hidden sx={{ display: "flex" }}>
                       {tab.icon}
                     </Box>
-                  ) : undefined
-                }
-                iconPosition="start"
-                label={
-                  <>
-                    <Box
-                      component="span"
-                      sx={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}
-                    >
-                      {tab.title}
-                    </Box>
-                    <IconButton
-                      component="span"
-                      size="small"
-                      // Delete closes the focused tab, so the button stays out of the tab order.
-                      tabIndex={-1}
-                      aria-label={`Close ${tab.title}`}
-                      title={`Close ${tab.title}`}
-                      onClick={(event: MouseEvent) => {
-                        event.stopPropagation();
-                        onClose(tab.id);
-                      }}
-                      sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
-                    >
-                      <Close sx={{ fontSize: 16 }} />
-                    </IconButton>
-                  </>
-                }
-                onKeyDown={(event: KeyboardEvent) => {
-                  if (event.key !== "Delete") return;
-                  event.preventDefault();
-                  closeFromKeyboard(tab.id);
-                }}
-                // A middle click closes a tab, as in an editor.
-                onAuxClick={(event: MouseEvent) => {
-                  if (event.button === 1) onClose(tab.id);
-                }}
-                sx={tabSx}
-              />
-            ))}
+                  }
+                  iconPosition="start"
+                  label={
+                    <>
+                      <Box component="span" sx={selected ? titleSx : visuallyHidden}>
+                        {tab.title}
+                      </Box>
+                      {selected && (
+                        <IconButton
+                          component="span"
+                          size="small"
+                          // Delete closes the focused tab, so the button stays out of the tab order.
+                          tabIndex={-1}
+                          aria-label={`Close ${tab.title}`}
+                          title={`Close ${tab.title}`}
+                          onClick={(event: MouseEvent) => {
+                            event.stopPropagation();
+                            onClose(tab.id);
+                          }}
+                          sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
+                        >
+                          <Close sx={{ fontSize: 16 }} />
+                        </IconButton>
+                      )}
+                    </>
+                  }
+                  onKeyDown={(event: KeyboardEvent) => {
+                    if (event.key !== "Delete") return;
+                    event.preventDefault();
+                    closeFromKeyboard(tab.id);
+                  }}
+                  // A middle click closes a tab, as in an editor.
+                  onAuxClick={(event: MouseEvent) => {
+                    if (event.button === 1) onClose(tab.id);
+                  }}
+                />
+              );
+            })}
           </Tabs>
           <PanelToggleButton side="right" open onToggle={onHide} tooltipPlacement="bottom" />
         </Box>
@@ -172,16 +181,51 @@ export function TabbedPanel({
   );
 }
 
+type CompactTabProps = ComponentProps<typeof Tab> & { tooltip: string };
+
+/**
+ * A tab in the compact strip: icon only until selected, then icon, title, and close button,
+ * with an inset underline. `Tabs` passes its selection props through to the `Tab`.
+ */
+function CompactTab({ tooltip, ...props }: CompactTabProps) {
+  return (
+    <Tooltip title={tooltip} placement="bottom" describeChild>
+      {/* A div, so the close button inside it is not a button inside a button. */}
+      <Tab {...props} component="div" sx={tabSx} />
+    </Tooltip>
+  );
+}
+
+const titleSx = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" } as const;
+
 const tabSx = {
   minHeight: 0,
   minWidth: 0,
   maxWidth: 220,
   py: 0,
-  pl: 1.5,
-  pr: 0.5,
+  px: 1.25,
   textTransform: "none",
   typography: "body2",
   flexWrap: "nowrap",
   whiteSpace: "nowrap",
-  "& .MuiTab-icon": { mr: 1, "& svg": { fontSize: 18 } },
+  opacity: 0.72,
+  "&:hover": { opacity: 1 },
+  "& .MuiTab-icon": { m: 0, "& svg": { fontSize: 18 } },
+  "&.Mui-selected": {
+    opacity: 1,
+    fontWeight: 500,
+    pl: 1.5,
+    pr: 0.5,
+    "& .MuiTab-icon": { mr: 1 },
+    "&::after": {
+      content: '""',
+      position: "absolute",
+      left: 10,
+      right: 10,
+      bottom: 0,
+      height: 3,
+      borderRadius: "3px 3px 0 0",
+      bgcolor: "secondary.light",
+    },
+  },
 } as const;

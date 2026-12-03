@@ -34,7 +34,9 @@ it("retains panel state across page remounts and resets them with the workspace"
             title={pageId}
             left={pageId === "c" ? undefined : { title: "Items", children: <Left /> }}
             right={
-              pageId === "c" ? undefined : [{ id: "tools", title: "Tools", children: <Right /> }]
+              pageId === "c"
+                ? undefined
+                : [{ id: "tools", title: "Tools", icon: <span />, children: <Right /> }]
             }
           >
             <Center />

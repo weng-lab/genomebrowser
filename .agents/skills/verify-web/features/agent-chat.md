@@ -6,7 +6,7 @@ Agent chat lets a signed-in user ask the integrated agent in the browser's `AI A
 
 - `chat-send` sends a message from `Message the agent` with `Send` (or Enter), shows it under `You` in the `Agent conversation` log, and shows the agent's reply and tool steps under `Agent`.
 - `chat-stop` shows `Stop` and `Working…` while a run is in progress; `Stop` ends the run and keeps changes already applied.
-- `chat-tab` shows the chat as the `AI Assist` tab, the first tab in the right panel's tab strip. `Close AI Assist` on the tab removes it from the strip but keeps the conversation and any run going; the `AI Assist` button in the title row opens it again as it was.
+- `chat-tab` shows the chat as the `AI Assist` tab, the first tab in the right panel's tab strip. Tabs that are not shown appear as their icon only, named in a tooltip; the shown tab has its title and a `Close AI Assist` button. Closing removes the tab from the strip but keeps the conversation and any run going; the `AI Assist` button in the title row opens it again as it was.
 - `chat-thread` keeps one conversation per session: it reappears after a reload, and `New conversation` (shown only when no run is in progress) starts it clean.
 - `chat-switch-warning` asks `Your agent is still working. Switching sessions will stop it.` before opening another session during a run.
 - `control-lock` dims the browser and shows `The agent has control of the browser while it works.` with `Stop` while the agent holds control; an external MCP client's hold shows `Take back control` instead.

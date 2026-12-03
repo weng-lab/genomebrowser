@@ -26,7 +26,14 @@ function setup() {
           title="Home"
           subtitle="Overview"
           left={{ title: "Projects", children: <p>Project list</p> }}
-          right={[{ id: "assistant", title: "Assistant", children: <p>Assistant content</p> }]}
+          right={[
+            {
+              id: "assistant",
+              title: "Assistant",
+              icon: <span />,
+              children: <p>Assistant content</p>,
+            },
+          ]}
         >
           <p>Home content</p>
         </WorkspacePage>

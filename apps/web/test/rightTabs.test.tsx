@@ -44,9 +44,19 @@ function setup() {
         <WorkspacePage
           title="Browser"
           right={[
-            { id: "assist", title: "Assist", children: <Counter name="Assist" /> },
-            { id: "settings", title: "Settings", children: <Counter name="Settings" /> },
-            { id: "download", title: "Download", children: <Counter name="Download" /> },
+            { id: "assist", title: "Assist", icon: <span />, children: <Counter name="Assist" /> },
+            {
+              id: "settings",
+              title: "Settings",
+              icon: <span />,
+              children: <Counter name="Settings" />,
+            },
+            {
+              id: "download",
+              title: "Download",
+              icon: <span />,
+              children: <Counter name="Download" />,
+            },
           ]}
         >
           <Opener />
@@ -113,6 +123,7 @@ it("reopens a closed main tab as it was from the title row's button", () => {
   setup();
   clickText("Assist 0");
   clickText("Open settings");
+  click('#right-panel [role="tab"]');
   close("Assist");
   expect(tabs()).toEqual(["Settings"]);
 
