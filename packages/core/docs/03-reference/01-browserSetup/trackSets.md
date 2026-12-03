@@ -48,6 +48,7 @@ All actions return the store's [TrackMutationResult](trackStore.md#mutation-resu
 | `updateTrackSetDisplay(id, display)`                            | Validate the display against every child, then commit all changes atomically.                                                                      |
 | `moveTrackItem(source, destination)`                            | Reorder or transfer a track, move a whole set, or create a pair. See [placement](#movetrackitem-trackmovesource-and-trackmovedestination).         |
 | `moveTrackSet(id, direction)`                                   | Move past the adjacent set or standalone track with `"up"` or `"down"`. At a boundary, succeed without moving. Pinned sets must be unpinned first. |
+| `sortTrackSet(id, rules)`                                       | Apply ordered [sort rules](#sort-tracks-within-a-set) to the set's children. The set keeps its position. Unpin the set before sorting.             |
 | `ungroupTrackSet(id)`                                           | Remove the parent and show each child as a standalone track. Keep their configuration, order, and pins.                                            |
 
 `INVALID_TRACK_SET` reports invalid parent metadata, conflicting IDs, duplicate membership, or unsupported nesting. `TRACK_SET_NOT_FOUND` reports an unknown parent. `TRACK_NOT_FOUND` reports a missing child or insertion anchor. `INVALID_TRACK_ORDER` reports an anchor outside its specified destination set or an order that splits set members. `INTERACTION_BLOCKED` reports a prohibited membership transfer or pinned placement. Display changes can also return module validation failures.
@@ -60,6 +61,12 @@ Removing or moving members prunes membership. If a previously larger set is redu
 
 Pinning any child makes its entire set a pinned block. The browser's pin toggle pins/unpins all children while preserving other pins. Pinned tracks and sets cannot move or change membership; tracks cannot enter pinned sets or move above pinned blocks. Unpin before rearranging.
 
+## Read the current order as blocks
+
+Import `getTrackBlocks` from `@weng-lab/genomebrowser` and pass the track store's current state. It returns one `TrackBlock` per standalone track or set, in display order. Each block contains its `id`, its ordered `trackIds`, its effective `pinned` flag, and `trackSet` for a grouped block. Any pinned member pins the whole block. Hidden tracks remain in the result.
+
+The `TrackSetOrder` input contains `order`, `trackSets`, and `pinnedTrackIds`. This supports consumers that need to compute an order without splitting sets. Flatten the resulting block order to track IDs before calling [reorderTracks](trackStore.md#reordertracks).
+
 ## Settings UI
 
 `GenomeBrowser` supplies a MUI settings window and controls without an extra settings-component prop. A thin bracket in a 16-unit left gutter spans each set; expanded sets add no full-width parent row or always-visible name. Hover or focus reveals the title. Click the bracket's dots for Settings and adjacent Move up/Move down actions. Right-click the bracket for the complete menu, including pin and show/hide actions.
@@ -71,6 +78,12 @@ The settings window applies changes live. It offers `Show track set`, `Allow mov
 The window uses a compact, viewport-constrained layout with a draggable Configure header, close icon, and scrollable body. Escape closes it and restores focus to its connected opener. The browser remains accessible while it is open. Gutter colors, menus, and settings inherit the host's MUI theme; scientific colors come from track configuration. Core installs no theme provider or global reset.
 
 Hidden sets retain a compact marker whose arrow shows them again. A visible set with all children independently hidden retains its menu so settings can enable a child. Move and pin controls are disabled while interactions are blocked; hiding remains available to cancel requests.
+
+## Sort tracks within a set
+
+In the set's settings window, under **Tracks**, choose **Sort by**, choose a **Direction**, and click **Sort tracks in set**. The available fields are title, track type, and metadata on the children. Hidden children are included. Ties retain their current order and missing values are last in either direction. The sort works with transfers locked. Unpin the set before sorting.
+
+To sort programmatically, get the available `TrackSortOption` values with `getTrackSortFields(children)`, then pass one or more `TrackSortRule` values to `sortTrackSet`. Each rule combines an option with `"ascending"` or `"descending"`. Rules take precedence in array order.
 
 ## Dragging and membership
 

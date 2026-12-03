@@ -22,7 +22,20 @@ export type {
 } from "./browser/state/browserStore";
 export { createTrackStore } from "./browser/state/trackStore";
 export type { TrackStore, TrackStoreInstance, TrackStoreOptions } from "./browser/state/trackStore";
-export type { TrackSet, TrackSetInput } from "./browser/state/trackSets";
+export { getTrackBlocks } from "./browser/state/trackSets";
+export type { TrackBlock, TrackSet, TrackSetInput, TrackSetOrder } from "./browser/state/trackSets";
+export {
+  getTrackSortFields,
+  getTrackSortValueTypes,
+  sortTrackItems,
+} from "./browser/state/trackSort";
+export type {
+  TrackSortDirection,
+  TrackSortOption,
+  TrackSortRule,
+  TrackSortValue,
+  TrackSortValueType,
+} from "./browser/state/trackSort";
 export type { TrackMoveSource, TrackMoveDestination } from "./browser/state/trackPlacement";
 export type { ModuleRegistry } from "./modules/registry";
 export { useGenomeBrowser } from "./browser/state/browserContextState";

@@ -18,6 +18,7 @@ import {
 import {
   getTrackSet,
   findTrackSet,
+  getTrackBlocks,
   parseTrackSet,
   validateTrackSets,
   retainTrackSets,
@@ -27,6 +28,7 @@ import {
   type TrackSet,
   type TrackSetInput,
 } from "./trackSets";
+import { sortTrackItems, type TrackSortRule } from "./trackSort";
 
 export type TrackStoreOptions<
   Modules extends readonly AnyTrackModule[] = readonly AnyTrackModule[],
@@ -55,6 +57,7 @@ export type TrackStore<Modules extends readonly AnyTrackModule[] = readonly AnyT
     source: TrackMoveSource,
     destination: TrackMoveDestination,
   ) => TrackMutationResult;
+  sortTrackSet: (id: string, rules: readonly TrackSortRule[]) => TrackMutationResult;
   moveTrackSet: (id: string, direction: "up" | "down") => TrackMutationResult;
   setTrackVisibility: (id: string, visible: boolean) => TrackMutationResult;
   order: string[];
@@ -240,6 +243,20 @@ export function createTrackStore<
           });
         }
         return mutationOk;
+      },
+      sortTrackSet: (id, rules) => {
+        const state = get();
+        const blocks = getTrackBlocks(state);
+        const block = blocks.find(({ trackSet }) => trackSet?.id === id);
+        if (!block) return mutationError("TRACK_SET_NOT_FOUND", "That track set no longer exists.");
+        if (block.pinned)
+          return mutationError("INTERACTION_BLOCKED", "Unpin the track set to sort its tracks.");
+        const tracks = new Map(state.tracks.map((track) => [getTrackId(track), track]));
+        const sortedIds = sortTrackItems(block.trackIds, rules, (trackId) => tracks.get(trackId)!);
+        if (sortedIds.every((id, index) => id === block.trackIds[index])) return mutationOk;
+        return state.reorderTracks(
+          blocks.flatMap((item) => (item === block ? sortedIds : item.trackIds)),
+        );
       },
       moveTrackSet: (id, direction) => {
         const result = getAdjacentTrackSetPlacement(get(), id, direction);

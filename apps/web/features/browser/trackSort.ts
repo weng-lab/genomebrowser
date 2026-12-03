@@ -1,4 +1,10 @@
-import type { AnyTrackInstance, TrackStoreInstance } from "@weng-lab/genomebrowser";
+import {
+  getTrackBlocks,
+  getTrackSortFields,
+  type AnyTrackInstance,
+  type TrackStore,
+  type TrackStoreInstance,
+} from "@weng-lab/genomebrowser";
 import {
   applyTrackSort,
   type TrackSortDirection,
@@ -7,52 +13,16 @@ import {
   type TrackSortValue,
 } from "@weng-lab/genomebrowser-ui";
 
-const titleField: TrackSortOption = {
-  id: "title",
-  label: "Title",
-  value: (track) => track.base.title,
-};
-
-const typeField: TrackSortOption = {
-  id: "type",
-  label: "Track type",
-  value: (track) => track.type,
-};
-
-/** A metadata field, named as typed. `meta:` IDs can't clash with `title` and `type`. */
-const metadataField = (name: string): TrackSortOption => ({
-  id: `meta:${name}`,
-  label: name,
-  // Only the track's own fields: every object inherits names such as `constructor`.
-  value: ({ metadata }) => (metadata && Object.hasOwn(metadata, name) ? metadata[name] : undefined),
-});
-
-// Field names in natural order, ignoring case, as text values sort.
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-
-/** Every field the tracks can be sorted by: Title, Track type, then their metadata fields. */
-function sortFields(tracks: readonly AnyTrackInstance[]) {
-  const names = new Set(tracks.flatMap((track) => Object.keys(track.metadata ?? {})));
-  return [titleField, typeField, ...[...names].toSorted(collator.compare).map(metadataField)];
-}
-
-/**
- * The fields the Sort tracks dialog offers for the session's tracks: Title, then each other
- * field whose sort could change the order. That takes at least two different values among
- * the unpinned tracks, since pinned tracks keep their positions. A track without the field
- * counts as one value, so a single tagged track is enough.
- */
-export function getTrackSortOptions({
-  tracks,
-  pinnedTrackIds,
-}: {
-  tracks: readonly AnyTrackInstance[];
-  pinnedTrackIds: readonly string[];
-}): TrackSortOption[] {
-  const pinned = new Set(pinnedTrackIds);
-  const unpinned = tracks.filter((track) => !pinned.has(track.base.id));
-  return sortFields(tracks).filter(
-    (field) => field === titleField || distinctValues(unpinned, field) > 1,
+/** Title plus fields with different values among the blocks the dialog can move. */
+export function getTrackSortOptions(
+  state: Pick<TrackStore, "tracks" | "order" | "trackSets" | "pinnedTrackIds">,
+): TrackSortOption[] {
+  const firstIds = new Set(
+    getTrackBlocks(state).flatMap(({ pinned, trackIds }) => (pinned ? [] : [trackIds[0]])),
+  );
+  const sortable = state.tracks.filter((track) => firstIds.has(track.base.id));
+  return getTrackSortFields(sortable).filter(
+    (field) => field.id === "title" || distinctValues(sortable, field) > 1,
   );
 }
 
@@ -79,7 +49,7 @@ export function sortTracks(
   trackStore: TrackStoreInstance,
   sort: readonly TrackSortRequest[],
 ): SortOutcome {
-  const available = sortFields(trackStore.getState().tracks);
+  const available = getTrackSortFields(trackStore.getState().tracks);
   const rules: TrackSortRule[] = [];
   const unknown: string[] = [];
   for (const { field, direction = "ascending" } of sort) {

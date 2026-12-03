@@ -19,6 +19,7 @@ import { useGenomeBrowser } from "../state/browserContextState";
 import { getTrackSet } from "../state/trackSets";
 import { TrackSettingsPanel } from "./TrackSettingsPanel";
 import { TrackSetSettingsModal } from "./TrackSetSettingsModal";
+import { TrackSetSortControls } from "./TrackSetSortControls";
 import type { SettingsPosition } from "./types";
 
 /** Built-in track-set settings, mounted by the browser. */
@@ -101,6 +102,7 @@ export function DefaultTrackSetSettings({
         <Typography variant="body2" color="text.secondary">
           Each child keeps its own data and settings. Hide the track set to pause its data requests.
         </Typography>
+        <TrackSetSortControls trackSet={trackSet} />
         {childIds.map((id) => (
           <TrackSetChild key={id} trackId={id} scopeTrackIds={trackSet.trackIds} />
         ))}

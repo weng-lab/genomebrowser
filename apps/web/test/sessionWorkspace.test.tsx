@@ -859,42 +859,63 @@ it("keeps conflict recovery after another session is deleted", async () => {
   expect(server.stored.get(alpha)!.revision).toBe(4);
 });
 
-it("sorts the open session's tracks by a metadata field and saves the order", async () => {
-  const saved = defaults();
-  // Unpinned, so the sort rather than the ruler's pin puts Coordinates first.
-  const id = server.add("Alpha", {
-    ...saved,
-    tracks: saved.tracks.toReversed().map((track, index) => ({
+it.each(["standalone tracks", "a track set and a standalone track"])(
+  "sorts and saves a session with %s by a metadata field",
+  async (layout) => {
+    const grouped = layout.startsWith("a track set");
+    const saved = defaults();
+    const tracks = saved.tracks.toReversed().map((track, index) => ({
       ...track,
-      metadata: { Replicate: 3 - index },
-    })),
-    pinnedTrackIds: [],
-  });
-  await visit(`/browser/${id}`);
-  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
-  const titles = () => server.stored.get(id)!.snapshot.tracks.map(({ base }) => base.title);
-  expect(titles()).toEqual(["Human cCREs", "GENCODE 50 basic", "Coordinates"]);
+      metadata: {
+        Replicate: 3 - index,
+        ...(grouped && index === 2 && { ChildOnly: "hidden from sort options" }),
+      },
+    }));
+    const id = server.add("Alpha", {
+      ...saved,
+      tracks: grouped ? [tracks[0], tracks[2], tracks[1]] : tracks,
+      pinnedTrackIds: [],
+      ...(grouped && {
+        trackSets: [
+          { id: "annotations", title: "Annotations", trackIds: ["ccres", "ruler"], visible: true },
+        ],
+      }),
+    });
+    await visit(`/browser/${id}`);
+    await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+    const titles = () => server.stored.get(id)!.snapshot.tracks.map(({ base }) => base.title);
+    expect(titles()).toEqual(
+      grouped
+        ? ["Human cCREs", "Coordinates", "GENCODE 50 basic"]
+        : ["Human cCREs", "GENCODE 50 basic", "Coordinates"],
+    );
 
-  await click(withText("button", "Sort tracks"));
-  const picker = document.querySelector<HTMLInputElement>(
-    '[role="dialog"] input[role="combobox"]',
-  )!;
-  await act(async () => {
-    picker.focus();
-    picker.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-  });
-  // Each option shows its label, then the kind of value it holds.
-  const offered = [...document.querySelectorAll('[role="option"]')];
-  expect(offered.map(({ children }) => [...children].map((part) => part.textContent))).toEqual([
-    ["Title", "Text"],
-    ["Track type", "Text"],
-    ["Replicate", "Number"],
-  ]);
-  await click(offered[2]);
-  await click(withText("button", "Apply order"));
-  await vi.waitFor(() => expect(closeTab()).toBe(false));
-  expect(titles()).toEqual(["Coordinates", "GENCODE 50 basic", "Human cCREs"]);
-});
+    await click(withText("button", "Sort tracks"));
+    if (grouped) expect(text()).toContain("Track sets move together");
+    const picker = document.querySelector<HTMLInputElement>(
+      '[role="dialog"] input[role="combobox"]',
+    )!;
+    await act(async () => {
+      picker.focus();
+      picker.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    // Each option shows its label, then the kind of value it holds.
+    const offered = [...document.querySelectorAll('[role="option"]')];
+    expect(offered.map(({ children }) => [...children].map((part) => part.textContent))).toEqual([
+      ["Title", "Text"],
+      ["Track type", "Text"],
+      ["Replicate", "Number"],
+    ]);
+    await click(offered[2]);
+    await click(withText("button", "Apply order"));
+    await vi.waitFor(() => expect(closeTab()).toBe(false));
+    expect(titles()).toEqual(
+      grouped
+        ? ["GENCODE 50 basic", "Human cCREs", "Coordinates"]
+        : ["Coordinates", "GENCODE 50 basic", "Human cCREs"],
+    );
+  },
+);
 
 it("asks a signed-out user to sign in", async () => {
   server.user = null;
@@ -1046,7 +1067,7 @@ it("budgets session readers when the open session changes", async () => {
   `);
 });
 
-it("renders saved groups and their settings and autosaves gutter visibility changes", async () => {
+it("saves child sorting from set settings and gutter visibility changes", async () => {
   const id = server.add("Grouped session", {
     ...defaults(),
     trackSets: [
@@ -1071,6 +1092,24 @@ it("renders saved groups and their settings and autosaves gutter visibility chan
   });
   await vi.waitFor(() =>
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Annotations"),
+  );
+  const direction = [
+    ...document.querySelectorAll<HTMLElement>('[role="dialog"] [role="combobox"]'),
+  ].find((select) =>
+    select
+      .getAttribute("aria-labelledby")
+      ?.split(" ")
+      .some((id) => document.getElementById(id)?.textContent === "Direction"),
+  )!;
+  await act(async () => direction.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+  await click(withText('[role="option"]', "Descending"));
+  await click(withText('[role="dialog"] button', "Sort tracks in set"));
+  await vi.waitFor(() =>
+    expect(server.stored.get(id)!.snapshot.tracks.map(({ base }) => base.id)).toEqual([
+      "ruler",
+      "ccres",
+      "genes",
+    ]),
   );
   await click(withText('[role="dialog"] button', "Close"));
   await act(async () => {

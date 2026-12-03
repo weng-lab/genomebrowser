@@ -389,6 +389,33 @@ const runCommand = (name: string, params: object) =>
 const savedMetadata = () =>
   server.stored.get(alpha)!.snapshot.tracks.map(({ base, metadata }) => [base.id, metadata]);
 
+it("moves a track set together for the agent and saves the returned order", async () => {
+  const { snapshot } = server.stored.get(alpha)!;
+  snapshot.pinnedTrackIds = [];
+  snapshot.trackSets = [
+    { id: "annotations", title: "Annotations", trackIds: ["ruler", "ccres"], visible: true },
+  ];
+  await reload();
+  await enableRemoteControl();
+
+  // A flat sort would put GENCODE between the members of the set.
+  await runCommand("sort_tracks", { by: [{ field: "title", direction: "descending" }] });
+  const ids = ["genes", "ruler", "ccres"];
+  expect(reply(0).result).toEqual({
+    ok: true,
+    value: {
+      tracks: [
+        { id: "genes", title: "GENCODE 50 basic" },
+        { id: "ruler", title: "Coordinates" },
+        { id: "ccres", title: "Human cCREs" },
+      ],
+    },
+  });
+  await vi.waitFor(() =>
+    expect(server.stored.get(alpha)!.snapshot.tracks.map(({ base }) => base.id)).toEqual(ids),
+  );
+});
+
 it("sorts tracks by a metadata field for the agent", async () => {
   await enableRemoteControl();
   await runCommand("set_track_metadata", { trackIds: ["genes"], set: { Replicate: 10 } });

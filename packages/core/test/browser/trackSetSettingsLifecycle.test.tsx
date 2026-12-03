@@ -90,3 +90,73 @@ it.each(["API ungroup", "menu extraction", "delete child", "batched ID reuse"])(
     );
   },
 );
+
+it("sorts only the selected set by child metadata and respects pinning", async () => {
+  const browserStore = createBrowserStore({
+    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    region: { chromosome: "chr1", start: 1000, end: 2000 },
+    trackWidth: 600,
+  });
+  const trackSet = {
+    id: "ranked",
+    title: "Ranked",
+    trackIds: ["low", "missing", "high"],
+    allowTrackTransfer: false,
+  };
+  const trackStore = createTrackStore({
+    modules: [module],
+    tracks: [
+      module.create({ base: { id: "before", title: "Before" }, config: {}, metadata: { Rank: 0 } }),
+      module.create({ base: { id: "low", title: "Low" }, config: {}, metadata: { Rank: 2 } }),
+      module.create({ base: { id: "missing", title: "Missing" }, config: {} }),
+      module.create({ base: { id: "high", title: "High" }, config: {}, metadata: { Rank: 10 } }),
+      module.create({ base: { id: "after", title: "After" }, config: {}, metadata: { Rank: 20 } }),
+    ],
+    trackSets: [trackSet],
+    hiddenTrackIds: ["high"],
+  });
+  probe = await renderWithProbe(
+    <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
+  );
+  await chooseTrackSetAction(probe, "Ranked", "Settings for track set Ranked");
+  const choose = async (label: string, value: string) => {
+    const select = [...document.querySelectorAll<HTMLElement>('dialog [role="combobox"]')].find(
+      (element) =>
+        element
+          .getAttribute("aria-labelledby")
+          ?.split(" ")
+          .some((id) => document.getElementById(id)?.textContent === label),
+    )!;
+    await probe!.measure(() =>
+      select.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })),
+    );
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (element) => element.textContent === value,
+    )!;
+    await probe!.measure(() => option.click());
+  };
+  await choose("Sort by", "Rank");
+  await choose("Direction", "Descending");
+  const button = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find(
+    (element) => element.textContent === "Sort tracks in set",
+  )!;
+  const before = trackStore.getState();
+  await probe.measure(() => button.click());
+  expect(trackStore.getState().order).toEqual(["before", "high", "low", "missing", "after"]);
+  expect(trackStore.getState().trackSets).toBe(before.trackSets);
+  expect(trackStore.getState().hiddenTrackIds).toEqual(["high"]);
+  expect(
+    [...document.querySelectorAll('dialog input[aria-label^="Show "]')].map((input) =>
+      input.getAttribute("aria-label"),
+    ),
+  ).toEqual(["Show High", "Show Low", "Show Missing"]);
+
+  await probe.measure(() => trackStore.getState().setPinnedTrackIds(["low"]));
+  expect(button.disabled).toBe(true);
+  const pinned = trackStore.getState().order;
+  expect(trackStore.getState().sortTrackSet("ranked", [])).toMatchObject({
+    ok: false,
+    code: "INTERACTION_BLOCKED",
+  });
+  expect(trackStore.getState().order).toBe(pinned);
+});
