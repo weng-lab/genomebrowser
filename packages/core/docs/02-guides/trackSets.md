@@ -70,7 +70,7 @@ Move toward the target's top or bottom quarter to switch to an insertion line an
 
 Inside the current set, dragging only reorders children, including at its exact top and bottom boundaries. To leave, move outside those bounds and release at `Move out of track set`. To join a different set, release at `Move to track set: <title>`. Drag the bracket to move the whole set while keeping its children together.
 
-See the [drag scenario table](../03-reference/01-browserSetup/trackSets.md#dragging-and-membership) for edge targets, hidden sets, restrictions, and cancellation. A child leaving a two-track set automatically makes the remaining child standalone.
+See the [drag scenario table](../03-reference/01-browserSetup/trackSets.md#dragging-and-membership) for edge targets, hidden sets, restrictions, and cancellation. A child leaving a two-track set automatically makes the remaining child visible as a standalone track.
 
 ## Configure the parent and its children
 
@@ -107,7 +107,7 @@ Core keeps runtime state in the host-owned track store. An embedding that persis
 
 Save serializable configuration rather than the entire Zustand state, module registry, callbacks, fetched data, or resources. Restore interaction callbacks through the host application. `trackSets` alone does not contain the tracks' data URLs or settings.
 
-Membership reductions automatically remove empty parents and ungroup a single remaining child from a previously larger set. Save the resulting state after the operation; do not recreate the old parent from an earlier snapshot. Reordering within a set preserves its membership. Explicitly initialized single-child sets remain valid.
+Membership reductions automatically remove empty parents and show a single remaining child from a previously larger set as a standalone track. Save the resulting state after the operation; do not recreate the old parent from an earlier snapshot. Reordering within a set preserves its membership. Explicitly initialized single-child sets remain valid.
 
 ## Supported scope
 

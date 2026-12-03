@@ -36,7 +36,7 @@ Unpin the source and destination before moving a track. In the set's settings, e
 
 A drag inside its current parent's bounds, including the exact edges, only reorders children. Move outside those bounds to see `Move out of track set`. Over a standalone target, the middle half offers a new set and the outer quarters offer reordering. Pinned or transfer-locked targets have no valid membership preview. See the [drag scenario table](03-reference/01-browserSetup/trackSets.md#dragging-and-membership).
 
-If a parent disappears after moving or deleting a member, check its remaining count. A previously larger set is automatically removed when only one child remains. The survivor becomes standalone and keeps its settings, effective visibility, position, and pin priority.
+If a parent disappears after moving or deleting a member, check its remaining count. A previously larger set is automatically removed when only one child remains. The survivor becomes visible as a standalone track and keeps its settings, position, and pin priority.
 
 ## A region is rejected or clipped
 

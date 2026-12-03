@@ -30,8 +30,8 @@ function createStore(
   });
 }
 
-it("dissolves a reduced set in the same update as an outward move, preserving placement and track settings", () => {
-  const store = createStore({ hiddenTrackIds: ["b"] });
+it("dissolves a reduced set in the same update as an outward move, showing the remaining track in place", () => {
+  const store = createStore({ hiddenTrackIds: ["b", "c", "outside"] });
   const survivor = store.getState().getTrack("b");
   const updates: ReturnType<typeof store.getState>[] = [];
   store.subscribe((state) => updates.push(state));
@@ -44,23 +44,34 @@ it("dissolves a reduced set in the same update as an outward move, preserving pl
     { id: "other", title: "Other", trackIds: ["c"], visible: true },
   ]);
   expect(state.getTrack("b")).toEqual(survivor);
-  expect(state.hiddenTrackIds).toEqual(["b"]);
+  expect(state.hiddenTrackIds).toEqual(["c", "outside"]);
   expect(state.pinnedTrackIds).toEqual(["pin"]);
   expect(updates).toHaveLength(1);
   expect(updates[0].trackSets).toEqual(state.trackSets);
 });
 
-it("dissolves the source when transferring a member to another set", () => {
-  const store = createStore();
+it("shows the survivor and keeps a transferred hidden child hidden in its new set", () => {
+  const store = createStore({ hiddenTrackIds: ["a", "b"] });
   expect(
     store
       .getState()
       .moveTrackItem({ kind: "track", id: "a" }, { trackSetId: "other", beforeTrackId: "c" }),
   ).toEqual({ ok: true });
   expect(store.getState().order).toEqual(["pin", "b", "outside", "a", "c", "last"]);
+  expect(store.getState().hiddenTrackIds).toEqual(["a"]);
   expect(store.getState().trackSets).toEqual([
     { id: "other", title: "Other", trackIds: ["c", "a"], visible: true },
   ]);
+});
+
+it("shows an individually hidden track moved out of a set that stays intact", () => {
+  const store = createStore({
+    trackSets: [{ id: "group", title: "Signals", trackIds: ["a", "b", "c"] }],
+    hiddenTrackIds: ["a", "b"],
+  });
+  expect(store.getState().moveTrackItem({ kind: "track", id: "a" }, {})).toEqual({ ok: true });
+  expect(store.getState().trackSets[0].trackIds).toEqual(["b", "c"]);
+  expect(store.getState().hiddenTrackIds).toEqual(["b"]);
 });
 
 it("keeps two-member sets intact for internal reordering and rejected transfers", () => {
@@ -81,13 +92,13 @@ it("keeps two-member sets intact for internal reordering and rejected transfers"
   expect(store.getState().trackSets[0].trackIds).toEqual(["a", "b"]);
 });
 
-it("keeps the remaining track hidden when its parent was hidden", () => {
+it("shows the remaining track when its parent was hidden", () => {
   const store = createStore({
     trackSets: [{ id: "group", title: "Signals", trackIds: ["a", "b"], visible: false }],
   });
   expect(store.getState().moveTrackItem({ kind: "track", id: "a" }, {})).toEqual({ ok: true });
   expect(store.getState().trackSets).toEqual([]);
-  expect(store.getState().hiddenTrackIds).toEqual(["b"]);
+  expect(store.getState().hiddenTrackIds).toEqual([]);
   expect(store.getState().order).toEqual(["pin", "b", "outside", "c", "last", "a"]);
 });
 
@@ -128,7 +139,7 @@ it.each(["removeTrack", "setTracks", "applyTrackChanges"] as const)(
   },
 );
 
-it("handles batch removal down to one hidden track atomically", () => {
+it("shows the remaining track after batch removal from a hidden set", () => {
   const store = createStore({
     trackSets: [
       {
@@ -145,6 +156,6 @@ it("handles batch removal down to one hidden track atomically", () => {
   expect(store.getState().applyTrackChanges({ remove: ["a", "b"] })).toEqual({ ok: true });
   expect(store.getState().trackSets).toEqual([]);
   expect(store.getState().order).toEqual(["pin", "c", "outside", "last"]);
-  expect(store.getState().hiddenTrackIds).toEqual(["c"]);
+  expect(store.getState().hiddenTrackIds).toEqual([]);
   expect(updates).toHaveLength(1);
 });

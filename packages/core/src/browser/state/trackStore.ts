@@ -17,6 +17,7 @@ import {
 } from "./trackPlacement";
 import {
   getTrackSet,
+  findTrackSet,
   parseTrackSet,
   validateTrackSets,
   retainTrackSets,
@@ -167,9 +168,18 @@ export function createTrackStore<
       },
       ungroupTrackSet: (id) => {
         const state = get();
-        if (!getTrackSet(id, state.trackSets))
+        const trackSet = getTrackSet(id, state.trackSets);
+        if (!trackSet)
           return mutationError("TRACK_SET_NOT_FOUND", `No track set found for id: ${id}`);
-        setState({ trackSets: state.trackSets.filter((trackSet) => trackSet.id !== id) });
+        const members = new Set(trackSet.trackIds);
+        const hiddenTrackIds = state.hiddenTrackIds.filter((trackId) => !members.has(trackId));
+        setState({
+          trackSets: state.trackSets.filter((item) => item !== trackSet),
+          hiddenTrackIds:
+            hiddenTrackIds.length === state.hiddenTrackIds.length
+              ? state.hiddenTrackIds
+              : hiddenTrackIds,
+        });
         return mutationOk;
       },
       updateTrackSetDisplay: (id, display) => {
@@ -211,15 +221,24 @@ export function createTrackStore<
         const state = get();
         const result = getTrackPlacement(state, source, destination);
         if (!result.ok) return result;
-        if (result.state)
+        if (result.state) {
+          const showMovedTrack =
+            source.kind === "track" &&
+            destination.trackSetId === undefined &&
+            destination.groupWithTrackId === undefined &&
+            state.hiddenTrackIds.includes(source.id) &&
+            findTrackSet(source.id, state.trackSets) !== undefined;
           setState({
             ...result.state,
             ...ungroupReducedTrackSets(state.trackSets, {
               trackSets: result.state.trackSets,
-              hiddenTrackIds: state.hiddenTrackIds,
+              hiddenTrackIds: showMovedTrack
+                ? state.hiddenTrackIds.filter((id) => id !== source.id)
+                : state.hiddenTrackIds,
               pinnedTrackIds: state.pinnedTrackIds,
             }),
           });
+        }
         return mutationOk;
       },
       moveTrackSet: (id, direction) => {

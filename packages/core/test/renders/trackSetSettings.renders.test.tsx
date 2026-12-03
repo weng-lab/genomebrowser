@@ -132,7 +132,8 @@ it.each(["mixed", "same"])(
     await probe.measure(() => ungroup.click());
     expect(useTrackStore.getState().trackSets).toEqual([]);
     expect(useTrackStore.getState().tracks).toHaveLength(4);
-    expect(useTrackStore.getState().hiddenTrackIds).toEqual(["two"]);
+    expect(useTrackStore.getState().hiddenTrackIds).toEqual([]);
+    expect(document.querySelector('[data-track-id="two"]')).not.toBeNull();
   },
 );
 

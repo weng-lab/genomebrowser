@@ -1087,6 +1087,53 @@ it("renders saved groups and their settings and autosaves gutter visibility chan
   expect(document.querySelector('[data-track-id="ccres"]')).toBeNull();
 });
 
+it.each(["Remove track set", "Remove from track set"] as const)(
+  "restores previously hidden tracks after %s and reopening the session",
+  async (action) => {
+    const id = server.add("Grouped session", {
+      ...defaults(),
+      trackSets: [
+        { id: "annotations", title: "Annotations", trackIds: ["genes", "ccres"], visible: true },
+      ],
+      hiddenTrackIds: ["ccres"],
+    });
+    const sessionPath = `/browser/${id}`;
+    const ccres = () => document.querySelector('[data-track-id="ccres"]');
+    await visit(sessionPath);
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-track-set-id="annotations"]')).not.toBeNull(),
+    );
+    expect(ccres()).toBeNull();
+    if (action === "Remove track set") {
+      await act(async () =>
+        document
+          .querySelector('[aria-label="Actions for track set Annotations"]')!
+          .dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true })),
+      );
+      await click(document.querySelector('[aria-label="Settings for track set Annotations"]'));
+      await click(withText('[role="dialog"] button', action));
+    } else {
+      await act(async () =>
+        document
+          .querySelector('[data-track-drag-handle="genes"]')!
+          .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+      );
+      await click(withText('[role="menuitem"]', action));
+    }
+    expect(ccres()).not.toBeNull();
+    await vi.waitFor(() => {
+      const saved = server.stored.get(id)!.snapshot;
+      expect(saved.trackSets ?? []).toEqual([]);
+      expect(saved.hiddenTrackIds ?? []).toEqual([]);
+    });
+
+    probe!.unmount();
+    await visit(sessionPath);
+    await vi.waitFor(() => expect(ccres()).not.toBeNull());
+    expect(document.querySelector('[data-track-set-id="annotations"]')).toBeNull();
+  },
+);
+
 // Switching the left panel renders the frame around the browser, not the browser itself.
 it("budgets the browser when the side bar switches the left panel", async () => {
   const a = server.add("Alpha", defaults());

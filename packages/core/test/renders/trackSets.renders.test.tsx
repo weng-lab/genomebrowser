@@ -83,7 +83,7 @@ it("owns set membership, atomic shared display updates, ordering and round trips
     "dense",
     "dense",
   ]);
-  expect(restored.getState().hiddenTrackIds).toEqual(["two"]);
+  expect(restored.getState().hiddenTrackIds).toEqual([]);
 });
 
 it("hides set children from layout and fetch demand without destroying their settings or cached results", async () => {
@@ -144,7 +144,8 @@ it("hides set children from layout and fetch demand without destroying their set
   await probe.measure(() => useTrackStore.getState().ungroupTrackSet("set"));
   expect(bracket()).toBeNull();
   expect(document.querySelector('[data-track-set-id="set"]')).toBeNull();
-  expect(document.querySelectorAll("[data-track-id]")).toHaveLength(3);
+  expect(document.querySelectorAll("[data-track-id]")).toHaveLength(4);
+  expect(document.querySelector('[data-track-id="two"]')).not.toBeNull();
 });
 
 it("cancels hidden children and ignores a late response while preserving healthy siblings", async () => {

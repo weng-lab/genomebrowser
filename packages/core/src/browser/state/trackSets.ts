@@ -165,7 +165,7 @@ export function retainTrackSets(
   });
 }
 
-/** Ungroup parents reduced to one member, preserving the survivor's visibility and pin priority. */
+/** Ungroup parents reduced to one member, showing the survivor and preserving its pin priority. */
 export function ungroupReducedTrackSets(
   previous: readonly TrackSet[],
   next: {
@@ -188,7 +188,7 @@ export function ungroupReducedTrackSets(
   const pinPriority = new Map(next.pinnedTrackIds.map((id, index) => [id, index]));
   for (const trackSet of reduced) {
     const survivor = trackSet.trackIds[0];
-    if (!trackSet.visible) hidden.add(survivor);
+    hidden.delete(survivor);
     const original = previousById.get(trackSet.id)!;
     let firstPin: string | undefined;
     let firstPriority = Infinity;

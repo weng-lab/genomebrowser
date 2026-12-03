@@ -48,7 +48,7 @@ All actions return the store's [TrackMutationResult](trackStore.md#mutation-resu
 | `updateTrackSetDisplay(id, display)`                            | Validate the display against every child, then commit all changes atomically.                                                                      |
 | `moveTrackItem(source, destination)`                            | Reorder or transfer a track, move a whole set, or create a pair. See [placement](#movetrackitem-trackmovesource-and-trackmovedestination).         |
 | `moveTrackSet(id, direction)`                                   | Move past the adjacent set or standalone track with `"up"` or `"down"`. At a boundary, succeed without moving. Pinned sets must be unpinned first. |
-| `ungroupTrackSet(id)`                                           | Remove the parent, retaining child tracks, configuration, order, individual visibility, and pins. Parent visibility no longer suppresses children. |
+| `ungroupTrackSet(id)`                                           | Remove the parent and show each child as a standalone track. Keep their configuration, order, and pins.                                            |
 
 `INVALID_TRACK_SET` reports invalid parent metadata, conflicting IDs, duplicate membership, or unsupported nesting. `TRACK_SET_NOT_FOUND` reports an unknown parent. `TRACK_NOT_FOUND` reports a missing child or insertion anchor. `INVALID_TRACK_ORDER` reports an anchor outside its specified destination set or an order that splits set members. `INTERACTION_BLOCKED` reports a prohibited membership transfer or pinned placement. Display changes can also return module validation failures.
 
@@ -56,7 +56,7 @@ All actions return the store's [TrackMutationResult](trackStore.md#mutation-resu
 
 A child renders only when its parent is visible and its ID is absent from `hiddenTrackIds`. Showing a parent does not enable independently hidden children. Hiding a parent suppresses new fetch demand, aborts pending requests, and ignores late results. Successful data and resources remain cached while the tracks exist; showing a child reuses compatible results or fetches for current demand. One child's error does not replace healthy siblings.
 
-Removing or moving members prunes membership. If a previously larger set is reduced to one child, the parent is automatically removed and the survivor becomes standalone in place. Its configuration, effective visibility, and pin priority are preserved. Empty parents are removed too. This also applies to reductions through `setTracks` and `applyTrackChanges`. Internal reordering does not ungroup a set, and explicitly created or restored single-child sets remain valid.
+Removing or moving members prunes membership. If a previously larger set is reduced to one child, the parent is automatically removed and the survivor becomes visible as a standalone track in place, with its configuration and pin priority preserved. Empty parents are removed too. This also applies to reductions through `setTracks` and `applyTrackChanges`. Internal reordering does not ungroup a set, and explicitly created or restored single-child sets remain valid.
 
 Pinning any child makes its entire set a pinned block. The browser's pin toggle pins/unpins all children while preserving other pins. Pinned tracks and sets cannot move or change membership; tracks cannot enter pinned sets or move above pinned blocks. Unpin before rearranging.
 
@@ -66,7 +66,7 @@ Pinning any child makes its entire set a pinned block. The browser's pin toggle 
 
 The settings window applies changes live. It offers `Show track set`, `Allow moving tracks into or out of this set`, independent child checkboxes, and expandable regular child settings. Same-type batch updates through [TrackSettingsPanel](../03-trackDefinition/trackSettings.md#tracksettingspanel) are scoped to the set. Rename the parent through `updateTrackSet`; the built-in form has no title field.
 
-`Display all children` lists only the intersection of supported display modes. A disabled `Mixed` value appears only when the current child modes differ. With no common mode, the control is disabled. `Remove track set` keeps its tracks and closes the window.
+`Display all children` lists only the intersection of supported display modes. A disabled `Mixed` value appears only when the current child modes differ. With no common mode, the control is disabled. `Remove track set` makes its children visible as standalone tracks and closes the window.
 
 The window uses a compact, viewport-constrained layout with a draggable Configure header, close icon, and scrollable body. Escape closes it and restores focus to its connected opener. The browser remains accessible while it is open. Gutter colors, menus, and settings inherit the host's MUI theme; scientific colors come from track configuration. Core installs no theme provider or global reset.
 
@@ -91,7 +91,7 @@ The middle-half target is geometric, not time-based. Continuing toward a standal
 
 Set `allowTrackTransfer: false` to block individual tracks entering or leaving. Both source and destination must allow a membership change. Internal reordering and moving the whole unpinned set remain available. Invalid drag targets have no preview, and corresponding transfer-menu actions are disabled. This setting does not prevent explicit child deletion, `ungroupTrackSet`, or replacing store state.
 
-Escape, pointer cancellation, window blur, resizing, store replacement, and intervening layout/data changes cancel a drag. Successful placement retains track configuration, individual visibility, and reusable data. Leaving a two-member set automatically ungroups the survivor in the same operation.
+Escape, pointer cancellation, window blur, resizing, store replacement, and intervening layout/data changes cancel a drag. Successful placement retains track configuration and reusable data. A child moved to a standalone position becomes visible. A child moved into another set keeps its individual visibility setting. Leaving a two-member set automatically ungroups and shows the survivor in the same operation.
 
 For keyboard alternatives, focus a track's left-margin handle and press Enter, Space, Shift+F10, or the Context Menu key. Choose Move to track set or Remove from track set; removing places the child immediately after its former set. Arrow keys navigate menu items and Escape closes the menu. Per-track top/bottom controls reorder within the current set. The bracket popup and context menu offer adjacent Move up/Move down actions.
 

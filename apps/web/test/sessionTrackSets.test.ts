@@ -100,7 +100,7 @@ it("restores saved content while keeping the app's compact control column", () =
   });
 });
 
-it("saves automatic ungrouping and the survivor's visibility across session restoration", () => {
+it("restores the survivor as a visible standalone track after automatic ungrouping", () => {
   const stores = createStores("hg38")!;
   stores.useTrackStore.getState().createTrackSet({
     id: "annotations",
@@ -114,11 +114,12 @@ it("saves automatic ungrouping and the survivor's visibility across session rest
   );
   const saved = snapshot(stores);
   expect(saved.trackSets).toBeUndefined();
-  expect(saved.hiddenTrackIds).toEqual(["ccres"]);
+  expect(saved.hiddenTrackIds).toBeUndefined();
   const restored = createStores("hg38")!;
   restore(restored, sessionSnapshotSchema.parse(JSON.parse(JSON.stringify(saved))));
   expect(snapshot(restored)).toEqual(saved);
   expect(restored.useTrackStore.getState().getTrack("ccres")).toEqual(remaining);
+  expect(restored.useTrackStore.getState().hiddenTrackIds).toEqual([]);
 });
 
 it("round-trips a track set created by grouping two existing tracks", () => {

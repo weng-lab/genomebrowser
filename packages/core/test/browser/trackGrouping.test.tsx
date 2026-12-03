@@ -72,7 +72,7 @@ it("groups a member leaving another set and ungroups the source survivor atomica
   expect(store.getState().trackSets).toEqual([
     { id: "track-set-1", title: "Track set 1", trackIds: ["two", "one"], visible: true },
   ]);
-  expect(store.getState().hiddenTrackIds).toEqual(["gap"]);
+  expect(store.getState().hiddenTrackIds).toEqual([]);
   expect(store.getState().order).toEqual(["pin", "gap", "two", "one", "last"]);
 });
 

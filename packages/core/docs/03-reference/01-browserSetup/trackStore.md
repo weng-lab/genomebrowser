@@ -142,7 +142,7 @@ if (!added.ok) console.error(added.error);
 
 ### removeTrack
 
-`removeTrack(id: string): TrackMutationResult` removes an existing track. A missing ID produces a failure result. Removing a pinned track retains its ID in `pinnedTrackIds`, so adding it again restores its pinned placement. If removing members leaves one child in a previously larger track set, the store automatically ungroups it while preserving its effective visibility, pin priority and position. This also applies to membership reductions through `setTracks` and `applyTrackChanges`.
+`removeTrack(id: string): TrackMutationResult` removes an existing track. A missing ID produces a failure result. Removing a pinned track retains its ID in `pinnedTrackIds`, so adding it again restores its pinned placement. If removing members leaves one child in a previously larger track set, the store automatically shows it as a standalone track, preserving its pin priority and position. This also applies to membership reductions through `setTracks` and `applyTrackChanges`.
 
 ## Updating a track
 
