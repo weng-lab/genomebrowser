@@ -122,8 +122,12 @@ function walkSourceFiles(dir, out = []) {
 
 function resolveOnDisk(repoRoot, fromRel, spec) {
   const base = posix.normalize(posix.join(posix.dirname(fromRel), spec));
-  const candidates = [
-    base,
+  const candidates = [base];
+  if (/\.[cm]?js$/i.test(base)) {
+    const stem = base.replace(/\.[cm]?js$/i, "");
+    candidates.push(`${stem}.ts`, `${stem}.tsx`, `${stem}.mts`, `${stem}.cts`, `${stem}.jsx`);
+  }
+  candidates.push(
     `${base}.ts`,
     `${base}.tsx`,
     `${base}.mts`,
@@ -136,7 +140,7 @@ function resolveOnDisk(repoRoot, fromRel, spec) {
     `${base}/index.tsx`,
     `${base}/index.js`,
     `${base}/index.mjs`,
-  ];
+  );
   for (const candidate of candidates) {
     const full = join(repoRoot, candidate);
     if (existsSync(full) && statSync(full).isFile()) return candidate;
@@ -425,11 +429,15 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       write(path, `${source}\n`);
     }
 
-    // Also test on-disk .tsx resolution and disallowing .tsx files directly under features/*/commands/
+    // Also test on-disk .tsx resolution (extensionless and .js-substituted) and disallowing .tsx files directly under features/*/commands/
     write("apps/web/features/browser/Widget.tsx", "export const Widget = () => null;\n");
     write(
       "apps/web/features/browser/commands/importTsx.ts",
       'export { Widget } from "../Widget";\n',
+    );
+    write(
+      "apps/web/features/browser/commands/importJsToTsx.ts",
+      'export { Widget } from "../Widget.js";\n',
     );
     write("apps/web/features/browser/commands/badCommand.tsx", "export const bad = 1;\n");
 
@@ -478,6 +486,11 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
           `extensionless .tsx import from commands/ should fail (cwd ${cwd})`,
         );
         assert.equal(
+          diagnosticsByKey.get("apps/web/features/browser/commands/importJsToTsx.ts:1")?.code,
+          "genomebrowser(import-boundaries)",
+          `.js-specifier import resolving to .tsx from commands/ should fail (cwd ${cwd})`,
+        );
+        assert.equal(
           diagnosticsByKey.get("apps/web/features/browser/commands/badCommand.tsx:1")?.code,
           "genomebrowser(import-boundaries)",
           `.tsx file under features/*/commands/ should fail (cwd ${cwd})`,
@@ -494,6 +507,7 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       ...byFile.keys(),
       "apps/web/features/browser/Widget.tsx",
       "apps/web/features/browser/commands/importTsx.ts",
+      "apps/web/features/browser/commands/importJsToTsx.ts",
       "apps/web/features/browser/commands/badCommand.tsx",
     ]) {
       rmSync(join(fixture, path));

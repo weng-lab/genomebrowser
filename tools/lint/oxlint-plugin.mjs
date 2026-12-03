@@ -277,10 +277,19 @@ function canUsePlatformServer(info) {
 }
 
 function resolvesToTsxModule(fromAbs, spec) {
-  if (/\.[cm]?tsx$/i.test(spec)) return true;
+  if (/\.[cm]?[jt]sx$/i.test(spec)) return true;
   if (!fromAbs || !spec.startsWith(".")) return false;
   const absTarget = resolve(dirname(fromAbs), spec);
-  return existsSync(`${absTarget}.tsx`) || existsSync(resolve(absTarget, "index.tsx"));
+  if (/\.[cm]?js$/i.test(spec)) {
+    const stem = absTarget.replace(/\.[cm]?js$/i, "");
+    return !existsSync(absTarget) && (existsSync(`${stem}.tsx`) || existsSync(`${stem}.jsx`));
+  }
+  return (
+    existsSync(`${absTarget}.tsx`) ||
+    existsSync(`${absTarget}.jsx`) ||
+    existsSync(resolve(absTarget, "index.tsx")) ||
+    existsSync(resolve(absTarget, "index.jsx"))
+  );
 }
 
 const importBoundaries = {
