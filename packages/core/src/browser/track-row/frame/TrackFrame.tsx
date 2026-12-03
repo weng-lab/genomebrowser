@@ -39,6 +39,7 @@ export function TrackFrame({
   const [hover, setHover] = useState(false);
   const contentGroupRef = useRef<SVGGElement>(null);
   const wrapperHeight = getTrackWrapperHeight(track, titleSize);
+  const compactControls = wrapperHeight < 80;
   const titleMargin = getTrackTitleMargin(track, titleSize);
   const contentClipId = useId();
   const openContextMenu = useContextMenuStore((state) => state.openContextMenu);
@@ -161,7 +162,13 @@ export function TrackFrame({
           strokeWidth={0.5}
           fill={track.base.color}
         />
-        <TrackControls track={track} marginWidth={controlWidth} wrapperHeight={wrapperHeight} />
+        <TrackControls
+          key={compactControls ? "compact" : "inline"}
+          track={track}
+          marginWidth={controlWidth}
+          wrapperHeight={wrapperHeight}
+          compact={compactControls}
+        />
         <line
           stroke={theme.palette.divider}
           x1={controlWidth}

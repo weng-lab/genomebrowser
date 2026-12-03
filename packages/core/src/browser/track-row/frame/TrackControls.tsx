@@ -20,17 +20,17 @@ export const TrackControls = memo(function TrackControls({
   track,
   marginWidth,
   wrapperHeight,
+  compact,
 }: {
   track: DrawnTrack;
   marginWidth: number;
   wrapperHeight: number;
+  compact: boolean;
 }) {
   const { useTrackStore } = useGenomeBrowser();
   const bar = useRef<SVGForeignObjectElement>(null);
   const [anchor, setAnchor] = useState<SVGElement | null>(null);
   const startDrag = useTrackDrag();
-  const compact = wrapperHeight < 80;
-  if (!compact && anchor) setAnchor(null);
   const openSettings = useSettingsStore((state) => state.openSettings);
   const moveTrackItem = useTrackStore((state) => state.moveTrackItem);
   const trackSetId = useTrackStore((state) => findTrackSet(track.base.id, state.trackSets)?.id);

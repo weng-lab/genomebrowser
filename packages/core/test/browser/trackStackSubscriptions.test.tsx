@@ -136,7 +136,7 @@ describe("TrackStack subscriptions", () => {
     const renderedInstances = (name: string) =>
       report.why(name).map(({ instance, renders }) => ({ instance, renders }));
     expect(renderedInstances("TrackControls")).toEqual([
-      { instance: "TrackControls#first", renders: 1 },
+      { instance: "TrackControls#first/compact", renders: 1 },
     ]);
     expect(renderedInstances("Renderer")).toEqual([{ instance: "Renderer#first", renders: 1 }]);
     expect(document.querySelector('[data-track-renderer="first"]')?.getAttribute("fill")).toBe(
