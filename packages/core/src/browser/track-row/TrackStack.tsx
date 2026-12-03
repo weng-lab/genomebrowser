@@ -24,12 +24,7 @@ export function TrackStack({
   return (
     <TrackStackContext.Provider value={stack}>
       {trackLayouts.map((layout) => (
-        <TrackRow
-          key={layout.id}
-          layout={layout}
-          visibleRegion={visibleRegion}
-          disableHover={false}
-        />
+        <TrackRow key={layout.id} layout={layout} visibleRegion={visibleRegion} />
       ))}
     </TrackStackContext.Provider>
   );

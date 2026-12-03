@@ -17,11 +17,9 @@ const trackRenderErrorPrefix = "[genomebrowser] Track render error";
 export function TrackRow({
   layout,
   visibleRegion,
-  disableHover,
 }: {
   layout: TrackLayout;
   visibleRegion: GenomicRegion;
-  disableHover: boolean;
 }) {
   const dataController = useDataController();
   const { marginWidth, trackWidth } = useTrackStack();
@@ -46,7 +44,6 @@ export function TrackRow({
           contentX={placement.x}
           contentWidth={placement.width}
           limitsDrag={dataState.status !== "loading"}
-          disableHover={disableHover}
         >
           <RenderErrorBoundary
             fallback={

@@ -15,7 +15,6 @@ export function TrackFrame({
   contentWidth,
   limitsDrag,
   onDragPointerDown,
-  disableHover,
   children,
 }: {
   track: DrawnTrack;
@@ -26,7 +25,6 @@ export function TrackFrame({
   /** Whether the content is loaded data that a drag must not scroll past. */
   limitsDrag: boolean;
   onDragPointerDown?: (event: React.PointerEvent<SVGRectElement>) => void;
-  disableHover: boolean;
   children: React.ReactNode;
 }) {
   const { marginWidth, gutterWidth, trackWidth, titleSize, registerContentGroup, panDrag } =
@@ -46,7 +44,6 @@ export function TrackFrame({
   const openContextMenu = useContextMenuStore((state) => state.openContextMenu);
   // Lets a browser export leave rulers out without the track store.
   const isRuler = useRegistry().get(track.type).isRuler;
-  const showHover = hover && !disableHover;
 
   // Registration owns the content transform so drag frames can move it without
   // a render. A layout effect paints a new position in the same frame as its data.
@@ -123,9 +120,7 @@ export function TrackFrame({
       <g
         data-track-export-exclude=""
         transform={`translate(${gutterWidth},0)`}
-        onMouseEnter={() => {
-          if (!disableHover) setHover(true);
-        }}
+        onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
       >
         <rect
@@ -175,7 +170,7 @@ export function TrackFrame({
           y2={wrapperHeight}
         />
       </g>
-      {showHover && (
+      {hover && (
         <rect
           data-track-export-exclude=""
           width={marginWidth + trackWidth}

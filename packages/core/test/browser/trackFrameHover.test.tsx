@@ -83,23 +83,13 @@ describe("track frame hover highlight", () => {
     expect(onDragPointerDown).toHaveBeenCalledOnce();
     expect(settingsStore.getState()).toMatchObject({ trackId: track.base.id });
   });
-
-  it("keeps the margin highlight disabled for swap previews", async () => {
-    await renderFrame({ disableHover: true });
-
-    await dispatchMouse(marginRect(), "mouseover");
-
-    expect(highlight()).toBeNull();
-  });
 });
 
 async function renderFrame({
-  disableHover = false,
   onDataHover,
   onDragPointerDown,
   settingsStore = createSettingsStore(),
 }: {
-  disableHover?: boolean;
   onDataHover?: () => void;
   onDragPointerDown?: (event: React.PointerEvent<SVGRectElement>) => void;
   settingsStore?: ReturnType<typeof createSettingsStore>;
@@ -147,7 +137,6 @@ async function renderFrame({
                 contentX={marginWidth}
                 contentWidth={trackWidth}
                 limitsDrag={false}
-                disableHover={disableHover}
                 onDragPointerDown={onDragPointerDown}
               >
                 <rect
