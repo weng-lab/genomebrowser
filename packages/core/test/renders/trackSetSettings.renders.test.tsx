@@ -119,6 +119,8 @@ it.each(["mixed", "same"])(
     await probe.measure(() =>
       useTrackStore.getState().updateTrack("one", { base: { display: "full" } }),
     );
+    const unchangedChild = useTrackStore.getState().getTrack("two");
+    const changedConfig = useTrackStore.getState().getTrack("one")?.config;
     await probe.measure(() => select.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
     const mixedOptions = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
     const mixed = mixedOptions.find((option) => option.textContent === "Mixed");
@@ -126,6 +128,13 @@ it.each(["mixed", "same"])(
     await probe.measure(() =>
       mixedOptions.find((option) => option.textContent === "dense")!.click(),
     );
+    const dense = useTrackStore.getState();
+    expect(dense.getTrack("two")).toBe(unchangedChild);
+    expect(dense.getTrack("one")?.config).toBe(changedConfig);
+    await probe.measure(() =>
+      expect(dense.updateTrackSetDisplay("set", "dense")).toEqual({ ok: true }),
+    );
+    expect(useTrackStore.getState()).toBe(dense);
     const ungroup = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
       (button) => button.textContent === "Remove track set",
     )!;
@@ -156,6 +165,31 @@ function groupStores() {
     }),
   };
 }
+
+it("keeps the track set and child visibility controls usable while loading", async () => {
+  const stores = groupStores();
+  probe = await renderWithProbe(<GenomeBrowser sizing="fixed" {...stores} />);
+  await chooseTrackSetAction(probe, "Signals", "Settings for track set Signals");
+  await probe.measure(() => stores.browserStore.setState({ isLoading: true }));
+  const dialog = document.querySelector('[role="dialog"]')!;
+  const toggle = (name: string) =>
+    [...dialog.querySelectorAll("label")]
+      .find((label) => label.textContent === name)!
+      .querySelector("input")!;
+  const remove = [...dialog.querySelectorAll("button")].find(
+    (button) => button.textContent === "Remove track set",
+  )!;
+  expect(remove.disabled).toBe(true);
+  expect(toggle("Allow moving tracks into or out of this set").disabled).toBe(true);
+  expect(toggle("Show track set").disabled).toBe(false);
+  expect(
+    dialog.querySelector<HTMLInputElement>('input[aria-label="Show Signal one"]')?.disabled,
+  ).toBe(false);
+  await probe.measure(() => remove.click());
+  expect(stores.trackStore.getState().trackSets).toHaveLength(1);
+  await probe.measure(() => toggle("Show track set").click());
+  expect(stores.trackStore.getState().trackSets[0].visible).toBe(false);
+});
 
 it("configures which children will appear before showing a hidden set", async () => {
   const stores = groupStores();

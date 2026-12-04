@@ -30,6 +30,13 @@ function createStore(
   });
 }
 
+it("reapplies pin priority when explicitly ungrouping a partially pinned set", () => {
+  const store = createStore({ pinnedTrackIds: ["a", "outside"] });
+  expect(store.getState().order).toEqual(["a", "b", "outside", "pin", "c", "last"]);
+  expect(store.getState().ungroupTrackSet("group")).toEqual({ ok: true });
+  expect(store.getState().order).toEqual(["a", "outside", "b", "pin", "c", "last"]);
+});
+
 it("dissolves a reduced set in the same update as an outward move, showing the remaining track in place", () => {
   const store = createStore({ hiddenTrackIds: ["b", "c", "outside"] });
   const survivor = store.getState().getTrack("b");

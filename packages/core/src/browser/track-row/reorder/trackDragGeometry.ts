@@ -66,6 +66,13 @@ export function getTrackDrop(
     source.kind === "track"
       ? blocks.find((block) => block.trackIds.includes(source.id))
       : undefined;
+  // A child of the first set can leave it through a small band above the SVG.
+  if (
+    y < 0 &&
+    (y < -TRACK_SET_EDGE_DROP_ZONE || sourceBlock !== blocks[0] || !sourceBlock?.trackSet)
+  )
+    return null;
+
   // The current set owns its full bounds, including edges shared with neighboring blocks.
   const drop =
     sourceBlock?.trackSet && !sourceBlock.pinned && y >= sourceBlock.y && y <= sourceBlock.end

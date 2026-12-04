@@ -41,6 +41,8 @@ Under [ADR 0007](0007-app-owned-mcp-redis-relay.md), each web client owned its l
 | `hiddenTrackIds` | Whole array | Yes | Individual track visibility. |
 | `regionGroups` | Whole array | Yes | Normalized against `browser.highlights` whenever either changes. |
 
+After merging track sections, the server and client reconcile membership and visibility against the merged tracks before validating the snapshot. They remove references to deleted tracks and ungroup sets reduced to one child using the same rules as the track store.
+
 ## Consequences
 
 Multiple web clients on one session stay in sync live—including viewport position—without merge conflicts across independent sections, and state MCP tools work with `0..N` open web clients. Redis stays ephemeral and tiny (pub/sub hints only, no cached snapshots). `packages/core` remains unaware of server sync and persistence.

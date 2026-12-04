@@ -149,7 +149,6 @@ function getDrop(session: DragSession, point: ReturnType<typeof svgPoint>) {
     Math.abs(point.y - session.startY) <= MIN_DRAG_DISTANCE ||
     point.x < 0 ||
     point.x > session.width ||
-    point.y < 0 ||
     point.y > session.totalHeight + APPEND_DROP_ALLOWANCE
   )
     return null;
@@ -203,7 +202,7 @@ function listenToDrag(
     if (event.pointerId === session.pointerId) finish();
   };
   const key = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !event.defaultPrevented) {
       event.preventDefault();
       finish();
     }
@@ -218,7 +217,7 @@ function listenToDrag(
   document.addEventListener("pointerup", up);
   document.addEventListener("pointercancel", cancel);
   document.addEventListener("lostpointercapture", cancel);
-  document.addEventListener("keydown", key);
+  document.addEventListener("keydown", key, true);
   window.addEventListener("blur", finish);
   window.addEventListener("resize", finish);
 
@@ -231,7 +230,7 @@ function listenToDrag(
     document.removeEventListener("pointerup", up);
     document.removeEventListener("pointercancel", cancel);
     document.removeEventListener("lostpointercapture", cancel);
-    document.removeEventListener("keydown", key);
+    document.removeEventListener("keydown", key, true);
     window.removeEventListener("blur", finish);
     window.removeEventListener("resize", finish);
     if (session.capture.hasPointerCapture?.(session.pointerId))

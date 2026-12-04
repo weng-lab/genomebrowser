@@ -9,6 +9,7 @@ import {
   defineTrackModule,
   type TrackSetInput,
 } from "../../src/lib";
+import { chooseTrackSetAction } from "../trackSetActions";
 
 function GroupingSignal({ data }: { data: number }) {
   return <rect data-signal={data} width={30} height={20} />;
@@ -261,6 +262,40 @@ it("does not offer grouping over a pinned track or outside a transfer-locked sou
   expect(document.querySelector("[data-track-drop-preview]")).toBeNull();
   await probe!.measure(() => pointer("pointerup", target.y + target.height / 2));
   expect(store.getState().trackSets).toHaveLength(1);
+});
+
+it("can drag a child above the first set and cancel that drag without closing settings", async () => {
+  const { store, bounds, pointer, start } = await mount([
+    { id: "first", title: "First", trackIds: ["one", "gap", "two"] },
+  ]);
+  await probe!.measure(() => {
+    store.getState().setPinnedTrackIds([]);
+    store.getState().reorderTracks(["one", "gap", "two", "pin", "last"]);
+  });
+  expect(bounds("one").y).toBe(0);
+  await chooseTrackSetAction(probe!, "First", "Settings for track set First");
+  const dialog = document.querySelector('[role="dialog"]')!;
+
+  await probe!.measure(() => start("gap"));
+  await probe!.measure(() => pointer("pointermove", -4));
+  expect(document.querySelector("[data-track-drop-preview]")?.textContent).toBe(
+    "Move out of track set",
+  );
+  await probe!.measure(() =>
+    dialog.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    ),
+  );
+  expect(document.querySelector("[data-track-drop-preview]")).toBeNull();
+  expect(document.querySelector('[role="dialog"]')).toBe(dialog);
+
+  await probe!.measure(() => start("gap"));
+  await probe!.measure(() => pointer("pointermove", -12));
+  expect(document.querySelector("[data-track-drop-preview]")).toBeNull();
+  await probe!.measure(() => pointer("pointermove", -4));
+  await probe!.measure(() => pointer("pointerup", -4));
+  expect(store.getState().order).toEqual(["gap", "one", "two", "pin", "last"]);
+  expect(store.getState().trackSets[0].trackIds).toEqual(["one", "two"]);
 });
 
 it.each(["middle", "top edge", "bottom edge", "top boundary", "bottom boundary"])(

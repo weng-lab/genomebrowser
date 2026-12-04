@@ -61,7 +61,9 @@ export function ContextMenuController() {
       closeContextMenu();
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeContextMenu();
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      closeContextMenu();
     };
     const handleScroll = (event: Event) => {
       if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
@@ -69,11 +71,11 @@ export function ContextMenuController() {
     };
 
     document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("scroll", handleScroll, true);
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("scroll", handleScroll, true);
       const returnTo = focusBeforeMenu.current;
       focusBeforeMenu.current = null;

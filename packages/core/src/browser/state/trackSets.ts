@@ -152,11 +152,30 @@ export function getTrackBlocks(state: TrackSetOrder): TrackBlock[] {
   return [...blocks.values()];
 }
 
-export function retainTrackSets(
-  trackSets: readonly TrackSet[],
+type TrackMembership = {
+  trackSets: readonly TrackSet[];
+  hiddenTrackIds: readonly string[];
+  pinnedTrackIds: readonly string[];
+};
+
+/** Reconcile track-set membership and child visibility with the tracks that still exist. */
+export function retainTrackMembership(
   tracks: readonly AnyTrackInstance[],
-) {
+  membership: TrackMembership,
+): TrackMembership {
   const ids = new Set(tracks.map((track) => track.base.id));
+  const hiddenTrackIds = membership.hiddenTrackIds.filter((id) => ids.has(id));
+  return ungroupReducedTrackSets(membership.trackSets, {
+    pinnedTrackIds: membership.pinnedTrackIds,
+    trackSets: retainTrackSets(membership.trackSets, ids),
+    hiddenTrackIds:
+      hiddenTrackIds.length === membership.hiddenTrackIds.length
+        ? membership.hiddenTrackIds
+        : hiddenTrackIds,
+  });
+}
+
+function retainTrackSets(trackSets: readonly TrackSet[], ids: ReadonlySet<string>) {
   if (trackSets.every((trackSet) => trackSet.trackIds.every((id) => ids.has(id)))) return trackSets;
 
   return trackSets.flatMap((trackSet) => {
@@ -166,14 +185,7 @@ export function retainTrackSets(
 }
 
 /** Ungroup parents reduced to one member, showing the survivor and preserving its pin priority. */
-export function ungroupReducedTrackSets(
-  previous: readonly TrackSet[],
-  next: {
-    trackSets: readonly TrackSet[];
-    hiddenTrackIds: readonly string[];
-    pinnedTrackIds: readonly string[];
-  },
-) {
+export function ungroupReducedTrackSets(previous: readonly TrackSet[], next: TrackMembership) {
   if (next.trackSets === previous) return next;
   const previousById = new Map(previous.map((trackSet) => [trackSet.id, trackSet]));
   const reduced = next.trackSets.filter(

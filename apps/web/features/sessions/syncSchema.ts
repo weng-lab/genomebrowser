@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { retainTrackMembership } from "@weng-lab/genomebrowser/track-order";
 import { regionGroupSchema } from "../browser/regions/regionGroupSchema";
 import { normalizeGroups } from "../browser/regions/regionGroups";
 import { sessionIdSchema, sessionInputSchema } from "./schema";
@@ -230,7 +231,12 @@ export function applySessionPatch(
     ? { ...current.snapshot.browser, ...patch.browser, assembly: current.snapshot.browser.assembly }
     : current.snapshot.browser;
   const tracks = patch.tracks ?? current.snapshot.tracks;
-  const pinnedTrackIds = patch.pinnedTrackIds ?? current.snapshot.pinnedTrackIds;
+  // Separate tab edits can leave a set member or hidden ID pointing to a deleted track.
+  const membership = retainTrackMembership(tracks, {
+    pinnedTrackIds: patch.pinnedTrackIds ?? current.snapshot.pinnedTrackIds,
+    trackSets: patch.trackSets ?? current.snapshot.trackSets ?? [],
+    hiddenTrackIds: patch.hiddenTrackIds ?? current.snapshot.hiddenTrackIds ?? [],
+  });
   const rawGroups = patch.regionGroups ?? current.snapshot.regionGroups;
   const regionGroups =
     patch.browser?.highlights !== undefined || patch.regionGroups !== undefined
@@ -244,9 +250,9 @@ export function applySessionPatch(
     version: 1,
     browser,
     tracks,
-    pinnedTrackIds,
-    trackSets: patch.trackSets ?? current.snapshot.trackSets,
-    hiddenTrackIds: patch.hiddenTrackIds ?? current.snapshot.hiddenTrackIds,
+    pinnedTrackIds: membership.pinnedTrackIds,
+    trackSets: membership.trackSets.length ? membership.trackSets : undefined,
+    hiddenTrackIds: membership.hiddenTrackIds.length ? membership.hiddenTrackIds : undefined,
     regionGroups,
   });
 

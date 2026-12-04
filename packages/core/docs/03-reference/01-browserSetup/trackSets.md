@@ -65,7 +65,7 @@ Pinning any child makes its entire set a pinned block. The browser's pin toggle 
 
 Import `getTrackBlocks` from `@weng-lab/genomebrowser` and pass the track store's current state. It returns one `TrackBlock` per standalone track or set, in display order. Each block contains its `id`, its ordered `trackIds`, its effective `pinned` flag, and `trackSet` for a grouped block. Any pinned member pins the whole block. Hidden tracks remain in the result.
 
-For server code, import `getTrackBlocks`, `getTrackSortFields`, or `sortTrackItems` from `@weng-lab/genomebrowser/track-order`. This entry point loads without React or the browser UI.
+For server code, import `getTrackBlocks`, `getTrackSortFields`, `sortTrackItems`, or `retainTrackMembership` from `@weng-lab/genomebrowser/track-order`. This entry point loads without React or the browser UI. `retainTrackMembership(tracks, membership)` removes references to deleted tracks from track sets and hidden track IDs and ungroups any set reduced to one child.
 
 The `TrackSetOrder` input contains `order`, `trackSets`, and `pinnedTrackIds`. This supports consumers that need to compute an order without splitting sets. Flatten the resulting block order to track IDs before calling [reorderTracks](trackStore.md#reordertracks).
 
@@ -79,7 +79,7 @@ The settings window applies changes live. When the parent is hidden, child check
 
 The window uses a compact, viewport-constrained layout with a draggable Configure header, close icon, and scrollable body. Escape closes it and restores focus to its connected opener. The browser remains accessible while it is open. Gutter colors, menus, and settings inherit the host's MUI theme; scientific colors come from track configuration. Core installs no theme provider or global reset.
 
-Hidden sets retain a compact marker whose arrow shows them again. A visible set with all children independently hidden retains its menu so settings can enable a child. Move and pin controls are disabled while interactions are blocked; hiding remains available to cancel requests.
+Hidden sets retain a compact marker whose arrow shows them again. A visible set with all children independently hidden retains its menu so settings can enable a child. Reordering, pinning, removing a set, and changing its transfer lock are disabled while interactions are blocked. Parent and child visibility controls remain available so you can pause pending requests.
 
 ## Sort tracks within a set
 
@@ -102,11 +102,11 @@ Drag a track by the blank area of its left control bar. Drag the parent bracket 
 | Middle of a hidden set's marker                                        | `Add to track set: <title>`                                              | Join the hidden set; remain hidden until shown.                                                 |
 | Another block while dragging a whole set                               | `Move track set here`                                                    | Reorder the whole set; never nest or merge parents.                                             |
 
-The middle-half target is geometric, not time-based. Continuing toward a standalone target's outer quarters switches from grouping to reordering. The current set owns its full bounds; a child must leave them before it can become standalone. Inside-set lines are indented, while root insertion lines span the browser.
+The middle-half target is geometric, not time-based. Continuing toward a standalone target's outer quarters switches from grouping to reordering. The current set owns its full bounds; a child must leave them before it can become standalone. When the source is the first set, its child can be dropped in the six-unit band immediately above the plot to become standalone before the set. Inside-set lines are indented, while root insertion lines span the browser.
 
 Set `allowTrackTransfer: false` to block individual tracks entering or leaving. Both source and destination must allow a membership change. Internal reordering and moving the whole unpinned set remain available. Invalid drag targets have no preview, and corresponding transfer-menu actions are disabled. This setting does not prevent explicit child deletion, `ungroupTrackSet`, or replacing store state.
 
-Escape, pointer cancellation, window blur, resizing, store replacement, and intervening layout/data changes cancel a drag. Successful placement retains track configuration and reusable data. A child moved to a standalone position becomes visible. A child moved into another set keeps its individual visibility setting. Leaving a two-member set automatically ungroups and shows the survivor in the same operation.
+Escape, pointer cancellation, window blur, resizing, store replacement, and intervening layout/data changes cancel a drag. Escape closes an open track context menu or cancels an active drag before it closes the track-set settings window. Successful placement retains track configuration and reusable data. A child moved to a standalone position becomes visible. A child moved into another set keeps its individual visibility setting. Leaving a two-member set automatically ungroups and shows the survivor in the same operation.
 
 For keyboard alternatives, focus a track's left-margin handle and press Enter, Space, Shift+F10, or the Context Menu key. Choose Move to track set or Remove from track set; removing places the child immediately after its former set. Arrow keys navigate menu items and Escape closes the menu. Per-track top/bottom controls reorder within the current set. The bracket popup and context menu offer adjacent Move up/Move down actions.
 

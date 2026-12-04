@@ -15,7 +15,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import SvgIcon from "@mui/material/SvgIcon";
 import type { TrackMutationResult } from "../../modules/types";
-import { useGenomeBrowser } from "../state/browserContextState";
+import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextState";
 import { getTrackSet } from "../state/trackSets";
 import { TrackSettingsPanel } from "./TrackSettingsPanel";
 import { TrackSetSettingsModal } from "./TrackSetSettingsModal";
@@ -37,6 +37,7 @@ export function DefaultTrackSetSettings({
   const order = useTrackStore((state) => state.order);
   const update = useTrackStore((state) => state.updateTrackSet);
   const removeTrackSet = useTrackStore((state) => state.ungroupTrackSet);
+  const { isInteractionBlocked, runTrackMutation } = useTrackMutationGate();
   const [error, setError] = useState("");
   const members = useMemo(() => new Set(trackSet?.trackIds), [trackSet]);
   const childIds = useMemo(() => order.filter((id) => members.has(id)), [order, members]);
@@ -55,6 +56,7 @@ export function DefaultTrackSetSettings({
 
   const report = (result: TrackMutationResult) => setError(result.ok ? "" : result.error);
 
+  // Parent and child visibility stay available while loading so users can pause requests.
   return (
     <TrackSetSettingsModal title={trackSet.title} position={position} closeSettings={closeSettings}>
       {error && <Alert severity="error">{error}</Alert>}
@@ -89,8 +91,9 @@ export function DefaultTrackSetSettings({
           control={
             <Switch
               checked={trackSet.allowTrackTransfer !== false}
+              disabled={isInteractionBlocked}
               onChange={(_, allowTrackTransfer) =>
-                report(update(trackSet.id, { allowTrackTransfer }))
+                report(runTrackMutation(() => update(trackSet.id, { allowTrackTransfer })))
               }
             />
           }
@@ -118,7 +121,8 @@ export function DefaultTrackSetSettings({
         <Button
           size="small"
           title="Keep all member tracks as standalone tracks"
-          onClick={() => report(removeTrackSet(trackSet.id))}
+          disabled={isInteractionBlocked}
+          onClick={() => report(runTrackMutation(() => removeTrackSet(trackSet.id)))}
         >
           Remove track set
         </Button>

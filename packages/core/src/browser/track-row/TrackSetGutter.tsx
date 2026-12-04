@@ -318,6 +318,7 @@ export function TrackSetActionsMenu({
   const move = useTrackStore((state) => state.moveTrackSet);
   const setPins = useTrackStore((state) => state.setPinnedTrackIds);
   const openSettings = useSettingsStore((state) => state.openTrackSetSettings);
+  // Visibility stays available during loading so hiding the set can pause its requests.
   const toggle = () => update(trackSet.id, { visible: !trackSet.visible });
   const complete = (action: () => TrackMutationResult) => {
     if (action().ok) onClose();

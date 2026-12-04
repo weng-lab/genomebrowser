@@ -21,7 +21,7 @@ import {
   getTrackBlocks,
   parseTrackSet,
   validateTrackSets,
-  retainTrackSets,
+  retainTrackMembership,
   ungroupReducedTrackSets,
   orderTrackSets,
   isContiguousOrder,
@@ -107,16 +107,7 @@ export function createTrackStore<
       const result = getUniqueTrackIdsResult(tracks);
       if (!result.ok) return result;
       const state = get();
-      const ids = new Set(tracks.map((track) => track.base.id));
-      const hiddenTrackIds = state.hiddenTrackIds.filter((id) => ids.has(id));
-      const membership = ungroupReducedTrackSets(state.trackSets, {
-        trackSets: retainTrackSets(state.trackSets, tracks),
-        hiddenTrackIds:
-          hiddenTrackIds.length === state.hiddenTrackIds.length
-            ? state.hiddenTrackIds
-            : hiddenTrackIds,
-        pinnedTrackIds: state.pinnedTrackIds,
-      });
+      const membership = retainTrackMembership(tracks, state);
       const valid = validateTrackSets(membership.trackSets, tracks);
       if (!valid.ok) return valid;
       setState({
@@ -176,8 +167,10 @@ export function createTrackStore<
           return mutationError("TRACK_SET_NOT_FOUND", `No track set found for id: ${id}`);
         const members = new Set(trackSet.trackIds);
         const hiddenTrackIds = state.hiddenTrackIds.filter((trackId) => !members.has(trackId));
+        const trackSets = state.trackSets.filter((item) => item !== trackSet);
         setState({
-          trackSets: state.trackSets.filter((item) => item !== trackSet),
+          ...getOrderedTracks(state.tracks, state.pinnedTrackIds, trackSets),
+          trackSets,
           hiddenTrackIds:
             hiddenTrackIds.length === state.hiddenTrackIds.length
               ? state.hiddenTrackIds
@@ -192,8 +185,10 @@ export function createTrackStore<
           return mutationError("TRACK_SET_NOT_FOUND", `No track set found for id: ${id}`);
         const members = new Set(trackSet.trackIds);
         const next: AnyTrackInstance[] = [];
+        const update = { base: { display } };
+        let changed = false;
         for (const track of state.tracks) {
-          if (!members.has(track.base.id)) {
+          if (!members.has(track.base.id) || track.base.display === display) {
             next.push(track);
             continue;
           }
@@ -202,9 +197,10 @@ export function createTrackStore<
             state.registry,
           );
           if (!parsed.ok) return parsed;
-          next.push(parsed.track);
+          next.push(keepUnchangedParts(track, parsed.track, update));
+          changed = true;
         }
-        setState({ tracks: next });
+        if (changed) setState({ tracks: next });
         return mutationOk;
       },
       setTrackVisibility: (id, visible) => {

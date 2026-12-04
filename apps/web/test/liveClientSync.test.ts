@@ -133,6 +133,87 @@ it("syncs track order and restores a hidden child when its set dissolves", async
   expect(tracksB().getTrack("ccres")).toBe(track);
 });
 
+it.each(["hide", "group"] as const)(
+  "merges a stale track deletion with a concurrent %s",
+  async (edit) => {
+    const initial = snapshot(createStores("hg38")!);
+    const trackIds = edit === "hide" ? ["genes", "ccres"] : ["ruler", "genes"];
+    const trackSet = { id: "annotations", title: "Annotations", trackIds, visible: true };
+    const id = server.add("Concurrent track edits", {
+      ...initial,
+      pinnedTrackIds: [],
+      trackSets: [trackSet],
+    });
+    const clientA = openClient();
+    const clientB = openClient();
+    await clientA.state().open(id);
+    await clientB.state().open(id);
+    await vi.waitFor(() => expect(LiveEventSource.streams.size).toBe(2));
+    const tracksA = clientA.stores().useTrackStore.getState;
+    const tracksB = clientB.stores().useTrackStore.getState;
+
+    const deletion = server.hold("PATCH");
+    expect(tracksB().removeTrack("ccres")).toEqual({ ok: true });
+    await vi.waitFor(() => expect(server.writes()).toHaveLength(1));
+    expect(server.writes()[0].body?.patch?.hiddenTrackIds).toBeUndefined();
+
+    const concurrentEdit =
+      edit === "hide"
+        ? tracksA().setTrackVisibility("ccres", false)
+        : tracksA().moveTrackItem({ kind: "track", id: "ccres" }, { trackSetId: trackSet.id });
+    expect(concurrentEdit).toEqual({ ok: true });
+    await vi.waitFor(() => expect(server.stored.get(id)!.revision).toBe(2));
+    deletion.release();
+
+    await vi.waitFor(() => {
+      expect(clientB.state().saveStatus).toBe("saved");
+      expect(tracksA().order).toEqual(["ruler", "genes"]);
+      expect(tracksB().order).toEqual(["ruler", "genes"]);
+    });
+    const saved = server.stored.get(id)!.snapshot;
+    expect(saved.hiddenTrackIds ?? []).toEqual([]);
+    expect(saved.trackSets ?? []).toEqual(edit === "hide" ? [] : [trackSet]);
+    expect(tracksA().trackSets).toEqual(tracksB().trackSets);
+  },
+);
+
+it("rebases an unsaved hide over a deletion without stalling later saves", async () => {
+  const initial = snapshot(createStores("hg38")!);
+  const id = server.add("Concurrent track edits", {
+    ...initial,
+    trackSets: [
+      { id: "annotations", title: "Annotations", trackIds: ["genes", "ccres"], visible: true },
+    ],
+  });
+  const clientA = openClient();
+  const clientB = openClient();
+  await clientA.state().open(id);
+  await clientB.state().open(id);
+  await vi.waitFor(() => expect(LiveEventSource.streams.size).toBe(2));
+
+  const rename = server.hold("PATCH");
+  clientA.state().rename("Renamed in A");
+  await vi.waitFor(() => expect(server.writes()).toHaveLength(1));
+  expect(clientA.stores().useTrackStore.getState().setTrackVisibility("ccres", false)).toEqual({
+    ok: true,
+  });
+  expect(clientB.stores().useTrackStore.getState().removeTrack("ccres")).toEqual({ ok: true });
+  await vi.waitFor(() => expect(server.stored.get(id)!.revision).toBe(2));
+  rename.release();
+
+  await vi.waitFor(() => {
+    expect(clientA.state().saveStatus).toBe("saved");
+    expect(clientB.state().active?.name).toBe("Renamed in A");
+    expect(clientA.stores().useTrackStore.getState()).toMatchObject({
+      order: ["ruler", "genes"],
+      trackSets: [],
+      hiddenTrackIds: [],
+    });
+  });
+  clientA.state().rename("Saved after rebase");
+  await vi.waitFor(() => expect(server.stored.get(id)!.name).toBe("Saved after rebase"));
+});
+
 it("syncs panning and browser edits across tabs via revision hints without echo, follows server set_region, and propagates deletion", async () => {
   const initial = snapshot(createStores("hg38")!);
   const id = server.add("Shared session", initial);

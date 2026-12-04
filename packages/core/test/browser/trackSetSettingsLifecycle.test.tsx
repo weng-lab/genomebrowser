@@ -58,6 +58,19 @@ it.each(["API ungroup", "menu extraction", "delete child", "batched ID reuse"])(
           .querySelector('[data-track-drag-handle="one"]')!
           .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
       );
+      const menu = document.querySelector('[role="menu"]')!;
+      await probe.measure(() =>
+        menu.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        ),
+      );
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Renamed set");
+      await probe.measure(() =>
+        document
+          .querySelector('[data-track-drag-handle="one"]')!
+          .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+      );
       const extract = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
         (item) => item.textContent === "Remove from track set",
       )!;
