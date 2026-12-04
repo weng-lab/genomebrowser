@@ -13,6 +13,7 @@ import { PanelToggleButton } from "./panels/PanelToggleButton";
 import { OpenTabProvider, useRightTabs } from "./panels/rightTabs";
 import { SidePanel } from "./panels/SidePanel";
 import { TabbedPanel } from "./panels/TabbedPanel";
+import { TabMemoryProvider } from "./panels/tabMemory";
 import { useTransitionEnabled } from "./useTransitionEnabled";
 import { usePanelState } from "./panels/panelState";
 import type { WorkspacePanel, WorkspaceTab } from "./types";
@@ -36,6 +37,12 @@ export type WorkspacePageProps = {
    * button shows it. Closing it keeps its content mounted, so it reopens as it was.
    */
   right?: readonly WorkspaceTab[];
+  /**
+   * What the right panel's tabs belong to, such as the open session. When it changes, every
+   * tab but the main one closes, and what tabs kept with `useTabMemory` is forgotten, since
+   * both were for the old one.
+   */
+  rightScope?: string;
   children: ReactNode;
 };
 export function WorkspacePage({
@@ -45,6 +52,7 @@ export function WorkspacePage({
   actions,
   left,
   right,
+  rightScope,
   children,
 }: WorkspacePageProps) {
   const leftOpen = usePanelState((state) => state.leftOpen);
@@ -53,7 +61,10 @@ export function WorkspacePage({
   const toggleLeft = () => toggle("left");
   // Hiding the right panel from inside it moves focus to the main tab's button.
   const mainButton = useRef<HTMLButtonElement>(null);
-  const tabs = useRightTabs(right ?? [], () => mainButton.current?.focus());
+  const tabs = useRightTabs(right ?? [], {
+    scope: rightScope,
+    returnFocus: () => mainButton.current?.focus(),
+  });
   const { main } = tabs;
   const mainShown = tabs.visible && tabs.active === main;
   const transitionEnabled = useTransitionEnabled(usePathname());
@@ -76,7 +87,7 @@ export function WorkspacePage({
   });
 
   return (
-    <OpenTabProvider value={tabs.openTab}>
+    <OpenTabProvider value={tabs.openTabAndFocus}>
       <Box
         sx={{ position: "relative", display: "flex", flexGrow: 1, minWidth: 0, overflow: "hidden" }}
       >
@@ -125,16 +136,18 @@ export function WorkspacePage({
             {children}
           </Box>
         </Box>
-        <TabbedPanel
-          main={main}
-          shown={tabs.shown}
-          active={tabs.active}
-          open={tabs.visible}
-          animate={transitionEnabled}
-          onSelect={tabs.selectTab}
-          onClose={tabs.closeTab}
-          onHide={tabs.hide}
-        />
+        <TabMemoryProvider scope={rightScope}>
+          <TabbedPanel
+            main={main}
+            shown={tabs.shown}
+            active={tabs.active}
+            open={tabs.visible}
+            animate={transitionEnabled}
+            onSelect={tabs.selectTab}
+            onClose={tabs.closeTab}
+            onHide={tabs.hide}
+          />
+        </TabMemoryProvider>
       </Box>
     </OpenTabProvider>
   );

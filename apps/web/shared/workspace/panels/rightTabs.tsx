@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useReducer } from "react";
+import { createContext, useCallback, useContext, useReducer, useState } from "react";
+import { flushSync } from "react-dom";
 import { usePanelState } from "./panelState";
 import type { WorkspaceTab } from "../types";
 
@@ -9,7 +10,9 @@ type TabState = { open: readonly string[]; active: string | undefined };
 type TabAction =
   | { type: "open" | "select"; id: string }
   /** `listed` is the ids the page lists now, so the next tab is one the user can see. */
-  | { type: "close"; id: string; listed: ReadonlySet<string> };
+  | { type: "close"; id: string; listed: ReadonlySet<string> }
+  /** Closes every tab but `keep`, the main tab, which stays open if it was. */
+  | { type: "rescope"; keep: string | undefined };
 
 /**
  * The open tabs the page still lists, and the one that shows: the chosen one while it is
@@ -22,13 +25,19 @@ function visibleTabs(state: TabState, listed: ReadonlySet<string>): TabState {
 }
 
 function reduce(state: TabState, action: TabAction): TabState {
-  const { id } = action;
   switch (action.type) {
-    case "open":
+    case "open": {
+      const { id } = action;
       return { open: state.open.includes(id) ? state.open : [...state.open, id], active: id };
+    }
     case "select":
-      return state.open.includes(id) ? { ...state, active: id } : state;
+      return state.open.includes(action.id) ? { ...state, active: action.id } : state;
+    case "rescope": {
+      const open = state.open.filter((tab) => tab === action.keep);
+      return { open, active: open[0] };
+    }
     case "close": {
+      const { id } = action;
       // Work from what the strip shows, and forget ids the page no longer lists.
       const { open, active } = visibleTabs(state, action.listed);
       const index = open.indexOf(id);
@@ -47,8 +56,9 @@ const OpenTabContext = createContext<((id: string) => void) | null>(null);
 export const OpenTabProvider = OpenTabContext;
 
 /**
- * Opens the page's right panel tab with `id`, or shows it if it is already open, and shows
- * the right panel. The page lists the tabs it can show in `WorkspacePage`'s `right`.
+ * Opens the page's right panel tab with `id`, or shows it if it is already open, shows the
+ * right panel, and moves focus to the tab, as opening a dialog would. Call it from the control
+ * the user chose. The page lists the tabs it can show in `WorkspacePage`'s `right`.
  */
 export function useOpenTab(): (id: string) => void {
   const openTab = useContext(OpenTabContext);
@@ -56,17 +66,32 @@ export function useOpenTab(): (id: string) => void {
   return openTab;
 }
 
-/**
- * The right panel's tabs for one page. The page starts with its main tab, the first of `tabs`,
- * open. Hiding the panel while focus is inside it calls `returnFocus` first, since a hidden
- * panel is inert and would otherwise drop focus to the page body.
- */
-export function useRightTabs(tabs: readonly WorkspaceTab[], returnFocus: () => void) {
+type RightTabsOptions = {
+  /** What the tabs belong to, such as the open session. When it changes, all but the main tab close. */
+  scope: string | undefined;
+  /**
+   * Called when the panel hides while focus is inside it, before it hides, since a hidden panel
+   * is inert and would otherwise drop focus to the page body.
+   */
+  returnFocus: () => void;
+};
+
+/** The right panel's tabs for one page. The page starts with its main tab, the first of `tabs`, open. */
+export function useRightTabs(
+  tabs: readonly WorkspaceTab[],
+  { scope, returnFocus }: RightTabsOptions,
+) {
   const main = tabs[0];
   const [state, dispatch] = useReducer(reduce, main?.id, (id) => ({
     open: id === undefined ? [] : [id],
     active: id,
   }));
+  // Tool tabs show what they belonged to when they opened, so a new scope closes them.
+  const [tabScope, setTabScope] = useState(scope);
+  if (scope !== tabScope) {
+    setTabScope(scope);
+    dispatch({ type: "rescope", keep: main?.id });
+  }
   const rightOpen = usePanelState((panels) => panels.rightOpen);
   const setOpen = usePanelState((panels) => panels.setOpen);
 
@@ -76,12 +101,24 @@ export function useRightTabs(tabs: readonly WorkspaceTab[], returnFocus: () => v
   const active = shown.find(({ id }) => id === visible.active);
   const panelVisible = rightOpen && active !== undefined;
 
+  /** Opens a tab without moving focus, as the panel's own toggles do. */
   const openTab = useCallback(
     (id: string) => {
       dispatch({ type: "open", id });
       setOpen("right", true);
     },
     [setOpen],
+  );
+  /** Opens a tab for a control elsewhere on the page and moves focus to it. */
+  const openTabAndFocus = useCallback(
+    (id: string) => {
+      // Commit first, so the tab exists and the panel is no longer inert.
+      flushSync(() => openTab(id));
+      document
+        .querySelector<HTMLElement>('#right-panel [role="tab"][aria-selected="true"]')
+        ?.focus();
+    },
+    [openTab],
   );
   const hide = () => {
     if (document.getElementById("right-panel")?.contains(document.activeElement)) returnFocus();
@@ -99,5 +136,16 @@ export function useRightTabs(tabs: readonly WorkspaceTab[], returnFocus: () => v
     else if (main) openTab(main.id);
   };
 
-  return { main, shown, active, visible: panelVisible, openTab, closeTab, selectTab, hide, toggle };
+  return {
+    main,
+    shown,
+    active,
+    visible: panelVisible,
+    openTab,
+    openTabAndFocus,
+    closeTab,
+    selectTab,
+    hide,
+    toggle,
+  };
 }

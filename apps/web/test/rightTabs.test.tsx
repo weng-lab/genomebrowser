@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 import { setTestPathname } from "./workspaceFixture";
 import { useOpenTab } from "../shared/workspace/panels/rightTabs";
+import { useTabMemory } from "../shared/workspace/panels/tabMemory";
 import { Workspace } from "../shared/workspace/Workspace";
 import { WorkspacePage } from "../shared/workspace/WorkspacePage";
 
@@ -23,12 +24,19 @@ function Counter({ name }: { name: string }) {
   return <button onClick={() => setCount((value) => value + 1)}>{`${name} ${count}`}</button>;
 }
 
+/** A counter its tab keeps after closing, as a tool keeps the choices made in it. */
+function RememberedCounter({ name }: { name: string }) {
+  const [count, setCount] = useTabMemory(0);
+  return <button onClick={() => setCount(count + 1)}>{`${name} ${count}`}</button>;
+}
+
 const TITLES: Record<string, string> = {
   assist: "Assist",
   settings: "Settings",
   download: "Download",
   sort: "Sort",
 };
+const REMEMBERING = new Set(["download", "sort"]);
 
 function Opener() {
   const openTab = useOpenTab();
@@ -42,7 +50,7 @@ function Opener() {
 }
 
 /** Renders the page listing the tabs with `ids`; rendering again keeps the page mounted. */
-function render(ids = Object.keys(TITLES)) {
+function render(ids = Object.keys(TITLES), scope?: string) {
   if (!root) {
     setTestPathname("/browser");
     container = document.createElement("div");
@@ -54,11 +62,16 @@ function render(ids = Object.keys(TITLES)) {
       <Workspace navigation={{ sections: [] }}>
         <WorkspacePage
           title="Browser"
+          rightScope={scope}
           right={ids.map((id) => ({
             id,
             title: TITLES[id],
             icon: <span />,
-            children: <Counter name={TITLES[id]} />,
+            children: REMEMBERING.has(id) ? (
+              <RememberedCounter name={TITLES[id]} />
+            ) : (
+              <Counter name={TITLES[id]} />
+            ),
           }))}
         >
           <Opener />
@@ -197,4 +210,45 @@ it("moves focus to the title row's button when the last tab closes from the keyb
   });
   expect(panelHidden()).toBe(true);
   expect(document.activeElement).toBe(container.querySelector(mainButton));
+});
+
+it("closes every tab but the main one when the page's scope changes, keeping the main tab's state", () => {
+  render(undefined, "alpha");
+  clickText("Assist 0");
+  clickText("Open settings");
+  clickText("Open download");
+  expect(tabs()).toEqual(["Assist", "Settings", "Download"]);
+
+  render(undefined, "beta");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(shownContent()).toBe("Assist 1");
+});
+
+it("moves focus to a tab opened from elsewhere on the page, but not when its own toggle opens it", () => {
+  setup();
+  clickText("Open settings");
+  expect(document.activeElement?.getAttribute("role")).toBe("tab");
+  expect(document.activeElement?.textContent).toBe("Settings");
+
+  const toggle = container.querySelector<HTMLButtonElement>(mainButton)!;
+  toggle.focus();
+  act(() => toggle.click());
+  expect(selected()).toBe("Assist");
+  expect(document.activeElement).toBe(toggle);
+});
+
+it("keeps what each tab remembers after it closes, until the page's scope changes", () => {
+  render(undefined, "alpha");
+  clickText("Open sort");
+  clickText("Sort 0");
+  close("Sort");
+  clickText("Open sort");
+  expect(shownContent()).toBe("Sort 1");
+  // Each tab remembers its own value.
+  clickText("Open download");
+  expect(shownContent()).toBe("Download 0");
+
+  render(undefined, "beta");
+  clickText("Open sort");
+  expect(shownContent()).toBe("Sort 0");
 });

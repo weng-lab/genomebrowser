@@ -11,6 +11,7 @@ import { primarySurfaceSx, visuallyHidden } from "../../ui/theme";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { PanelToggleButton } from "./PanelToggleButton";
 import { Resizable } from "./Resizable";
+import { TabIdProvider } from "./tabMemory";
 import type { WorkspaceTab } from "../types";
 
 type TabbedPanelProps = {
@@ -180,7 +181,7 @@ export function TabbedPanel({
                   visibility: showing ? "visible" : "hidden",
                 }}
               >
-                {tab.children}
+                <TabIdProvider value={tab.id}>{tab.children}</TabIdProvider>
               </Box>
             );
           })}
