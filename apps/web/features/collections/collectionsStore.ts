@@ -1,0 +1,313 @@
+import { createStore } from "zustand/vanilla";
+import { CollectionsRequestError, type CollectionsClient } from "./client";
+import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
+
+/** A message about what an operation did or why it failed, which some operations can undo. */
+export type Notice = {
+  /** Names this notice, so a new one replaces it even with the same message. */
+  key: string;
+  message: string;
+  severity: "info" | "error";
+  /** Whether `undo` can take the operation back. */
+  undoable: boolean;
+};
+
+export type CollectionsState = {
+  /** Whether the user's collections can be shown. */
+  status: "idle" | "loading" | "ready" | "unavailable" | "signed-out";
+  assembly: string;
+  /**
+   * The user's collections for the assembly, oldest first, without what a deletion that can
+   * still be undone takes away.
+   */
+  collections: readonly Collection[];
+  notice: Notice | undefined;
+  /** List the user's collections, once. Later calls refresh them. */
+  load(): Promise<void>;
+  /** Create a collection, with tracks when given, resolving it once saved. */
+  createCollection(name: string, tracks?: NewTrack[]): Promise<Collection | undefined>;
+  renameCollection(id: string, name: string): Promise<boolean>;
+  /** Take a collection away at once; it is deleted once its notice ends without Undo. */
+  deleteCollection(id: string): Promise<void>;
+  /**
+   * Add tracks to the end of a collection, or of the default collection when none is named,
+   * resolving whether they were saved.
+   */
+  addTracks(collectionId: string | undefined, tracks: NewTrack[]): Promise<boolean>;
+  /** Replace a track's entry, resolving whether it was saved. */
+  editTrack(collectionId: string, trackId: string, entry: TrackEntry): Promise<boolean>;
+  /** Take tracks out of a collection at once; they are deleted once the notice ends without Undo. */
+  removeTracks(collectionId: string, trackIds: string[]): Promise<void>;
+  /** Copy tracks to the end of a collection, which may be the same one. */
+  copyTracks(from: string, to: string, trackIds: string[]): Promise<void>;
+  /** Move tracks to the end of another collection. */
+  moveTracks(from: string, to: string, trackIds: string[]): Promise<void>;
+  /** Take back what the notice reports. */
+  undo(): Promise<void>;
+  /**
+   * End the notice, which confirms a deletion it offered to undo. With `keepalive`, the deletion
+   * outlives a closing page.
+   */
+  dismiss(options?: { keepalive?: boolean }): Promise<void>;
+};
+
+export type CollectionsStoreOptions = { client: CollectionsClient; assembly: string };
+
+type Pending =
+  | { kind: "collection"; id: string }
+  | { kind: "tracks"; collectionId: string; ids: string[] };
+
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/**
+ * The user's collections for one assembly, shared by every view in the tab, and the operations
+ * on them. Operations report what they did, or why they failed, in `notice` rather than
+ * rejecting. Deletions wait for their notice to end, so Undo needs no server copy; they are
+ * confirmed before the next operation and when `dismiss` runs, as when the page is hidden.
+ */
+export function createCollectionsStore({ client, assembly }: CollectionsStoreOptions) {
+  let collections: readonly Collection[] = [];
+  let pending: Pending | undefined;
+  let undoNotice: (() => Promise<void>) | undefined;
+  let loaded = false;
+
+  return createStore<CollectionsState>()((set) => {
+    /** Publish the collections, without what a pending deletion takes away. */
+    function show(next: readonly Collection[] = collections) {
+      collections = next;
+      const hidden = pending;
+      set({
+        collections: collections.flatMap((collection) => {
+          if (hidden?.kind === "collection") return collection.id === hidden.id ? [] : [collection];
+          if (hidden?.kind !== "tracks" || hidden.collectionId !== collection.id)
+            return [collection];
+          const gone = new Set(hidden.ids);
+          return [{ ...collection, tracks: collection.tracks.filter(({ id }) => !gone.has(id)) }];
+        }),
+      });
+    }
+
+    /** Show a collection as the server returned it, adding it if it is new. */
+    function replace(...changed: Collection[]) {
+      const byId = new Map(changed.map((collection) => [collection.id, collection]));
+      const kept = collections.map((current) => byId.get(current.id) ?? current);
+      const added = changed.filter(({ id }) => !collections.some((current) => current.id === id));
+      show([...kept, ...added]);
+    }
+
+    /** Report what was done, replacing the notice, after confirming a waiting deletion. */
+    async function notify(message: string, undo?: () => Promise<void>) {
+      await confirmPending();
+      post(message, undo);
+    }
+
+    function post(message: string, undo?: () => Promise<void>) {
+      undoNotice = undo;
+      set({
+        notice: { key: crypto.randomUUID(), message, severity: "info", undoable: !!undo },
+      });
+    }
+
+    /** Take tracks or a collection away now, and delete them once the notice ends without Undo. */
+    async function deleteLater(deleting: Pending, message: string) {
+      await confirmPending();
+      pending = deleting;
+      show();
+      post(message, async () => {
+        pending = undefined;
+        show();
+      });
+    }
+
+    function fail(error: unknown, action: string) {
+      const message =
+        error instanceof CollectionsRequestError
+          ? error.message
+          : `${action} failed: ${String(error)}`;
+      undoNotice = undefined;
+      set({ notice: { key: crypto.randomUUID(), message, severity: "error", undoable: false } });
+      // What the server has may differ from what this tab showed.
+      // oxlint-disable-next-line typescript/no-floating-promises -- `refresh` reports failures in `status` and always resolves.
+      void refresh();
+    }
+
+    async function refresh() {
+      try {
+        show((await client.list(assembly)).collections);
+        set({ status: "ready" });
+      } catch (error) {
+        const signedOut =
+          error instanceof CollectionsRequestError && error.code === "UNAUTHENTICATED";
+        set({ status: signedOut ? "signed-out" : "unavailable" });
+      }
+    }
+
+    /** Delete what is waiting, once. Resolves when the server answers. */
+    async function confirmPending({ keepalive = false } = {}) {
+      const deleting = pending;
+      if (!deleting) return;
+      pending = undefined;
+      undoNotice = undefined;
+      try {
+        if (deleting.kind === "collection") {
+          await client.remove(deleting.id, { keepalive });
+          show(collections.filter(({ id }) => id !== deleting.id));
+        } else {
+          const removed = await client.removeTracks(deleting.collectionId, deleting.ids, {
+            keepalive,
+          });
+          replace(removed.collection);
+        }
+      } catch (error) {
+        show();
+        fail(error, "Deleting");
+      }
+    }
+
+    const collection = (id: string) => collections.find((each) => each.id === id);
+    const collectionName = (id: string) => collection(id)?.name ?? "the collection";
+    const findTrack = (collectionId: string, trackId: string): CollectionTrack | undefined =>
+      collection(collectionId)?.tracks.find(({ id }) => id === trackId);
+
+    /** "Liver enhancers" for one track, "2 tracks" for more. */
+    function tracksLabel(tracks: readonly { entry: TrackEntry }[]) {
+      return tracks.length === 1 ? tracks[0].entry.base.title : count(tracks.length, "track");
+    }
+    const labelOf = (collectionId: string, trackIds: readonly string[]) =>
+      tracksLabel(trackIds.flatMap((id) => findTrack(collectionId, id) ?? []));
+
+    return {
+      status: "idle",
+      assembly,
+      collections: [],
+      notice: undefined,
+
+      async load() {
+        if (!loaded) {
+          loaded = true;
+          set({ status: "loading" });
+        }
+        await refresh();
+      },
+
+      async createCollection(name, tracks) {
+        try {
+          const created = await client.create({ assembly, name, tracks });
+          replace(created);
+          await notify(`Created collection ${created.name}`);
+          return created;
+        } catch (error) {
+          fail(error, "Creating the collection");
+          return undefined;
+        }
+      },
+
+      async renameCollection(id, name) {
+        try {
+          const renamed = await client.rename(id, name);
+          replace(renamed);
+          await notify(`Renamed collection to ${renamed.name}`);
+          return true;
+        } catch (error) {
+          fail(error, "Renaming the collection");
+          return false;
+        }
+      },
+
+      deleteCollection: (id) =>
+        deleteLater({ kind: "collection", id }, `Deleted ${collectionName(id)}`),
+
+      async addTracks(collectionId, tracks) {
+        try {
+          const { collection: changed, added } = collectionId
+            ? await client.addTracks(collectionId, tracks)
+            : await client.saveTracks(assembly, tracks);
+          replace(changed);
+          await notify(`Added ${tracksLabel(tracks)} to ${changed.name}`, async () => {
+            replace((await client.removeTracks(changed.id, added)).collection);
+          });
+          return true;
+        } catch (error) {
+          fail(error, "Adding the tracks");
+          return false;
+        }
+      },
+
+      async editTrack(collectionId, trackId, entry) {
+        const before = findTrack(collectionId, trackId)?.entry;
+        try {
+          replace(await client.editTrack(collectionId, trackId, entry));
+          await notify(
+            `Saved ${entry.base.title}`,
+            before && (async () => replace(await client.editTrack(collectionId, trackId, before))),
+          );
+          return true;
+        } catch (error) {
+          fail(error, "Saving the track");
+          return false;
+        }
+      },
+
+      removeTracks: (collectionId, trackIds) =>
+        deleteLater(
+          { kind: "tracks", collectionId, ids: trackIds },
+          `Removed ${labelOf(collectionId, trackIds)} from ${collectionName(collectionId)}`,
+        ),
+
+      async copyTracks(from, to, trackIds) {
+        const label = labelOf(from, trackIds);
+        try {
+          const { collection: target, added } = await client.copyTracks(from, to, trackIds);
+          replace(target);
+          await notify(`Copied ${label} to ${target.name}`, async () => {
+            replace((await client.removeTracks(to, added)).collection);
+          });
+        } catch (error) {
+          fail(error, "Copying the tracks");
+        }
+      },
+
+      async moveTracks(from, to, trackIds) {
+        const label = labelOf(from, trackIds);
+        try {
+          const moved = await client.moveTracks(from, to, trackIds);
+          replace(moved.from, moved.to);
+          await notify(`Moved ${label} to ${moved.to.name}`, async () => {
+            const back = await client.moveTracks(to, from, moved.moved);
+            replace(back.from, back.to);
+          });
+        } catch (error) {
+          fail(error, "Moving the tracks");
+        }
+      },
+
+      async undo() {
+        const run = undoNotice;
+        undoNotice = undefined;
+        set({ notice: undefined });
+        if (!run) return;
+        try {
+          await run();
+          set({
+            notice: {
+              key: crypto.randomUUID(),
+              message: "Restored",
+              severity: "info",
+              undoable: false,
+            },
+          });
+        } catch (error) {
+          fail(error, "Undo");
+        }
+      },
+
+      async dismiss({ keepalive = false } = {}) {
+        undoNotice = undefined;
+        set({ notice: undefined });
+        await confirmPending({ keepalive });
+      },
+    };
+  });
+}
+
+export type CollectionsStore = ReturnType<typeof createCollectionsStore>;
