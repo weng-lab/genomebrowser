@@ -1,16 +1,13 @@
 // @vitest-environment jsdom
 
-import { createBrowserContextValue } from "./createBrowserContextValue";
+import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 import { z } from "zod";
-import { idleDataSource } from "./idleDataSource";
-import { BrowserContext } from "../../src/browser/state/browserContextState";
 import { createBrowserStore } from "../../src/browser/state/browserStore";
 import { createTrackStore } from "../../src/browser/state/trackStore";
-import { TrackControls } from "../../src/browser/track-row/frame/TrackControls";
 import { defineTrackModule } from "../../src/modules/defineTrackModule";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -45,48 +42,38 @@ it("disables pinned move controls and moves other tracks only within the unpinne
     assembly: { id: "test", chromosomes: { chr1: 1000 } },
     region: { chromosome: "chr1", start: 0, end: 100 },
   });
-  const context = createBrowserContextValue(browserStore, useTrackStore, idleDataSource);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   await act(async () => {
     root?.render(
-      <BrowserContext.Provider value={context}>
-        <svg>
-          {tracks.map((track) => (
-            <g key={track.base.id} data-track={track.base.id}>
-              <TrackControls track={track} marginWidth={100} wrapperHeight={80} />
-            </g>
-          ))}
-        </svg>
-      </BrowserContext.Provider>,
+      <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={useTrackStore} />,
     );
   });
   const control = (id: string, position: number) => {
-    const element = container?.querySelector(`[data-track="${id}"] > g`)?.children[
-      position
-    ] as SVGGElement;
+    const label = position === 1 ? `Move ${id} to top` : `Move ${id} to bottom`;
+    const element = container?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
     if (!element) throw new Error("Control not found");
     return element;
   };
   for (const id of ["a", "b"]) {
-    expect(control(id, 1).style.cursor).toBe("default");
-    expect(control(id, 2).style.cursor).toBe("default");
+    expect(control(id, 1).disabled).toBe(true);
+    expect(control(id, 2).disabled).toBe(true);
     await act(async () => {
       control(id, 2).dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
   }
   expect(useTrackStore.getState().order).toEqual(["b", "a", "c", "d"]);
-  expect(control("c", 1).style.cursor).toBe("default");
-  expect(control("d", 1).style.cursor).toBe("pointer");
+  expect(control("c", 1).disabled).toBe(true);
+  expect(control("d", 1).disabled).toBe(false);
   await act(async () => {
     control("d", 1).dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
   expect(useTrackStore.getState().order).toEqual(["b", "a", "d", "c"]);
-  expect(control("d", 1).style.cursor).toBe("default");
+  expect(control("d", 1).disabled).toBe(true);
   await act(async () => {
     useTrackStore.getState().setPinnedTrackIds([]);
   });
-  expect(control("a", 1).style.cursor).toBe("pointer");
-  expect(control("b", 2).style.cursor).toBe("pointer");
+  expect(control("a", 1).disabled).toBe(false);
+  expect(control("b", 2).disabled).toBe(false);
 });

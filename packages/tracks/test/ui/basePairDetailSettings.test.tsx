@@ -57,7 +57,13 @@ async function setup({
   return { browserStore, trackStore };
 }
 async function click(label: string) {
-  const target = [...container.querySelectorAll<HTMLElement>('button, [role="button"]')].find(
+  if (label.startsWith("Settings for ")) {
+    const title = label.slice("Settings for ".length);
+    const opener = container.querySelector(`button[aria-label="Actions for track ${title}"]`);
+    if (opener)
+      await act(async () => opener.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  }
+  const target = [...document.querySelectorAll<HTMLElement>('button, [role="button"]')].find(
     (button) => button.getAttribute("aria-label") === label || button.textContent === label,
   );
   expect(target, label).toBeDefined();

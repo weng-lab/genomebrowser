@@ -30,6 +30,14 @@ Creation and updates use different shapes. Create an instance with `module.creat
 
 Settings-dialog callbacks can also return `INTERACTION_BLOCKED` while browser interactions are disabled. Treat that as a rejected edit rather than assuming it was queued. The [track-store reference](03-reference/01-browserSetup/trackStore.md) lists mutation results and patch behavior.
 
+## A track cannot enter or leave a track set
+
+Unpin the source and destination before moving a track. In the set's settings, enable `Allow moving tracks into or out of this set` on both parents involved in a transfer. With transfers disabled, internal reordering and moving the whole unpinned set still work. A track can belong to only one set; whole sets cannot be nested.
+
+A drag inside its current parent's bounds, including the exact edges, only reorders children. Move outside those bounds to see `Move out of track set`. Over a standalone target, the middle half offers a new set and the outer quarters offer reordering. Pinned or transfer-locked targets have no valid membership preview. See the [drag scenario table](03-reference/01-browserSetup/trackSets.md#dragging-and-membership).
+
+If a parent disappears after moving or deleting a member, check its remaining count. A previously larger set is automatically removed when only one child remains. The survivor becomes visible as a standalone track and keeps its settings, position, and pin priority.
+
 ## A region is rejected or clipped
 
 The browser store validates regions against its assembly. Coordinates must be safe integers with `start < end`, and the chromosome must match a key in `assembly.chromosomes`. A region partly overlapping a chromosome is accepted with `clamped: true`; a region entirely outside it is rejected.

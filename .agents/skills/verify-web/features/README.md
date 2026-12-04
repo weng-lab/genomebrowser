@@ -45,8 +45,8 @@ Keep implementation details out of the map. Name only user paths, stable handles
 
 ## Features
 
-- [Sessions](./sessions.md) covers the Sessions panel and creating, opening, switching, inline renaming, copying, searching, and deleting one or all saved sessions.
-- [Browser navigation and image export](./browser-navigation.md) covers coordinate search, pan/zoom controls, track sorting, and SVG/PNG download.
+- [Sessions](./sessions.md) covers the Sessions panel and creating, opening with compact track controls, switching, inline renaming, copying, searching, deleting one or all saved sessions, creating track sets by dragging and distinguishing drag previews from clicks, reordering and sorting within a set, restoring hidden tracks to view when ungrouping and saving sessions, using child context menus above settings windows, and closing settings when their parent set is removed.
+- [Browser navigation and image export](./browser-navigation.md) covers coordinate search, pan/zoom controls, tooltip dismissal during interactions, track sorting with track sets, and SVG/PNG download.
 - [Saved regions and groups](./saved-regions.md) covers saving the current view or custom coordinates, jumping to regions, grouping, hiding, and deleting regions.
 - [Add custom tracks](./add-tracks.md) covers pasting, reviewing, validating, and adding hosted BigWig, BigBed, BigGenePred, and BAM tracks, including tables of tracks from spreadsheets.
 - [Settings and MCP remote control](./remote-control.md) covers toggling Remote Control, checking AI Assist connection status, and verifying `/api/mcp` command execution.

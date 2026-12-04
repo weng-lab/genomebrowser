@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import { Clock, Deferred, Effect, Latch, Queue, Result, Semaphore } from "effect";
 import { parseJson } from "../../shared/parseJson";
 import type { SessionStores } from "../browser/regions/regionGroups";
@@ -337,14 +338,21 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
 
     const pendingLocal = diffSessionPatch(baseForPending, liveLocal.doc);
 
-    state.revision = remote.revision;
-    if (state.targetRevision < state.revision) state.targetRevision = state.revision;
-    state.syncedInput = { name: remote.name, snapshot: remote.snapshot };
-    state.savedKey = syncKey(state.syncedInput);
-
-    const target = pendingLocal
-      ? applySessionPatch(state.syncedInput, pendingLocal)
-      : state.syncedInput;
+    const incoming = { name: remote.name, snapshot: remote.snapshot };
+    let target = incoming;
+    if (pendingLocal) {
+      try {
+        target = applySessionPatch(incoming, pendingLocal);
+      } catch (error) {
+        if (!(error instanceof ZodError)) throw error;
+        state.local = liveLocal;
+        state.targetRevision = Math.max(state.targetRevision, remote.revision);
+        state.phase = { tag: "refused", bodyKey: liveLocal.key, failure: unsaveable };
+        settle(unsaveable);
+        report();
+        return;
+      }
+    }
     let reconciledKey: string;
     state.applyingRemote = true;
     try {
@@ -353,10 +361,10 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
       const reconciled = currentDoc();
       reconciledKey = syncKey(reconciled);
       state.local = { tag: "valid", doc: reconciled, key: reconciledKey };
-      if (!pendingLocal) {
-        state.syncedInput = reconciled;
-        state.savedKey = reconciledKey;
-      }
+      state.revision = remote.revision;
+      state.targetRevision = Math.max(state.targetRevision, remote.revision);
+      state.syncedInput = pendingLocal ? incoming : reconciled;
+      state.savedKey = pendingLocal ? syncKey(incoming) : reconciledKey;
     } finally {
       state.applyingRemote = false;
     }

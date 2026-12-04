@@ -9,6 +9,26 @@ import type {
   TrackMutationErrorCode,
   TrackUpdate,
 } from "../../modules/types";
+import {
+  getTrackPlacement,
+  getAdjacentTrackSetPlacement,
+  type TrackMoveSource,
+  type TrackMoveDestination,
+} from "./trackPlacement";
+import {
+  getTrackSet,
+  findTrackSet,
+  getTrackBlocks,
+  parseTrackSet,
+  validateTrackSets,
+  retainTrackMembership,
+  ungroupReducedTrackSets,
+  orderTrackSets,
+  isContiguousOrder,
+  type TrackSet,
+  type TrackSetInput,
+} from "./trackSets";
+import { sortTrackItems, type TrackSortRule } from "./trackSort";
 
 export type TrackStoreOptions<
   Modules extends readonly AnyTrackModule[] = readonly AnyTrackModule[],
@@ -16,12 +36,30 @@ export type TrackStoreOptions<
 > = {
   modules: Modules;
   tracks?: Track[];
+  trackSets?: readonly TrackSetInput[];
+  hiddenTrackIds?: readonly string[];
   /** Track IDs pinned at the top, in order. Missing IDs are reserved for later additions. */
   pinnedTrackIds?: readonly string[];
 };
 
 export type TrackStore<Modules extends readonly AnyTrackModule[] = readonly AnyTrackModule[]> = {
   tracks: AnyTrackInstance[];
+  trackSets: readonly TrackSet[];
+  hiddenTrackIds: readonly string[];
+  createTrackSet: (input: TrackSetInput) => TrackMutationResult;
+  updateTrackSet: (
+    id: string,
+    update: Partial<Pick<TrackSet, "title" | "visible" | "allowTrackTransfer">>,
+  ) => TrackMutationResult;
+  updateTrackSetDisplay: (id: string, display: string) => TrackMutationResult;
+  ungroupTrackSet: (id: string) => TrackMutationResult;
+  moveTrackItem: (
+    source: TrackMoveSource,
+    destination: TrackMoveDestination,
+  ) => TrackMutationResult;
+  sortTrackSet: (id: string, rules: readonly TrackSortRule[]) => TrackMutationResult;
+  moveTrackSet: (id: string, direction: "up" | "down") => TrackMutationResult;
+  setTrackVisibility: (id: string, visible: boolean) => TrackMutationResult;
   order: string[];
   pinnedTrackIds: readonly string[];
   setPinnedTrackIds: (ids: readonly string[]) => TrackMutationResult;
@@ -53,25 +91,175 @@ export function createTrackStore<
   const initialTracks = validateTracks(options.tracks ?? [], registry);
   assertUniqueTrackIds(initialTracks);
 
+  const trackSets = (options.trackSets ?? []).map((input) => {
+    const parsed = parseTrackSet(input);
+    if (!parsed.success) throw new Error(parsed.error.message);
+    return parsed.data;
+  });
+  const membership = validateTrackSets(trackSets, initialTracks);
+  if (!membership.ok) throw new Error(membership.error);
+  const initialIds = new Set(initialTracks.map((track) => track.base.id));
+  const hiddenTrackIds = [...new Set(options.hiddenTrackIds)].filter((id) => initialIds.has(id));
   const pinnedTrackIds = [...new Set(options.pinnedTrackIds)];
 
-  return create<TrackStore<Modules>>((set, get) => {
+  return create<TrackStore<Modules>>((setState, get) => {
     function commitMembership(tracks: AnyTrackInstance[]): TrackMutationResult {
       const result = getUniqueTrackIdsResult(tracks);
       if (!result.ok) return result;
-      set(getOrderedTracks(tracks, get().pinnedTrackIds));
+      const state = get();
+      const membership = retainTrackMembership(tracks, state);
+      const valid = validateTrackSets(membership.trackSets, tracks);
+      if (!valid.ok) return valid;
+      setState({
+        ...getOrderedTracks(tracks, membership.pinnedTrackIds, membership.trackSets),
+        ...membership,
+      });
       return mutationOk;
     }
 
     return {
-      ...getOrderedTracks(initialTracks, pinnedTrackIds),
+      ...getOrderedTracks(initialTracks, pinnedTrackIds, trackSets),
+      trackSets,
+      hiddenTrackIds,
       pinnedTrackIds,
       setPinnedTrackIds: (ids) => {
         const pinnedTrackIds = [...new Set(ids)];
-        set({ ...getOrderedTracks(get().tracks, pinnedTrackIds), pinnedTrackIds });
+        setState({
+          ...getOrderedTracks(get().tracks, pinnedTrackIds, get().trackSets),
+          pinnedTrackIds,
+        });
         return mutationOk;
       },
       registry,
+      createTrackSet: (input) => {
+        const parsed = parseTrackSet(input);
+        if (!parsed.success) return mutationError("INVALID_TRACK_SET", parsed.error.message);
+        const state = get();
+        const trackSets = [...state.trackSets, parsed.data];
+        const valid = validateTrackSets(trackSets, state.tracks);
+        if (!valid.ok) return valid;
+        setState({ ...getOrderedTracks(state.tracks, state.pinnedTrackIds, trackSets), trackSets });
+        return mutationOk;
+      },
+      updateTrackSet: (id, update) => {
+        const state = get();
+        const current = getTrackSet(id, state.trackSets);
+        if (!current)
+          return mutationError("TRACK_SET_NOT_FOUND", `No track set found for id: ${id}`);
+        const parsed = parseTrackSet({
+          ...current,
+          ...update,
+          id: current.id,
+          trackIds: current.trackIds,
+        });
+        if (!parsed.success) return mutationError("INVALID_TRACK_SET", parsed.error.message);
+        setState({
+          trackSets: state.trackSets.map((trackSet) =>
+            trackSet.id === id ? parsed.data : trackSet,
+          ),
+        });
+        return mutationOk;
+      },
+      ungroupTrackSet: (id) => {
+        const state = get();
+        const trackSet = getTrackSet(id, state.trackSets);
+        if (!trackSet)
+          return mutationError("TRACK_SET_NOT_FOUND", `No track set found for id: ${id}`);
+        const members = new Set(trackSet.trackIds);
+        const hiddenTrackIds = state.hiddenTrackIds.filter((trackId) => !members.has(trackId));
+        const trackSets = state.trackSets.filter((item) => item !== trackSet);
+        setState({
+          ...getOrderedTracks(state.tracks, state.pinnedTrackIds, trackSets),
+          trackSets,
+          hiddenTrackIds:
+            hiddenTrackIds.length === state.hiddenTrackIds.length
+              ? state.hiddenTrackIds
+              : hiddenTrackIds,
+        });
+        return mutationOk;
+      },
+      updateTrackSetDisplay: (id, display) => {
+        const state = get();
+        const trackSet = getTrackSet(id, state.trackSets);
+        if (!trackSet)
+          return mutationError("TRACK_SET_NOT_FOUND", `No track set found for id: ${id}`);
+        const members = new Set(trackSet.trackIds);
+        const next: AnyTrackInstance[] = [];
+        const update = { base: { display } };
+        let changed = false;
+        for (const track of state.tracks) {
+          if (!members.has(track.base.id) || track.base.display === display) {
+            next.push(track);
+            continue;
+          }
+          const parsed = getValidatedTrack(
+            { ...track, base: { ...track.base, display } },
+            state.registry,
+          );
+          if (!parsed.ok) return parsed;
+          next.push(keepUnchangedParts(track, parsed.track, update));
+          changed = true;
+        }
+        if (changed) setState({ tracks: next });
+        return mutationOk;
+      },
+      setTrackVisibility: (id, visible) => {
+        const state = get();
+        if (!state.tracks.some((track) => track.base.id === id))
+          return mutationError("TRACK_NOT_FOUND", `No track found for id: ${id}`);
+        const hidden = state.hiddenTrackIds.includes(id);
+        if (visible === !hidden) return mutationOk;
+        setState({
+          hiddenTrackIds: visible
+            ? state.hiddenTrackIds.filter((value) => value !== id)
+            : [...state.hiddenTrackIds, id],
+        });
+        return mutationOk;
+      },
+      moveTrackItem: (source, destination) => {
+        const state = get();
+        const result = getTrackPlacement(state, source, destination);
+        if (!result.ok) return result;
+        if (result.state) {
+          const showMovedTrack =
+            source.kind === "track" &&
+            destination.trackSetId === undefined &&
+            destination.groupWithTrackId === undefined &&
+            state.hiddenTrackIds.includes(source.id) &&
+            findTrackSet(source.id, state.trackSets) !== undefined;
+          setState({
+            ...result.state,
+            ...ungroupReducedTrackSets(state.trackSets, {
+              trackSets: result.state.trackSets,
+              hiddenTrackIds: showMovedTrack
+                ? state.hiddenTrackIds.filter((id) => id !== source.id)
+                : state.hiddenTrackIds,
+              pinnedTrackIds: state.pinnedTrackIds,
+            }),
+          });
+        }
+        return mutationOk;
+      },
+      sortTrackSet: (id, rules) => {
+        const state = get();
+        const blocks = getTrackBlocks(state);
+        const block = blocks.find(({ trackSet }) => trackSet?.id === id);
+        if (!block) return mutationError("TRACK_SET_NOT_FOUND", "That track set no longer exists.");
+        if (block.pinned)
+          return mutationError("INTERACTION_BLOCKED", "Unpin the track set to sort its tracks.");
+        const tracks = new Map(state.tracks.map((track) => [getTrackId(track), track]));
+        const sortedIds = sortTrackItems(block.trackIds, rules, (trackId) => tracks.get(trackId)!);
+        if (sortedIds.every((id, index) => id === block.trackIds[index])) return mutationOk;
+        return state.reorderTracks(
+          blocks.flatMap((item) => (item === block ? sortedIds : item.trackIds)),
+        );
+      },
+      moveTrackSet: (id, direction) => {
+        const result = getAdjacentTrackSetPlacement(get(), id, direction);
+        if (!result.ok) return result;
+        if (result.state) setState(result.state);
+        return mutationOk;
+      },
       setTracks: (tracks) => {
         const result = getValidatedTracks(tracks, registry);
         if (!result.ok) return result;
@@ -90,8 +278,7 @@ export function createTrackStore<
           return mutationError("TRACK_NOT_FOUND", `No track found for id: ${id}`);
         }
         const tracks = get().tracks.filter((track) => getTrackId(track) !== id);
-        set(getOrderedTracks(tracks, get().pinnedTrackIds));
-        return mutationOk;
+        return commitMembership(tracks);
       },
       applyTrackChanges: (changes) => {
         const result = getValidatedTracks(changes.add ?? [], registry);
@@ -113,10 +300,13 @@ export function createTrackStore<
         const tracksById = new Map(get().tracks.map((track) => [getTrackId(track), track]));
         const result = getValidOrderResult(ids, tracksById);
         if (!result.ok) return result;
-        set(
+        if (!isContiguousOrder(ids, get().trackSets))
+          return mutationError("INVALID_TRACK_ORDER", "Track set members must remain together.");
+        setState(
           getOrderedTracks(
             ids.map((id) => tracksById.get(id)!),
             get().pinnedTrackIds,
+            get().trackSets,
           ),
         );
         return mutationOk;
@@ -148,8 +338,9 @@ export function createTrackStore<
         if (!result.ok) return result;
         const updatedTrack = keepUnchangedParts(currentTrack, result.track, update);
 
-        set((state) => ({
+        setState((state) => ({
           tracks: state.tracks.map((track) => (getTrackId(track) === id ? updatedTrack : track)),
+
           order: state.order,
         }));
         return mutationOk;
@@ -159,17 +350,12 @@ export function createTrackStore<
   });
 }
 
-function getOrderedTracks(tracks: AnyTrackInstance[], pinnedTrackIds: readonly string[]) {
-  const remaining = new Map(tracks.map((track) => [getTrackId(track), track]));
-  const ordered: AnyTrackInstance[] = [];
-  for (const id of pinnedTrackIds) {
-    const track = remaining.get(id);
-    if (track) {
-      ordered.push(track);
-      remaining.delete(id);
-    }
-  }
-  ordered.push(...remaining.values());
+function getOrderedTracks(
+  tracks: AnyTrackInstance[],
+  pinnedTrackIds: readonly string[],
+  trackSets: readonly TrackSet[] = [],
+) {
+  const ordered = orderTrackSets(tracks, pinnedTrackIds, trackSets);
   return { tracks: ordered, order: ordered.map(getTrackId) };
 }
 

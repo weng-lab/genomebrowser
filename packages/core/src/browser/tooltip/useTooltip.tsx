@@ -5,6 +5,7 @@ import { useRegistry, useTooltipStore } from "../state/browserContextState";
 import { usePanDragStatus } from "../viewport/useBrowserPan";
 import type { TrackRuntimeContext, TrackTooltipComponent } from "../../modules/types";
 import type { MousePosition } from "./types";
+import { useTooltipDismissal } from "./useTooltipDismissal";
 
 export function useTooltip<Item, Config>() {
   const owner = useId();
@@ -42,12 +43,14 @@ export function useTooltip<Item, Config>() {
     if (frameRef.current !== undefined) cancelAnimationFrame(frameRef.current);
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = undefined;
+      if (panDragStatus()) return hide();
       showTooltip(owner, content, anchor);
     });
   };
 
-  const hideOnUnmount = useEffectEvent(hide);
-  useEffect(() => () => hideOnUnmount(), []);
+  useTooltipDismissal(hide);
+  const hideCurrent = useEffectEvent(hide);
+  useEffect(() => () => hideCurrent(), [runtime]);
 
   return { hide, show };
 }

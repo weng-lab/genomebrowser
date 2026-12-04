@@ -223,12 +223,12 @@ describe("pan commit inside loaded data", () => {
 
     // Budget: a higher number fails. Gene transcripts keep their glyphs, labels, and hit
     // targets across the pan; re-packed rows move by transform instead of remounting.
-    // Before SVG consolidation this measured 138 renders. The canvas now owns
-    // the SVG directly, without SvgShell and BrowserSvgProvider renders.
+    // Before vertical controls this measured 136 renders. Controls now skip
+    // region-only redraws; scientific data still performs the same 93 DOM writes.
     expect({ renders: result.renders, mutations: result.mutations }).toMatchInlineSnapshot(`
       {
         "mutations": 93,
-        "renders": 136,
+        "renders": 108,
       }
     `);
   }, 15_000);

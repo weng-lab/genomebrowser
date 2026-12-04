@@ -209,6 +209,34 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     await bus.close();
   });
 
+  it("sorts track sets as a unit when an agent sorts without an open tab", async () => {
+    const sessions = createMemorySessions();
+    const bus = createMemorySessionBus();
+    const service = createSessionService({ sessions, bus });
+    const initial = defaultSnapshot();
+    const [ruler, genes, ccres] = initial.tracks;
+    const trackSets = [
+      { id: "annotations", title: "Annotations", trackIds: ["ruler", "ccres"], visible: true },
+    ];
+    const { id } = await service.create({
+      name: "Grouped session",
+      snapshot: { ...initial, tracks: [ruler, ccres, genes], trackSets, pinnedTrackIds: [] },
+    });
+
+    expect(
+      await runServerStateCommand(service, id, "sort_tracks", {
+        by: [{ field: "title", direction: "descending" }],
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: { tracks: [{ id: "genes" }, { id: "ruler" }, { id: "ccres" }] },
+    });
+    const { snapshot: saved } = await service.load(id);
+    expect(saved.tracks.map(({ base }) => base.id)).toEqual(["genes", "ruler", "ccres"]);
+    expect(saved.trackSets).toEqual(trackSets);
+    await bus.close();
+  });
+
   it("runs server-side state MCP commands with 0 tabs open (set_region, sort_tracks, list_tracks, set_track_metadata)", async () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();

@@ -1,3 +1,4 @@
+import { openTrackSettings } from "../trackActions";
 // @vitest-environment jsdom
 
 import { act } from "react";
@@ -227,15 +228,19 @@ describe("track title panning", () => {
 
   it("keeps settings and reorder controls outside the pan area", async () => {
     const { browserStore, trackStore } = await renderBrowser(10);
-    const settings = container!.querySelector('[aria-label="Settings for First"]')!;
-    await pointer(settings, "pointerdown", 20);
-    await pointer(settings, "pointermove", 70);
-    await pointer(settings, "pointerup", 70);
-    await act(async () => settings.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    expect(container!.textContent).toContain("Track settings");
-    const controls = settings.parentElement!;
-    const moveToBottom = controls.children[2];
-    await act(async () => moveToBottom.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const actions = container!.querySelector('[aria-label="Actions for track First"]')!;
+    await pointer(actions, "pointerdown", 20);
+    await pointer(actions, "pointermove", 70);
+    await pointer(actions, "pointerup", 70);
+    await openTrackSettings("First", container);
+    expect(document.body.textContent).toContain("Track settings");
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>('[aria-label="Close settings"]')!.click(),
+    );
+    await act(async () => actions.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>('[aria-label="Move First to bottom"]')!.click(),
+    );
     expect(trackStore.getState().order).toEqual(["Second", "First"]);
     expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 1000, end: 2000 });
   });

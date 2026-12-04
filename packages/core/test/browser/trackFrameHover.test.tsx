@@ -11,6 +11,7 @@ import { idleDataSource } from "./idleDataSource";
 import { BrowserContext } from "../../src/browser/state/browserContextState";
 import { createSettingsStore } from "../../src/browser/state/settingsStore";
 import { createTrackStore } from "../../src/browser/state/trackStore";
+import { TrackDragProvider } from "../../src/browser/track-row/reorder/TrackDragProvider";
 import { TrackFrame } from "../../src/browser/track-row/frame/TrackFrame";
 import { TrackStackContext } from "../../src/browser/track-row/trackStackContext";
 import { hg38 } from "../../src/genome/presets";
@@ -43,14 +44,17 @@ afterEach(async () => {
 describe("track frame hover highlight", () => {
   it("shows only while the pointer is within the left margin", async () => {
     const onDataHover = vi.fn();
-    const onSwapPointerDown = vi.fn();
+    const onDragPointerDown = vi.fn();
     const settingsStore = createSettingsStore();
-    await renderFrame({ onDataHover, onSwapPointerDown, settingsStore });
+    await renderFrame({ onDataHover, onDragPointerDown, settingsStore });
 
     const margin = marginRect();
     const title = requiredElement("text");
     const data = requiredElement('[data-testid="data-area"]');
-    const settingsControl = requiredElement("circle", margin.parentElement).parentElement;
+    const settingsControl = requiredElement(
+      '[aria-label="Settings for Test track"]',
+      margin.parentElement,
+    );
     if (!settingsControl) throw new Error("Settings control not found");
 
     expect(title.textContent).toBe("Test track (full)");
@@ -72,32 +76,22 @@ describe("track frame hover highlight", () => {
     expect(highlight()).toBeNull();
 
     await dispatchMouse(margin, "pointerdown");
-    expect(onSwapPointerDown).toHaveBeenCalledOnce();
+    expect(onDragPointerDown).toHaveBeenCalledOnce();
 
     await dispatchMouse(settingsControl, "mousedown");
     await dispatchMouse(settingsControl, "click");
-    expect(onSwapPointerDown).toHaveBeenCalledOnce();
+    expect(onDragPointerDown).toHaveBeenCalledOnce();
     expect(settingsStore.getState()).toMatchObject({ trackId: track.base.id });
-  });
-
-  it("keeps the margin highlight disabled for swap previews", async () => {
-    await renderFrame({ disableHover: true });
-
-    await dispatchMouse(marginRect(), "mouseover");
-
-    expect(highlight()).toBeNull();
   });
 });
 
 async function renderFrame({
-  disableHover = false,
   onDataHover,
-  onSwapPointerDown,
+  onDragPointerDown,
   settingsStore = createSettingsStore(),
 }: {
-  disableHover?: boolean;
   onDataHover?: () => void;
-  onSwapPointerDown?: (event: React.PointerEvent<SVGRectElement>) => void;
+  onDragPointerDown?: (event: React.PointerEvent<SVGRectElement>) => void;
   settingsStore?: ReturnType<typeof createSettingsStore>;
 }) {
   const browserStore = createBrowserStore({
@@ -107,6 +101,7 @@ async function renderFrame({
   const trackStore = createTrackStore({ modules: [module], tracks: [track] });
   const stack = {
     marginWidth,
+    gutterWidth: 0,
     trackWidth,
     titleSize: 12,
     registerContentGroup: () => () => {},
@@ -133,36 +128,34 @@ async function renderFrame({
           settingsStore,
         }}
       >
-        <svg>
-          <TrackStackContext.Provider value={stack}>
-            <TrackFrame
-              track={track}
-              y={0}
-              previewOffsetY={0}
-              contentX={marginWidth}
-              contentWidth={trackWidth}
-              limitsDrag={false}
-              swapping={false}
-              isDragClone={false}
-              disableHover={disableHover}
-              onSwapPointerDown={onSwapPointerDown}
-            >
-              <rect
-                data-testid="data-area"
-                width={trackWidth}
-                height={track.base.height}
-                onMouseMove={onDataHover}
-              />
-            </TrackFrame>
-          </TrackStackContext.Provider>
-        </svg>
+        <TrackDragProvider>
+          <svg>
+            <TrackStackContext.Provider value={stack}>
+              <TrackFrame
+                track={track}
+                y={0}
+                contentX={marginWidth}
+                contentWidth={trackWidth}
+                limitsDrag={false}
+                onDragPointerDown={onDragPointerDown}
+              >
+                <rect
+                  data-testid="data-area"
+                  width={trackWidth}
+                  height={track.base.height}
+                  onMouseMove={onDataHover}
+                />
+              </TrackFrame>
+            </TrackStackContext.Provider>
+          </svg>
+        </TrackDragProvider>
       </BrowserContext.Provider>,
     ),
   );
 }
 
 function marginRect() {
-  return requiredElement(`rect[x="0"][width="${marginWidth}"][fill="#ffffff"]`);
+  return requiredElement('[data-track-drag-handle="test"]');
 }
 
 function highlight() {

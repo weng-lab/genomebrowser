@@ -13,6 +13,13 @@ import { defineTrackModule } from "../../src/modules/defineTrackModule";
 // number fails the test. Accept a lower one with `vitest -u` after confirming it.
 // See .agents/skills/verify-renders/SKILL.md.
 
+async function revealTrackActions(probe: Probe, title: string) {
+  const opener = document.querySelector<HTMLButtonElement>(
+    `button[aria-label="Actions for track ${title}"]`,
+  );
+  if (opener) await probe.measure(() => opener.click());
+}
+
 function TestRenderer({ color }: { color: string }) {
   return <rect fill={color} />;
 }
@@ -164,6 +171,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
       vi.restoreAllMocks();
       vi.unstubAllGlobals();
     });
+    await revealTrackActions(probe, "second");
     await probe.measure(() =>
       document
         .querySelector<SVGGElement>('[aria-label="Settings for second"]')!
@@ -215,6 +223,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     onTestFinished(() => {
       vi.unstubAllGlobals();
     });
+    await revealTrackActions(probe, "second");
     await probe.measure(() =>
       document
         .querySelector<SVGGElement>('[aria-label="Settings for second"]')!
@@ -266,6 +275,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
           rulerModule.create({ base: { id: "ruler", title: "Ruler", height: 22 }, config: {} }),
         ),
     );
+    await revealTrackActions(probe, "second");
     await probe.measure(() =>
       document
         .querySelector<SVGGElement>('[aria-label="Settings for second"]')!
@@ -327,7 +337,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
         "PanTrack": 6,
         "TestRenderer": 3,
         "TrackContent": 3,
-        "TrackControls": 3,
+        "TrackControls": 0,
         "TrackFrame": 3,
         "TrackRow": 3,
         "TrackStack": 1,
@@ -368,7 +378,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
         "PanTrack": 6,
         "TestRenderer": 3,
         "TrackContent": 3,
-        "TrackControls": 3,
+        "TrackControls": 0,
         "TrackFrame": 3,
         "TrackRow": 3,
         "TrackStack": 1,
@@ -461,7 +471,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
         "PanTrack": 10,
         "TestRenderer": 5,
         "TrackContent": 5,
-        "TrackControls": 5,
+        "TrackControls": 3,
         "TrackFrame": 5,
         "TrackRow": 5,
         "TrackStack": 1,
@@ -507,7 +517,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
         "PanTrack": 18,
         "TestRenderer": 6,
         "TrackContent": 6,
-        "TrackControls": 9,
+        "TrackControls": 6,
         "TrackFrame": 9,
         "TrackRow": 6,
         "TrackStack": 1,
@@ -566,6 +576,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
 
   it("saves a metadata field typed in the settings without rendering the track", async () => {
     const { probe, trackStore } = await mountBrowser();
+    await revealTrackActions(probe, "second");
     await probe.measure(() =>
       document
         .querySelector<SVGGElement>('[aria-label="Settings for second"]')!
@@ -628,8 +639,8 @@ describe("GenomeBrowser render budgets with three tracks", () => {
 
     // Necessary: the new row mounts once per component and renders again for its data,
     // and the view, stack, and Highlights render once for the taller browser. The three
-    // existing rows do not move but still render once: createTrackLayouts returns new
-    // layout objects. The loading gate re-renders every TrackReorder's frame twice.
+    // existing rows do not move but still render once: createTrackStackLayouts returns new
+    // layout objects. The loading gate re-renders every TrackDragHandle's frame twice.
     expect(budget(report)).toMatchInlineSnapshot(`
       {
         "BrowserCanvas": 1,
@@ -638,7 +649,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
         "PanTrack": 18,
         "TestRenderer": 1,
         "TrackContent": 2,
-        "TrackControls": 9,
+        "TrackControls": 8,
         "TrackFrame": 9,
         "TrackRow": 5,
         "TrackStack": 1,
@@ -772,7 +783,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
 
     // Necessary: the view and stack render once for the shorter browser, and the third
     // row moves up. The first row does not move but still renders once:
-    // createTrackLayouts returns new layout objects.
+    // createTrackStackLayouts returns new layout objects.
     expect(budget(report)).toMatchInlineSnapshot(`
       {
         "BrowserCanvas": 1,
@@ -843,6 +854,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
   // The settings button calls the settings store's `openSettings`.
   it("opens track settings", async () => {
     const { probe } = await mountBrowser();
+    await revealTrackActions(probe, "second");
     const button = document.querySelector('[aria-label="Settings for second"]');
     if (!button) throw new Error("Expected a settings button");
 
@@ -851,8 +863,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     );
     expect(document.body.textContent).toContain("Test settings");
 
-    // Necessary: only the settings modal and its content render. No browser or track
-    // component renders.
+    // Necessary: close the compact controls and open settings; track data does not render.
     expect(budget(report, "SettingsModalController", "TestSettings")).toMatchInlineSnapshot(`
       {
         "BrowserCanvas": 0,
@@ -863,7 +874,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
         "TestRenderer": 0,
         "TestSettings": 1,
         "TrackContent": 0,
-        "TrackControls": 0,
+        "TrackControls": 1,
         "TrackFrame": 0,
         "TrackRow": 0,
         "TrackStack": 0,
@@ -874,6 +885,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
   // Change pins through the public store while the settings dialog is open.
   it("updates pin state in an open settings header", async () => {
     const { probe, trackStore } = await mountBrowser();
+    await revealTrackActions(probe, "second");
     const button = document.querySelector('[aria-label="Settings for second"]');
     if (!button) throw new Error("Expected a settings button");
     await probe.measure(() => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -964,7 +976,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     `);
   });
 
-  // Margin dragging previews sibling positions; cancellation restores the committed order.
+  // Dragging only updates the overlay; cancellation leaves the committed rows untouched.
   it("budgets reorder preview and cancellation", async () => {
     const { probe, trackStore } = await mountBrowser();
     const svg = document.querySelector<SVGSVGElement>("#browserSVG")!;
@@ -979,46 +991,50 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const moved = await probe.measure(() => document.dispatchEvent(event("pointermove", 60)));
     const cancelled = await probe.measure(() => document.dispatchEvent(event("pointercancel", 60)));
     expect(trackStore.getState().order).toEqual(["first", "second", "third"]);
-    expect(document.head.textContent).not.toContain("cursor: grabbing");
+    expect(document.querySelector("[data-track-drag-overlay]")).toBeNull();
     const counts = (report: RenderReport) =>
       report.pick(
-        "TrackReorder",
+        "TrackDragProvider",
+        "TrackDragHandle",
         "TrackStack",
         "TrackRow",
         "TrackFrame",
         "TrackContent",
         "TestRenderer",
       );
-    // Start mounts the floating frame; movement updates sibling placement; cancellation
-    // removes the clone and restores frames. Existing renderer data remains unchanged.
+    // The shared owner paints an overlay without moving or cloning scientific content.
+    // Cancellation removes that overlay without rendering the committed rows.
     expect(counts(started)).toMatchInlineSnapshot(`
       {
-        "TestRenderer": 1,
-        "TrackContent": 1,
-        "TrackFrame": 5,
-        "TrackReorder": 3,
-        "TrackRow": 3,
-        "TrackStack": 1,
+        "TestRenderer": 0,
+        "TrackContent": 0,
+        "TrackDragHandle": 0,
+        "TrackDragProvider": 1,
+        "TrackFrame": 0,
+        "TrackRow": 0,
+        "TrackStack": 0,
       }
     `);
     expect(counts(moved)).toMatchInlineSnapshot(`
       {
         "TestRenderer": 0,
         "TrackContent": 0,
-        "TrackFrame": 4,
-        "TrackReorder": 3,
-        "TrackRow": 3,
-        "TrackStack": 1,
+        "TrackDragHandle": 0,
+        "TrackDragProvider": 1,
+        "TrackFrame": 0,
+        "TrackRow": 0,
+        "TrackStack": 0,
       }
     `);
     expect(counts(cancelled)).toMatchInlineSnapshot(`
       {
         "TestRenderer": 0,
         "TrackContent": 0,
-        "TrackFrame": 3,
-        "TrackReorder": 3,
-        "TrackRow": 3,
-        "TrackStack": 1,
+        "TrackDragHandle": 0,
+        "TrackDragProvider": 1,
+        "TrackFrame": 0,
+        "TrackRow": 0,
+        "TrackStack": 0,
       }
     `);
   });

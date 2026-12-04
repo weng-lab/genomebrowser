@@ -38,7 +38,7 @@ Using the stores above:
 </div>
 ```
 
-The browser stays within the available width. Its logical SVG width is the wrapper's content width divided by `scale`. For 1000 CSS pixels of content at `scale={1.25}`, the viewBox is 800 units wide. The margin is subtracted from those 800 units to determine track width.
+The browser stays within the available width. Its logical SVG width is the wrapper's content width divided by `scale`. For 1000 CSS pixels of content at `scale={1.25}`, the viewBox is 800 units wide. The margin and, when track sets exist, a 16-unit control gutter are subtracted from those 800 units to determine track width.
 
 Text, controls, strokes, SVG tooltips, and track heights grow together. `scale={0.75}` makes them smaller. The genomic region stays unchanged; tracks receive the resulting logical width for rendering and data requests. Larger scales can therefore produce fewer labels or more aggregated data, depending on the track module.
 
@@ -64,7 +64,7 @@ const useFixedBrowserStore = createBrowserStore({
 
 The drawing is 800 logical units wide and displays at 1000 CSS pixels. At `scale={1}`, it displays at 800 pixels; at `scale={0.75}`, it displays at 600 pixels. Fixed sizing does not observe the container. The wrapper scrolls horizontally when the drawing is wider than the available space.
 
-Outside React, `useFixedBrowserStore.getState().setTrackWidth(950)` changes the fixed track width. Inside a component, select `state.setTrackWidth` from `useFixedBrowserStore` and call that action from the control's event handler. The width excludes the margin and is expressed in logical SVG units before scale is applied.
+Outside React, `useFixedBrowserStore.getState().setTrackWidth(950)` changes the fixed track width. Inside a component, select `state.setTrackWidth` from `useFixedBrowserStore` and call that action from the control's event handler. The width excludes the margin and optional track-set gutter and is expressed in logical SVG units before scale is applied.
 
 ### Typography
 
@@ -101,24 +101,36 @@ The [browser store](browserStore.md) configures the logical gutter and fixed tra
 
 The SVG has `role="group"` and the accessible name `Genome browser`. The `scale` prop affects SVG content only. HTML settings dialogs, context menus, and application controls retain their size. Scaling the drawing does not replace browser zoom or keyboard support.
 
+## Track controls
+
+New browser stores default to a 24-unit left margin. Settings and top/bottom actions stack vertically on tall tracks. For rows shorter than 80 logical units (including the title), click the vertical bar's dots to open the same actions in a compact MUI popup. Escape or clicking outside closes it. The arrows move a track to the top or bottom of its current set, or the unpinned standalone order. Pinned tracks cannot move.
+
+Dragging over the middle half of another standalone track outlines both tracks; releasing creates a track set. The top and bottom quarters show the reorder line instead. See [track sets](trackSets.md#dragging-and-membership).
+
+Existing explicit margins, including widths restored from saved sessions, remain unchanged. Set `marginWidth: 24` for the compact column when configuring a browser. Controls, tooltips, and popups inherit the host's MUI theme. Control hints dismiss when an interaction starts, a menu is opened, Escape is pressed, or the window loses focus, scrolls, or resizes. They return on a fresh hover or keyboard Tab focus; restored focus after activating a control does not reopen a stale hint. Individual settings forms and their dialog remain the same.
+
 ## Track row hover
 
 Hovering the left track margin, including the color strip and track controls, highlights the row while interactions are enabled. Leaving the margin clears the highlight. The centered title and genomic data area do not activate it.
 
 ## Track context menu
 
-Right-click a track's data area to open its context menu. `GenomeBrowser` owns the menu state internally.
+Right-click a track's data area to open its context menu. `GenomeBrowser` owns the menu state internally. The menu opens above the track-set settings window and follows the host theme's modal stacking level, so overlapping actions remain clickable.
 
 The menu shows registered display names and a remove button. Actions are disabled while browser interactions are blocked, and a successful action closes it. Clicking outside, pressing Escape, or scrolling outside the menu dismisses it. Scrolling within a tall menu keeps it open. Resizing the viewport recalculates its placement.
 
-The choices are native buttons. The component does not implement ARIA menu roles, arrow-key menu navigation, or automatic focus placement/restoration. An application that supplies its own menu must implement its keyboard and focus behavior.
+Opening the menu focuses its first enabled action. Use the arrow keys to move through enabled actions and Home or End to jump to either end. Escape closes the menu and returns focus to the opener. Tab and Shift+Tab close the menu and continue keyboard navigation from the opener.
 
 ## Notes
 
 - The wrapper has a one-pixel border on each side. Responsive measurements exclude that border. Fixed drawing dimensions exclude it too; the wrapper is two CSS pixels wider and taller than the SVG when the layout does not constrain it.
 - Responsive views wait for the first positive measurement before rendering or requesting track data. Once measured, hidden containers preserve the last usable width until visible again. Responsive sizing requires `ResizeObserver`.
-- Track width has a minimum of one logical unit. A container narrower than the scaled margin plus that minimum scrolls horizontally.
+- Track width has a minimum of one logical unit. A container narrower than the scaled margin, optional track-set gutter, and that minimum scrolls horizontally.
 - Width-dependent data requests retain the runtime's brief debounce during continuous resizing or scale changes. Fixed scale changes leave logical track width unchanged and do not require a new width-dependent fetch.
 - Each view owns its measurement and cleans up its observer on unmount or when switched to fixed sizing. Region and track stores survive unmounting when owned by the application.
+
+## Track-set settings
+
+Track sets use a thin left bracket with no expanded parent row. Click the bracket's three dots for settings and adjacent move-up/down actions. Right-click opens the complete menu, including pin and show/hide actions. The dialog and gutter inherit the host's MUI theme. The standard per-track settings dialog remains available. See [track sets](trackSets.md).
 
 See [this reference area](README.md) or the [complete export index](../README.md#public-export-index) for related APIs.

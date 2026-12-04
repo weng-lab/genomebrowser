@@ -20,4 +20,6 @@ export type TooltipState = {
 export type TooltipStore = TooltipState & {
   show: (owner: string, content: ReactElement, anchor: TooltipAnchor) => void;
   hide: (owner: string) => void;
+  registerDismissal: (dismiss: () => void) => () => void;
+  dismissAll: () => void;
 };

@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { TrackSetGutter } from "./track-row/TrackSetGutter";
 import { TooltipOverlay } from "./tooltip/TooltipOverlay";
 import { BrowserSvgContext } from "./svg/browserSvgState";
 import { useGenomeBrowser } from "./state/browserContextState";
@@ -15,10 +16,12 @@ import { PanStatusContext, useBrowserPan } from "./viewport/useBrowserPan";
 /** Owns the SVG layers and the layout shared by tracks and overlays. */
 export function BrowserCanvas({
   trackWidth,
+  gutterWidth,
   scale,
   svgRef: hostSvgRef,
 }: {
   trackWidth: number;
+  gutterWidth: number;
   scale: number;
   svgRef?: Ref<SVGSVGElement>;
 }) {
@@ -33,9 +36,9 @@ export function BrowserCanvas({
     return () => setSvg(null);
   }, []);
   const region = useBrowserStore((state) => state.region);
-  const marginWidth = useBrowserStore((state) => state.marginWidth);
+  const marginWidth = useBrowserStore((state) => state.marginWidth) + gutterWidth;
   const titleSize = useBrowserStore((state) => state.titleSize);
-  const { trackLayouts, totalHeight } = useTrackLayout(titleSize);
+  const { trackLayouts, trackSetLayouts, totalHeight } = useTrackLayout(titleSize);
   const browserWidth = marginWidth + trackWidth;
   const { getContentOffset, registerContentGroup, setContentOffset } = useContentTransform({
     region,
@@ -82,6 +85,7 @@ export function BrowserCanvas({
                 trackLayouts={trackLayouts}
                 visibleRegion={region}
                 marginWidth={marginWidth}
+                gutterWidth={gutterWidth}
                 trackWidth={trackWidth}
                 registerContentGroup={registerContentGroup}
                 panDrag={panDrag}
@@ -99,6 +103,9 @@ export function BrowserCanvas({
           </RegionSelection>
           <TooltipOverlay width={browserWidth} height={totalHeight} />
           <InteractionShield width={browserWidth} height={totalHeight} />
+          {trackSetLayouts.map((layout) => (
+            <TrackSetGutter key={layout.id} layout={layout} />
+          ))}
         </svg>
         <ContextMenuController />
         <SettingsModalController />

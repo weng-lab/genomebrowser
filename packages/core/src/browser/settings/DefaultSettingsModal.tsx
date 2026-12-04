@@ -5,6 +5,7 @@ import {
   useDraggableSettingsModal,
   type DraggableSettingsModalResult,
 } from "./useDraggableSettingsModal";
+import { findTrackSet, isTrackPinned, getToggledTrackPins } from "../state/trackSets";
 import { getReadableTextColor } from "./settingsColor";
 import type { SettingsModalProps } from "./types";
 
@@ -57,7 +58,10 @@ function SettingsModalHeader({
   const { useTrackStore } = useGenomeBrowser();
   const title = useTrackStore((state) => state.getTrack(trackId)?.base.title);
   const color = useTrackStore((state) => state.getTrack(trackId)?.base.color);
-  const isPinned = useTrackStore((state) => state.pinnedTrackIds.includes(trackId));
+  const trackSet = useTrackStore((state) => findTrackSet(trackId, state.trackSets));
+  const isPinned = useTrackStore((state) =>
+    isTrackPinned(trackId, state.trackSets, state.pinnedTrackIds),
+  );
   const setPinnedTrackIds = useTrackStore((state) => state.setPinnedTrackIds);
   const removeTrack = useTrackStore((state) => state.removeTrack);
   const { isInteractionBlocked, runTrackMutation } = useTrackMutationGate();
@@ -67,17 +71,19 @@ function SettingsModalHeader({
     if (runTrackMutation(() => removeTrack(trackId)).ok) closeSettings();
   };
 
-  const togglePin = () => {
-    runTrackMutation(() => {
-      const { pinnedTrackIds } = useTrackStore.getState();
-      return setPinnedTrackIds(
-        pinnedTrackIds.includes(trackId)
-          ? pinnedTrackIds.filter((id) => id !== trackId)
-          : [...pinnedTrackIds, trackId],
-      );
-    });
-  };
-  const pinLabel = isPinned ? "Unpin track" : "Pin track";
+  const togglePin = () =>
+    runTrackMutation(() =>
+      setPinnedTrackIds(
+        getToggledTrackPins(useTrackStore.getState(), trackSet?.trackIds ?? [trackId]),
+      ),
+    );
+  const pinLabel = trackSet
+    ? isPinned
+      ? "Unpin track set"
+      : "Pin track set"
+    : isPinned
+      ? "Unpin track"
+      : "Pin track";
   const gatedButtonStyle = {
     ...headerButtonStyle,
     cursor: isInteractionBlocked ? "default" : "pointer",

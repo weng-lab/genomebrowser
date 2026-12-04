@@ -46,6 +46,7 @@ describe("GenomeBrowser region windows", () => {
       },
     });
     const browserStore = createBrowserStore({
+      marginWidth: 50,
       assembly: { id: "test", chromosomes: { chr1: 2000000 } },
       region: { chromosome: "chr1", start: 500000, end: 600000 },
       trackWidth: 1000,
@@ -102,6 +103,7 @@ describe("GenomeBrowser region windows", () => {
     });
     const track = module.create({ base: { id: "bounded", title: "Bounded" }, config: {} });
     const browserStore = createBrowserStore({
+      marginWidth: 50,
       assembly: { id: "test", chromosomes: { chr1: 1_000 } },
       region: { chromosome: "chr1", start: 0, end: 100 },
       trackWidth: 100,
@@ -225,6 +227,7 @@ describe("GenomeBrowser region windows", () => {
     });
     const track = module.create({ base: { id: "unchanged", title: "Unchanged" }, config: {} });
     const browserStore = createBrowserStore({
+      marginWidth: 50,
       assembly: { id: "test", chromosomes: { chr1: 1_000 } },
       region: { chromosome: "chr1", start: 0, end: 1_000 },
       trackWidth: 100,
@@ -285,6 +288,7 @@ describe("GenomeBrowser region windows", () => {
     });
     const track = module.create({ base: { id: "pending", title: "Pending" }, config: {} });
     const browserStore = createBrowserStore({
+      marginWidth: 50,
       assembly: { id: "test", chromosomes: { chr1: 1_000 } },
       region: { chromosome: "chr1", start: 100, end: 200 },
       trackWidth: 100,

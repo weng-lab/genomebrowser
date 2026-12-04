@@ -1,6 +1,8 @@
 import {
   createBrowserStore,
   createTrackStore,
+  getTrackBlocks,
+  type TrackSet,
   type AnyTrackInstance,
 } from "@weng-lab/genomebrowser";
 import { normalizeGroups, type SessionStores } from "../browser/regions/regionGroups";
@@ -34,6 +36,8 @@ export function snapshot(session: SessionStores): SessionSnapshot {
       metadata,
     })),
     pinnedTrackIds: tracks.pinnedTrackIds,
+    ...(tracks.trackSets.length ? { trackSets: tracks.trackSets } : {}),
+    ...(tracks.hiddenTrackIds.length ? { hiddenTrackIds: tracks.hiddenTrackIds } : {}),
     regionGroups: groups,
   };
   // Optional settings can be explicitly cleared to undefined. JSON omits those
@@ -41,10 +45,11 @@ export function snapshot(session: SessionStores): SessionSnapshot {
   return sessionSnapshotSchema.parse(JSON.parse(JSON.stringify(values)));
 }
 
-export function restore(session: SessionStores, saved: SessionSnapshot) {
-  // Validate both stores before changing either live store. Runtime actions and
+export function restore(session: SessionStores, input: SessionSnapshot) {
+  const saved = sessionSnapshotSchema.parse(input);
+  // Validate the browser and track stores before changing live state. Runtime actions and
   // registered modules stay local; only serializable session values are restored.
-  const { assembly } = session.useBrowserStore.getState();
+  const { assembly, marginWidth } = session.useBrowserStore.getState();
   if (saved.browser.assembly !== assembly.id)
     throw new Error(`Cannot restore a ${saved.browser.assembly} session into ${assembly.id}`);
   const browser = createBrowserStore({ ...saved.browser, assembly }).getState();
@@ -52,9 +57,12 @@ export function restore(session: SessionStores, saved: SessionSnapshot) {
     modules: session.useTrackStore.getState().registry.modules,
     tracks: saved.tracks,
     pinnedTrackIds: saved.pinnedTrackIds,
+    trackSets: saved.trackSets,
+    hiddenTrackIds: saved.hiddenTrackIds,
   }).getState();
   const { assembly: _assembly, ...values } = saved.browser;
-  session.useBrowserStore.setState({ ...values, region: browser.region });
+  // Control-column width follows the current app layout, including for older sessions.
+  session.useBrowserStore.setState({ ...values, marginWidth, region: browser.region });
   // After the highlights, which the groups follow. Saved groups may hold stale or repeated
   // members, or none, from older sessions or the sessions API.
   session.useRegionGroupStore.setState({
@@ -67,6 +75,8 @@ export function restore(session: SessionStores, saved: SessionSnapshot) {
     tracks: tracks.tracks,
     order: tracks.order,
     pinnedTrackIds: tracks.pinnedTrackIds,
+    trackSets: tracks.trackSets,
+    hiddenTrackIds: tracks.hiddenTrackIds,
   });
 }
 
@@ -114,7 +124,12 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
   const existingById = new Map(
     currentTracksState.tracks.map((track) => [track.base.id, track] as const),
   );
+  // The snapshot supplies the order, even for tracks whose local objects are reused.
   const resolvedTracks: AnyTrackInstance[] = [];
+  const trackSets = saved.trackSets ?? [];
+  const hiddenTrackIds = saved.hiddenTrackIds ?? [];
+  const setsChanged = !deepEqual(currentTracksState.trackSets, trackSets);
+  const visibilityChanged = !deepEqual(currentTracksState.hiddenTrackIds, hiddenTrackIds);
   let tracksChanged =
     saved.tracks.length !== currentTracksState.tracks.length ||
     !deepEqual(currentTracksState.pinnedTrackIds, saved.pinnedTrackIds);
@@ -154,26 +169,40 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
     );
   }
   if (groupsChanged) session.useRegionGroupStore.setState({ groups: nextGroups });
-  if (tracksChanged) {
-    const ordered = orderTracksWithPins(resolvedTracks, saved.pinnedTrackIds);
+  if (tracksChanged || setsChanged || visibilityChanged) {
+    const ordered =
+      tracksChanged || setsChanged
+        ? orderTracksWithPins(resolvedTracks, saved.pinnedTrackIds, trackSets)
+        : { tracks: currentTracksState.tracks, order: currentTracksState.order };
     session.useTrackStore.setState({
       tracks: ordered.tracks,
       order: ordered.order,
-      pinnedTrackIds: [...new Set(saved.pinnedTrackIds)],
+      pinnedTrackIds: deepEqual(currentTracksState.pinnedTrackIds, saved.pinnedTrackIds)
+        ? currentTracksState.pinnedTrackIds
+        : [...new Set(saved.pinnedTrackIds)],
+      trackSets: setsChanged ? trackSets : currentTracksState.trackSets,
+      hiddenTrackIds: visibilityChanged ? hiddenTrackIds : currentTracksState.hiddenTrackIds,
     });
   }
 }
 
-function orderTracksWithPins(tracks: AnyTrackInstance[], pinnedTrackIds: readonly string[]) {
-  const remaining = new Map(tracks.map((track) => [track.base.id, track]));
-  const ordered: AnyTrackInstance[] = [];
-  for (const id of pinnedTrackIds) {
-    const track = remaining.get(id);
-    if (track) {
-      ordered.push(track);
-      remaining.delete(id);
-    }
-  }
-  ordered.push(...remaining.values());
-  return { tracks: ordered, order: ordered.map((track) => track.base.id) };
+function orderTracksWithPins(
+  tracks: AnyTrackInstance[],
+  pinnedTrackIds: readonly string[],
+  trackSets: readonly TrackSet[],
+) {
+  const byId = new Map(tracks.map((track) => [track.base.id, track]));
+  const blocks = getTrackBlocks({ order: [...byId.keys()], pinnedTrackIds, trackSets });
+  const byTrackId = new Map(
+    blocks.flatMap((block) => block.trackIds.map((id) => [id, block] as const)),
+  );
+  const ordered = new Set(
+    pinnedTrackIds.flatMap((id) => {
+      const block = byTrackId.get(id);
+      return block ? [block] : [];
+    }),
+  );
+  for (const block of blocks) ordered.add(block);
+  const order = [...ordered].flatMap(({ trackIds }) => trackIds);
+  return { tracks: order.map((id) => byId.get(id)!), order };
 }

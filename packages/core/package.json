@@ -27,6 +27,10 @@
     ".": {
       "types": "./dist/src/lib.d.ts",
       "import": "./dist/genomebrowser.es.js"
+    },
+    "./track-order": {
+      "types": "./dist/src/trackOrder.d.ts",
+      "import": "./dist/track-order.js"
     }
   },
   "publishConfig": {

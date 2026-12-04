@@ -37,7 +37,11 @@ Under [ADR 0007](0007-app-owned-mcp-redis-relay.md), each web client owned its l
 | `browser.highlights` | Whole array | Yes | Normalized together with `regionGroups` on commit. |
 | `tracks` | Whole array | Yes | Order, additions, removals, configs, and metadata commit together; renderer-derived `base.height` is ignored for sync. |
 | `pinnedTrackIds` | Whole array | Yes | Independent of `tracks` metadata/config edits. |
+| `trackSets` | Whole array | Yes | Track-set membership, settings, and parent visibility. |
+| `hiddenTrackIds` | Whole array | Yes | Individual track visibility. |
 | `regionGroups` | Whole array | Yes | Normalized against `browser.highlights` whenever either changes. |
+
+After merging track sections, the server and client reconcile membership and visibility against the merged tracks before validating the snapshot. They remove references to deleted tracks and ungroup sets reduced to one child using the same rules as the track store.
 
 ## Consequences
 
