@@ -136,6 +136,31 @@ describe("browser sizing", () => {
     },
   );
 
+  it("reserves the group gutter inside responsive width without mutating the configured margin", async () => {
+    const { props, fetch, useBrowserStore, useTrackStore } = fixture();
+    useTrackStore.getState().createTrackSet({ id: "set", title: "Signals", trackIds: ["track"] });
+    await render(<GenomeBrowser {...props} />);
+    expect(geometry().width).toBe(1000);
+    expect(geometry().height).toBe(37);
+    expect(
+      container.querySelector('[data-track-id="track"]')!.getAttribute("data-track-width"),
+    ).toBe("934");
+    expect(fetch).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        demand: expect.objectContaining({ width: 2802 }),
+      }),
+    );
+    expect(useBrowserStore.getState().marginWidth).toBe(50);
+    expect(useBrowserStore.getState().trackWidth).toBe(750);
+    await act(async () => {
+      useTrackStore.getState().ungroupTrackSet("set");
+    });
+    expect(geometry().width).toBe(1000);
+    expect(
+      container.querySelector('[data-track-id="track"]')!.getAttribute("data-track-width"),
+    ).toBe("950");
+  });
+
   it("updates geometry immediately, debounces fetches, and retains width while hidden", async () => {
     const { props, fetch } = fixture();
     await render(<GenomeBrowser {...props} />);

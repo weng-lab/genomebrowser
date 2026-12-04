@@ -1,22 +1,42 @@
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
+import type { TrackStore } from "../../state/trackStore";
 import { useGenomeBrowser } from "../../state/browserContextState";
-import { createTrackLayouts, getTrackWrapperHeight } from "./trackLayout";
+import { indexTrackSets, isTrackVisible } from "../../state/trackSets";
+import { createTrackStackLayouts, getTrackWrapperHeight } from "./trackLayout";
 
-/** Derive ordered rows and the SVG height from the current track store. */
+/** Subscribe only to values that affect row geometry, not titles or fetched data. */
 export function useTrackLayout(titleSize: number) {
   const { useTrackStore } = useGenomeBrowser();
   const trackIds = useTrackStore((state) => state.order);
   const wrapperHeights = useTrackStore(
     useShallow((state) => state.tracks.map((track) => getTrackWrapperHeight(track, titleSize))),
   );
-  const trackLayouts = useMemo(
-    () => createTrackLayouts(trackIds, wrapperHeights, 0),
-    [trackIds, wrapperHeights],
+  const trackSetIds = useTrackStore(
+    useShallow((state) => {
+      const byTrackId = indexTrackSets(state.trackSets);
+      return state.order.map((id) => byTrackId.get(id)?.id);
+    }),
   );
-  const totalHeight = Math.max(
-    1,
-    wrapperHeights.reduce((total, height) => total + height, 0),
+  const visible = useTrackStore(
+    useShallow((state) =>
+      state.order.map((id) => isTrackVisible(id, state.trackSets, state.hiddenTrackIds)),
+    ),
   );
-  return { trackLayouts, totalHeight };
+
+  return useMemo(
+    () => createTrackStackLayouts(trackIds, wrapperHeights, trackSetIds, visible),
+    [trackIds, wrapperHeights, trackSetIds, visible],
+  );
+}
+
+/** Read the same layout on pointer-down without adding live drag subscriptions. */
+export function getTrackLayoutSnapshot(state: TrackStore, titleSize: number) {
+  const byTrackId = indexTrackSets(state.trackSets);
+  return createTrackStackLayouts(
+    state.order,
+    state.tracks.map((track) => getTrackWrapperHeight(track, titleSize)),
+    state.order.map((id) => byTrackId.get(id)?.id),
+    state.order.map((id) => isTrackVisible(id, state.trackSets, state.hiddenTrackIds)),
+  );
 }

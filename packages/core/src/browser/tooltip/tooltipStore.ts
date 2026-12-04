@@ -4,6 +4,7 @@ import type { TooltipStore } from "./types";
 export type TooltipStoreInstance = ReturnType<typeof createTooltipStore>;
 
 export function createTooltipStore() {
+  const dismissals = new Set<() => void>();
   return create<TooltipStore>((set) => ({
     isVisible: false,
     content: undefined,
@@ -21,5 +22,14 @@ export function createTooltipStore() {
             }
           : state,
       ),
+    registerDismissal(dismiss) {
+      dismissals.add(dismiss);
+      return () => {
+        dismissals.delete(dismiss);
+      };
+    },
+    dismissAll() {
+      for (const dismiss of dismissals) dismiss();
+    },
   }));
 }

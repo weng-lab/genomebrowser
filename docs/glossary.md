@@ -22,6 +22,8 @@ When your work introduces or keeps relying on a domain concept that is not liste
 
 **Track (track instance)** - One configured visualization in a browser. A **pinned** track is excluded from drag reordering and sorting; it is not sticky on scroll.
 
+**Track set** - A runtime parent grouping configured tracks while each child retains its own data, rendering and settings. Distinct from a track collection catalog.
+
 **Track module** - The reusable implementation of a track type: fetching, rendering, validation, and optional settings and tooltips. The **module registry** maps type IDs to modules.
 
 **Track configuration** - Shared base settings plus module-specific configuration. **Source ownership** records whether the host application or the user controls a track's data source. **Track metadata** is descriptive fields beside the configuration, such as assay, cell type, or a user's tag; it never changes what a track fetches or draws.

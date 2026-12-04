@@ -1,6 +1,7 @@
-import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { createTrackDataController } from "../data/trackDataController";
 import { createTooltipStore } from "../tooltip/tooltipStore";
+import { connectTooltipDismissal } from "../tooltip/useTooltipDismissal";
 import { BrowserContext } from "./browserContextState";
 import { createContextMenuStore } from "./contextMenuStore";
 import { createSettingsStore } from "./settingsStore";
@@ -39,6 +40,7 @@ export function BrowserProvider({
     });
   }
 
+  useEffect(() => connectTooltipDismissal(ui.tooltipStore.getState().dismissAll), [ui]);
   const { dataController } = source;
   useLayoutEffect(() => dataController.connect(), [dataController]);
   useLayoutEffect(() => dataController.setTrackWidth(trackWidth), [dataController, trackWidth]);

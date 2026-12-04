@@ -1,3 +1,4 @@
+import { openTrackSettings } from "../trackActions";
 // @vitest-environment jsdom
 
 import { act, useState } from "react";
@@ -367,9 +368,7 @@ async function mountBrowser(useTrackStore: ReturnType<typeof createTrackStore>) 
 }
 
 async function openSettings(title: string) {
-  const button = container?.querySelector(`[aria-label="Settings for ${title}"]`);
-  if (!button) throw new Error(`No settings control for ${title}`);
-  await act(async () => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await openTrackSettings(title, container ?? document);
 }
 
 async function blockInteractions() {

@@ -107,3 +107,49 @@ it("breaks ties with each later rule in its own direction", () => {
     { group: "y", rank: 1 },
   ]);
 });
+
+it("sorts sets by the first child in store order and keeps pins, missing values, and ties stable", () => {
+  const records: [string, TrackMetadata][] = [
+    ["pinned", { rank: 10 }],
+    ["pinned-sibling", { rank: -10 }],
+    ["beta", { rank: 2 }],
+    ["alpha", { rank: 1 }],
+    ["zeta", { rank: 9 }],
+    ["missing", {}],
+    ["with-value", { rank: 0 }],
+    ["tie", { rank: 2 }],
+  ];
+  const trackStore = createTrackStore({
+    modules: [signalModule],
+    tracks: records.map(([id, metadata]) =>
+      signalModule.create({ base: { id, title: id }, config: { url: "YOUR_URL_HERE" }, metadata }),
+    ),
+    pinnedTrackIds: ["pinned"],
+    hiddenTrackIds: ["alpha"],
+    trackSets: [
+      { id: "pinned-set", title: "Pinned set", trackIds: ["pinned", "pinned-sibling"] },
+      { id: "signals", title: "Signals", trackIds: ["zeta", "alpha"], allowTrackTransfer: false },
+      {
+        id: "missing-set",
+        title: "Missing rank",
+        trackIds: ["missing", "with-value"],
+        visible: false,
+      },
+    ],
+  });
+  for (const [direction, expected] of [
+    ["ascending", ["alpha", "zeta", "beta", "tie"]],
+    ["descending", ["beta", "tie", "alpha", "zeta"]],
+  ] as const) {
+    expect(applyTrackSort(trackStore, [{ option: field("rank"), direction }])).toEqual({
+      ok: true,
+    });
+    expect(trackStore.getState().order).toEqual([
+      "pinned",
+      "pinned-sibling",
+      ...expected,
+      "missing",
+      "with-value",
+    ]);
+  }
+});

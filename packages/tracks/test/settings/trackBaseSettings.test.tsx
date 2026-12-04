@@ -389,12 +389,7 @@ async function mountSettings(
       trackStore={trackStore}
     />,
   );
-  await act(async () => {
-    const track = trackStore.getState().getTrack(settingsTrackId)!;
-    container
-      ?.querySelector(`[aria-label="Settings for ${track.base.title}"]`)
-      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  });
+  await openTrackSettings(trackStore.getState().getTrack(settingsTrackId)!.base.title);
 }
 
 async function mountBaseSettings(trackStore: TrackStoreInstance, trackId: string) {
@@ -409,12 +404,7 @@ async function mountBaseSettings(trackStore: TrackStoreInstance, trackId: string
       trackStore={trackStore}
     />,
   );
-  await act(async () => {
-    const track = trackStore.getState().getTrack(settingsTrackId)!;
-    container
-      ?.querySelector(`[aria-label="Settings for ${track.base.title}"]`)
-      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  });
+  await openTrackSettings(trackStore.getState().getTrack(settingsTrackId)!.base.title);
 }
 
 async function mountBulkBedBaseSettings(
@@ -455,12 +445,7 @@ async function mountBulkBedBaseSettings(
       trackStore={trackStore}
     />,
   );
-  await act(async () => {
-    const track = trackStore.getState().getTrack(settingsTrackId)!;
-    container
-      ?.querySelector(`[aria-label="Settings for ${track.base.title}"]`)
-      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  });
+  await openTrackSettings(trackStore.getState().getTrack(settingsTrackId)!.base.title);
 }
 
 async function mountBigBedBaseSettings(
@@ -492,12 +477,7 @@ async function mountBigBedBaseSettings(
       trackStore={trackStore}
     />,
   );
-  await act(async () => {
-    const track = trackStore.getState().getTrack(settingsTrackId)!;
-    container
-      ?.querySelector(`[aria-label="Settings for ${track.base.title}"]`)
-      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  });
+  await openTrackSettings(trackStore.getState().getTrack(settingsTrackId)!.base.title);
 }
 
 function getInput(label: string) {
@@ -580,4 +560,13 @@ function blurInput(label: string) {
   act(() => {
     getInput(label).dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
   });
+}
+
+async function openTrackSettings(title: string) {
+  const opener = container?.querySelector(`button[aria-label="Actions for track ${title}"]`);
+  if (opener)
+    await act(async () => opener.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  const button = document.querySelector(`button[aria-label="Settings for ${title}"]`);
+  if (!button) throw new Error(`Missing settings for ${title}`);
+  await act(async () => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 }

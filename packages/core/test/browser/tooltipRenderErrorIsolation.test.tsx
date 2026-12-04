@@ -125,7 +125,7 @@ describe("tooltip failures through a registered module", () => {
       useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 1_100, end: 2_100 }),
     );
     expect(useBrowserStore.getState().region.start).toBe(1_100);
-    expect(document.body.textContent).toContain("Tooltip unavailable");
+    expect(document.body.textContent).not.toContain("Tooltip unavailable");
     expect(reports.mock.calls).toHaveLength(reportCount);
   });
 

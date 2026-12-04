@@ -8,6 +8,10 @@ Core provides capabilities tracks can participate in without the browser knowing
 
 Hooks such as `useGenomeBrowser` expose hosting-browser capabilities. A hook is an access mechanism, not a complete feature design: identify the browser responsibility first.
 
+### Track sets
+
+Core owns membership, ordering, effective visibility, and the default parent settings for a track set. Track modules retain their own settings and rendering. This one-level prototype does not settle nesting, signal overlays, or inherited settings. BulkBed remains a multi-dataset visualization, not the runtime group owner.
+
 ## Tracks, reader, UI
 
 Track modules own fetching, rendering, and track-specific presentation. Serializable config customizes an instance; replacing fetch/render/settings usually means a distinct module (possibly reusing an implementation).

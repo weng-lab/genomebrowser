@@ -124,7 +124,10 @@ function TrackSortDialogContent({
     initialLevels.filter(({ id }) => options.some((option) => option.id === id)),
   );
   // The kinds of value each option holds, read once as the dialog opens, like the options.
-  const [valueTypes] = useState(() => trackSortValueTypes(trackStore, options));
+  const [{ hasTrackSets, valueTypes }] = useState(() => ({
+    hasTrackSets: trackStore.getState().trackSets.length > 0,
+    valueTypes: trackSortValueTypes(trackStore, options),
+  }));
   const described = options.map(({ id, label }) => ({
     id,
     label,
@@ -151,6 +154,12 @@ function TrackSortDialogContent({
           Add the options to sort by, then drag them to set their priority — tracks group by the top
           option first, breaking ties with the option below it. Tracks without a value go last.
         </Typography>
+        {hasTrackSets && (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+            Track sets move together using their first track's values. The order within each set
+            stays the same.
+          </Typography>
+        )}
         <TrackSortOptionPicker
           options={described}
           includedIds={levels.map(({ id }) => id)}

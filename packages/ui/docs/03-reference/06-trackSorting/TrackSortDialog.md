@@ -57,7 +57,7 @@ Each option's `value` reads one value from a track: text, a number, `true` or `f
 
 When one option returns values of different types, numbers come first, then text, then `true` and `false`. Tracks without a value go after the tracks with one, in their current order, in either direction.
 
-Every unpinned track takes part in a sort. Sorted tracks are rearranged among the positions they already occupy, so a pinned track stays in its row and the others move around it.
+Each unpinned standalone track or track set moves as one item. A set sorts by the first track in its current order, even when that track is hidden. Its children keep their order. For example, a set with Alpha followed by Zeta comes before standalone Beta when sorting by title ascending. A pinned track or set keeps its position.
 
 ### Read values from your own data
 
@@ -135,7 +135,7 @@ const result = applyTrackSort(trackStore, [
 ]);
 ```
 
-The first rule orders the tracks, and each later rule breaks ties left by the rules before it, in its own direction. Tracks without a value for a rule go after the tracks with one in either direction, and tracks that tie on every rule keep their current order. Pinned tracks keep their positions. The store's tracks are read when the function runs; tracks added later are not sorted until the next call. Returns `reorderTracks`' [mutation result](https://github.com/weng-lab/genomebrowser/blob/main/packages/core/docs/03-reference/01-browserSetup/trackStore.md#mutation-results).
+The first rule orders the tracks, and each later rule breaks ties left by the rules before it, in its own direction. Tracks without a value for a rule go after the tracks with one in either direction, and tracks that tie on every rule keep their current order. Track sets move as described in [How values order](#how-values-order). The store's tracks are read when the function runs; tracks added later are not sorted until the next call. Returns `reorderTracks`' [mutation result](https://github.com/weng-lab/genomebrowser/blob/main/packages/core/docs/03-reference/01-browserSetup/trackStore.md#mutation-results).
 
 ### TrackSortRule and TrackSortDirection
 
@@ -150,7 +150,7 @@ The first rule orders the tracks, and each later rule breaks ties left by the ru
 
 The dialog has one list for any number of options. The "Add sort option" search field lists the options not yet in the sort, in the order of `options`, each with the kind of value it holds, and picking one adds it at the bottom of the list, sorting ascending. Each row in the list has a direction choice and a remove button. Under its label, a row shows the kind of value, then "Primary sort" for the top row or "Tiebreaker" for the rest. Dragging a row stays within the list.
 
-The kind of value comes from what `value` returns for the unpinned tracks when the dialog opens: **Text**, **Number**, or **True or false**. An option that returns more than one type shows **Mixed:** and the types, such as "Mixed: number and text". Tracks without a value don't count, so an option that none of them has a value for shows no kind. Each direction is named for what it does to that kind of value:
+The kind of value comes from what `value` returns for the unpinned standalone tracks and the first child of each unpinned set when the dialog opens: **Text**, **Number**, or **True or false**. An option that returns more than one type shows **Mixed:** and the types, such as "Mixed: number and text". Tracks without a value don't count, so an option that none of them has a value for shows no kind. Each direction is named for what it does to that kind of value:
 
 | Kind                | Ascending   | Descending  |
 | ------------------- | ----------- | ----------- |

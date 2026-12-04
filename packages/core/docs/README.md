@@ -17,6 +17,7 @@ The tutorial builds one React integration across four chapters. Start with a res
 
 [Browse this section](02-guides/README.md).
 
+- [Group tracks into track sets](02-guides/trackSets.md): configure a parent, create sets by dragging, control membership, and save browsing setups.
 - [State and browser lifetime](02-guides/stateAndLifetime.md): choose store ownership, link views, and access state from application or hosted components.
 - [Customize an existing track module](02-guides/customizeTrackModules.md): reuse a module's fetcher and renderers with a different schema, settings form, or tooltip.
 - [Create a custom track](02-guides/customTracks.md): build a working annotation module, then add settings, interactions, and tooltips.

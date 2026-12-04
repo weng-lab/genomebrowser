@@ -6,10 +6,9 @@ import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { useDataController, useGenomeBrowser } from "../state/browserContextState";
 import { getContentPlacement } from "../viewport/renderWindow";
 import { ErrorState } from "./content/ErrorState";
-import { TrackReorder } from "./reorder/TrackReorder";
+import { TrackDragHandle } from "./reorder/TrackDragHandle";
 import { TrackContent } from "./content/TrackContent";
 import { TrackFrame } from "./frame/TrackFrame";
-import type { ReorderPreview } from "./reorder/reorderMath";
 import type { TrackLayout } from "./layout/trackLayout";
 import { useTrackStack } from "./trackStackContext";
 
@@ -18,17 +17,9 @@ const trackRenderErrorPrefix = "[genomebrowser] Track render error";
 export function TrackRow({
   layout,
   visibleRegion,
-  previewOffsetY,
-  disableHover,
-  onPreviewChange,
-  onPreviewEnd,
 }: {
   layout: TrackLayout;
   visibleRegion: GenomicRegion;
-  previewOffsetY: number;
-  disableHover: boolean;
-  onPreviewChange: (preview: ReorderPreview) => void;
-  onPreviewEnd: () => void;
 }) {
   const dataController = useDataController();
   const { marginWidth, trackWidth } = useTrackStack();
@@ -44,17 +35,15 @@ export function TrackRow({
   const placement = getContentPlacement(region, visibleRegion, trackWidth, marginWidth);
 
   return (
-    <TrackReorder track={track} onPreviewChange={onPreviewChange} onPreviewEnd={onPreviewEnd}>
+    <TrackDragHandle track={track}>
       {(swapProps) => (
         <TrackFrame
           {...swapProps}
           track={track}
           y={layout.y}
-          previewOffsetY={previewOffsetY}
           contentX={placement.x}
           contentWidth={placement.width}
           limitsDrag={dataState.status !== "loading"}
-          disableHover={disableHover}
         >
           <RenderErrorBoundary
             fallback={
@@ -73,7 +62,7 @@ export function TrackRow({
           </RenderErrorBoundary>
         </TrackFrame>
       )}
-    </TrackReorder>
+    </TrackDragHandle>
   );
 }
 

@@ -1,3 +1,4 @@
+import { useTheme } from "@mui/material/styles";
 import { trackOverlayContext } from "../../track-overlay/context";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DrawnTrack } from "../../../modules/types";
@@ -10,31 +11,26 @@ import { useTrackStack } from "../trackStackContext";
 export function TrackFrame({
   track,
   y,
-  previewOffsetY,
   contentX,
   contentWidth,
   limitsDrag,
-  onSwapPointerDown,
-  swapping = false,
-  isDragClone = false,
-  disableHover,
+  onDragPointerDown,
   children,
 }: {
   track: DrawnTrack;
   y: number;
-  previewOffsetY: number;
   /** Where the content group sits before any drag. */
   contentX: number;
   contentWidth: number;
   /** Whether the content is loaded data that a drag must not scroll past. */
   limitsDrag: boolean;
-  onSwapPointerDown?: (event: React.PointerEvent<SVGRectElement>) => void;
-  swapping?: boolean;
-  isDragClone?: boolean;
-  disableHover: boolean;
+  onDragPointerDown?: (event: React.PointerEvent<SVGRectElement>) => void;
   children: React.ReactNode;
 }) {
-  const { marginWidth, trackWidth, titleSize, registerContentGroup, panDrag } = useTrackStack();
+  const { marginWidth, gutterWidth, trackWidth, titleSize, registerContentGroup, panDrag } =
+    useTrackStack();
+  const controlWidth = marginWidth - gutterWidth;
+  const theme = useTheme();
   const [overlayTarget, setOverlayTarget] = useState<SVGGElement | null>(null);
   const overlayContext = useMemo(
     () => ({ target: overlayTarget, width: trackWidth, height: track.base.height }),
@@ -43,22 +39,22 @@ export function TrackFrame({
   const [hover, setHover] = useState(false);
   const contentGroupRef = useRef<SVGGElement>(null);
   const wrapperHeight = getTrackWrapperHeight(track, titleSize);
+  const compactControls = wrapperHeight < 80;
   const titleMargin = getTrackTitleMargin(track, titleSize);
   const contentClipId = useId();
   const openContextMenu = useContextMenuStore((state) => state.openContextMenu);
   // Lets a browser export leave rulers out without the track store.
   const isRuler = useRegistry().get(track.type).isRuler;
-  const showHover = hover && !disableHover;
 
   // Registration owns the content transform so drag frames can move it without
   // a render. A layout effect paints a new position in the same frame as its data.
   useLayoutEffect(() => {
-    if (isDragClone || !contentGroupRef.current) return;
+    if (!contentGroupRef.current) return;
     return registerContentGroup(contentGroupRef.current, {
       x: contentX,
       width: limitsDrag ? contentWidth : undefined,
     });
-  }, [contentWidth, contentX, isDragClone, limitsDrag, registerContentGroup]);
+  }, [contentWidth, contentX, limitsDrag, registerContentGroup]);
 
   const handleContextMenu = (event: React.MouseEvent) => {
     event.preventDefault();
@@ -67,14 +63,13 @@ export function TrackFrame({
 
   return (
     <g
-      data-track-id={isDragClone ? undefined : track.base.id}
-      data-track-export-exclude={isDragClone ? "" : undefined}
+      data-track-id={track.base.id}
       data-track-ruler={isRuler ? "" : undefined}
       data-track-width={trackWidth}
       data-track-height={wrapperHeight}
       data-track-title-height={titleMargin}
       data-track-margin={marginWidth}
-      transform={`translate(0,${y + previewOffsetY})`}
+      transform={`translate(0,${y})`}
     >
       <defs>
         <clipPath id={contentClipId}>
@@ -86,11 +81,11 @@ export function TrackFrame({
         y={0}
         width={trackWidth}
         height={wrapperHeight}
-        fill={isDragClone ? "#ffffff" : "transparent"}
+        fill="transparent"
         onContextMenu={handleContextMenu}
       />
       <g clipPath={`url(#${contentClipId})`} onContextMenu={handleContextMenu}>
-        <g ref={contentGroupRef} transform={isDragClone ? `translate(${contentX},0)` : undefined}>
+        <g ref={contentGroupRef}>
           <g transform={`translate(0,${titleMargin})`}>
             <PanTrack panDrag={panDrag} width={contentWidth} height={track.base.height}>
               <trackOverlayContext.Provider value={overlayContext}>
@@ -125,36 +120,64 @@ export function TrackFrame({
       </g>
       <g
         data-track-export-exclude=""
-        onMouseEnter={() => {
-          if (!disableHover) setHover(true);
-        }}
+        transform={`translate(${gutterWidth},0)`}
+        onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
       >
         <rect
           x={0}
           y={0}
-          width={marginWidth}
+          width={controlWidth}
           height={wrapperHeight}
-          fill="#ffffff"
-          onPointerDown={onSwapPointerDown}
+          fill={theme.palette.background.paper}
+          data-track-drag-handle={track.base.id}
+          role="button"
+          aria-label={`Move or configure track ${track.base.title}`}
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (
+              event.key !== "Enter" &&
+              event.key !== " " &&
+              event.key !== "ContextMenu" &&
+              !(event.shiftKey && event.key === "F10")
+            )
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            const rect = event.currentTarget.getBoundingClientRect();
+            openContextMenu(track.base.id, { x: rect.left, y: rect.top });
+          }}
+          onPointerDown={onDragPointerDown}
           style={{
-            cursor: onSwapPointerDown ? (swapping ? "grabbing" : "grab") : "default",
-            touchAction: onSwapPointerDown ? "none" : "auto",
+            cursor: onDragPointerDown ? "grab" : "default",
+            touchAction: onDragPointerDown ? "none" : "auto",
           }}
         />
         <rect
           x={0}
           y={0}
-          width={marginWidth / 15}
+          width={2}
           height={wrapperHeight}
-          stroke="#000000"
+          stroke={theme.palette.divider}
           strokeWidth={0.5}
           fill={track.base.color}
         />
-        <TrackControls track={track} marginWidth={marginWidth} wrapperHeight={wrapperHeight} />
-        <line stroke="#cccccc" x1={marginWidth} x2={marginWidth} y1={0} y2={wrapperHeight} />
+        <TrackControls
+          key={compactControls ? "compact" : "inline"}
+          track={track}
+          marginWidth={controlWidth}
+          wrapperHeight={wrapperHeight}
+          compact={compactControls}
+        />
+        <line
+          stroke={theme.palette.divider}
+          x1={controlWidth}
+          x2={controlWidth}
+          y1={0}
+          y2={wrapperHeight}
+        />
       </g>
-      {showHover && (
+      {hover && (
         <rect
           data-track-export-exclude=""
           width={marginWidth + trackWidth}

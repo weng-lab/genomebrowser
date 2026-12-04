@@ -66,6 +66,14 @@ Open `http://localhost:3000/browser`. The dev and start scripts bind to `localho
 
 After changing a table in `features/*/server/table.ts`, run `pnpm web db:generate` and commit the new files in `drizzle/`. Builds never run migrations.
 
+## Track sets
+
+A session snapshot saves track-set membership and visibility and independently hidden tracks, alongside its browser settings, tracks, metadata, pins, and saved regions. Track-set and child-visibility edits autosave with the session and survive reloading, switching sessions, and Save a copy. Older snapshots without the optional track-set fields restore with no track sets or independently hidden tracks; no database migration is needed.
+
+The web app uses a compact 24-unit track-control column, including when opening older sessions that saved a wider margin. The margin follows the current app layout; saved track data, regions, and other browser settings are restored.
+
+The browser supplies track-set controls and its built-in settings dialog. Settings change child visibility and shared display modes. Dragging into the middle half of another standalone track outlines both rows; releasing creates a named track set, while moving toward an edge switches to reordering. Dragging within the same set only reorders its children, including at its inner edges; moving to a different set is a separate transfer. Tracks can move into or out of a set when its settings allow it, and removing a set keeps its tracks. Moving or deleting members that leave one track automatically ungroups that remaining track, preserving its settings, position, visibility and pinning; the result saves with the session.
+
 ## Tests
 
 `pnpm web test` runs the app's tests. Database tests are skipped unless `GB_TEST_DATABASE_URL` is set, and relay and MCP tests are skipped unless `GB_TEST_REDIS_URL` is set. CI always runs them. With the compose services:

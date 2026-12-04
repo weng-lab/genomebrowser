@@ -11,7 +11,12 @@ import { getTrackSortOptions, sortTracks } from "../features/browser/trackSort";
 const track = (id: string, type: string, metadata?: TrackMetadata) =>
   ({ type, base: { id, title: id }, metadata }) as unknown as AnyTrackInstance;
 const labels = (tracks: AnyTrackInstance[], pinnedTrackIds: string[] = []) =>
-  getTrackSortOptions({ tracks, pinnedTrackIds }).map((option) => option.label);
+  getTrackSortOptions({
+    tracks,
+    order: tracks.map(({ base }) => base.id),
+    trackSets: [],
+    pinnedTrackIds,
+  }).map((option) => option.label);
 
 it("offers Track type only when the unpinned tracks have more than one type", () => {
   expect(labels([])).toEqual(["Title"]);

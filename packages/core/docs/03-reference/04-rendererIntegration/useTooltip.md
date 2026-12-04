@@ -21,7 +21,7 @@ The module using this renderer must provide a matching `tooltipComponent` to sho
 
 `show` schedules the tooltip for the next animation frame. Calling it again before that frame replaces the pending call from the same hook. Without a module tooltip component, `show` does nothing.
 
-`hide` cancels a pending call and hides this hook's tooltip. Unmounting does the same cleanup, and panning also hides the tooltip. Calling the hook outside the required browser and track contexts throws.
+`hide` cancels a pending call and hides this hook's tooltip. Pointer-down, context-menu opening, Escape, window blur, scrolling, and resizing also dismiss visible and queued tooltips. Unmounting or replacing the renderer's runtime context clears its tooltip so content from the previous data or configuration does not linger. A fresh hover can show a new tooltip. Panning suppresses tooltip display, including a queued frame. Calling the hook outside the required browser and track contexts throws.
 
 Tooltips render in a fixed SVG overlay attached to the document body, at the browser's scale, so the browser's container never clips them. Content inherits styles from the document body rather than the browser's container, so set fonts and colors on the content itself. The browser places a tooltip corner 10 logical SVG units from the pointer on each axis and switches corners to keep the tooltip inside the browser. When it cannot fit inside the browser, it is placed against the window instead, flipping sides as needed and staying 4 pixels from the window edges. Content larger than the window keeps its size and starts at the window's top-left margin. Scrolling or resizing the window dismisses the tooltip.
 

@@ -56,7 +56,12 @@ it("retains browser edits across pages and restores the saved session on a new W
 
   await act(async () =>
     container!
-      .querySelector('[aria-label="Settings for Coordinates"]')!
+      .querySelector('button[aria-label="Actions for track Coordinates"]')!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true })),
+  );
+  await act(async () =>
+    document
+      .querySelector('button[aria-label="Settings for Coordinates"]')!
       .dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
   const titleLabel = [...document.querySelectorAll("dialog label")].find((label) =>

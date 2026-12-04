@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { retainTrackMembership } from "@weng-lab/genomebrowser/track-order";
 import { regionGroupSchema } from "../browser/regions/regionGroupSchema";
 import { normalizeGroups } from "../browser/regions/regionGroups";
 import { sessionIdSchema, sessionInputSchema } from "./schema";
@@ -20,6 +21,8 @@ export const sessionPatchSchema = z.strictObject({
   browser: sessionSnapshotSchema.shape.browser.omit({ assembly: true }).partial().optional(),
   tracks: sessionSnapshotSchema.shape.tracks.optional(),
   pinnedTrackIds: sessionSnapshotSchema.shape.pinnedTrackIds.optional(),
+  trackSets: sessionSnapshotSchema.shape.trackSets,
+  hiddenTrackIds: sessionSnapshotSchema.shape.hiddenTrackIds,
   // Avoid `.default([])` from `sessionSnapshotSchema`, which would wipe `regionGroups` on unrelated patches.
   regionGroups: z.array(regionGroupSchema).optional(),
 });
@@ -155,6 +158,8 @@ export function syncKey(doc: SessionDocument): string {
       isDerivedHeightTrack(track) ? { ...track, base: { ...track.base, height: 0 } } : track,
     ),
     pinnedTrackIds: doc.snapshot.pinnedTrackIds,
+    trackSets: doc.snapshot.trackSets ?? [],
+    hiddenTrackIds: doc.snapshot.hiddenTrackIds ?? [],
     regionGroups: doc.snapshot.regionGroups,
   });
 }
@@ -198,6 +203,16 @@ export function diffSessionPatch(
     changed = true;
   }
 
+  if (!deepEqual(base.snapshot.trackSets ?? [], next.snapshot.trackSets ?? [])) {
+    patch.trackSets = next.snapshot.trackSets ?? [];
+    changed = true;
+  }
+
+  if (!deepEqual(base.snapshot.hiddenTrackIds ?? [], next.snapshot.hiddenTrackIds ?? [])) {
+    patch.hiddenTrackIds = next.snapshot.hiddenTrackIds ?? [];
+    changed = true;
+  }
+
   if (!deepEqual(base.snapshot.regionGroups, next.snapshot.regionGroups)) {
     patch.regionGroups = next.snapshot.regionGroups;
     changed = true;
@@ -216,7 +231,12 @@ export function applySessionPatch(
     ? { ...current.snapshot.browser, ...patch.browser, assembly: current.snapshot.browser.assembly }
     : current.snapshot.browser;
   const tracks = patch.tracks ?? current.snapshot.tracks;
-  const pinnedTrackIds = patch.pinnedTrackIds ?? current.snapshot.pinnedTrackIds;
+  // Separate tab edits can leave a set member or hidden ID pointing to a deleted track.
+  const membership = retainTrackMembership(tracks, {
+    pinnedTrackIds: patch.pinnedTrackIds ?? current.snapshot.pinnedTrackIds,
+    trackSets: patch.trackSets ?? current.snapshot.trackSets ?? [],
+    hiddenTrackIds: patch.hiddenTrackIds ?? current.snapshot.hiddenTrackIds ?? [],
+  });
   const rawGroups = patch.regionGroups ?? current.snapshot.regionGroups;
   const regionGroups =
     patch.browser?.highlights !== undefined || patch.regionGroups !== undefined
@@ -230,7 +250,9 @@ export function applySessionPatch(
     version: 1,
     browser,
     tracks,
-    pinnedTrackIds,
+    pinnedTrackIds: membership.pinnedTrackIds,
+    trackSets: membership.trackSets.length ? membership.trackSets : undefined,
+    hiddenTrackIds: membership.hiddenTrackIds.length ? membership.hiddenTrackIds : undefined,
     regionGroups,
   });
 

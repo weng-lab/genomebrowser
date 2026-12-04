@@ -15,12 +15,42 @@ export type TrackLayout = {
   wrapperHeight: number;
 };
 
-export function createTrackLayouts(ids: string[], wrapperHeights: number[], startY: number) {
-  let y = startY;
-  return ids.map((id, index): TrackLayout => {
+export const TRACK_SET_GUTTER_WIDTH = 16;
+export const TRACK_SET_EMPTY_HEIGHT = 24;
+export type TrackSetLayout = { id: string; y: number; height: number };
+
+/** Expanded sets add no rows; an empty or collapsed set retains one gutter marker. */
+export function createTrackStackLayouts(
+  trackIds: readonly string[],
+  wrapperHeights: readonly number[],
+  trackSetIds: readonly (string | undefined)[],
+  visible: readonly boolean[],
+) {
+  const trackLayouts: TrackLayout[] = [];
+  const trackSetLayouts: TrackSetLayout[] = [];
+  let activeSet: TrackSetLayout | undefined;
+  let y = 0;
+  const finishSet = () => {
+    if (activeSet && activeSet.height === 0) {
+      activeSet.height = TRACK_SET_EMPTY_HEIGHT;
+      y += TRACK_SET_EMPTY_HEIGHT;
+    }
+  };
+
+  trackIds.forEach((id, index) => {
+    const trackSetId = trackSetIds[index];
+    if (trackSetId !== activeSet?.id) {
+      finishSet();
+      activeSet = trackSetId ? { id: trackSetId, y, height: 0 } : undefined;
+      if (activeSet) trackSetLayouts.push(activeSet);
+    }
+    if (!visible[index]) return;
+
     const wrapperHeight = wrapperHeights[index] ?? 0;
-    const layout = { id, index, y, wrapperHeight };
+    trackLayouts.push({ id, index, y, wrapperHeight });
     y += wrapperHeight;
-    return layout;
+    if (activeSet) activeSet.height += wrapperHeight;
   });
+  finishSet();
+  return { trackLayouts, trackSetLayouts, totalHeight: Math.max(1, y) };
 }

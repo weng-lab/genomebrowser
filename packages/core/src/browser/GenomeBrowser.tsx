@@ -1,9 +1,11 @@
+import type { CSSProperties, Ref } from "react";
 import { BrowserCanvas } from "./BrowserCanvas";
+import { TRACK_SET_GUTTER_WIDTH } from "./track-row/layout/trackLayout";
 import { BrowserProvider } from "./state/BrowserContext";
+import { TrackDragProvider } from "./track-row/reorder/TrackDragProvider";
 import type { BrowserStoreInstance } from "./state/browserStore";
 import type { TrackStoreInstance } from "./state/trackStore";
 import { useContainerWidth } from "./viewport/useContainerWidth";
-import type { CSSProperties, Ref } from "react";
 
 export type GenomeBrowserProps = {
   browserStore: BrowserStoreInstance;
@@ -28,6 +30,9 @@ export function GenomeBrowser({
   svgRef,
 }: GenomeBrowserProps) {
   const useBrowserStore = browserStore;
+  const useTrackStore = trackStore;
+  const hasTrackSets = useTrackStore((state) => state.trackSets.length > 0);
+  const gutterWidth = hasTrackSets ? TRACK_SET_GUTTER_WIDTH : 0;
   const marginWidth = useBrowserStore((state) => state.marginWidth);
   const configuredTrackWidth = useBrowserStore((state) => state.trackWidth);
   const { containerRef, width } = useContainerWidth(sizing === "responsive");
@@ -41,14 +46,17 @@ export function GenomeBrowser({
       ? configuredTrackWidth
       : width === null
         ? null
-        : Math.max(1, width / scale - marginWidth);
+        : Math.max(1, width / scale - marginWidth - gutterWidth);
 
   return (
     <div
       className={className ? `genomebrowser ${className}` : "genomebrowser"}
       ref={containerRef}
       style={{
-        width: sizing === "fixed" ? (marginWidth + configuredTrackWidth) * scale + 2 : "100%",
+        width:
+          sizing === "fixed"
+            ? (marginWidth + gutterWidth + configuredTrackWidth) * scale + 2
+            : "100%",
         maxWidth: "100%",
         minWidth: 0,
         padding: 0,
@@ -65,7 +73,14 @@ export function GenomeBrowser({
           trackStore={trackStore}
           trackWidth={trackWidth}
         >
-          <BrowserCanvas trackWidth={trackWidth} scale={scale} svgRef={svgRef} />
+          <TrackDragProvider>
+            <BrowserCanvas
+              trackWidth={trackWidth}
+              gutterWidth={gutterWidth}
+              scale={scale}
+              svgRef={svgRef}
+            />
+          </TrackDragProvider>
         </BrowserProvider>
       )}
     </div>
