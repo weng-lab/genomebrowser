@@ -1004,7 +1004,7 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
   },
 );
 
-it("opens Download image as a right panel tab, and closes it when the open session changes", async () => {
+it("opens Download image as a right panel tab that keeps its choices until the open session changes", async () => {
   const a = server.add("Alpha", defaults());
   server.add("Beta", defaults());
   await visit(`/browser/${a}`);
@@ -1021,11 +1021,23 @@ it("opens Download image as a right panel tab, and closes it when the open sessi
   expect(shownTab()).toContain("Download SVG");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 
-  // The tab downloaded Alpha's browser, so Beta starts without it.
+  // Closing it and opening it again keeps the choices.
+  const png = () =>
+    document.querySelector<HTMLInputElement>('#right-panel input[type="radio"][value="png"]')!;
+  await click(png());
+  await click(document.querySelector('#right-panel [aria-label="Close Download image"]'));
+  expect(rightTabs()).toEqual(["AI Assist"]);
+  await click(withText("button", "Download"));
+  expect(png().checked).toBe(true);
+  expect(shownTab()).toContain("Download PNG");
+
+  // The tab downloaded Alpha's browser, so Beta starts without it, and with the usual choices.
   await openSessions();
   await click(link("Beta"));
   await vi.waitFor(() => expect(heading()).toBe("Beta"));
   expect(rightTabs()).toEqual(["AI Assist"]);
+  await click(withText("button", "Download"));
+  expect(shownTab()).toContain("Download SVG");
 });
 
 it("asks a signed-out user to sign in", async () => {

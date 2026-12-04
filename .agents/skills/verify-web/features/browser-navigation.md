@@ -9,7 +9,7 @@ Browser navigation and image export lets a user move across the genome with coor
 - `nav-copy-region` copies the current region coordinates and shows the confirmation snackbar.
 - `tracks-sort` opens `Sort Tracks`, adds a sort criterion, applies order, keeps track sets together using the first child's values, and keeps pinned tracks and sets at the top.
 - `tooltip-dismissal` clears control hints and genomic-data tooltips when clicking, opening menus, pressing Escape, scrolling/resizing, or leaving the window, and allows them to show again on a fresh hover.
-- `image-download` opens the `Download image` tab in the right panel, beside `AI Assist`, chooses SVG or PNG options, and downloads an exported image once tracks finish loading. Opening it moves focus to the tab. The tab stays open after a download, confirms it with `Downloaded SVG image.` or `Downloaded PNG image.`, and clears a typed file name; switching sessions closes it.
+- `image-download` opens the `Download image` tab in the right panel, beside `AI Assist`, chooses SVG or PNG options, and downloads an exported image once tracks finish loading. Opening it moves focus to the tab. The tab stays open after a download, confirms it with `Downloaded SVG image.` or `Downloaded PNG image.`, and clears a typed file name. Closing and reopening it keeps the format, resolution, and contents chosen; switching sessions closes it and resets them.
 
 ## How to get to it (user POV)
 

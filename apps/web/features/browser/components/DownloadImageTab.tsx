@@ -1,23 +1,28 @@
 "use client";
 
-import Box from "@mui/material/Box";
-import { DownloadImageForm } from "@weng-lab/genomebrowser-ui";
-import { useSession } from "../../sessions/SessionProvider";
+import { DownloadImageForm, type DownloadImageChoices } from "@weng-lab/genomebrowser-ui";
+import { useTabMemory } from "../../../shared/workspace/panels/tabMemory";
 import { useBrowserSvgRef } from "../BrowserSvg";
+import { BrowserToolTab } from "./BrowserToolTab";
 
 /**
  * The right panel tab that downloads the open session's browser as an image. It stays open
- * after a download, so the user can download the view again in another format.
+ * after a download, so the user can download the view again in another format, and reopening
+ * it keeps the format, resolution, and contents chosen last.
  */
 export function DownloadImageTab() {
-  const stores = useSession((session) => session.active?.stores);
   const svgRef = useBrowserSvgRef();
-  // The tab opens from the browser's toolbar and closes when the open session changes, so
-  // a session is open whenever it shows.
-  if (!stores) return null;
+  const [choices, setChoices] = useTabMemory<DownloadImageChoices | undefined>(undefined);
   return (
-    <Box sx={{ p: 2, flex: 1, minHeight: 0, overflow: "auto" }}>
-      <DownloadImageForm browserStore={stores.useBrowserStore} svgRef={svgRef} />
-    </Box>
+    <BrowserToolTab>
+      {(stores) => (
+        <DownloadImageForm
+          browserStore={stores.useBrowserStore}
+          svgRef={svgRef}
+          defaultChoices={choices}
+          onChoicesChange={setChoices}
+        />
+      )}
+    </BrowserToolTab>
   );
 }
