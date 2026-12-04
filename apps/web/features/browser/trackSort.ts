@@ -8,7 +8,7 @@ import {
 import type { TrackSortOption, TrackSortValue } from "@weng-lab/genomebrowser-ui";
 import { sortTrackList, type SortRequest } from "./trackSortCore";
 
-/** Title plus fields with different values among the blocks the dialog can move. */
+/** Title plus fields with different values among the blocks the Sort tracks tab can move. */
 export function getTrackSortOptions(
   state: Pick<TrackStore, "tracks" | "order" | "trackSets" | "pinnedTrackIds">,
 ): TrackSortOption[] {
@@ -36,8 +36,8 @@ export type TrackSortRequest = SortRequest;
 type SortOutcome = { ok: true } | { ok: false; code: string; error: string };
 
 /**
- * Sort the store's tracks once by the given fields in priority order, as the dialog's
- * Apply order does. The fields are `title`, `type`, and `meta:<name>` for any metadata
+ * Sort the store's tracks once by the given fields in priority order, as the Sort tracks
+ * tab's Apply order does. The fields are `title`, `type`, and `meta:<name>` for any metadata
  * field a loaded track has. Fails without changing the order when a field is unknown.
  */
 export function sortTracks(

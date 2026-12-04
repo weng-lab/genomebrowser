@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { GenomeBrowser } from "@weng-lab/genomebrowser";
-import { ControlToolbar, TrackSortDialog } from "@weng-lab/genomebrowser-ui";
+import { ControlToolbar } from "@weng-lab/genomebrowser-ui";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -14,7 +14,6 @@ import { useSession } from "../../sessions/SessionProvider";
 import { useOpenTab } from "../../../shared/workspace/panels/rightTabs";
 import { useBrowserSvgRef } from "../BrowserSvg";
 import { browserTabs } from "../panels";
-import { getTrackSortOptions } from "../trackSort";
 import { AgentControlBoundary } from "../../agent/components/AgentControlBoundary";
 import { useAgentControl } from "../../agent/RemoteControlProvider";
 import { AddTracksDialog } from "./AddTracksDialog";
@@ -94,28 +93,15 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
   const { useBrowserStore, useTrackStore } = stores;
   const svgRef = useBrowserSvgRef();
   const openTab = useOpenTab();
-  const [sortOpen, setSortOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  // Dialogs and the search list render outside the inert browser, so taking
-  // control closes the ones that change the session and resets the search.
+  // The Add tracks dialog and the search list render outside the inert browser, so taking
+  // control closes the dialog and resets the search. Tool tabs lock in the right panel instead.
   const { held } = useAgentControl();
   const [heldBefore, setHeldBefore] = useState(held);
   if (held !== heldBefore) {
     setHeldBefore(held);
-    if (held) {
-      setSortOpen(false);
-      setAddOpen(false);
-    }
+    if (held) setAddOpen(false);
   }
-  // Read the tracks when Sort is clicked rather than subscribing, so track changes
-  // do not re-render the controls. A sort is a one-time operation.
-  const [sortOptions, setSortOptions] = useState(() =>
-    getTrackSortOptions(useTrackStore.getState()),
-  );
-  const openSort = () => {
-    setSortOptions(getTrackSortOptions(useTrackStore.getState()));
-    setSortOpen(true);
-  };
 
   return (
     <>
@@ -129,7 +115,11 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
           }}
           managementActions={
             <>
-              <Button size="small" startIcon={<SortIcon />} onClick={openSort}>
+              <Button
+                size="small"
+                startIcon={<SortIcon />}
+                onClick={() => openTab(browserTabs.sortTracks)}
+              >
                 Sort tracks
               </Button>
               <Button
@@ -152,12 +142,6 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
         trackStore={useTrackStore}
         open={addOpen}
         onClose={() => setAddOpen(false)}
-      />
-      <TrackSortDialog
-        trackStore={useTrackStore}
-        open={sortOpen}
-        onClose={() => setSortOpen(false)}
-        options={sortOptions}
       />
     </>
   );

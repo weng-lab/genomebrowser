@@ -275,17 +275,27 @@ it("locks the browser while an agent holds control, until it releases it or the 
   await control("release_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e02");
   await vi.waitFor(() => expect(unlocked()).toBe(true));
 
+  // A tool tab that changes the session locks with the browser, while AI Assist stays usable.
   // A dialog the user had open, which renders outside the locked browser, closes.
-  await act(async () =>
-    [...document.querySelectorAll("button")]
-      .find((button) => button.textContent === "Sort tracks")!
-      .click(),
-  );
+  const toolbarButton = (label: string) =>
+    [...document.querySelectorAll("button")].find((button) => button.textContent === label)!;
+  await act(async () => toolbarButton("Sort tracks").click());
+  const sortTab = () =>
+    document.querySelector('#right-panel [role="tabpanel"]:not([inert]) [aria-busy="true"]');
+  expect(document.querySelector("#right-panel")?.textContent).toContain("Apply order");
+  expect(sortTab()).toBeNull();
+  await act(async () => toolbarButton("Add tracks").click());
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
 
   await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e03");
   await vi.waitFor(() => expect(locked()).toBe(true));
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  expect(sortTab()?.hasAttribute("inert")).toBe(true);
+  expect(sortTab()?.textContent).toContain("Apply order");
+  const assistTab = [...document.querySelectorAll('#right-panel [role="tab"]')].find(
+    (tab) => tab.textContent === "AI Assist",
+  )!;
+  expect(assistTab.closest("[inert]")).toBeNull();
   await act(async () =>
     [...document.querySelectorAll("button")]
       .find((button) => button.textContent === "Take back control")!

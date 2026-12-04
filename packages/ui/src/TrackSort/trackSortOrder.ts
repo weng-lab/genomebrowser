@@ -19,11 +19,18 @@ export type {
   TrackSortValueType,
 } from "@weng-lab/genomebrowser";
 
+/** The store state a sort reads: the tracks, their order, and which are grouped or pinned. */
+type SortState = Pick<TrackStore, "tracks" | "order" | "trackSets" | "pinnedTrackIds">;
+
+/**
+ * The kinds of value each option reads from the items a sort moves, by option ID. Takes the
+ * state rather than the store, so a form that follows the tracks can recompute them.
+ */
 export function trackSortValueTypes(
-  trackStore: TrackStoreInstance,
+  state: SortState,
   options: readonly TrackSortOption[],
 ): Map<string, TrackSortValueType[]> {
-  const { sortable } = getSortBlocks(trackStore.getState());
+  const { sortable } = getSortBlocks(state);
   return getTrackSortValueTypes(
     sortable.map(({ firstTrack }) => firstTrack),
     options,
@@ -46,7 +53,7 @@ export function applyTrackSort(
   return state.reorderTracks([...pinnedIds, ...ordered.flatMap(({ trackIds }) => trackIds)]);
 }
 
-function getSortBlocks(state: TrackStore) {
+function getSortBlocks(state: SortState) {
   const byId = new Map(state.tracks.map((track) => [track.base.id, track]));
   const pinnedIds: string[] = [];
   const sortable: { trackIds: string[]; firstTrack: AnyTrackInstance }[] = [];

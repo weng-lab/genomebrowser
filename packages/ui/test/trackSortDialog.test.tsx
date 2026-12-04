@@ -9,7 +9,12 @@ import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { TrackSortDialog, type TrackSortOption, type TrackSortValue } from "../src/lib";
+import {
+  TrackSortDialog,
+  TrackSortForm,
+  type TrackSortOption,
+  type TrackSortValue,
+} from "../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -208,6 +213,54 @@ describe("TrackSortDialog", () => {
     act(() => root!.render(<DialogHost trackStore={trackStore} options={[sample, assay]} />));
     clickButton("Open sort");
     expect(priorityLabels()).toEqual(["Assay"]);
+  });
+});
+
+describe("TrackSortForm in a host's own panel", () => {
+  it("applies the order and stays, confirming it until the sort changes", () => {
+    const trackStore = createStore();
+    const onApplied = vi.fn<(sort: readonly unknown[]) => void>();
+    mount(<TrackSortForm trackStore={trackStore} options={options} onApplied={onApplied} />);
+    expect(container!.textContent).not.toContain("Cancel");
+
+    addOption("Assay");
+    clickButton("Apply order");
+    expect(sortableOrder(trackStore)).toEqual(["s2-atac", "s1-atac", "s2-rna", "s1-rna"]);
+    expect(onApplied).toHaveBeenLastCalledWith([{ id: "assay", direction: "ascending" }]);
+    expect(container!.textContent).toContain("Order applied.");
+
+    setDirection("Assay", "Z to A");
+    expect(container!.textContent).not.toContain("Order applied.");
+    clickButton("Apply order");
+    expect(sortableOrder(trackStore)).toEqual(["s2-rna", "s1-rna", "s2-atac", "s1-atac"]);
+  });
+
+  it("follows track changes in the kinds of value each option holds", () => {
+    const values = new Map<string, TrackSortValue>([
+      ["pinned", "two"],
+      ["a", 2],
+      ["b", 10],
+    ]);
+    const replicate: TrackSortOption = {
+      id: "replicate",
+      label: "Replicate",
+      value: (track) => values.get(track.base.id),
+    };
+    const trackStore = createTrackStore({
+      modules: [signalModule],
+      tracks: [...values.keys()].map((id) =>
+        signalModule.create({ base: { id, title: id }, config: { url: id } }),
+      ),
+      pinnedTrackIds: ["pinned"],
+    });
+    mount(<TrackSortForm trackStore={trackStore} options={[replicate]} />);
+    expect(pickerValueTypes()).toEqual(["Number"]);
+
+    // Unpinned, its text joins the sort.
+    act(() => {
+      trackStore.getState().setPinnedTrackIds([]);
+    });
+    expect(pickerValueTypes()).toEqual(["Mixed: number and text"]);
   });
 });
 

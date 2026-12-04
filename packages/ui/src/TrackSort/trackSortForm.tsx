@@ -1,0 +1,132 @@
+import { Button, Stack, Typography } from "@mui/material";
+import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
+import { useState } from "react";
+import { TrackSortOptionPicker } from "./trackSortOptionPicker";
+import {
+  applyTrackSort,
+  trackSortValueTypes,
+  type TrackSortDirection,
+  type TrackSortOption,
+} from "./trackSortOrder";
+import { TrackSortPriorityList } from "./trackSortPriorityList";
+
+/** One level of a sort, naming its option by ID, so it outlives the option objects. */
+export type TrackSortLevel = { id: string; direction: TrackSortDirection };
+
+export type TrackSortFormProps = {
+  trackStore: TrackStoreInstance;
+  /** The options people can add to the sort, listed in this order. */
+  options: readonly TrackSortOption[];
+  /**
+   * The sort the form starts with, such as the last one applied. Read once, when the form
+   * mounts. Levels whose option is not offered drop out.
+   */
+  defaultSort?: readonly TrackSortLevel[];
+  /** Called after **Apply order** commits the order, with the levels it sorted by. */
+  onApplied?: (sort: readonly TrackSortLevel[]) => void;
+  /** Adds a Cancel button, which calls it. */
+  onCancel?: () => void;
+  /**
+   * Called when a row starts or stops moving. Escape cancels a move, so a dialog can keep
+   * Escape from closing it meanwhile.
+   */
+  onMovingChange?: (moving: boolean) => void;
+};
+
+/**
+ * Choose the options to sort tracks by and their priority, then reorder the store's tracks
+ * once. `TrackSortDialog` shows it in a dialog; a host can also show it in its own panel,
+ * where it stays after applying so the sort can be adjusted and applied again.
+ */
+export function TrackSortForm({
+  trackStore,
+  options,
+  defaultSort = [],
+  onApplied,
+  onCancel,
+  onMovingChange,
+}: TrackSortFormProps) {
+  const useTrackStore = trackStore;
+  // Followed, not read once, so the kinds of value stay right while the form stays open.
+  const tracks = useTrackStore((state) => state.tracks);
+  const pinnedTrackIds = useTrackStore((state) => state.pinnedTrackIds);
+  const order = useTrackStore((state) => state.order);
+  const trackSets = useTrackStore((state) => state.trackSets);
+  // Options no longer offered, such as a field whose tracks were removed, drop out.
+  const [levels, setLevels] = useState(() =>
+    defaultSort.filter(({ id }) => options.some((option) => option.id === id)),
+  );
+  // Whether the levels shown are the ones last applied, confirmed until the sort changes.
+  const [applied, setApplied] = useState(false);
+
+  const valueTypes = trackSortValueTypes({ tracks, order, trackSets, pinnedTrackIds }, options);
+  const described = options.map(({ id, label }) => ({
+    id,
+    label,
+    types: valueTypes.get(id) ?? [],
+  }));
+  const rows = levels.flatMap(({ id, direction }) => {
+    const option = described.find((candidate) => candidate.id === id);
+    return option ? [{ ...option, direction }] : [];
+  });
+
+  const edit = (update: (current: TrackSortLevel[]) => TrackSortLevel[]) => {
+    setLevels(update);
+    setApplied(false);
+  };
+  const add = (id: string) => edit((current) => [...current, { id, direction: "ascending" }]);
+  const remove = (id: string) => edit((current) => current.filter((level) => level.id !== id));
+  const reorder = (ids: readonly string[]) =>
+    edit((current) => ids.flatMap((id) => current.find((level) => level.id === id) ?? []));
+  const setDirection = (id: string, direction: TrackSortDirection) =>
+    edit((current) => current.map((level) => (level.id === id ? { ...level, direction } : level)));
+
+  const apply = () => {
+    const rules = levels.flatMap(({ id, direction }) => {
+      const option = options.find((candidate) => candidate.id === id);
+      return option ? [{ option, direction }] : [];
+    });
+    // The order comes from the store's own tracks, so the store always accepts it.
+    applyTrackSort(trackStore, rules);
+    setApplied(true);
+    onApplied?.(rules.map(({ option, direction }) => ({ id: option.id, direction })));
+  };
+
+  return (
+    <Stack spacing={1.5}>
+      <Typography variant="body2" color="text.secondary">
+        Add the options to sort by, then drag them to set their priority — tracks group by the top
+        option first, breaking ties with the option below it. Tracks without a value go last.
+      </Typography>
+      {trackSets.length > 0 && (
+        <Typography variant="body2" color="text.secondary">
+          Track sets move together using their first track's values. The order within each set stays
+          the same.
+        </Typography>
+      )}
+      <TrackSortOptionPicker
+        options={described}
+        includedIds={levels.map(({ id }) => id)}
+        onAdd={add}
+      />
+      <TrackSortPriorityList
+        options={rows}
+        onReorder={reorder}
+        onDirectionChange={setDirection}
+        onRemove={remove}
+        onMovingChange={onMovingChange}
+      />
+      {applied && (
+        <Typography component="output" variant="caption" color="text.secondary">
+          Order applied.
+        </Typography>
+      )}
+      <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+        <Button variant="contained" disabled={rows.length === 0} onClick={apply}>
+          Apply order
+        </Button>
+      </Stack>
+    </Stack>
+  );
+}

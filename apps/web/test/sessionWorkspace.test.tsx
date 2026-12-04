@@ -980,9 +980,11 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
     );
 
     await click(withText("button", "Sort tracks"));
+    // The sort opens as a right panel tab, not a dialog.
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     if (grouped) expect(text()).toContain("Track sets move together");
     const picker = document.querySelector<HTMLInputElement>(
-      '[role="dialog"] input[role="combobox"]',
+      '#right-panel [role="tabpanel"]:not([inert]) input[role="combobox"]',
     )!;
     await act(async () => {
       picker.focus();
@@ -1003,6 +1005,8 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
         ? ["GENCODE 50 basic", "Human cCREs", "Coordinates"]
         : ["Coordinates", "GENCODE 50 basic", "Human cCREs"],
     );
+    // The tab stays open beside the sorted browser.
+    expect(text()).toContain("Order applied.");
   },
 );
 

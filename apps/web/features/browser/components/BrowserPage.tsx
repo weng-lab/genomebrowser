@@ -2,10 +2,12 @@
 
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import Download from "@mui/icons-material/Download";
+import Sort from "@mui/icons-material/Sort";
 import { useState, type ReactNode } from "react";
 import { usePanelState } from "../../../shared/workspace/panels/panelState";
 import type { WorkspaceTab } from "../../../shared/workspace/types";
 import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspace/WorkspacePage";
+import { AgentControlBoundary } from "../../agent/components/AgentControlBoundary";
 import { AgentPanel } from "../../agent/components/AgentPanel";
 import { SaveStatus } from "../../sessions/components/SaveStatus";
 import { SessionsPanel } from "../../sessions/components/SessionsPanel";
@@ -14,6 +16,7 @@ import { useSession } from "../../sessions/SessionProvider";
 import { browserPanels, browserTabs } from "../panels";
 import { BrowserTools } from "./BrowserTools";
 import { DownloadImageTab } from "./DownloadImageTab";
+import { SortTracksTab } from "./SortTracksTab";
 
 /**
  * The browser's frame around `children`, the browser route's page. The browser layout
@@ -63,6 +66,12 @@ export function BrowserPage({ children }: { children: ReactNode }) {
           icon: <Download />,
           children: <DownloadImageTab />,
         },
+        changesSession({
+          id: browserTabs.sortTracks,
+          title: "Sort tracks",
+          icon: <Sort />,
+          children: <SortTracksTab />,
+        }),
       ]}
     >
       {children}
@@ -91,4 +100,21 @@ function SessionWorkspacePage({
       rightScope={sessionId}
     />
   );
+}
+
+/**
+ * A tab whose tool changes the session. The right panel stays usable while the agent holds
+ * control, so Stop keeps working; this tab instead locks like the browser and its toolbar.
+ */
+function changesSession(tab: WorkspaceTab): WorkspaceTab {
+  return {
+    ...tab,
+    children: (
+      <AgentControlBoundary
+        sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
+      >
+        {tab.children}
+      </AgentControlBoundary>
+    ),
+  };
 }

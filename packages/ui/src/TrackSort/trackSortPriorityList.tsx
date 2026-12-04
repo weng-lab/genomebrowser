@@ -58,8 +58,8 @@ export function TrackSortPriorityList({
   onReorder: (ids: string[]) => void;
   onDirectionChange: (id: string, direction: TrackSortDirection) => void;
   onRemove: (id: string) => void;
-  /** Reports whether a row is being moved, so the dialog can leave Escape to cancel the move. */
-  onMovingChange: (moving: boolean) => void;
+  /** Reports whether a row is being moved, so a dialog can leave Escape to cancel the move. */
+  onMovingChange?: (moving: boolean) => void;
 }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -68,7 +68,7 @@ export function TrackSortPriorityList({
   const ids = options.map(({ id }) => id);
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    onMovingChange(false);
+    onMovingChange?.(false);
     if (!over || active.id === over.id) return;
     onReorder(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
   };
@@ -86,9 +86,9 @@ export function TrackSortPriorityList({
       collisionDetection={closestCenter}
       sensors={sensors}
       modifiers={dragModifiers}
-      onDragStart={() => onMovingChange(true)}
+      onDragStart={() => onMovingChange?.(true)}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => onMovingChange(false)}
+      onDragCancel={() => onMovingChange?.(false)}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <List disablePadding aria-label="Sort priority">

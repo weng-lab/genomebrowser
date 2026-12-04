@@ -9,7 +9,7 @@ Agent chat lets a signed-in user ask the integrated agent in the browser's `AI A
 - `chat-tab` shows the chat as the `AI Assist` tab in the right panel's tab strip, opened from the title row's `AI Assist` button or the launcher. Tabs that are not shown appear as their icon only, named in a tooltip; the shown tab has its title and a `Close AI Assist` button. Closing removes the tab from the strip but keeps the conversation and any run going; the `AI Assist` button in the title row opens it again as it was. The strip ends in a `New tab` button that opens the `New tab` launcher, headed `Open a tab`, listing every tab the panel offers; choosing one opens it in the launcher's place. Closing the last tab leaves the launcher, and closing the launcher hides the panel.
 - `chat-thread` keeps one conversation per session: it reappears after a reload, and `New conversation` (shown only when no run is in progress) starts it clean.
 - `chat-switch-warning` asks `Your agent is still working. Switching sessions will stop it.` before opening another session during a run.
-- `control-lock` dims the browser and shows `The agent has control of the browser while it works.` with `Stop` while the agent holds control; an external MCP client's hold shows `Take back control` instead.
+- `control-lock` dims the browser and right panel tabs that change the session, such as `Sort tracks` (AI Assist stays usable), and shows `The agent has control of the browser while it works.` with `Stop` while the agent holds control; an external MCP client's hold shows `Take back control` instead.
 - `agent-preferences` saves the `Preferences` text under `Agent preferences` in `/settings` (up to 1,000 characters, with `Save` and `Discard`).
 
 ## How to get to it (user POV)

@@ -36,6 +36,8 @@ Every current public export has one canonical destination below.
 | Highlights          | `HighlightForm`, `HighlightFormProps`                     | [Highlight form](02-highlights/HighlightForm.md#highlightformprops)                                                   |
 | Chromosome overview | `Cytobands`, `CytobandsProps`                             | [Cytobands](04-chromosomeOverview/Cytobands.md#cytobandsprops)                                                        |
 | Track sorting       | `TrackSortDialog`, `TrackSortDialogProps`                 | [TrackSortDialog](06-trackSorting/TrackSortDialog.md#tracksortdialogprops)                                            |
+| Track sorting       | `TrackSortForm`, `TrackSortFormProps`                     | [TrackSortForm](06-trackSorting/TrackSortForm.md#tracksortformprops)                                                  |
+| Track sorting       | `TrackSortLevel`                                          | [Sort levels](06-trackSorting/TrackSortForm.md#tracksortlevel)                                                        |
 | Track sorting       | `TrackSortOption`                                         | [Sort options](06-trackSorting/TrackSortDialog.md#tracksortoption)                                                    |
 | Track sorting       | `TrackSortValue`                                          | [Sort values](06-trackSorting/TrackSortDialog.md#tracksortvalue)                                                      |
 | Track sorting       | `applyTrackSort`                                          | [Sorting without the dialog](06-trackSorting/TrackSortDialog.md#applytracksort)                                       |

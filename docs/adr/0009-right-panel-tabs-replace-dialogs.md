@@ -24,7 +24,7 @@ In `apps/web`, a tool opens as a tab in the right panel instead of a dialog, lik
 These must be in place by the change named in each:
 
 1. **Tool tabs belong to one session (done with Download image).** The browser page persists while the user switches sessions, so its tabs would too, still holding the previous session's tracks. The frame's `rightScope` does the closing, and `BrowserPage` passes it the open session's id. AI Assist already resets itself per session.
-2. **The control lock covers tools that change the session (first such tool, Sort tracks or Add tracks).** The right panel stays usable while the agent holds control, so Stop keeps working; today, taking control closes the toolbar's Sort tracks and Add tracks dialogs instead. Tool tabs build their content on `BrowserToolTab`, which will wrap those in `AgentControlBoundary`, so no tool can forget it. Download image changes nothing in the session, so like its dialog before, it stays usable while the agent holds control.
+2. **The control lock covers tools that change the session (done with Sort tracks).** The right panel stays usable while the agent holds control, so Stop keeps working; taking control used to close the Sort tracks dialog, and still closes the Add tracks dialog. `BrowserPage` passes each such tab through `changesSession`, which wraps it in `AgentControlBoundary`, so it dims and goes inert with the browser. Download image changes nothing in the session, so like its dialog before, it stays usable while the agent holds control.
 3. **Tabs per item are built from their id (track settings).** Listing every tab a page could show suits tools with one tab each, but a tab per track would make `BrowserPage` follow every track to list tabs that are mostly closed. Change `right` to the main tab plus a function that builds the tab for an open id, such as `settings/<trackId>`, and returns nothing once the track is gone.
 
 ## Moving a tool into a tab
@@ -38,7 +38,7 @@ These must be in place by the change named in each:
 | --- | --- | --- | --- |
 | AI Assist | Title row | `apps/web` agent feature | Done: the browser page's main tab |
 | Add tracks | Browser toolbar | `apps/web` (`AddTracksDialog`) | App-only: split the form from the dialog |
-| Sort tracks | Browser toolbar | `@weng-lab/genomebrowser-ui` (`TrackSortDialog`) | Export the sort form as a primitive |
+| Sort tracks | Browser toolbar | `@weng-lab/genomebrowser-ui` (`TrackSortForm`) | Done: the form is exported, follows track changes, and the tab stays open after Apply order |
 | Download image | Browser toolbar | `@weng-lab/genomebrowser-ui` (`DownloadImageForm`) | Done: the form is exported, the tab stays open after a download, and reopening it keeps the choices |
 | Track settings, metadata, track download | A track's menu | `@weng-lab/genomebrowser` (`SettingsModalController`) | Core must let the host choose where settings open (for example a `GenomeBrowser` callback when settings are requested) and export the settings body; without the callback, core keeps its modal |
 | Agent image preview | An agent reply | `apps/web` (`ImagePreviewDialog`) | Optional; decide when it moves |
