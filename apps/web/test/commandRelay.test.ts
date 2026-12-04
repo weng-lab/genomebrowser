@@ -1,6 +1,6 @@
 import { createClient } from "redis";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createRedisConnection, type RedisConnection } from "../composition/server/redis";
+import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
 import {
   createCommandRelay,
   type CommandRelay,

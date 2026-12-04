@@ -2,7 +2,7 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { commands, type Command } from "../../agent/commands";
-import type { CommandAgent, CommandResult } from "../../agent/commands/protocol";
+import type { CommandAgent, CommandResult } from "../../../platform/commands";
 import { authorizeRemoteControl, type AgentAccount } from "../../agent/server/access";
 import type { CommandRelay } from "../../agent/server/relay";
 import { runServerStateCommand } from "../../agent/server/stateCommands";

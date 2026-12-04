@@ -3,7 +3,7 @@ import { ForbiddenError, localDev, routeAuth, type AuthFn } from "eve/channels/a
 import { eveChannel, type EveAuthFn } from "eve/channels/eve";
 import { z } from "zod";
 import { issueBindProof } from "../../features/agent/server/credential";
-import { agentAppOrigin, agentDeploymentHeaders } from "../../features/agent/server/deployment";
+import { agentAppOrigin, agentDeploymentHeaders } from "../../platform/server/deployment";
 import { sessionIdSchema } from "../../features/sessions/schema";
 
 const authResponseSchema = z.object({

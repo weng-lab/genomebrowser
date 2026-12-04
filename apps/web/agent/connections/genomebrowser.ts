@@ -1,6 +1,6 @@
 import { defineDynamic, defineMcpClientConnection } from "eve/connections";
 import { issueCommandCredential } from "../../features/agent/server/credential";
-import { agentAppOrigin, agentDeploymentHeaders } from "../../features/agent/server/deployment";
+import { agentAppOrigin, agentDeploymentHeaders } from "../../platform/server/deployment";
 import { sessionIdSchema } from "../../features/sessions/schema";
 
 export default defineDynamic(() =>

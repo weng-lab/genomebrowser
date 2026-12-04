@@ -1,7 +1,11 @@
 import { Deferred, Effect, Exit, Scope } from "effect";
 import { parseJson } from "../../shared/parseJson";
 import { runCommand, type TabApp } from "./commands";
-import { commandCancelSchema, commandMessageSchema, type CommandResult } from "./commands/protocol";
+import {
+  commandCancelSchema,
+  commandMessageSchema,
+  type CommandResult,
+} from "../../platform/commands";
 
 export type RemoteControlState = "off" | "connecting" | "connected";
 

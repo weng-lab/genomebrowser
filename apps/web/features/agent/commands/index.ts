@@ -3,7 +3,7 @@ import { releaseControl, takeControl } from "./control";
 import type { BrowserCommand, Command, CommandApp } from "./define";
 import { exportImage } from "./exportImage";
 import { listTracks } from "./listTracks";
-import type { CommandAgent, CommandMessage, CommandResult } from "./protocol";
+import type { CommandAgent, CommandMessage, CommandResult } from "../../../platform/commands";
 import { setRegion } from "./setRegion";
 import { setTrackMetadata } from "./setTrackMetadata";
 import { sortTracks } from "./sortTracks";

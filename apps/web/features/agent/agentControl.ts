@@ -1,4 +1,4 @@
-import type { CommandAgent } from "./commands/protocol";
+import type { CommandAgent } from "../../platform/commands";
 
 /** How long the agent keeps control after taking it, unless it takes it again or gives it back. */
 const holdMs = 120_000;

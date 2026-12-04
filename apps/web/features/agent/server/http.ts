@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import { readJsonBody } from "../../../shared/server/readJsonBody";
+import { readJsonBody } from "../../../platform/server/readJsonBody";
 import { sessionIdSchema } from "../../sessions/schema";
-import { commandReplySchema } from "../commands/protocol";
+import { commandReplySchema } from "../../../platform/commands";
 import type { AccountSettingsStore } from "../../account/server/settings";
 import { authorizeRemoteControl, type AgentAccount, type RemoteControlDenial } from "./access";
 import type { CommandRelay } from "./relay";

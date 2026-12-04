@@ -1,5 +1,5 @@
 import { createServer, type Server, type Socket } from "node:net";
-import type { CommandMessage } from "../features/agent/commands/protocol";
+import type { CommandMessage } from "../platform/commands";
 import type { CommandRelay } from "../features/agent/server/relay";
 
 /** Redis server for the relay tests. They are skipped without it, except in CI. */
