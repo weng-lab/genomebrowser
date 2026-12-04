@@ -16,7 +16,7 @@ Browser navigation and image export lets a user move across the genome with coor
 - Open any session at `/browser/<id>` so the `ControlToolbar` and `GenomeBrowser` render.
 - Use `Pan left`, `Pan right`, `Pan magnitude`, `Zoom out`, `Zoom in`, and `Zoom magnitude` in the `Navigate` group.
 - Click the displayed region coordinates button (`Edit region <chr:start-end>`) to type new coordinates, or click `Copy current region`.
-- Click `Sort tracks` or `Download` in the toolbar's management actions. `Download` opens the `Download image` tab in the right panel instead of a dialog.
+- Click `Sort tracks` or `Download` in the toolbar's management actions. `Download` opens the `Download image` tab in the right panel instead of a dialog; the right panel's `New tab` launcher also offers it while a session is open.
 
 ## Driving it with verify-web
 

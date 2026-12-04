@@ -75,6 +75,8 @@ const railButton = (label: string) =>
   document.querySelector<HTMLButtonElement>(
     `nav[aria-label="Workspace"] button[aria-label="${label}"]`,
   );
+const launcherEntries = () =>
+  [...document.querySelectorAll('#right-panel [role="menuitem"]')].map((item) => item.textContent);
 const leftPanelTitle = () => document.querySelector("#left-panel h2")?.textContent;
 const newSessionForm = () => document.querySelector('form[aria-label="New session"]');
 const withText = (selector: string, content: string) =>
@@ -1038,6 +1040,9 @@ it("opens Download image as a right panel tab that keeps its choices until the o
   expect(rightTabs()).toEqual(["AI Assist"]);
   await click(withText("button", "Download"));
   expect(shownTab()).toContain("Download SVG");
+  // The launcher offers it too while a session is open.
+  await click(document.querySelector('#right-panel button[aria-label="New tab"]'));
+  expect(launcherEntries()).toContain("Download image");
 });
 
 it("asks a signed-out user to sign in", async () => {
@@ -1048,6 +1053,9 @@ it("asks a signed-out user to sign in", async () => {
   await openSessions();
   expect(text()).toContain("Sign in to save sessions.");
   expect(menuItem("New session")?.getAttribute("aria-disabled")).toBe("true");
+  // The browser's tools work on an open session, so the launcher offers only AI Assist.
+  await click(document.querySelector('#right-panel button[aria-label="New tab"]'));
+  expect(launcherEntries()).toEqual(["AI Assist"]);
 });
 
 // Session title subscriptions: a region edit changes neither the open session's name nor

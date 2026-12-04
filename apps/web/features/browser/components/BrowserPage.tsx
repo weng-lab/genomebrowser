@@ -4,6 +4,7 @@ import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import Download from "@mui/icons-material/Download";
 import { useState, type ReactNode } from "react";
 import { usePanelState } from "../../../shared/workspace/panels/panelState";
+import type { WorkspaceTab } from "../../../shared/workspace/types";
 import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspace/WorkspacePage";
 import { AgentPanel } from "../../agent/components/AgentPanel";
 import { SaveStatus } from "../../sessions/components/SaveStatus";
@@ -54,6 +55,8 @@ export function BrowserPage({ children }: { children: ReactNode }) {
           icon: <AutoAwesome />,
           children: <AgentPanel />,
         },
+      ]}
+      tools={[
         {
           id: browserTabs.downloadImage,
           title: "Download image",
@@ -72,7 +75,20 @@ export function BrowserPage({ children }: { children: ReactNode }) {
  * closes every tab but AI Assist. Reading the session here, not in `BrowserPage`, keeps the
  * page's heading and panels from rendering again when the session changes.
  */
-function SessionWorkspacePage(props: Omit<WorkspacePageProps, "rightScope">) {
+function SessionWorkspacePage({
+  right = [],
+  tools,
+  ...props
+}: Omit<WorkspacePageProps, "rightScope"> & {
+  /** Tabs for tools that work on the open session, so the page offers them only while one is. */
+  tools: readonly WorkspaceTab[];
+}) {
   const sessionId = useSession((session) => session.active?.id);
-  return <WorkspacePage {...props} rightScope={sessionId} />;
+  return (
+    <WorkspacePage
+      {...props}
+      right={sessionId === undefined ? right : [...right, ...tools]}
+      rightScope={sessionId}
+    />
+  );
 }

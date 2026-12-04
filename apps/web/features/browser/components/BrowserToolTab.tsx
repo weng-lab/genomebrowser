@@ -7,8 +7,8 @@ import type { SessionStores } from "../regions/regionGroups";
 
 /**
  * The content of a browser tool's right panel tab: `children`, given the open session's
- * stores, padded and scrolling within the panel. Tool tabs open from the browser and close
- * when the open session changes, so a session is open whenever one shows.
+ * stores, padded and scrolling within the panel. The browser page offers tool tabs only while
+ * a session is open and closes them when it changes, so one is open whenever they show.
  */
 export function BrowserToolTab({ children }: { children: (stores: SessionStores) => ReactNode }) {
   const stores = useSession((session) => session.active?.stores);

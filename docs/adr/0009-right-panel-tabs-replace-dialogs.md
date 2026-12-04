@@ -30,7 +30,7 @@ These must be in place by the change named in each:
 ## Moving a tool into a tab
 
 1. Expose the tool's body as a component without a dialog shell, in the package that owns it. Packages keep their dialogs for other embedders and compose them from the body, as `HighlightDialog` does from `HighlightForm`.
-2. Add the tab to `BrowserPage`'s right panel tabs, with an id from `browserTabs` in `features/browser/panels.ts`. Build its content on `BrowserToolTab`, which gives it the open session's stores and the panel's padding and scrolling, and keep choices the dialog kept with `useTabMemory`.
+2. Add the tab to `BrowserPage`'s `tools`, which it offers in the right panel, launcher included, only while a session is open, with an id from `browserTabs` in `features/browser/panels.ts`. Build its content on `BrowserToolTab`, which gives it the open session's stores and the panel's padding and scrolling, and keep choices the dialog kept with `useTabMemory`.
 3. Replace the code that opens the dialog with `openTab(id)`, and delete the app's dialog state.
 4. Update the tool's `verify-web` feature file and its tests in the same change.
 
