@@ -56,8 +56,13 @@ export function TrackSortForm({
   const [levels, setLevels] = useState(() =>
     defaultSort.filter(({ id }) => options.some((option) => option.id === id)),
   );
-  // Whether the levels shown are the ones last applied, confirmed until the sort changes.
-  const [applied, setApplied] = useState(false);
+  // The track order the last Apply produced, kept until the sort changes. The form can stay
+  // open while tracks move by other means, so it confirms only while they keep that order.
+  const [appliedOrder, setAppliedOrder] = useState<readonly string[]>();
+  const applied =
+    appliedOrder !== undefined &&
+    appliedOrder.length === order.length &&
+    order.every((id, index) => id === appliedOrder[index]);
 
   const valueTypes = trackSortValueTypes({ tracks, order, trackSets, pinnedTrackIds }, options);
   const described = options.map(({ id, label }) => ({
@@ -72,7 +77,7 @@ export function TrackSortForm({
 
   const edit = (update: (current: TrackSortLevel[]) => TrackSortLevel[]) => {
     setLevels(update);
-    setApplied(false);
+    setAppliedOrder(undefined);
   };
   const add = (id: string) => edit((current) => [...current, { id, direction: "ascending" }]);
   const remove = (id: string) => edit((current) => current.filter((level) => level.id !== id));
@@ -88,7 +93,7 @@ export function TrackSortForm({
     });
     // The order comes from the store's own tracks, so the store always accepts it.
     applyTrackSort(trackStore, rules);
-    setApplied(true);
+    setAppliedOrder(trackStore.getState().order);
     onApplied?.(rules.map(({ option, direction }) => ({ id: option.id, direction })));
   };
 

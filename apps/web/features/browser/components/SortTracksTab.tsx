@@ -2,13 +2,15 @@
 
 import Box from "@mui/material/Box";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { TrackSortForm } from "@weng-lab/genomebrowser-ui";
+import { TrackSortForm, type TrackSortLevel } from "@weng-lab/genomebrowser-ui";
 import { useSession } from "../../sessions/SessionProvider";
 import { getTrackSortOptions } from "../trackSort";
+import { useTabMemory } from "../../../shared/workspace/panels/tabMemory";
 
 /**
  * The right panel tab that sorts the open session's tracks. It stays open after a sort, so the
- * user can see the new order and adjust it; closing it discards an unapplied draft.
+ * user can see the new order and adjust it. Closing it discards an unapplied draft, and
+ * reopening it starts from the last applied sort.
  */
 export function SortTracksTab() {
   const stores = useSession((session) => session.active?.stores);
@@ -25,11 +27,14 @@ function SortTracksForm({ trackStore }: { trackStore: TrackStoreInstance }) {
   const order = useTrackStore((state) => state.order);
   const trackSets = useTrackStore((state) => state.trackSets);
   const pinnedTrackIds = useTrackStore((state) => state.pinnedTrackIds);
+  const [lastSort, setLastSort] = useTabMemory<readonly TrackSortLevel[]>([]);
   return (
     <Box sx={{ p: 2, flex: 1, minHeight: 0, overflow: "auto" }}>
       <TrackSortForm
         trackStore={trackStore}
         options={getTrackSortOptions({ tracks, order, trackSets, pinnedTrackIds })}
+        defaultSort={lastSort}
+        onApplied={setLastSort}
       />
     </Box>
   );

@@ -235,6 +235,26 @@ describe("TrackSortForm in a host's own panel", () => {
     expect(sortableOrder(trackStore)).toEqual(["s2-rna", "s1-rna", "s2-atac", "s1-atac"]);
   });
 
+  it("stops confirming the order once the tracks move by other means", () => {
+    const trackStore = createStore();
+    mount(<TrackSortForm trackStore={trackStore} options={options} />);
+    addOption("Assay");
+    clickButton("Apply order");
+    expect(container!.textContent).toContain("Order applied.");
+
+    // A change that keeps the order, such as a track's height, keeps the confirmation.
+    act(() => {
+      trackStore.getState().updateTrack("genes", { base: { height: 80 } });
+    });
+    expect(container!.textContent).toContain("Order applied.");
+
+    // Moving a track, as dragging it in the browser does, means the order is no longer the sort's.
+    act(() => {
+      trackStore.getState().reorderTracks(trackStore.getState().order.toReversed());
+    });
+    expect(container!.textContent).not.toContain("Order applied.");
+  });
+
   it("follows track changes in the kinds of value each option holds", () => {
     const values = new Map<string, TrackSortValue>([
       ["pinned", "two"],

@@ -32,7 +32,7 @@ export function BrowserWithSortPanel() {
 }
 ```
 
-The form stays in place after **Apply order**, so people can see the new order beside it, change the sort, and apply it again. It shows **Order applied.** until the sort changes.
+The form stays in place after **Apply order**, so people can see the new order beside it, change the sort, and apply it again. It shows **Order applied.** until the sort changes or the tracks move by other means, such as a drag in the browser, a track added or removed, or another sort.
 
 ## Examples
 
