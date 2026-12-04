@@ -99,6 +99,33 @@ const clickText = (text: string) =>
   );
 const close = (title: string) => click(`#right-panel [aria-label="Close ${title}"]`);
 const mainButton = 'header button[aria-controls="right-panel"]';
+const newTab = '#right-panel button[aria-label="New tab"]';
+const entries = () =>
+  [...container.querySelectorAll('#right-panel [role="menuitem"]')].map((item) => item.textContent);
+const launch = (title: string) =>
+  act(() =>
+    [...container.querySelectorAll<HTMLElement>('#right-panel [role="menuitem"]')]
+      .find((item) => item.textContent === title)!
+      .click(),
+  );
+const pressDelete = (target: HTMLElement) =>
+  act(() => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+  });
+const toggleRightPanel = () =>
+  act(() => {
+    for (const type of ["keydown", "keyup"]) {
+      document.dispatchEvent(
+        new KeyboardEvent(type, {
+          key: "b",
+          code: "KeyB",
+          ctrlKey: true,
+          altKey: true,
+          bubbles: true,
+        }),
+      );
+    }
+  });
 
 it("opens only the main tab at first, and opens another tab once however often it is asked", () => {
   setup();
@@ -148,7 +175,7 @@ it("reopens a closed main tab as it was from the title row's button", () => {
   expect(shownContent()).toBe("Assist 1");
 });
 
-it("shows the next tab when the shown one closes, and hides the panel when the last closes", () => {
+it("shows the next tab when the shown one closes, then the launcher, and hides the panel when it closes", () => {
   setup();
   clickText("Open settings");
   clickText("Open download");
@@ -160,11 +187,17 @@ it("shows the next tab when the shown one closes, and hides the panel when the l
   close("Download");
   expect(selected()).toBe("Assist");
   close("Assist");
+  expect(tabs()).toEqual(["New tab"]);
+  expect(panelHidden()).toBe(false);
+  close("New tab");
   expect(panelHidden()).toBe(true);
   expect(container.querySelector(mainButton)!.getAttribute("aria-expanded")).toBe("false");
 
-  click(mainButton);
+  // With no tab open, showing the panel shows the launcher; its main tab's button shows that tab.
+  toggleRightPanel();
   expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["New tab"]);
+  click(mainButton);
   expect(tabs()).toEqual(["Assist"]);
 });
 
@@ -201,15 +234,54 @@ it("shows the closed tab's visible neighbor after another open tab drops out of 
   expect(document.activeElement?.textContent).toBe("Sort");
 });
 
-it("moves focus to the title row's button when the last tab closes from the keyboard", () => {
+it("focuses the launcher when the last tab closes from the keyboard, and the title row's button when it closes", () => {
   setup();
   const assist = container.querySelector<HTMLElement>('#right-panel [role="tab"]')!;
   assist.focus();
-  act(() => {
-    assist.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
-  });
+  pressDelete(assist);
+  expect(tabs()).toEqual(["New tab"]);
+  expect(document.activeElement?.textContent).toBe("New tab");
+
+  pressDelete(document.activeElement as HTMLElement);
   expect(panelHidden()).toBe(true);
   expect(document.activeElement).toBe(container.querySelector(mainButton));
+});
+
+it("opens one launcher from the new tab button, listing every tab, with focus on the first", () => {
+  setup();
+  click(newTab);
+  expect(tabs()).toEqual(["Assist", "New tab"]);
+  expect(selected()).toBe("New tab");
+  expect(entries()).toEqual(["Assist", "Settings", "Download", "Sort"]);
+  expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
+  expect(document.activeElement?.textContent).toBe("Assist");
+
+  click('#right-panel [role="tab"]');
+  click(newTab);
+  expect(tabs()).toEqual(["Assist", "New tab"]);
+  expect(selected()).toBe("New tab");
+});
+
+it("opens the tab chosen in the launcher in its place and moves focus to it", () => {
+  setup();
+  clickText("Open settings");
+  click(newTab);
+  launch("Download");
+  expect(tabs()).toEqual(["Assist", "Settings", "Download"]);
+  expect(selected()).toBe("Download");
+  expect(document.activeElement?.getAttribute("role")).toBe("tab");
+  expect(document.activeElement?.textContent).toBe("Download");
+
+  // A tab that is already open shows, and the launcher closes.
+  click(newTab);
+  launch("Settings");
+  expect(tabs()).toEqual(["Assist", "Settings", "Download"]);
+  expect(selected()).toBe("Settings");
+
+  // A tab opened from elsewhere on the page takes the launcher's place too.
+  click(newTab);
+  clickText("Open sort");
+  expect(tabs()).toEqual(["Assist", "Settings", "Download", "Sort"]);
 });
 
 it("closes every tab but the main one when the page's scope changes, keeping the main tab's state", () => {
@@ -222,6 +294,14 @@ it("closes every tab but the main one when the page's scope changes, keeping the
   render(undefined, "beta");
   expect(tabs()).toEqual(["Assist"]);
   expect(shownContent()).toBe("Assist 1");
+
+  // With the main tab closed too, the launcher takes the closed tabs' place.
+  clickText("Open settings");
+  click('#right-panel [role="tab"]');
+  close("Assist");
+  expect(tabs()).toEqual(["Settings"]);
+  render(undefined, "gamma");
+  expect(tabs()).toEqual(["New tab"]);
 });
 
 it("moves focus to a tab opened from elsewhere on the page, but not when its own toggle opens it", () => {

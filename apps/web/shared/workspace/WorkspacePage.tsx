@@ -145,6 +145,7 @@ export function WorkspacePage({
             animate={transitionEnabled}
             onSelect={tabs.selectTab}
             onClose={tabs.closeTab}
+            onNewTab={tabs.openLauncher}
             onHide={tabs.hide}
           />
         </TabMemoryProvider>

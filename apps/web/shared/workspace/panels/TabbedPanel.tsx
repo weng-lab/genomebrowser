@@ -1,3 +1,4 @@
+import Add from "@mui/icons-material/Add";
 import Close from "@mui/icons-material/Close";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
@@ -25,6 +26,8 @@ type TabbedPanelProps = {
   animate: boolean;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
+  /** Opens the launcher, or shows it if it is already open. */
+  onNewTab: () => void;
   onHide: () => void;
 };
 
@@ -41,6 +44,7 @@ export function TabbedPanel({
   animate,
   onSelect,
   onClose,
+  onNewTab,
   onHide,
 }: TabbedPanelProps) {
   const baseId = useId();
@@ -52,6 +56,7 @@ export function TabbedPanel({
   const mounted = main && !shownMain ? [...shown, main] : shown;
 
   const strip = useRef<HTMLDivElement>(null);
+  const panels = useRef<HTMLDivElement>(null);
 
   /**
    * Closes a tab from the keyboard and focuses the tab that shows next. Closing the last tab
@@ -60,6 +65,13 @@ export function TabbedPanel({
   const closeFromKeyboard = (id: string) => {
     flushSync(() => onClose(id));
     strip.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  };
+  /** Opens the launcher and moves focus to its first entry, so the keyboard can pick one. */
+  const newTab = () => {
+    flushSync(onNewTab);
+    panels.current
+      ?.querySelector<HTMLElement>('[role="tabpanel"]:not([inert]) [role="menuitem"]')
+      ?.focus();
   };
 
   return (
@@ -95,8 +107,9 @@ export function TabbedPanel({
             aria-label="Right panel tabs"
             // The selected tab draws its own inset underline.
             slotProps={{ indicator: { sx: { display: "none" } } }}
+            // The strip is as wide as its tabs, so the new tab button follows the last one.
             sx={{
-              flexGrow: 1,
+              flex: "0 1 auto",
               minWidth: 0,
               alignSelf: "stretch",
               minHeight: 0,
@@ -158,9 +171,15 @@ export function TabbedPanel({
               );
             })}
           </Tabs>
+          <Tooltip title="New tab" placement="bottom">
+            <IconButton aria-label="New tab" size="small" onClick={newTab} sx={{ ml: 0.25 }}>
+              <Add sx={{ fontSize: 20 }} />
+            </IconButton>
+          </Tooltip>
+          <Box sx={{ flexGrow: 1 }} />
           <PanelToggleButton side="right" open onToggle={onHide} tooltipPlacement="bottom" />
         </Box>
-        <Box sx={{ position: "relative", flexGrow: 1, minHeight: 0 }}>
+        <Box ref={panels} sx={{ position: "relative", flexGrow: 1, minHeight: 0 }}>
           {mounted.map((tab) => {
             const inStrip = tab !== main || shownMain;
             const showing = tab === active;

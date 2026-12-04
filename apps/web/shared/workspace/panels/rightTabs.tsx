@@ -1,9 +1,18 @@
 "use client";
 
+import Apps from "@mui/icons-material/Apps";
 import { createContext, useCallback, useContext, useReducer, useState } from "react";
 import { flushSync } from "react-dom";
 import { usePanelState } from "./panelState";
+import { TabLauncher } from "./TabLauncher";
 import type { WorkspaceTab } from "../types";
+
+/**
+ * The id of the launcher, the frame's own tab that lists the page's tabs to open one. It holds
+ * the place of the next tab: whatever opens next takes its place, and when the last other tab
+ * closes, it takes theirs, so an open panel is never empty.
+ */
+const LAUNCHER = "workspace:new-tab";
 
 /** The right panel's open tab ids, in strip order, and the id of the one it shows. */
 type TabState = { open: readonly string[]; active: string | undefined };
@@ -16,10 +25,12 @@ type TabAction =
 
 /**
  * The open tabs the page still lists, and the one that shows: the chosen one while it is
- * listed, otherwise the first. Ids the page stops listing, such as a removed track's, drop out.
+ * listed, otherwise the first. Ids the page stops listing, such as a removed track's, drop out,
+ * and the launcher takes their place once none is left.
  */
 function visibleTabs(state: TabState, listed: ReadonlySet<string>): TabState {
-  const open = state.open.filter((id) => listed.has(id));
+  const open = state.open.filter((id) => id === LAUNCHER || listed.has(id));
+  if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
   const active = state.active !== undefined && open.includes(state.active) ? state.active : open[0];
   return { open, active };
 }
@@ -28,13 +39,18 @@ function reduce(state: TabState, action: TabAction): TabState {
   switch (action.type) {
     case "open": {
       const { id } = action;
-      return { open: state.open.includes(id) ? state.open : [...state.open, id], active: id };
+      // The launcher is always last, so a tab added at the end takes its place.
+      const open = id === LAUNCHER ? state.open : state.open.filter((tab) => tab !== LAUNCHER);
+      return { open: open.includes(id) ? open : [...open, id], active: id };
     }
     case "select":
       return state.open.includes(action.id) ? { ...state, active: action.id } : state;
     case "rescope": {
-      const open = state.open.filter((tab) => tab === action.keep);
-      return { open, active: open[0] };
+      const open = state.open.filter((tab) => tab === action.keep || tab === LAUNCHER);
+      if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
+      const active =
+        state.active !== undefined && open.includes(state.active) ? state.active : open[0];
+      return { open, active };
     }
     case "close": {
       const { id } = action;
@@ -43,6 +59,8 @@ function reduce(state: TabState, action: TabAction): TabState {
       const index = open.indexOf(id);
       if (index === -1) return state;
       const rest = open.filter((tab) => tab !== id);
+      // Only closing the launcher itself empties the strip.
+      if (rest.length === 0 && id !== LAUNCHER) return { open: [LAUNCHER], active: LAUNCHER };
       // Closing the shown tab shows its neighbor, the one after it when there is one.
       return {
         open: rest,
@@ -56,8 +74,9 @@ const OpenTabContext = createContext<((id: string) => void) | null>(null);
 export const OpenTabProvider = OpenTabContext;
 
 /**
- * Opens the page's right panel tab with `id`, or shows it if it is already open, shows the
- * right panel, and moves focus to the tab, as opening a dialog would. Call it from the control
+ * Opens the page's right panel tab with `id`, in the launcher's place if it is open, or shows
+ * it if it is already open, shows the right panel, and moves focus to the tab, as opening a
+ * dialog would. Call it from the control
  * the user chose. The page lists the tabs it can show in `WorkspacePage`'s `right`.
  */
 export function useOpenTab(): (id: string) => void {
@@ -95,12 +114,6 @@ export function useRightTabs(
   const rightOpen = usePanelState((panels) => panels.rightOpen);
   const setOpen = usePanelState((panels) => panels.setOpen);
 
-  const listed = new Set(tabs.map(({ id }) => id));
-  const visible = visibleTabs(state, listed);
-  const shown = visible.open.flatMap((id) => tabs.find((tab) => tab.id === id) ?? []);
-  const active = shown.find(({ id }) => id === visible.active);
-  const panelVisible = rightOpen && active !== undefined;
-
   /** Opens a tab without moving focus, as the panel's own toggles do. */
   const openTab = useCallback(
     (id: string) => {
@@ -120,20 +133,38 @@ export function useRightTabs(
     },
     [openTab],
   );
+
+  const listed = new Set(tabs.map(({ id }) => id));
+  const visible = visibleTabs(state, listed);
+  const launcher: WorkspaceTab = {
+    id: LAUNCHER,
+    title: "New tab",
+    icon: <Apps />,
+    children: <TabLauncher tabs={tabs} onOpen={openTabAndFocus} />,
+  };
+  const shown = visible.open.flatMap(
+    (id) => (id === LAUNCHER ? launcher : tabs.find((tab) => tab.id === id)) ?? [],
+  );
+  const active = shown.find(({ id }) => id === visible.active);
+  const panelVisible = rightOpen && active !== undefined;
+
   const hide = () => {
     if (document.getElementById("right-panel")?.contains(document.activeElement)) returnFocus();
     setOpen("right", false);
   };
   const closeTab = (id: string) => {
     dispatch({ type: "close", id, listed });
-    if (shown.length === 1 && shown[0].id === id) hide();
+    // Any other last tab leaves the launcher in its place.
+    if (id === LAUNCHER && shown.length === 1) hide();
   };
   const selectTab = (id: string) => dispatch({ type: "select", id });
-  /** Hides a shown panel; otherwise shows it, opening the main tab when no tab is open. */
+  /** Opens the launcher, or shows it if it is already open. */
+  const openLauncher = () => openTab(LAUNCHER);
+  /** Hides a shown panel; otherwise shows it, opening the launcher when no tab is open. */
   const toggle = () => {
     if (panelVisible) hide();
     else if (active) setOpen("right", true);
-    else if (main) openTab(main.id);
+    else openLauncher();
   };
 
   return {
@@ -143,6 +174,7 @@ export function useRightTabs(
     visible: panelVisible,
     openTab,
     openTabAndFocus,
+    openLauncher,
     closeTab,
     selectTab,
     hide,
