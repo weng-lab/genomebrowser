@@ -4,7 +4,7 @@ import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import { useState } from "react";
 import { FormCard, FormCardActions } from "../../../shared/ui/FormCard";
-import { supportedAssemblies } from "../../assemblies/assemblies";
+import { supportedAssemblies } from "../../browser/assemblies";
 import { useSession } from "../SessionProvider";
 
 /** The name a new session gets when none is entered. */

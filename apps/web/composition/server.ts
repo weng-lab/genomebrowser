@@ -63,7 +63,10 @@ export async function getAgentThreads(): Promise<AgentThreads> {
 
 /** Relays the signed-in user's searches, such as for genes, to the lab's GraphQL gateway. */
 export function getScreenGraphql() {
-  return createScreenGraphql({ identity: clerkIdentity, apiKey: process.env.SCREEN_API_KEY });
+  return createScreenGraphql({
+    isSignedIn: async () => Boolean(await clerkIdentity.userId()),
+    apiKey: process.env.SCREEN_API_KEY,
+  });
 }
 
 /** The signed-in account, as its browser tabs act for it. */

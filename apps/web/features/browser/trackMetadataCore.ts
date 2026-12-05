@@ -1,4 +1,4 @@
-import { maxSessionBytes, maxSessionTracks } from "../sessions/schema";
+import { maxSessionBytes, maxSessionTracks } from "./limits";
 
 export type MetadataValue = string | number | boolean | null;
 export type MetadataRecord = Record<string, MetadataValue>;

@@ -16,7 +16,7 @@ import { AgentChat } from "../features/agent/components/AgentChat";
 import { issueBindProof } from "../features/agent/server/credential";
 import { agentRedisNamespace } from "../platform/server/deployment";
 import { createCommandRelay } from "../features/agent/server/relay";
-import { createStores } from "../features/assemblies/assemblies";
+import { createStores } from "../features/browser/assemblies";
 import { startAgentAuthorizationServer } from "./agentAuthorizationServer";
 import { attachTab, testRedisUrl } from "./redis";
 import { testServerUrl } from "./sessionFixtures";

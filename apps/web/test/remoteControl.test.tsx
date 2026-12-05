@@ -5,8 +5,8 @@ import { clerk, route, stubLayout, WorkspaceApp } from "./workspaceApp";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { act, useLayoutEffect } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createStores } from "../features/assemblies/assemblies";
-import { maxSessionTracks } from "../features/sessions/schema";
+import { createStores } from "../features/browser/assemblies";
+import { maxSessionTracks } from "../features/browser/limits";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { useSession } from "../features/sessions/SessionProvider";
 import { installSessionServer, type SessionServer } from "./sessionServer";
@@ -1093,9 +1093,11 @@ it("budgets remote-control renders when a connected session is replaced", async 
     await vi.waitFor(() => expect(heading()).toBe("Beta"));
     act(() => latest().onopen!());
   });
-  expect(report.pick("RemoteControlProvider", "AgentPanel", "BrowserView")).toMatchInlineSnapshot(`
+  expect(report.pick("RemoteControlProvider", "AgentPanel", "BrowserSessionView", "BrowserView"))
+    .toMatchInlineSnapshot(`
     {
       "AgentPanel": 4,
+      "BrowserSessionView": 2,
       "BrowserView": 2,
       "RemoteControlProvider": 3,
     }
