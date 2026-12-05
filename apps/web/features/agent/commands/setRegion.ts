@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeAssemblyRegion } from "../../assemblies/regions";
+import { normalizeAssemblyRegion } from "../../browser/assemblyRegions";
 import { regionSchema } from "../../browser/region";
 import { defineStateCommand } from "./define";
 

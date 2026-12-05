@@ -90,18 +90,6 @@ export const allowedFeatureDeps = {
  * `tools/lint/policy.test.mjs` fails if any entry becomes stale (no longer imported).
  */
 export const legacyCrossFeatureImports = {
-  // Stage 2a: fold assemblies into browser & extract shared browser/session schemas and auth boundary
-  "apps/web/features/assemblies/assemblies.ts": ["apps/web/features/browser/regions/regionGroups"],
-  "apps/web/features/browser/server/screenGraphql.ts": [
-    "apps/web/features/account/server/identity",
-  ],
-  "apps/web/features/browser/trackMetadataCore.ts": ["apps/web/features/sessions/schema"],
-  "apps/web/features/browser/urlTracks.ts": ["apps/web/features/sessions/schema"],
-  "apps/web/features/sessions/SessionProvider.tsx": ["apps/web/features/assemblies/assemblies"],
-  "apps/web/features/sessions/components/NewSessionForm.tsx": [
-    "apps/web/features/assemblies/assemblies",
-  ],
-
   // Stage 2b: move browser/session commands & remote-control browser wiring to owning features
   "apps/web/features/agent/RemoteControlProvider.tsx": [
     "apps/web/features/browser/BrowserSvg",
@@ -112,7 +100,7 @@ export const legacyCrossFeatureImports = {
   ],
   "apps/web/features/agent/commands/define.ts": ["apps/web/features/browser/urlTracks"],
   "apps/web/features/agent/commands/setRegion.ts": [
-    "apps/web/features/assemblies/regions",
+    "apps/web/features/browser/assemblyRegions",
     "apps/web/features/browser/region",
   ],
   "apps/web/features/agent/commands/setTrackMetadata.ts": [
@@ -126,27 +114,6 @@ export const legacyCrossFeatureImports = {
     "apps/web/features/agent/server/access",
     "apps/web/features/agent/server/relay",
     "apps/web/features/agent/server/stateCommands",
-  ],
-
-  // Stage 3b: lift browser page/tool/panel composition out of features/browser
-  "apps/web/features/browser/components/BrowserPage.tsx": [
-    "apps/web/features/agent/components/AgentPanel",
-    "apps/web/features/sessions/components/SaveStatus",
-    "apps/web/features/sessions/components/SessionsPanel",
-    "apps/web/features/sessions/components/SessionSwitcher",
-  ],
-  "apps/web/features/browser/components/BrowserTools.tsx": [
-    "apps/web/features/agent/RemoteControlProvider",
-    "apps/web/features/agent/components/AgentControlBoundary",
-    "apps/web/features/sessions/components/CurrentSessionCard",
-  ],
-  "apps/web/features/browser/components/BrowserView.tsx": [
-    "apps/web/features/agent/RemoteControlProvider",
-    "apps/web/features/agent/components/AgentControlBoundary",
-    "apps/web/features/sessions/SessionProvider",
-  ],
-  "apps/web/features/browser/regions/components/RegionsPanel.tsx": [
-    "apps/web/features/sessions/SessionProvider",
   ],
 
   // Stage 4: decouple account & settings from sessions/agent
