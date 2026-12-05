@@ -9,13 +9,6 @@ import type { ControlCommandApp } from "./define";
 /** Agent control commands that run in the attached browser tab. */
 export const controlCommands = [takeControl, releaseControl] as const;
 
-export type {
-  CommandFailure,
-  CommandOutcome,
-  ControlBrowserCommand,
-  ControlCommandApp,
-} from "./define";
-
 /**
  * The tab's control handle, whose operations know which agent holds it, so one
  * agent cannot give back control another holds.

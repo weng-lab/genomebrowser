@@ -76,7 +76,7 @@ function createServer(
               targetSession,
               command,
               params,
-              { signal },
+              signal,
             );
           } else {
             result = await relay().dispatch(

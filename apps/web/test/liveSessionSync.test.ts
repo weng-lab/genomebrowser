@@ -34,7 +34,13 @@ const runStateCommand = (
   name: string,
   params: unknown,
   signal?: AbortSignal,
-) => runServerStateCommand(service, sessionId, name, params, { commands: browserCommands, signal });
+) => {
+  const command = browserCommands.find(
+    (candidate) => candidate.name === name && candidate.target === "state",
+  );
+  if (command?.target !== "state") throw new Error(`Unknown state command: ${name}`);
+  return runServerStateCommand(service, sessionId, command, params, signal);
+};
 
 /** Pure in-memory `Sessions` repository matching PostgreSQL's `recent_save_ids` contract. */
 function createMemorySessions(): Sessions & { loadCount: number } {

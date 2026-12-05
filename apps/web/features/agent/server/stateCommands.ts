@@ -1,6 +1,5 @@
 import "server-only";
 import type {
-  AnyCommand,
   AnyStateCommand,
   CommandResult,
   StateCommandOutcome,
@@ -18,25 +17,10 @@ import type { SessionSnapshot } from "../../sessions/snapshot.ts";
 export async function runServerStateCommand(
   service: SessionService,
   sessionId: string,
-  commandOrName: AnyStateCommand<SessionSnapshot> | string,
+  command: AnyStateCommand<SessionSnapshot>,
   rawParams: unknown,
-  options?: {
-    commands?: readonly AnyCommand<SessionSnapshot>[];
-    signal?: AbortSignal;
-  },
+  signal?: AbortSignal,
 ): Promise<CommandResult> {
-  const signal = options?.signal;
-  const command =
-    typeof commandOrName === "string"
-      ? options?.commands?.find(
-          (candidate): candidate is AnyStateCommand<SessionSnapshot> =>
-            candidate.name === commandOrName && candidate.target === "state",
-        )
-      : commandOrName;
-  if (!command) {
-    const label = typeof commandOrName === "string" ? commandOrName : "unknown";
-    return { ok: false, code: "UNKNOWN_COMMAND", error: `No state command ${label}` };
-  }
   const parsed = command.params.safeParse(rawParams);
   if (!parsed.success) {
     return { ok: false, code: "INVALID_PARAMS", error: "Invalid command parameters" };
