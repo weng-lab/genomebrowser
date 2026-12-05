@@ -8,7 +8,7 @@ import {
   trackVisibilitySchema,
   urlTrackTypeLabels,
 } from "../features/browser/urlTrackTypes";
-import { maxSessionTracks } from "../features/sessions/schema";
+import { maxSessionTracks } from "../features/browser/limits";
 
 const host = "https://data.example.test";
 const workbooks = ["genome-browser-tracks-template.xlsx", "genome-browser-tracks-example.xlsx"];

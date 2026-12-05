@@ -15,11 +15,18 @@ import { AddTracksDialog } from "./AddTracksDialog";
 
 export type BrowserViewProps = {
   stores: GenomeBrowserStores;
-  /** When true, closes interactive dialogs that mutate tracks and resets the toolbar search. */
+  /**
+   * When true, closes portals that mutate tracks (`AddTracksDialog`, `TrackSortDialog`) and
+   * resets the toolbar search popup outside an `inert` subtree. The parent is responsible for
+   * making the view `inert` while `locked` is true.
+   */
   locked?: boolean;
 };
 
-/** Pure genome browser presentation for one set of browser and track stores. */
+/**
+ * Pure genome browser presentation for one set of browser and track stores.
+ * Expects `BrowserSvgProvider` in its ancestor tree.
+ */
 export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   const { useBrowserStore, useTrackStore } = stores;
   const svgRef = useBrowserSvgRef();
@@ -27,7 +34,7 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   const [sortOpen, setSortOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   // Dialogs and the search list render outside an inert browser, so locking
-  // closes the ones that change the session and resets the search.
+  // closes the ones that change tracks and resets the search.
   const [lockedBefore, setLockedBefore] = useState(locked);
   if (locked !== lockedBefore) {
     setLockedBefore(locked);
@@ -85,12 +92,12 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
       />
       <AddTracksDialog
         trackStore={useTrackStore}
-        open={addOpen}
+        open={addOpen && !locked}
         onClose={() => setAddOpen(false)}
       />
       <TrackSortDialog
         trackStore={useTrackStore}
-        open={sortOpen}
+        open={sortOpen && !locked}
         onClose={() => setSortOpen(false)}
         options={sortOptions}
       />

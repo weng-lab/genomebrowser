@@ -39,8 +39,6 @@ export type RegionsPanelProps = {
   regionGroupStore: RegionGroupStoreInstance;
 };
 
-type StoresProps = RegionsPanelProps;
-
 /**
  * Each group's members, and the regions in none, in highlight order. Groups keep the order
  * they were made in.
@@ -295,7 +293,7 @@ export function RegionsPanel({ browserStore, regionGroupStore }: RegionsPanelPro
   );
 }
 
-type RegionCardProps = StoresProps & {
+type RegionCardProps = RegionsPanelProps & {
   highlight: Highlight;
   onAddToNewGroup: AddToNewGroup;
   /** Called as the region moves into or out of a group. */

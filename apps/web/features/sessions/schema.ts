@@ -45,5 +45,3 @@ export type SessionErrorCode = z.infer<typeof sessionErrorCodeSchema>;
 
 /** The body of a rejected session request. Server failures have no code. */
 export const sessionErrorSchema = z.object({ code: sessionErrorCodeSchema, message: z.string() });
-
-export { maxSessionBytes, maxSessionTracks } from "../browser/limits";
