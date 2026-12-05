@@ -9,7 +9,9 @@ import {
   createAccountSettings,
   type AccountSettingsStore,
 } from "../features/account/server/settings";
+import { controlCommands } from "../features/agent/commands";
 import type { AgentAccount } from "../features/agent/server/access";
+import { browserCommands } from "../features/browser/commands";
 import { createScreenGraphql } from "../features/browser/server/screenGraphql";
 import { readCommandCredential } from "../features/agent/server/credential";
 import { agentRedisNamespace } from "../platform/server/deployment";
@@ -180,6 +182,8 @@ async function authenticateMcpRequest(request: Request): Promise<McpCaller | nul
   return userId ? { userId, agent: "external" } : null;
 }
 
+const mcpCommands = [...browserCommands, ...controlCommands] as const;
+
 let mcp: ReturnType<typeof createMcpEndpoint> | undefined;
 
 /**
@@ -188,6 +192,7 @@ let mcp: ReturnType<typeof createMcpEndpoint> | undefined;
  */
 export function getMcpEndpoint() {
   return (mcp ??= createMcpEndpoint({
+    commands: mcpCommands,
     authenticate: authenticateMcpRequest,
     account: accountForUser,
     relay: getCommandRelay,

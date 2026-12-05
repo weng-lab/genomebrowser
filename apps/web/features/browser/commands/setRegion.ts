@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { normalizeAssemblyRegion } from "../../browser/assemblyRegions";
-import { regionSchema } from "../../browser/region";
+import { normalizeAssemblyRegion } from "../assemblyRegions";
+import { regionSchema } from "../region";
 import { defineStateCommand } from "./define";
 
 export const setRegion = defineStateCommand({

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
 import { createStores } from "../features/browser/assemblies";
 import { assemblyChromosomes, normalizeAssemblyRegion } from "../features/browser/assemblyRegions";
+import { browserCommands } from "../features/browser/commands";
 import { runServerStateCommand } from "../features/agent/server/stateCommands";
 import {
   createMemorySessionBus,
@@ -26,6 +27,14 @@ import { sessionSnapshotSchema, type SessionSnapshot } from "../features/session
 import { applyRemoteSnapshot, snapshot } from "../features/sessions/storeSnapshot";
 import { diffSessionPatch, syncKey, type SessionEvent } from "../features/sessions/syncSchema";
 import { testNamespace, testRedisUrl } from "./redis";
+
+const runStateCommand = (
+  service: ReturnType<typeof createSessionService>,
+  sessionId: string,
+  name: string,
+  params: unknown,
+  signal?: AbortSignal,
+) => runServerStateCommand(service, sessionId, name, params, { commands: browserCommands, signal });
 
 /** Pure in-memory `Sessions` repository matching PostgreSQL's `recent_save_ids` contract. */
 function createMemorySessions(): Sessions & { loadCount: number } {
@@ -224,7 +233,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     });
 
     expect(
-      await runServerStateCommand(service, id, "sort_tracks", {
+      await runStateCommand(service, id, "sort_tracks", {
         by: [{ field: "title", direction: "descending" }],
       }),
     ).toMatchObject({
@@ -245,19 +254,19 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
 
     const beforeRegion = (await service.load(created.id)).snapshot.browser.region;
     expect(
-      await runServerStateCommand(service, created.id, "set_region", {
+      await runStateCommand(service, created.id, "set_region", {
         region: { chromosome: "chr1", start: 10, end: 5 },
       }),
     ).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
     expect(
-      await runServerStateCommand(service, created.id, "set_region", {
+      await runStateCommand(service, created.id, "set_region", {
         region: { chromosome: "not-a-chromosome", start: 1000, end: 2000 },
       }),
     ).toMatchObject({ ok: false, code: "UNKNOWN_CHROMOSOME" });
     expect((await service.load(created.id)).snapshot.browser.region).toEqual(beforeRegion);
 
     expect(
-      await runServerStateCommand(service, created.id, "set_region", {
+      await runStateCommand(service, created.id, "set_region", {
         region: { chromosome: "chr7", start: 100, end: 500 },
       }),
     ).toEqual({
@@ -271,7 +280,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     });
 
     // Listing initial tracks.
-    expect(await runServerStateCommand(service, created.id, "list_tracks", {})).toEqual({
+    expect(await runStateCommand(service, created.id, "list_tracks", {})).toEqual({
       ok: true,
       value: {
         tracks: [
@@ -284,7 +293,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
 
     // Sorting validation and pinned-ruler preservation.
     expect(
-      await runServerStateCommand(service, created.id, "sort_tracks", {
+      await runStateCommand(service, created.id, "sort_tracks", {
         by: [{ field: "subject" }],
       }),
     ).toEqual({
@@ -293,13 +302,13 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
       error: 'Unknown sort field "subject". Available fields: "title", "type"',
     });
     expect(
-      await runServerStateCommand(service, created.id, "sort_tracks", {
+      await runStateCommand(service, created.id, "sort_tracks", {
         by: [{ field: "type" }, { field: "type", direction: "descending" }],
       }),
     ).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
 
     expect(
-      await runServerStateCommand(service, created.id, "sort_tracks", {
+      await runStateCommand(service, created.id, "sort_tracks", {
         by: [{ field: "title", direction: "descending" }],
       }),
     ).toEqual({
@@ -320,7 +329,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
 
     // Tagging and sorting by numeric metadata field.
     expect(
-      await runServerStateCommand(service, created.id, "set_track_metadata", {
+      await runStateCommand(service, created.id, "set_track_metadata", {
         trackIds: ["ccres", "genes"],
         set: { Interesting: true, Status: "abnormal" },
       }),
@@ -335,7 +344,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     });
     // Fields a change doesn't name stay.
     expect(
-      await runServerStateCommand(service, created.id, "set_track_metadata", {
+      await runStateCommand(service, created.id, "set_track_metadata", {
         trackIds: ["ccres"],
         set: { Status: "normal", Replicate: 2 },
         remove: ["Never set"],
@@ -348,7 +357,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     });
     // A name objects inherit, such as toString, is an ordinary field name.
     expect(
-      await runServerStateCommand(service, created.id, "set_track_metadata", {
+      await runStateCommand(service, created.id, "set_track_metadata", {
         trackIds: ["ccres"],
         remove: ["Interesting", "toString"],
       }),
@@ -356,13 +365,13 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
       ok: true,
       value: { tracks: [{ id: "ccres", metadata: { Status: "normal", Replicate: 2 } }] },
     });
-    await runServerStateCommand(service, created.id, "set_track_metadata", {
+    await runStateCommand(service, created.id, "set_track_metadata", {
       trackIds: ["genes"],
       set: { Replicate: 10 },
     });
 
     expect(
-      await runServerStateCommand(service, created.id, "sort_tracks", {
+      await runStateCommand(service, created.id, "sort_tracks", {
         by: [{ field: "meta:Donor" }],
       }),
     ).toEqual({
@@ -372,7 +381,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
         'Unknown sort field "meta:Donor". Available fields: "title", "type", "meta:Interesting", "meta:Replicate", "meta:Status"',
     });
     expect(
-      await runServerStateCommand(service, created.id, "sort_tracks", {
+      await runStateCommand(service, created.id, "sort_tracks", {
         by: [{ field: "meta:Replicate", direction: "descending" }],
       }),
     ).toEqual({
@@ -430,10 +439,10 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
 
     for (const [params, failure] of cases) {
       expect(
-        await runServerStateCommand(service, created.id, "set_track_metadata", params),
+        await runStateCommand(service, created.id, "set_track_metadata", params),
       ).toMatchObject({ ok: false, ...failure });
     }
-    const listed = await runServerStateCommand(service, created.id, "list_tracks", {});
+    const listed = await runStateCommand(service, created.id, "list_tracks", {});
     expect(listed).toEqual({
       ok: true,
       value: {
@@ -462,7 +471,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     };
 
     expect(
-      await runServerStateCommand(
+      await runStateCommand(
         service,
         created.id,
         "set_region",
@@ -472,7 +481,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     ).toEqual({ ok: false, code: "CANCELLED", error: "The command was cancelled" });
     expect(await load(created.id)).toEqual(before);
     expect(
-      await runServerStateCommand(service, created.id, "list_tracks", {}, cancel.signal),
+      await runStateCommand(service, created.id, "list_tracks", {}, cancel.signal),
     ).toMatchObject({ ok: false, code: "CANCELLED" });
   });
 
