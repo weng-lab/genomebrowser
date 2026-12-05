@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sortTrackList } from "../../browser/trackSortCore";
+import { sortTrackList } from "../trackSortCore";
 import { defineStateCommand } from "./define";
 
 export const sortTracks = defineStateCommand({
