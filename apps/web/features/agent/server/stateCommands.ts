@@ -1,8 +1,12 @@
 import "server-only";
+import type {
+  AnyCommand,
+  AnyStateCommand,
+  CommandResult,
+  StateCommandOutcome,
+} from "../../../platform/commands";
 import type { SessionMutationOutcome, SessionService } from "../../sessions/server/service";
 import type { SessionSnapshot } from "../../sessions/snapshot.ts";
-import { commands, type Command, type StateCommand, type StateCommandOutcome } from "../commands";
-import type { CommandResult } from "../../../platform/commands";
 
 /**
  * Execute a state agent command directly against `SessionService` using the
@@ -14,14 +18,18 @@ import type { CommandResult } from "../../../platform/commands";
 export async function runServerStateCommand(
   service: SessionService,
   sessionId: string,
-  commandOrName: StateCommand | string,
+  commandOrName: AnyStateCommand<SessionSnapshot> | string,
   rawParams: unknown,
-  signal?: AbortSignal,
+  options?: {
+    commands?: readonly AnyCommand<SessionSnapshot>[];
+    signal?: AbortSignal;
+  },
 ): Promise<CommandResult> {
+  const signal = options?.signal;
   const command =
     typeof commandOrName === "string"
-      ? (commands as readonly Command[]).find(
-          (candidate): candidate is StateCommand =>
+      ? options?.commands?.find(
+          (candidate): candidate is AnyStateCommand<SessionSnapshot> =>
             candidate.name === commandOrName && candidate.target === "state",
         )
       : commandOrName;
@@ -37,7 +45,7 @@ export async function runServerStateCommand(
   const execute = command.run as (
     snapshot: SessionSnapshot,
     params: unknown,
-  ) => StateCommandOutcome<unknown>;
+  ) => StateCommandOutcome<SessionSnapshot, unknown>;
 
   const cancelled = { ok: false, code: "CANCELLED", error: "The command was cancelled" } as const;
   if (signal?.aborted) return cancelled;

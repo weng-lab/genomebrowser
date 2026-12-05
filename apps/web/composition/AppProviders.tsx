@@ -4,8 +4,19 @@ import { useAuth } from "@clerk/nextjs";
 import type { ReactNode } from "react";
 import { RemoteControlProvider } from "../features/agent/RemoteControlProvider";
 import { BrowserSvgProvider } from "../features/browser/BrowserSvg";
-import { WorkspaceSkeleton } from "../shared/workspace/WorkspaceSkeleton";
+import { useBrowserCommandRunner } from "../features/browser/useBrowserCommandRunner";
 import { SessionProvider } from "../features/sessions/SessionProvider";
+import { WorkspaceSkeleton } from "../shared/workspace/WorkspaceSkeleton";
+
+function BrowserRemoteControl({ children }: { children: ReactNode }) {
+  const { createRunner, dialog } = useBrowserCommandRunner();
+  return (
+    <>
+      <RemoteControlProvider createCommandRunner={createRunner}>{children}</RemoteControlProvider>
+      {dialog}
+    </>
+  );
+}
 
 /**
  * Workspace state for the signed-in Clerk account. The account controls save or
@@ -20,7 +31,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <SessionProvider key={userId ?? "signed-out"}>
       <BrowserSvgProvider>
-        <RemoteControlProvider>{children}</RemoteControlProvider>
+        <BrowserRemoteControl>{children}</BrowserRemoteControl>
       </BrowserSvgProvider>
     </SessionProvider>
   );

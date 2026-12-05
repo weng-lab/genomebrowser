@@ -90,27 +90,8 @@ export const allowedFeatureDeps = {
  * `tools/lint/policy.test.mjs` fails if any entry becomes stale (no longer imported).
  */
 export const legacyCrossFeatureImports = {
-  // Stage 2b: move browser/session commands & remote-control browser wiring to owning features
-  "apps/web/features/agent/RemoteControlProvider.tsx": [
-    "apps/web/features/browser/BrowserSvg",
-    "apps/web/features/browser/urlTracks",
-  ],
-  "apps/web/features/agent/commands/addTracksFromUrls.ts": [
-    "apps/web/features/browser/urlTrackTypes",
-  ],
-  "apps/web/features/agent/commands/define.ts": ["apps/web/features/browser/urlTracks"],
-  "apps/web/features/agent/commands/setRegion.ts": [
-    "apps/web/features/browser/assemblyRegions",
-    "apps/web/features/browser/region",
-  ],
-  "apps/web/features/agent/commands/setTrackMetadata.ts": [
-    "apps/web/features/browser/trackMetadataCore",
-  ],
-  "apps/web/features/agent/commands/sortTracks.ts": ["apps/web/features/browser/trackSortCore"],
-
   // Stage 3a: invert mcp -> agent dependency
   "apps/web/features/mcp/server/mcp.ts": [
-    "apps/web/features/agent/commands",
     "apps/web/features/agent/server/access",
     "apps/web/features/agent/server/relay",
     "apps/web/features/agent/server/stateCommands",

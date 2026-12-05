@@ -1,14 +1,14 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { commands, type Command } from "../../agent/commands";
-import type { CommandAgent, CommandResult } from "../../../platform/commands";
+import type { AnyCommand, CommandAgent, CommandResult } from "../../../platform/commands";
 import { authorizeRemoteControl, type AgentAccount } from "../../agent/server/access";
 import type { CommandRelay } from "../../agent/server/relay";
 import { runServerStateCommand } from "../../agent/server/stateCommands";
 import { sessionIdSchema } from "../../sessions/schema";
 import { SessionError } from "../../sessions/server/sessions";
 import type { SessionService } from "../../sessions/server/service";
+import type { SessionSnapshot } from "../../sessions/snapshot.ts";
 
 /** Verified caller authenticated for one MCP HTTP request. */
 export type McpCaller = {
@@ -21,6 +21,8 @@ export type McpCaller = {
 
 /** Resolved when needed, so missing configuration fails the affected call rather than every request. */
 type Dependencies = {
+  /** Agent commands published as MCP tools. */
+  commands: readonly AnyCommand<SessionSnapshot>[];
   /** Verified caller of the request, or null when unauthenticated. */
   authenticate(request: Request): Promise<McpCaller | null>;
   /** Operations for the verified user `userId`. */
@@ -37,12 +39,12 @@ const failed = (text: string) => ({ isError: true, content: [{ type: "text" as c
  * run directly on `SessionService`; browser-only tools relay to the attached tab.
  */
 function createServer(
-  { account, relay, sessionService }: Omit<Dependencies, "authenticate">,
+  { commands, account, relay, sessionService }: Omit<Dependencies, "authenticate">,
   caller: McpCaller | undefined,
   request?: Request,
 ) {
   const server = new McpServer({ name: "genomebrowser", version: "1.0.0" });
-  for (const command of commands as readonly Command[]) {
+  for (const command of commands) {
     server.registerTool(
       command.name,
       {
@@ -74,7 +76,7 @@ function createServer(
               targetSession,
               command,
               params,
-              signal,
+              { signal },
             );
           } else {
             result = await relay().dispatch(
