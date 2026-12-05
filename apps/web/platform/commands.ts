@@ -67,7 +67,10 @@ export type StateCommand<
   target: "state";
   /** `"read"` loads without writing; `"write"` persists the updated snapshot. */
   access: "read" | "write";
-  run(snapshot: Snapshot, params: z.output<Params>): StateCommandOutcome<Snapshot, z.input<Result>>;
+  run: (
+    snapshot: Snapshot,
+    params: z.output<Params>,
+  ) => StateCommandOutcome<Snapshot, z.input<Result>>;
 };
 
 /**
@@ -84,36 +87,29 @@ export type BrowserCommand<
    * session has saved the change, so state commands that follow see it.
    */
   changesSession?: boolean;
-  run(
+  run: (
     app: App,
     params: z.output<Params>,
     signal: AbortSignal,
-  ): CommandOutcome<z.input<Result>> | Promise<CommandOutcome<z.input<Result>>>;
+  ) => CommandOutcome<z.input<Result>> | Promise<CommandOutcome<z.input<Result>>>;
 };
-
-export type Command<
-  Snapshot,
-  App,
-  Params extends z.ZodObject = z.ZodObject,
-  Result extends z.ZodObject = z.ZodObject,
-> = StateCommand<Snapshot, Params, Result> | BrowserCommand<App, Params, Result>;
 
 /** A state command with erased parameter/result schemas for registries and dispatch. */
 export type AnyStateCommand<Snapshot> = CommandBase & {
   target: "state";
   access: "read" | "write";
-  run(snapshot: Snapshot, params: never): StateCommandOutcome<Snapshot, unknown>;
+  run: (snapshot: Snapshot, params: never) => StateCommandOutcome<Snapshot, unknown>;
 };
 
 /** A browser command with erased parameter/result schemas for registries and dispatch. */
 export type AnyBrowserCommand<App = never> = CommandBase & {
   target: "browser";
   changesSession?: boolean;
-  run(
+  run: (
     app: App,
     params: never,
     signal: AbortSignal,
-  ): CommandOutcome<unknown> | Promise<CommandOutcome<unknown>>;
+  ) => CommandOutcome<unknown> | Promise<CommandOutcome<unknown>>;
 };
 
 /** A command with erased parameter/result schemas for registries and dispatch. */

@@ -11,8 +11,8 @@ const highlightStyleSchema = z.strictObject({
 });
 
 /**
- * Serializable browser, track, and saved-region group configuration of one session. `browser.assembly`
- * is the session's only assembly value. Runtime store state, actions, and
+ * Serializable browser, track, and saved-region group configuration. `browser.assembly`
+ * is the snapshot's only assembly value. Runtime store state, actions, and
  * registered modules are not part of a snapshot.
  */
 export const browserSnapshotSchema = z

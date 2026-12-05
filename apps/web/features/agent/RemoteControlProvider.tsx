@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -50,15 +51,23 @@ export function RemoteControlProvider({
   const save = useSession((session) => session.active?.save);
   const [control] = useState(createAgentControl);
   const remoteControl = useMemo(() => ({ state, preference }), [state, preference]);
+  // Keep the latest runner factory in a ref so changing its identity never tears down the SSE stream.
+  const createCommandRunnerRef = useRef(createCommandRunner);
+  useEffect(() => {
+    createCommandRunnerRef.current = createCommandRunner;
+  }, [createCommandRunner]);
 
   useEffect(() => {
     if (!enabled || !id || !stores || !signal || !save) return;
-    const runners: CommandRunner[] = [createControlCommandRunner(control)];
-    if (createCommandRunner) runners.push(createCommandRunner(stores));
-    const run = composeCommandRunners(runners);
+    const controlRunner = createControlCommandRunner(control);
     const disconnect = connectRemoteControl(
       `/api/sessions/${id}/commands`,
-      (message, commandSignal) => run(message, { signal: commandSignal, save }),
+      (message, commandSignal) => {
+        const runners: CommandRunner[] = [controlRunner];
+        const browserRunner = createCommandRunnerRef.current?.(stores);
+        if (browserRunner) runners.push(browserRunner);
+        return composeCommandRunners(runners)(message, { signal: commandSignal, save });
+      },
       signal,
       setState,
     );
@@ -71,7 +80,7 @@ export function RemoteControlProvider({
       disconnect();
       release();
     };
-  }, [enabled, id, stores, signal, save, control, createCommandRunner]);
+  }, [enabled, id, stores, signal, save, control]);
 
   return (
     <RemoteControlContext value={remoteControl}>
