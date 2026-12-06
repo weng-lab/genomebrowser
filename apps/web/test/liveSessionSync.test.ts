@@ -1,8 +1,8 @@
 import { hg38, normalizeRegion } from "@weng-lab/genomebrowser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
-import { createStores } from "../features/assemblies/assemblies";
-import { assemblyChromosomes, normalizeAssemblyRegion } from "../features/assemblies/regions";
+import { createStores } from "../features/browser/assemblies";
+import { assemblyChromosomes, normalizeAssemblyRegion } from "../features/browser/assemblyRegions";
 import { runServerStateCommand } from "../features/agent/server/stateCommands";
 import {
   createMemorySessionBus,

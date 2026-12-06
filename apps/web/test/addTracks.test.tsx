@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createStores } from "../features/assemblies/assemblies";
+import { createStores } from "../features/browser/assemblies";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
 import { bigBedWithColumns, trackFiles } from "./trackFiles";

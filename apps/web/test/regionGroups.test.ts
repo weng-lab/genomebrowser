@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createStores } from "../features/assemblies/assemblies";
+import { createStores } from "../features/browser/assemblies";
 import type { RegionGroup } from "../features/browser/regions/regionGroupSchema";
 import { newGroupDefaults } from "../features/browser/regions/regionGroups";
 import { sessionSnapshotSchema } from "../features/sessions/snapshot";

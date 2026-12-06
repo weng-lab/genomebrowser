@@ -1,13 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import {
-  maxSessionBytes,
-  type SavedSession,
-  type Session,
-  type SessionInput,
-  type SessionUpdate,
-} from "../schema";
+import { maxSessionBytes } from "../../browser/limits";
+import type { SavedSession, Session, SessionInput, SessionUpdate } from "../schema";
 import type { SessionSnapshot } from "../snapshot.ts";
 import { applySessionPatch, sessionPatchRequestSchema, type SessionEvent } from "../syncSchema";
 import type { SessionBus } from "./bus";

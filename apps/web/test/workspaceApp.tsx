@@ -2,8 +2,8 @@ import { useSyncExternalStore, type MouseEventHandler, type ReactNode } from "re
 import { beforeEach, vi } from "vitest";
 import { AccountControls } from "../features/account/components/AccountControls";
 import { AppProviders } from "../composition/AppProviders";
-import { BrowserPage } from "../features/browser/components/BrowserPage";
-import { BrowserView } from "../features/browser/components/BrowserView";
+import { BrowserPage } from "../app/(workspace)/browser/BrowserPage";
+import { BrowserSessionView } from "../app/(workspace)/browser/BrowserSessionView";
 import BrowserIndexPage from "../app/(workspace)/browser/page";
 import CollectionsPage from "../app/(workspace)/collections/page";
 import { navigation } from "../composition/navigation";
@@ -132,7 +132,7 @@ function Page() {
   if (sessionId)
     return (
       <BrowserPage>
-        <BrowserView key={sessionId} sessionId={sessionId} />
+        <BrowserSessionView key={sessionId} sessionId={sessionId} />
       </BrowserPage>
     );
   if (pathname === "/browser")

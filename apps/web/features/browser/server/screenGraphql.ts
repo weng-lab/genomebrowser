@@ -1,5 +1,4 @@
 import "server-only";
-import type { Identity } from "../../account/server/identity";
 
 /** The lab's GraphQL gateway, which the browser's gene search reads. */
 export const screenGraphqlEndpoint = "https://screen.api.wenglab.org/graphql";
@@ -61,7 +60,8 @@ type GeneVariables = {
 };
 
 type ScreenGraphqlOptions = {
-  identity: Identity;
+  /** Returns whether the caller is signed in. Only signed-in users may relay gene searches. */
+  isSignedIn: () => Promise<boolean>;
   /** The gateway's key, kept on the server. Without one, every search is refused. */
   apiKey: string | undefined;
   fetch?: typeof globalThis.fetch;
@@ -74,7 +74,7 @@ type ScreenGraphqlOptions = {
  * unchanged.
  */
 export function createScreenGraphql({
-  identity,
+  isSignedIn,
   apiKey,
   fetch = globalThis.fetch,
 }: ScreenGraphqlOptions) {
@@ -82,7 +82,7 @@ export function createScreenGraphql({
     const headers = { "Cache-Control": "no-store" };
     const refuse = (status: number, message: string) =>
       Response.json({ message }, { status, headers });
-    if (!(await identity.userId())) return refuse(401, "Sign in to search");
+    if (!(await isSignedIn())) return refuse(401, "Sign in to search");
     if (!apiKey) return refuse(503, "Search is not configured");
     const tooLarge = () => refuse(413, "Search queries are limited to 16 KB");
     // A body declared too large is refused unread; any other, once it passes the limit.

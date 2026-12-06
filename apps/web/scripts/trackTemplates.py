@@ -103,7 +103,7 @@ GUIDE_NOTES = [
 
 # The example's metadata columns, after the settings: header and width.
 EXAMPLE_METADATA = [("Assay (text)", 16), ("Histone mark (true/false)", 24), ("Priority (number)", 17)]
-# GRCh38 files the app already uses (features/assemblies/assemblies.ts and the create template's
+# GRCh38 files the app already uses (features/browser/assemblies.ts and the create template's
 # default-tracks.json), by header. A missing header leaves its cell blank.
 EXAMPLE_TRACKS = [
     {

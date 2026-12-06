@@ -7,7 +7,6 @@ import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
-import Typography from "@mui/material/Typography";
 import { alpha, type Theme } from "@mui/material/styles";
 import {
   formatDisplayRegion,
@@ -15,7 +14,6 @@ import {
   type Highlight,
 } from "@weng-lab/genomebrowser";
 import { useEffect, useId, useRef, useState, type Ref, type RefObject } from "react";
-import { useSession } from "../../../sessions/SessionProvider";
 import type { RegionGroup } from "../regionGroupSchema";
 import { newGroupDefaults, type RegionGroupStoreInstance } from "../regionGroups";
 import { ColorDot } from "../../../../shared/ui/ColorDot";
@@ -36,29 +34,7 @@ import { NewGroupForm } from "./NewGroupForm";
 import { listSx, RegionGroupSection } from "./RegionGroup";
 import { RegionActions } from "./RegionMenu";
 
-/**
- * The open session's saved regions: add the current view, go to, edit, hide, group, or
- * delete one, and delete them all. Groups collapse and expand.
- */
-export function RegionsPanel() {
-  const id = useSession((session) => session.active?.id);
-  const stores = useSession((session) => session.active?.stores);
-  if (!stores)
-    return (
-      <Typography variant="body2" color="text.secondary" sx={{ p: 1.5 }}>
-        Open a session to save regions.
-      </Typography>
-    );
-  return (
-    <Regions
-      key={id}
-      browserStore={stores.useBrowserStore}
-      regionGroupStore={stores.useRegionGroupStore}
-    />
-  );
-}
-
-type StoresProps = {
+export type RegionsPanelProps = {
   browserStore: BrowserStoreInstance;
   regionGroupStore: RegionGroupStoreInstance;
 };
@@ -132,7 +108,11 @@ function neighbors(order: readonly string[], leaving: readonly string[]) {
   return [...staying(order.slice(last + 1)), ...staying(order.slice(0, last)).reverse()];
 }
 
-function Regions({ browserStore, regionGroupStore }: StoresProps) {
+/**
+ * Saved regions for a browser and region-group store: add the current view, go to, edit,
+ * hide, group, or delete one, and delete them all. Groups collapse and expand.
+ */
+export function RegionsPanel({ browserStore, regionGroupStore }: RegionsPanelProps) {
   const useBrowserStore = browserStore;
   const useRegionGroupStore = regionGroupStore;
   const highlights = useBrowserStore((state) => state.highlights);
@@ -313,7 +293,7 @@ function Regions({ browserStore, regionGroupStore }: StoresProps) {
   );
 }
 
-type RegionCardProps = StoresProps & {
+type RegionCardProps = RegionsPanelProps & {
   highlight: Highlight;
   onAddToNewGroup: AddToNewGroup;
   /** Called as the region moves into or out of a group. */

@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { maxSessionBytes, type SessionErrorCode } from "../schema";
+import { maxSessionBytes } from "../../browser/limits";
+import type { SessionErrorCode } from "../schema";
 import type { SessionEvent } from "../syncSchema";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
 import { createResponder } from "../../../platform/server/respond";

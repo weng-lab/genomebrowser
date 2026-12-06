@@ -2,13 +2,13 @@
 
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import { useState, type ReactNode } from "react";
+import { AgentPanel } from "../../../features/agent/components/AgentPanel";
+import { browserPanels } from "../../../features/browser/panels";
+import { SaveStatus } from "../../../features/sessions/components/SaveStatus";
+import { SessionsPanel } from "../../../features/sessions/components/SessionsPanel";
+import { SessionSwitcher } from "../../../features/sessions/components/SessionSwitcher";
 import { usePanelState } from "../../../shared/workspace/panels/panelState";
 import { WorkspacePage } from "../../../shared/workspace/WorkspacePage";
-import { AgentPanel } from "../../agent/components/AgentPanel";
-import { SaveStatus } from "../../sessions/components/SaveStatus";
-import { SessionsPanel } from "../../sessions/components/SessionsPanel";
-import { SessionSwitcher } from "../../sessions/components/SessionSwitcher";
-import { browserPanels } from "../panels";
 import { BrowserTools } from "./BrowserTools";
 
 /**
