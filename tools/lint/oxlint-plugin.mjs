@@ -564,39 +564,16 @@ function bindingKindFromType(typeNode) {
   return null;
 }
 
-function bindingKindFromInit(init) {
-  let expr = init;
-  while (expr?.type === "AwaitExpression") expr = expr.argument;
-  if (!expr) return null;
-  if (expr.type === "NewExpression" && expr.callee?.type === "Identifier") {
-    if (expr.callee.name === "Request" || expr.callee.name === "NextRequest") return "request";
-    if (expr.callee.name === "Response" || expr.callee.name === "NextResponse") return "response";
-  }
-  if (expr.type === "CallExpression") {
-    const { callee } = expr;
-    if (
-      (callee.type === "Identifier" && callee.name === "fetch") ||
-      (callee.type === "MemberExpression" &&
-        !callee.computed &&
-        callee.property?.type === "Identifier" &&
-        callee.property.name === "fetch")
-    ) {
-      return "response";
-    }
-  }
-  return null;
-}
-
-function unwrapRequestReceiver(node) {
+function unwrapTrivialExpression(node) {
   let current = node;
   while (
-    current?.type === "CallExpression" &&
-    current.callee?.type === "MemberExpression" &&
-    !current.callee.computed &&
-    current.callee.property?.type === "Identifier" &&
-    current.callee.property.name === "clone"
+    current &&
+    (current.type === "ParenthesizedExpression" ||
+      current.type === "TSNonNullExpression" ||
+      current.type === "TSSatisfiesExpression" ||
+      current.type === "ChainExpression")
   ) {
-    current = current.callee.object;
+    current = current.expression;
   }
   return current;
 }
@@ -650,31 +627,85 @@ const noUnboundedRequestBody = {
       scopes.pop();
     };
 
-    const isRequestExpression = (node) => {
-      const receiver = unwrapRequestReceiver(node);
-      if (!receiver) return false;
+    const isWrappedRequestBodyResponse = (node) => {
       if (
-        receiver.type === "NewExpression" &&
-        receiver.callee?.type === "Identifier" &&
-        (receiver.callee.name === "Request" || receiver.callee.name === "NextRequest")
+        node?.type !== "NewExpression" ||
+        node.callee?.type !== "Identifier" ||
+        (node.callee.name !== "Response" && node.callee.name !== "NextResponse")
       ) {
-        return true;
+        return false;
       }
-      if (receiver.type === "Identifier") {
-        const kind = lookup(receiver.name);
-        if (kind === "request") return true;
-        if (kind === "response") return false;
-        return receiver.name === "request" || receiver.name === "req";
+      const arg = unwrapTrivialExpression(node.arguments?.[0]);
+      return (
+        arg?.type === "MemberExpression" &&
+        !arg.computed &&
+        arg.property?.type === "Identifier" &&
+        arg.property.name === "body" &&
+        expressionKind(arg.object) === "request"
+      );
+    };
+
+    const expressionKind = (node) => {
+      let current = unwrapTrivialExpression(node);
+      while (current) {
+        if (current.type === "AwaitExpression") {
+          current = unwrapTrivialExpression(current.argument);
+          continue;
+        }
+        if (current.type === "TSAsExpression" || current.type === "TSTypeAssertion") {
+          const annotated = bindingKindFromType(current.typeAnnotation);
+          if (annotated) return annotated;
+          current = unwrapTrivialExpression(current.expression);
+          continue;
+        }
+        if (
+          current.type === "CallExpression" &&
+          current.callee?.type === "MemberExpression" &&
+          !current.callee.computed &&
+          current.callee.property?.type === "Identifier" &&
+          current.callee.property.name === "clone"
+        ) {
+          current = unwrapTrivialExpression(current.callee.object);
+          continue;
+        }
+        break;
+      }
+      if (!current) return null;
+      if (isWrappedRequestBodyResponse(current)) return "request";
+      if (current.type === "NewExpression" && current.callee?.type === "Identifier") {
+        if (current.callee.name === "Request" || current.callee.name === "NextRequest") {
+          return "request";
+        }
+        if (current.callee.name === "Response" || current.callee.name === "NextResponse") {
+          return "response";
+        }
+      }
+      if (current.type === "CallExpression") {
+        const { callee } = current;
+        if (
+          (callee.type === "Identifier" && callee.name === "fetch") ||
+          (callee.type === "MemberExpression" &&
+            !callee.computed &&
+            callee.property?.type === "Identifier" &&
+            callee.property.name === "fetch")
+        ) {
+          return "response";
+        }
+      }
+      if (current.type === "Identifier") {
+        const kind = lookup(current.name);
+        if (kind) return kind;
+        return current.name === "request" || current.name === "req" ? "request" : null;
       }
       if (
-        receiver.type === "MemberExpression" &&
-        !receiver.computed &&
-        receiver.property?.type === "Identifier" &&
-        (receiver.property.name === "request" || receiver.property.name === "req")
+        current.type === "MemberExpression" &&
+        !current.computed &&
+        current.property?.type === "Identifier" &&
+        (current.property.name === "request" || current.property.name === "req")
       ) {
-        return true;
+        return "request";
       }
-      return false;
+      return null;
     };
 
     return {
@@ -689,7 +720,7 @@ const noUnboundedRequestBody = {
       },
       "BlockStatement:exit": exitScope,
       VariableDeclarator(node) {
-        recordPattern(node.id, bindingKindFromInit(node.init));
+        recordPattern(node.id, expressionKind(node.init));
       },
       CallExpression(node) {
         const { callee } = node;
@@ -701,26 +732,12 @@ const noUnboundedRequestBody = {
         ) {
           return;
         }
-        const method = callee.property.name;
-        if (isRequestExpression(callee.object)) {
-          context.report({ node, messageId: "unbounded", data: { method } });
-          return;
-        }
-        if (
-          callee.object.type === "NewExpression" &&
-          callee.object.callee?.type === "Identifier" &&
-          callee.object.callee.name === "Response"
-        ) {
-          const [arg] = callee.object.arguments;
-          if (
-            arg?.type === "MemberExpression" &&
-            !arg.computed &&
-            arg.property?.type === "Identifier" &&
-            arg.property.name === "body" &&
-            isRequestExpression(arg.object)
-          ) {
-            context.report({ node, messageId: "unbounded", data: { method } });
-          }
+        if (expressionKind(callee.object) === "request") {
+          context.report({
+            node,
+            messageId: "unbounded",
+            data: { method: callee.property.name },
+          });
         }
       },
     };
