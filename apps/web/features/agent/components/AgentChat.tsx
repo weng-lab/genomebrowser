@@ -17,7 +17,7 @@ import Typography from "@mui/material/Typography";
 import type { SessionSnapshot } from "eve/client";
 import { activeTurn, openInteractions } from "eve/events";
 import { useHoldSession } from "../../sessions/SessionProvider";
-import { useAgentControlHandle } from "../RemoteControlProvider";
+import { useAgentControlHandle } from "../../mcp/RemoteControlProvider";
 import { useAgentSession } from "../useAgentSession";
 import { isLostConversation, useAgentThread } from "../useAgentThread";
 

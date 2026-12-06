@@ -90,7 +90,7 @@ export const allowedFeatureDeps = {
  * `tools/lint/policy.test.mjs` fails if any entry becomes stale (no longer imported).
  */
 export const legacyCrossFeatureImports = {
-  // Stage 4: decouple account & settings from sessions/agent
+  // Stage 4: decouple account & settings from sessions/mcp
   "apps/web/features/account/components/AccountControls.tsx": [
     "apps/web/features/sessions/SessionProvider",
   ],
@@ -98,7 +98,7 @@ export const legacyCrossFeatureImports = {
     "apps/web/features/account/settings",
   ],
   "apps/web/features/settings/components/SettingsView.tsx": [
-    "apps/web/features/agent/RemoteControlProvider",
+    "apps/web/features/mcp/RemoteControlProvider",
   ],
 };
 
