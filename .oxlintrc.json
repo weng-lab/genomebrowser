@@ -68,7 +68,8 @@
     ],
     "typescript/unbound-method": "off",
     "genomebrowser/no-own-source-mock": "error",
-    "genomebrowser/store-hook-name": "error"
+    "genomebrowser/store-hook-name": "error",
+    "genomebrowser/no-dynamic-in": "error"
   },
   "overrides": [
     {
