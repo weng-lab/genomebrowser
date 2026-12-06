@@ -1,6 +1,6 @@
 import { createServer, type Server, type Socket } from "node:net";
 import type { CommandMessage } from "../platform/commands";
-import type { CommandRelay } from "../features/agent/server/relay";
+import type { CommandRelay } from "../features/mcp/server/relay";
 
 /** Redis server for the relay tests. They are skipped without it, except in CI. */
 export const testRedisUrl = process.env.GB_TEST_REDIS_URL;

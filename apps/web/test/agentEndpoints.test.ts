@@ -3,10 +3,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authenticate, sessionToken, signIn } from "./clerkServer";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { readCommandStream, testRedisUrl } from "./redis";
-import { controlCommands } from "../features/agent/commands";
+import { issueBindProof } from "../features/agent/server/bindProof";
 import { browserCommands } from "../features/browser/commands";
 import { addTracksFromUrls } from "../features/browser/commands/addTracksFromUrls";
-import { issueBindProof, issueCommandCredential } from "../features/agent/server/credential";
+import { controlCommands } from "../features/mcp/commands";
+import { issueCommandCredential } from "../features/mcp/server/credential";
 import { createTestDatabase, snapshot, testServerUrl } from "./sessionFixtures";
 
 // The proxy, Clerk verification, route handlers, authorization, PostgreSQL, and

@@ -9,15 +9,15 @@ import {
   createAccountSettings,
   type AccountSettingsStore,
 } from "../features/account/server/settings";
-import { controlCommands } from "../features/agent/commands";
-import type { AgentAccount } from "../features/agent/server/access";
 import { browserCommands } from "../features/browser/commands";
 import { createScreenGraphql } from "../features/browser/server/screenGraphql";
-import { readCommandCredential } from "../features/agent/server/credential";
+import { controlCommands } from "../features/mcp/commands";
+import type { AgentAccount } from "../features/mcp/server/access";
+import { readCommandCredential } from "../features/mcp/server/credential";
+import { createMcpEndpoint, type McpCaller } from "../features/mcp/server/mcp";
+import { createCommandRelay, type CommandRelay } from "../features/mcp/server/relay";
 import { agentRedisNamespace } from "../platform/server/deployment";
 import { createAgentThreads, type AgentThreads } from "../features/agent/server/threads";
-import { createCommandRelay, type CommandRelay } from "../features/agent/server/relay";
-import { createMcpEndpoint, type McpCaller } from "../features/mcp/server/mcp";
 import {
   createMemorySessionBus,
   createRedisSessionBus,

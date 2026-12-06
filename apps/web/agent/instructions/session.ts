@@ -1,6 +1,6 @@
 import { defineDynamic, defineInstructions } from "eve/instructions";
 import { z } from "zod";
-import { issueCommandCredential } from "../../features/agent/server/credential";
+import { issueCommandCredential } from "../../features/mcp/server/credential";
 import { agentAppOrigin, agentDeploymentHeaders } from "../../platform/server/deployment";
 
 const contextSchema = z.object({

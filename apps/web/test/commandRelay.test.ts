@@ -5,7 +5,7 @@ import {
   createCommandRelay,
   type CommandRelay,
   type CommandRelayOptions,
-} from "../features/agent/server/relay";
+} from "../features/mcp/server/relay";
 import { attachTab, closedPort, stalledServer, testNamespace, testRedisUrl } from "./redis";
 
 // Real Redis. Each test uses its own namespace; relays stand in for server instances.

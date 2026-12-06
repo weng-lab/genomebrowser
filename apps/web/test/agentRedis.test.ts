@@ -1,6 +1,6 @@
 import { connect, createServer, type Socket } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { issueCommandCredential, readCommandCredential } from "../features/agent/server/credential";
+import { issueCommandCredential, readCommandCredential } from "../features/mcp/server/credential";
 import { testRedisUrl } from "./redis";
 
 /** A TCP proxy to `target` that counts the connections made through it. */
