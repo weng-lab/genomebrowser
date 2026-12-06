@@ -636,13 +636,7 @@ const noUnboundedRequestBody = {
         return false;
       }
       const arg = unwrapTrivialExpression(node.arguments?.[0]);
-      return (
-        arg?.type === "MemberExpression" &&
-        !arg.computed &&
-        arg.property?.type === "Identifier" &&
-        arg.property.name === "body" &&
-        expressionKind(arg.object) === "request"
-      );
+      return expressionKind(arg) === "request-body";
     };
 
     const expressionKind = (node) => {
@@ -704,6 +698,15 @@ const noUnboundedRequestBody = {
         (current.property.name === "request" || current.property.name === "req")
       ) {
         return "request";
+      }
+      if (
+        current.type === "MemberExpression" &&
+        !current.computed &&
+        current.property?.type === "Identifier" &&
+        current.property.name === "body" &&
+        expressionKind(current.object) === "request"
+      ) {
+        return "request-body";
       }
       return null;
     };
