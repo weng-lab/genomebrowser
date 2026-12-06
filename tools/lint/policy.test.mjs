@@ -674,6 +674,37 @@ export const quoted = (item: object) => \`kind\` in item;
       encoding: "utf8",
     });
     assert.match(result.stdout, /import\(no-cycle\)/);
+    rmSync(join(fixture, "apps/web/features/a.ts"));
+    rmSync(join(fixture, "apps/web/features/b.ts"));
+
+    write(
+      "apps/web/features/browser/server/requestBodyProbe.ts",
+      `
+type NextRequest = Request;
+export async function badText(request: Request) { return request.text(); }
+export async function badJson(incoming: NextRequest) { return incoming.json(); }
+export async function badClone(req: Request) { return req.clone().arrayBuffer(); }
+export async function badWrap(request: Request) { return new Response(request.body).text(); }
+export async function okFetch() {
+  const response = await fetch("https://example.test/data");
+  return response.json();
+}
+export async function okTypedResponse(request: Response) { return request.text(); }
+`,
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: join(fixture, "apps/web"),
+      encoding: "utf8",
+    });
+    const bodyDiagnostics = JSON.parse(result.stdout).diagnostics.filter(
+      (diagnostic) => diagnostic.code === "genomebrowser(no-unbounded-request-body)",
+    );
+    assert.deepEqual(
+      bodyDiagnostics.map((diagnostic) => diagnostic.labels?.[0]?.span?.line).sort((a, b) => a - b),
+      [3, 4, 5, 6],
+      result.stdout,
+    );
+    rmSync(join(fixture, "apps/web/features/browser/server/requestBodyProbe.ts"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
