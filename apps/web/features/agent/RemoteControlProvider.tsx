@@ -5,21 +5,16 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import {
-  exportBrowserImage,
-  getDefaultImageFilename,
-  type BrowserImage,
-} from "@weng-lab/genomebrowser";
+import { composeCommandRunners, type CommandRunner } from "../../platform/commands";
+import type { SessionState } from "../sessions/session";
 import { useSession } from "../sessions/SessionProvider";
-import { useBrowserSvgRef } from "../browser/BrowserSvg";
-import { addTracksFromUrls } from "../browser/urlTracks";
 import { createAgentControl, type AgentControl } from "./agentControl";
-import type { TabApp } from "./commands";
-import { ImagePreviewDialog } from "./components/ImagePreviewDialog";
+import { createControlCommandRunner } from "./commands";
 import { connectRemoteControl, type RemoteControlState } from "./remoteControl";
 import {
   useRemoteControlPreference,
@@ -27,6 +22,8 @@ import {
 } from "./remoteControlPreference";
 
 type RemoteControl = { state: RemoteControlState; preference: RemoteControlPreference };
+type ActiveStores = NonNullable<SessionState["active"]>["stores"];
+
 const RemoteControlContext = createContext<RemoteControl | null>(null);
 const AgentControlContext = createContext<AgentControl | null>(null);
 
@@ -35,46 +32,45 @@ const AgentControlContext = createContext<AgentControl | null>(null);
  * preference, which new accounts start with on. While allowed, it attaches to
  * the active session once restored. It detaches as soon as that session is
  * replaced or closed, or can no longer save edits, or the preference turns off.
- * Sessions open and save without it. Images that agents export are shown in a
- * preview, which stays open until the user closes or downloads it. Mount it once
- * per account.
+ * Sessions open and save without it. Mount it once per account.
  */
-export function RemoteControlProvider({ children }: { children: ReactNode }) {
-  const svgRef = useBrowserSvgRef();
+export function RemoteControlProvider({
+  children,
+  createCommandRunner,
+}: {
+  children: ReactNode;
+  /** Feature-owned runner factory for browser commands acting on the active session's stores. */
+  createCommandRunner?: (stores: ActiveStores) => CommandRunner;
+}) {
   const preference = useRemoteControlPreference();
   const enabled = preference.allowed;
   const [state, setState] = useState<RemoteControlState>("off");
-  // The image stays while the preview animates closed, then is released.
-  const [preview, setPreview] = useState<{ image: BrowserImage; open: boolean } | null>(null);
   const id = useSession((session) => session.active?.id);
   const stores = useSession((session) => session.active?.stores);
   const signal = useSession((session) => session.active?.signal);
   const save = useSession((session) => session.active?.save);
   const [control] = useState(createAgentControl);
   const remoteControl = useMemo(() => ({ state, preference }), [state, preference]);
+  // Keep the latest runner factory in a ref so changing its identity never tears down the SSE stream.
+  const createCommandRunnerRef = useRef(createCommandRunner);
+  useEffect(() => {
+    createCommandRunnerRef.current = createCommandRunner;
+  }, [createCommandRunner]);
 
   useEffect(() => {
     if (!enabled || !id || !stores || !signal || !save) return;
-    const app: TabApp = {
-      stores,
-      exportImage: (format, { filename, ...options }, signal) =>
-        exportBrowserImage(
-          svgRef.current,
-          format,
-          {
-            ...options,
-            filename:
-              filename?.trim() || getDefaultImageFilename(stores.useBrowserStore.getState().region),
-          },
-          signal,
-        ),
-      showImage: (image) => setPreview({ image, open: true }),
-      addTracksFromUrls: (requests, signal) =>
-        addTracksFromUrls(stores.useTrackStore, requests, signal),
-      control,
-      save,
-    };
-    const disconnect = connectRemoteControl(`/api/sessions/${id}/commands`, app, signal, setState);
+    const controlRunner = createControlCommandRunner(control);
+    const disconnect = connectRemoteControl(
+      `/api/sessions/${id}/commands`,
+      (message, commandSignal) => {
+        const runners: CommandRunner[] = [controlRunner];
+        const browserRunner = createCommandRunnerRef.current?.(stores);
+        if (browserRunner) runners.push(browserRunner);
+        return composeCommandRunners(runners)(message, { signal: commandSignal, save });
+      },
+      signal,
+      setState,
+    );
     // The agent cannot act on a session it no longer reaches, so it holds nothing: not
     // once the session ends, even while it stays open, and not once this detaches.
     const release = () => control.release();
@@ -84,18 +80,11 @@ export function RemoteControlProvider({ children }: { children: ReactNode }) {
       disconnect();
       release();
     };
-  }, [enabled, id, stores, signal, save, svgRef, control]);
+  }, [enabled, id, stores, signal, save, control]);
 
   return (
     <RemoteControlContext value={remoteControl}>
       <AgentControlContext value={control}>{children}</AgentControlContext>
-      <ImagePreviewDialog
-        image={preview?.image ?? null}
-        open={preview?.open ?? false}
-        onClose={() => setPreview((current) => current && { ...current, open: false })}
-        // A new export can open while the previous one animates closed; keep it.
-        onExited={() => setPreview((current) => (current?.open ? current : null))}
-      />
     </RemoteControlContext>
   );
 }

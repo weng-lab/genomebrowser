@@ -11,12 +11,12 @@ import { Client } from "eve/client";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
-import { runCommand, type TabApp } from "../features/agent/commands";
+import { createControlCommandRunner } from "../features/agent/commands";
+import { composeCommandRunners } from "../platform/commands";
 import { AgentChat } from "../features/agent/components/AgentChat";
 import { issueBindProof } from "../features/agent/server/credential";
 import { agentRedisNamespace } from "../platform/server/deployment";
 import { createCommandRelay } from "../features/agent/server/relay";
-import { createStores } from "../features/browser/assemblies";
 import { startAgentAuthorizationServer } from "./agentAuthorizationServer";
 import { attachTab, testRedisUrl } from "./redis";
 import { testServerUrl } from "./sessionFixtures";
@@ -35,7 +35,6 @@ let connection: RedisConnection | undefined;
 let relay: ReturnType<typeof createCommandRelay> | undefined;
 let tab: Exclude<Awaited<ReturnType<typeof attachTab>>, "taken"> | undefined;
 const lifetime = new AbortController();
-const stores = createStores("hg38")!;
 
 async function freePort() {
   const server = createServer();
@@ -232,15 +231,13 @@ describe.skipIf(!available)("Eve agent chat", () => {
   it("runs a browser tool in the bound session's tab", async () => {
     const command = (async () => {
       const message = await tab!.command();
-      const app: TabApp = {
-        stores,
-        exportImage: () => Promise.reject(new Error("Not rendered")),
-        showImage: () => {},
-        addTracksFromUrls: () => Promise.reject(new Error("Not tested")),
-        control: { take() {}, release() {} },
+      const runControl = composeCommandRunners([
+        createControlCommandRunner({ take() {}, release() {} }),
+      ]);
+      const result = await runControl(message, {
+        signal: lifetime.signal,
         save: async () => undefined,
-      };
-      const result = await runCommand(app, message, lifetime.signal);
+      });
       expect(await relay!.reply(sessionId, { commandId: message.commandId, result })).toBe(true);
       return result;
     })();

@@ -1,9 +1,5 @@
 import { z } from "zod";
-import {
-  bigBedPresetSchema,
-  trackVisibilitySchema,
-  urlTrackTypeSchema,
-} from "../../browser/urlTrackTypes";
+import { bigBedPresetSchema, trackVisibilitySchema, urlTrackTypeSchema } from "../urlTrackTypes";
 import { defineBrowserCommand } from "./define";
 import { metadataSetInputSchema } from "./trackMetadataSchema";
 

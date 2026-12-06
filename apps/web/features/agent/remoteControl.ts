@@ -1,13 +1,18 @@
 import { Deferred, Effect, Exit, Scope } from "effect";
-import { parseJson } from "../../shared/parseJson";
-import { runCommand, type TabApp } from "./commands";
 import {
   commandCancelSchema,
   commandMessageSchema,
+  type CommandMessage,
   type CommandResult,
 } from "../../platform/commands";
+import { parseJson } from "../../shared/parseJson";
 
 export type RemoteControlState = "off" | "connecting" | "connected";
+
+export type ExecuteTabCommand = (
+  message: Pick<CommandMessage, "name" | "params" | "agent">,
+  signal: AbortSignal,
+) => Promise<CommandResult>;
 
 /**
  * Accept agent commands for one session from `commandsUrl` until `signal`
@@ -20,7 +25,7 @@ export type RemoteControlState = "off" | "connecting" | "connected";
  */
 export function connectRemoteControl(
   commandsUrl: string,
-  app: TabApp,
+  execute: ExecuteTabCommand,
   signal: AbortSignal,
   onState: (state: RemoteControlState) => void,
 ) {
@@ -111,14 +116,12 @@ export function connectRemoteControl(
             running.delete(command.commandId);
             if (attached) reply(command.commandId, result, signal.aborted || !receiving);
           };
-          runCommand(app, command, commandSignal(command.expiresAt, cancel.signal)).then(
-            finish,
-            () =>
-              finish({
-                ok: false,
-                code: "COMMAND_FAILED",
-                error: "The command failed in the browser tab",
-              }),
+          execute(command, commandSignal(command.expiresAt, cancel.signal)).then(finish, () =>
+            finish({
+              ok: false,
+              code: "COMMAND_FAILED",
+              error: "The command failed in the browser tab",
+            }),
           );
         } catch {
           if (receiving && !signal.aborted) restart();
