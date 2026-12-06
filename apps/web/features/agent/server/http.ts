@@ -1,14 +1,10 @@
 import "server-only";
 import { z } from "zod";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
+import { jsonError, noStoreHeaders } from "../../../platform/server/respond";
 import type { AccountSettingsStore } from "../../account/server/settings";
 import { authorizeRemoteControl, type AgentAccount } from "../../mcp/server/access";
-import {
-  noStoreHeaders,
-  remoteControlDenialResponse,
-  remoteControlError,
-  withAuthorizedRemoteControl,
-} from "../../mcp/server/http";
+import { denialResponse, withAuthorizedAccess } from "../../mcp/server/http";
 import { sessionIdSchema } from "../../sessions/schema";
 import { SessionError } from "../../sessions/server/sessions";
 import type { AgentThreads } from "./threads";
@@ -52,13 +48,12 @@ export async function authorizeAgentSession(
   const stopping = new URL(request.url).searchParams.get("control") === "stop";
   try {
     const actingUser = await userId();
-    if (!actingUser)
-      return remoteControlError(401, "UNAUTHENTICATED", "Sign in to use remote control");
+    if (!actingUser) return jsonError(401, "UNAUTHENTICATED", "Sign in to use remote control");
     if (!sessionIdSchema.safeParse(sessionId).success)
-      return remoteControlError(404, "NOT_FOUND", "Session not found");
+      return jsonError(404, "NOT_FOUND", "Session not found");
     if (!stopping) {
       const denied = await authorizeRemoteControl(await account(), sessionId);
-      if (denied) return remoteControlDenialResponse(denied);
+      if (denied) return denialResponse(denied);
     }
     // Only a conversation's own session may read, continue, or stop it.
     const conversation = new URL(request.url).searchParams.get("conversation");
@@ -66,24 +61,20 @@ export async function authorizeAgentSession(
       ? !(await (await threads()).owns(sessionId, conversation))
       : stopping;
     if (foreign)
-      return remoteControlError(
-        403,
-        "FORBIDDEN",
-        "This agent conversation is not this session's thread",
-      );
+      return jsonError(403, "FORBIDDEN", "This agent conversation is not this session's thread");
     return Response.json(
       { userId: actingUser, browserSessionId: sessionId },
       { headers: noStoreHeaders },
     );
   } catch (cause) {
     console.error("Agent session authorization failed", cause);
-    return remoteControlError(503, "UNAVAILABLE", "Remote control is unavailable");
+    return jsonError(503, "UNAVAILABLE", "Remote control is unavailable");
   }
 }
 
 /** The session's current agent conversation, or null before its first message. */
 export function readAgentThread(sessionId: string, { account, threads }: ThreadDependencies) {
-  return withAuthorizedRemoteControl(sessionId, account, async () =>
+  return withAuthorizedAccess(sessionId, account, async () =>
     Response.json(
       { conversationId: await (await threads()).current(sessionId) },
       { headers: noStoreHeaders },
@@ -102,7 +93,7 @@ export function bindAgentThread(
   sessionId: string,
   { account, threads, userId, proof }: BindDependencies,
 ) {
-  return withAuthorizedRemoteControl(sessionId, account, async () => {
+  return withAuthorizedAccess(sessionId, account, async () => {
     const token = request.headers.get("x-genomebrowser-bind-proof");
     const proven = token ? await proof(token) : null;
     let body: unknown;
@@ -114,28 +105,20 @@ export function bindAgentThread(
       });
     } catch (cause) {
       if (cause instanceof RangeError)
-        return remoteControlError(413, "INVALID_INPUT", "The request body is limited to 1 KB");
-      return remoteControlError(400, "INVALID_INPUT", "The request body must be JSON");
+        return jsonError(413, "INVALID_INPUT", "The request body is limited to 1 KB");
+      return jsonError(400, "INVALID_INPUT", "The request body must be JSON");
     }
     const input = conversationSchema.safeParse(body);
-    if (!input.success) return remoteControlError(400, "INVALID_INPUT", "Invalid conversation ID");
+    if (!input.success) return jsonError(400, "INVALID_INPUT", "Invalid conversation ID");
     if (
       !proven ||
       proven.userId !== (await userId()) ||
       proven.sessionId !== sessionId ||
       proven.conversationId !== input.data.conversationId
     )
-      return remoteControlError(
-        403,
-        "FORBIDDEN",
-        "Only the agent can record a session's conversation",
-      );
+      return jsonError(403, "FORBIDDEN", "Only the agent can record a session's conversation");
     if (!(await (await threads()).bind(sessionId, input.data.conversationId)))
-      return remoteControlError(
-        409,
-        "CONFLICT",
-        "This session already has another agent conversation",
-      );
+      return jsonError(409, "CONFLICT", "This session already has another agent conversation");
     return Response.json(input.data, { headers: noStoreHeaders });
   });
 }
@@ -146,10 +129,9 @@ export function releaseAgentThread(
   sessionId: string,
   { account, threads }: ThreadDependencies,
 ) {
-  return withAuthorizedRemoteControl(sessionId, account, async () => {
+  return withAuthorizedAccess(sessionId, account, async () => {
     const conversation = new URL(request.url).searchParams.get("conversation");
-    if (!conversation)
-      return remoteControlError(400, "INVALID_INPUT", "Name the conversation to release");
+    if (!conversation) return jsonError(400, "INVALID_INPUT", "Name the conversation to release");
     await (await threads()).release(sessionId, conversation);
     return new Response(null, { status: 204, headers: noStoreHeaders });
   });
@@ -176,13 +158,11 @@ export async function readAgentContext(
   try {
     const token = /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
     const caller = token ? await credential(token) : null;
-    if (!caller)
-      return remoteControlError(401, "UNAUTHENTICATED", "A scoped agent credential is required");
-    if (caller.sessionId !== sessionId)
-      return remoteControlError(404, "NOT_FOUND", "Session not found");
+    if (!caller) return jsonError(401, "UNAUTHENTICATED", "A scoped agent credential is required");
+    if (caller.sessionId !== sessionId) return jsonError(404, "NOT_FOUND", "Session not found");
     const acting = await account(caller.userId);
     const denied = await authorizeRemoteControl(acting, sessionId);
-    if (denied) return remoteControlDenialResponse(denied);
+    if (denied) return denialResponse(denied);
     const session = await acting.sessions.load(sessionId);
     const preferences = (await acting.settings.agentPreferences()).text || null;
     return Response.json(
@@ -196,9 +176,9 @@ export async function readAgentContext(
     );
   } catch (cause) {
     if (cause instanceof SessionError && cause.code === "NOT_FOUND")
-      return remoteControlError(404, "NOT_FOUND", "Session not found");
+      return jsonError(404, "NOT_FOUND", "Session not found");
     console.error("Agent context request failed", cause);
-    return remoteControlError(503, "UNAVAILABLE", "The agent's session context is unavailable");
+    return jsonError(503, "UNAVAILABLE", "The agent's session context is unavailable");
   }
 }
 

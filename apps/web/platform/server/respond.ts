@@ -1,5 +1,12 @@
 import "server-only";
 
+export const noStoreHeaders = { "Cache-Control": "no-store" };
+
+/** Return an uncached JSON error response with a machine-readable `code`. */
+export function jsonError(status: number, code: string, message: string) {
+  return Response.json({ code, message }, { status, headers: noStoreHeaders });
+}
+
 type CodedError<Code extends string> = abstract new (...args: never[]) => Error & {
   readonly code: Code;
 };
@@ -16,21 +23,17 @@ export function createResponder<Code extends string>(
   failure: { log: string; message: string },
 ) {
   return async function respond(operation: () => Promise<unknown>) {
-    const headers = { "Cache-Control": "no-store" };
     try {
       const result = await operation();
       return result === undefined
-        ? new Response(null, { status: 204, headers })
-        : Response.json(result, { headers });
+        ? new Response(null, { status: 204, headers: noStoreHeaders })
+        : Response.json(result, { headers: noStoreHeaders });
     } catch (error) {
       if (error instanceof FeatureError) {
-        return Response.json(
-          { code: error.code, message: error.message },
-          { status: statuses[error.code], headers },
-        );
+        return jsonError(statuses[error.code], error.code, error.message);
       }
       console.error(failure.log, error);
-      return Response.json({ message: failure.message }, { status: 500, headers });
+      return Response.json({ message: failure.message }, { status: 500, headers: noStoreHeaders });
     }
   };
 }

@@ -2,13 +2,12 @@ import "server-only";
 import { z } from "zod";
 import { commandReplySchema } from "../../../platform/commands";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
+import { jsonError, noStoreHeaders } from "../../../platform/server/respond";
 import { authorizeRemoteControl, type AgentAccount, type RemoteControlDenial } from "./access";
 import type { CommandRelay } from "./relay";
 
 /** Resolved for each request, so missing configuration is reported like any other outage. */
 type Dependencies = { account: () => Promise<AgentAccount>; relay: () => CommandRelay };
-
-export const noStoreHeaders = { "Cache-Control": "no-store" };
 
 const statuses: Record<RemoteControlDenial["code"], number> = {
   UNAUTHENTICATED: 401,
@@ -16,27 +15,24 @@ const statuses: Record<RemoteControlDenial["code"], number> = {
   NOT_FOUND: 404,
 };
 
-export function remoteControlError(status: number, code: string, message: string) {
-  return Response.json({ code, message }, { status, headers: noStoreHeaders });
-}
-
-export function remoteControlDenialResponse(denied: RemoteControlDenial) {
-  return remoteControlError(statuses[denied.code], denied.code, denied.error);
+/** Convert an account/session authorization denial into its uncached JSON error response. */
+export function denialResponse(denied: RemoteControlDenial) {
+  return jsonError(statuses[denied.code], denied.code, denied.error);
 }
 
 /** Run one tab request for the session, once the acting account may control it remotely. */
-export async function withAuthorizedRemoteControl(
+export async function withAuthorizedAccess(
   sessionId: string,
   account: () => Promise<AgentAccount>,
   operation: () => Promise<Response>,
 ) {
   try {
     const denied = await authorizeRemoteControl(await account(), sessionId);
-    if (denied) return remoteControlDenialResponse(denied);
+    if (denied) return denialResponse(denied);
     return await operation();
   } catch (cause) {
     console.error("Remote control request failed", cause);
-    return remoteControlError(503, "UNAVAILABLE", "Remote control is unavailable");
+    return jsonError(503, "UNAVAILABLE", "Remote control is unavailable");
   }
 }
 
@@ -51,12 +47,11 @@ export function openCommandStream(
   { account, relay }: Dependencies,
 ) {
   const tabId = z.uuid().safeParse(new URL(request.url).searchParams.get("tab"));
-  if (!tabId.success)
-    return Promise.resolve(remoteControlError(400, "INVALID_INPUT", "Invalid tab ID"));
-  return withAuthorizedRemoteControl(sessionId, account, async () => {
+  if (!tabId.success) return Promise.resolve(jsonError(400, "INVALID_INPUT", "Invalid tab ID"));
+  return withAuthorizedAccess(sessionId, account, async () => {
     const stream = await relay().attach(sessionId, tabId.data, request.signal);
     if (stream === "taken")
-      return remoteControlError(409, "TAKEN", "The session is already connected in another tab");
+      return jsonError(409, "TAKEN", "The session is already connected in another tab");
     return new Response(stream, {
       headers: {
         "Content-Type": "text/event-stream",
@@ -73,7 +68,7 @@ export function receiveCommandReply(
   sessionId: string,
   { account, relay }: Dependencies,
 ) {
-  return withAuthorizedRemoteControl(sessionId, account, async () => {
+  return withAuthorizedAccess(sessionId, account, async () => {
     let body: unknown;
     try {
       body = await readJsonBody(request, {
@@ -83,13 +78,13 @@ export function receiveCommandReply(
       });
     } catch (cause) {
       if (cause instanceof RangeError)
-        return remoteControlError(413, "INVALID_INPUT", "Replies are limited to 1 MB");
-      return remoteControlError(400, "INVALID_INPUT", "The request body must be JSON");
+        return jsonError(413, "INVALID_INPUT", "Replies are limited to 1 MB");
+      return jsonError(400, "INVALID_INPUT", "The request body must be JSON");
     }
     const reply = commandReplySchema.safeParse(body);
-    if (!reply.success) return remoteControlError(400, "INVALID_INPUT", "Invalid command reply");
+    if (!reply.success) return jsonError(400, "INVALID_INPUT", "Invalid command reply");
     if (!(await relay().reply(sessionId, reply.data)))
-      return remoteControlError(409, "NOT_PENDING", "Command is not pending for this session");
+      return jsonError(409, "NOT_PENDING", "Command is not pending for this session");
     return Response.json({ ok: true }, { headers: noStoreHeaders });
   });
 }
