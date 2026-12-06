@@ -299,7 +299,7 @@ function describeItem(item: unknown) {
     "max",
   ];
   const summary = interestingFields.flatMap((field) =>
-    field in item ? [`${field}: ${String(item[field])}`] : [],
+    Object.hasOwn(item, field) ? [`${field}: ${String(item[field])}`] : [],
   );
   return summary.length > 0 ? summary.join(" · ") : `fields: ${Object.keys(item).join(", ")}`;
 }

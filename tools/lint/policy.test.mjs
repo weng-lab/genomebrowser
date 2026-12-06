@@ -642,6 +642,31 @@ export function kept(flag: boolean) {
     );
     rmSync(join(fixture, "packages/core/src/constantCondition.ts"));
 
+    write(
+      "packages/core/src/dynamicIn.ts",
+      `
+const remove = ["toString"];
+const set = { assay: "chip" };
+export const both = remove.filter((field) => field in set);
+export const missing = (field: string, metadata?: object) => field in (metadata ?? {});
+export const narrow = (item: object) => "kind" in item;
+export const quoted = (item: object) => \`kind\` in item;
+`,
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: fixture,
+      encoding: "utf8",
+    });
+    const dynamicIn = JSON.parse(result.stdout).diagnostics.filter(
+      (diagnostic) => diagnostic.code === "genomebrowser(no-dynamic-in)",
+    );
+    assert.deepEqual(
+      dynamicIn.map((diagnostic) => diagnostic.labels?.[0]?.span?.line).sort(),
+      [4, 5],
+      result.stdout,
+    );
+    rmSync(join(fixture, "packages/core/src/dynamicIn.ts"));
+
     write("apps/web/features/a.ts", 'import { b } from "./b"; export const a = () => b;\n');
     write("apps/web/features/b.ts", 'import { a } from "./a"; export const b = () => a;\n');
     result = spawnSync(oxlint, [".", "--format", "json"], {
