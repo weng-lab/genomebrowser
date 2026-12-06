@@ -632,7 +632,8 @@ export function kept(flag: boolean) {
       encoding: "utf8",
     });
     const constantCondition = JSON.parse(result.stdout).diagnostics.filter(
-      (diagnostic) => diagnostic.code === "eslint(no-constant-condition)",
+      (diagnostic) =>
+        diagnostic.code === "eslint(no-constant-condition)" && diagnostic.severity === "error",
     );
     assert.deepEqual(
       constantCondition.map((diagnostic) => diagnostic.labels?.[0]?.span?.line),
