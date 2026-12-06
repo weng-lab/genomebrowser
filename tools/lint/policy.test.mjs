@@ -674,6 +674,45 @@ export const quoted = (item: object) => \`kind\` in item;
       encoding: "utf8",
     });
     assert.match(result.stdout, /import\(no-cycle\)/);
+    rmSync(join(fixture, "apps/web/features/a.ts"));
+    rmSync(join(fixture, "apps/web/features/b.ts"));
+
+    write(
+      "apps/web/features/browser/server/requestBodyProbe.ts",
+      `
+type NextRequest = Request;
+export async function badText(request: Request) { return request.text(); }
+export async function badJson(incoming: NextRequest) { return incoming.json(); }
+export async function badClone(req: Request) { return req.clone().arrayBuffer(); }
+export async function badWrap(request: Request) { return new Response(request.body).text(); }
+export async function badAlias(request: Request) { const incoming = request; return incoming.json(); }
+export async function badCloneAlias(request: Request) { const cloned = request.clone(); return cloned.json(); }
+export async function badWrapAlias(request: Request) { const wrapped = new Response(request.body); return wrapped.text(); }
+export async function badBodyAlias(request: Request) { const body = request.body; return new Response(body).json(); }
+export async function badAsserted(request: Request) { return (request as Request).text(); }
+export async function okFetch() {
+  const response = await fetch("https://example.test/data");
+  return response.json();
+}
+export async function okTypedResponse(request: Response) { return request.text(); }
+export async function okResponseAlias(request: Response) { const copy = request; return copy.text(); }
+`,
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: join(fixture, "apps/web"),
+      encoding: "utf8",
+    });
+    const bodyDiagnostics = JSON.parse(result.stdout).diagnostics.filter(
+      (diagnostic) =>
+        diagnostic.code === "genomebrowser(no-unbounded-request-body)" &&
+        diagnostic.severity === "error",
+    );
+    assert.deepEqual(
+      bodyDiagnostics.map((diagnostic) => diagnostic.labels?.[0]?.span?.line).sort((a, b) => a - b),
+      [3, 4, 5, 6, 7, 8, 9, 10, 11],
+      result.stdout,
+    );
+    rmSync(join(fixture, "apps/web/features/browser/server/requestBodyProbe.ts"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

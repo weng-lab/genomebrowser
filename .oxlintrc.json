@@ -328,6 +328,23 @@
       }
     },
     {
+      "files": [
+        "apps/web/app/api/**",
+        "apps/web/features/*/server/**",
+        "apps/web/platform/server/**",
+        "apps/web/composition/server.ts"
+      ],
+      "excludeFiles": [
+        "apps/web/platform/server/readJsonBody.ts",
+        "apps/web/test/**",
+        "**/*.test.*",
+        "**/*.spec.*"
+      ],
+      "rules": {
+        "genomebrowser/no-unbounded-request-body": "error"
+      }
+    },
+    {
       "files": ["apps/web/{agent,app,composition,features,platform,shared}/**"],
       "rules": {
         "import/no-cycle": "error"

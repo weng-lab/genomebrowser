@@ -1,4 +1,5 @@
 import "server-only";
+import { readJsonBody } from "../../../platform/server/readJsonBody";
 
 /** The lab's GraphQL gateway, which the browser's gene search reads. */
 export const screenGraphqlEndpoint = "https://screen.api.wenglab.org/graphql";
@@ -84,11 +85,17 @@ export function createScreenGraphql({
       Response.json({ message }, { status, headers });
     if (!(await isSignedIn())) return refuse(401, "Sign in to search");
     if (!apiKey) return refuse(503, "Search is not configured");
-    const tooLarge = () => refuse(413, "Search queries are limited to 16 KB");
-    // A body declared too large is refused unread; any other, once it passes the limit.
-    if (Number(request.headers.get("content-length")) > maxQueryBytes) return tooLarge();
-    const body = await readUpTo(request, maxQueryBytes);
-    if (!body) return tooLarge();
+    let body: unknown;
+    try {
+      body = await readJsonBody(request, {
+        maxBytes: maxQueryBytes,
+        tooLarge: () => new RangeError(),
+        invalid: () => new SyntaxError(),
+      });
+    } catch (cause) {
+      if (cause instanceof RangeError) return refuse(413, "Search queries are limited to 16 KB");
+      return refuse(400, "Only gene search is available");
+    }
     const variables = geneVariables(body);
     if (!variables) return refuse(400, "Only gene search is available");
 
@@ -113,38 +120,8 @@ export function createScreenGraphql({
   };
 }
 
-/**
- * The request's body, read until it passes `limit` bytes, so a large body sent without its
- * length is never held whole; undefined when it is larger.
- */
-async function readUpTo(request: Request, limit: number): Promise<Uint8Array | undefined> {
-  if (!request.body) return new Uint8Array();
-  let size = 0;
-  // Failing the stream past the limit stops the read and cancels the rest of the body.
-  const limited = request.body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        size += chunk.byteLength;
-        if (size > limit) controller.error(new RangeError("Body is over the limit"));
-        else controller.enqueue(chunk);
-      },
-    }),
-  );
-  try {
-    return new Uint8Array(await new Response(limited).arrayBuffer());
-  } catch {
-    return undefined;
-  }
-}
-
 /** The gene search's variables, or undefined when the body asks for anything else. */
-function geneVariables(body: Uint8Array): GeneVariables | undefined {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(new TextDecoder().decode(body));
-  } catch {
-    return undefined;
-  }
+function geneVariables(parsed: unknown): GeneVariables | undefined {
   if (!isRecord(parsed) || typeof parsed.query !== "string") return undefined;
   if (!/^\s*query\s+Genes\s*\(/.test(parsed.query) || !isRecord(parsed.variables)) return undefined;
 
