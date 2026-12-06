@@ -614,6 +614,34 @@ export const values = [trackStore((s) => s), useTrackStore((s) => s), createStor
     );
     rmSync(join(fixture, "packages/ui/test/probe.test.ts"));
 
+    write(
+      "packages/core/src/constantCondition.ts",
+      `
+export function bad() {
+  if (false) return 1;
+  return 0;
+}
+export function kept(flag: boolean) {
+  if (flag) return 1;
+  return 0;
+}
+`,
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: fixture,
+      encoding: "utf8",
+    });
+    const constantCondition = JSON.parse(result.stdout).diagnostics.filter(
+      (diagnostic) =>
+        diagnostic.code === "eslint(no-constant-condition)" && diagnostic.severity === "error",
+    );
+    assert.deepEqual(
+      constantCondition.map((diagnostic) => diagnostic.labels?.[0]?.span?.line),
+      [3],
+      result.stdout,
+    );
+    rmSync(join(fixture, "packages/core/src/constantCondition.ts"));
+
     write("apps/web/features/a.ts", 'import { b } from "./b"; export const a = () => b;\n');
     write("apps/web/features/b.ts", 'import { a } from "./a"; export const b = () => a;\n');
     result = spawnSync(oxlint, [".", "--format", "json"], {
