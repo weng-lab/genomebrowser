@@ -21,11 +21,17 @@ Never commit screenshots or recordings to the repository. Upload images and vide
 
 ## Agent attribution
 
-End every agent-written GitHub issue, PR description, or comment with a single-line blockquote naming the model and platforms or apps used, bolding both:
+End every agent-written GitHub issue, PR description, or comment with a single-line blockquote naming the exact model (including version and tier/variant, such as `GPT-6.2 Sol` or `Claude Opus 5.5`) and the platforms or apps used, bolding both:
 
 > Written with **<Model>** via **<Platforms/Apps>**
 
-For example: `> Written with **Claude Opus 5.5** via **Claude Code in T3 Code**`. Use human-readable names and include only what you know from your runtime context; omit unknown tools or versions instead of guessing.
+For example: `> Written with **Claude Opus 5.5** via **Claude Code in T3 Code**` or `> Written with **GPT-6.2 Sol** via **Codex**`.
+
+Use human-readable names and never guess unknown tools, versions, or tiers:
+
+- Prefer the exact model ID from your runtime context.
+- In Codex, if your runtime context omits the exact version or tier and `CODEX_THREAD_ID` is set, read the latest `turn_context` entry's `payload.model` from `${CODEX_HOME:-~/.codex}/sessions/**/rollout-*-$CODEX_THREAD_ID.jsonl` (only the current thread's file; do not assume the default in `config.toml`, which `/model` or CLI flags can override).
+- If the exact version or tier is still unavailable, ask the contributor once before posting (or omit unknown details in non-interactive runs) rather than guessing.
 
 ## New feature requests
 
