@@ -30,8 +30,6 @@ export type DecodedBigWigSummaryRecord = GenomicRecord & {
   mean: number;
 };
 
-export type DecodedBigWigRecord = DecodedBigWigValueRecord | DecodedBigWigSummaryRecord;
-
 function readSectionHeader(reader: BinaryReader): BigWigSectionHeader {
   const chromosomeId = reader.readUint32();
   const start = reader.readUint32();

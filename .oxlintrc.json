@@ -82,10 +82,6 @@
             "patterns": [
               {
                 "group": [
-                  "@weng-lab/genomebrowser-standalone",
-                  "@weng-lab/genomebrowser-standalone/**",
-                  "@weng-lab/genomebrowser-playground",
-                  "@weng-lab/genomebrowser-playground/**",
                   "@weng-lab/render-probe",
                   "@weng-lab/render-probe/**",
                   "@weng-lab/genomic-reader",
@@ -154,10 +150,6 @@
             "patterns": [
               {
                 "group": [
-                  "@weng-lab/genomebrowser-standalone",
-                  "@weng-lab/genomebrowser-standalone/**",
-                  "@weng-lab/genomebrowser-playground",
-                  "@weng-lab/genomebrowser-playground/**",
                   "@weng-lab/render-probe",
                   "@weng-lab/render-probe/**",
                   "@weng-lab/genomebrowser",
@@ -196,10 +188,6 @@
             "patterns": [
               {
                 "group": [
-                  "@weng-lab/genomebrowser-standalone",
-                  "@weng-lab/genomebrowser-standalone/**",
-                  "@weng-lab/genomebrowser-playground",
-                  "@weng-lab/genomebrowser-playground/**",
                   "@weng-lab/render-probe",
                   "@weng-lab/render-probe/**",
                   "@weng-lab/genomebrowser-ui",
@@ -264,10 +252,6 @@
             "patterns": [
               {
                 "group": [
-                  "@weng-lab/genomebrowser-standalone",
-                  "@weng-lab/genomebrowser-standalone/**",
-                  "@weng-lab/genomebrowser-playground",
-                  "@weng-lab/genomebrowser-playground/**",
                   "@weng-lab/render-probe",
                   "@weng-lab/render-probe/**"
                 ],

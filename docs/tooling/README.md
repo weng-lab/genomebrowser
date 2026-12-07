@@ -6,8 +6,6 @@ Package scripts own their commands; `turbo.json` owns ordering and caching. Pack
 
 The exception is publishing: library `prepack` hooks run `build:checked` outside Turbo and build their own dependencies, so a pack never contains stale output.
 
-`legacy/` holds archived apps outside the workspace and Turbo.
-
 ## Dependencies
 
 - External dependencies shared by several workspace packages take their version from the `pnpm-workspace.yaml` catalog (`catalog:`); a dependency used by one package keeps its version there. Internal packages use `workspace:`.

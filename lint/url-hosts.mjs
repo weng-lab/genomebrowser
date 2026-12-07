@@ -69,7 +69,6 @@ if (import.meta.main) {
       "*.yml",
       "*.yaml",
       "*.html",
-      ":!:legacy/**",
       ":!:pnpm-lock.yaml",
       ":!:lint/url-hosts.mjs",
       ":!:lint/policy.test.mjs",
