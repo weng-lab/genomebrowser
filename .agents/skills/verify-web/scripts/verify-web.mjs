@@ -914,8 +914,15 @@ function buildPacedReplayCommands(steps, { paceMs, endPauseMs }) {
       paced.push(["wait", String(paceMs)]);
     }
   }
-  if (endPauseMs > 0 && (paced.length === 0 || !isNumericWaitStep(paced[paced.length - 1]))) {
-    paced.push(["wait", String(endPauseMs)]);
+  if (endPauseMs > 0) {
+    const last = paced[paced.length - 1];
+    if (last && isNumericWaitStep(last)) {
+      if (Number(last[1]) < endPauseMs) {
+        paced[paced.length - 1] = ["wait", String(endPauseMs)];
+      }
+    } else {
+      paced.push(["wait", String(endPauseMs)]);
+    }
   }
   return paced;
 }
