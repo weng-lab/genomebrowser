@@ -1,11 +1,32 @@
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import { restrictToHorizontalAxis, restrictToParentElement } from "@dnd-kit/modifiers";
+import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import Add from "@mui/icons-material/Add";
 import Close from "@mui/icons-material/Close";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
+import { alpha, type Theme } from "@mui/material/styles";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Tooltip from "@mui/material/Tooltip";
-import { type ComponentProps, type KeyboardEvent, type MouseEvent, useId, useRef } from "react";
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  useId,
+  useRef,
+} from "react";
 import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
 import { primarySurfaceSx, visuallyHidden } from "../../ui/theme";
@@ -27,13 +48,18 @@ type TabbedPanelProps = {
   onClose: (id: string) => void;
   /** Opens the launcher, or shows it if it is already open. */
   onNewTab: () => void;
+  /** The ids of the open tabs the user can reorder, in strip order. */
+  movable: readonly string[];
+  /** Moves tab `id` to the place of tab `over`. */
+  onMove: (id: string, over: string) => void;
 };
 
 /**
  * The right panel: a compact strip of closable tabs in its title row over the shown tab's
  * content. Inactive tabs shrink to their icon, so many fit in a narrow panel. Open tabs stay
- * mounted while another shows, so their state survives. The header's right panel toggle sits
- * over the row's right end.
+ * mounted while another shows, so their state survives. The user can drag the movable tabs
+ * into any order, or move the focused one with Ctrl+Shift+PageUp and PageDown. The header's
+ * right panel toggle sits over the row's right end.
  */
 export function TabbedPanel({
   main,
@@ -44,7 +70,12 @@ export function TabbedPanel({
   onSelect,
   onClose,
   onNewTab,
+  movable,
+  onMove,
 }: TabbedPanelProps) {
+  // A press moves a tab only once dragged a few pixels, so clicking still selects it.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const canMove = new Set(movable);
   const baseId = useId();
   const tabId = (id: string) => `${baseId}tab-${id}`;
   const panelId = (id: string) => `${baseId}panel-${id}`;
@@ -63,6 +94,28 @@ export function TabbedPanel({
   const closeFromKeyboard = (id: string) => {
     flushSync(() => onClose(id));
     strip.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  };
+  /** Moves a tab one place from the keyboard, keeping focus on it. */
+  const moveFromKeyboard = (id: string, step: -1 | 1) => {
+    const over = movable[movable.indexOf(id) + step];
+    if (!canMove.has(id) || over === undefined) return;
+    flushSync(() => onMove(id, over));
+    // Reordering can move the focused tab's element, which drops its focus.
+    document.getElementById(tabId(id))?.focus();
+  };
+  const title = (id: UniqueIdentifier) => shown.find((tab) => tab.id === id)?.title ?? "";
+  // dnd-kit's own announcements name tabs by id.
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Moving the ${title(active.id)} tab.`,
+    onDragOver: () => undefined,
+    onDragEnd: ({ active, over }) =>
+      over && over.id !== active.id
+        ? `Moved the ${title(active.id)} tab to where ${title(over.id)} was.`
+        : `The ${title(active.id)} tab stayed in place.`,
+    onDragCancel: ({ active }) => `The ${title(active.id)} tab stayed in place.`,
+  };
+  const dropTab = ({ active, over }: DragEndEvent) => {
+    if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
   };
   /** Opens the launcher and moves focus to its first entry, so the keyboard can pick one. */
   const newTab = () => {
@@ -95,80 +148,104 @@ export function TabbedPanel({
         }}
       >
         <Box sx={{ ...titleRowSx({ clearRight: true }), ...primarySurfaceSx, pl: 0 }}>
-          <Tabs
-            ref={strip}
-            value={active?.id ?? false}
-            onChange={(_, id: string) => onSelect(id)}
-            variant="scrollable"
-            scrollButtons="auto"
-            textColor="inherit"
-            aria-label="Right panel tabs"
-            // The selected tab draws its own inset underline.
-            slotProps={{ indicator: { sx: { display: "none" } } }}
-            // The strip is as wide as its tabs, so the new tab button follows the last one.
-            sx={{
-              flex: "0 1 auto",
-              minWidth: 0,
-              alignSelf: "stretch",
-              minHeight: 0,
-              pl: 0.5,
-              "& .MuiTabs-list": { gap: 0.25, height: "100%" },
-            }}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            modifiers={dragModifiers}
+            accessibility={{ announcements }}
+            onDragEnd={dropTab}
           >
-            {shown.map((tab) => {
-              const selected = tab === active;
-              return (
-                <CompactTab
-                  key={tab.id}
-                  value={tab.id}
-                  // Inactive tabs show only their icon, so the tooltip names them.
-                  tooltip={selected ? "" : tab.title}
-                  id={tabId(tab.id)}
-                  aria-controls={panelId(tab.id)}
-                  aria-keyshortcuts="Delete"
-                  icon={
-                    <Box component="span" aria-hidden sx={{ display: "flex" }}>
-                      {tab.icon}
-                    </Box>
-                  }
-                  iconPosition="start"
-                  label={
-                    <>
-                      <Box component="span" sx={selected ? titleSx : visuallyHidden}>
-                        {tab.title}
-                      </Box>
-                      {selected && (
-                        <IconButton
-                          component="span"
-                          size="small"
-                          // Delete closes the focused tab, so the button stays out of the tab order.
-                          tabIndex={-1}
-                          aria-label={`Close ${tab.title}`}
-                          title={`Close ${tab.title}`}
-                          onClick={(event: MouseEvent) => {
-                            event.stopPropagation();
-                            onClose(tab.id);
-                          }}
-                          sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
-                        >
-                          <Close sx={{ fontSize: 16 }} />
-                        </IconButton>
-                      )}
-                    </>
-                  }
-                  onKeyDown={(event: KeyboardEvent) => {
-                    if (event.key !== "Delete") return;
-                    event.preventDefault();
-                    closeFromKeyboard(tab.id);
-                  }}
-                  // A middle click closes a tab, as in an editor.
-                  onAuxClick={(event: MouseEvent) => {
-                    if (event.button === 1) onClose(tab.id);
-                  }}
-                />
-              );
-            })}
-          </Tabs>
+            <SortableContext items={[...movable]} strategy={horizontalListSortingStrategy}>
+              <Tabs
+                ref={strip}
+                value={active?.id ?? false}
+                onChange={(_, id: string) => onSelect(id)}
+                variant="scrollable"
+                scrollButtons="auto"
+                textColor="inherit"
+                aria-label="Right panel tabs"
+                // The selected tab draws its own inset underline.
+                slotProps={{ indicator: { sx: { display: "none" } } }}
+                // The strip is as wide as its tabs, so the new tab button follows the last one.
+                sx={{
+                  flex: "0 1 auto",
+                  minWidth: 0,
+                  alignSelf: "stretch",
+                  minHeight: 0,
+                  pl: 0.5,
+                  "& .MuiTabs-list": { gap: 0.25, height: "100%" },
+                }}
+              >
+                {shown.map((tab) => {
+                  const selected = tab === active;
+                  return (
+                    <CompactTab
+                      key={tab.id}
+                      value={tab.id}
+                      movable={canMove.has(tab.id)}
+                      // Inactive tabs show only their icon, so the tooltip names them.
+                      tooltip={selected ? "" : tab.title}
+                      id={tabId(tab.id)}
+                      aria-controls={panelId(tab.id)}
+                      aria-keyshortcuts={
+                        canMove.has(tab.id)
+                          ? "Delete Control+Shift+PageUp Control+Shift+PageDown"
+                          : "Delete"
+                      }
+                      icon={
+                        <Box component="span" aria-hidden sx={{ display: "flex" }}>
+                          {tab.icon}
+                        </Box>
+                      }
+                      iconPosition="start"
+                      label={
+                        <>
+                          <Box component="span" sx={selected ? titleSx : visuallyHidden}>
+                            {tab.title}
+                          </Box>
+                          {selected && (
+                            <IconButton
+                              component="span"
+                              size="small"
+                              // Delete closes the focused tab, so the button stays out of the tab order.
+                              tabIndex={-1}
+                              aria-label={`Close ${tab.title}`}
+                              title={`Close ${tab.title}`}
+                              // Pressing the close button never starts moving the tab.
+                              onPointerDown={(event: PointerEvent) => event.stopPropagation()}
+                              onClick={(event: MouseEvent) => {
+                                event.stopPropagation();
+                                onClose(tab.id);
+                              }}
+                              sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
+                            >
+                              <Close sx={{ fontSize: 16 }} />
+                            </IconButton>
+                          )}
+                        </>
+                      }
+                      onKeyDown={(event: KeyboardEvent) => {
+                        if (event.key === "Delete") {
+                          event.preventDefault();
+                          closeFromKeyboard(tab.id);
+                          return;
+                        }
+                        const step = moveStep(event);
+                        if (step === undefined) return;
+                        // Also keeps the browser from moving its own tab.
+                        event.preventDefault();
+                        moveFromKeyboard(tab.id, step);
+                      }}
+                      // A middle click closes a tab, as in an editor.
+                      onAuxClick={(event: MouseEvent) => {
+                        if (event.button === 1) onClose(tab.id);
+                      }}
+                    />
+                  );
+                })}
+              </Tabs>
+            </SortableContext>
+          </DndContext>
           <Tooltip title="New tab" placement="bottom">
             <IconButton aria-label="New tab" size="small" onClick={newTab} sx={{ ml: 0.25 }}>
               <Add sx={{ fontSize: 20 }} />
@@ -206,20 +283,66 @@ export function TabbedPanel({
   );
 }
 
-type CompactTabProps = ComponentProps<typeof Tab> & { tooltip: string };
+type CompactTabProps = ComponentProps<typeof Tab> & {
+  value: string;
+  tooltip: string;
+  /** Whether the user can drag the tab to another place in the strip. */
+  movable: boolean;
+};
 
 /**
  * A tab in the compact strip: icon only until selected, then icon, title, and close button,
- * with an inset underline. `Tabs` passes its selection props through to the `Tab`.
+ * with an inset underline. `Tabs` passes its selection props through to the `Tab`. It takes
+ * only dnd-kit's pointer listeners: its sortable attributes would replace the tab's role and
+ * tab stop.
  */
-function CompactTab({ tooltip, ...props }: CompactTabProps) {
+function CompactTab({ tooltip, movable, ...props }: CompactTabProps) {
+  const { setNodeRef, listeners, transform, transition, isDragging, active } = useSortable({
+    id: props.value,
+    disabled: !movable,
+  });
   return (
-    <Tooltip title={tooltip} placement="bottom" describeChild>
+    // No tooltip follows a tab being dragged or shows over the tabs it passes.
+    <Tooltip title={active ? "" : tooltip} placement="bottom" describeChild>
       {/* A div, so the close button inside it is not a button inside a button. */}
-      <Tab {...props} component="div" sx={tabSx} />
+      <Tab
+        {...props}
+        {...listeners}
+        ref={setNodeRef}
+        component="div"
+        // Translate, not transform: tabs differ in width, and scaling would stretch them.
+        style={{ transform: CSS.Translate.toString(transform), transition }}
+        sx={[tabSx, isDragging && draggingSx]}
+      />
     </Tooltip>
   );
 }
+
+/** Ctrl+Shift+PageUp and PageDown move the focused tab one place, as in an editor or a browser. */
+function moveStep(event: KeyboardEvent): -1 | 1 | undefined {
+  if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey) return undefined;
+  if (event.key === "PageUp") return -1;
+  if (event.key === "PageDown") return 1;
+  return undefined;
+}
+
+// A dragged tab's transform would otherwise count toward the strip's scroll width.
+const dragModifiers = [restrictToHorizontalAxis, restrictToParentElement];
+
+/**
+ * The dragged tab, over the tabs it passes. The strip's hover tint is translucent, so layer it
+ * over the strip's own navy to hide them.
+ */
+const draggingSx = {
+  zIndex: 1,
+  opacity: 1,
+  cursor: "grabbing",
+  backgroundImage: ({ palette }: Theme) => {
+    const tint = alpha(palette.primary.contrastText, 0.12);
+    const surface = palette.primary.main;
+    return `linear-gradient(${tint}, ${tint}), linear-gradient(${surface}, ${surface})`;
+  },
+} as const;
 
 const titleSx = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" } as const;
 

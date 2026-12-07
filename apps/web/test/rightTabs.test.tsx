@@ -343,6 +343,51 @@ it("moves focus to a tab opened from elsewhere on the page, but not when its own
   expect(document.activeElement).toBe(toggle);
 });
 
+it("moves the focused tab with Ctrl+Shift+PageUp and PageDown, keeping its state and the launcher last", () => {
+  setup();
+  clickText("Open settings");
+  clickText("Settings 0");
+  clickText("Open download");
+  click(newTab);
+  expect(tabs()).toEqual(["Assist", "Settings", "Download", "New tab"]);
+  const tab = (title: string) =>
+    [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
+      (element) => element.textContent === title,
+    )!;
+  const move = (title: string, key: "PageUp" | "PageDown") => {
+    tab(title).focus();
+    act(() => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key, ctrlKey: true, shiftKey: true, bubbles: true }),
+      );
+    });
+  };
+
+  move("Download", "PageUp");
+  move("Download", "PageUp");
+  expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
+  expect(document.activeElement?.textContent).toBe("Download");
+  expect(selected()).toBe("New tab");
+  // The ends stay put: nothing moves before the first tab, and nothing passes the launcher.
+  move("Download", "PageUp");
+  move("Settings", "PageDown");
+  move("New tab", "PageUp");
+  expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
+
+  move("Settings", "PageUp");
+  expect(tabs()).toEqual(["Download", "Settings", "Assist", "New tab"]);
+  expect(document.activeElement?.textContent).toBe("Settings");
+  move("Download", "PageDown");
+  expect(tabs()).toEqual(["Settings", "Download", "Assist", "New tab"]);
+  expect(document.activeElement?.textContent).toBe("Download");
+  click('#right-panel [role="tab"]:nth-child(1)');
+  expect(shownContent()).toBe("Settings 1");
+  // The next tab still opens in the launcher's place, at the end.
+  click(newTab);
+  launch("Sort");
+  expect(tabs()).toEqual(["Settings", "Download", "Assist", "Sort"]);
+});
+
 it("keeps what each tab remembers after it closes, until the page's scope changes", () => {
   render(undefined, "alpha");
   clickText("Open sort");

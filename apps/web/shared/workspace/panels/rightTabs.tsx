@@ -20,6 +20,8 @@ type TabAction =
   | { type: "open" | "select"; id: string }
   /** `listed` is the ids the page lists now, so the next tab is one the user can see. */
   | { type: "close"; id: string; listed: ReadonlySet<string> }
+  /** Moves `id` to the place of `over`, as dropping it there does. */
+  | { type: "move"; id: string; over: string; listed: ReadonlySet<string> }
   /** Closes every tab but `keep`, the main tab, which stays open if it was. */
   | { type: "rescope"; keep: string | undefined };
 
@@ -66,6 +68,17 @@ function reduce(state: TabState, action: TabAction): TabState {
         open: rest,
         active: active === id ? rest[Math.min(index, rest.length - 1)] : active,
       };
+    }
+    case "move": {
+      const { id, over } = action;
+      // The launcher stays last, where the next tab opens, so it neither moves nor is passed.
+      if (id === over || id === LAUNCHER || over === LAUNCHER) return state;
+      const { open, active } = visibleTabs(state, action.listed);
+      const to = open.indexOf(over);
+      if (to === -1 || !open.includes(id)) return state;
+      const moved = open.filter((tab) => tab !== id);
+      moved.splice(to, 0, id);
+      return { open: moved, active };
     }
   }
 }
@@ -164,6 +177,10 @@ export function useRightTabs(
     if (id === LAUNCHER && shown.length === 1) hide();
   };
   const selectTab = (id: string) => dispatch({ type: "select", id });
+  /** Moves an open tab to the place of another, in any order but the launcher's, which stays last. */
+  const moveTab = (id: string, over: string) => dispatch({ type: "move", id, over, listed });
+  /** The open tabs the user can reorder, in strip order: every one but the launcher. */
+  const movable = visible.open.filter((id) => id !== LAUNCHER);
   /** Opens the launcher, or shows it if it is already open. */
   const openLauncher = () => openTab(LAUNCHER);
   /** Hides a shown panel; otherwise shows it, opening the launcher when no tab is open. */
@@ -183,6 +200,8 @@ export function useRightTabs(
     openLauncher,
     closeTab,
     selectTab,
+    moveTab,
+    movable,
     hide,
     toggle,
   };
