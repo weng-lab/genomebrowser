@@ -3,6 +3,7 @@ export type { MutationFailure } from "./mutation";
 // Browser setup
 export { GenomeBrowser } from "./browser/GenomeBrowser";
 export type { GenomeBrowserProps } from "./browser/GenomeBrowser";
+export type { TrackSettingsHost } from "./browser/settings/types";
 export { createBrowserStore } from "./browser/state/browserStore";
 export { createHighlightId } from "./browser/viewport/createHighlightId";
 export type {

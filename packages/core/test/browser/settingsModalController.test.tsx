@@ -308,6 +308,58 @@ describe("browser settings workflows", () => {
     expect(container?.querySelector('[aria-label="Download track as PNG"]')).not.toBeNull();
   });
 
+  it("shows a track's settings in the host's container instead of the window, while a host is given", async () => {
+    const track = signalModule.create({
+      base: { id: "signal", title: "Signal" },
+      config: { url: "YOUR_URL_HERE" },
+    });
+    const useTrackStore = createTrackStore({ modules: [signalModule], tracks: [track] });
+    await mountBrowser(useTrackStore);
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    const opened: string[] = [];
+    const onOpen = (trackId: string) => opened.push(trackId);
+    const render = (containers?: ReadonlyMap<string, Element>) =>
+      act(async () =>
+        root?.render(
+          <GenomeBrowser
+            sizing="fixed"
+            browserStore={useBrowserStore}
+            trackStore={useTrackStore}
+            trackSettings={containers && { onOpen, containers }}
+          />,
+        ),
+      );
+    const button = (text: string) =>
+      [...pane.querySelectorAll("button")].find((element) => element.textContent === text);
+    try {
+      await render(new Map());
+      await openSettings("Signal");
+      expect(opened).toEqual(["signal"]);
+      expect(document.querySelector("dialog")).toBeNull();
+
+      // The pane works on the browser's own stores, from outside the browser.
+      await render(new Map([["signal", pane]]));
+      expect(pane.textContent).toContain("Clamp indicator color");
+      expect(pane.querySelector('[aria-label="Download track as SVG"]')).not.toBeNull();
+      await act(async () => button("Pin track")?.click());
+      expect(useTrackStore.getState().pinnedTrackIds).toEqual(["signal"]);
+      expect(button("Unpin track")?.getAttribute("aria-pressed")).toBe("true");
+      await act(async () => button("Remove track")?.click());
+      expect(useTrackStore.getState().getTrack("signal")).toBeUndefined();
+      expect(pane.childElementCount).toBe(0);
+
+      // Without a host, the gear opens the window again.
+      await act(async () => useTrackStore.getState().addTrack(track));
+      await render(undefined);
+      await openSettings("Signal");
+      expect(opened).toEqual(["signal"]);
+      expect(document.querySelector("dialog")).not.toBeNull();
+    } finally {
+      pane.remove();
+    }
+  });
+
   it("does not carry a draft into another same-type track with the same accepted color", async () => {
     const first = signalModule.create({
       base: {
