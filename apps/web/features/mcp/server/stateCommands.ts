@@ -10,7 +10,8 @@ import type { SessionSnapshot } from "../../sessions/snapshot.ts";
 /**
  * Execute a state agent command directly against `SessionService` using the
  * command's single shared `run` definition. Read commands read via `load`;
- * write commands persist to PostgreSQL via `mutate` and broadcast through `SessionBus`.
+ * write commands persist to PostgreSQL via `mutate` and broadcast through `SessionBus`,
+ * unless they leave the session unchanged, in which case nothing is saved or broadcast.
  * Once `signal` aborts, the command stops before its next load or write and
  * fails with `CANCELLED`.
  */

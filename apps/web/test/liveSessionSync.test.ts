@@ -246,6 +246,13 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
       ok: true,
       value: { tracks: [{ id: "ruler" }, { id: "genes" }, { id: "ccres" }] },
     });
+    // Removing a field from a track with no metadata adds no empty record to save.
+    expect(
+      await runStateCommand(service, created.id, "set_track_metadata", {
+        trackIds: ["genes"],
+        remove: ["Status"],
+      }),
+    ).toMatchObject({ ok: true, value: { tracks: [{ id: "genes", metadata: {} }] } });
     expect((await service.load(created.id)).revision).toBe(1);
 
     // The first hint the tab sees is for the first real change.
