@@ -267,6 +267,10 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
         "  expect({ unrelated: true }).toMatchInlineSnapshot('{}');",
         "  expect(layout.measure()).toMatchInlineSnapshot('{}');",
         "}",
+        "export function otherScope() {",
+        "  const report = { unrelated: true };",
+        "  expect(report).toMatchInlineSnapshot('{}');",
+        "}",
       ].join("\n") + "\n",
     );
     result = spawnSync(oxlint, [".", "--format", "json"], {
@@ -288,6 +292,7 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
         ["test/snapshotBad.test.ts", 11],
         ["test/snapshotRenderOk.renders.test.ts", 8],
         ["test/snapshotRenderOk.renders.test.ts", 9],
+        ["test/snapshotRenderOk.renders.test.ts", 13],
       ],
       result.stdout,
     );
