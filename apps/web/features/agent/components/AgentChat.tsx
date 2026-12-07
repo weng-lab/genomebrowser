@@ -68,7 +68,8 @@ function Conversation({
     },
     [replace],
   );
-  const agent = useAgentSession(sessionId, saved, signal, onLost);
+  const control = useAgentControlHandle();
+  const agent = useAgentSession(sessionId, saved, signal, onLost, control);
   const [draft, setDraft] = useState("");
   const transcript = useRef<HTMLDivElement>(null);
   const pending = openInteractions(agent.view).filter((item) => item.answer === undefined);
@@ -97,20 +98,17 @@ function Conversation({
   }
 
   // Stop in the browser's control banner stops this run while it holds control,
-  // and a run that ends, however it ends, gives back control it took. Control
-  // another agent holds stays with it.
-  const control = useAgentControlHandle();
+  // and a settled or idle conversation gives back any panel lock it took.
+  // Active runs that outlive this view keep lock and Stop ownership in `useAgentSession`.
   useEffect(() => {
     if (!running) return;
     return control.onStop(() => {
       agent.store.cancel().catch(report);
     });
   }, [running, control, agent.store, report]);
-  const wasRunning = useRef(running);
   useEffect(() => {
-    if (wasRunning.current && !running) control.release("panel");
-    wasRunning.current = running;
-  }, [running, control]);
+    if (!running && agent.status !== "resuming") control.release("panel");
+  }, [running, agent.status, control]);
 
   // Switching sessions or leaving the page stops a run, so ask first.
   useHoldSession(

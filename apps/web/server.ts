@@ -25,6 +25,7 @@ import {
 } from "./features/sessions/server/bus";
 import { createSessions, type Sessions } from "./features/sessions/server/sessions";
 import { createSessionService, type SessionService } from "./features/sessions/server/service";
+import { closeAccessRedis } from "./platform/server/accessRedis";
 import { connectDatabase } from "./platform/server/database";
 import { createRedisConnection, type RedisConnection } from "./platform/server/redis";
 
@@ -117,7 +118,7 @@ function getSharedRedis(url: string): RedisConnection {
  * multiple serverless instances share live pub/sub; falls back to an in-memory
  * bus when `REDIS_URL` is unset so local dev works without Docker.
  */
-export function getSessionBus(): SessionBus {
+function getSessionBus(): SessionBus {
   return (bus ??= process.env.REDIS_URL
     ? createRedisSessionBus({
         connection: getSharedRedis(process.env.REDIS_URL),
@@ -164,10 +165,14 @@ export async function closeServerConnections(): Promise<void> {
   relay = undefined;
   bus = undefined;
   redisConnection = undefined;
-  // Redis closes after its users, even when one of them fails to close.
-  const users = await Promise.allSettled([activeRelay?.close(), activeBus?.close()]);
+  // Shared pub/sub Redis closes after its users, even when one of them fails to close.
+  const closed = await Promise.allSettled([
+    activeRelay?.close(),
+    activeBus?.close(),
+    closeAccessRedis(),
+  ]);
   await activeRedis?.close();
-  const failed = users.find((result) => result.status === "rejected");
+  const failed = closed.find((result) => result.status === "rejected");
   if (failed) throw failed.reason;
 }
 

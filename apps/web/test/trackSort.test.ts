@@ -1,12 +1,7 @@
-import {
-  createTrackStore,
-  defineTrackModule,
-  type AnyTrackInstance,
-  type TrackMetadata,
-} from "@weng-lab/genomebrowser";
+import type { AnyTrackInstance, TrackMetadata } from "@weng-lab/genomebrowser";
 import { expect, it } from "vitest";
-import { z } from "zod";
-import { getTrackSortOptions, sortTracks } from "../features/browser/trackSort";
+import { getTrackSortOptions } from "../features/browser/trackSort";
+import { sortTrackList } from "../features/browser/trackSortCore";
 
 const track = (id: string, type: string, metadata?: TrackMetadata) =>
   ({ type, base: { id, title: id }, metadata }) as unknown as AnyTrackInstance;
@@ -63,23 +58,14 @@ it("treats a field named like an object built-in as missing on tracks without it
   const missing = [track("a", "bigwig", { constructor: null }), track("b", "bigwig", {})];
   expect(labels(missing)).toEqual(["Title"]);
 
-  const signalModule = defineTrackModule({
-    type: "signal",
-    configSchema: z.object({ url: z.string() }),
-    fetch: async () => null,
-    render: { full: () => null },
-  });
-  const records: [string, TrackMetadata][] = [
-    ["a", { constructor: "b" }],
-    ["b", {}],
-    ["c", { constructor: "a" }],
+  const tracks = [
+    track("a", "signal", { constructor: "b" }),
+    track("b", "signal", {}),
+    track("c", "signal", { constructor: "a" }),
   ];
-  const trackStore = createTrackStore({
-    modules: [signalModule],
-    tracks: records.map(([id, metadata]) =>
-      signalModule.create({ base: { id, title: id }, config: { url: "YOUR_URL_HERE" }, metadata }),
-    ),
-  });
-  expect(sortTracks(trackStore, [{ field: "meta:constructor" }])).toEqual({ ok: true });
-  expect(trackStore.getState().order).toEqual(["c", "a", "b"]);
+  const sorted = sortTrackList({ tracks, trackSets: [], pinnedTrackIds: [] }, [
+    { field: "meta:constructor" },
+  ]);
+  expect(sorted).toMatchObject({ ok: true });
+  expect(sorted.ok ? sorted.tracks.map(({ base }) => base.id) : []).toEqual(["c", "a", "b"]);
 });

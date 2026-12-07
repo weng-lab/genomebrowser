@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { planTrackMetadataChange } from "../trackMetadataCore";
+import { planTrackMetadataChange } from "../trackMetadata";
 import { defineStateCommand } from "./define";
 import {
   metadataFieldInputSchema,

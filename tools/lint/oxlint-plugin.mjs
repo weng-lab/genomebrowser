@@ -165,7 +165,6 @@ function webLayer(rel, { isTarget = false } = {}) {
   if (rest === "proxy.ts" || (isTarget && rest === "proxy")) {
     return { layer: "proxy" };
   }
-  if (top === "scripts") return { layer: "scripts" };
   if (rest === "drizzle.config.ts") return { layer: "drizzle-config" };
   return { layer: "other" };
 }
@@ -175,7 +174,6 @@ function canUseDatabase(info) {
     (info.layer === "platform" && info.isServer) ||
     (info.layer === "feature" && info.isServer) ||
     info.layer === "server-entry" ||
-    info.layer === "scripts" ||
     info.layer === "drizzle-config"
   );
 }
@@ -194,8 +192,7 @@ function canUsePlatformServer(info) {
     (info.layer === "feature" && info.isServer) ||
     info.layer === "server-entry" ||
     info.layer === "agent" ||
-    (info.layer === "app" && info.isApi) ||
-    info.layer === "scripts"
+    (info.layer === "app" && info.isApi)
   );
 }
 
@@ -205,8 +202,7 @@ function canUseFeatureServer(info) {
     info.layer === "server-entry" ||
     info.layer === "proxy" ||
     (info.layer === "app" && info.isApi) ||
-    info.layer === "agent" ||
-    info.layer === "scripts"
+    info.layer === "agent"
   );
 }
 
@@ -274,7 +270,7 @@ const importBoundaries = {
         const message =
           from.layer === "agent"
             ? "Database access belongs in Next.js feature server modules, not Eve agent files."
-            : "Database access belongs in platform/server, feature server modules, apps/web/server.ts, or scripts.";
+            : "Database access belongs in platform/server, feature server modules, or apps/web/server.ts.";
         report(node, message);
         return;
       }
@@ -298,7 +294,7 @@ const importBoundaries = {
       if (target?.layer === "platform" && target.isServer && !canUsePlatformServer(from)) {
         report(
           node,
-          "Platform server modules may only be imported from server modules, Eve agent code, API routes, apps/web/server.ts, or scripts.",
+          "Platform server modules may only be imported from server modules, Eve agent code, API routes, or apps/web/server.ts.",
         );
         return;
       }
@@ -306,7 +302,7 @@ const importBoundaries = {
       if (target?.layer === "feature" && target.isServer && !canUseFeatureServer(from)) {
         report(
           node,
-          "Feature server modules may only be imported from server modules, Eve agent code, API routes, apps/web/server.ts, apps/web/proxy.ts, or scripts.",
+          "Feature server modules may only be imported from server modules, Eve agent code, API routes, apps/web/server.ts, or apps/web/proxy.ts.",
         );
         return;
       }
