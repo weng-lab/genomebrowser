@@ -160,11 +160,11 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
         const current = await sessions.load(id);
         const result = apply(current);
         if (!result.ok) return result;
+        options.signal?.throwIfAborted();
         if (result.name === current.name && deepEqual(result.snapshot, current.snapshot)) {
           return { ok: true, session: current, value: result.value };
         }
         assertWithinSizeLimit(result.name, result.snapshot);
-        options.signal?.throwIfAborted();
         const { session, applied } = await sessions.commit(id, {
           name: result.name,
           snapshot: result.snapshot,
