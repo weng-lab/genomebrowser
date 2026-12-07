@@ -55,6 +55,14 @@
       "cache": false,
       "dependsOn": ["^build"]
     },
+    "lint:policy": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.oxlintrc.json",
+        "$TURBO_ROOT$/lint/oxlint-plugin.mjs",
+        "$TURBO_ROOT$/lint/rules/**"
+      ]
+    },
     "format": {
       "cache": false
     },
@@ -66,16 +74,7 @@
     },
     "//#format:check:root": {},
     "//#lint:policy": {
-      "inputs": [
-        "lint/**",
-        "apps/web/lint/**",
-        "apps/web/.oxlintrc.json",
-        "apps/web/agent/**",
-        "apps/web/features/**",
-        ".oxlintrc.json",
-        "package.json",
-        "pnpm-lock.yaml"
-      ]
+      "inputs": ["lint/**", ".oxlintrc.json", "package.json", "pnpm-lock.yaml"]
     }
   }
 }
