@@ -1,7 +1,6 @@
 // Adapted from weng-lab/bigwig-reader src/bam (MIT, Copyright 2018 weng-lab).
 import type { GenomicFile, GenomicRecord, ReadOptions } from "./genomicFile";
 import { HttpStatusError } from "./httpStatusError";
-import { throwIfAborted } from "./internal/abort";
 import { BamBgzfReader, BamHeaderReader } from "./internal/bamBgzf";
 import { readBamChunks } from "./internal/bamChunkReader";
 import {
@@ -52,18 +51,18 @@ export function createBamFile(options: BamFileOptions): BamFile {
   let header: BamHeader | undefined;
   let index: BamIndex | undefined;
   async function loadHeader(signal?: AbortSignal): Promise<BamHeader> {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     const loaded =
       header ??
       (await readHeader(new BamBgzfReader(new RequestRangeReader(url, { signal, metadata }))));
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     header = loaded;
     return loaded;
   }
   return {
     async getHeader(options) {
       const loaded = await loadHeader(options?.signal);
-      throwIfAborted(options?.signal);
+      options?.signal?.throwIfAborted();
       return {
         text: loaded.text,
         references: loaded.references.map((reference) => ({ ...reference })),
@@ -72,13 +71,13 @@ export function createBamFile(options: BamFileOptions): BamFile {
     async checkIndex(options) {
       const signal = options?.signal;
       const { references } = await loadHeader(signal);
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       const prefix = await readResponsePrefix(
         await fetchIndex(indexUrl, signal),
         BAI_PREFIX_LENGTH,
         signal,
       );
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       if (readBamIndexReferenceCount(prefix) !== references.length)
         throw new Error("BAM and BAI reference counts differ");
     },
@@ -86,9 +85,9 @@ export function createBamFile(options: BamFileOptions): BamFile {
       validateRegion(region);
       if (region.end > 2 ** 29) throw new RangeError("BAI regions must end at or before 2^29");
       const signal = options?.signal;
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       const { references } = await loadHeader(signal);
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       let refId = references.findIndex((ref) => ref.name === region.chromosome);
       if (refId < 0) {
         const alternate = region.chromosome.startsWith("chr")
@@ -100,7 +99,7 @@ export function createBamFile(options: BamFileOptions): BamFile {
       if (!index) {
         const response = await fetchIndex(indexUrl, signal);
         const bytes = new Uint8Array(await response.arrayBuffer());
-        throwIfAborted(signal);
+        signal?.throwIfAborted();
         const loadedIndex = parseBamIndex(bytes);
         if (loadedIndex.length !== references.length)
           throw new Error("BAM and BAI reference counts differ");
@@ -124,7 +123,7 @@ export function createBamFile(options: BamFileOptions): BamFile {
           { signal, metadata },
         )
       ).flat();
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       return records.sort((a, b) => a.start - b.start || a.end - b.end);
     },
   };
@@ -133,7 +132,7 @@ export function createBamFile(options: BamFileOptions): BamFile {
 /** Requests the whole index; servers need not support range requests for it. */
 async function fetchIndex(indexUrl: string, signal?: AbortSignal): Promise<Response> {
   const response = await fetch(indexUrl, { signal });
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   if (response.status !== 200)
     throw new HttpStatusError(
       `Expected a complete BAI response, received ${response.status}`,
@@ -154,7 +153,7 @@ async function readResponsePrefix(
   try {
     while (reader !== undefined && received < length) {
       const { done, value } = await reader.read();
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       if (done) break;
       const bytes = value.subarray(0, length - received);
       prefix.set(bytes, received);

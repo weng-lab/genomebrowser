@@ -1,5 +1,4 @@
 import type { GenomicFile, GenomicRecord, GenomicRegion, ReadOptions } from "./genomicFile";
-import { throwIfAborted } from "./internal/abort";
 import {
   decodeBigWigValueBlock,
   decodeBigWigZoomBlock,
@@ -83,12 +82,12 @@ async function loadHeader(
 ): Promise<BbiHeader> {
   const cached = cache.header;
   if (cached !== undefined) {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     return cached;
   }
 
   const header = await readBbiHeader(url, { signal, metadata: cache.rangeMetadata }, requestReader);
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   if (header.format !== "bigWig") {
     throw new Error("Expected a BigWig file");
   }
@@ -105,7 +104,7 @@ async function loadZoomHeaders(
 ): Promise<readonly BbiZoomHeader[]> {
   const cached = cache.zoomHeaders;
   if (cached !== undefined) {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     return cached;
   }
 
@@ -118,7 +117,7 @@ async function loadZoomHeaders(
     },
     requestReader,
   );
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   cache.zoomHeaders = zoomHeaders;
   return zoomHeaders;
 }
@@ -142,14 +141,14 @@ async function readRecords<RecordType extends BigWigRecord>(
   signal?: AbortSignal,
 ): Promise<RecordType[]> {
   validateRegion(region);
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   const rangeOptions = { signal, metadata: cache.rangeMetadata };
   const requestReader =
     cache.header === undefined
       ? await RequestRangeReader.withPrefix(url, 64n, 2n * 1024n, rangeOptions)
       : new RequestRangeReader(url, rangeOptions);
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const header = await loadHeader(url, cache, requestReader, signal);
 
   let indexOffset: bigint;
@@ -167,12 +166,12 @@ async function readRecords<RecordType extends BigWigRecord>(
     }
     indexOffset = selected.indexOffset;
   }
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   let chromosome: Chromosome | undefined;
   if (cache.chromosomes.has(region.chromosome)) {
     chromosome = cache.chromosomes.get(region.chromosome);
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
   } else {
     chromosome = await lookupChromosome(
       url,
@@ -181,7 +180,7 @@ async function readRecords<RecordType extends BigWigRecord>(
       rangeOptions,
       requestReader,
     );
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     cache.chromosomes.set(region.chromosome, chromosome);
   }
   if (chromosome === undefined) return [];
@@ -196,17 +195,17 @@ async function readRecords<RecordType extends BigWigRecord>(
       rangeOptions,
       requestReader,
     );
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     rTreeHeader = bootstrap.tree;
     rTreeRoot = bootstrap.root;
     cache.rTreeHeaders.set(indexOffset, rTreeHeader);
     if (rTreeRoot !== undefined) cache.rTreeRoots.set(indexOffset, rTreeRoot);
   } else {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
   }
   if (rTreeRoot === undefined && rTreeHeader.itemCount > 0n) {
     rTreeRoot = await readPrimaryRTreeRoot(url, header, rTreeHeader, rangeOptions, requestReader);
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     cache.rTreeRoots.set(indexOffset, rTreeRoot);
   }
 
@@ -219,11 +218,11 @@ async function readRecords<RecordType extends BigWigRecord>(
     requestReader,
     rTreeRoot,
   );
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   const records: RecordType[] = [];
   for (const block of blocks) {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     records.push(
       ...decodeBlock(
         block.bytes,
@@ -235,12 +234,12 @@ async function readRecords<RecordType extends BigWigRecord>(
         signal,
       ),
     );
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
   }
 
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const sortedRecords = stableSortBigWigRecords(records);
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   return sortedRecords;
 }
 
@@ -286,16 +285,16 @@ export function createBigWigFile(options: BigWigFileOptions): BigWigFile {
     },
     async getZoomLevels(readOptions) {
       const signal = readOptions?.signal;
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       const rangeOptions = { signal, metadata: cache.rangeMetadata };
       const requestReader =
         cache.header === undefined
           ? await RequestRangeReader.withPrefix(url, 64n, 2n * 1024n, rangeOptions)
           : new RequestRangeReader(url, rangeOptions);
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       const header = await loadHeader(url, cache, requestReader, signal);
       const zoomHeaders = await loadZoomHeaders(url, header, cache, requestReader, signal);
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
 
       if (cache.zoomLevels === undefined) {
         cache.zoomLevels = Object.freeze(
