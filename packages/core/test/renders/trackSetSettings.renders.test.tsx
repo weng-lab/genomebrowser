@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe, type Probe, type RenderReport } from "@weng-lab/render-probe";
 import { z } from "zod";
 import {
   GenomeBrowser,
@@ -76,7 +76,7 @@ it.each(["mixed", "same"])(
     probe = await renderWithProbe(
       <GenomeBrowser sizing="fixed" browserStore={useBrowserStore} trackStore={useTrackStore} />,
     );
-    const opened = await chooseTrackSetAction(
+    const opened: RenderReport = await chooseTrackSetAction(
       probe,
       "Regulatory data",
       "Settings for track set Regulatory data",

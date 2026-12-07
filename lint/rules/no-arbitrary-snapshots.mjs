@@ -1,3 +1,6 @@
+const REPORT_METHODS = new Set(["pick", "only", "omit"]);
+const REPORT_PROPERTIES = new Set(["counts"]);
+
 function unwrapExpr(node) {
   let current = node;
   while (current) {
@@ -100,30 +103,30 @@ function isMeasureOrMountedExpr(node, scope) {
   return false;
 }
 
-function isHelperTakingProbeCall(node, scope) {
-  const expr = unwrapExpr(node);
-  if (expr?.type !== "CallExpression" || expr.callee?.type !== "Identifier") return false;
-  return expr.arguments.some((arg) => isProbeExpr(arg, scope));
-}
-
-function isProbeReportExpr(node, scope) {
+function isProbeReportExpr(node, scope, reportReturnFns) {
   const expr = unwrapExpr(node);
   if (!expr) return false;
   if (expr.type === "Identifier") return lookupKind(scope, expr.name) === "report";
   if (isMeasureOrMountedExpr(expr, scope)) return true;
-  if (expr.type === "MemberExpression" && !expr.computed) {
-    return isProbeReportExpr(expr.object, scope);
+  if (
+    expr.type === "MemberExpression" &&
+    !expr.computed &&
+    expr.property?.type === "Identifier" &&
+    REPORT_PROPERTIES.has(expr.property.name)
+  ) {
+    return isProbeReportExpr(expr.object, scope, reportReturnFns);
   }
   if (expr.type === "CallExpression") {
     if (
       expr.callee?.type === "MemberExpression" &&
       !expr.callee.computed &&
-      isProbeReportExpr(expr.callee.object, scope)
+      expr.callee.property?.type === "Identifier" &&
+      REPORT_METHODS.has(expr.callee.property.name)
     ) {
-      return true;
+      return isProbeReportExpr(expr.callee.object, scope, reportReturnFns);
     }
-    if (expr.callee?.type === "Identifier") {
-      return expr.arguments.some((arg) => isProbeReportExpr(arg, scope));
+    if (expr.callee?.type === "Identifier" && reportReturnFns?.has(expr.callee.name)) {
+      return true;
     }
   }
   return false;
@@ -179,7 +182,7 @@ export const noArbitrarySnapshots = {
     let importsRenderProbe = false;
     let currentScope = { parent: null, kind: "program", vars: new Map() };
     const functionStack = [];
-    const pendingReturns = [];
+    const returnsByFn = new Map();
     const pendingBindings = [];
     const pendingDestructurings = [];
     const pendingInlineSnapshots = [];
@@ -199,6 +202,11 @@ export const noArbitrarySnapshots = {
       if (existing === undefined || existing === "unknown" || kind !== "unknown") {
         scope.vars.set(name, kind);
       }
+    }
+
+    function recordReturn(fnName, scope, argument) {
+      if (!returnsByFn.has(fnName)) returnsByFn.set(fnName, []);
+      returnsByFn.get(fnName).push({ scope, argument });
     }
 
     function enterFunction(node) {
@@ -227,6 +235,14 @@ export const noArbitrarySnapshots = {
           }
         }
       }
+      if (
+        fnName &&
+        node.type === "ArrowFunctionExpression" &&
+        node.body &&
+        node.body.type !== "BlockStatement"
+      ) {
+        recordReturn(fnName, currentScope, node.body);
+      }
     }
 
     function exitFunction() {
@@ -246,9 +262,7 @@ export const noArbitrarySnapshots = {
       "ArrowFunctionExpression:exit": exitFunction,
       ReturnStatement(node) {
         const fnName = functionStack.at(-1);
-        if (fnName && node.argument) {
-          pendingReturns.push({ fnName, scope: currentScope, argument: node.argument });
-        }
+        if (fnName) recordReturn(fnName, currentScope, node.argument ?? null);
       },
       BlockStatement() {
         pushScope("block");
@@ -348,11 +362,14 @@ export const noArbitrarySnapshots = {
         }
         const probeReturnFns = new Set();
         const probeObjectReturnProps = new Map();
-        for (const { fnName, scope, argument } of pendingReturns) {
-          const expr = unwrapExpr(argument);
-          if (isProbeExpr(expr, scope)) {
+        for (const [fnName, entries] of returnsByFn) {
+          if (entries.every(({ scope, argument }) => isProbeExpr(argument, scope))) {
             probeReturnFns.add(fnName);
-          } else if (expr?.type === "ObjectExpression") {
+            continue;
+          }
+          for (const { scope, argument } of entries) {
+            const expr = unwrapExpr(argument);
+            if (expr?.type !== "ObjectExpression") continue;
             for (const prop of expr.properties) {
               if (prop.type !== "Property" || prop.computed || prop.key?.type !== "Identifier") {
                 continue;
@@ -394,20 +411,34 @@ export const noArbitrarySnapshots = {
           }
         }
         for (const binding of pendingBindings) {
-          if (
-            !isMeasureOrMountedExpr(binding.rhs, binding.scope) &&
-            !isHelperTakingProbeCall(binding.rhs, binding.scope)
-          ) {
-            continue;
-          }
+          if (!isMeasureOrMountedExpr(binding.rhs, binding.scope)) continue;
           const dest = binding.isAssign
             ? (resolveScope(binding.scope, binding.name) ?? binding.scope)
             : binding.targetScope;
           declareIn(dest, binding.name, "report");
         }
+        const reportReturnFns = new Set();
+        for (const [fnName, entries] of returnsByFn) {
+          if (entries.every(({ scope, argument }) => isProbeReportExpr(argument, scope))) {
+            reportReturnFns.add(fnName);
+          }
+        }
+        for (const binding of pendingBindings) {
+          const expr = unwrapExpr(binding.rhs);
+          if (
+            expr?.type === "CallExpression" &&
+            expr.callee?.type === "Identifier" &&
+            reportReturnFns.has(expr.callee.name)
+          ) {
+            const dest = binding.isAssign
+              ? (resolveScope(binding.scope, binding.name) ?? binding.scope)
+              : binding.targetScope;
+            declareIn(dest, binding.name, "report");
+          }
+        }
         for (const { callNode, scope } of pendingInlineSnapshots) {
           const target = expectTarget(callNode);
-          if (!importsRenderProbe || !isProbeReportExpr(target, scope)) {
+          if (!importsRenderProbe || !isProbeReportExpr(target, scope, reportReturnFns)) {
             context.report({
               node: callNode.callee.property,
               messageId: "inlineRequiresRenderProbe",
