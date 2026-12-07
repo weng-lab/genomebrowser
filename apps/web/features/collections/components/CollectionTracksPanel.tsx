@@ -18,7 +18,6 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import ListSubheader from "@mui/material/ListSubheader";
-import Snackbar from "@mui/material/Snackbar";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
@@ -50,8 +49,8 @@ export function CollectionTracksPanel({
 }) {
   const status = useCollections((state) => state.status);
   const load = useCollections((state) => state.load);
+  const announce = useCollections((state) => state.announce);
   const [search, setSearch] = useState("");
-  const [message, setMessage] = useState<{ key: string; text: string }>();
   const [saving, setSaving] = useState(false);
   useEffect(() => void load(), [load]);
   const add = (rows: readonly TrackRow[], library: boolean) => {
@@ -60,7 +59,9 @@ export function CollectionTracksPanel({
       trackStore,
       rows.map(({ entry }) => ({ entry, library })),
     );
-    setMessage({ key: crypto.randomUUID(), text: loadMessage(outcome) });
+    // The page's collections notice shows it, so it never stacks with an Undo offer.
+    // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+    void announce(loadMessage(outcome), outcome.ok ? "info" : "error");
   };
   return (
     <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
@@ -116,18 +117,6 @@ export function CollectionTracksPanel({
           onClose={() => setSaving(false)}
         />
       )}
-      <Snackbar
-        key={message?.key}
-        open={message !== undefined}
-        message={message?.text}
-        autoHideDuration={4000}
-        onClose={(_, reason) => {
-          // The next add's click lands outside the message, and must not close the new one.
-          if (reason !== "clickaway") setMessage(undefined);
-        }}
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-        slotProps={{ content: { role: "status" } }}
-      />
     </Box>
   );
 }

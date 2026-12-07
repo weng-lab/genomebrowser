@@ -119,4 +119,14 @@ it("saves copies of the session's file tracks to the default collection", async 
     ],
   });
   await vi.waitFor(() => expect(document.body.textContent).toContain("Default collection2 tracks"));
+  expect(document.body.textContent).toContain("Added 2 tracks to Default collection");
+
+  // The panel's messages share the page's one notice, so an add replaces the save's Undo offer
+  // instead of stacking over it.
+  await expand("ENCODE aggregate signals");
+  await click(labeled(`Add ${dnase} to the session`));
+  await vi.waitFor(() => expect(document.body.textContent).toContain(`Added ${dnase}.`));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).not.toContain("Added 2 tracks to Default collection"),
+  );
 });
