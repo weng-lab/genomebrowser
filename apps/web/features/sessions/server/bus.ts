@@ -1,5 +1,5 @@
 import "server-only";
-import { parseJson } from "../../../shared/parseJson";
+import { parseJson } from "../../../platform/parseJson";
 import { sessionEventSchema, type SessionEvent } from "../syncSchema";
 
 type BusRedisPublisher = {

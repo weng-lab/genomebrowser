@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { TrackSet } from "@weng-lab/genomebrowser";
 import { regionSchema } from "./region";
 import { regionGroupSchema } from "./regions/regionGroupSchema";
-import { hexColorSchema } from "../../shared/ui/color";
+import { hexColorSchema } from "../../platform/color";
 
 const highlightStyleSchema = z.strictObject({
   color: z.string().min(1),

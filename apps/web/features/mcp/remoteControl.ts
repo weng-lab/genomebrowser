@@ -5,7 +5,7 @@ import {
   type CommandMessage,
   type CommandResult,
 } from "../../platform/commands";
-import { parseJson } from "../../shared/parseJson";
+import { parseJson } from "../../platform/parseJson";
 
 export type RemoteControlState = "off" | "connecting" | "connected";
 

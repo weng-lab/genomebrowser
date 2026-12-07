@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { Deferred, Effect, Exit, Scope } from "effect";
-import { parseJson } from "../../../shared/parseJson";
+import { parseJson } from "../../../platform/parseJson";
 import {
   commandResultSchema,
   type CommandMessage,

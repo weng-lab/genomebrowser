@@ -1,5 +1,5 @@
 import { builtInTrackFields, type TrackMetadata } from "@weng-lab/genomebrowser";
-import { isHexColor } from "../../shared/ui/color";
+import { isHexColor } from "../../platform/color";
 import { hexColor, type LineError, type ParsedTrack } from "./customTracks";
 import { parseUrl, type TrackRequest } from "./urlTracks";
 import {
