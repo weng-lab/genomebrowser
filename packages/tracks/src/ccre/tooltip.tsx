@@ -1,14 +1,14 @@
 import type { TrackRuntimeContext } from "@weng-lab/genomebrowser";
-import type { BigBedConfig } from "../bigbed/schema";
 import { formatGenomicInterval } from "../shared/tooltips/trackTooltipFormatters";
 import { TrackTooltip } from "../shared/tooltips/trackTooltip";
+import type { CcreBigBedConfig } from "./schema";
 import type { CcreBigBedRow } from "./types";
 
 export function CcreBigBedTooltip({
   item,
 }: {
   item: CcreBigBedRow;
-  context: TrackRuntimeContext<BigBedConfig>;
+  context: TrackRuntimeContext<CcreBigBedConfig>;
 }) {
   return (
     <TrackTooltip

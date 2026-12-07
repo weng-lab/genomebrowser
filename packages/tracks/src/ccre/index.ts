@@ -4,8 +4,8 @@ import { defineTrackModule } from "@weng-lab/genomebrowser";
 import { readCachedBigBedRows } from "../shared/cachedFiles";
 import { DenseBigBed, SquishBigBed } from "../bigbed/render";
 import { BigBedSettings } from "../bigbed/settings";
-import type { BigBedConfig } from "../bigbed/schema";
 import { bedSchemas } from "../shared/bedSchemas";
+import type { CcreBigBedConfig } from "./schema";
 import type { CcreBigBedRow } from "./types";
 import { CcreBigBedTooltip } from "./tooltip";
 
@@ -13,8 +13,9 @@ async function fetchCcreBigBed({
   track: { config },
   demand: { region },
   resources,
-}: TrackFetchContext<BigBedConfig>): Promise<CcreBigBedRow[]> {
-  return readCachedBigBedRows(resources, config.url, bedSchemas.ccre, region);
+  signal,
+}: TrackFetchContext<CcreBigBedConfig>): Promise<CcreBigBedRow[]> {
+  return readCachedBigBedRows(resources, config.url, bedSchemas.ccre, region, signal);
 }
 
 export const ccreBigBedModule = defineTrackModule<CcreBigBedRow>()({
