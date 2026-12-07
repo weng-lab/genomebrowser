@@ -332,7 +332,7 @@
         "apps/web/app/api/**",
         "apps/web/features/*/server/**",
         "apps/web/platform/server/**",
-        "apps/web/composition/server.ts"
+        "apps/web/server.ts"
       ],
       "excludeFiles": [
         "apps/web/platform/server/readJsonBody.ts",
@@ -345,7 +345,7 @@
       }
     },
     {
-      "files": ["apps/web/{agent,app,composition,features,platform,shared}/**"],
+      "files": ["apps/web/{agent,app,features,platform,shared}/**", "apps/web/server.ts"],
       "rules": {
         "import/no-cycle": "error"
       }

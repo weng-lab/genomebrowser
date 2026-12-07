@@ -1,4 +1,4 @@
-import { getMcpEndpoint } from "../../../composition/server";
+import { getMcpEndpoint } from "../../../server";
 
 // Seconds. Must outlast `longestCommandMs` in platform/commands.ts.
 export const maxDuration = 60;

@@ -14,7 +14,7 @@ type BusRedisSubscriber = {
 
 export type RedisClientPair = { publisher: BusRedisPublisher; subscriber: BusRedisSubscriber };
 
-/** Shared Redis connection injected by composition so bus and relay share sockets. */
+/** Shared Redis connection injected by apps/web/server.ts so bus and relay share sockets. */
 export type SharedRedisConnection = {
   connect(): Promise<RedisClientPair>;
   onDisconnect(listener: () => void): () => void;

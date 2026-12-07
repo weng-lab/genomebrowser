@@ -1,4 +1,4 @@
-import { getSessionService } from "../../../composition/server";
+import { getSessionService } from "../../../server";
 import { readSessionInput, respond } from "../../../features/sessions/server/http";
 
 export function GET() {

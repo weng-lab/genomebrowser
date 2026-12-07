@@ -84,28 +84,6 @@ export const allowedFeatureDeps = {
   agent: ["mcp", "sessions", "account"],
 };
 
-/**
- * Temporary shrinking baseline of existing cross-feature imports in `apps/web/features/**`.
- * Grouped by upcoming cleanup stage; future PRs must only delete entries from this list.
- * `tools/lint/policy.test.mjs` fails if any entry becomes stale (no longer imported).
- */
-export const legacyCrossFeatureImports = {
-  // Stage 4: decouple account & settings from sessions/mcp
-  "apps/web/features/account/components/AccountControls.tsx": [
-    "apps/web/features/sessions/SessionProvider",
-  ],
-  "apps/web/features/settings/components/AgentPreferencesSetting.tsx": [
-    "apps/web/features/account/settings",
-  ],
-  "apps/web/features/settings/components/SettingsView.tsx": [
-    "apps/web/features/mcp/RemoteControlProvider",
-  ],
-};
-
-const legacyCrossFeatureSets = new Map(
-  Object.entries(legacyCrossFeatureImports).map(([from, targets]) => [from, new Set(targets)]),
-);
-
 const DB_PACKAGES = ["drizzle-orm", "drizzle-kit", "pg"];
 const REDIS_PACKAGES = ["redis"];
 const COMMAND_FORBIDDEN_PACKAGES = [
@@ -136,7 +114,7 @@ function hasSegment(pathStr, segment) {
  * Normalize a relative import from `fromRel` (e.g. `apps/web/features/a/foo.ts`)
  * into a canonical repo-relative path without extension or trailing `/index`.
  */
-export function normalizeRelativeImport(fromRel, spec) {
+function normalizeRelativeImport(fromRel, spec) {
   const normalized = posix.normalize(posix.join(posix.dirname(fromRel), spec));
   return normalized.replace(/\.(?:[cm]?[jt]sx?)$/, "").replace(/\/index$/, "");
 }
@@ -181,8 +159,9 @@ function webLayer(rel, { isTarget = false } = {}) {
   }
   if (top === "agent") return { layer: "agent" };
   if (top === "app") return { layer: "app", isApi: parts[1] === "api" };
-  if (top === "composition")
-    return { layer: "composition", isServerEntry: rest === "composition/server.ts" };
+  if (rest === "server.ts" || (isTarget && rest === "server")) {
+    return { layer: "server-entry" };
+  }
   if (top === "scripts") return { layer: "scripts" };
   if (rest === "drizzle.config.ts") return { layer: "drizzle-config" };
   return { layer: "other" };
@@ -192,7 +171,7 @@ function canUseDatabase(info) {
   return (
     (info.layer === "platform" && info.isServer) ||
     (info.layer === "feature" && info.isServer) ||
-    (info.layer === "composition" && info.isServerEntry) ||
+    info.layer === "server-entry" ||
     info.layer === "scripts" ||
     info.layer === "drizzle-config"
   );
@@ -202,7 +181,7 @@ function canUseRedis(info) {
   return (
     (info.layer === "platform" && info.isServer) ||
     (info.layer === "feature" && info.isServer) ||
-    (info.layer === "composition" && info.isServerEntry)
+    info.layer === "server-entry"
   );
 }
 
@@ -210,7 +189,7 @@ function canUsePlatformServer(info) {
   return (
     (info.layer === "platform" && info.isServer) ||
     (info.layer === "feature" && info.isServer) ||
-    (info.layer === "composition" && info.isServerEntry) ||
+    info.layer === "server-entry" ||
     info.layer === "agent" ||
     (info.layer === "app" && info.isApi) ||
     info.layer === "scripts"
@@ -263,7 +242,7 @@ const importBoundaries = {
         const message =
           from.layer === "agent"
             ? "Database access belongs in Next.js feature server modules, not Eve agent files."
-            : "Database access belongs in platform/server, feature server modules, composition/server.ts, or scripts.";
+            : "Database access belongs in platform/server, feature server modules, apps/web/server.ts, or scripts.";
         report(node, message);
         return;
       }
@@ -271,7 +250,7 @@ const importBoundaries = {
       if (matchesAnyPackage(spec, REDIS_PACKAGES) && !canUseRedis(from)) {
         report(
           node,
-          "Redis connections belong in platform/server, feature server modules, or composition/server.ts.",
+          "Redis connections belong in platform/server, feature server modules, or apps/web/server.ts.",
         );
         return;
       }
@@ -287,7 +266,7 @@ const importBoundaries = {
       if (target?.layer === "platform" && target.isServer && !canUsePlatformServer(from)) {
         report(
           node,
-          "Platform server modules may only be imported from server modules, Eve agent code, API routes, composition/server.ts, or scripts.",
+          "Platform server modules may only be imported from server modules, Eve agent code, API routes, apps/web/server.ts, or scripts.",
         );
         return;
       }
@@ -299,12 +278,12 @@ const importBoundaries = {
           (target.layer === "feature" ||
             target.layer === "shared" ||
             target.layer === "app" ||
-            target.layer === "composition" ||
+            target.layer === "server-entry" ||
             target.layer === "agent")
         ) {
           report(
             node,
-            "apps/web/platform/ is domain-agnostic infrastructure and must not import features, shared, app, composition, or agent.",
+            "apps/web/platform/ is domain-agnostic infrastructure and must not import features, shared, app, apps/web/server.ts, or agent.",
           );
           return;
         }
@@ -328,12 +307,12 @@ const importBoundaries = {
           (target.layer === "feature" ||
             target.layer === "platform" ||
             target.layer === "app" ||
-            target.layer === "composition" ||
+            target.layer === "server-entry" ||
             target.layer === "agent")
         ) {
           report(
             node,
-            "Shared modules must not depend on features, platform, app, composition, or agent.",
+            "Shared modules must not depend on features, platform, app, apps/web/server.ts, or agent.",
           );
           return;
         }
@@ -397,24 +376,24 @@ const importBoundaries = {
           );
           return;
         }
-        if (target && (target.layer === "app" || target.layer === "composition")) {
+        if (target && (target.layer === "app" || target.layer === "server-entry")) {
           report(
             node,
-            "Agent definitions run in Eve; they must not import Next.js routes or composition.",
+            "Agent definitions run in Eve; they must not import Next.js routes or apps/web/server.ts.",
           );
           return;
         }
       }
 
-      // 5. Feature layer boundaries (app/composition/agent, isomorphic commands, cross-feature allowlist)
+      // 5. Feature layer boundaries (app/server.ts/agent, isomorphic commands, cross-feature allowlist)
       if (from.layer === "feature") {
         if (
           target &&
-          (target.layer === "app" || target.layer === "composition" || target.layer === "agent")
+          (target.layer === "app" || target.layer === "server-entry" || target.layer === "agent")
         ) {
           report(
             node,
-            "Features expose capabilities to routes, composition, and Eve; they must not import app, composition, or apps/web/agent.",
+            "Features expose capabilities to routes, apps/web/server.ts, and Eve; they must not import app, apps/web/server.ts, or apps/web/agent.",
           );
           return;
         }
@@ -444,13 +423,10 @@ const importBoundaries = {
         if (target?.layer === "feature" && target.feature !== from.feature) {
           const allowed = allowedFeatureDeps[from.feature] ?? [];
           if (!allowed.includes(target.feature)) {
-            const legacyTargets = legacyCrossFeatureSets.get(fromRel);
-            if (!legacyTargets?.has(targetRel)) {
-              report(
-                node,
-                `Feature "${from.feature}" may not import from feature "${target.feature}" (${targetRel}). Allowed dependencies for "${from.feature}": ${allowed.length > 0 ? allowed.join(", ") : "none"}.`,
-              );
-            }
+            report(
+              node,
+              `Feature "${from.feature}" may not import from feature "${target.feature}" (${targetRel}). Allowed dependencies for "${from.feature}": ${allowed.length > 0 ? allowed.join(", ") : "none"}.`,
+            );
           }
         }
       }

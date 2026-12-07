@@ -1,12 +1,12 @@
 import { useSyncExternalStore, type MouseEventHandler, type ReactNode } from "react";
 import { beforeEach, vi } from "vitest";
-import { AccountControls } from "../features/account/components/AccountControls";
-import { AppProviders } from "../composition/AppProviders";
+import { WorkspaceAccountControls } from "../app/(workspace)/WorkspaceAccountControls";
+import { WorkspaceProviders } from "../app/(workspace)/WorkspaceProviders";
 import { BrowserPage } from "../app/(workspace)/browser/BrowserPage";
 import { BrowserSessionView } from "../app/(workspace)/browser/BrowserSessionView";
 import BrowserIndexPage from "../app/(workspace)/browser/page";
 import CollectionsPage from "../app/(workspace)/collections/page";
-import { navigation } from "../composition/navigation";
+import { navigation } from "../app/(workspace)/navigation";
 import SettingsPage from "../app/(workspace)/settings/page";
 import { Workspace } from "../shared/workspace/Workspace";
 
@@ -151,12 +151,12 @@ function Page() {
  */
 export function WorkspaceApp({ children }: { children?: ReactNode }) {
   return (
-    <AppProviders>
-      <Workspace navigation={navigation} footer={<AccountControls />}>
+    <WorkspaceProviders>
+      <Workspace navigation={navigation} footer={<WorkspaceAccountControls />}>
         <Page />
       </Workspace>
       {children}
-    </AppProviders>
+    </WorkspaceProviders>
   );
 }
 

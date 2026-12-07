@@ -3,8 +3,8 @@ import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import ScheduleIcon from "@mui/icons-material/Schedule";
 import Box from "@mui/material/Box";
-import { browserPanels } from "../features/browser/panels";
-import type { WorkspaceNavigation } from "../shared/workspace/types";
+import { browserPanels } from "../../features/browser/panels";
+import type { WorkspaceNavigation } from "../../shared/workspace/types";
 
 /**
  * Sidebar links, in groups. Next's app directory defines routes and their content. Browser and

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authenticate, bypassProxy, proxy, sessionToken, signIn } from "./clerkServer";
 import { createTestDatabase, snapshot, testServerUrl } from "./sessionFixtures";
 
-const { getSessions } = await import("../composition/server");
+const { getSessions } = await import("../server");
 
 describe("Clerk configuration", () => {
   it.each(["NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"])(

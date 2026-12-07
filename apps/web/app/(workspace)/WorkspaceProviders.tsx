@@ -2,11 +2,11 @@
 
 import { useAuth } from "@clerk/nextjs";
 import type { ReactNode } from "react";
-import { RemoteControlProvider } from "../features/mcp/RemoteControlProvider";
-import { BrowserSvgProvider } from "../features/browser/BrowserSvg";
-import { useBrowserCommandRunner } from "../features/browser/useBrowserCommandRunner";
-import { SessionProvider } from "../features/sessions/SessionProvider";
-import { WorkspaceSkeleton } from "../shared/workspace/WorkspaceSkeleton";
+import { RemoteControlProvider } from "../../features/mcp/RemoteControlProvider";
+import { BrowserSvgProvider } from "../../features/browser/BrowserSvg";
+import { useBrowserCommandRunner } from "../../features/browser/useBrowserCommandRunner";
+import { SessionProvider } from "../../features/sessions/SessionProvider";
+import { WorkspaceSkeleton } from "../../shared/workspace/WorkspaceSkeleton";
 
 function BrowserRemoteControl({ children }: { children: ReactNode }) {
   const { createRunner, dialog } = useBrowserCommandRunner();
@@ -24,7 +24,7 @@ function BrowserRemoteControl({ children }: { children: ReactNode }) {
  * as signing out in another tab, discards unsaved edits: they cannot be saved
  * without the old account's credentials, and must not reach the new account.
  */
-export function AppProviders({ children }: { children: ReactNode }) {
+export function WorkspaceProviders({ children }: { children: ReactNode }) {
   const { isLoaded, userId } = useAuth();
   if (!isLoaded) return <WorkspaceSkeleton />;
   // Never let one account's open session, list, or pending saves reach another account.
