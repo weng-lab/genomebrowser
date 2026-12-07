@@ -2,7 +2,7 @@
 
 Run `pnpm tracks test:e2e` with `agent-browser` and its Chromium installation available.
 The runner starts an isolated Vite server and browser session and closes both afterward.
-It does not use the playground or external data services.
+It does not use external data services.
 
 The fixture page mounts the real dynseq and BigWig modules in separate `GenomeBrowser`
 instances sharing a browser store. Controls drive the public store APIs. The server

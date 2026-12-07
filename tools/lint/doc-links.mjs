@@ -55,7 +55,7 @@ export function findBrokenLinks(files, exists) {
 }
 
 if (import.meta.main) {
-  const paths = execFileSync("git", ["ls-files", "-z", "--", "*.md", ":!:legacy/**"], {
+  const paths = execFileSync("git", ["ls-files", "-z", "--", "*.md"], {
     encoding: "utf8",
   })
     .split("\0")

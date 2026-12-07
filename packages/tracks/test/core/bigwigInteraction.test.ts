@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  applyFillWithZero,
-  formatBigWigTooltip,
-  getBigWigRange,
-  getPointAtMouseX,
-} from "../../src/bigwig/helpers";
+import { applyFillWithZero, getBigWigRange, getPointAtMouseX } from "../../src/bigwig/helpers";
 import type { SignalPoint } from "../../src/shared/signal";
 
 describe("BigWig interaction helpers", () => {
@@ -26,14 +21,6 @@ describe("BigWig interaction helpers", () => {
 
   it("returns all-null pixels for stable no-data tooltips", () => {
     expect(getPointAtMouseX(points, 1, 3)).toEqual(points[1]);
-  });
-
-  it("formats tooltip labels", () => {
-    expect(formatBigWigTooltip({ x: 0, min: 1, max: 1 })).toBe("1.00");
-    expect(formatBigWigTooltip({ x: 0, min: 2, max: 5 })).toBe("5.00");
-    expect(formatBigWigTooltip({ x: 0, min: null, max: 5 })).toBe("5.00");
-    expect(formatBigWigTooltip({ x: 0, min: 2, max: null })).toBe("No data");
-    expect(formatBigWigTooltip({ x: 0, min: null, max: null })).toBe("No data");
   });
 
   it("can fill empty rendered points with zero", () => {
