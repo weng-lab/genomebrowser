@@ -147,8 +147,13 @@ export function findWorkspaceDepViolations({ workspaceYaml, manifests }) {
 
     if (isPublishedLibrary) {
       for (const peer of Object.keys(peerDeps)) {
+        if (Object.hasOwn(deps, peer)) {
+          violations.push(
+            `${path}: published library must not list peerDependency "${peer}" in dependencies; mirror it in devDependencies only.`,
+          );
+        }
         if (peerMeta[peer]?.optional) continue;
-        if (!Object.hasOwn(devDeps, peer) && !Object.hasOwn(deps, peer)) {
+        if (!Object.hasOwn(devDeps, peer)) {
           violations.push(
             `${path}: published library must mirror required peerDependency "${peer}" in devDependencies.`,
           );

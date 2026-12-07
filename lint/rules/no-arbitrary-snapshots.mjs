@@ -35,34 +35,14 @@ function endsWithSvgLiteral(node) {
   return false;
 }
 
-function isMeasureOrMountedExpr(node) {
-  const expr = unwrapExpr(node);
-  if (!expr) return false;
-  if (
-    expr.type === "CallExpression" &&
-    expr.callee?.type === "MemberExpression" &&
-    !expr.callee.computed &&
-    expr.callee.property?.type === "Identifier" &&
-    expr.callee.property.name === "measure"
-  ) {
-    return true;
-  }
-  if (
-    expr.type === "MemberExpression" &&
-    !expr.computed &&
-    expr.property?.type === "Identifier" &&
-    expr.property.name === "mounted"
-  ) {
-    return true;
-  }
-  return false;
-}
-
 function isNamedType(typeAnnotation, names) {
   const inner = typeAnnotation?.typeAnnotation ?? typeAnnotation;
   if (!inner) return false;
   if (inner.type === "TSTypeReference") {
     return inner.typeName?.type === "Identifier" && names.has(inner.typeName.name);
+  }
+  if (inner.type === "TSUnionType") {
+    return inner.types.some((member) => isNamedType(member, names));
   }
   return false;
 }
@@ -76,33 +56,61 @@ function isRenderWithProbeCall(node) {
   );
 }
 
+function isProbeExpr(node, probeVars) {
+  const expr = unwrapExpr(node);
+  if (!expr) return false;
+  if (expr.type === "Identifier" && probeVars.has(expr.name)) return true;
+  if (isRenderWithProbeCall(expr)) return true;
+  return false;
+}
+
+function isMeasureOrMountedExpr(node, probeVars) {
+  const expr = unwrapExpr(node);
+  if (!expr) return false;
+  if (
+    expr.type === "CallExpression" &&
+    expr.callee?.type === "MemberExpression" &&
+    !expr.callee.computed &&
+    expr.callee.property?.type === "Identifier" &&
+    expr.callee.property.name === "measure"
+  ) {
+    return isProbeExpr(expr.callee.object, probeVars);
+  }
+  if (
+    expr.type === "MemberExpression" &&
+    !expr.computed &&
+    expr.property?.type === "Identifier" &&
+    expr.property.name === "mounted"
+  ) {
+    return isProbeExpr(expr.object, probeVars);
+  }
+  return false;
+}
+
 function isHelperTakingProbeCall(node, probeVars) {
   const expr = unwrapExpr(node);
   if (expr?.type !== "CallExpression" || expr.callee?.type !== "Identifier") return false;
-  return expr.arguments.some((arg) => {
-    const inner = unwrapExpr(arg);
-    return inner?.type === "Identifier" && probeVars.has(inner.name);
-  });
+  return expr.arguments.some((arg) => isProbeExpr(arg, probeVars));
 }
 
-function isProbeReportExpr(node, reportVars) {
+function isProbeReportExpr(node, probeVars, reportVars) {
   const expr = unwrapExpr(node);
   if (!expr) return false;
   if (expr.type === "Identifier" && reportVars.has(expr.name)) return true;
-  if (isMeasureOrMountedExpr(expr)) return true;
+  if (isMeasureOrMountedExpr(expr, probeVars)) return true;
   if (expr.type === "MemberExpression" && !expr.computed) {
-    return isProbeReportExpr(expr.object, reportVars);
+    return isProbeReportExpr(expr.object, probeVars, reportVars);
   }
   if (expr.type === "CallExpression") {
     if (
       expr.callee?.type === "MemberExpression" &&
       !expr.callee.computed &&
-      isProbeReportExpr(expr.callee.object, reportVars)
+      isProbeReportExpr(expr.callee.object, probeVars, reportVars)
     ) {
       return true;
     }
     if (expr.callee?.type === "Identifier") {
-      return expr.arguments.some((arg) => isProbeReportExpr(arg, reportVars));
+      return expr.arguments.some((arg) => isProbeReportExpr(arg, probeVars, reportVars));
     }
   }
   return false;
@@ -142,6 +150,7 @@ export const noArbitrarySnapshots = {
     let importsRenderProbe = false;
     const probeVars = new Set();
     const reportVars = new Set();
+    const pendingBindings = [];
     const pendingInlineSnapshots = [];
     const probeTypeNames = new Set(["Probe"]);
     const reportTypeNames = new Set(["RenderReport"]);
@@ -161,8 +170,8 @@ export const noArbitrarySnapshots = {
     function recordBinding(name, rhs) {
       if (isRenderWithProbeCall(rhs)) {
         probeVars.add(name);
-      } else if (isMeasureOrMountedExpr(rhs) || isHelperTakingProbeCall(rhs, probeVars)) {
-        reportVars.add(name);
+      } else if (rhs) {
+        pendingBindings.push({ name, rhs });
       }
     }
 
@@ -214,9 +223,14 @@ export const noArbitrarySnapshots = {
       },
       "Program:exit"() {
         if (inRenderProbePackage) return;
+        for (const { name, rhs } of pendingBindings) {
+          if (isMeasureOrMountedExpr(rhs, probeVars) || isHelperTakingProbeCall(rhs, probeVars)) {
+            reportVars.add(name);
+          }
+        }
         for (const callNode of pendingInlineSnapshots) {
           const target = expectTarget(callNode);
-          if (!importsRenderProbe || !isProbeReportExpr(target, reportVars)) {
+          if (!importsRenderProbe || !isProbeReportExpr(target, probeVars, reportVars)) {
             context.report({
               node: callNode.callee.property,
               messageId: "inlineRequiresRenderProbe",

@@ -259,11 +259,13 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
       [
         'import type { Probe, RenderReport } from "@weng-lab/render-probe";',
         "declare const expect: (value: unknown) => { toMatchInlineSnapshot(s: string): void };",
+        "declare const layout: { measure(): unknown };",
         "export async function check(probe: Probe, r: RenderReport) {",
         "  const report = await probe.measure(() => {});",
         "  expect(r).toMatchInlineSnapshot('{}');",
         "  expect(report.pick('Foo')).toMatchInlineSnapshot('{}');",
         "  expect({ unrelated: true }).toMatchInlineSnapshot('{}');",
+        "  expect(layout.measure()).toMatchInlineSnapshot('{}');",
         "}",
       ].join("\n") + "\n",
     );
@@ -284,7 +286,8 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
         ["test/snapshotBad.test.ts", 9],
         ["test/snapshotBad.test.ts", 10],
         ["test/snapshotBad.test.ts", 11],
-        ["test/snapshotRenderOk.renders.test.ts", 7],
+        ["test/snapshotRenderOk.renders.test.ts", 8],
+        ["test/snapshotRenderOk.renders.test.ts", 9],
       ],
       result.stdout,
     );
@@ -585,9 +588,9 @@ catalogs:
         path: "packages/core/package.json",
         pkg: {
           name: "@weng-lab/genomebrowser",
-          dependencies: { zod: "^4.4.3", sharedlib: "^1.0.0" },
+          dependencies: { zod: "^4.4.3", sharedlib: "^1.0.0", "react-dom": "^19.2.0" },
           devDependencies: { "vite-plugin-dts": "catalog:", typescript: "catalog:native" },
-          peerDependencies: { react: "^19.2.0" },
+          peerDependencies: { react: "^19.2.0", "react-dom": "^19.2.0" },
           files: ["dist"],
         },
         hasDocsReadme: true,
@@ -619,6 +622,10 @@ catalogs:
   assert.ok(violations.some((v) => v.includes('sharedlib" is used in 2 workspace packages')));
   assert.ok(violations.some((v) => v.includes('internal workspace package must use "workspace:"')));
   assert.ok(violations.some((v) => v.includes('mirror required peerDependency "react"')));
+  assert.ok(violations.some((v) => v.includes('mirror required peerDependency "react-dom"')));
+  assert.ok(
+    violations.some((v) => v.includes('must not list peerDependency "react-dom" in dependencies')),
+  );
   assert.ok(
     violations.some((v) => v.includes('vite-plugin-dts must keep "typescript": "catalog:"')),
   );
