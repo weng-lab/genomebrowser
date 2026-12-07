@@ -40,7 +40,7 @@ export function RemoteControlProvider({
 }: {
   children: ReactNode;
   /** Feature-owned runner factory for browser commands acting on the active session's stores. */
-  createCommandRunner?: (stores: ActiveStores) => CommandRunner;
+  createCommandRunner: (stores: ActiveStores) => CommandRunner;
 }) {
   const preference = useRemoteControlPreference();
   const enabled = preference.allowed;
@@ -62,12 +62,11 @@ export function RemoteControlProvider({
     const controlRunner = createControlCommandRunner(control);
     const disconnect = connectRemoteControl(
       `/api/sessions/${id}/commands`,
-      (message, commandSignal) => {
-        const runners: CommandRunner[] = [controlRunner];
-        const browserRunner = createCommandRunnerRef.current?.(stores);
-        if (browserRunner) runners.push(browserRunner);
-        return composeCommandRunners(runners)(message, { signal: commandSignal, save });
-      },
+      (message, commandSignal) =>
+        composeCommandRunners([controlRunner, createCommandRunnerRef.current(stores)])(message, {
+          signal: commandSignal,
+          save,
+        }),
       signal,
       setState,
     );

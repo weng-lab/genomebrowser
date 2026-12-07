@@ -26,6 +26,8 @@ type ChatProps = { sessionId: string; signal: AbortSignal; connected: boolean };
 /** The browser session's agent thread, remounted when the browser session changes. */
 export function AgentChat({ sessionId, signal, connected }: ChatProps) {
   const thread = useAgentThread(sessionId, signal);
+  const control = useAgentControlHandle();
+  useEffect(() => () => control.release("panel"), [control]);
   if (thread.status === "loading")
     return (
       <Typography component="output" variant="body2" color="text.secondary">
@@ -97,20 +99,23 @@ function Conversation({
   }
 
   // Stop in the browser's control banner stops this run while it holds control,
-  // and a run that ends, however it ends, gives back control it took. Control
-  // another agent holds stays with it.
+  // and a run that ends—or leaves view when the chat unmounts—gives back panel
+  // control so the lock never outlives its run. Control another agent holds stays.
   const control = useAgentControlHandle();
   useEffect(() => {
     if (!running) return;
-    return control.onStop(() => {
+    const unregister = control.onStop(() => {
       agent.store.cancel().catch(report);
     });
+    return () => {
+      unregister();
+      control.release("panel");
+    };
   }, [running, control, agent.store, report]);
-  const wasRunning = useRef(running);
   useEffect(() => {
-    if (wasRunning.current && !running) control.release("panel");
-    wasRunning.current = running;
-  }, [running, control]);
+    if (!running && agent.status !== "resuming") control.release("panel");
+  }, [running, agent.status, control]);
+  useEffect(() => () => control.release("panel"), [control]);
 
   // Switching sessions or leaving the page stops a run, so ask first.
   useHoldSession(

@@ -80,3 +80,12 @@ export async function withAgentRedis<T>(
     throw error;
   }
 }
+
+/** Close and reset the shared agent access Redis connection (for graceful shutdown and tests). */
+export async function closeAccessRedis(): Promise<void> {
+  const active = shared;
+  shared = undefined;
+  if (!active) return;
+  await active.ready.catch(() => {});
+  if (active.client.isOpen) active.client.destroy();
+}

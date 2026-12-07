@@ -110,7 +110,6 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
     },
 
     async patch(id, rawRequest) {
-      await sessions.authorize(id);
       const parsed = sessionPatchRequestSchema.safeParse(rawRequest);
       if (!parsed.success) {
         throw new SessionError("INVALID_INPUT", z.prettifyError(parsed.error));

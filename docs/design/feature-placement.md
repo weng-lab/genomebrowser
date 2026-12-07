@@ -1,6 +1,6 @@
 # Where features belong
 
-Choose ownership by the responsibility introduced and which tracks or apps can use it. [Architecture](architecture.md) and [ADR 0001](../adr/0001-embeddable-package-boundaries.md) state the package split; [ADR 0004](../adr/0004-web-app-feature-layering.md) covers the web app layers.
+Choose ownership by the responsibility introduced and which tracks or apps can use it. [Architecture](architecture.md) and [ADR 0001](../adr/0001-embeddable-package-boundaries.md) state the package split; [ADR 0009](../adr/0009-web-app-six-layer-boundaries.md) covers the web app layers.
 
 ## Core
 
@@ -24,12 +24,12 @@ UI (`@weng-lab/genomebrowser-ui`) is built as composable primitives first, with 
 
 Put product pages and workflows in `apps/web`. It is organized into six layers:
 
-- `platform/`: domain-agnostic infrastructure (`commands.ts`, `platform/server/` for database, Redis, deployment, and HTTP helpers). Must not import `features/`, `shared/`, `app/`, `server.ts`, or `agent/`.
+- `platform/`: domain-agnostic infrastructure (`commands.ts`, `color.ts`, `parseJson.ts`, and `platform/server/` for database, Redis, deployment, and HTTP helpers). Must not import `features/`, `shared/`, `app/`, `server.ts`, or `agent/`.
 - `shared/`: `shared/ui/` holds the theme and presentational components that the workspace and features both build on; `shared/workspace/` holds the frame shell free of domain imports and browser state. Must not import `features/`, `platform/`, `app/`, `server.ts`, `agent/`, or server code.
 - `features/`: vertical product slices owning UI, client state, isomorphic `commands/`, and `server/` modules. Must not import `app/`, `server.ts`, or `agent/`.
 - `app/`: thin Next.js routes, API handlers, and workspace wiring under `app/(workspace)/` (`WorkspaceProviders`, `navigation`, `WorkspaceAccountControls`, and page compositions such as `settings/page.tsx`).
 - `server.ts`: process-level server wiring (database pool, Redis bus and command relay, MCP endpoint, and per-feature server services) imported by `app/api/**`.
-- `agent/`: Eve agent definitions running in Nitro outside Next.js (must not import `server-only`, `app/`, `server.ts`, or database/Redis drivers).
+- `agent/`: Eve agent definitions running in Nitro outside Next.js (must not import `server-only`, `app/`, `server.ts`, database/Drizzle, or React/UI modules; reaches Redis intentionally only through `platform/server/accessRedis.ts` via narrow Eve-shared server modules).
 
 Cross-feature imports under `features/` are default-deny and enforced by `allowedFeatureDeps` in `tools/lint/oxlint-plugin.mjs` (`sessions -> browser, account`; `mcp -> sessions, account`; `agent -> mcp, sessions, account`; all other features default to none). When two features need to coordinate, prefer passing 1–2 narrow callbacks from `app/(workspace)/` (as `WorkspaceAccountControls` wires `session.close` into `AccountControls`, and `WorkspaceProviders` wires the browser command runner into `RemoteControlProvider`). Only add an explicit one-way edge to `allowedFeatureDeps` when a feature genuinely owns a deeper domain dependency on another feature and the graph remains acyclic.
 
