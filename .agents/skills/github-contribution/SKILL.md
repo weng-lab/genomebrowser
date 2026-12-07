@@ -32,6 +32,7 @@ Use human-readable names and never guess unknown tools, versions, or tiers:
 - Prefer the exact model ID from your runtime context.
 - In Codex, if your runtime context omits the exact version or tier and `CODEX_THREAD_ID` is set, read the latest `turn_context` entry's `payload.model` from `${CODEX_HOME:-~/.codex}/sessions/**/rollout-*-$CODEX_THREAD_ID.jsonl` (only the current thread's file; do not assume the default in `config.toml`, which `/model` or CLI flags can override).
 - If the exact version or tier is still unavailable, ask the contributor once before posting (or omit unknown details in non-interactive runs) rather than guessing.
+- You do not have to include the thinking/effort tier (i.e. low, high, max)
 
 ## New feature requests
 
