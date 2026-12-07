@@ -49,7 +49,11 @@ export const setTrackMetadata = defineStateCommand({
     const byId = new Map(planned.tracks.map(({ id, metadata }) => [id, metadata] as const));
     const tracks = snapshot.tracks.map((track) => {
       const metadata = byId.get(track.base.id);
-      return metadata ? { ...track, metadata } : track;
+      if (!metadata) return track;
+      // Removing fields from a track with no metadata leaves it without any, so keep the track as
+      // it was rather than adding an empty record the session would save as a change.
+      if (track.metadata === undefined && Object.keys(metadata).length === 0) return track;
+      return { ...track, metadata };
     });
     return {
       ok: true,

@@ -224,6 +224,49 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     await bus.close();
   });
 
+  it("saves no revision and sends no hint when a state command changes nothing", async () => {
+    const sessions = createMemorySessions();
+    const bus = createMemorySessionBus();
+    const service = createSessionService({ sessions, bus });
+    const created = await service.create({ name: "Unchanged", snapshot: defaultSnapshot() });
+    const { region } = (await service.load(created.id)).snapshot.browser;
+
+    const tab = new AbortController();
+    const events = createEventCollector();
+    await service.subscribe(created.id, events.push, tab.signal, { sinceRevision: 1 });
+
+    expect(await runStateCommand(service, created.id, "set_region", { region })).toMatchObject({
+      ok: true,
+    });
+    expect(
+      await runStateCommand(service, created.id, "sort_tracks", {
+        by: [{ field: "title", direction: "ascending" }],
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: { tracks: [{ id: "ruler" }, { id: "genes" }, { id: "ccres" }] },
+    });
+    // Removing a field from a track with no metadata adds no empty record to save.
+    expect(
+      await runStateCommand(service, created.id, "set_track_metadata", {
+        trackIds: ["genes"],
+        remove: ["Status"],
+      }),
+    ).toMatchObject({ ok: true, value: { tracks: [{ id: "genes", metadata: {} }] } });
+    expect((await service.load(created.id)).revision).toBe(1);
+
+    // The first hint the tab sees is for the first real change.
+    const next = events.next();
+    await runStateCommand(service, created.id, "set_region", {
+      region: { chromosome: "chr7", start: 100, end: 500 },
+    });
+    expect(await next).toEqual({ type: "updated", revision: 2 });
+    expect((await service.load(created.id)).revision).toBe(2);
+
+    tab.abort();
+    await bus.close();
+  });
+
   it("sorts track sets as a unit when an agent sorts without an open tab", async () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();
