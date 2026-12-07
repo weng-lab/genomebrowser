@@ -70,8 +70,8 @@ if (import.meta.main) {
       "*.yaml",
       "*.html",
       ":!:pnpm-lock.yaml",
-      ":!:tools/lint/url-hosts.mjs",
-      ":!:tools/lint/policy.test.mjs",
+      ":!:lint/url-hosts.mjs",
+      ":!:lint/policy.test.mjs",
     ],
     { encoding: "utf8" },
   )
@@ -84,7 +84,7 @@ if (import.meta.main) {
     console.error(
       "These URLs use a host the repository does not know. In examples, docs, and tests, use",
       "YOUR_URL_HERE, a reserved host such as example.test, or a URL already in the repository.",
-      "If the host is real and needed, add it to knownHosts in tools/lint/url-hosts.mjs:\n",
+      "If the host is real and needed, add it to knownHosts in lint/url-hosts.mjs:\n",
     );
     for (const [path, host] of unknown) console.error(`  ${path}: ${host}`);
     process.exit(1);
