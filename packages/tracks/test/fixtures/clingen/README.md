@@ -13,6 +13,6 @@ bedToBigBed -tab -type=bed9+9 -as=clinGenGeneDisease.as clinGenGeneDisease.bed c
 bedToBigBed -tab -type=bed9+3 -as=clinGenCspec.as clinGenCspec.bed chrom.sizes clinGenCspec.bb
 ```
 
-Tests serve these real binary fixtures with byte-range responses. Unsafe HTML and offscreen records are explicit synthetic mutations of decoded fixture data in the interaction/layout tests, never demo data.
+Tests serve these real binary fixtures with byte-range responses. The interaction and layout tests use synthetic mutations of decoded records to check rejected links and features outside the viewport.
 
 The final tab in `clinGenTriplo.bed` preserves the record's empty MONDO ID field.

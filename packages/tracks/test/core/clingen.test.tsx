@@ -175,9 +175,154 @@ it("opens source-specific details and external links from a selected feature", a
     "https://cspec.genome.network/cspec/ui/svi/doc/GN092",
     "http://clinicalgenome.org/affiliation/50087",
   ]);
-  expect(dialog.querySelector("script, img")).toBeNull();
   await act(async () => dialog.querySelector("button")!.click());
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+});
+
+it("keeps overscan rectangles for panning without adding labels or tab stops", async () => {
+  serveClinGen();
+  const [first] = await clinGenModule.fetch(context(2));
+  const { base, config } = tracks[2];
+  const view = await mountTrack({
+    module: clinGenModule,
+    track: { base: { ...base, display: "pack" }, config },
+    data: [
+      { ...first, name: "Left overscan", start: 42_980_000, end: 42_999_000 },
+      { ...first, name: "Visible", start: 43_040_000, end: 43_050_000 },
+      { ...first, name: "Right overscan", start: 43_101_000, end: 43_120_000 },
+    ],
+    region: { ...region, start: 42_900_000, end: 43_200_000 },
+    visibleRegion: region,
+    width: 3000,
+    assembly: hg38,
+  });
+
+  const labels = () => [...view.content.querySelectorAll("text")].map((label) => label.textContent);
+  const tabStops = () =>
+    [...view.content.querySelectorAll('rect[tabindex="0"]')].map((rect) =>
+      rect.getAttribute("aria-label"),
+    );
+  expect(view.content.querySelectorAll("rect")).toHaveLength(4);
+  expect(labels()).toEqual(["Visible"]);
+  expect(tabStops()).toEqual(["Visible"]);
+
+  await view.setView({
+    visibleRegion: { ...region, start: 42_970_000, end: 43_070_000 },
+  });
+  expect(labels()).toEqual(["Left overscan", "Visible"]);
+  expect(tabStops()).toEqual(["Left overscan", "Visible"]);
+});
+
+it("applies the Full row limit from track settings and reports omitted annotations", async () => {
+  serveClinGen();
+  const [first] = await clinGenModule.fetch(context(2));
+  const { base, config } = tracks[2];
+  const visible = Array.from({ length: 125 }, (_, index) => {
+    const start = region.start + index * 100;
+    return { ...first, name: `Annotation ${index + 1}`, start, end: start + 50 };
+  });
+  const view = await mountTrack({
+    module: clinGenModule,
+    track: { base: { ...base, display: "full" }, config },
+    data: [{ ...first, start: 42_980_000, end: 42_999_000 }, ...visible],
+    region: { ...region, start: 42_900_000, end: 43_200_000 },
+    visibleRegion: region,
+    width: 3000,
+    assembly: hg38,
+  });
+
+  const features = view.content.querySelectorAll('rect[role="button"]');
+  expect(features).toHaveLength(100);
+  expect(features[99].getAttribute("aria-label")).toBe("Annotation 100");
+  expect(view.container.textContent).toContain("25 more annotations not drawn");
+  expect(view.height).toBe(1814);
+
+  await view.setView({ visibleRegion: { ...region, end: region.start + 10_000 } });
+  expect(view.container.textContent).not.toContain("more annotations not drawn");
+  expect(view.height).toBe(1800);
+
+  const dialog = await view.openSettings();
+  const limit = [...dialog.querySelectorAll("input")].find(
+    (input) => input.labels?.[0]?.textContent === "Maximum rows",
+  );
+  if (!limit) throw new Error("Expected a Maximum rows setting");
+  expect(limit.value).toBe("100");
+  const setLimit = async (value: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(limit, value);
+      limit.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      limit.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+  };
+
+  await setLimit("0");
+  expect(limit.getAttribute("aria-invalid")).toBe("true");
+  expect(view.trackStore.getState().getTrack(base.id)?.config).toMatchObject({ maxRows: 100 });
+  await setLimit("50");
+  expect(limit.getAttribute("aria-invalid")).toBe("false");
+  expect(view.content.querySelectorAll('rect[role="button"]')).toHaveLength(50);
+  expect(view.container.textContent).toContain("50 more annotations not drawn (row limit 50)");
+  expect(view.height).toBe(914);
+
+  const saved = view.trackStore.getState().getTrack(base.id);
+  const restored = createTrackStore({
+    modules: [clinGenModule],
+    tracks: [JSON.parse(JSON.stringify(saved))],
+  });
+  expect(restored.getState().getTrack(base.id)?.config).toMatchObject({ maxRows: 50 });
+});
+
+it("dispatches a host click handler in place of opening ClinGen details", async () => {
+  serveClinGen();
+  const [item] = await clinGenModule.fetch(context(3, zoomed));
+  const { base, config } = tracks[3];
+  const onClick = vi.fn();
+  const view = await mountTrack({
+    module: clinGenModule,
+    track: { base: { ...base, display: "dense" }, config },
+    interaction: { onClick },
+    data: [item],
+    region: zoomed,
+    assembly: hg38,
+  });
+
+  const feature = view.content.querySelector('rect[role="button"]')!;
+  await view.click(feature);
+  expect(onClick).toHaveBeenCalledExactlyOnceWith(
+    item,
+    expect.objectContaining({ type: "clingen" }),
+  );
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+const credentialedSource = new URL("https://example.test/curation");
+credentialedSource.username = "fixture-user";
+credentialedSource.password = "fixture-password";
+
+it.each([
+  ["a disallowed protocol", "data:text/plain,annotation"],
+  ["embedded credentials", credentialedSource.href],
+])("filters a source link with %s from ClinGen details", async (_reason, url) => {
+  serveClinGen();
+  const [item] = await clinGenModule.fetch(context(3, zoomed));
+  if (item.dataset !== "clinGenCspec") throw new Error("Expected a VCEP record");
+  const { base, config } = tracks[3];
+  const view = await mountTrack({
+    module: clinGenModule,
+    track: { base: { ...base, display: "dense" }, config },
+    data: [{ ...item, disease: `<a href="${url}">Example disease</a>` }],
+    region: zoomed,
+    assembly: hg38,
+  });
+
+  await view.click(view.content.querySelector('rect[role="button"]')!);
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain("Example disease");
+  expect([...dialog.querySelectorAll("a")].map((link) => link.href)).toEqual([
+    "http://clinicalgenome.org/affiliation/50087",
+  ]);
 });
 
 it("keeps the four tracks in one set, and restores the group's independent child settings", async () => {

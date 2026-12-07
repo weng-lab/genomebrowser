@@ -3,7 +3,6 @@ import {
   type ModuleCreateInput,
   type TrackSetInput,
 } from "@weng-lab/genomebrowser";
-import { BigBedSettings } from "../bigbed/settings";
 import {
   clinGenConfigSchema,
   clinGenDatasets,
@@ -13,6 +12,7 @@ import {
 import { fetchClinGen } from "./fetch";
 import { ClinGenTooltip } from "./details";
 import { DenseClinGen, PackedClinGen, FullClinGen } from "./render";
+import { ClinGenSettings } from "./settings";
 import type { ClinGenItem } from "./fetch";
 
 export const clinGenModule = defineTrackModule<ClinGenItem>()({
@@ -21,7 +21,7 @@ export const clinGenModule = defineTrackModule<ClinGenItem>()({
   configSchema: clinGenConfigSchema,
   fetch: fetchClinGen,
   render: { dense: DenseClinGen, pack: PackedClinGen, full: FullClinGen },
-  settingsComponent: BigBedSettings,
+  settingsComponent: ClinGenSettings,
   tooltipComponent: ClinGenTooltip,
 });
 

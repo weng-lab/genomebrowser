@@ -72,10 +72,13 @@ export const cspecSchema = bed9.extend({
   status: z.string(),
 });
 
+export const clinGenMaxRowsSchema = z.number().int().min(1).max(10_000);
+
 export const clinGenConfigSchema = z.object({
   dataset: fetchOnChange(clinGenDatasetSchema),
   url: fetchOnChange(z.url({ protocol: /^https?$/ })),
   rowHeight: rowHeightSchema.default(18),
+  maxRows: clinGenMaxRowsSchema.default(100),
 });
 export type ClinGenConfig = z.output<typeof clinGenConfigSchema>;
 export type ClinGenDisplay = "dense" | "pack" | "full";
