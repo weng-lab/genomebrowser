@@ -11,6 +11,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",
+    "lint:policy": "node --test lint/policy.test.mjs",
     "format": "oxfmt .",
     "format:check": "oxfmt . --check",
     "test": "vitest run",
