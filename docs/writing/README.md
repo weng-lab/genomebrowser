@@ -5,8 +5,11 @@ Consumer docs live in `packages/*/docs/` and ship inside each npm package. Packa
 ## Structure and coverage
 
 - Match the existing folder layout in `packages/<pkg>/docs/` (`01-gettingStarted/`, `02-guides/`, `03-reference/`, `04-troubleshooting.md`); do not reorganize unrelated pages during a focused edit.
-- Give each topic one canonical home and link to reference pages instead of duplicating prop tables. Every public export (functions, hooks, components, types, subpath exports, CLI commands, schemas) belongs in `docs/03-reference/README.md` and on one canonical reference page.
-- For standalone components, include a short purpose statement, minimal runnable `## Usage` example (public imports only), `## API` table (`| Prop | Type | Default | Description |`, escaping `|` in unions), and verified `## Accessibility` / `## Notes` sections when applicable.
+- Give each topic one canonical home and link to reference pages instead of duplicating prop tables. Every public export (functions, hooks, components, types, subpath exports, CLI commands, schemas) belongs in `docs/03-reference/README.md` and on one canonical reference page covering its full public contract:
+  - **Functions & hooks:** signature, inputs, defaults, validation/errors, return value, required context, and lifetime.
+  - **Stores:** initialization options, public state, actions, and mutation return values.
+  - **Track modules:** creation, configuration, display modes, source requirements, interactions, and supporting types.
+  - **Standalone components:** short purpose statement, minimal runnable `## Usage` example (public imports only), `## API` table (`| Prop | Type | Default | Description |`, escaping `|` in unions), and verified `## Accessibility` / `## Notes` sections when applicable.
 
 ## Accuracy and examples
 
