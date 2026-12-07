@@ -11,7 +11,7 @@ Agents drive a live browser tab. The earlier separate MCP server held connected 
 ## Decision
 
 - `apps/web` serves both the MCP endpoint (`/api/mcp`) and the tab command routes (`/api/sessions/[id]/commands`) alongside its UI, so one Vercel deployment (including previews) contains everything an agent needs.
-- Each command lives in one file under `features/agent/commands/`: its tool name, description, parameter and result schemas, and the tab handler. The MCP endpoint publishes every listed command as a tool. Command files import only schemas and types so they can load on the server; browser operations reach them through `CommandApp`.
+- Each command lives in one file under its owning feature's `commands/` folder (`features/browser/commands/`, `features/mcp/commands/`): its tool name, description, parameter and result schemas, and its handler. The MCP endpoint publishes every listed command as a tool. Command files import only schemas and types so they can load on the server.
 - Every dispatch, tab attachment, and reply is authorized against the verified Clerk identity, session ownership, and the account's Remote Control setting. A session ID alone grants nothing. MCP accepts Clerk session tokens and OAuth access tokens and rejects anonymous requests.
 - Redis relays commands, cancellations, replies, and a short-lived per-session lease naming the single tab connection allowed to receive commands. Redis stores no application state, and each Vercel deployment uses its own namespace.
 - The browser tab remains the source of truth for live browser and track state; persistence stays with session autosave. Transport remains SSE for commands and HTTP for replies.

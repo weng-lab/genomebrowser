@@ -4,7 +4,7 @@ import { createRedisConnection, type RedisConnection } from "../platform/server/
 import { createStores } from "../features/browser/assemblies";
 import { assemblyChromosomes, normalizeAssemblyRegion } from "../features/browser/assemblyRegions";
 import { browserCommands } from "../features/browser/commands";
-import { runServerStateCommand } from "../features/agent/server/stateCommands";
+import { runServerStateCommand } from "../features/mcp/server/stateCommands";
 import {
   createMemorySessionBus,
   createRedisSessionBus,

@@ -14,7 +14,7 @@ import { composeCommandRunners, type CommandRunner } from "../../platform/comman
 import type { SessionState } from "../sessions/session";
 import { useSession } from "../sessions/SessionProvider";
 import { createAgentControl, type AgentControl } from "./agentControl";
-import { createControlCommandRunner } from "./commands";
+import { createControlCommandRunner } from "../mcp/commands";
 import { connectRemoteControl, type RemoteControlState } from "./remoteControl";
 import {
   useRemoteControlPreference,

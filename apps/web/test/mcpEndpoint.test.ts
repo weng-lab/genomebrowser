@@ -1,7 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, it } from "vitest";
-import { controlCommands } from "../features/agent/commands";
-import type { AgentAccount } from "../features/agent/server/access";
+import { controlCommands } from "../features/mcp/commands";
+import type { AgentAccount } from "../features/mcp/server/access";
 import { browserCommands } from "../features/browser/commands";
 import { createMcpEndpoint } from "../features/mcp/server/mcp";
 
