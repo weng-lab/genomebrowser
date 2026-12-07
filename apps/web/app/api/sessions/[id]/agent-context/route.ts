@@ -1,4 +1,4 @@
-import { getAgentAccountForUser } from "../../../../../composition/server";
+import { getAgentAccountForUser } from "../../../../../server";
 import { readCommandCredential } from "../../../../../features/mcp/server/credential";
 import { readAgentContext } from "../../../../../features/agent/server/http";
 

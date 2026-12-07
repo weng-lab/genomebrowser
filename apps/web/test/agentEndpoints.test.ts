@@ -107,7 +107,7 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
   });
 
   afterAll(async () => {
-    const { closeServerConnections } = await import("../composition/server");
+    const { closeServerConnections } = await import("../server");
     await closeServerConnections();
     vi.unstubAllEnvs();
     await database?.drop();
@@ -591,7 +591,7 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
         }),
         params(id),
       );
-    const { getAgentThreads } = await import("../composition/server");
+    const { getAgentThreads } = await import("../server");
 
     // Deletion closes the thread before it removes the session, so a first message
     // sent in between cannot leave a conversation in Eve that nothing names.

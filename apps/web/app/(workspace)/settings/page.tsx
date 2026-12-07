@@ -1,10 +1,12 @@
+import { AgentPreferencesSetting } from "../../../features/agent/components/AgentPreferencesSetting";
+import { RemoteControlSetting } from "../../../features/mcp/components/RemoteControlSetting";
 import { WorkspacePage } from "../../../shared/workspace/WorkspacePage";
-import { SettingsView } from "../../../features/settings/components/SettingsView";
 
 export default function SettingsPage() {
   return (
     <WorkspacePage title="Settings">
-      <SettingsView />
+      <RemoteControlSetting />
+      <AgentPreferencesSetting />
     </WorkspacePage>
   );
 }

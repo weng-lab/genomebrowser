@@ -1,4 +1,4 @@
-import { getAccountSettings } from "../../../../composition/server";
+import { getAccountSettings } from "../../../../server";
 import { readSettings, respondWithSettings } from "../../../../features/account/server/http";
 
 export function GET() {

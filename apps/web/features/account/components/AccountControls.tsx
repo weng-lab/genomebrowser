@@ -14,26 +14,50 @@ import MenuItem from "@mui/material/MenuItem";
 import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { useSession } from "../../sessions/SessionProvider";
 import { signInPath } from "../signIn";
 
 type Change = () => void | Promise<void>;
 
+export type AccountChangeOutcome = "closed" | "unsaved" | "failed";
+
+export type AccountControlsProps = {
+  /**
+   * Runs before signing out or opening account management so the host can save
+   * or discard open work first. Return `"unsaved"` to pause the change and ask
+   * whether to stay, retry, or discard.
+   */
+  beforeAccountChange?: (options: {
+    discard: boolean;
+    next: () => void | Promise<void>;
+  }) => Promise<AccountChangeOutcome>;
+};
+
 /**
  * Account actions in the sidebar. Signing out or managing the account first
- * closes the open session, saving its edits. If they cannot be saved, the user
- * stays, tries again, or discards them before the account changes.
+ * runs `beforeAccountChange` (if provided) so open edits can be saved. If they
+ * cannot be saved, the user stays, tries again, or discards them before the
+ * account changes.
  */
-export function AccountControls() {
-  const close = useSession((session) => session.close);
+export function AccountControls({ beforeAccountChange }: AccountControlsProps = {}) {
   const [leaving, setLeaving] = useState(false);
   const [unsaved, setUnsaved] = useState<Change>();
 
   async function leave(change: Change, discard = false) {
     setUnsaved(undefined);
     setLeaving(true);
-    const outcome = await close({ discard, next: change });
-    setLeaving(false);
+    let outcome: AccountChangeOutcome = "failed";
+    try {
+      if (beforeAccountChange) {
+        outcome = await beforeAccountChange({ discard, next: change });
+      } else {
+        await change();
+        outcome = "closed";
+      }
+    } catch {
+      outcome = "failed";
+    } finally {
+      setLeaving(false);
+    }
     if (outcome === "unsaved") setUnsaved(() => change);
   }
 
@@ -83,7 +107,7 @@ function ClerkControls({ leaving, leave }: LeaveProps) {
           disabled={leaving}
           onClick={() => {
             dismiss();
-            // oxlint-disable-next-line typescript/no-floating-promises -- close observes Effect and account-change failures, so leave always resolves.
+            // oxlint-disable-next-line typescript/no-floating-promises -- leave catches failures so it always resolves.
             void leave(() => clerk.openUserProfile());
           }}
         >
@@ -94,7 +118,7 @@ function ClerkControls({ leaving, leave }: LeaveProps) {
           disabled={leaving}
           onClick={() => {
             dismiss();
-            // oxlint-disable-next-line typescript/no-floating-promises -- close observes Effect and account-change failures, so leave always resolves.
+            // oxlint-disable-next-line typescript/no-floating-promises -- leave catches failures so it always resolves.
             void leave(() => clerk.signOut());
           }}
         >

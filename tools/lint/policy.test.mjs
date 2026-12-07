@@ -16,11 +16,7 @@ import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { findBrokenLinks } from "./doc-links.mjs";
-import {
-  allowedFeatureDeps,
-  legacyCrossFeatureImports,
-  normalizeRelativeImport,
-} from "./oxlint-plugin.mjs";
+import { allowedFeatureDeps } from "./oxlint-plugin.mjs";
 import { findCaseCollisions } from "./path-case.mjs";
 import { findUnknownHosts } from "./url-hosts.mjs";
 
@@ -212,40 +208,6 @@ function findTransitiveServerOnlyImports(repoRoot, entryRelDir) {
   return violations;
 }
 
-function findStaleBaselineEntries(repoRoot, baseline, allowedDeps) {
-  const stale = [];
-  for (const [fromRel, targets] of Object.entries(baseline)) {
-    const absFrom = join(repoRoot, fromRel);
-    if (!existsSync(absFrom)) {
-      stale.push({ fromRel, reason: "file does not exist" });
-      continue;
-    }
-    if (targets.length === 0) {
-      stale.push({ fromRel, reason: "baseline entry has no targets" });
-      continue;
-    }
-    if (new Set(targets).size !== targets.length) {
-      stale.push({ fromRel, reason: "baseline entry has duplicate targets" });
-    }
-    const fromFeature = fromRel.split("/")[3];
-    const allowed = new Set(allowedDeps[fromFeature] ?? []);
-    const actualTargets = new Set(
-      extractImports(readFileSync(absFrom, "utf8"))
-        .filter((spec) => spec.startsWith("."))
-        .map((spec) => normalizeRelativeImport(fromRel, spec)),
-    );
-    for (const target of targets) {
-      const toFeature = target.split("/")[3];
-      if (toFeature === fromFeature || allowed.has(toFeature)) {
-        stale.push({ fromRel, target, reason: "edge is already allowed by allowedFeatureDeps" });
-      } else if (!actualTargets.has(target)) {
-        stale.push({ fromRel, target, reason: "import is no longer present in file" });
-      }
-    }
-  }
-  return stale;
-}
-
 // Exercise the actual CLI/config seam, including package-local config discovery.
 // Generated fixtures stay outside the workspace so forbidden examples cannot leak into lint/build.
 test("lint policy rejects forbidden imports and accepts supported dependencies", () => {
@@ -278,7 +240,7 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       // shared/ isolation
       ["apps/web/shared/probe.ts", "../features/browser/view", false],
       ["apps/web/shared/probe.ts", "../platform/commands", false],
-      ["apps/web/shared/probe.ts", "../composition/providers", false],
+      ["apps/web/shared/probe.ts", "../server", false],
       ["apps/web/shared/probe.ts", "../app/page", false],
       ["apps/web/shared/probe.ts", "../agent/agent", false],
       ["apps/web/shared/probe.ts", "server-only", false],
@@ -299,7 +261,7 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       ["apps/web/platform/probe.ts", "../features/browser/region", false],
       ["apps/web/platform/probe.ts", "../shared/ui/color", false],
       ["apps/web/platform/probe.ts", "../app/page", false],
-      ["apps/web/platform/probe.ts", "../composition/server", false],
+      ["apps/web/platform/probe.ts", "../server", false],
       ["apps/web/platform/probe.ts", "../agent/agent", false],
       ["apps/web/platform/probe.ts", "./server/database", false],
       ["apps/web/platform/probe.ts", "server-only", false],
@@ -307,7 +269,7 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       ["apps/web/platform/probe.ts", "redis", false],
       ["apps/web/platform/probe.ts", "zod", true],
       ["apps/web/platform/server/probe.ts", "../../features/sessions/schema", false],
-      ["apps/web/platform/server/probe.ts", "../../composition/server", false],
+      ["apps/web/platform/server/probe.ts", "../../server", false],
       ["apps/web/platform/server/probe.ts", "../../shared/ui/color", false],
       ["apps/web/platform/server/probe.ts", "../../app/page", false],
       ["apps/web/platform/server/probe.ts", "../../agent/agent", false],
@@ -338,17 +300,17 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       ["apps/web/features/sessions/probe.ts", "../brandnew/helper", false],
 
       // feature layer upward/platform/shared boundaries
-      ["apps/web/features/browser/probe.ts", "../../composition/providers", false],
+      ["apps/web/features/browser/probe.ts", "../../server", false],
       ["apps/web/features/browser/probe.ts", "../../app/page", false],
       ["apps/web/features/browser/probe.ts", "../../agent/agent", false],
       ["apps/web/features/browser/probe.ts", "../../platform/commands", true],
       ["apps/web/features/browser/probe.ts", "../../platform/server/database", false],
       ["apps/web/features/browser/probe.ts", "../../shared/workspace/types", true],
       ["apps/web/features/account/components/probe.ts", "../server/identity", true],
-      ["apps/web/features/sessions/server/probe.ts", "../../../composition/server", false],
+      ["apps/web/features/sessions/server/probe.ts", "../../../server", false],
       ["apps/web/features/sessions/server/probe.ts", "../../../agent/agent", false],
       ["apps/web/features/sessions/server/probe.ts", "../../../platform/server/database", true],
-      ["apps/web/composition/probe.ts", "../features/browser/view", true],
+      ["apps/web/app/(workspace)/probe.ts", "../../features/browser/view", true],
 
       // features/*/commands/** isomorphism
       ["apps/web/features/browser/commands/probe.ts", "react", false],
@@ -361,7 +323,7 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       ["apps/web/features/browser/commands/probe.ts", "../components/BrowserView", false],
       ["apps/web/features/browser/commands/probe.ts", "../server/screenGraphql", false],
       ["apps/web/features/browser/commands/probe.ts", "server-only", false],
-      ["apps/web/features/browser/commands/probe.ts", "../../../composition/server", false],
+      ["apps/web/features/browser/commands/probe.ts", "../../../server", false],
       ["apps/web/features/browser/commands/probe.ts", "zod", true],
       ["apps/web/features/browser/commands/probe.ts", "../../../platform/commands", true],
       ["apps/web/features/browser/commands/probe.ts", "../region", true],
@@ -371,11 +333,14 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       ["apps/web/app/api/probe.ts", "redis", false],
       ["apps/web/app/api/probe.ts", "pg", false],
       ["apps/web/app/api/probe.ts", "drizzle-orm", false],
-      ["apps/web/composition/probe.ts", "redis", false],
-      ["apps/web/composition/probe.ts", "pg", false],
-      ["apps/web/composition/server.ts", "redis", true],
-      ["apps/web/composition/server.ts", "pg", true],
-      ["apps/web/composition/server.ts", "drizzle-orm", true],
+      ["apps/web/app/(workspace)/probe.ts", "redis", false],
+      ["apps/web/app/(workspace)/probe.ts", "pg", false],
+      ["apps/web/app/(workspace)/probe.ts", "../../platform/server/database", false],
+      ["apps/web/server.ts", "redis", true],
+      ["apps/web/server.ts", "pg", true],
+      ["apps/web/server.ts", "drizzle-orm", true],
+      ["apps/web/server.ts", "./platform/server/database", true],
+      ["apps/web/server.ts", "./features/sessions/server/sessions", true],
       ["apps/web/features/agent/probe.ts", "redis", false],
       ["apps/web/features/agent/server/probe.ts", "redis", true],
       ["apps/web/features/browser/probe.ts", "drizzle-orm", false],
@@ -387,7 +352,7 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       ["apps/web/agent/probe.ts", "pg", false],
       ["apps/web/agent/probe.ts", "redis", false],
       ["apps/web/agent/probe.ts", "server-only", false],
-      ["apps/web/agent/probe.ts", "../composition/server", false],
+      ["apps/web/agent/probe.ts", "../server", false],
       ["apps/web/agent/probe.ts", "../app/api/mcp/route", false],
       ["apps/web/agent/probe.ts", "../features/mcp/server/credential", true],
       ["apps/web/agent/probe.ts", "../features/agent/server/bindProof", true],
@@ -754,59 +719,6 @@ test("Eve Nitro agent modules never transitively import server-only", () => {
         "apps/web/platform/server/db.ts",
         "server-only",
       ],
-    ]);
-  } finally {
-    rmSync(fixture, { recursive: true, force: true });
-  }
-});
-
-test("legacyCrossFeatureImports shrinking baseline contains only active forbidden edges", () => {
-  assert.deepEqual(
-    findStaleBaselineEntries(root, legacyCrossFeatureImports, allowedFeatureDeps),
-    [],
-  );
-
-  const fixture = mkdtempSync(join(tmpdir(), "genomebrowser-baseline-"));
-  const write = (path, source) => {
-    mkdirSync(dirname(join(fixture, path)), { recursive: true });
-    writeFileSync(join(fixture, path), source);
-  };
-  try {
-    write(
-      "apps/web/features/browser/a.ts",
-      'import { x } from "../sessions/keep";\nexport const a = x;\n',
-    );
-    write(
-      "apps/web/features/sessions/b.ts",
-      'import { y } from "../browser/ok";\nexport const b = y;\n',
-    );
-    const stale = findStaleBaselineEntries(
-      fixture,
-      {
-        "apps/web/features/browser/a.ts": [
-          "apps/web/features/sessions/keep",
-          "apps/web/features/sessions/removed",
-        ],
-        "apps/web/features/sessions/b.ts": ["apps/web/features/browser/ok"],
-        "apps/web/features/browser/missing.ts": ["apps/web/features/sessions/x"],
-      },
-      allowedFeatureDeps,
-    );
-    assert.deepEqual(stale, [
-      {
-        fromRel: "apps/web/features/browser/a.ts",
-        target: "apps/web/features/sessions/removed",
-        reason: "import is no longer present in file",
-      },
-      {
-        fromRel: "apps/web/features/sessions/b.ts",
-        target: "apps/web/features/browser/ok",
-        reason: "edge is already allowed by allowedFeatureDeps",
-      },
-      {
-        fromRel: "apps/web/features/browser/missing.ts",
-        reason: "file does not exist",
-      },
     ]);
   } finally {
     rmSync(fixture, { recursive: true, force: true });
