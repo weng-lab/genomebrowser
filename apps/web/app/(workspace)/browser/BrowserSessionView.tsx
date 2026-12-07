@@ -4,8 +4,8 @@ import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import { AgentControlBoundary } from "../../../features/agent/components/AgentControlBoundary";
-import { useAgentControl } from "../../../features/agent/RemoteControlProvider";
+import { AgentControlBoundary } from "../../../features/mcp/components/AgentControlBoundary";
+import { useAgentControl } from "../../../features/mcp/RemoteControlProvider";
 import { BrowserView } from "../../../features/browser/components/BrowserView";
 import { useSession } from "../../../features/sessions/SessionProvider";
 

@@ -6,7 +6,7 @@ import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { act, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
-import { useRemoteControl } from "../features/agent/RemoteControlProvider";
+import { useRemoteControl } from "../features/mcp/RemoteControlProvider";
 import { useHoldSession } from "../features/sessions/SessionProvider";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";

@@ -6,7 +6,7 @@ import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
-import { useRemoteControl } from "../../agent/RemoteControlProvider";
+import { useRemoteControl } from "../../mcp/RemoteControlProvider";
 import { AgentPreferencesSetting } from "./AgentPreferencesSetting";
 
 const stateLabels = { off: "Off", connecting: "Connecting…", connected: "Connected" };

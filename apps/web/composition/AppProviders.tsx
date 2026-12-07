@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import type { ReactNode } from "react";
-import { RemoteControlProvider } from "../features/agent/RemoteControlProvider";
+import { RemoteControlProvider } from "../features/mcp/RemoteControlProvider";
 import { BrowserSvgProvider } from "../features/browser/BrowserSvg";
 import { useBrowserCommandRunner } from "../features/browser/useBrowserCommandRunner";
 import { SessionProvider } from "../features/sessions/SessionProvider";

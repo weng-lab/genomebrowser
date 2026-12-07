@@ -3,8 +3,8 @@
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import Typography from "@mui/material/Typography";
-import { AgentControlBoundary } from "../../../features/agent/components/AgentControlBoundary";
-import { useAgentControl } from "../../../features/agent/RemoteControlProvider";
+import { AgentControlBoundary } from "../../../features/mcp/components/AgentControlBoundary";
+import { useAgentControl } from "../../../features/mcp/RemoteControlProvider";
 import { RegionsPanel } from "../../../features/browser/regions/components/RegionsPanel";
 import { CurrentSessionCard } from "../../../features/sessions/components/CurrentSessionCard";
 import { useSession } from "../../../features/sessions/SessionProvider";
