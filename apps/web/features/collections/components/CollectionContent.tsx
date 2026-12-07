@@ -1,9 +1,7 @@
 "use client";
 
 import Add from "@mui/icons-material/Add";
-import Check from "@mui/icons-material/Check";
 import MoreVert from "@mui/icons-material/MoreVert";
-import SortIcon from "@mui/icons-material/Sort";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
@@ -11,14 +9,10 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
-import ListItemText from "@mui/material/ListItemText";
-import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import Paper from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import type { GridSortModel } from "@mui/x-data-grid-premium";
 import { useEffect, useState, type ReactNode } from "react";
 import { ConfirmDeleteDialog } from "../../../shared/ui/ConfirmDeleteDialog";
 import { AddTracksDialog, type AddTracks } from "../../browser/components/AddTracksDialog";
@@ -48,13 +42,13 @@ type ContentProps = { view: CollectionsView; onSelect: (view: CollectionsView) =
 
 /**
  * The page's main area for one view: a header with the view's actions, then its collections or
- * tracks. Tracks can be searched, sorted, and selected to act on together.
+ * tracks. Tracks can be searched, sorted and filtered from the column menus, and selected to act on
+ * together.
  */
 export function CollectionContent({ view, onSelect }: ContentProps) {
   const status = useCollections((state) => state.status);
   const load = useCollections((state) => state.load);
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<GridSortModel>([]);
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [dialog, setDialog] = useState<Dialog>();
 
@@ -72,10 +66,8 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
   const message = library ? undefined : statusMessage(status, load);
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 360 }}
-    >
+    // On the page itself, with no card behind it, as the design draws it.
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 360 }}>
       <ViewHeader
         title={viewTitle(view, name)}
         onBack={() => onSelect(library ? { kind: "library" } : { kind: "mine" })}
@@ -90,8 +82,6 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
         }
         search={search}
         onSearch={setSearch}
-        sort={rows ? sort : undefined}
-        onSort={setSort}
         actions={<ViewActions view={view} onOpen={(kind) => setDialog({ kind })} />}
       />
       {selection.length > 0 && (
@@ -109,8 +99,6 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
               rows={rows}
               selected={selected}
               onSelect={setSelected}
-              sort={sort}
-              onSort={setSort}
               sourceId={own?.id}
               actions={actions}
               empty={emptyText(view, search)}
@@ -131,7 +119,7 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
         onClose={() => setDialog(undefined)}
         onDone={() => setSelected([])}
       />
-    </Paper>
+    </Box>
   );
 }
 
@@ -250,8 +238,6 @@ function ViewHeader({
   menu,
   search,
   onSearch,
-  sort,
-  onSort,
   actions,
 }: {
   title: string[];
@@ -259,8 +245,6 @@ function ViewHeader({
   menu: ReactNode;
   search: string;
   onSearch: (search: string) => void;
-  sort: GridSortModel | undefined;
-  onSort: (sort: GridSortModel) => void;
   actions: ReactNode;
 }) {
   return (
@@ -303,60 +287,8 @@ function ViewHeader({
         onChange={(event) => onSearch(event.target.value)}
         sx={{ width: 220 }}
       />
-      {sort && <SortButton sort={sort} onSort={onSort} />}
       {actions}
     </Box>
-  );
-}
-
-const sortFields: [field: string | undefined, label: string][] = [
-  [undefined, "Default order"],
-  ["title", "Name"],
-  ["kind", "Type"],
-  ["fileType", "File type"],
-  ["source", "Source"],
-];
-
-function SortButton({
-  sort,
-  onSort,
-}: {
-  sort: GridSortModel;
-  onSort: (sort: GridSortModel) => void;
-}) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [current] = sort;
-  const direction = current?.sort ?? "asc";
-  const choose = (field: string | undefined, sortDirection = direction) =>
-    onSort(field ? [{ field, sort: sortDirection }] : []);
-  return (
-    <>
-      <IconButton
-        aria-label="Sort"
-        title="Sort"
-        onClick={(event) => setAnchor(event.currentTarget)}
-      >
-        <SortIcon />
-      </IconButton>
-      <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
-        <ListSubheader sx={{ lineHeight: 2 }}>Sort by</ListSubheader>
-        {sortFields.map(([field, label]) => (
-          <MenuItem key={label} onClick={() => choose(field)}>
-            <ListItemText>{label}</ListItemText>
-            {current?.field === field && <Check fontSize="small" sx={{ ml: 2 }} />}
-          </MenuItem>
-        ))}
-        <ListSubheader sx={{ lineHeight: 2 }}>Order</ListSubheader>
-        {(["asc", "desc"] as const).map((each) => (
-          <MenuItem key={each} disabled={!current} onClick={() => choose(current?.field, each)}>
-            <ListItemText>
-              {each === "asc" ? "Ascending (A to Z)" : "Descending (Z to A)"}
-            </ListItemText>
-            {current && direction === each && <Check fontSize="small" sx={{ ml: 2 }} />}
-          </MenuItem>
-        ))}
-      </Menu>
-    </>
   );
 }
 

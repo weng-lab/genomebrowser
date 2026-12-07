@@ -13,7 +13,6 @@ import {
   DataGridPremium,
   type GridColDef,
   type GridRowSelectionModel,
-  type GridSortModel,
 } from "@mui/x-data-grid-premium";
 import { useState } from "react";
 import { useCollections } from "../CollectionsProvider";
@@ -21,10 +20,10 @@ import type { Collection } from "../schema";
 import type { TrackRow } from "../views";
 import { TrackMenu, type TrackActions } from "./TrackMenus";
 
-// The design's grid: comfortable rows, no column menus or footer, and selection by checkbox only.
+// Comfortable rows, no footer, and selection by checkbox only. Column menus sort, filter, and
+// hide columns; grouping, aggregation, and pivoting stay off.
 const gridProps = {
   density: "standard",
-  disableColumnMenu: true,
   disableRowSelectionOnClick: true,
   disableAggregation: true,
   disablePivoting: true,
@@ -39,16 +38,21 @@ const actionsColumn = {
   width: 64,
   sortable: false,
   resizable: false,
+  filterable: false,
+  hideable: false,
+  disableColumnMenu: true,
   display: "flex",
   align: "center",
 } as const;
+
+/** The distinct values of a column, in order, for a single-select column's filter. */
+const valuesOf = <Row,>(rows: readonly Row[], value: (row: Row) => string) =>
+  [...new Set(rows.map(value))].toSorted((a, b) => a.localeCompare(b));
 
 type TrackGridProps = {
   rows: TrackRow[];
   selected: readonly string[];
   onSelect: (ids: string[]) => void;
-  sort: GridSortModel;
-  onSort: (sort: GridSortModel) => void;
   /** The user's collection the tracks are in; the Library's tracks have none. */
   sourceId: string | undefined;
   actions: TrackActions;
@@ -56,25 +60,31 @@ type TrackGridProps = {
 };
 
 /**
- * Tracks with their type, file, and source, to select and act on, one or many at a time. Signed
- * out, there is nothing to act with, so they are only listed.
+ * Tracks with their type, file, and source, to select and act on, one or many at a time, and to
+ * sort and filter from the column menus. Signed out, there is nothing to act with, so they are
+ * only listed.
  */
-export function TrackGrid({
-  rows,
-  selected,
-  onSelect,
-  sort,
-  onSort,
-  sourceId,
-  actions,
-  empty,
-}: TrackGridProps) {
+export function TrackGrid({ rows, selected, onSelect, sourceId, actions, empty }: TrackGridProps) {
   const signedIn = useCollections((state) => state.status !== "signed-out");
   const [menu, setMenu] = useState<{ row: TrackRow; anchor: HTMLElement }>();
   const columns: GridColDef<TrackRow>[] = [
-    { field: "title", headerName: "Name", flex: 2, minWidth: 220 },
-    { field: "kind", headerName: "Type", flex: 1, minWidth: 140 },
-    { field: "fileType", headerName: "File type", flex: 1, minWidth: 120 },
+    { field: "title", headerName: "Name", flex: 2, minWidth: 220, hideable: false },
+    {
+      field: "kind",
+      headerName: "Type",
+      flex: 1,
+      minWidth: 140,
+      type: "singleSelect",
+      valueOptions: valuesOf(rows, ({ kind }) => kind),
+    },
+    {
+      field: "fileType",
+      headerName: "File type",
+      flex: 1,
+      minWidth: 120,
+      type: "singleSelect",
+      valueOptions: valuesOf(rows, ({ fileType }) => fileType),
+    },
     { field: "source", headerName: "Source", flex: 1, minWidth: 110 },
   ];
   if (signedIn)
@@ -100,8 +110,8 @@ export function TrackGrid({
         checkboxSelection={signedIn}
         rowSelectionModel={{ type: "include", ids: new Set(selected) }}
         onRowSelectionModelChange={(model) => onSelect(selectedIds(model, rows))}
-        sortModel={sort}
-        onSortModelChange={onSort}
+        // Rows a filter hides would stay selected, and actions would take them unseen.
+        onFilterModelChange={() => onSelect([])}
         localeText={{ noRowsLabel: empty }}
       />
       {menu && (
@@ -158,6 +168,7 @@ export function CollectionGrid({
       headerName: "Name",
       flex: 2,
       minWidth: 220,
+      hideable: false,
       display: "flex",
       renderCell: ({ row }) => (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
@@ -179,6 +190,8 @@ export function CollectionGrid({
       headerName: "Type",
       flex: 1,
       minWidth: 160,
+      type: "singleSelect",
+      valueOptions: ["Collection", "Default collection"],
       valueGetter: (_, row) => (row.isDefault ? "Default collection" : "Collection"),
     },
     {

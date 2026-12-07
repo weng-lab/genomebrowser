@@ -36,8 +36,9 @@ function CollectionsLayout() {
     <WorkspacePage
       title="Tracks and collections"
       left={{ title: "Browse", children: <CollectionTree view={view} onSelect={setView} /> }}
+      surface="plain"
     >
-      {/* Each view starts with nothing selected or searched. */}
+      {/* Each view starts with nothing selected, searched, sorted, or filtered. */}
       <CollectionContent
         key={"id" in view ? `${view.kind}:${view.id}` : view.kind}
         view={view}

@@ -6,8 +6,9 @@ import { UndoSnackbar } from "../../../shared/ui/UndoSnackbar";
 import { useCollections } from "../CollectionsProvider";
 
 /**
- * What the latest collections operation did, at the bottom left. Deletions and changes to a
- * collection offer Undo; a deletion goes through once its offer ends.
+ * What the latest collections operation did, or what the Tracks panel added to the session, at
+ * the bottom center: one message at a time, clear of the browser's left panel and its buttons.
+ * Deletions and changes to a collection offer Undo; a deletion goes through once its offer ends.
  */
 export function CollectionsNotice() {
   const notice = useCollections((state) => state.notice);
@@ -20,6 +21,7 @@ export function CollectionsNotice() {
         message={notice?.undoable ? notice.message : ""}
         onUndo={() => void undo()}
         onClose={() => void dismiss()}
+        horizontal="center"
       />
       <Portal>
         <Snackbar
@@ -31,7 +33,7 @@ export function CollectionsNotice() {
             // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
             if (reason !== "clickaway") void dismiss();
           }}
-          anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+          anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
           slotProps={{
             content: {
               role: notice?.severity === "error" ? "alert" : "status",
