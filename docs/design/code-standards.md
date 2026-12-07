@@ -5,8 +5,8 @@ Product and implementation constraints that lint and TypeScript cannot enforce. 
 ## React and browser instances
 
 - **Reactive props:** A prop read only on mount must be named `initial*` or `default*`. Every other prop stays reactive; do not copy it into state and ignore later updates.
-- **Independent instances:** Browser instances are independent unless the host passes the same stores. Scope providers, refs, and mutable resources to one instance — never add module-level registries, globals, or side channels.
-- **Single operation owner:** Give one owner the full lifecycle of an operation (start, transient state, commit, interruption, cleanup) rather than splitting flags or cancellation across callers. Extend existing owners (`GenomeBrowser`, `BrowserProvider`, `BrowserCanvas`, stores, track modules) instead of adding pass-through wrappers or compatibility shims unless asked.
+- **Independent instances:** Browser instances are independent unless the host passes the same stores. Scope providers, refs, and mutable resources to one instance — never add module-level registries, globals, or side channels (for example, image export takes `svgRef` on `GenomeBrowser`, not a registry keyed by browser store, rejected in #379).
+- **Single operation owner:** Give one owner the full lifecycle of an operation (start, transient state, commit, interruption, cleanup) rather than splitting flags or cancellation across callers. Extend existing owners (`GenomeBrowser`, `BrowserProvider`, `BrowserCanvas`, stores, track modules) instead of adding pass-through wrappers or compatibility shims unless asked. Generalize after a second concrete use, apply the deletion test (if removing a layer only removes handoffs, delete it), and treat existing file/package boundaries as history rather than a reason to keep a bad split.
 - **Render budgets:** When re-render behavior matters, measure it with the `verify-renders` skill instead of guessing.
 
 ## Embedded UI

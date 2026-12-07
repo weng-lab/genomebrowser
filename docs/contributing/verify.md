@@ -21,7 +21,7 @@ Upload media directly to GitHub (never commit to git, enforced by `pnpm lint:med
 ## Lint & React Doctor notes
 
 - Use `react-doctor-disable-next-line` for React Doctor-only findings. Do not add catch-and-log wrappers just to silence `no-floating-promises`.
-- When changing import boundaries in `.oxlintrc.json` or `apps/web/lint/rules/import-boundaries.mjs`, update `apps/web/lint/policy.test.mjs` fixtures together.
+- When changing import boundaries in `.oxlintrc.json` or `apps/web/lint/rules/import-boundaries.mjs`, update `lint/policy.test.mjs` and `apps/web/lint/policy.test.mjs` fixtures together.
 - React Doctor does not block merging; report findings your change introduced and leave pre-existing ones alone.
 
 ## Previewing automated reviews

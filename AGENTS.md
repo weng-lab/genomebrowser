@@ -18,5 +18,6 @@ Take implementation patterns from the code. Read [docs/glossary.md](docs/glossar
 - Ask the user before adding a new cross-feature dependency edge to `allowedFeatureDeps` in `apps/web/lint/rules/import-boundaries.mjs` or committing changes from outside this session.
 - Consumer docs live in `packages/*/docs/` and ship with npm packages; update affected reference pages and `docs/03-reference/README.md` when public exports or behavior change.
 - Before changing the Next.js app, read its installed `apps/web/node_modules/next/dist/docs/index.md` and follow that version.
+- Load the `github-contribution` skill before opening, editing, or commenting on any GitHub issue or PR.
 - When user-facing features in `@weng-lab/web` change, update `.agents/skills/verify-web/` (especially its `features/` map) from the user's point of view in the same change.
 - Leave unrelated bugs, flaky checks, or tooling snags out of the current PR; check open issues first and note them at handoff.

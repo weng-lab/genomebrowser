@@ -19,5 +19,5 @@ Layer and cross-feature import boundaries are enforced by `apps/web/lint/rules/i
   1. Global MUI restyle → theme override in `shared/ui/theme.ts`.
   2. Useful to external embedding sites → `@weng-lab/genomebrowser-ui` (styled from host theme only).
   3. Frame layout shell (panels, title rows, header) → `shared/workspace/`.
-  4. Reused by ≥2 screens or features with plain props (no session/store/route/server imports) → `shared/ui/`, named for how it looks rather than its first feature; keep any stateful wrapper in `features/<feature>/components/`.
+  4. Reused by ≥2 screens or features with plain props (no session/store/route/server imports) → `shared/ui/`, named for how it looks rather than its first feature, with a section in the design gallery (`apps/web/design/Gallery.tsx`); keep any stateful wrapper in `features/<feature>/components/`.
   5. Otherwise → `features/<feature>/components/`.

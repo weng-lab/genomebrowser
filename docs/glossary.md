@@ -20,8 +20,8 @@ Domain terms for code, issues, and docs. Add new domain concepts here when two n
 - **Display mode / collection view**: Display mode is how a track module draws its data; collection view organizes a track catalog.
 - **Base-pair detail**: Per-base glyphs drawn only when zoomed in far enough.
 - **Row layout**: Packing items into rows inside one track (`row height` != `track height`; row layout != track order).
-- **Track collection / collection entry / qualified track ID**: A catalog of configured tracks for one assembly. Creating a track copies an entry's starting values; editing the track never changes the entry. A qualified track ID (`collection::entry`) identifies an entry across collections.
-- **Render demand / fetch-affecting configuration / track resources**: Render demand is the region + width requested from a track's fetcher. Track resources (readers, caches) persist across fetches and release when the track or stores unmount.
+- **Track collection / collection entry / qualified track ID**: A catalog of configured tracks for one assembly. A **collection entry** is a recipe for one track (its type, configuration, and metadata); creating a track copies those starting values so editing the track never changes the entry. A qualified track ID (`collection::entry`) identifies an entry across collections.
+- **Render demand / fetch-affecting configuration / track resources**: Render demand is the region + width requested from a track's fetcher. **Fetch-affecting configuration** is configuration whose change requires fetching again. Track resources (readers, caches) persist across fetches and release when the track or stores unmount.
 
 ## App (`apps/web`)
 
@@ -29,8 +29,8 @@ Domain terms for code, issues, and docs. Add new domain concepts here when two n
 - **Session / snapshot**: A named browsing setup for one assembly owned by one account. One **open session** per tab; its **snapshot** is serializable setup only (no fetched data, loading state, resources, or functions).
 - **Revision / conflict / save ID**: Each save advances a session's revision via server-merged section patches announced to open tabs. Conflicts happen only when merge retries exhaust (never silent overwrite). Save IDs deduplicate retried saves.
 - **Command / reply**: An isomorphic MCP action definition. **State commands** run server-side against the saved session (even with 0 tabs open); **browser commands** need DOM or browser-side fetches and run in the tab. A successful state command reply means the change was saved (for writes); a successful browser command reply means the stores accepted it and, for commands that change the session, that the session saved the change so later state commands see it. A reply never means track data finished loading.
-- **Remote control / command relay / lease**: Remote control is the per-account toggle for agent access (off blocks all agent access while manual browsing keeps working). The Redis relay bridges browser commands between server instances and the tab holding the session's lease.
-- **Agent thread / run / control lock**: One Eve conversation per session (shared across tabs until **New conversation** or session deletion). A run lives only while a tab holds the session. Control lock blocks user UI controls (not stores) during multi-step agent workflows and ends with its run.
+- **Remote control / command relay / lease**: **Remote control** is a tab's connection for receiving commands for its open session, governed by an account preference that is on by default (turning it off blocks all agent access while manual browsing keeps working). The Redis relay bridges browser commands between server instances and tabs; a session's **lease** names the one connection that receives its commands.
+- **Agent thread / run / control lock**: One Eve conversation per session (shared across tabs until **New conversation** or session deletion). A **run** is the agent's work on one message and lives only while a tab holds the session. **Control lock** blocks user UI controls (not stores) during multi-step agent workflows, ends with its run, and an agent can give back only a lock it took.
 
 ## Testing
 

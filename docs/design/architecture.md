@@ -1,6 +1,6 @@
 # Architecture
 
-Genomebrowser is built primarily for embedding in Weng Lab host sites (SCREEN, PsychSCREEN, Factorbook) while also supporting standalone developer apps. Real integration needs guide design; app-specific workflows should not require changes to browser internals.
+Genomebrowser is built primarily for embedding in Weng Lab host sites (SCREEN, PsychSCREEN, Factorbook) while also supporting standalone developer apps. Real integration needs guide design; app-specific workflows should not require changes to browser internals. Experience justifies abstractions; existing package contents are evidence, not sacred boundaries.
 
 Recorded decisions live in [docs/adr/](../adr/README.md).
 
