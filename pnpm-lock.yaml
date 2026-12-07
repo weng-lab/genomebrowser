@@ -218,6 +218,9 @@ catalogs:
     '@weng-lab/ui-components':
       specifier: 4.4.0
       version: 4.4.0
+    fflate:
+      specifier: ^0.8.3
+      version: 0.8.3
     jsdom:
       specifier: ^26.1.0
       version: 26.1.0
@@ -394,7 +397,7 @@ importers:
         specifier: ^0.31.11
         version: 0.31.11
       fflate:
-        specifier: ^0.8.3
+        specifier: 'catalog:'
         version: 0.8.3
       jsdom:
         specifier: 'catalog:'
@@ -561,7 +564,7 @@ importers:
   packages/reader:
     dependencies:
       fflate:
-        specifier: ^0.8.2
+        specifier: 'catalog:'
         version: 0.8.3
     devDependencies:
       '@typescript/native':

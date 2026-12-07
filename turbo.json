@@ -74,7 +74,13 @@
     },
     "//#format:check:root": {},
     "//#lint:policy": {
-      "inputs": ["lint/**", ".oxlintrc.json", "package.json", "pnpm-lock.yaml"]
+      "inputs": [
+        "lint/**",
+        ".oxlintrc.json",
+        "package.json",
+        "pnpm-workspace.yaml",
+        "pnpm-lock.yaml"
+      ]
     }
   }
 }

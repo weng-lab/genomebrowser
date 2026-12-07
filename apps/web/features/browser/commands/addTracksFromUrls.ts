@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hexColorSchema } from "../../../platform/color";
 import { bigBedPresetSchema, trackVisibilitySchema, urlTrackTypeSchema } from "../urlTrackTypes";
 import { defineBrowserCommand } from "./define";
 import { metadataSetInputSchema } from "./trackMetadataSchema";
@@ -24,9 +25,7 @@ const track = z.strictObject({
     .describe(
       "bigbed only: the standard BED columns to read, such as bed6 for UCSC's `bigBed 6`. Omit to choose them from the file's header.",
     ),
-  color: z
-    .string()
-    .regex(/^#[0-9a-f]{6}$/i, "Expected a color in #RRGGBB format")
+  color: hexColorSchema
     .optional()
     .describe("Track color as #RRGGBB. Omit for the type's default color."),
   visibility: trackVisibilitySchema

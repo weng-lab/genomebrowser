@@ -16,7 +16,7 @@ Look up an export below to find its documentation. Store methods and module memb
 
 ### Browser setup
 
-Image downloads: [`useTrackDownload`, `TrackDownload`, `TrackDownloadOptions`, `TrackImageFormat`](01-browserSetup/useTrackDownload.md#api). Experimental whole-browser downloads: [`useBrowserDownload`, `BrowserDownload`, `BrowserDownloadOptions`](01-browserSetup/useBrowserDownload.md#api), [`exportBrowserImage`, `saveBrowserImage`, `BrowserImage`](01-browserSetup/exportBrowserImage.md#api).
+Image downloads: [`useTrackDownload`, `TrackDownload`, `TrackDownloadOptions`, `TrackImageFormat`](01-browserSetup/useTrackDownload.md#api). Experimental whole-browser downloads: [`useBrowserDownload`, `BrowserDownload`, `BrowserDownloadOptions`](01-browserSetup/useBrowserDownload.md#api), [`exportBrowserImage`, `saveBrowserImage`, `getDefaultImageFilename`, `BrowserImage`](01-browserSetup/exportBrowserImage.md#api).
 
 | Exports                                                                             | Reference                                                                                                            |
 | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -35,7 +35,7 @@ Image downloads: [`useTrackDownload`, `TrackDownload`, `TrackDownloadOptions`, `
 | `MutationFailure`, `TrackMutationErrorCode`, `TrackMutationResult`                  | [Mutation results](01-browserSetup/trackStore.md#mutation-results)                                                   |
 | `TrackUpdate`, `TrackBaseUpdate`                                                    | [Update patches](01-browserSetup/trackStore.md#trackupdate-and-trackbaseupdate)                                      |
 
-Track sets: [`TrackSet`, `TrackSetInput`](01-browserSetup/trackSets.md#trackset-and-tracksetinput), [`getTrackBlocks`, `TrackBlock`, `TrackSetOrder`](01-browserSetup/trackSets.md#read-the-current-order-as-blocks). Hosted forms: [`TrackSettingsPanel`](03-trackDefinition/trackSettings.md#tracksettingspanel).
+Track sets and track ordering: [`TrackSet`, `TrackSetInput`](01-browserSetup/trackSets.md#trackset-and-tracksetinput), [`getTrackBlocks`, `TrackBlock`, `TrackSetOrder`, `getTrackSortFields`, `getTrackSortValueTypes`, `sortTrackItems`, `TrackSortOption`, `TrackSortRule`, `TrackSortDirection`, `TrackSortValue`, `TrackSortValueType`](01-browserSetup/trackSets.md#read-the-current-order-as-blocks). Hosted forms: [`TrackSettingsPanel`](03-trackDefinition/trackSettings.md#tracksettingspanel).
 
 ### Assemblies and regions
 

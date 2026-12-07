@@ -54,6 +54,29 @@ export function findBrokenLinks(files, exists) {
   return broken;
 }
 
+/**
+ * Lists relative links inside `packages/<pkg>/docs/**` that escape `packages/<pkg>/`.
+ * Bundled package docs ship inside `node_modules/<package>/docs/`, where upward links break.
+ */
+export function findEscapingPackageDocLinks(files) {
+  const escaping = [];
+  for (const [path, markdown] of files) {
+    const pkgMatch = path.match(/^(packages\/[^/]+)\/docs\//);
+    if (!pkgMatch) continue;
+    const pkgPrefix = `${pkgMatch[1]}/`;
+    for (const [, target] of withoutCode(markdown).matchAll(/\]\(\s*<?([^)\s>]+)>?[^)]*\)/g)) {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue;
+      const [file] = target.split("#");
+      if (!file) continue;
+      const resolved = normalize(join(dirname(path), decodeURI(file))).replaceAll("\\", "/");
+      if (!resolved.startsWith(pkgPrefix)) {
+        escaping.push([path, target]);
+      }
+    }
+  }
+  return escaping;
+}
+
 if (import.meta.main) {
   const paths = execFileSync("git", ["ls-files", "-z", "--", "*.md"], {
     encoding: "utf8",
@@ -62,9 +85,18 @@ if (import.meta.main) {
     .filter((path) => path && existsSync(path));
   const files = new Map(paths.map((path) => [path, readFileSync(path, "utf8")]));
   const broken = findBrokenLinks(files, existsSync);
+  const escaping = findEscapingPackageDocLinks(files);
   if (broken.length > 0) {
     console.error("These Markdown links point to a file or heading that does not exist:\n");
     for (const [path, target] of broken) console.error(`  ${path}: ${target}`);
+  }
+  if (escaping.length > 0) {
+    console.error(
+      "\nThese bundled package doc links escape their package directory (and will break in node_modules):\n",
+    );
+    for (const [path, target] of escaping) console.error(`  ${path}: ${target}`);
+  }
+  if (broken.length > 0 || escaping.length > 0) {
     process.exit(1);
   }
 }

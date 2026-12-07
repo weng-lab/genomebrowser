@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -59,6 +59,7 @@ export function DownloadImageDialog({
   open,
   onClose,
 }: DownloadImageDialogProps) {
+  const titleId = useId();
   // Choices outlive the dialog content so reopening keeps them.
   const [format, setFormat] = useState<TrackImageFormat>("svg");
   const [scale, setScale] = useState(2);
@@ -73,11 +74,11 @@ export function DownloadImageDialog({
       maxWidth="xs"
       open={open}
       onClose={onClose}
-      aria-labelledby="genomebrowser-download-image-title"
+      aria-labelledby={titleId}
       slotProps={{ paper: { sx: { borderRadius: 1.5 } } }}
     >
       <DialogTitle
-        id="genomebrowser-download-image-title"
+        id={titleId}
         sx={{
           alignItems: "center",
           bgcolor: "primary.dark",
@@ -138,6 +139,8 @@ function DownloadImageContent({
   onContentsChange: (contents: ImageContents) => void;
   onClose: () => void;
 }) {
+  const formatId = useId();
+  const resolutionId = useId();
   const useBrowserStore = browserStore;
   const isLoading = useBrowserStore((state) => state.isLoading);
   const { download, isDownloading, error, defaultFilename } = useBrowserDownload(
@@ -195,9 +198,9 @@ function DownloadImageContent({
             }}
           />
           <FormControl disabled={isBusy}>
-            <FormLabel id="genomebrowser-download-format">Format</FormLabel>
+            <FormLabel id={formatId}>Format</FormLabel>
             <RadioGroup
-              aria-labelledby="genomebrowser-download-format"
+              aria-labelledby={formatId}
               value={format}
               onChange={(event) => onFormatChange(event.target.value as TrackImageFormat)}
             >
@@ -213,10 +216,10 @@ function DownloadImageContent({
           </FormControl>
           {format === "png" && (
             <FormControl disabled={isBusy}>
-              <FormLabel id="genomebrowser-download-resolution">Resolution</FormLabel>
+              <FormLabel id={resolutionId}>Resolution</FormLabel>
               <RadioGroup
                 row
-                aria-labelledby="genomebrowser-download-resolution"
+                aria-labelledby={resolutionId}
                 value={scale}
                 onChange={(event) => onScaleChange(Number(event.target.value))}
               >
