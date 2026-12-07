@@ -1,5 +1,4 @@
 import type { GenomicRecord } from "../genomicFile";
-import { throwIfAborted } from "./abort";
 import { BinaryReader, type ByteOrder } from "./binaryReader";
 
 const BED_GRAPH_SECTION_TYPE = 1;
@@ -75,12 +74,12 @@ export function decodeBigWigValueBlock(
   regionEnd: number,
   signal?: AbortSignal,
 ): DecodedBigWigValueRecord[] {
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const reader = new BinaryReader(bytes, byteOrder);
   const records: DecodedBigWigValueRecord[] = [];
 
   while (reader.remaining > 0) {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     const header = readSectionHeader(reader);
 
     if (
@@ -92,7 +91,7 @@ export function decodeBigWigValueBlock(
     }
 
     for (let itemIndex = 0; itemIndex < header.itemCount; itemIndex += 1) {
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
 
       if (header.type === BED_GRAPH_SECTION_TYPE) {
         const start = reader.readUint32();
@@ -139,7 +138,7 @@ export function decodeBigWigValueBlock(
         );
       }
 
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
     }
   }
 
@@ -155,12 +154,12 @@ export function decodeBigWigZoomBlock(
   regionEnd: number,
   signal?: AbortSignal,
 ): DecodedBigWigSummaryRecord[] {
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const reader = new BinaryReader(bytes, byteOrder);
   const records: DecodedBigWigSummaryRecord[] = [];
 
   while (reader.remaining > 0) {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     const recordChromosomeId = reader.readUint32();
     const start = reader.readUint32();
     const end = reader.readUint32();
@@ -184,7 +183,7 @@ export function decodeBigWigZoomBlock(
         mean: sum / validCount,
       });
     }
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
   }
 
   return records;

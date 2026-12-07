@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { BigBedParseError } from "../bigBedParseError";
 import type { GenomicRecord } from "../genomicFile";
-import { throwIfAborted } from "./abort";
 import { BinaryReader, type ByteOrder } from "./binaryReader";
 
 type AwaitedSchemaOutput<Schema extends z.ZodObject> = {
@@ -38,13 +37,13 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
   fieldNames: readonly string[],
   signal?: AbortSignal,
 ): Promise<ParsedBigBedRecord<Schema>[]> {
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const reader = new BinaryReader(bytes, byteOrder);
   const decoder = new TextDecoder();
   const records: ParsedBigBedRecord<Schema>[] = [];
 
   while (reader.remaining > 0) {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     const recordChromosomeId = reader.readUint32();
     const start = reader.readUint32();
     const end = reader.readUint32();
@@ -60,7 +59,7 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
 
     const payload = decoder.decode(bytes.subarray(payloadStart, payloadEnd));
     const tokens = payload.length === 0 ? [] : payload.split("\t");
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     if (tokens.length < fieldNames.length) {
       const result = z.array(z.string()).min(fieldNames.length).safeParse(tokens);
       if (!result.success) {
@@ -80,7 +79,7 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
     defineOwnProperty(record, "end", end);
     for (let index = 0; index < fieldNames.length; index += 1) {
       const fieldName = fieldNames[index];
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       const result = await schema.shape[fieldName]!.safeParseAsync(tokens[index]);
       if (!result.success) {
         throw new BigBedParseError(result.error, {
@@ -93,12 +92,12 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
         });
       }
       const parsed = result.data;
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       defineOwnProperty(record, fieldName, parsed);
     }
     defineOwnProperty(record, "fields", tokens.slice(fieldNames.length));
     records.push(record as ParsedBigBedRecord<Schema>);
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
   }
 
   return records;
