@@ -1,6 +1,7 @@
 "use client";
 
 import Add from "@mui/icons-material/Add";
+import FilterList from "@mui/icons-material/FilterList";
 import MoreVert from "@mui/icons-material/MoreVert";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -13,7 +14,8 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useEffect, useState, type ReactNode } from "react";
+import { gridPreferencePanelStateSelector, useGridApiRef } from "@mui/x-data-grid-premium";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmDeleteDialog } from "../../../shared/ui/ConfirmDeleteDialog";
 import { AddTracksDialog, type AddTracks } from "../../browser/components/AddTracksDialog";
 import { checkTracksFromUrls } from "../../browser/urlTracks";
@@ -28,7 +30,7 @@ import {
   type CollectionsView,
   type TrackRow,
 } from "../views";
-import { CollectionGrid, TrackGrid } from "./CollectionGrids";
+import { CollectionGrid, TrackGrid, type GridApiRef } from "./CollectionGrids";
 import { CollectionNameDialog } from "./CollectionNameDialog";
 import { TargetMenu, useTrackActions, type TrackActions } from "./TrackMenus";
 
@@ -51,6 +53,8 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [dialog, setDialog] = useState<Dialog>();
+  const apiRef = useGridApiRef();
+  const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null);
 
   useEffect(() => void load(), [load]);
 
@@ -82,29 +86,36 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
         }
         search={search}
         onSearch={setSearch}
+        filter={!message && <FilterButton apiRef={apiRef} ref={setFilterAnchor} />}
         actions={<ViewActions view={view} onOpen={(kind) => setDialog({ kind })} />}
       />
-      {selection.length > 0 && (
-        <SelectionBar
-          rows={selection}
-          sourceId={own?.id}
-          actions={actions}
-          onDone={() => setSelected([])}
-        />
-      )}
       <Box sx={{ flexGrow: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
         {message ??
           (rows ? (
             <TrackGrid
+              apiRef={apiRef}
+              filterAnchor={filterAnchor}
               rows={rows}
               selected={selected}
               onSelect={setSelected}
+              selectionBar={
+                selection.length > 0 && (
+                  <SelectionBar
+                    rows={selection}
+                    sourceId={own?.id}
+                    actions={actions}
+                    onDone={() => setSelected([])}
+                  />
+                )
+              }
               sourceId={own?.id}
               actions={actions}
               empty={emptyText(view, search)}
             />
           ) : (
             <CollectionGrid
+              apiRef={apiRef}
+              filterAnchor={filterAnchor}
               collections={collections}
               onOpen={({ id }) => onSelect({ kind: "collection", id })}
               onRename={({ id, name }) => setDialog({ kind: "rename", id, name })}
@@ -238,6 +249,7 @@ function ViewHeader({
   menu,
   search,
   onSearch,
+  filter,
   actions,
 }: {
   title: string[];
@@ -245,6 +257,7 @@ function ViewHeader({
   menu: ReactNode;
   search: string;
   onSearch: (search: string) => void;
+  filter: ReactNode;
   actions: ReactNode;
 }) {
   return (
@@ -287,8 +300,41 @@ function ViewHeader({
         onChange={(event) => onSearch(event.target.value)}
         sx={{ width: 220 }}
       />
+      {filter}
       {actions}
     </Box>
+  );
+}
+
+/**
+ * Opens the grid's filter panel below itself, the same panel a column menu's Filter opens, or
+ * closes it. The panel closes as the pointer comes up outside it, before this button's click, so
+ * the click opens the panel only if it was closed when the pointer went down.
+ */
+function FilterButton({
+  apiRef,
+  ref,
+}: {
+  apiRef: GridApiRef;
+  ref: (element: HTMLElement | null) => void;
+}) {
+  const wasOpen = useRef(false);
+  return (
+    <IconButton
+      ref={ref}
+      aria-label="Filter"
+      title="Filter"
+      aria-haspopup="dialog"
+      onPointerDown={() => {
+        wasOpen.current = apiRef.current ? gridPreferencePanelStateSelector(apiRef).open : false;
+      }}
+      onClick={() => {
+        if (!wasOpen.current) apiRef.current?.showFilterPanel();
+        wasOpen.current = false;
+      }}
+    >
+      <FilterList />
+    </IconButton>
   );
 }
 
@@ -350,21 +396,11 @@ function SelectionBar({
   const signedIn = useCollections((state) => state.status !== "signed-out");
   const [menu, setMenu] = useState<{ mode: "copy" | "move"; anchor: HTMLElement }>();
   return (
+    // Fills the column header row it replaces while rows are selected.
     <Box
       role="toolbar"
       aria-label="Selection"
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        flexWrap: "wrap",
-        gap: 1,
-        mx: 2,
-        mb: 1.5,
-        px: 1.5,
-        py: 1,
-        borderRadius: 1,
-        bgcolor: "action.selected",
-      }}
+      sx={{ display: "flex", alignItems: "center", gap: 1, flexGrow: 1, minWidth: 0, px: 1.25 }}
     >
       <Typography variant="body2" sx={{ mr: 1 }}>
         {rows.length} {rows.length === 1 ? "track" : "tracks"} selected
