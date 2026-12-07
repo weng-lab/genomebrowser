@@ -13,7 +13,7 @@ Then read what the change needs:
 - Tests and handoff: [testing](docs/contributing/testing.md), [verify](docs/contributing/verify.md)
 - Recorded decisions: [ADRs](docs/adr/README.md)
 
-Before handing off a change, run `pnpm format`, `pnpm verify`, and `pnpm run doctor` from the repository root.
+Before handing off a change, run `pnpm format`, `pnpm verify`, and `pnpm run doctor` from the repository root. For user-facing UI or interaction changes in `@weng-lab/web` (or package UI rendered in it), also run the `verify-web` skill to verify the flow live and capture PR evidence.
 
 Cross-feature imports in `apps/web/features/` are default-deny via `allowedFeatureDeps` in `apps/web/lint/rules/import-boundaries.mjs`; ask the user before adding a new cross-feature dependency edge.
 
