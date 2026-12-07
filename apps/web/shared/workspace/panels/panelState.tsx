@@ -15,6 +15,7 @@ type PanelState = {
   leftOpen: boolean;
   /** The id of the left panel a navigation entry chose. `useShownLeftPanel` reads which shows. */
   leftPanel: string | undefined;
+  /** Starts hidden, so a page's tools stay out of the way until the user asks for one. */
   rightOpen: boolean;
   leftWidth: number;
   rightWidth: number;
@@ -28,7 +29,7 @@ function createPanelState() {
   return createStore<PanelState>((set) => ({
     leftOpen: true,
     leftPanel: undefined,
-    rightOpen: true,
+    rightOpen: false,
     leftWidth: sidePanelSizes.left.defaultWidth,
     rightWidth: sidePanelSizes.right.defaultWidth,
     toggle: (side) =>

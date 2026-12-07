@@ -6,7 +6,7 @@ Agent chat lets a signed-in user ask the integrated agent in the browser's `AI A
 
 - `chat-send` sends a message from `Message the agent` with `Send` (or Enter), shows it under `You` in the `Agent conversation` log, and shows the agent's reply and tool steps under `Agent`.
 - `chat-stop` shows `Stop` and `Working…` while a run is in progress; `Stop` ends the run and keeps changes already applied.
-- `chat-tab` shows the chat as the `AI Assist` tab, the first tab in the right panel's tab strip. Tabs that are not shown appear as their icon only, named in a tooltip; the shown tab has its title and a `Close AI Assist` button. Closing removes the tab from the strip but keeps the conversation and any run going; the `AI Assist` button in the title row opens it again as it was. The strip ends in a `New tab` button that opens the `New tab` launcher, headed `Open a tab`, listing every tab the panel offers; choosing one opens it in the launcher's place. Closing the last tab leaves the launcher, and closing the launcher hides the panel.
+- `chat-tab` shows the chat as the `AI Assist` tab in the right panel's tab strip, opened from the title row's `AI Assist` button or the launcher. Tabs that are not shown appear as their icon only, named in a tooltip; the shown tab has its title and a `Close AI Assist` button. Closing removes the tab from the strip but keeps the conversation and any run going; the `AI Assist` button in the title row opens it again as it was. The strip ends in a `New tab` button that opens the `New tab` launcher, headed `Open a tab`, listing every tab the panel offers; choosing one opens it in the launcher's place. Closing the last tab leaves the launcher, and closing the launcher hides the panel.
 - `chat-thread` keeps one conversation per session: it reappears after a reload, and `New conversation` (shown only when no run is in progress) starts it clean.
 - `chat-switch-warning` asks `Your agent is still working. Switching sessions will stop it.` before opening another session during a run.
 - `control-lock` dims the browser and shows `The agent has control of the browser while it works.` with `Stop` while the agent holds control; an external MCP client's hold shows `Take back control` instead.
@@ -14,7 +14,7 @@ Agent chat lets a signed-in user ask the integrated agent in the browser's `AI A
 
 ## How to get to it (user POV)
 
-- On `/browser/<id>`, the right panel shows the `AI Assist` tab by default. If the tab is closed or the panel hidden, click the `AI Assist` button at the right end of the title row. `Ctrl+Alt+B` and the panel's `Hide right panel` button hide or show the whole right panel and keep its tabs; with no tab open, `Ctrl+Alt+B` shows the launcher. The message box is enabled once the tab reads `Connected.`.
+- On `/browser/<id>`, the right panel starts hidden. Click the `AI Assist` button at the right end of the title row to open the `AI Assist` tab. The toggle at the window's far right (`Show right panel` or `Hide right panel`) and `Ctrl+Alt+B` show or hide the whole right panel and keep its tabs; showing it with no tab open shows the launcher. The message box is enabled once the tab reads `Connected.`.
 - Click `Settings` in the navigation rail (or visit `/settings`) and find `Agent preferences`.
 
 ## Driving it with verify-web

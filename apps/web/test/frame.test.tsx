@@ -41,19 +41,22 @@ function setup() {
     ),
   );
 }
+/** The header's right panel toggle, apart from the title row's button for the main tab. */
+const rightToggle = () =>
+  container.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Control+Alt+b"]')!;
 it("renders native navigation and page-owned title, content, and panels", () => {
   setup();
   expect(container.querySelector('nav a[aria-current="page"]')?.getAttribute("href")).toBe("/home");
   expect(container.querySelector("header h1")?.textContent).toBe("Overview");
   expect(container.querySelector("main")?.textContent).toBe("Home content");
   expect(container.querySelector("#left-panel h2")?.textContent).toBe("Projects");
-  expect(container.querySelector('#right-panel [role="tab"]')?.textContent).toBe("Assistant");
-  expect(container.querySelector('#right-panel [role="tabpanel"]')?.textContent).toBe(
-    "Assistant content",
-  );
+  // The right panel starts hidden, on the launcher that lists the page's tabs.
+  expect(container.querySelector("#right-panel")?.hasAttribute("inert")).toBe(true);
+  expect(container.querySelector('#right-panel [role="menuitem"]')?.textContent).toBe("Assistant");
 });
 it("collapses independently and restores panels through accessible controls", () => {
   setup();
+  act(() => rightToggle().click());
   const toggle = container.querySelector<HTMLButtonElement>('button[aria-controls="left-panel"]')!;
   act(() => toggle.click());
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -62,24 +65,34 @@ it("collapses independently and restores panels through accessible controls", ()
   act(() => toggle.click());
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
 });
-it("keeps the right panel's button in the title row and hides the panel from its own button", () => {
+it("shows the right panel on the launcher from its toggle, and on the main tab from the title row's button", () => {
   setup();
   const button = () =>
     container.querySelector<HTMLButtonElement>('header button[aria-controls="right-panel"]')!;
+  const hidden = () => container.querySelector("#right-panel")?.hasAttribute("inert");
+  const selected = () =>
+    container.querySelector('#right-panel [role="tab"][aria-selected="true"]')?.textContent;
   expect(button().textContent).toBe("Assistant");
-  expect(button().getAttribute("aria-expanded")).toBe("true");
+  expect(button().getAttribute("aria-expanded")).toBe("false");
+  expect(rightToggle().getAttribute("aria-label")).toBe("Show right panel");
 
-  act(() =>
-    container
-      .querySelector<HTMLButtonElement>('#right-panel button[aria-label="Hide right panel"]')!
-      .click(),
-  );
-  expect(container.querySelector("#right-panel")?.hasAttribute("inert")).toBe(true);
+  act(() => rightToggle().click());
+  expect(hidden()).toBe(false);
+  expect(selected()).toBe("New tab");
+  expect(rightToggle().getAttribute("aria-expanded")).toBe("true");
   expect(button().getAttribute("aria-expanded")).toBe("false");
 
   act(() => button().click());
-  expect(container.querySelector("#right-panel")?.hasAttribute("inert")).toBe(false);
+  expect(selected()).toBe("Assistant");
+  expect(container.querySelector('#right-panel [role="tabpanel"]:not([inert])')?.textContent).toBe(
+    "Assistant content",
+  );
   expect(button().getAttribute("aria-expanded")).toBe("true");
+
+  act(() => rightToggle().click());
+  expect(hidden()).toBe(true);
+  expect(button().getAttribute("aria-expanded")).toBe("false");
+  expect(rightToggle().getAttribute("aria-expanded")).toBe("false");
 });
 
 it("renders page-supplied content without side panels and a sidebar footer", () => {
@@ -156,9 +169,7 @@ it("toggles panels with keyboard shortcuts and ignores input fields", () => {
     container.querySelector('button[aria-controls="left-panel"]')?.getAttribute("aria-expanded"),
   ).toBe("false");
   key(document, true);
-  expect(
-    container.querySelector('button[aria-controls="right-panel"]')?.getAttribute("aria-expanded"),
-  ).toBe("false");
+  expect(rightToggle().getAttribute("aria-expanded")).toBe("true");
   const input = document.createElement("input");
   container.append(input);
   input.focus();
@@ -167,9 +178,7 @@ it("toggles panels with keyboard shortcuts and ignores input fields", () => {
   expect(
     container.querySelector('button[aria-controls="left-panel"]')?.getAttribute("aria-expanded"),
   ).toBe("false");
-  expect(
-    container.querySelector('button[aria-controls="right-panel"]')?.getAttribute("aria-expanded"),
-  ).toBe("false");
+  expect(rightToggle().getAttribute("aria-expanded")).toBe("true");
 });
 
 it("shows the left panel of the page's first navigation entry, whatever order the page lists", () => {

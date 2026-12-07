@@ -32,9 +32,11 @@ export type WorkspacePageProps = {
    */
   left?: WorkspacePanel | readonly WorkspacePanel[];
   /**
-   * The tabs the right panel can show. Only open tabs show: content inside the page opens one
-   * with `useOpenTab`. The first is the page's main tab: it starts open, and the title row's
-   * button shows it. Closing it keeps its content mounted, so it reopens as it was.
+   * The tabs the right panel can show. The panel starts hidden, and the header's toggle shows
+   * it on the launcher, which lists these. Only open tabs show: content inside the page opens
+   * one with `useOpenTab`. The first is the page's main tab: the title row's button shows it,
+   * and its content stays mounted from the start, so it keeps working while the tab is closed
+   * and reopens as it was.
    */
   right?: readonly WorkspaceTab[];
   /**
@@ -102,6 +104,16 @@ export function WorkspacePage({
               />
             )
           }
+          rightToggle={
+            main && (
+              <PanelToggleButton
+                side="right"
+                open={tabs.visible}
+                onToggle={tabs.toggle}
+                tooltipPlacement="bottom"
+              />
+            )
+          }
         />
         <SidePanel side="left" panel={shownLeft} open={leftOpen} animate={transitionEnabled} />
         <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
@@ -127,6 +139,7 @@ export function WorkspacePage({
               )
             }
             clearLeftToggle={shownLeft !== undefined && !leftOpen}
+            clearRightToggle={main !== undefined && !tabs.visible}
             animate={transitionEnabled}
           />
           <Box
@@ -146,7 +159,6 @@ export function WorkspacePage({
             onSelect={tabs.selectTab}
             onClose={tabs.closeTab}
             onNewTab={tabs.openLauncher}
-            onHide={tabs.hide}
           />
         </TabMemoryProvider>
       </Box>

@@ -80,8 +80,6 @@ function render(ids = Object.keys(TITLES), scope?: string) {
     ),
   );
 }
-const setup = () => render();
-
 const tabs = () =>
   [...container.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
 const selected = () =>
@@ -99,6 +97,7 @@ const clickText = (text: string) =>
   );
 const close = (title: string) => click(`#right-panel [aria-label="Close ${title}"]`);
 const mainButton = 'header button[aria-controls="right-panel"]';
+const panelToggle = 'button[aria-keyshortcuts="Control+Alt+b"]';
 const newTab = '#right-panel button[aria-label="New tab"]';
 const entries = () =>
   [...container.querySelectorAll('#right-panel [role="menuitem"]')].map((item) => item.textContent);
@@ -126,8 +125,34 @@ const toggleRightPanel = () =>
       );
     }
   });
+/** Renders the page and opens its main tab, which most tests start from. */
+const setup = () => {
+  render();
+  click(mainButton);
+};
 
-it("opens only the main tab at first, and opens another tab once however often it is asked", () => {
+it("starts hidden on the launcher, with the main tab's content already mounted", () => {
+  render();
+  expect(panelHidden()).toBe(true);
+  // The main tab works while closed, as AI Assist keeps its connection and runs.
+  expect(container.querySelector("#right-panel")!.textContent).toContain("Assist 0");
+
+  click(panelToggle);
+  expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["New tab"]);
+  expect(entries()).toEqual(["Assist", "Settings", "Download", "Sort"]);
+  launch("Assist");
+  expect(tabs()).toEqual(["Assist"]);
+});
+
+it("opens a tab in the hidden panel's launcher place and shows the panel", () => {
+  render();
+  clickText("Open settings");
+  expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["Settings"]);
+});
+
+it("opens another tab once however often it is asked", () => {
   setup();
   expect(tabs()).toEqual(["Assist"]);
   expect(shownContent()).toBe("Assist 0");
@@ -141,7 +166,7 @@ it("opens only the main tab at first, and opens another tab once however often i
 
 it("opens a tab and shows the panel after the panel was hidden", () => {
   setup();
-  click('#right-panel button[aria-label="Hide right panel"]');
+  click(panelToggle);
   expect(panelHidden()).toBe(true);
   clickText("Open settings");
   expect(panelHidden()).toBe(false);
@@ -286,6 +311,7 @@ it("opens the tab chosen in the launcher in its place and moves focus to it", ()
 
 it("closes every tab but the main one when the page's scope changes, keeping the main tab's state", () => {
   render(undefined, "alpha");
+  click(mainButton);
   clickText("Assist 0");
   clickText("Open settings");
   clickText("Open download");

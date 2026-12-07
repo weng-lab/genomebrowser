@@ -95,16 +95,22 @@ type RightTabsOptions = {
   returnFocus: () => void;
 };
 
-/** The right panel's tabs for one page. The page starts with its main tab, the first of `tabs`, open. */
+/**
+ * The right panel's tabs for one page. Only the launcher starts open, so showing the panel
+ * before opening a tab lists what it offers. The main tab, the first of `tabs`, opens like any
+ * other, but its content is mounted from the start.
+ */
 export function useRightTabs(
   tabs: readonly WorkspaceTab[],
   { scope, returnFocus }: RightTabsOptions,
 ) {
   const main = tabs[0];
-  const [state, dispatch] = useReducer(reduce, main?.id, (id) => ({
-    open: id === undefined ? [] : [id],
-    active: id,
-  }));
+  const [state, dispatch] = useReducer(
+    reduce,
+    main !== undefined,
+    (offered): TabState =>
+      offered ? { open: [LAUNCHER], active: LAUNCHER } : { open: [], active: undefined },
+  );
   // Tool tabs show what they belonged to when they opened, so a new scope closes them.
   const [tabScope, setTabScope] = useState(scope);
   if (scope !== tabScope) {

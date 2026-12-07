@@ -10,7 +10,6 @@ import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
 import { primarySurfaceSx, visuallyHidden } from "../../ui/theme";
 import { sidePanelSizes, usePanelState } from "./panelState";
-import { PanelToggleButton } from "./PanelToggleButton";
 import { Resizable } from "./Resizable";
 import { TabIdProvider } from "./tabMemory";
 import type { WorkspaceTab } from "../types";
@@ -28,13 +27,13 @@ type TabbedPanelProps = {
   onClose: (id: string) => void;
   /** Opens the launcher, or shows it if it is already open. */
   onNewTab: () => void;
-  onHide: () => void;
 };
 
 /**
  * The right panel: a compact strip of closable tabs in its title row over the shown tab's
  * content. Inactive tabs shrink to their icon, so many fit in a narrow panel. Open tabs stay
- * mounted while another shows, so their state survives.
+ * mounted while another shows, so their state survives. The header's right panel toggle sits
+ * over the row's right end.
  */
 export function TabbedPanel({
   main,
@@ -45,7 +44,6 @@ export function TabbedPanel({
   onSelect,
   onClose,
   onNewTab,
-  onHide,
 }: TabbedPanelProps) {
   const baseId = useId();
   const tabId = (id: string) => `${baseId}tab-${id}`;
@@ -96,7 +94,7 @@ export function TabbedPanel({
           bgcolor: "background.paper",
         }}
       >
-        <Box sx={{ ...titleRowSx(), ...primarySurfaceSx, pl: 0, pr: 0.5 }}>
+        <Box sx={{ ...titleRowSx({ clearRight: true }), ...primarySurfaceSx, pl: 0 }}>
           <Tabs
             ref={strip}
             value={active?.id ?? false}
@@ -176,8 +174,6 @@ export function TabbedPanel({
               <Add sx={{ fontSize: 20 }} />
             </IconButton>
           </Tooltip>
-          <Box sx={{ flexGrow: 1 }} />
-          <PanelToggleButton side="right" open onToggle={onHide} tooltipPlacement="bottom" />
         </Box>
         <Box ref={panels} sx={{ position: "relative", flexGrow: 1, minHeight: 0 }}>
           {mounted.map((tab) => {
