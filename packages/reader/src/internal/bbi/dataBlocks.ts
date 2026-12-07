@@ -1,5 +1,4 @@
 import { unzlibSync } from "fflate";
-import { throwIfAborted } from "../abort";
 import type { ExactRangeOptions } from "../httpRange";
 import { RequestRangeReader } from "../requestRangeReader";
 import type { BbiHeader } from "./commonHeader";
@@ -129,20 +128,20 @@ export async function readBbiDataBlocks(
       if (range === undefined) return;
 
       try {
-        throwIfAborted(options?.signal);
+        options?.signal?.throwIfAborted();
         const mergedBytes = await reader.readExact(range.offset, range.size);
-        throwIfAborted(options?.signal);
+        options?.signal?.throwIfAborted();
 
         for (const plannedBlock of range.blocks) {
-          throwIfAborted(options?.signal);
+          options?.signal?.throwIfAborted();
           const start = Number(plannedBlock.offsetInRange);
           const end = start + Number(plannedBlock.reference.size);
           const compressedBytes = mergedBytes.slice(start, end);
           let bytes: Uint8Array<ArrayBufferLike> = compressedBytes;
           if (header.uncompressBufferSize > 0) {
-            throwIfAborted(options?.signal);
+            options?.signal?.throwIfAborted();
             bytes = decompressBlock(compressedBytes, header.uncompressBufferSize);
-            throwIfAborted(options?.signal);
+            options?.signal?.throwIfAborted();
           }
           blocks[plannedBlock.referenceIndex] = {
             ...plannedBlock.reference,
@@ -163,7 +162,7 @@ export async function readBbiDataBlocks(
   const workerCount = Math.min(MAX_CONCURRENT_MERGED_RANGES, ranges.length);
   await Promise.all(Array.from({ length: workerCount }, () => readRange()));
   if (failed) throw failure;
-  throwIfAborted(options?.signal);
+  options?.signal?.throwIfAborted();
   return blocks.map((block) => {
     if (block === undefined) throw new Error("BBI data block was not loaded");
     return block;

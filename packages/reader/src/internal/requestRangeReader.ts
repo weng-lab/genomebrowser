@@ -1,4 +1,3 @@
-import { throwIfAborted } from "./abort";
 import { readBoundedRange, readExactRange, type ExactRangeOptions } from "./httpRange";
 
 export class RequestRangeReader {
@@ -31,14 +30,14 @@ export class RequestRangeReader {
   }
 
   async readExact(offset: bigint, length: bigint): Promise<Uint8Array> {
-    throwIfAborted(this.signal);
+    this.signal?.throwIfAborted();
     const covered = this.#coveredSlice(offset, length, length);
     if (covered !== undefined) return covered;
     return readExactRange(this.#url, offset, length, this.#options);
   }
 
   async readBounded(offset: bigint, minLength: bigint, maxLength: bigint): Promise<Uint8Array> {
-    throwIfAborted(this.signal);
+    this.signal?.throwIfAborted();
     const covered = this.#coveredSlice(offset, minLength, maxLength);
     if (covered !== undefined) return covered;
     return readBoundedRange(this.#url, offset, minLength, maxLength, this.#options);
