@@ -26,8 +26,6 @@ type ChatProps = { sessionId: string; signal: AbortSignal; connected: boolean };
 /** The browser session's agent thread, remounted when the browser session changes. */
 export function AgentChat({ sessionId, signal, connected }: ChatProps) {
   const thread = useAgentThread(sessionId, signal);
-  const control = useAgentControlHandle();
-  useEffect(() => () => control.release("panel"), [control]);
   if (thread.status === "loading")
     return (
       <Typography component="output" variant="body2" color="text.secondary">
@@ -70,7 +68,8 @@ function Conversation({
     },
     [replace],
   );
-  const agent = useAgentSession(sessionId, saved, signal, onLost);
+  const control = useAgentControlHandle();
+  const agent = useAgentSession(sessionId, saved, signal, onLost, control);
   const [draft, setDraft] = useState("");
   const transcript = useRef<HTMLDivElement>(null);
   const pending = openInteractions(agent.view).filter((item) => item.answer === undefined);
@@ -99,23 +98,17 @@ function Conversation({
   }
 
   // Stop in the browser's control banner stops this run while it holds control,
-  // and a run that ends—or leaves view when the chat unmounts—gives back panel
-  // control so the lock never outlives its run. Control another agent holds stays.
-  const control = useAgentControlHandle();
+  // and a settled or idle conversation gives back any panel lock it took.
+  // Active runs that outlive this view keep lock and Stop ownership in `useAgentSession`.
   useEffect(() => {
     if (!running) return;
-    const unregister = control.onStop(() => {
+    return control.onStop(() => {
       agent.store.cancel().catch(report);
     });
-    return () => {
-      unregister();
-      control.release("panel");
-    };
   }, [running, control, agent.store, report]);
   useEffect(() => {
     if (!running && agent.status !== "resuming") control.release("panel");
   }, [running, agent.status, control]);
-  useEffect(() => () => control.release("panel"), [control]);
 
   // Switching sessions or leaving the page stops a run, so ask first.
   useHoldSession(
