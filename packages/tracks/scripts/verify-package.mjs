@@ -13,6 +13,7 @@ const trackNames = [
   "bulkbed",
   "cave",
   "ccre",
+  "clingen",
   "dynseq",
   "gene",
   "methylc",
@@ -28,6 +29,7 @@ const expectedRuntimeExports = new Map([
   ["./cave", ["caveModule"]],
   ["./dynseq", ["dynseqModule", "NUCLEOTIDE_COLORS", "NUCLEOTIDE_GLYPHS"]],
   ["./ccre", ["ccreBigBedModule", "checkCcreBigBedFiles"]],
+  ["./clingen", ["clinGenModule", "createClinGenTrackSet"]],
   ["./gene", ["geneModule", "checkGeneFiles", "getGeneDatasetsForAssembly", "getGeneDatasetTitle"]],
   ["./methylc", ["methylCModule"]],
   [

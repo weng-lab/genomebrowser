@@ -19,6 +19,10 @@ export const knownHosts = new Set([
   "genome.ucsc.edu",
   "www.genome.ucsc.edu",
   "hgdownload.soe.ucsc.edu",
+  // ClinGen curation summaries, criteria specifications, and expert panels
+  "search.clinicalgenome.org",
+  "cspec.genome.network",
+  "clinicalgenome.org",
   // Specifications, tools, and services the docs and config reference
   "www.w3.org",
   "json-schema.org",
