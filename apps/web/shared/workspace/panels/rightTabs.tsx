@@ -1,5 +1,6 @@
 "use client";
 
+import { arrayMove } from "@dnd-kit/sortable";
 import Apps from "@mui/icons-material/Apps";
 import { createContext, useCallback, useContext, useReducer, useState } from "react";
 import { flushSync } from "react-dom";
@@ -74,11 +75,11 @@ function reduce(state: TabState, action: TabAction): TabState {
       // The launcher stays last, where the next tab opens, so it neither moves nor is passed.
       if (id === over || id === LAUNCHER || over === LAUNCHER) return state;
       const { open, active } = visibleTabs(state, action.listed);
+      const from = open.indexOf(id);
       const to = open.indexOf(over);
-      if (to === -1 || !open.includes(id)) return state;
-      const moved = open.filter((tab) => tab !== id);
-      moved.splice(to, 0, id);
-      return { open: moved, active };
+      if (from === -1 || to === -1) return state;
+      // As the sortable strip places it while dragging.
+      return { open: arrayMove([...open], from, to), active };
     }
   }
 }

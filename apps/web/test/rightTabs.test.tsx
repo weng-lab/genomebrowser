@@ -368,6 +368,12 @@ it("moves the focused tab with Ctrl+Shift+PageUp and PageDown, keeping its state
   expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
   expect(document.activeElement?.textContent).toBe("Download");
   expect(selected()).toBe("New tab");
+  // Focus stays on the moved tab, so the panel says where it went.
+  expect(
+    [...container.querySelectorAll('#right-panel [role="status"]')].map(
+      (region) => region.textContent,
+    ),
+  ).toContain("Moved the Download tab to place 1 of 4.");
   // The ends stay put: nothing moves before the first tab, and nothing passes the launcher.
   move("Download", "PageUp");
   move("Settings", "PageDown");

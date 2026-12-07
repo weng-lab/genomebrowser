@@ -1,6 +1,7 @@
 import {
   DndContext,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type Announcements,
@@ -22,9 +23,10 @@ import {
   type ComponentProps,
   type KeyboardEvent,
   type MouseEvent,
-  type PointerEvent,
+  type SyntheticEvent,
   useId,
   useRef,
+  useState,
 } from "react";
 import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
@@ -73,9 +75,13 @@ export function TabbedPanel({
   movable,
   onMove,
 }: TabbedPanelProps) {
-  // A press moves a tab only once dragged a few pixels, so clicking still selects it.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors = useSensors(
+    useSensor(MouseSensor, mouseActivation),
+    useSensor(TouchSensor, touchActivation),
+  );
   const canMove = new Set(movable);
+  /** What the last keyboard move did, for screen readers, as the moved tab keeps focus. */
+  const [moved, setMoved] = useState("");
   const baseId = useId();
   const tabId = (id: string) => `${baseId}tab-${id}`;
   const panelId = (id: string) => `${baseId}panel-${id}`;
@@ -95,15 +101,25 @@ export function TabbedPanel({
     flushSync(() => onClose(id));
     strip.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
   };
-  /** Moves a tab one place from the keyboard, keeping focus on it. */
-  const moveFromKeyboard = (id: string, step: -1 | 1) => {
-    const over = movable[movable.indexOf(id) + step];
-    if (!canMove.has(id) || over === undefined) return;
-    flushSync(() => onMove(id, over));
-    // Reordering can move the focused tab's element, which drops its focus.
-    document.getElementById(tabId(id))?.focus();
-  };
   const title = (id: UniqueIdentifier) => shown.find((tab) => tab.id === id)?.title ?? "";
+  /**
+   * Moves a tab to the place of another, keeping focus on it if it had it: reordering can move
+   * the tab's element, which drops its focus. A mouse press focuses the tab it drags.
+   */
+  const moveTab = (id: string, over: string) => {
+    const tab = () => document.getElementById(tabId(id));
+    const focused = document.activeElement !== null && document.activeElement === tab();
+    flushSync(() => onMove(id, over));
+    if (focused) tab()?.focus();
+  };
+  /** Moves a tab one place from the keyboard and says where it went. */
+  const moveFromKeyboard = (id: string, step: -1 | 1) => {
+    const index = movable.indexOf(id);
+    const over = movable[index + step];
+    if (index === -1 || over === undefined) return;
+    moveTab(id, over);
+    setMoved(`Moved the ${title(id)} tab to place ${index + step + 1} of ${shown.length}.`);
+  };
   // dnd-kit's own announcements name tabs by id.
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Moving the ${title(active.id)} tab.`,
@@ -115,7 +131,7 @@ export function TabbedPanel({
     onDragCancel: ({ active }) => `The ${title(active.id)} tab stayed in place.`,
   };
   const dropTab = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
+    if (over && active.id !== over.id) moveTab(String(active.id), String(over.id));
   };
   /** Opens the launcher and moves focus to its first entry, so the keyboard can pick one. */
   const newTab = () => {
@@ -212,7 +228,8 @@ export function TabbedPanel({
                               aria-label={`Close ${tab.title}`}
                               title={`Close ${tab.title}`}
                               // Pressing the close button never starts moving the tab.
-                              onPointerDown={(event: PointerEvent) => event.stopPropagation()}
+                              onMouseDown={stopDragStart}
+                              onTouchStart={stopDragStart}
                               onClick={(event: MouseEvent) => {
                                 event.stopPropagation();
                                 onClose(tab.id);
@@ -251,6 +268,9 @@ export function TabbedPanel({
               <Add sx={{ fontSize: 20 }} />
             </IconButton>
           </Tooltip>
+        </Box>
+        <Box role="status" sx={visuallyHidden}>
+          {moved}
         </Box>
         <Box ref={panels} sx={{ position: "relative", flexGrow: 1, minHeight: 0 }}>
           {mounted.map((tab) => {
@@ -299,7 +319,8 @@ type CompactTabProps = ComponentProps<typeof Tab> & {
 function CompactTab({ tooltip, movable, ...props }: CompactTabProps) {
   const { setNodeRef, listeners, transform, transition, isDragging, active } = useSortable({
     id: props.value,
-    disabled: !movable,
+    // Both, as `true` alone still lets a tab be dropped on: the launcher must be neither.
+    disabled: { draggable: !movable, droppable: !movable },
   });
   return (
     // No tooltip follows a tab being dragged or shows over the tabs it passes.
@@ -328,6 +349,16 @@ function moveStep(event: KeyboardEvent): -1 | 1 | undefined {
 
 // A dragged tab's transform would otherwise count toward the strip's scroll width.
 const dragModifiers = [restrictToHorizontalAxis, restrictToParentElement];
+
+// A mouse press moves a tab only once dragged a few pixels, so clicking still selects it.
+const mouseActivation = { activationConstraint: { distance: 4 } };
+// A touch moves a tab only after a long press, so a swipe still scrolls the strip.
+const touchActivation = { activationConstraint: { delay: 250, tolerance: 5 } };
+
+/** Keeps a press on a control inside a tab from starting to move the tab. */
+function stopDragStart(event: SyntheticEvent) {
+  event.stopPropagation();
+}
 
 /**
  * The dragged tab, over the tabs it passes. The strip's hover tint is translucent, so layer it
