@@ -15,7 +15,7 @@ ADR 0004 split `apps/web` into `app/`, `features/`, `composition/`, `shared/work
 
 ## Decision
 
-Organize `apps/web` into six layers enforced by `tools/lint/oxlint-plugin.mjs` and `tools/lint/policy.test.mjs`:
+Organize `apps/web` into six layers enforced by `apps/web/lint/rules/import-boundaries.mjs` and `apps/web/lint/policy.test.mjs`:
 
 - **`platform/`**: domain-agnostic infrastructure (`commands.ts`, `color.ts`, `parseJson.ts`, and `platform/server/` for database, Redis, deployment, and HTTP helpers). Must not import `features/`, `shared/`, `app/`, `server.ts`, or `agent/`.
 - **`shared/`**: `shared/ui/` holds the theme and presentational components with plain props; `shared/workspace/` holds the frame shell free of domain imports and browser state. Must not import `features/`, `platform/`, `app/`, `server.ts`, `agent/`, or server code.
@@ -31,5 +31,5 @@ Command modules under `features/*/commands/` must stay isomorphic `.ts` files: r
 ## Consequences
 
 - `composition/` is retired: client workspace wiring lives in `app/(workspace)/` and process-level server wiring lives in `apps/web/server.ts`.
-- Oxlint (`genomebrowser/import-boundaries`, `genomebrowser/no-unbounded-request-body`, `import/no-cycle`) and transitive import graph tests in `tools/lint/policy.test.mjs` enforce every layer, cross-feature, command isomorphism, and Eve Nitro boundary automatically.
+- Oxlint (`web/import-boundaries`, `web/no-unbounded-request-body`, `import/no-cycle`) and transitive import graph tests in `apps/web/lint/policy.test.mjs` enforce every layer, cross-feature, command isomorphism, and Eve Nitro boundary automatically.
 - Adding a new cross-feature edge requires an explicit, acyclic change to `allowedFeatureDeps` and matching policy fixtures.

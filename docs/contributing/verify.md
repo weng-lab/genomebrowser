@@ -27,7 +27,7 @@ Keep PR bodies tidy when attaching media:
 
 ## Lint
 
-Suppress an intended exception with `oxlint-disable-next-line <rule> -- <reason>`; unused suppressions fail. Use `react-doctor-disable-next-line` for React Doctor-only findings. Do not add catch-and-log helpers to satisfy `no-floating-promises`. Import boundaries live in `.oxlintrc.json` with examples in `tools/lint/policy.test.mjs`; change both together.
+Suppress an intended exception with `oxlint-disable-next-line <rule> -- <reason>`; unused suppressions fail. Use `react-doctor-disable-next-line` for React Doctor-only findings. Do not add catch-and-log helpers to satisfy `no-floating-promises`. Import boundaries live in `.oxlintrc.json` and `apps/web/.oxlintrc.json`, with examples in `lint/policy.test.mjs` and `apps/web/lint/policy.test.mjs`; change both together.
 
 ## React Doctor
 

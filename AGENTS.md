@@ -15,7 +15,7 @@ Then read what the change needs:
 
 Before handing off a change, run `pnpm format`, `pnpm verify`, and `pnpm run doctor` from the repository root.
 
-Cross-feature imports in `apps/web/features/` are default-deny via `allowedFeatureDeps` in `tools/lint/oxlint-plugin.mjs`; ask the user before adding a new cross-feature dependency edge.
+Cross-feature imports in `apps/web/features/` are default-deny via `allowedFeatureDeps` in `apps/web/lint/rules/import-boundaries.mjs`; ask the user before adding a new cross-feature dependency edge.
 
 Consumer docs live in `packages/*/docs/` and ship with packages. Update them when public behavior changes (see [writing docs](docs/writing/README.md)). Before changing the Next.js app, read its installed `apps/web/node_modules/next/dist/docs/index.md` and follow that version.
 

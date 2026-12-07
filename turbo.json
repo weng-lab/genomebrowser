@@ -47,7 +47,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.oxlintrc.json",
-        "$TURBO_ROOT$/tools/lint/oxlint-plugin.mjs"
+        "$TURBO_ROOT$/lint/oxlint-plugin.mjs",
+        "$TURBO_ROOT$/lint/rules/**"
       ]
     },
     "lint:fix": {
@@ -65,7 +66,16 @@
     },
     "//#format:check:root": {},
     "//#lint:policy": {
-      "inputs": ["tools/lint/**", ".oxlintrc.json", "package.json", "pnpm-lock.yaml"]
+      "inputs": [
+        "lint/**",
+        "apps/web/lint/**",
+        "apps/web/.oxlintrc.json",
+        "apps/web/agent/**",
+        "apps/web/features/**",
+        ".oxlintrc.json",
+        "package.json",
+        "pnpm-lock.yaml"
+      ]
     }
   }
 }

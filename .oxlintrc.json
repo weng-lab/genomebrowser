@@ -2,7 +2,7 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": ["**/dist/**", "**/node_modules/**"],
   "plugins": ["unicorn", "typescript", "oxc", "react", "jsx-a11y", "vitest", "import"],
-  "jsPlugins": ["./tools/lint/oxlint-plugin.mjs"],
+  "jsPlugins": ["./lint/oxlint-plugin.mjs"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/jsx-key": "error",
@@ -318,37 +318,6 @@
             ]
           }
         ]
-      }
-    },
-    {
-      "files": ["apps/web/**"],
-      "excludeFiles": ["apps/web/test/**", "**/*.test.*", "**/*.spec.*"],
-      "rules": {
-        "genomebrowser/import-boundaries": "error"
-      }
-    },
-    {
-      "files": [
-        "apps/web/agent/**",
-        "apps/web/app/api/**",
-        "apps/web/features/*/server/**",
-        "apps/web/platform/server/**",
-        "apps/web/server.ts"
-      ],
-      "excludeFiles": [
-        "apps/web/platform/server/readJsonBody.ts",
-        "apps/web/test/**",
-        "**/*.test.*",
-        "**/*.spec.*"
-      ],
-      "rules": {
-        "genomebrowser/no-unbounded-request-body": "error"
-      }
-    },
-    {
-      "files": ["apps/web/{agent,app,features,platform,shared}/**", "apps/web/server.ts"],
-      "rules": {
-        "import/no-cycle": "error"
       }
     },
     {
