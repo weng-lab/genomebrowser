@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
-import { sessionIdSchema } from "../../sessions/schema";
+import { sessionIdSchema } from "../../sessions/id";
 import { agentRedisNamespace } from "../../../platform/server/deployment";
 import { withAgentRedis } from "../../../platform/server/accessRedis";
 

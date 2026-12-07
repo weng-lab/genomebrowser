@@ -8,7 +8,7 @@ import {
   type Highlight,
   type MutationFailure,
 } from "@weng-lab/genomebrowser";
-import { hexColorMessage, isHexColor } from "../../../shared/ui/color";
+import { hexColorMessage, isHexColor } from "../../../platform/color";
 import { colorInTurn } from "./regionColor";
 
 /**

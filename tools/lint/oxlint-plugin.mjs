@@ -162,6 +162,9 @@ function webLayer(rel, { isTarget = false } = {}) {
   if (rest === "server.ts" || (isTarget && rest === "server")) {
     return { layer: "server-entry" };
   }
+  if (rest === "proxy.ts" || (isTarget && rest === "proxy")) {
+    return { layer: "proxy" };
+  }
   if (top === "scripts") return { layer: "scripts" };
   if (rest === "drizzle.config.ts") return { layer: "drizzle-config" };
   return { layer: "other" };
@@ -193,6 +196,35 @@ function canUsePlatformServer(info) {
     info.layer === "agent" ||
     (info.layer === "app" && info.isApi) ||
     info.layer === "scripts"
+  );
+}
+
+function canUseFeatureServer(info) {
+  return (
+    (info.layer === "feature" && info.isServer) ||
+    info.layer === "server-entry" ||
+    info.layer === "proxy" ||
+    (info.layer === "app" && info.isApi) ||
+    info.layer === "agent" ||
+    info.layer === "scripts"
+  );
+}
+
+function isTypeOnlyImport(node) {
+  if (node.importKind === "type") return true;
+  return (
+    Array.isArray(node.specifiers) &&
+    node.specifiers.length > 0 &&
+    node.specifiers.every((specifier) => specifier.importKind === "type")
+  );
+}
+
+function isTypeOnlyExport(node) {
+  if (node.exportKind === "type") return true;
+  return (
+    Array.isArray(node.specifiers) &&
+    node.specifiers.length > 0 &&
+    node.specifiers.every((specifier) => specifier.exportKind === "type")
   );
 }
 
@@ -234,7 +266,7 @@ const importBoundaries = {
       context.report({ node, messageId: "violation", data: { message } });
     }
 
-    function checkSpecifier(node, spec) {
+    function checkSpecifier(node, spec, { isTypeOnly = false } = {}) {
       if (typeof spec !== "string") return;
 
       // 1. Database and Redis driver placement across apps/web
@@ -262,11 +294,19 @@ const importBoundaries = {
           ? webLayer(targetRel, { isTarget: true })
           : null;
 
-      // Prevent non-server code from reaching server-only platform infrastructure
+      // Prevent non-server code from reaching server-only platform or feature server modules
       if (target?.layer === "platform" && target.isServer && !canUsePlatformServer(from)) {
         report(
           node,
           "Platform server modules may only be imported from server modules, Eve agent code, API routes, apps/web/server.ts, or scripts.",
+        );
+        return;
+      }
+
+      if (target?.layer === "feature" && target.isServer && !canUseFeatureServer(from)) {
+        report(
+          node,
+          "Feature server modules may only be imported from server modules, Eve agent code, API routes, apps/web/server.ts, apps/web/proxy.ts, or scripts.",
         );
         return;
       }
@@ -287,10 +327,7 @@ const importBoundaries = {
           );
           return;
         }
-        if (
-          !from.isServer &&
-          (matchesPackage(spec, "server-only") || (isRelative && hasSegment(targetRel, "server")))
-        ) {
+        if (!from.isServer && matchesPackage(spec, "server-only")) {
           report(node, "Non-server platform modules must not import server-only code.");
           return;
         }
@@ -320,24 +357,12 @@ const importBoundaries = {
           report(node, "Shared modules must not import server modules.");
           return;
         }
-        if (from.sub === "workspace") {
-          if (spec.startsWith("@weng-lab/")) {
-            report(
-              node,
-              "Workspace components own presentation; product behavior belongs in features.",
-            );
-            return;
-          }
-          if (
-            isRelative &&
-            (hasSegment(targetRel, "session") || hasSegment(targetRel, "commands"))
-          ) {
-            report(
-              node,
-              "Keep the workspace shell independent of domain pages, session state, and server implementation.",
-            );
-            return;
-          }
+        if (from.sub === "workspace" && spec.startsWith("@weng-lab/")) {
+          report(
+            node,
+            "Workspace components own presentation; product behavior belongs in features.",
+          );
+          return;
         }
         if (from.sub === "ui") {
           if (spec.startsWith("@weng-lab/")) {
@@ -351,16 +376,6 @@ const importBoundaries = {
             report(
               node,
               "Design-system components sit below the workspace frame. Move what both need into shared/ui.",
-            );
-            return;
-          }
-          if (
-            isRelative &&
-            (hasSegment(targetRel, "session") || hasSegment(targetRel, "commands"))
-          ) {
-            report(
-              node,
-              "Keep design-system components independent of product features, routes, session state, and server code.",
             );
             return;
           }
@@ -383,9 +398,67 @@ const importBoundaries = {
           );
           return;
         }
+        if (
+          matchesAnyPackage(spec, ["react", "react-dom"]) ||
+          spec.startsWith("@mui/") ||
+          (isRelative && resolvesToTsxModule(fromAbs, spec)) ||
+          (target?.layer === "feature" && hasSegment(targetRel, "components"))
+        ) {
+          report(
+            node,
+            "Eve agent modules run in Nitro and must not import React, MUI, TSX modules, or feature UI components.",
+          );
+          return;
+        }
+        if (
+          target?.layer === "feature" &&
+          target.isServer &&
+          targetRel === `apps/web/features/${target.feature}/server/table`
+        ) {
+          report(
+            node,
+            "Eve agent modules must not import database table definitions (features/*/server/table).",
+          );
+          return;
+        }
       }
 
-      // 5. Feature layer boundaries (app/server.ts/agent, isomorphic commands, cross-feature allowlist)
+      // 5. App route layer boundaries
+      if (from.layer === "app") {
+        if (target?.layer === "agent") {
+          report(
+            node,
+            "Next.js app routes must not import Eve agent definitions under apps/web/agent.",
+          );
+          return;
+        }
+        if (!from.isApi) {
+          if (target?.layer === "server-entry") {
+            report(
+              node,
+              "Non-API app routes must not import apps/web/server.ts. Route server calls through app/api/**.",
+            );
+            return;
+          }
+        } else {
+          if (
+            targetRel === "apps/web/platform/server/database" ||
+            targetRel === "apps/web/platform/server/redis"
+          ) {
+            report(
+              node,
+              "API routes must wire through apps/web/server.ts and feature server modules, not platform/server/database or platform/server/redis directly.",
+            );
+            return;
+          }
+          if (target?.layer === "shared" && target.sub === "ui") {
+            report(node, "API routes must not import shared/ui modules.");
+            return;
+          }
+        }
+      }
+
+      // 6. Feature layer boundaries (app/server.ts/agent, isomorphic commands, cross-feature allowlist)
       if (from.layer === "feature") {
         if (
           target &&
@@ -403,6 +476,17 @@ const importBoundaries = {
             report(
               node,
               `Command modules under features/*/commands/ must stay isomorphic and cannot import ${spec}.`,
+            );
+            return;
+          }
+          if (
+            !isTypeOnly &&
+            (spec === "@weng-lab/genomebrowser" ||
+              matchesPackage(spec, "@weng-lab/genomebrowser-tracks"))
+          ) {
+            report(
+              node,
+              `Command modules under features/*/commands/ must stay isomorphic and cannot import ${spec} at runtime (use \`import type\` for types or a non-React subpath).`,
             );
             return;
           }
@@ -442,17 +526,23 @@ const importBoundaries = {
         }
       },
       ImportDeclaration(node) {
-        checkSpecifier(node.source, node.source?.value);
+        checkSpecifier(node.source, node.source?.value, { isTypeOnly: isTypeOnlyImport(node) });
       },
       ExportNamedDeclaration(node) {
-        if (node.source) checkSpecifier(node.source, node.source.value);
+        if (node.source) {
+          checkSpecifier(node.source, node.source.value, { isTypeOnly: isTypeOnlyExport(node) });
+        }
       },
       ExportAllDeclaration(node) {
-        if (node.source) checkSpecifier(node.source, node.source.value);
+        if (node.source) {
+          checkSpecifier(node.source, node.source.value, {
+            isTypeOnly: node.exportKind === "type",
+          });
+        }
       },
       ImportExpression(node) {
         if (node.source?.type === "Literal" && typeof node.source.value === "string") {
-          checkSpecifier(node.source, node.source.value);
+          checkSpecifier(node.source, node.source.value, { isTypeOnly: false });
         }
       },
     };

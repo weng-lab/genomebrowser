@@ -329,6 +329,7 @@
     },
     {
       "files": [
+        "apps/web/agent/**",
         "apps/web/app/api/**",
         "apps/web/features/*/server/**",
         "apps/web/platform/server/**",

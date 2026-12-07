@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { hexColorSchema } from "../../../shared/ui/color";
+import { hexColorSchema } from "../../../platform/color";
 
 /** A named, colored group of saved regions, as sessions save it. Members are highlight IDs. */
 export const regionGroupSchema = z.strictObject({

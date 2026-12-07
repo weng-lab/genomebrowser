@@ -176,14 +176,38 @@ function findFeatureDepCycle(deps) {
   return null;
 }
 
-function findTransitiveServerOnlyImports(repoRoot, entryRelDir) {
-  const entries = walkSourceFiles(join(repoRoot, entryRelDir))
-    .map((abs) => toPosix(abs.slice(repoRoot.length).replace(/^[/\\]/, "")))
-    .filter((rel) => !/\.(?:test|spec)\.[^/]+$/.test(rel))
-    .sort();
+function matchesPackage(spec, pkg) {
+  return spec === pkg || spec.startsWith(`${pkg}/`);
+}
 
+function isTsxPath(filePath) {
+  return /\.[cm]?[jt]sx$/i.test(filePath);
+}
+
+function listEntryFiles(repoRoot, entryRelDirs) {
+  const entries = [];
+  for (const dir of entryRelDirs) {
+    for (const abs of walkSourceFiles(join(repoRoot, dir))) {
+      const rel = toPosix(abs.slice(repoRoot.length).replace(/^[/\\]/, ""));
+      if (!/\.(?:test|spec)\.[^/]+$/.test(rel)) entries.push(rel);
+    }
+  }
+  return entries.sort();
+}
+
+function findTransitiveForbiddenImports(
+  repoRoot,
+  entryRelDirs,
+  { isForbiddenPackage, isForbiddenFile },
+) {
+  const entries = listEntryFiles(repoRoot, entryRelDirs);
   const violations = [];
+
   for (const entry of entries) {
+    if (isForbiddenFile?.(entry)) {
+      violations.push([entry]);
+      continue;
+    }
     const seen = new Set([entry]);
     const queue = [[entry]];
     while (queue.length > 0) {
@@ -191,14 +215,21 @@ function findTransitiveServerOnlyImports(repoRoot, entryRelDir) {
       const current = chain[chain.length - 1];
       const source = readFileSync(join(repoRoot, current), "utf8");
       const imports = extractImports(source, { runtimeOnly: true });
-      if (imports.includes("server-only")) {
-        violations.push([...chain, "server-only"]);
-        continue;
-      }
       for (const spec of imports) {
-        if (!spec.startsWith(".")) continue;
+        if (!spec.startsWith(".")) {
+          if (isForbiddenPackage(spec)) violations.push([...chain, spec]);
+          continue;
+        }
         const next = resolveOnDisk(repoRoot, current, spec);
-        if (next && !seen.has(next)) {
+        if (!next) {
+          if (isForbiddenFile?.(spec)) violations.push([...chain, spec]);
+          continue;
+        }
+        if (isForbiddenFile?.(next)) {
+          violations.push([...chain, next]);
+          continue;
+        }
+        if (!seen.has(next)) {
           seen.add(next);
           queue.push([...chain, next]);
         }
@@ -206,6 +237,36 @@ function findTransitiveServerOnlyImports(repoRoot, entryRelDir) {
     }
   }
   return violations;
+}
+
+const isEveForbiddenPackage = (spec) =>
+  matchesPackage(spec, "server-only") ||
+  matchesPackage(spec, "drizzle-orm") ||
+  matchesPackage(spec, "pg") ||
+  matchesPackage(spec, "react") ||
+  matchesPackage(spec, "react-dom") ||
+  spec.startsWith("@mui/");
+
+const isCommandForbiddenPackage = (spec) =>
+  matchesPackage(spec, "react") ||
+  matchesPackage(spec, "react-dom") ||
+  spec.startsWith("@mui/") ||
+  spec === "@weng-lab/genomebrowser" ||
+  matchesPackage(spec, "@weng-lab/genomebrowser-tracks") ||
+  matchesPackage(spec, "@weng-lab/genomebrowser-ui") ||
+  matchesPackage(spec, "@weng-lab/genomic-reader") ||
+  matchesPackage(spec, "server-only");
+
+function findFeatureCommandDirs(repoRoot) {
+  const featuresDir = join(repoRoot, "apps/web/features");
+  if (!existsSync(featuresDir)) return [];
+  const dirs = [];
+  for (const entry of readdirSync(featuresDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const cmdRel = `apps/web/features/${entry.name}/commands`;
+    if (existsSync(join(repoRoot, cmdRel))) dirs.push(cmdRel);
+  }
+  return dirs.sort();
 }
 
 // Exercise the actual CLI/config seam, including package-local config discovery.
@@ -286,7 +347,9 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       ["apps/web/features/mcp/probe.ts", "../account/settings", true],
       ["apps/web/features/mcp/probe.ts", "../browser/region", false],
       ["apps/web/features/mcp/probe.ts", "../agent/server/threads", false],
-      ["apps/web/features/agent/probe.ts", "../mcp/server/mcp", true],
+      ["apps/web/features/agent/probe.ts", "../mcp/remoteControl", true],
+      ["apps/web/features/agent/probe.ts", "../mcp/server/mcp", false],
+      ["apps/web/features/agent/server/probe.ts", "../../mcp/server/mcp", true],
       ["apps/web/features/agent/probe.ts", "../sessions/schema", true],
       ["apps/web/features/agent/probe.ts", "../account/settings", true],
       ["apps/web/features/agent/probe.ts", "../browser/region", false],
@@ -299,24 +362,48 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       ["apps/web/features/brandnew/probe.ts", "../sessions/schema", false],
       ["apps/web/features/sessions/probe.ts", "../brandnew/helper", false],
 
-      // feature layer upward/platform/shared boundaries
+      // feature layer upward/platform/shared/server boundaries
       ["apps/web/features/browser/probe.ts", "../../server", false],
       ["apps/web/features/browser/probe.ts", "../../app/page", false],
       ["apps/web/features/browser/probe.ts", "../../agent/agent", false],
       ["apps/web/features/browser/probe.ts", "../../platform/commands", true],
       ["apps/web/features/browser/probe.ts", "../../platform/server/database", false],
       ["apps/web/features/browser/probe.ts", "../../shared/workspace/types", true],
-      ["apps/web/features/account/components/probe.ts", "../server/identity", true],
+      ["apps/web/features/account/components/probe.ts", "../server/identity", false],
+      ["apps/web/features/sessions/probe.ts", "./server/sessions", false],
       ["apps/web/features/sessions/server/probe.ts", "../../../server", false],
       ["apps/web/features/sessions/server/probe.ts", "../../../agent/agent", false],
       ["apps/web/features/sessions/server/probe.ts", "../../../platform/server/database", true],
+      ["apps/web/proxy.ts", "./features/account/server/identity", true],
+
+      // app route layer boundaries
       ["apps/web/app/(workspace)/probe.ts", "../../features/browser/view", true],
+      ["apps/web/app/(workspace)/probe.ts", "../../server", false],
+      ["apps/web/app/(workspace)/probe.ts", "../../agent/agent", false],
+      ["apps/web/app/(workspace)/probe.ts", "../../features/sessions/server/sessions", false],
+      ["apps/web/app/probe.ts", "../server", false],
+      ["apps/web/app/probe.ts", "../agent/agent", false],
+      ["apps/web/app/probe.ts", "../features/sessions/server/sessions", false],
+      ["apps/web/app/api/probe.ts", "../../server", true],
+      ["apps/web/app/api/probe.ts", "../../features/sessions/server/http", true],
+      ["apps/web/app/api/probe.ts", "../../platform/server/database", false],
+      ["apps/web/app/api/probe.ts", "../../platform/server/redis", false],
+      ["apps/web/app/api/probe.ts", "../../shared/ui/color", false],
+      ["apps/web/app/api/probe.ts", "../../agent/agent", false],
 
       // features/*/commands/** isomorphism
       ["apps/web/features/browser/commands/probe.ts", "react", false],
       ["apps/web/features/browser/commands/probe.ts", "react-dom", false],
       ["apps/web/features/browser/commands/probe.ts", "@mui/material/Box", false],
       ["apps/web/features/browser/commands/probe.ts", "@mui/icons-material/Add", false],
+      ["apps/web/features/browser/commands/probe.ts", "@weng-lab/genomebrowser", false],
+      ["apps/web/features/browser/commands/probe.ts", "@weng-lab/genomebrowser-tracks", false],
+      [
+        "apps/web/features/browser/commands/probe.ts",
+        "@weng-lab/genomebrowser-tracks/shared",
+        false,
+      ],
+      ["apps/web/features/browser/commands/probe.ts", "@weng-lab/genomebrowser/track-order", true],
       ["apps/web/features/browser/commands/probe.ts", "@weng-lab/genomebrowser-ui", false],
       ["apps/web/features/browser/commands/probe.ts", "@weng-lab/genomic-reader", false],
       ["apps/web/features/browser/commands/probe.ts", "../BrowserSvg.tsx", false],
@@ -351,9 +438,15 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       ["apps/web/agent/probe.ts", "drizzle-orm", false],
       ["apps/web/agent/probe.ts", "pg", false],
       ["apps/web/agent/probe.ts", "redis", false],
+      ["apps/web/agent/probe.ts", "react", false],
+      ["apps/web/agent/probe.ts", "react-dom", false],
+      ["apps/web/agent/probe.ts", "@mui/material/Box", false],
       ["apps/web/agent/probe.ts", "server-only", false],
       ["apps/web/agent/probe.ts", "../server", false],
       ["apps/web/agent/probe.ts", "../app/api/mcp/route", false],
+      ["apps/web/agent/probe.ts", "../features/browser/components/BrowserView", false],
+      ["apps/web/agent/probe.ts", "../features/sessions/server/table", false],
+      ["apps/web/agent/probe.ts", "../features/browser/BrowserSvg.tsx", false],
       ["apps/web/agent/probe.ts", "../features/mcp/server/credential", true],
       ["apps/web/agent/probe.ts", "../features/agent/server/bindProof", true],
       ["apps/web/agent/probe.ts", "../platform/server/deployment", true],
@@ -395,7 +488,8 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       write(path, `${source}\n`);
     }
 
-    // Also test on-disk .tsx resolution (extensionless and .js-substituted) and disallowing .tsx files directly under features/*/commands/
+    // Also test on-disk .tsx resolution (extensionless and .js-substituted), disallowing .tsx files
+    // directly under features/*/commands/, agent .tsx imports, and import type vs runtime in commands/
     write("apps/web/features/browser/Widget.tsx", "export const Widget = () => null;\n");
     write(
       "apps/web/features/browser/commands/importTsx.ts",
@@ -406,6 +500,17 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       'export { Widget } from "../Widget.js";\n',
     );
     write("apps/web/features/browser/commands/badCommand.tsx", "export const bad = 1;\n");
+    write(
+      "apps/web/features/browser/commands/typeOnlyImports.ts",
+      [
+        'import type { BrowserImage } from "@weng-lab/genomebrowser";',
+        'import { type TrackSet } from "@weng-lab/genomebrowser";',
+        'export type { BedSchemaKey } from "@weng-lab/genomebrowser-tracks/shared";',
+        'export { type TrackConfig } from "@weng-lab/genomebrowser-tracks";',
+        "export type Probe = [BrowserImage, TrackSet];",
+      ].join("\n") + "\n",
+    );
+    write("apps/web/agent/importTsx.ts", 'export { Widget } from "../features/browser/Widget";\n');
 
     const runOxlint = (cwd) => {
       const result = spawnSync(oxlint, [".", "--format", "json"], { cwd, encoding: "utf8" });
@@ -461,6 +566,18 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
           "genomebrowser(import-boundaries)",
           `.tsx file under features/*/commands/ should fail (cwd ${cwd})`,
         );
+        for (const line of [1, 2, 3, 4]) {
+          assert.equal(
+            diagnosticsByKey.get(`apps/web/features/browser/commands/typeOnlyImports.ts:${line}`),
+            undefined,
+            `type-only import/export at line ${line} in commands/ should be allowed (cwd ${cwd})`,
+          );
+        }
+        assert.equal(
+          diagnosticsByKey.get("apps/web/agent/importTsx.ts:1")?.code,
+          "genomebrowser(import-boundaries)",
+          `extensionless .tsx import from agent/ should fail (cwd ${cwd})`,
+        );
       }
     };
 
@@ -475,6 +592,8 @@ test("lint policy rejects forbidden imports and accepts supported dependencies",
       "apps/web/features/browser/commands/importTsx.ts",
       "apps/web/features/browser/commands/importJsToTsx.ts",
       "apps/web/features/browser/commands/badCommand.tsx",
+      "apps/web/features/browser/commands/typeOnlyImports.ts",
+      "apps/web/agent/importTsx.ts",
     ]) {
       rmSync(join(fixture, path));
     }
@@ -679,6 +798,31 @@ export async function okResponseAlias(request: Response) { const copy = request;
       result.stdout,
     );
     rmSync(join(fixture, "apps/web/features/browser/server/requestBodyProbe.ts"));
+    write(
+      "apps/web/agent/requestBodyProbe.ts",
+      `
+export async function badAgentJson(request: Request) { return request.json(); }
+export async function okAgentFetch() {
+  const response = await fetch("https://example.test/data");
+  return response.json();
+}
+`,
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: join(fixture, "apps/web"),
+      encoding: "utf8",
+    });
+    const agentBodyDiagnostics = JSON.parse(result.stdout).diagnostics.filter(
+      (diagnostic) =>
+        diagnostic.code === "genomebrowser(no-unbounded-request-body)" &&
+        diagnostic.severity === "error",
+    );
+    assert.deepEqual(
+      agentBodyDiagnostics.map((diagnostic) => diagnostic.labels?.[0]?.span?.line),
+      [2],
+      result.stdout,
+    );
+    rmSync(join(fixture, "apps/web/agent/requestBodyProbe.ts"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
@@ -690,8 +834,14 @@ test("allowedFeatureDeps is strictly acyclic", () => {
   assert.deepEqual(findFeatureDepCycle({ a: ["b"], b: ["c"], c: ["a"] }), ["a", "b", "c", "a"]);
 });
 
-test("Eve Nitro agent modules never transitively import server-only", () => {
-  assert.deepEqual(findTransitiveServerOnlyImports(root, "apps/web/agent"), []);
+test("Eve Nitro agent modules never transitively import server-only, database, React, MUI, or TSX", () => {
+  assert.deepEqual(
+    findTransitiveForbiddenImports(root, ["apps/web/agent"], {
+      isForbiddenPackage: isEveForbiddenPackage,
+      isForbiddenFile: isTsxPath,
+    }),
+    [],
+  );
 
   const fixture = mkdtempSync(join(tmpdir(), "genomebrowser-nitro-"));
   const write = (path, source) => {
@@ -701,8 +851,24 @@ test("Eve Nitro agent modules never transitively import server-only", () => {
   try {
     write("apps/web/platform/server/db.ts", 'import "server-only";\nexport type Db = unknown;\n');
     write(
+      "apps/web/features/sessions/server/table.ts",
+      'import { pgTable } from "drizzle-orm/pg-core";\nexport const t = pgTable;\n',
+    );
+    write(
+      "apps/web/features/browser/Widget.tsx",
+      'import React from "react";\nexport const W = React;\n',
+    );
+    write(
       "apps/web/features/agent/server/helper.ts",
       'export { type Db } from "../../../platform/server/db";\nimport "../../../platform/server/db";\n',
+    );
+    write(
+      "apps/web/features/agent/server/dbHelper.ts",
+      'import { t } from "../../sessions/server/table";\nexport const x = t;\n',
+    );
+    write(
+      "apps/web/features/agent/server/uiHelper.ts",
+      'import { W } from "../../browser/Widget";\nexport const u = W;\n',
     );
     write(
       "apps/web/agent/typeOnlyOk.ts",
@@ -710,16 +876,101 @@ test("Eve Nitro agent modules never transitively import server-only", () => {
     );
     write(
       "apps/web/agent/entry.ts",
-      'import { type Db } from "../platform/server/db";\nimport "../features/agent/server/helper";\nexport type Y = Db;\n',
-    );
-    assert.deepEqual(findTransitiveServerOnlyImports(fixture, "apps/web/agent"), [
       [
-        "apps/web/agent/entry.ts",
-        "apps/web/features/agent/server/helper.ts",
-        "apps/web/platform/server/db.ts",
-        "server-only",
+        'import { type Db } from "../platform/server/db";',
+        'import "../features/agent/server/helper";',
+        'import "../features/agent/server/dbHelper";',
+        'import "../features/agent/server/uiHelper";',
+        "export type Y = Db;",
+      ].join("\n") + "\n",
+    );
+    assert.deepEqual(
+      findTransitiveForbiddenImports(fixture, ["apps/web/agent"], {
+        isForbiddenPackage: isEveForbiddenPackage,
+        isForbiddenFile: isTsxPath,
+      }),
+      [
+        [
+          "apps/web/agent/entry.ts",
+          "apps/web/features/agent/server/uiHelper.ts",
+          "apps/web/features/browser/Widget.tsx",
+        ],
+        [
+          "apps/web/agent/entry.ts",
+          "apps/web/features/agent/server/helper.ts",
+          "apps/web/platform/server/db.ts",
+          "server-only",
+        ],
+        [
+          "apps/web/agent/entry.ts",
+          "apps/web/features/agent/server/dbHelper.ts",
+          "apps/web/features/sessions/server/table.ts",
+          "drizzle-orm/pg-core",
+        ],
       ],
-    ]);
+    );
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test("feature command modules never transitively import React, MUI, browser/tracks packages, reader, server-only, or TSX", () => {
+  const commandDirs = findFeatureCommandDirs(root);
+  assert.ok(commandDirs.length > 0, "expected at least one features/*/commands directory");
+  assert.deepEqual(
+    findTransitiveForbiddenImports(root, commandDirs, {
+      isForbiddenPackage: isCommandForbiddenPackage,
+      isForbiddenFile: isTsxPath,
+    }),
+    [],
+  );
+
+  const fixture = mkdtempSync(join(tmpdir(), "genomebrowser-commands-"));
+  const write = (path, source) => {
+    mkdirSync(dirname(join(fixture, path)), { recursive: true });
+    writeFileSync(join(fixture, path), source);
+  };
+  try {
+    write(
+      "apps/web/features/browser/coreOk.ts",
+      'import { sortTracks } from "@weng-lab/genomebrowser/track-order";\nimport type { TrackSet } from "@weng-lab/genomebrowser";\nexport const ok = sortTracks;\nexport type T = TrackSet;\n',
+    );
+    write(
+      "apps/web/features/browser/badCore.ts",
+      'import { GenomeBrowser } from "@weng-lab/genomebrowser";\nexport const b = GenomeBrowser;\n',
+    );
+    write(
+      "apps/web/features/browser/badUi.ts",
+      'import Box from "@mui/material/Box";\nexport const box = Box;\n',
+    );
+    write("apps/web/features/browser/View.tsx", "export const View = () => null;\n");
+    write(
+      "apps/web/features/browser/commands/ok.ts",
+      'import { ok } from "../coreOk";\nimport type { BrowserImage } from "@weng-lab/genomebrowser";\nexport type Img = BrowserImage;\nexport const run = ok;\n',
+    );
+    write(
+      "apps/web/features/browser/commands/bad.ts",
+      'import { b } from "../badCore";\nimport { box } from "../badUi";\nimport { View } from "../View";\nexport const all = [b, box, View];\n',
+    );
+    assert.deepEqual(
+      findTransitiveForbiddenImports(fixture, findFeatureCommandDirs(fixture), {
+        isForbiddenPackage: isCommandForbiddenPackage,
+        isForbiddenFile: isTsxPath,
+      }),
+      [
+        ["apps/web/features/browser/commands/bad.ts", "apps/web/features/browser/View.tsx"],
+        [
+          "apps/web/features/browser/commands/bad.ts",
+          "apps/web/features/browser/badCore.ts",
+          "@weng-lab/genomebrowser",
+        ],
+        [
+          "apps/web/features/browser/commands/bad.ts",
+          "apps/web/features/browser/badUi.ts",
+          "@mui/material/Box",
+        ],
+      ],
+    );
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
