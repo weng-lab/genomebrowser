@@ -81,12 +81,14 @@ export function findWorkspaceDepViolations({ workspaceYaml, manifests }) {
 
     const deps = pkg.dependencies ?? {};
     const devDeps = pkg.devDependencies ?? {};
+    const optDeps = pkg.optionalDependencies ?? {};
     const peerDeps = pkg.peerDependencies ?? {};
     const peerMeta = pkg.peerDependenciesMeta ?? {};
 
     for (const [sectionName, section] of [
       ["dependencies", deps],
       ["devDependencies", devDeps],
+      ["optionalDependencies", optDeps],
     ]) {
       for (const [dep, spec] of Object.entries(section)) {
         if (typeof spec !== "string") continue;
@@ -147,9 +149,9 @@ export function findWorkspaceDepViolations({ workspaceYaml, manifests }) {
 
     if (isPublishedLibrary) {
       for (const peer of Object.keys(peerDeps)) {
-        if (Object.hasOwn(deps, peer)) {
+        if (Object.hasOwn(deps, peer) || Object.hasOwn(optDeps, peer)) {
           violations.push(
-            `${path}: published library must not list peerDependency "${peer}" in dependencies; mirror it in devDependencies only.`,
+            `${path}: published library must not list peerDependency "${peer}" in dependencies or optionalDependencies; mirror it in devDependencies only.`,
           );
         }
         if (peerMeta[peer]?.optional) continue;

@@ -1,7 +1,3 @@
-function toPosix(filePath) {
-  return filePath.replaceAll("\\", "/");
-}
-
 function unwrapExpr(node) {
   let current = node;
   while (current) {
@@ -145,8 +141,6 @@ export const noArbitrarySnapshots = {
     },
   },
   create(context) {
-    const filename = toPosix(context.filename ?? context.getFilename?.() ?? "");
-    const inRenderProbePackage = /(?:^|\/)packages\/render-probe\//.test(filename);
     let importsRenderProbe = false;
     const probeVars = new Set();
     const reportVars = new Set();
@@ -222,7 +216,6 @@ export const noArbitrarySnapshots = {
         }
       },
       "Program:exit"() {
-        if (inRenderProbePackage) return;
         for (const { name, rhs } of pendingBindings) {
           if (isMeasureOrMountedExpr(rhs, probeVars) || isHelperTakingProbeCall(rhs, probeVars)) {
             reportVars.add(name);

@@ -602,6 +602,7 @@ catalogs:
           name: "@weng-lab/web",
           private: true,
           dependencies: { "@weng-lab/genomebrowser": "^2.0.0", sharedlib: "^1.0.1" },
+          optionalDependencies: { zod: "^4.4.3" },
           devDependencies: { typescript: "catalog:" },
         },
         hasDocsReadme: false,
@@ -619,12 +620,17 @@ catalogs:
     ],
   });
   assert.ok(violations.some((v) => v.includes('zod" is in pnpm-workspace.yaml catalog')));
+  assert.ok(violations.some((v) => v.includes("(optionalDependencies.zod)")));
   assert.ok(violations.some((v) => v.includes('sharedlib" is used in 2 workspace packages')));
   assert.ok(violations.some((v) => v.includes('internal workspace package must use "workspace:"')));
   assert.ok(violations.some((v) => v.includes('mirror required peerDependency "react"')));
   assert.ok(violations.some((v) => v.includes('mirror required peerDependency "react-dom"')));
   assert.ok(
-    violations.some((v) => v.includes('must not list peerDependency "react-dom" in dependencies')),
+    violations.some((v) =>
+      v.includes(
+        'must not list peerDependency "react-dom" in dependencies or optionalDependencies',
+      ),
+    ),
   );
   assert.ok(
     violations.some((v) => v.includes('vite-plugin-dts must keep "typescript": "catalog:"')),
@@ -651,7 +657,21 @@ test("doc export policy flags public package exports missing from docs/03-refere
         "export type UndocumentedType = string;",
       ].join("\n"),
       indexPath: "packages/ui/docs/03-reference/README.md",
-      indexMarkdown: "| `Alpha`, `Beta`, `PublicAlias` | [Alpha](Alpha.md) |\n",
+      indexMarkdown: [
+        "## Browse by area",
+        "",
+        "Mentions `helper` in prose only.",
+        "",
+        "## Public export index",
+        "",
+        "| Area | Exports | Reference |",
+        "| --- | --- | --- |",
+        "| Core | `Alpha`, `Beta`, `PublicAlias` | [Alpha](Alpha.md) (`UndocumentedType`) |",
+        "",
+        "```ts",
+        "const x = `helper`;",
+        "```",
+      ].join("\n"),
     },
   ]);
   assert.deepEqual(missing, [
