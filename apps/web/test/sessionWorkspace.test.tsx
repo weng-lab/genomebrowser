@@ -1016,8 +1016,9 @@ it("opens Download image as a right panel tab that keeps its choices until the o
   const shownTab = () =>
     document.querySelector('#right-panel [role="tabpanel"]:not([inert])')?.textContent;
 
+  // The right panel starts hidden; the tab opens in the launcher's place and shows it.
   await click(withText("button", "Download"));
-  expect(rightTabs()).toEqual(["AI Assist", "Download image"]);
+  expect(rightTabs()).toEqual(["Download image"]);
   // Opening it moves focus there, as opening the dialog did.
   expect(document.activeElement?.textContent).toBe("Download image");
   expect(shownTab()).toContain("Download SVG");
@@ -1028,7 +1029,7 @@ it("opens Download image as a right panel tab that keeps its choices until the o
     document.querySelector<HTMLInputElement>('#right-panel input[type="radio"][value="png"]')!;
   await click(png());
   await click(document.querySelector('#right-panel [aria-label="Close Download image"]'));
-  expect(rightTabs()).toEqual(["AI Assist"]);
+  expect(rightTabs()).toEqual(["New tab"]);
   await click(withText("button", "Download"));
   expect(png().checked).toBe(true);
   expect(shownTab()).toContain("Download PNG");
@@ -1037,7 +1038,7 @@ it("opens Download image as a right panel tab that keeps its choices until the o
   await openSessions();
   await click(link("Beta"));
   await vi.waitFor(() => expect(heading()).toBe("Beta"));
-  expect(rightTabs()).toEqual(["AI Assist"]);
+  expect(rightTabs()).toEqual(["New tab"]);
   await click(withText("button", "Download"));
   expect(shownTab()).toContain("Download SVG");
   // The launcher offers it too while a session is open.
@@ -1054,7 +1055,7 @@ it("asks a signed-out user to sign in", async () => {
   expect(text()).toContain("Sign in to save sessions.");
   expect(menuItem("New session")?.getAttribute("aria-disabled")).toBe("true");
   // The browser's tools work on an open session, so the launcher offers only AI Assist.
-  await click(document.querySelector('#right-panel button[aria-label="New tab"]'));
+  await click(document.querySelector('button[aria-label="Show right panel"]'));
   expect(launcherEntries()).toEqual(["AI Assist"]);
 });
 
