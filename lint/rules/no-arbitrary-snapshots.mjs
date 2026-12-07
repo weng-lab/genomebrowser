@@ -1,5 +1,7 @@
 const REPORT_METHODS = new Set(["pick", "only", "omit"]);
 const REPORT_PROPERTIES = new Set(["counts"]);
+const PROBE_TYPES = new Set(["Probe"]);
+const REPORT_TYPES = new Set(["RenderReport"]);
 
 function unwrapExpr(node) {
   let current = node;
@@ -46,6 +48,14 @@ function isNamedType(typeAnnotation, names) {
   return false;
 }
 
+function findVariable(scope, name) {
+  for (let current = scope; current; current = current.upper) {
+    const variable = current.set?.get(name);
+    if (variable) return variable;
+  }
+  return null;
+}
+
 function isRenderWithProbeCall(node) {
   const expr = unwrapExpr(node);
   return (
@@ -55,111 +65,63 @@ function isRenderWithProbeCall(node) {
   );
 }
 
-function resolveScope(scope, name) {
-  for (let current = scope; current; current = current.parent) {
-    if (current.vars.has(name)) return current;
+function getFunctionNode(variable) {
+  for (const def of variable.defs) {
+    if (def.type === "FunctionName" && def.node) return def.node;
+    if (def.type === "Variable" && def.node?.init) {
+      const init = unwrapExpr(def.node.init);
+      if (init?.type === "ArrowFunctionExpression" || init?.type === "FunctionExpression") {
+        return init;
+      }
+    }
   }
   return null;
 }
 
-function lookupKind(scope, name) {
-  return resolveScope(scope, name)?.vars.get(name) ?? null;
-}
-
-function nearestVarScope(scope) {
-  for (let current = scope; current; current = current.parent) {
-    if (current.kind === "function" || current.kind === "program") return current;
+function collectReturnExpressions(fnNode) {
+  if (!fnNode?.body) return [];
+  if (fnNode.type === "ArrowFunctionExpression" && fnNode.body.type !== "BlockStatement") {
+    return [fnNode.body];
   }
-  return scope;
-}
-
-function isProbeExpr(node, scope) {
-  const expr = unwrapExpr(node);
-  if (!expr) return false;
-  if (expr.type === "Identifier") return lookupKind(scope, expr.name) === "probe";
-  return isRenderWithProbeCall(expr);
-}
-
-function isMeasureOrMountedExpr(node, scope) {
-  const expr = unwrapExpr(node);
-  if (!expr) return false;
-  if (
-    expr.type === "CallExpression" &&
-    expr.callee?.type === "MemberExpression" &&
-    !expr.callee.computed &&
-    expr.callee.property?.type === "Identifier" &&
-    expr.callee.property.name === "measure"
-  ) {
-    return isProbeExpr(expr.callee.object, scope);
-  }
-  if (
-    expr.type === "MemberExpression" &&
-    !expr.computed &&
-    expr.property?.type === "Identifier" &&
-    expr.property.name === "mounted"
-  ) {
-    return isProbeExpr(expr.object, scope);
-  }
-  return false;
-}
-
-function isProbeReportExpr(node, scope, reportReturnFns) {
-  const expr = unwrapExpr(node);
-  if (!expr) return false;
-  if (expr.type === "Identifier") return lookupKind(scope, expr.name) === "report";
-  if (isMeasureOrMountedExpr(expr, scope)) return true;
-  if (
-    expr.type === "MemberExpression" &&
-    !expr.computed &&
-    expr.property?.type === "Identifier" &&
-    REPORT_PROPERTIES.has(expr.property.name)
-  ) {
-    return isProbeReportExpr(expr.object, scope, reportReturnFns);
-  }
-  if (expr.type === "CallExpression") {
+  const results = [];
+  const stack = [fnNode.body];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || typeof node !== "object") continue;
     if (
-      expr.callee?.type === "MemberExpression" &&
-      !expr.callee.computed &&
-      expr.callee.property?.type === "Identifier" &&
-      REPORT_METHODS.has(expr.callee.property.name)
+      node !== fnNode &&
+      (node.type === "FunctionDeclaration" ||
+        node.type === "FunctionExpression" ||
+        node.type === "ArrowFunctionExpression")
     ) {
-      return isProbeReportExpr(expr.callee.object, scope, reportReturnFns);
+      continue;
     }
-    if (expr.callee?.type === "Identifier" && reportReturnFns?.has(expr.callee.name)) {
-      return true;
+    if (node.type === "ReturnStatement") {
+      results.push(node.argument ?? null);
+      continue;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "parent" || !value) continue;
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          if (item && typeof item.type === "string") stack.push(item);
+        }
+      } else if (typeof value.type === "string") {
+        stack.push(value);
+      }
     }
   }
-  return false;
+  return results;
 }
 
-function expectTarget(callNode) {
-  const receiver = unwrapExpr(callNode.callee?.object);
-  if (
-    receiver?.type === "CallExpression" &&
-    receiver.callee?.type === "Identifier" &&
-    receiver.callee.name === "expect"
-  ) {
-    return receiver.arguments[0] ?? null;
+function findDestructuredPropKey(pattern, idNode) {
+  if (pattern?.type !== "ObjectPattern") return null;
+  for (const prop of pattern.properties) {
+    if (prop.type !== "Property" || prop.computed || prop.key?.type !== "Identifier") continue;
+    const local = prop.value?.type === "AssignmentPattern" ? prop.value.left : prop.value;
+    if (local === idNode) return prop.key.name;
   }
   return null;
-}
-
-function collectPatternIdentifiers(pattern, out = []) {
-  if (!pattern) return out;
-  if (pattern.type === "Identifier") {
-    out.push(pattern);
-  } else if (pattern.type === "AssignmentPattern") {
-    collectPatternIdentifiers(pattern.left, out);
-  } else if (pattern.type === "RestElement") {
-    collectPatternIdentifiers(pattern.argument, out);
-  } else if (pattern.type === "ArrayPattern") {
-    for (const element of pattern.elements) collectPatternIdentifiers(element, out);
-  } else if (pattern.type === "ObjectPattern") {
-    for (const prop of pattern.properties) {
-      collectPatternIdentifiers(prop.type === "RestElement" ? prop.argument : prop.value, out);
-    }
-  }
-  return out;
 }
 
 export const noArbitrarySnapshots = {
@@ -179,157 +141,161 @@ export const noArbitrarySnapshots = {
     },
   },
   create(context) {
+    const { sourceCode } = context;
     let importsRenderProbe = false;
-    let currentScope = { parent: null, kind: "program", vars: new Map() };
-    const functionStack = [];
-    const returnsByFn = new Map();
-    const pendingBindings = [];
-    const pendingDestructurings = [];
     const pendingInlineSnapshots = [];
-    const probeTypeNames = new Set(["Probe"]);
-    const reportTypeNames = new Set(["RenderReport"]);
 
-    function pushScope(kind) {
-      currentScope = { parent: currentScope, kind, vars: new Map() };
+    function resolveIdentifier(idNode) {
+      if (idNode?.type !== "Identifier") return null;
+      return findVariable(sourceCode.getScope(idNode), idNode.name);
     }
 
-    function popScope() {
-      if (currentScope.parent) currentScope = currentScope.parent;
-    }
+    function isProbeVariable(variable, seen = new Set()) {
+      if (!variable || seen.has(variable)) return false;
+      seen.add(variable);
 
-    function declareIn(scope, name, kind) {
-      const existing = scope.vars.get(name);
-      if (existing === undefined || existing === "unknown" || kind !== "unknown") {
-        scope.vars.set(name, kind);
-      }
-    }
-
-    function recordReturn(fnName, scope, argument) {
-      if (!returnsByFn.has(fnName)) returnsByFn.set(fnName, []);
-      returnsByFn.get(fnName).push({ scope, argument });
-    }
-
-    function enterFunction(node) {
-      let fnName = node.id?.name ?? null;
-      if (
-        !fnName &&
-        node.parent?.type === "VariableDeclarator" &&
-        node.parent.id?.type === "Identifier"
-      ) {
-        fnName = node.parent.id.name;
-      }
-      functionStack.push(fnName);
-      pushScope("function");
-      for (const param of node.params ?? []) {
-        const direct = param.type === "AssignmentPattern" ? param.left : param;
-        if (direct?.type === "Identifier") {
-          const kind = isNamedType(direct.typeAnnotation, reportTypeNames)
-            ? "report"
-            : isNamedType(direct.typeAnnotation, probeTypeNames)
-              ? "probe"
-              : "unknown";
-          declareIn(currentScope, direct.name, kind);
-        } else {
-          for (const id of collectPatternIdentifiers(param)) {
-            declareIn(currentScope, id.name, "unknown");
-          }
+      for (const def of variable.defs) {
+        if (isNamedType(def.name?.typeAnnotation, PROBE_TYPES)) return true;
+        if (def.type === "Variable" && def.node?.init) {
+          if (def.node.id === def.name && isProbeExpr(def.node.init, seen)) return true;
+          const propKey = findDestructuredPropKey(def.node.id, def.name);
+          if (propKey && isProbeObjectPropExpr(def.node.init, propKey, seen)) return true;
         }
       }
-      if (
-        fnName &&
-        node.type === "ArrowFunctionExpression" &&
-        node.body &&
-        node.body.type !== "BlockStatement"
-      ) {
-        recordReturn(fnName, currentScope, node.body);
+      for (const ref of variable.references) {
+        if (ref.isWrite?.() && ref.writeExpr && isProbeExpr(ref.writeExpr, seen)) return true;
       }
+      return false;
     }
 
-    function exitFunction() {
-      functionStack.pop();
-      popScope();
+    function isProbeObjectPropExpr(node, propKey, seen) {
+      const expr = unwrapExpr(node);
+      if (expr?.type !== "CallExpression" || expr.callee?.type !== "Identifier") return false;
+      const fnNode = getFunctionNode(resolveIdentifier(expr.callee));
+      const returns = collectReturnExpressions(fnNode);
+      if (returns.length === 0) return false;
+      return returns.every((ret) => {
+        const obj = unwrapExpr(ret);
+        if (obj?.type !== "ObjectExpression") return false;
+        return obj.properties.some(
+          (prop) =>
+            prop.type === "Property" &&
+            !prop.computed &&
+            prop.key?.type === "Identifier" &&
+            prop.key.name === propKey &&
+            isProbeExpr(prop.value, seen),
+        );
+      });
+    }
+
+    function isProbeExpr(node, seen = new Set()) {
+      const expr = unwrapExpr(node);
+      if (!expr) return false;
+      if (isRenderWithProbeCall(expr)) return true;
+      if (expr.type === "Identifier") return isProbeVariable(resolveIdentifier(expr), seen);
+      if (expr.type === "CallExpression" && expr.callee?.type === "Identifier") {
+        const fnVar = resolveIdentifier(expr.callee);
+        if (!fnVar || seen.has(fnVar)) return false;
+        const fnNode = getFunctionNode(fnVar);
+        const returns = collectReturnExpressions(fnNode);
+        if (returns.length === 0) return false;
+        const nextSeen = new Set(seen);
+        nextSeen.add(fnVar);
+        return returns.every((ret) => isProbeExpr(ret, nextSeen));
+      }
+      return false;
+    }
+
+    function isMeasureOrMountedExpr(node, seen) {
+      const expr = unwrapExpr(node);
+      if (!expr) return false;
+      if (
+        expr.type === "CallExpression" &&
+        expr.callee?.type === "MemberExpression" &&
+        !expr.callee.computed &&
+        expr.callee.property?.type === "Identifier" &&
+        expr.callee.property.name === "measure"
+      ) {
+        return isProbeExpr(expr.callee.object, seen);
+      }
+      if (
+        expr.type === "MemberExpression" &&
+        !expr.computed &&
+        expr.property?.type === "Identifier" &&
+        expr.property.name === "mounted"
+      ) {
+        return isProbeExpr(expr.object, seen);
+      }
+      return false;
+    }
+
+    function isReportVariable(variable, seen = new Set()) {
+      if (!variable || seen.has(variable)) return false;
+      seen.add(variable);
+
+      for (const def of variable.defs) {
+        if (isNamedType(def.name?.typeAnnotation, REPORT_TYPES)) return true;
+        if (def.type === "Variable" && def.node?.id === def.name && def.node.init) {
+          if (isReportExpr(def.node.init, seen)) return true;
+        }
+      }
+      for (const ref of variable.references) {
+        if (ref.isWrite?.() && ref.writeExpr && isReportExpr(ref.writeExpr, seen)) return true;
+      }
+      return false;
+    }
+
+    function isReportExpr(node, seen = new Set()) {
+      const expr = unwrapExpr(node);
+      if (!expr) return false;
+      if (isMeasureOrMountedExpr(expr, seen)) return true;
+      if (expr.type === "Identifier") return isReportVariable(resolveIdentifier(expr), seen);
+      if (
+        expr.type === "MemberExpression" &&
+        !expr.computed &&
+        expr.property?.type === "Identifier" &&
+        REPORT_PROPERTIES.has(expr.property.name)
+      ) {
+        return isReportExpr(expr.object, seen);
+      }
+      if (expr.type === "CallExpression") {
+        if (
+          expr.callee?.type === "MemberExpression" &&
+          !expr.callee.computed &&
+          expr.callee.property?.type === "Identifier" &&
+          REPORT_METHODS.has(expr.callee.property.name)
+        ) {
+          return isReportExpr(expr.callee.object, seen);
+        }
+        if (expr.callee?.type === "Identifier") {
+          const fnVar = resolveIdentifier(expr.callee);
+          if (!fnVar || seen.has(fnVar)) return false;
+          const fnNode = getFunctionNode(fnVar);
+          const returns = collectReturnExpressions(fnNode);
+          if (returns.length === 0) return false;
+          const nextSeen = new Set(seen);
+          nextSeen.add(fnVar);
+          return returns.every((ret) => isReportExpr(ret, nextSeen));
+        }
+      }
+      return false;
+    }
+
+    function expectTarget(callNode) {
+      const receiver = unwrapExpr(callNode.callee?.object);
+      if (
+        receiver?.type === "CallExpression" &&
+        receiver.callee?.type === "Identifier" &&
+        receiver.callee.name === "expect"
+      ) {
+        return receiver.arguments[0] ?? null;
+      }
+      return null;
     }
 
     return {
       ImportDeclaration(node) {
         if (node.source?.value === "@weng-lab/render-probe") importsRenderProbe = true;
-      },
-      FunctionDeclaration: enterFunction,
-      "FunctionDeclaration:exit": exitFunction,
-      FunctionExpression: enterFunction,
-      "FunctionExpression:exit": exitFunction,
-      ArrowFunctionExpression: enterFunction,
-      "ArrowFunctionExpression:exit": exitFunction,
-      ReturnStatement(node) {
-        const fnName = functionStack.at(-1);
-        if (fnName) recordReturn(fnName, currentScope, node.argument ?? null);
-      },
-      BlockStatement() {
-        pushScope("block");
-      },
-      "BlockStatement:exit": popScope,
-      ForStatement() {
-        pushScope("block");
-      },
-      "ForStatement:exit": popScope,
-      ForInStatement() {
-        pushScope("block");
-      },
-      "ForInStatement:exit": popScope,
-      ForOfStatement() {
-        pushScope("block");
-      },
-      "ForOfStatement:exit": popScope,
-      CatchClause(node) {
-        pushScope("block");
-        for (const id of collectPatternIdentifiers(node.param)) {
-          declareIn(currentScope, id.name, "unknown");
-        }
-      },
-      "CatchClause:exit": popScope,
-      VariableDeclaration(node) {
-        const targetScope = node.kind === "var" ? nearestVarScope(currentScope) : currentScope;
-        for (const decl of node.declarations) {
-          if (decl.id?.type === "Identifier") {
-            const kind = isNamedType(decl.id.typeAnnotation, reportTypeNames)
-              ? "report"
-              : isNamedType(decl.id.typeAnnotation, probeTypeNames)
-                ? "probe"
-                : "unknown";
-            declareIn(targetScope, decl.id.name, kind);
-            if (decl.init) {
-              pendingBindings.push({
-                scope: currentScope,
-                targetScope,
-                name: decl.id.name,
-                rhs: decl.init,
-                isAssign: false,
-              });
-            }
-          } else {
-            for (const id of collectPatternIdentifiers(decl.id)) {
-              declareIn(targetScope, id.name, "unknown");
-            }
-            if (decl.id?.type === "ObjectPattern" && decl.init) {
-              pendingDestructurings.push({
-                pattern: decl.id,
-                targetScope,
-                rhs: decl.init,
-              });
-            }
-          }
-        }
-      },
-      AssignmentExpression(node) {
-        if (node.left?.type === "Identifier") {
-          pendingBindings.push({
-            scope: currentScope,
-            targetScope: null,
-            name: node.left.name,
-            rhs: node.right,
-            isAssign: true,
-          });
-        }
       },
       CallExpression(node) {
         const { callee } = node;
@@ -344,7 +310,7 @@ export const noArbitrarySnapshots = {
         if (method === "toMatchSnapshot") {
           context.report({ node: callee.property, messageId: "noMatchSnapshot" });
         } else if (method === "toMatchInlineSnapshot") {
-          pendingInlineSnapshots.push({ callNode: node, scope: currentScope });
+          pendingInlineSnapshots.push(node);
         } else if (method === "toMatchFileSnapshot") {
           const targetArg = node.arguments[0];
           if (!endsWithSvgLiteral(targetArg)) {
@@ -353,92 +319,8 @@ export const noArbitrarySnapshots = {
         }
       },
       "Program:exit"() {
-        for (const binding of pendingBindings) {
-          if (!isRenderWithProbeCall(binding.rhs)) continue;
-          const dest = binding.isAssign
-            ? (resolveScope(binding.scope, binding.name) ?? binding.scope)
-            : binding.targetScope;
-          declareIn(dest, binding.name, "probe");
-        }
-        const probeReturnFns = new Set();
-        const probeObjectReturnProps = new Map();
-        for (const [fnName, entries] of returnsByFn) {
-          if (entries.every(({ scope, argument }) => isProbeExpr(argument, scope))) {
-            probeReturnFns.add(fnName);
-            continue;
-          }
-          for (const { scope, argument } of entries) {
-            const expr = unwrapExpr(argument);
-            if (expr?.type !== "ObjectExpression") continue;
-            for (const prop of expr.properties) {
-              if (prop.type !== "Property" || prop.computed || prop.key?.type !== "Identifier") {
-                continue;
-              }
-              if (isProbeExpr(prop.value, scope)) {
-                if (!probeObjectReturnProps.has(fnName)) {
-                  probeObjectReturnProps.set(fnName, new Set());
-                }
-                probeObjectReturnProps.get(fnName).add(prop.key.name);
-              }
-            }
-          }
-        }
-        for (const binding of pendingBindings) {
-          const expr = unwrapExpr(binding.rhs);
-          if (
-            expr?.type === "CallExpression" &&
-            expr.callee?.type === "Identifier" &&
-            probeReturnFns.has(expr.callee.name)
-          ) {
-            const dest = binding.isAssign
-              ? (resolveScope(binding.scope, binding.name) ?? binding.scope)
-              : binding.targetScope;
-            declareIn(dest, binding.name, "probe");
-          }
-        }
-        for (const { pattern, targetScope, rhs } of pendingDestructurings) {
-          const expr = unwrapExpr(rhs);
-          if (expr?.type !== "CallExpression" || expr.callee?.type !== "Identifier") continue;
-          const props = probeObjectReturnProps.get(expr.callee.name);
-          if (!props) continue;
-          for (const prop of pattern.properties) {
-            if (prop.type !== "Property" || prop.computed || prop.key?.type !== "Identifier") {
-              continue;
-            }
-            if (!props.has(prop.key.name)) continue;
-            const local = prop.value?.type === "AssignmentPattern" ? prop.value.left : prop.value;
-            if (local?.type === "Identifier") declareIn(targetScope, local.name, "probe");
-          }
-        }
-        for (const binding of pendingBindings) {
-          if (!isMeasureOrMountedExpr(binding.rhs, binding.scope)) continue;
-          const dest = binding.isAssign
-            ? (resolveScope(binding.scope, binding.name) ?? binding.scope)
-            : binding.targetScope;
-          declareIn(dest, binding.name, "report");
-        }
-        const reportReturnFns = new Set();
-        for (const [fnName, entries] of returnsByFn) {
-          if (entries.every(({ scope, argument }) => isProbeReportExpr(argument, scope))) {
-            reportReturnFns.add(fnName);
-          }
-        }
-        for (const binding of pendingBindings) {
-          const expr = unwrapExpr(binding.rhs);
-          if (
-            expr?.type === "CallExpression" &&
-            expr.callee?.type === "Identifier" &&
-            reportReturnFns.has(expr.callee.name)
-          ) {
-            const dest = binding.isAssign
-              ? (resolveScope(binding.scope, binding.name) ?? binding.scope)
-              : binding.targetScope;
-            declareIn(dest, binding.name, "report");
-          }
-        }
-        for (const { callNode, scope } of pendingInlineSnapshots) {
-          const target = expectTarget(callNode);
-          if (!importsRenderProbe || !isProbeReportExpr(target, scope, reportReturnFns)) {
+        for (const callNode of pendingInlineSnapshots) {
+          if (!importsRenderProbe || !isReportExpr(expectTarget(callNode))) {
             context.report({
               node: callNode.callee.property,
               messageId: "inlineRequiresRenderProbe",

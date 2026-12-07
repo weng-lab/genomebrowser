@@ -1,4 +1,4 @@
-const HEX_COLOR_PATTERN_RE = /^\^#\[(?:0-9a-f|0-9a-fA-F|0-9A-Fa-f)\]\{6\}\$$/;
+const HEX_COLOR_PATTERN_RE = /^\^#\[(?:0-9|\\d|a-f|A-F){2,3}\]\{6\}\$$/;
 
 export const useHexColorSchema = {
   meta: {

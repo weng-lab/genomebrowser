@@ -1,5 +1,5 @@
 const PUBLIC_SECRET_ENV_RE =
-  /^(?:NEXT_PUBLIC|VITE)_[A-Z0-9_]*(?:SECRET|API_KEY|PASSWORD|TOKEN|DATABASE_URL|REDIS_URL)(?:$|[A-Z0-9_]*)/;
+  /^(?:NEXT_PUBLIC|VITE)_[A-Z0-9_]*(?:SECRET|API_KEY|PASSWORD|TOKEN|DATABASE_URL|REDIS_URL)/;
 
 function staticStringValue(node) {
   if (!node) return null;
