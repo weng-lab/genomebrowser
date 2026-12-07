@@ -40,6 +40,12 @@ export type WorkspacePageProps = {
    */
   right?: readonly WorkspaceTab[];
   /**
+   * Builds a right panel tab the page does not list, from the id `useOpenTab` opened, such as
+   * `settings/<trackId>` for one track's settings. Return nothing once what it shows is gone,
+   * and the tab drops out. The launcher offers only `right`.
+   */
+  rightTab?: (id: string) => WorkspaceTab | undefined;
+  /**
    * What the right panel's tabs belong to, such as the open session. When it changes, every
    * tab but the main one closes, and what tabs kept with `useTabMemory` is forgotten, since
    * both were for the old one.
@@ -54,6 +60,7 @@ export function WorkspacePage({
   actions,
   left,
   right,
+  rightTab,
   rightScope,
   children,
 }: WorkspacePageProps) {
@@ -66,6 +73,7 @@ export function WorkspacePage({
   const tabs = useRightTabs(right ?? [], {
     scope: rightScope,
     returnFocus: () => mainButton.current?.focus(),
+    build: rightTab,
   });
   const { main } = tabs;
   const mainShown = tabs.visible && tabs.active === main;

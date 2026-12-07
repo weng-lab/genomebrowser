@@ -19,20 +19,20 @@ const LAUNCHER = "workspace:new-tab";
 type TabState = { open: readonly string[]; active: string | undefined };
 type TabAction =
   | { type: "open" | "select"; id: string }
-  /** `listed` is the ids the page lists now, so the next tab is one the user can see. */
-  | { type: "close"; id: string; listed: ReadonlySet<string> }
+  /** `available` is the ids the page lists or builds now, so the next tab is one the user can see. */
+  | { type: "close"; id: string; available: ReadonlySet<string> }
   /** Moves `id` to the place of `over`, as dropping it there does. */
-  | { type: "move"; id: string; over: string; listed: ReadonlySet<string> }
+  | { type: "move"; id: string; over: string; available: ReadonlySet<string> }
   /** Closes every tab but `keep`, the main tab, which stays open if it was. */
   | { type: "rescope"; keep: string | undefined };
 
 /**
- * The open tabs the page still lists, and the one that shows: the chosen one while it is
- * listed, otherwise the first. Ids the page stops listing, such as a removed track's, drop out,
- * and the launcher takes their place once none is left.
+ * The open tabs the page can still show, and the one that shows: the chosen one while it is
+ * available, otherwise the first. Ids the page stops listing or building, such as a removed
+ * track's, drop out, and the launcher takes their place once none is left.
  */
-function visibleTabs(state: TabState, listed: ReadonlySet<string>): TabState {
-  const open = state.open.filter((id) => id === LAUNCHER || listed.has(id));
+function visibleTabs(state: TabState, available: ReadonlySet<string>): TabState {
+  const open = state.open.filter((id) => id === LAUNCHER || available.has(id));
   if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
   const active = state.active !== undefined && open.includes(state.active) ? state.active : open[0];
   return { open, active };
@@ -58,7 +58,7 @@ function reduce(state: TabState, action: TabAction): TabState {
     case "close": {
       const { id } = action;
       // Work from what the strip shows, and forget ids the page no longer lists.
-      const { open, active } = visibleTabs(state, action.listed);
+      const { open, active } = visibleTabs(state, action.available);
       const index = open.indexOf(id);
       if (index === -1) return state;
       const rest = open.filter((tab) => tab !== id);
@@ -74,7 +74,7 @@ function reduce(state: TabState, action: TabAction): TabState {
       const { id, over } = action;
       // The launcher stays last, where the next tab opens, so it neither moves nor is passed.
       if (id === over || id === LAUNCHER || over === LAUNCHER) return state;
-      const { open, active } = visibleTabs(state, action.listed);
+      const { open, active } = visibleTabs(state, action.available);
       const from = open.indexOf(id);
       const to = open.indexOf(over);
       if (from === -1 || to === -1) return state;
@@ -107,6 +107,11 @@ type RightTabsOptions = {
    * is inert and would otherwise drop focus to the page body.
    */
   returnFocus: () => void;
+  /**
+   * Builds a tab the page does not list from its open id, such as one track's settings, or
+   * returns nothing once what it shows is gone. The launcher offers only listed tabs.
+   */
+  build?: (id: string) => WorkspaceTab | undefined;
 };
 
 /**
@@ -116,7 +121,7 @@ type RightTabsOptions = {
  */
 export function useRightTabs(
   tabs: readonly WorkspaceTab[],
-  { scope, returnFocus }: RightTabsOptions,
+  { scope, returnFocus, build }: RightTabsOptions,
 ) {
   const main = tabs[0];
   const [state, dispatch] = useReducer(
@@ -155,7 +160,15 @@ export function useRightTabs(
   );
 
   const listed = new Set(tabs.map(({ id }) => id));
-  const visible = visibleTabs(state, listed);
+  const built = new Map(
+    state.open.flatMap((id) => {
+      if (id === LAUNCHER || listed.has(id)) return [];
+      const tab = build?.(id);
+      return tab ? [[id, tab] as const] : [];
+    }),
+  );
+  const available = new Set([...listed, ...built.keys()]);
+  const visible = visibleTabs(state, available);
   const launcher: WorkspaceTab = {
     id: LAUNCHER,
     title: "New tab",
@@ -163,7 +176,8 @@ export function useRightTabs(
     children: <TabLauncher tabs={tabs} onOpen={openTabAndFocus} />,
   };
   const shown = visible.open.flatMap(
-    (id) => (id === LAUNCHER ? launcher : tabs.find((tab) => tab.id === id)) ?? [],
+    (id) =>
+      (id === LAUNCHER ? launcher : (tabs.find((tab) => tab.id === id) ?? built.get(id))) ?? [],
   );
   const active = shown.find(({ id }) => id === visible.active);
   const panelVisible = rightOpen && active !== undefined;
@@ -173,13 +187,13 @@ export function useRightTabs(
     setOpen("right", false);
   };
   const closeTab = (id: string) => {
-    dispatch({ type: "close", id, listed });
+    dispatch({ type: "close", id, available });
     // Any other last tab leaves the launcher in its place.
     if (id === LAUNCHER && shown.length === 1) hide();
   };
   const selectTab = (id: string) => dispatch({ type: "select", id });
   /** Moves an open tab to the place of another, in any order but the launcher's, which stays last. */
-  const moveTab = (id: string, over: string) => dispatch({ type: "move", id, over, listed });
+  const moveTab = (id: string, over: string) => dispatch({ type: "move", id, over, available });
   /** The open tabs the user can reorder, in strip order: every one but the launcher. */
   const movable = visible.open.filter((id) => id !== LAUNCHER);
   /** Opens the launcher, or shows it if it is already open. */

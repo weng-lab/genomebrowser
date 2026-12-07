@@ -1018,6 +1018,41 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
   },
 );
 
+it("opens each track's settings in a right panel tab of its own, which closes once the track is removed", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const rightTabs = () =>
+    [...document.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
+  const shownTab = () => document.querySelector('#right-panel [role="tabpanel"]:not([inert])');
+  const openSettings = async (title: string) => {
+    await click(document.querySelector(`button[aria-label="Actions for track ${title}"]`));
+    await click(document.querySelector(`button[aria-label="Settings for ${title}"]`));
+  };
+
+  await openSettings("GENCODE 50 basic");
+  await openSettings("Human cCREs");
+  await openSettings("GENCODE 50 basic");
+  expect(rightTabs()).toEqual(["GENCODE 50 basic", "Human cCREs"]);
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(document.activeElement?.textContent).toBe("GENCODE 50 basic");
+  // The launcher offers the browser's tools, not every track's settings.
+  await click(document.querySelector('#right-panel button[aria-label="New tab"]'));
+  expect(launcherEntries()).toEqual(["AI Assist", "Download image", "Sort tracks"]);
+
+  await click(withText('#right-panel [role="tab"]', "GENCODE 50 basic"));
+  await click(withText('#right-panel [role="tabpanel"]:not([inert]) button', "Remove track"));
+  expect(rightTabs()).toEqual(["Human cCREs", "New tab"]);
+  expect(shownTab()?.textContent).toContain("Remove track");
+
+  // Settings belong to the open session's tracks, so switching sessions closes them.
+  await openSessions();
+  await click(link("Beta"));
+  await vi.waitFor(() => expect(heading()).toBe("Beta"));
+  expect(rightTabs()).toEqual(["New tab"]);
+});
+
 it("opens Download image as a right panel tab that keeps its choices until the open session changes", async () => {
   const a = server.add("Alpha", defaults());
   server.add("Beta", defaults());

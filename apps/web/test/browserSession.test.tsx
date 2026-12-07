@@ -64,9 +64,14 @@ it("retains browser edits across pages and restores the saved session on a new W
       .querySelector('button[aria-label="Settings for Coordinates"]')!
       .dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
-  const titleLabel = [...document.querySelectorAll("dialog label")].find((label) =>
-    label.textContent?.startsWith("Title"),
-  )!;
+  // Settings open in the track's right panel tab, not a dialog.
+  expect(document.querySelector("dialog")).toBeNull();
+  const selectedTab = () =>
+    document.querySelector('#right-panel [role="tab"][aria-selected="true"]')?.textContent;
+  expect(selectedTab()).toBe("Coordinates");
+  const titleLabel = [
+    ...document.querySelectorAll('#right-panel [role="tabpanel"]:not([inert]) label'),
+  ].find((label) => label.textContent?.startsWith("Title"))!;
   const titleInput = document.getElementById(titleLabel.getAttribute("for")!) as HTMLInputElement;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
@@ -78,8 +83,10 @@ it("retains browser edits across pages and restores the saved session on a new W
   await act(async () =>
     titleInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
   );
+  // The tab is named for the track as it is now.
+  expect(selectedTab()).toBe("Retained coordinates");
   await act(async () =>
-    document.querySelector<HTMLButtonElement>('[aria-label="Close settings"]')!.click(),
+    document.querySelector<HTMLButtonElement>('[aria-label="Close Retained coordinates"]')!.click(),
   );
   expect(browserText()).toContain("Retained coordinates");
 

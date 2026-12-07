@@ -14,6 +14,7 @@ import { WorkspacePage } from "../shared/workspace/WorkspacePage";
 let root: Root | undefined;
 let container: HTMLDivElement;
 afterEach(() => {
+  items = new Set(["a", "b"]);
   act(() => root?.unmount());
   root = undefined;
   container?.remove();
@@ -42,12 +43,20 @@ function Opener() {
   const openTab = useOpenTab();
   return (
     <>
-      {["settings", "download", "sort"].map((id) => (
+      {["settings", "download", "sort", "item/a", "item/b"].map((id) => (
         <button key={id} onClick={() => openTab(id)}>{`Open ${id}`}</button>
       ))}
     </>
   );
 }
+
+/** The items the page builds a tab for, as it would one per track. */
+let items = new Set(["a", "b"]);
+const buildItemTab = (id: string) => {
+  const item = id.startsWith("item/") ? id.slice("item/".length) : undefined;
+  if (!item || !items.has(item)) return undefined;
+  return { id, title: `Item ${item}`, icon: <span />, children: <Counter name={`Item ${item}`} /> };
+};
 
 /** Renders the page listing the tabs with `ids`; rendering again keeps the page mounted. */
 function render(ids = Object.keys(TITLES), scope?: string) {
@@ -63,6 +72,7 @@ function render(ids = Object.keys(TITLES), scope?: string) {
         <WorkspacePage
           title="Browser"
           rightScope={scope}
+          rightTab={buildItemTab}
           right={ids.map((id) => ({
             id,
             title: TITLES[id],
@@ -408,4 +418,26 @@ it("keeps what each tab remembers after it closes, until the page's scope change
   render(undefined, "beta");
   clickText("Open sort");
   expect(shownContent()).toBe("Sort 0");
+});
+
+it("builds a tab the page does not list from its id, and drops it once it cannot be built", () => {
+  render(undefined, "alpha");
+  clickText("Open item/a");
+  clickText("Open item/b");
+  clickText("Item b 0");
+  expect(tabs()).toEqual(["Item a", "Item b"]);
+  expect(shownContent()).toBe("Item b 1");
+  // The launcher offers only the tabs the page lists.
+  click(newTab);
+  expect(entries()).toEqual(["Assist", "Settings", "Download", "Sort"]);
+
+  // Item a is gone, as a removed track's settings would be.
+  items = new Set(["b"]);
+  render(undefined, "alpha");
+  expect(tabs()).toEqual(["Item b", "New tab"]);
+  clickText("Open item/a");
+  expect(tabs()).toEqual(["Item b"]);
+
+  render(undefined, "beta");
+  expect(tabs()).toEqual(["New tab"]);
 });

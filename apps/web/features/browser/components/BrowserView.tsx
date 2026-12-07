@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { GenomeBrowser } from "@weng-lab/genomebrowser";
 import { ControlToolbar } from "@weng-lab/genomebrowser-ui";
@@ -14,6 +14,7 @@ import { useSession } from "../../sessions/SessionProvider";
 import { useOpenTab } from "../../../shared/workspace/panels/rightTabs";
 import { useBrowserSvgRef } from "../BrowserSvg";
 import { browserTabs } from "../panels";
+import { useTrackSettingsContainers } from "../trackSettingsContainers";
 import { AgentControlBoundary } from "../../agent/components/AgentControlBoundary";
 import { useAgentControl } from "../../agent/RemoteControlProvider";
 import { AddTracksDialog } from "./AddTracksDialog";
@@ -93,6 +94,12 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
   const { useBrowserStore, useTrackStore } = stores;
   const svgRef = useBrowserSvgRef();
   const openTab = useOpenTab();
+  // A track's gear opens its settings in a right panel tab, which the browser renders into.
+  const openTrackSettings = useCallback(
+    (trackId: string) => openTab(browserTabs.trackSettings(trackId)),
+    [openTab],
+  );
+  const trackSettingsContainers = useTrackSettingsContainers();
   const [addOpen, setAddOpen] = useState(false);
   // The Add tracks dialog and the search list render outside the inert browser, so taking
   // control closes the dialog and resets the search. Tool tabs lock in the right panel instead.
@@ -137,7 +144,12 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
           }
         />
       </Box>
-      <GenomeBrowser browserStore={useBrowserStore} trackStore={useTrackStore} svgRef={svgRef} />
+      <GenomeBrowser
+        browserStore={useBrowserStore}
+        trackStore={useTrackStore}
+        svgRef={svgRef}
+        trackSettings={{ onOpen: openTrackSettings, containers: trackSettingsContainers }}
+      />
       <AddTracksDialog
         trackStore={useTrackStore}
         open={addOpen}
