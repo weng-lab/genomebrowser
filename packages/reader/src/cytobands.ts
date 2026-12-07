@@ -1,7 +1,6 @@
 import { gunzipSync } from "fflate";
 
 import { HttpStatusError } from "./httpStatusError";
-import { throwIfAborted } from "./internal/abort";
 import { validateHttpUrl } from "./internal/inputValidation";
 
 /** One UCSC cytoband record with zero-based, half-open coordinates. */
@@ -75,9 +74,9 @@ export async function readCytobands(options: ReadCytobandsOptions): Promise<read
   }
 
   const url = validateHttpUrl(options.url);
-  throwIfAborted(options.signal);
+  options.signal?.throwIfAborted();
   const response = await fetch(url, { signal: options.signal });
-  throwIfAborted(options.signal);
+  options.signal?.throwIfAborted();
 
   if (!response.ok) {
     throw new HttpStatusError(
@@ -87,9 +86,9 @@ export async function readCytobands(options: ReadCytobandsOptions): Promise<read
   }
 
   const responseBytes = new Uint8Array(await response.arrayBuffer());
-  throwIfAborted(options.signal);
+  options.signal?.throwIfAborted();
   const textBytes = isGzip(responseBytes) ? gunzipSync(responseBytes) : responseBytes;
-  throwIfAborted(options.signal);
+  options.signal?.throwIfAborted();
   return parseCytobands(new TextDecoder().decode(textBytes));
 }
 
