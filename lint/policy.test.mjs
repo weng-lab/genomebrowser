@@ -242,20 +242,29 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
         "declare const expect: (value: unknown) => {",
         "  toMatchSnapshot(): void;",
         "  toMatchInlineSnapshot(s: string): void;",
-        "  toMatchFileSnapshot(path: string): void;",
+        "  toMatchFileSnapshot(path?: string): void;",
         "};",
+        "declare const dynamicPath: string;",
         "expect({}).toMatchSnapshot();",
         'expect({}).toMatchInlineSnapshot("{}");',
         'expect("x").toMatchFileSnapshot("out.json");',
+        'expect("<svg/>").toMatchFileSnapshot(dynamicPath);',
+        'expect("<svg/>").toMatchFileSnapshot();',
         'expect("<svg/>").toMatchFileSnapshot("out.svg");',
+        'expect("<svg/>").toMatchFileSnapshot(`${dynamicPath}/out.svg`);',
       ].join("\n") + "\n",
     );
     write(
       "packages/core/test/snapshotRenderOk.renders.test.ts",
       [
-        'import type { RenderReport } from "@weng-lab/render-probe";',
+        'import type { Probe, RenderReport } from "@weng-lab/render-probe";',
         "declare const expect: (value: unknown) => { toMatchInlineSnapshot(s: string): void };",
-        "export function check(r: RenderReport) { expect(r).toMatchInlineSnapshot('{}'); }",
+        "export async function check(probe: Probe, r: RenderReport) {",
+        "  const report = await probe.measure(() => {});",
+        "  expect(r).toMatchInlineSnapshot('{}');",
+        "  expect(report.pick('Foo')).toMatchInlineSnapshot('{}');",
+        "  expect({ unrelated: true }).toMatchInlineSnapshot('{}');",
+        "}",
       ].join("\n") + "\n",
     );
     result = spawnSync(oxlint, [".", "--format", "json"], {
@@ -270,9 +279,12 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
         .map((diagnostic) => [toPosix(diagnostic.filename), diagnostic.labels?.[0]?.span?.line])
         .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]),
       [
-        ["test/snapshotBad.test.ts", 6],
         ["test/snapshotBad.test.ts", 7],
         ["test/snapshotBad.test.ts", 8],
+        ["test/snapshotBad.test.ts", 9],
+        ["test/snapshotBad.test.ts", 10],
+        ["test/snapshotBad.test.ts", 11],
+        ["test/snapshotRenderOk.renders.test.ts", 7],
       ],
       result.stdout,
     );
