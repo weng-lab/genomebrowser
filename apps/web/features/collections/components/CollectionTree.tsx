@@ -10,7 +10,7 @@ import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
 import { TreeItem } from "@mui/x-tree-view/TreeItem";
 import type { ReactNode } from "react";
 import { useCollections } from "../CollectionsProvider";
-import { libraryCollections, libraryTracks } from "../library";
+import { libraryCollections } from "../library";
 import type { CollectionsView } from "../views";
 import { CollectionIcon } from "./CollectionGrids";
 
@@ -29,8 +29,9 @@ type Item = {
 const itemId = (view: CollectionsView) => ("id" in view ? `${view.kind}:${view.id}` : view.kind);
 
 /**
- * Every place the page can show: the user's collections, then the Library and its collections,
- * each with how many tracks it has.
+ * Every place the page can show: the user's collections, then the Library and its collections.
+ * Each collection shows how many tracks it has; the two sections show no count, as a total of
+ * tracks there would read as a count of collections.
  */
 export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
   const assembly = useCollections((state) => state.assembly);
@@ -56,7 +57,6 @@ export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
           <TreeSection
             header={{ kind: "mine" }}
             title="My collections"
-            count={collections.reduce((sum, { tracks }) => sum + tracks.length, 0)}
             icon={<CollectionsBookmarkOutlined fontSize="small" />}
             items={mine}
             view={view}
@@ -68,7 +68,6 @@ export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
       <TreeSection
         header={{ kind: "library" }}
         title="Library"
-        count={libraryTracks(assembly).length}
         icon={<LocalLibraryOutlined fontSize="small" />}
         items={curated}
         view={view}
@@ -82,7 +81,6 @@ export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
 function TreeSection({
   header,
   title,
-  count,
   icon,
   items,
   view,
@@ -90,7 +88,6 @@ function TreeSection({
 }: {
   header: CollectionsView;
   title: string;
-  count: number;
   icon: ReactNode;
   items: Item[];
   view: CollectionsView;
@@ -121,7 +118,6 @@ function TreeSection({
         >
           {title}
         </Typography>
-        <Count value={count} />
       </ButtonBase>
       <SimpleTreeView
         aria-label={title}
