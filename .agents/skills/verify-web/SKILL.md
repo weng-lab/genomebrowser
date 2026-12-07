@@ -9,13 +9,31 @@ Drive the real Next.js application (`@weng-lab/web`) through an isolated `agent-
 
 This skill complements static verification ([verify](../../../docs/contributing/verify.md)): use `pnpm format`, `pnpm verify`, and `pnpm run doctor` for code checks, and `verify-web` to prove live UI and interactive behavior with screenshots, recordings, ARIA snapshots, and persistence checks.
 
-## Launch
+## Prerequisites & installing `agent-browser`
 
-Prerequisites (from the repository root):
+Before launching, make sure these are ready (from the repository root):
 
 - `apps/web/.env.local` has `DATABASE_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, and `CLERK_SECRET_KEY` configured for the Clerk dev instance (see [apps/web/README.md](../../../apps/web/README.md)).
 - PostgreSQL (`127.0.0.1:5432`) is running (`pnpm web db:start` if Docker is available; otherwise verify it is already listening). Redis (`127.0.0.1:6379`) is needed only for Remote Control / `/api/mcp`.
-- `agent-browser` is on `PATH`.
+- `agent-browser` is installed on `PATH`, and `ffmpeg` is on `PATH` for video recording.
+
+If `agent-browser` (or `ffmpeg` when capturing video) is missing on the user's machine, **do not silently skip live verification**—prompt the user to install it with:
+
+```sh
+# Install agent-browser (pick one) and download Chrome
+npm install -g agent-browser     # or: brew install agent-browser / cargo install agent-browser
+agent-browser install
+
+# Required for video recording (.mp4 / .webm)
+brew install ffmpeg              # macOS (or: sudo apt install ffmpeg on Debian/Ubuntu)
+
+# Verify the installation and recording encoders
+agent-browser doctor
+```
+
+If the user prefers not to install it right now, stop live capture and state that exact blocker in the PR's `## Evidence` section.
+
+## Launch
 
 Launch an authenticated verification instance (runs `pnpm web db:migrate` so an empty database is ready, starts Next.js on `http://localhost:3099` with an isolated Redis namespace, creates or finds the dedicated Clerk test user `verify-web+clerk_test@example.com`, signs in via a Clerk Backend API sign-in token, and lands on `/browser` at `1440x900`):
 
@@ -54,6 +72,7 @@ Run one read-only check before driving a feature and whenever anything looks off
 4. Current `git rev-parse --short HEAD` matches the revision at launch (`git_head`).
 5. The isolated `agent-browser` session is alive on `<baseUrl>` (`browser_session`).
 6. `/api/sessions` returns HTTP 200 when `signed-in`, or HTTP 401 when `signed-out` (`auth`).
+7. `ffmpeg` is on `PATH` (`ffmpeg`, advisory; required for video recording).
 
 If `doctor` fails, do not keep driving. Inspect `/tmp/gb-verify-<runId>/server.log`, run `cleanup`, fix the cause, and re-launch.
 
@@ -93,7 +112,11 @@ Capture commands:
 # Interactive ARIA snapshot (.aria.txt)
 .agents/skills/verify-web/scripts/verify-web.mjs snapshot sessions/created
 
-# Multi-step video recording (.webm)
+# Deterministic dry run + user-paced video recording (.mp4 + .contact-sheet.png)
+.agents/skills/verify-web/scripts/verify-web.mjs replay /tmp/gb-demo.json
+.agents/skills/verify-web/scripts/verify-web.mjs replay /tmp/gb-demo.json --record regions/group-flow
+
+# Manual video recording (prefer `replay --record` for PR demos)
 .agents/skills/verify-web/scripts/verify-web.mjs record start regions/group-flow
 # ... drive the steps ...
 .agents/skills/verify-web/scripts/verify-web.mjs record stop
@@ -102,13 +125,43 @@ Capture commands:
 .agents/skills/verify-web/scripts/verify-web.mjs evidence
 ```
 
+### Recording clean PR videos (dry run -> deterministic replay)
+
+Never record a PR demo by sending one interactive `browser` command per agent turn—each turn inserts multi-second LLM pauses that make the video slow and awkward to watch. Instead, run a **dry run first**, then replay the exact flow in one `batch` call:
+
+1. **Explore & verify interactively first.** Drive the feature using `verify-web.mjs browser ...` to confirm exact accessible names, transitions, persistence after reload, and zero `browser errors`.
+2. **Reset to the clean starting state** (signed in, target session/panel ready—do not record sign-in or setup) and write a JSON array of `agent-browser` commands (for example `/tmp/gb-verify-<runId>/demo.json`):
+   ```json
+   [
+     ["find", "role", "button", "click", "--name", "Add tracks"],
+     ["wait", "--text", "Review"],
+     ["find", "label", "URLs, track lines, or spreadsheet cells", "fill", "..."],
+     ["find", "role", "button", "click", "--name", "Review"],
+     ["wait", "--text", "Add 2 tracks"],
+     ["find", "role", "button", "click", "--name", "Add 2 tracks"],
+     ["wait", "--text", "All changes saved"]
+   ]
+   ```
+   Use `click <sel> --human` / `drag <src> <dst> --human` for eased cursor movement when pointer motion matters, and `type <sel> <text>` (or `keyboard type`) for short text you want reviewers to see typed; keep `fill` for long URLs or pasted tables. Always wait on real UI state (`wait --text`, `wait --fn`, `wait --url`) rather than guessing fixed delays.
+3. **Dry-run the script without recording:**
+   ```sh
+   .agents/skills/verify-web/scripts/verify-web.mjs replay /tmp/gb-verify-<runId>/demo.json
+   ```
+   Confirm it exits `0` cleanly and fast. Reset the starting state if the dry run mutated it.
+4. **Record the deterministic take:**
+   ```sh
+   .agents/skills/verify-web/scripts/verify-web.mjs replay /tmp/gb-verify-<runId>/demo.json --record add-tracks/table-flow
+   ```
+   `replay --record` executes the whole script in a single `agent-browser batch --bail` invocation (zero agent pauses), automatically adds natural pacing (`--pace 450` ms between transitions, `--end-pause 900` ms hold on the final state, override with `--pace 0` for manual control), renders an animated pointer (`--cursor`), saves a GitHub-ready `.mp4`, and writes a `<name>.contact-sheet.png` strip of distinct frames.
+5. **Inspect `<name>.contact-sheet.png`** before attaching the `.mp4` (via [github-contribution](../github-contribution/SKILL.md#attaching-media)) to confirm the video starts cleanly, captures each step, and ends on the expected result without blank frames or clipped dialogs. Keep PR demo recordings focused (~10–25 s).
+
 Proof standards (aligned with [docs/contributing/verify.md](../../../docs/contributing/verify.md)):
 
 - **Exercise the real user path:** click real controls, fill real forms, and wait for real saves/renders.
-- **Capture action and resulting state:** for visual bug fixes or state changes, capture before and after screenshots (plus ARIA snapshot where text/roles matter). For multi-step flows, capture a `.webm` recording.
+- **Capture action and resulting state:** for visual adjustments or bug fixes, capture before and after screenshots. For interactive or multi-step flows, capture a deterministic `.mp4` recording via `replay --record`.
 - **Verify side effects independently:** after saving or mutating a session, region, or setting, reload the page or reopen it from a second view (the Sessions panel, another route, or `GET /api/sessions`) and confirm the persisted state matches.
 - **Check runtime health:** run `verify-web.mjs browser errors` before finishing and report any unexpected console or page errors.
-- **Report skipped or blocked paths honestly:** if a precondition (such as Redis for Remote Control, or external track host reachability) is unmet, report the attempted command and exact unmet precondition rather than weakening the check.
+- **Report skipped or blocked paths honestly:** if a precondition (such as missing `agent-browser`, Redis for Remote Control, or external track host reachability) is unmet, report the attempted command and exact unmet precondition rather than weakening the check.
 
 ## Cleanup
 
@@ -130,17 +183,18 @@ What `cleanup` does:
 
 All commands live in [scripts/verify-web.mjs](scripts/verify-web.mjs) (executable Node.js ESM, zero extra dependencies):
 
-| Command                                                                                             | Purpose                                                                                                                                                          |
-| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `launch [--port <n>] [--run-id <id>] [--signed-out] [--design] [--skip-migrate] [--viewport <WxH>]` | Run migrations (unless `--design` or `--skip-migrate`), start the app on `localhost`, open an isolated `agent-browser` session, and sign in via Clerk dev token. |
-| `doctor [--run-id <id>]`                                                                            | Read-only check of PID, HTTP readiness, Postgres/Redis, `git HEAD`, browser session, and auth state.                                                             |
-| `browser [--run-id <id>] [--] <args...>`                                                            | Forward any `agent-browser` command to this run's isolated session.                                                                                              |
-| `screenshot [--run-id <id>] <name> [--full] [--annotate]`                                           | Save a PNG screenshot to `/tmp/gb-verify-evidence/<runId>/<name>.png`.                                                                                           |
-| `snapshot [--run-id <id>] <name> [--full]`                                                          | Save an ARIA tree snapshot to `/tmp/gb-verify-evidence/<runId>/<name>.aria.txt`.                                                                                 |
-| `record [--run-id <id>] start <name> \| stop`                                                       | Start or stop a `.webm` video recording in `/tmp/gb-verify-evidence/<runId>/`.                                                                                   |
-| `mcp-token [--run-id <id>]`                                                                         | Print a short-lived Clerk Bearer token from the active browser session for `/api/mcp`.                                                                           |
-| `evidence [--run-id <id>]`                                                                          | List all proof artifacts captured in the current run's evidence directory.                                                                                       |
-| `cleanup [--run-id <id>] [--all-verify-sessions]`                                                   | Delete verification sessions created during the run, close the browser, stop the server, delete scratch state, and keep evidence.                                |
+| Command                                                                                                                                       | Purpose                                                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `launch [--port <n>] [--run-id <id>] [--signed-out] [--design] [--skip-migrate] [--viewport <WxH>]`                                           | Run migrations (unless `--design` or `--skip-migrate`), start the app on `localhost`, open an isolated `agent-browser` session, and sign in via Clerk dev token. |
+| `doctor [--run-id <id>]`                                                                                                                      | Read-only check of PID, HTTP readiness, Postgres/Redis, `git HEAD`, browser session, and auth state.                                                             |
+| `browser [--run-id <id>] [--] <args...>`                                                                                                      | Forward any `agent-browser` command to this run's isolated session.                                                                                              |
+| `screenshot [--run-id <id>] <name> [--full] [--annotate]`                                                                                     | Save a PNG screenshot to `/tmp/gb-verify-evidence/<runId>/<name>.png`.                                                                                           |
+| `snapshot [--run-id <id>] <name> [--full]`                                                                                                    | Save an ARIA tree snapshot to `/tmp/gb-verify-evidence/<runId>/<name>.aria.txt`.                                                                                 |
+| `record [--run-id <id>] start\|restart <name> [--fps <n>] [--cursor \| --no-cursor] [--contact-sheet] [--format mp4\|webm] \| stop`           | Start, restart, or stop a video recording (`.mp4` with animated cursor by default) in `/tmp/gb-verify-evidence/<runId>/`.                                        |
+| `replay [--run-id <id>] <script.json \| -> [--record <name>] [--pace <ms>] [--end-pause <ms>] [--fps <n>] [--no-cursor] [--no-contact-sheet]` | Deterministically run a JSON list of `agent-browser` commands in one batch: dry run by default, or user-paced `.mp4` + contact-sheet recording with `--record`.  |
+| `mcp-token [--run-id <id>]`                                                                                                                   | Print a short-lived Clerk Bearer token from the active browser session for `/api/mcp`.                                                                           |
+| `evidence [--run-id <id>]`                                                                                                                    | List all proof artifacts captured in the current run's evidence directory.                                                                                       |
+| `cleanup [--run-id <id>] [--all-verify-sessions]`                                                                                             | Delete verification sessions created during the run, close the browser, stop the server, delete scratch state, and keep evidence.                                |
 
 ## Feature map & upkeep
 

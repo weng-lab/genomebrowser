@@ -4,7 +4,7 @@ Review here exists so the team can ship features fast without breaking what peop
 
 ## Read first
 
-- The PR body's **Risk** section, where authors name what could break and what they didn't verify.
+- The PR body's **Summary**, **Evidence**, and **Risk** sections, where authors show the outcome and name what could break or wasn't verified.
 - The standards for the areas the PR touches: [code standards](docs/design/code-standards.md), [architecture](docs/design/architecture.md), [feature placement](docs/design/feature-placement.md), and [ADRs](docs/adr/README.md).
 
 ## Match the effort to the cost of a miss
@@ -54,7 +54,7 @@ The review agent reads the diff line by line. People spend their time on what it
 
 - Whether the change is worth building, and whether its scope is right. Raise a different direction early in the thread, not as a blocking comment on a finished PR.
 - Architecture or public API that others will copy or depend on.
-- The evidence: the **Risk** section, test results, and screenshots or video for UI changes.
+- The evidence: the **Evidence** section (screenshots, video, or before/after measurements) and **Risk**.
 
 ## Changing this file
 

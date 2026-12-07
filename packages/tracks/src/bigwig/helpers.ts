@@ -42,9 +42,6 @@ export function getPointAtMouseX(points: SignalPoint[], mouseX: number, width: n
 export function hasBigWigData(point: SignalPoint | undefined) {
   return point !== undefined && (point.min !== null || point.max !== null);
 }
-export function formatBigWigTooltip(point: SignalPoint) {
-  return point.max === null ? "No data" : point.max.toFixed(2);
-}
 export function createYScale(range: YRange, height: number) {
   const span = range.max - range.min;
   return (value: number) => (span === 0 ? height : height - ((value - range.min) * height) / span);

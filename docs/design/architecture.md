@@ -17,7 +17,6 @@ Recorded decisions: [ADR index](../adr/README.md).
 | `packages/create`       | Starter generator for v2 packages                                          |
 | `packages/render-probe` | Private render-budget test utility                                         |
 | `apps/web`              | Product Next.js app (sessions, routes, agent commands, MCP endpoint)       |
-| `legacy/*`              | Archived playground and standalone; outside the pnpm workspace             |
 
 Core and reader are independent foundations. Tracks combines them. UI wraps the browser for host sites. The web app is one consumer, not the source of every shared component's requirements.
 

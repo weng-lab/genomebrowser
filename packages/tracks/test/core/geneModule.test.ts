@@ -10,7 +10,7 @@ vi.mock("@weng-lab/genomic-reader", async (importOriginal) => ({
 
 import { fetchGene, parseBigGenePredRecord } from "../../src/gene/data/fetch";
 import { geneModule } from "../../src/gene";
-import { bigGenePredPlusV1Schema, bigGenePredSchema } from "../../src/gene/data/schema";
+import { bigGenePredSchema } from "../../src/gene/data/schema";
 import { getObservedGeneTags } from "../../src/gene/data/tagCatalog";
 import type { GeneConfig } from "../../src/gene/schema";
 
@@ -185,9 +185,7 @@ describe("Gene module", () => {
   });
 
   it("rejects invalid item-RGB source values", () => {
-    expect(() => bigGenePredPlusV1Schema.parse({ ...rawFields, reserved: "256,0,0" })).toThrow(
-      /R,G,B/,
-    );
+    expect(() => bigGenePredSchema.parse({ ...rawFields, reserved: "256,0,0" })).toThrow(/R,G,B/);
   });
 
   it.each([
