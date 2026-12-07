@@ -11,26 +11,47 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import {
   DataGridPremium,
+  GRID_CHECKBOX_SELECTION_COL_DEF,
   type GridColDef,
   type GridRowSelectionModel,
+  type GridSlotsComponentsProps,
+  type useGridApiRef,
 } from "@mui/x-data-grid-premium";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useCollections } from "../CollectionsProvider";
 import type { Collection } from "../schema";
 import type { TrackRow } from "../views";
 import { TrackMenu, type TrackActions } from "./TrackMenus";
 
-// Comfortable rows, no footer, and selection by checkbox only. Column menus sort, filter, and
-// hide columns; grouping, aggregation, and pivoting stay off.
+/** The grid the page's header controls, such as its Filter button. */
+export type GridApiRef = ReturnType<typeof useGridApiRef>;
+
+/** The column header row's height, which the selection bar covers exactly. */
+const headerHeight = 56;
+
+// Comfortable rows, no footer, and selection by checkbox only. Column menus sort and filter;
+// pinning, grouping, aggregation, and pivoting stay off.
 const gridProps = {
   density: "standard",
+  columnHeaderHeight: headerHeight,
   disableRowSelectionOnClick: true,
+  disableColumnPinning: true,
   disableAggregation: true,
   disablePivoting: true,
   disableRowGrouping: true,
   hideFooter: true,
-  sx: { border: 0, bgcolor: "background.default" },
+  sx: { border: 0 },
 } as const;
+
+/**
+ * Column menus without the hide and manage columns items, as there is no other way to show a
+ * hidden column again. The filter panel opens below the page's Filter button, `filterAnchor`,
+ * whichever way it is opened.
+ */
+const gridSlotProps = (filterAnchor: HTMLElement | null): GridSlotsComponentsProps => ({
+  columnMenu: { slots: { columnMenuColumnsItem: null } },
+  panel: { target: filterAnchor },
+});
 
 const actionsColumn = {
   field: "actions",
@@ -39,7 +60,6 @@ const actionsColumn = {
   sortable: false,
   resizable: false,
   filterable: false,
-  hideable: false,
   disableColumnMenu: true,
   display: "flex",
   align: "center",
@@ -50,9 +70,16 @@ const valuesOf = <Row,>(rows: readonly Row[], value: (row: Row) => string) =>
   [...new Set(rows.map(value))].toSorted((a, b) => a.localeCompare(b));
 
 type TrackGridProps = {
+  apiRef: GridApiRef;
+  filterAnchor: HTMLElement | null;
   rows: TrackRow[];
   selected: readonly string[];
   onSelect: (ids: string[]) => void;
+  /**
+   * What to do with the selected rows, shown in place of the column headers while any are
+   * selected, so the rows never move.
+   */
+  selectionBar: ReactNode;
   /** The user's collection the tracks are in; the Library's tracks have none. */
   sourceId: string | undefined;
   actions: TrackActions;
@@ -64,11 +91,21 @@ type TrackGridProps = {
  * sort and filter from the column menus. Signed out, there is nothing to act with, so they are
  * only listed.
  */
-export function TrackGrid({ rows, selected, onSelect, sourceId, actions, empty }: TrackGridProps) {
+export function TrackGrid({
+  apiRef,
+  filterAnchor,
+  rows,
+  selected,
+  onSelect,
+  selectionBar,
+  sourceId,
+  actions,
+  empty,
+}: TrackGridProps) {
   const signedIn = useCollections((state) => state.status !== "signed-out");
   const [menu, setMenu] = useState<{ row: TrackRow; anchor: HTMLElement }>();
   const columns: GridColDef<TrackRow>[] = [
-    { field: "title", headerName: "Name", flex: 2, minWidth: 220, hideable: false },
+    { field: "title", headerName: "Name", flex: 2, minWidth: 220 },
     {
       field: "kind",
       headerName: "Type",
@@ -101,9 +138,38 @@ export function TrackGrid({ rows, selected, onSelect, sourceId, actions, empty }
       ),
     });
   return (
-    <>
+    <Box
+      sx={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        flexGrow: 1,
+        minHeight: 0,
+      }}
+    >
+      {selectionBar && (
+        // Over the column headers beside the select-all checkbox, which stays usable, and above
+        // the bottom border, which stays visible.
+        <Box
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: GRID_CHECKBOX_SELECTION_COL_DEF.width,
+            right: 0,
+            height: headerHeight - 1,
+            zIndex: 50,
+            display: "flex",
+            alignItems: "center",
+            bgcolor: "background.default",
+          }}
+        >
+          {selectionBar}
+        </Box>
+      )}
       <DataGridPremium
         {...gridProps}
+        apiRef={apiRef}
+        slotProps={gridSlotProps(filterAnchor)}
         aria-label="Tracks"
         rows={rows}
         columns={columns}
@@ -123,7 +189,7 @@ export function TrackGrid({ rows, selected, onSelect, sourceId, actions, empty }
           onClose={() => setMenu(undefined)}
         />
       )}
-    </>
+    </Box>
   );
 }
 
@@ -145,6 +211,8 @@ function selectedIds(model: GridRowSelectionModel, rows: readonly { id: string }
 }
 
 type CollectionGridProps = {
+  apiRef: GridApiRef;
+  filterAnchor: HTMLElement | null;
   collections: readonly Collection[];
   onOpen: (collection: Collection) => void;
   onRename: (collection: Collection) => void;
@@ -154,6 +222,8 @@ type CollectionGridProps = {
 
 /** The user's collections, each opened by its name, with how many tracks it holds. */
 export function CollectionGrid({
+  apiRef,
+  filterAnchor,
   collections,
   onOpen,
   onRename,
@@ -168,7 +238,6 @@ export function CollectionGrid({
       headerName: "Name",
       flex: 2,
       minWidth: 220,
-      hideable: false,
       display: "flex",
       renderCell: ({ row }) => (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
@@ -221,6 +290,8 @@ export function CollectionGrid({
     <>
       <DataGridPremium
         {...gridProps}
+        apiRef={apiRef}
+        slotProps={gridSlotProps(filterAnchor)}
         aria-label="Collections"
         rows={collections}
         columns={columns}
