@@ -1,7 +1,6 @@
 import {
   DndContext,
   PointerSensor,
-  closestCenter,
   useSensor,
   useSensors,
   type Announcements,
@@ -32,6 +31,7 @@ import { titleRowSx } from "../frame/layout";
 import { primarySurfaceSx, visuallyHidden } from "../../ui/theme";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { Resizable } from "./Resizable";
+import { closestToPointer } from "./tabDrag";
 import { TabIdProvider } from "./tabMemory";
 import type { WorkspaceTab } from "../types";
 
@@ -150,7 +150,7 @@ export function TabbedPanel({
         <Box sx={{ ...titleRowSx({ clearRight: true }), ...primarySurfaceSx, pl: 0 }}>
           <DndContext
             sensors={sensors}
-            collisionDetection={closestCenter}
+            collisionDetection={closestToPointer}
             modifiers={dragModifiers}
             accessibility={{ announcements }}
             onDragEnd={dropTab}
