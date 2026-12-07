@@ -11,11 +11,11 @@ import { TrackSettingsUrlField } from "../shared/settings/trackSettingsUrlField"
 import type { BigBedRow } from "./types";
 import type { BigBedConfig } from "./schema";
 
-export function BigBedSettings<Row extends BigBedRow = BigBedRow>({
+export function BigBedSettings<Row extends BigBedRow, Config extends BigBedConfig>({
   track,
   updateTrack,
   ...settings
-}: TrackSettingsProps<BigBedConfig, Row>) {
+}: TrackSettingsProps<Config, Row>) {
   return (
     <TrackSettingsLayout>
       <TrackBaseSettings
@@ -32,7 +32,7 @@ export function BigBedSettings<Row extends BigBedRow = BigBedRow>({
               disabled={track.source === "host"}
               required
               value={track.config.url}
-              onCommit={(url) => updateTrack({ config: { url } })}
+              onCommit={(url) => updateTrack({ config: { url } as Partial<Config> })}
             />
           </TrackSettingsFullRow>
         </TrackSettingsFieldGrid>
