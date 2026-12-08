@@ -172,8 +172,6 @@ export type TrackTooltipComponent<Item, Config> = ComponentType<{
   context: TrackRuntimeContext<Config>;
 }>;
 
-export type AnyTrackTooltipComponent = TrackTooltipComponent<never, never>;
-
 export type TrackCreateInputSchema<
   ConfigSchema extends z.ZodObject,
   Display extends string = string,

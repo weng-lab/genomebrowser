@@ -225,6 +225,7 @@ describe("pan commit inside loaded data", () => {
     // targets across the pan; re-packed rows move by transform instead of remounting.
     // Before vertical controls this measured 136 renders. Controls now skip
     // region-only redraws; scientific data still performs the same 93 DOM writes.
+    // oxlint-disable-next-line genomebrowser/no-arbitrary-snapshots -- Render and DOM mutation performance budget.
     expect({ renders: result.renders, mutations: result.mutations }).toMatchInlineSnapshot(`
       {
         "mutations": 93,

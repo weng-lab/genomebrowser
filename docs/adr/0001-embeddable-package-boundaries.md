@@ -17,7 +17,7 @@ Split the published libraries by responsibility:
 - `packages/ui`: optional embedding controls
 - `packages/create`: starter generator for consumers
 
-Applications and private app packages live under `apps/`. Archived apps live under `legacy/` outside the pnpm workspace.
+Applications and private app packages live under `apps/`.
 
 Core must not depend on tracks, UI, or apps. Reader must not depend on React or higher packages. Apps depend on libraries only through their public package exports.
 

@@ -41,7 +41,7 @@ function validateViewField(
   }
 
   collection.tracks.forEach((track, index) => {
-    if (!(field in (track.metadata ?? {}))) {
+    if (!Object.hasOwn(track.metadata ?? {}, field)) {
       errors.push(`tracks.${index}.metadata is missing "${field}" required by ${context}`);
     }
   });

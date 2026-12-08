@@ -1,5 +1,4 @@
 import { HttpStatusError } from "./httpStatusError";
-import { throwIfAborted } from "./internal/abort";
 import { validateHttpUrl } from "./internal/inputValidation";
 
 export type ChromSizes = Readonly<Record<string, number>>;
@@ -58,9 +57,9 @@ export async function readChromSizes(options: ReadChromSizesOptions): Promise<Ch
   }
 
   const url = validateHttpUrl(options.url);
-  throwIfAborted(options.signal);
+  options.signal?.throwIfAborted();
   const response = await fetch(url, { signal: options.signal });
-  throwIfAborted(options.signal);
+  options.signal?.throwIfAborted();
 
   if (!response.ok) {
     throw new HttpStatusError(
@@ -70,6 +69,6 @@ export async function readChromSizes(options: ReadChromSizesOptions): Promise<Ch
   }
 
   const text = await response.text();
-  throwIfAborted(options.signal);
+  options.signal?.throwIfAborted();
   return parseChromSizes(text);
 }

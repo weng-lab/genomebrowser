@@ -3,10 +3,8 @@ import {
   getTrackSortFields,
   type AnyTrackInstance,
   type TrackStore,
-  type TrackStoreInstance,
 } from "@weng-lab/genomebrowser";
 import type { TrackSortOption, TrackSortValue } from "@weng-lab/genomebrowser-ui";
-import { sortTrackList, type SortRequest } from "./trackSortCore";
 
 /** Title plus fields with different values among the blocks the Sort tracks tab can move. */
 export function getTrackSortOptions(
@@ -28,24 +26,4 @@ function distinctValues(tracks: readonly AnyTrackInstance[], field: TrackSortOpt
 // `1` and `"1"` are different values, while `null` and a missing field both mean none.
 function valueKey(value: TrackSortValue) {
   return value === null || value === undefined ? "none" : `${typeof value}:${value}`;
-}
-
-/** One level of a sort by field ID. Ascending when no direction is given. */
-export type TrackSortRequest = SortRequest;
-
-type SortOutcome = { ok: true } | { ok: false; code: string; error: string };
-
-/**
- * Sort the store's tracks once by the given fields in priority order, as the Sort tracks
- * tab's Apply order does. The fields are `title`, `type`, and `meta:<name>` for any metadata
- * field a loaded track has. Fails without changing the order when a field is unknown.
- */
-export function sortTracks(
-  trackStore: TrackStoreInstance,
-  sort: readonly TrackSortRequest[],
-): SortOutcome {
-  const { tracks, trackSets, pinnedTrackIds, reorderTracks } = trackStore.getState();
-  const sorted = sortTrackList({ tracks, trackSets, pinnedTrackIds }, sort);
-  if (!sorted.ok) return sorted;
-  return reorderTracks(sorted.tracks.map(({ base }) => base.id));
 }

@@ -1,7 +1,7 @@
 import { ZodError } from "zod";
 import { Clock, Deferred, Effect, Latch, Queue, Result, Semaphore } from "effect";
-import { parseJson } from "../../shared/parseJson";
-import type { SessionStores } from "../browser/regions/regionGroups";
+import { parseJson } from "../../platform/parseJson";
+import type { SessionStores } from "../browser/assemblies";
 import { applyRemoteSnapshot, snapshot } from "./storeSnapshot";
 import type { SavedSession, Session } from "./schema";
 import {

@@ -18,7 +18,7 @@ import {
 } from "react";
 import { useStore } from "zustand";
 import { UndoSnackbar } from "../../shared/ui/UndoSnackbar";
-import { createStores } from "../assemblies/assemblies";
+import { createStores } from "../browser/assemblies";
 import { sessionIdSchema } from "./schema";
 import { createSession, type SessionState, type SessionStore } from "./session";
 import { createSessionTransport } from "./transport";

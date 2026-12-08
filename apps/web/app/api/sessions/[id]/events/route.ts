@@ -1,4 +1,4 @@
-import { getSessionService } from "../../../../../composition/server";
+import { getSessionService } from "../../../../../server";
 import { openSessionEventStream } from "../../../../../features/sessions/server/http";
 
 // A stream ends itself before this, and the tab reconnects with `sinceRevision`.

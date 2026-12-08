@@ -3,14 +3,18 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authenticate, sessionToken, signIn } from "./clerkServer";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { readCommandStream, testRedisUrl } from "./redis";
-import { commands as agentCommands } from "../features/agent/commands";
-import { addTracksFromUrls } from "../features/agent/commands/addTracksFromUrls";
-import { issueBindProof, issueCommandCredential } from "../features/agent/server/credential";
+import { issueBindProof } from "../features/agent/server/bindProof";
+import { browserCommands } from "../features/browser/commands";
+import { addTracksFromUrls } from "../features/browser/commands/addTracksFromUrls";
+import { controlCommands } from "../features/mcp/commands";
+import { issueCommandCredential } from "../features/mcp/server/credential";
 import { createTestDatabase, snapshot, testServerUrl } from "./sessionFixtures";
 
 // The proxy, Clerk verification, route handlers, authorization, PostgreSQL, and
 // Redis are real. An MCP client calls the MCP route; a tab is a reader of the
 // commands route's stream that replies through the same route, as the browser does.
+
+const agentCommands = [...browserCommands, ...controlCommands] as const;
 
 const mcp = await import("../app/api/mcp/route");
 const agentAuth = await import("../app/api/sessions/[id]/agent-auth/route");
@@ -103,7 +107,7 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
   });
 
   afterAll(async () => {
-    const { closeServerConnections } = await import("../composition/server");
+    const { closeServerConnections } = await import("../server");
     await closeServerConnections();
     vi.unstubAllEnvs();
     await database?.drop();
@@ -587,7 +591,7 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
         }),
         params(id),
       );
-    const { getAgentThreads } = await import("../composition/server");
+    const { getAgentThreads } = await import("../server");
 
     // Deletion closes the thread before it removes the session, so a first message
     // sent in between cannot leave a conversation in Eve that nothing names.

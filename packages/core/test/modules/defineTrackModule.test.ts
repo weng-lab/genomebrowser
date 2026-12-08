@@ -125,8 +125,7 @@ describe("defineTrackModule", () => {
       config: { url: "YOUR_URL_HERE" },
     });
 
-    // eslint-disable-next-line no-constant-condition -- Compile-time-only negative type assertions.
-    if (false) {
+    void function requireUrl() {
       module.create({
         base: {
           id: "signal",
@@ -135,7 +134,7 @@ describe("defineTrackModule", () => {
         // @ts-expect-error url is required by the config schema.
         config: {},
       });
-    }
+    };
   });
 
   it("validates full nested runtime instances", () => {
@@ -221,8 +220,7 @@ describe("defineTrackModule", () => {
       return null;
     }
 
-    // eslint-disable-next-line no-constant-condition -- Compile-time-only negative type assertions.
-    if (false) {
+    void function rejectIncompatibleSettings() {
       defineTrackModule({
         type: "incompatible-settings",
         configSchema: z.object({ url: z.string() }),
@@ -231,7 +229,7 @@ describe("defineTrackModule", () => {
         // @ts-expect-error Settings props must match the config schema output.
         settingsComponent: IncompatibleSettings,
       });
-    }
+    };
   });
 
   it("rejects invalid display modes", () => {

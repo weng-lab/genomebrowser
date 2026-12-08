@@ -7,7 +7,7 @@ import Download from "@mui/icons-material/Download";
 import Sort from "@mui/icons-material/Sort";
 import { createBrowserStore, hg38 } from "@weng-lab/genomebrowser";
 import { ControlToolbar } from "@weng-lab/genomebrowser-ui";
-import { brand, navigation } from "../composition/navigation";
+import { brand, navigation } from "../app/(workspace)/navigation";
 import { ColorPicker } from "../shared/ui/ColorPicker";
 import { ConfirmDeleteDialog } from "../shared/ui/ConfirmDeleteDialog";
 import { DeleteAllButton } from "../shared/ui/DeleteAllButton";

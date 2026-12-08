@@ -1,5 +1,5 @@
-import { getAgentAccountForUser } from "../../../../../composition/server";
-import { readCommandCredential } from "../../../../../features/agent/server/credential";
+import { getAgentAccountForUser } from "../../../../../server";
+import { readCommandCredential } from "../../../../../features/mcp/server/credential";
 import { readAgentContext } from "../../../../../features/agent/server/http";
 
 export async function GET(
