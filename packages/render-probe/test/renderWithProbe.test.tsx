@@ -87,6 +87,7 @@ describe("counts and reasons", () => {
 
     const report = await measure(() => bump());
 
+    // oxlint-disable-next-line genomebrowser/no-arbitrary-snapshots -- Verifies RenderReport formatted table output.
     expect(String(report)).toMatchInlineSnapshot(`
       "Component   Renders  Because
       FreshMemo         1  FreshMemo#2 props.style

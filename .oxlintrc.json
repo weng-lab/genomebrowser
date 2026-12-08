@@ -69,13 +69,17 @@
     "typescript/unbound-method": "off",
     "genomebrowser/no-own-source-mock": "error",
     "genomebrowser/store-hook-name": "error",
-    "genomebrowser/no-dynamic-in": "error"
+    "genomebrowser/no-dynamic-in": "error",
+    "genomebrowser/require-disable-reason": "error",
+    "genomebrowser/no-public-secret-env": "error",
+    "genomebrowser/no-deprecated-mui-props": "error"
   },
   "overrides": [
     {
       "files": ["packages/core/src/**"],
       "excludeFiles": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
       "rules": {
+        "genomebrowser/no-static-jsx-id": "error",
         "no-restricted-imports": [
           "error",
           {
@@ -182,6 +186,8 @@
       "files": ["packages/tracks/src/**"],
       "excludeFiles": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
       "rules": {
+        "genomebrowser/no-static-jsx-id": "error",
+        "genomebrowser/no-track-global-listeners": "error",
         "no-restricted-imports": [
           "error",
           {
@@ -246,6 +252,7 @@
       "files": ["packages/ui/src/**"],
       "excludeFiles": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
       "rules": {
+        "genomebrowser/no-static-jsx-id": "error",
         "no-restricted-imports": [
           "error",
           {
@@ -305,8 +312,9 @@
       }
     },
     {
-      "files": ["packages/*/test/**", "apps/*/test/**"],
+      "files": ["packages/*/test/**", "apps/*/test/**", "**/*.test.*", "**/*.spec.*"],
       "rules": {
+        "genomebrowser/no-arbitrary-snapshots": "error",
         "no-restricted-imports": [
           "error",
           {

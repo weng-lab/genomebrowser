@@ -61,7 +61,7 @@
     "@types/react-dom": "catalog:",
     "@weng-lab/render-probe": "workspace:*",
     "drizzle-kit": "^0.31.11",
-    "fflate": "^0.8.3",
+    "fflate": "catalog:",
     "jsdom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

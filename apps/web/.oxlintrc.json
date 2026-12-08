@@ -30,8 +30,16 @@
       }
     },
     {
+      "files": ["app/**", "features/**", "platform/**"],
+      "excludeFiles": ["platform/color.ts", "**/*.test.*", "**/*.spec.*"],
+      "rules": {
+        "web/use-hex-color-schema": "error"
+      }
+    },
+    {
       "files": ["test/**"],
       "rules": {
+        "genomebrowser/no-arbitrary-snapshots": "error",
         "no-restricted-imports": [
           "error",
           {

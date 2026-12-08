@@ -588,7 +588,7 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
     // Confirm apps/web/.oxlintrc.json inherits root options, built-in rules, and genomebrowser rules.
     write(
       "apps/web/features/probe.ts",
-      "export const value = 1; // oxlint-disable-line no-debugger\n",
+      "export const value = 1; // oxlint-disable-line no-debugger -- intentional test\n",
     );
     let result = spawnSync(oxlint, [".", "--format", "json"], {
       cwd: join(fixture, "apps/web"),
@@ -697,6 +697,23 @@ export async function okAgentFetch() {
       result.stdout,
     );
     rmSync(join(fixture, "apps/web/agent/requestBodyProbe.ts"));
+
+    write("apps/web/features/browser/hexDupProbe.ts", "export const re = /^#[0-9a-f]{6}$/i;\n");
+    write("apps/web/platform/color.ts", "export const re = /^#[0-9a-f]{6}$/i;\n");
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: join(fixture, "apps/web"),
+      encoding: "utf8",
+    });
+    const hexDiags = JSON.parse(result.stdout).diagnostics.filter(
+      (diagnostic) => diagnostic.code === "web(use-hex-color-schema)",
+    );
+    assert.deepEqual(
+      hexDiags.map((diagnostic) => toPosix(diagnostic.filename)),
+      ["features/browser/hexDupProbe.ts"],
+      result.stdout,
+    );
+    rmSync(join(fixture, "apps/web/features/browser/hexDupProbe.ts"));
+    rmSync(join(fixture, "apps/web/platform/color.ts"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
