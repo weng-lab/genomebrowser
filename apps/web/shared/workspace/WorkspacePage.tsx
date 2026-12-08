@@ -10,7 +10,7 @@ import { useShownLeftPanel } from "./navigation";
 import { PageTitleRow } from "./frame/PageTitleRow";
 import { PanelButton } from "./panels/PanelButton";
 import { PanelToggleButton } from "./panels/PanelToggleButton";
-import { OpenTabProvider, useRightTabs } from "./panels/rightTabs";
+import { OpenTabProvider, ShownTabProvider, useRightTabs } from "./panels/rightTabs";
 import { SidePanel } from "./panels/SidePanel";
 import { TabbedPanel } from "./panels/TabbedPanel";
 import { TabMemoryProvider } from "./panels/tabMemory";
@@ -154,7 +154,7 @@ export function WorkspacePage({
             component="main"
             sx={{ flexGrow: 1, minHeight: 0, overflow: "auto", p: 1, bgcolor: "background.subtle" }}
           >
-            {children}
+            <ShownTabProvider value={tabs.shownId}>{children}</ShownTabProvider>
           </Box>
         </Box>
         <TabMemoryProvider scope={rightScope}>

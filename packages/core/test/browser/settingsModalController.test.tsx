@@ -360,6 +360,47 @@ describe("browser settings workflows", () => {
     }
   });
 
+  it("shades the track whose settings show, in the window or where the host says", async () => {
+    const tracks = ["first", "second"].map((id) =>
+      signalModule.create({
+        base: { id, title: id === "first" ? "First" : "Second" },
+        config: { url: "YOUR_URL_HERE" },
+      }),
+    );
+    const useTrackStore = createTrackStore({ modules: [signalModule], tracks });
+    await mountBrowser(useTrackStore);
+    const shaded = () =>
+      [...(container?.querySelectorAll("g[data-track-id]") ?? [])]
+        .filter((track) => track.querySelector(':scope > rect[fill-opacity="0.25"]'))
+        .map((track) => track.getAttribute("data-track-id"));
+
+    expect(shaded()).toEqual([]);
+    await openSettings("Second");
+    expect(shaded()).toEqual(["second"]);
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>('[aria-label="Close settings"]')?.click(),
+    );
+    expect(shaded()).toEqual([]);
+
+    const render = (shownTrackId?: string) =>
+      act(async () =>
+        root?.render(
+          <GenomeBrowser
+            sizing="fixed"
+            browserStore={useBrowserStore}
+            trackStore={useTrackStore}
+            trackSettings={{ onOpen: () => {}, containers: new Map(), shownTrackId }}
+          />,
+        ),
+      );
+    await render("first");
+    expect(shaded()).toEqual(["first"]);
+    await render("second");
+    expect(shaded()).toEqual(["second"]);
+    await render(undefined);
+    expect(shaded()).toEqual([]);
+  });
+
   it("does not carry a draft into another same-type track with the same accepted color", async () => {
     const first = signalModule.create({
       base: {

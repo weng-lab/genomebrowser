@@ -87,6 +87,14 @@ function reduce(state: TabState, action: TabAction): TabState {
 const OpenTabContext = createContext<((id: string) => void) | null>(null);
 export const OpenTabProvider = OpenTabContext;
 
+const ShownTabContext = createContext<string | undefined>(undefined);
+export const ShownTabProvider = ShownTabContext;
+
+/** The id of the tab the right panel shows, or nothing while the panel is hidden. */
+export function useShownTab(): string | undefined {
+  return useContext(ShownTabContext);
+}
+
 /**
  * Opens the page's right panel tab with `id`, in the launcher's place if it is open, or shows
  * it if it is already open, shows the right panel, and moves focus to the tab, as opening a
@@ -210,6 +218,8 @@ export function useRightTabs(
     shown,
     active,
     visible: panelVisible,
+    /** The id of the tab the panel shows, or nothing while it is hidden, for `useShownTab`. */
+    shownId: panelVisible ? active.id : undefined,
     openTab,
     openTabAndFocus,
     openLauncher,

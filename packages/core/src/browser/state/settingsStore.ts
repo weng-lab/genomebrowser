@@ -12,6 +12,9 @@ export type SettingsStore = {
   /** The host's `TrackSettingsHost.onOpen`, while it shows track settings. */
   openInHost?: (trackId: string) => void;
   setOpenInHost: (openInHost: ((trackId: string) => void) | undefined) => void;
+  /** The host's `TrackSettingsHost.shownTrackId`, while it shows track settings. */
+  shownInHost?: string;
+  setShownInHost: (trackId: string | undefined) => void;
 };
 
 export type SettingsStoreInstance = UseBoundStore<StoreApi<SettingsStore>>;
@@ -31,5 +34,16 @@ export function createSettingsStore(): SettingsStoreInstance {
     closeSettings: () => set({ trackId: undefined, trackSetId: undefined }),
     openInHost: undefined,
     setOpenInHost: (openInHost) => set({ openInHost }),
+    shownInHost: undefined,
+    setShownInHost: (shownInHost) => set({ shownInHost }),
   }));
+}
+
+/**
+ * The track whose settings show now: the one in the browser's window, or the one the host
+ * says it shows while it shows them. The browser shades that track in its color.
+ */
+export function shownSettingsTrack(state: SettingsStore): string | undefined {
+  if (state.openInHost) return state.shownInHost;
+  return state.trackSetId ? undefined : state.trackId;
 }

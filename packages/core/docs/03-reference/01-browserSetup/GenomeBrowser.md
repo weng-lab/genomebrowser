@@ -132,9 +132,9 @@ Opening the menu focuses its first enabled action. Use the arrow keys to move th
 
 ## Track settings
 
-A track's settings control, in its controls column or their compact popup, opens the track's settings: its module's settings form, its metadata, and **Download image**, with **Pin track** and **Remove track**. By default they open in a draggable window over the browser.
+A track's settings control, in its controls column or their compact popup, opens the track's settings: its module's settings form, its metadata, and **Download image**, with **Pin track** and **Remove track**. By default they open in a draggable window over the browser. While the window is open, the browser shades its track in the track's color.
 
-Pass `trackSettings` to show them in your own layout instead, such as a side panel or tabs. The settings control then calls `onOpen` with the track's ID and opens no window. Add an element for that ID to `containers`, and the browser renders the track's settings into it. It renders them through a React portal, so they keep the browser's stores, data, and theme, and settings forms that call [useGenomeBrowser](useGenomeBrowser.md) keep working. Several tracks can show their settings at once, each in its own element. Remove an entry to close that track's settings. An entry whose track no longer exists, such as after **Remove track**, renders nothing; remove it when the track is removed. Track-set settings still open in the window.
+Pass `trackSettings` to show them in your own layout instead, such as a side panel or tabs. The settings control then calls `onOpen` with the track's ID and opens no window. Add an element for that ID to `containers`, and the browser renders the track's settings into it. It renders them through a React portal, so they keep the browser's stores, data, and theme, and settings forms that call [useGenomeBrowser](useGenomeBrowser.md) keep working. Several tracks can show their settings at once, each in its own element. Remove an entry to close that track's settings. An entry whose track no longer exists, such as after **Remove track**, renders nothing; remove it when the track is removed. Track-set settings still open in the window. Set `shownTrackId` to the track whose settings the user sees now, such as the selected tab, and the browser shades that track as it does for the window; leave it unset while none show.
 
 Using the stores above:
 
@@ -154,7 +154,7 @@ export function BrowserWithSettingsPanel() {
         <GenomeBrowser
           browserStore={useBrowserStore}
           trackStore={useTrackStore}
-          trackSettings={{ onOpen: setTrackId, containers }}
+          trackSettings={{ onOpen: setTrackId, containers, shownTrackId: trackId }}
         />
       </div>
       {trackId && (

@@ -24,4 +24,9 @@ export type TrackSettingsHost = {
    * through a portal, so they keep its stores and data; an ID with no track renders nothing.
    */
   containers: ReadonlyMap<string, Element>;
+  /**
+   * The track whose settings the user sees now, such as in the selected tab of a shown panel,
+   * or none. The browser shades that track in its color, as it does while its window is open.
+   */
+  shownTrackId?: string;
 };

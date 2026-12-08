@@ -11,9 +11,9 @@ import DownloadIcon from "@mui/icons-material/Download";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import SortIcon from "@mui/icons-material/Sort";
 import { useSession } from "../../sessions/SessionProvider";
-import { useOpenTab } from "../../../shared/workspace/panels/rightTabs";
+import { useOpenTab, useShownTab } from "../../../shared/workspace/panels/rightTabs";
 import { useBrowserSvgRef } from "../BrowserSvg";
-import { browserTabs } from "../panels";
+import { browserTabs, trackSettingsTabTrack } from "../panels";
 import { useTrackSettingsContainers } from "../trackSettingsContainers";
 import { AgentControlBoundary } from "../../agent/components/AgentControlBoundary";
 import { useAgentControl } from "../../agent/RemoteControlProvider";
@@ -100,6 +100,9 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
     [openTab],
   );
   const trackSettingsContainers = useTrackSettingsContainers();
+  // The browser shades the track whose settings tab the right panel shows.
+  const shownTab = useShownTab();
+  const shownTrackId = shownTab === undefined ? undefined : trackSettingsTabTrack(shownTab);
   const [addOpen, setAddOpen] = useState(false);
   // The Add tracks dialog and the search list render outside the inert browser, so taking
   // control closes the dialog and resets the search. Tool tabs lock in the right panel instead.
@@ -148,7 +151,11 @@ function BrowserContent({ stores }: { stores: GenomeBrowserStores }) {
         browserStore={useBrowserStore}
         trackStore={useTrackStore}
         svgRef={svgRef}
-        trackSettings={{ onOpen: openTrackSettings, containers: trackSettingsContainers }}
+        trackSettings={{
+          onOpen: openTrackSettings,
+          containers: trackSettingsContainers,
+          shownTrackId,
+        }}
       />
       <AddTracksDialog
         trackStore={useTrackStore}

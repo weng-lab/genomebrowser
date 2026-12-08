@@ -28,6 +28,12 @@ export function SettingsModalController({ trackSettings }: { trackSettings?: Tra
     setOpenInHost(onOpen);
     return () => setOpenInHost(undefined);
   }, [onOpen, setOpenInHost]);
+  const setShownInHost = useSettingsStore((state) => state.setShownInHost);
+  const shownInHost = trackSettings?.shownTrackId;
+  useLayoutEffect(() => {
+    setShownInHost(shownInHost);
+    return () => setShownInHost(undefined);
+  }, [shownInHost, setShownInHost]);
 
   return (
     <>

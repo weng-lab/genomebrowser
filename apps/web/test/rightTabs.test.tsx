@@ -3,7 +3,7 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 import { setTestPathname } from "./workspaceFixture";
-import { useOpenTab } from "../shared/workspace/panels/rightTabs";
+import { useOpenTab, useShownTab } from "../shared/workspace/panels/rightTabs";
 import { useTabMemory } from "../shared/workspace/panels/tabMemory";
 import { Workspace } from "../shared/workspace/Workspace";
 import { WorkspacePage } from "../shared/workspace/WorkspacePage";
@@ -41,8 +41,10 @@ const REMEMBERING = new Set(["download", "sort"]);
 
 function Opener() {
   const openTab = useOpenTab();
+  const shownTab = useShownTab();
   return (
     <>
+      <output>{shownTab ?? "none"}</output>
       {["settings", "download", "sort", "item/a", "item/b"].map((id) => (
         <button key={id} onClick={() => openTab(id)}>{`Open ${id}`}</button>
       ))}
@@ -96,6 +98,7 @@ const selected = () =>
   container.querySelector('#right-panel [role="tab"][aria-selected="true"]')?.textContent;
 const shownContent = () =>
   container.querySelector<HTMLElement>('#right-panel [role="tabpanel"]:not([inert])')?.textContent;
+const shownTab = () => container.querySelector("output")?.textContent;
 const panelHidden = () => container.querySelector("#right-panel")!.hasAttribute("inert");
 const click = (selector: string) =>
   act(() => container.querySelector<HTMLElement>(selector)!.click());
@@ -153,6 +156,21 @@ it("starts hidden on the launcher, with the main tab's content already mounted",
   expect(entries()).toEqual(["Assist", "Settings", "Download", "Sort"]);
   launch("Assist");
   expect(tabs()).toEqual(["Assist"]);
+});
+
+it("tells the page which tab shows, and none while the panel is hidden", () => {
+  render();
+  expect(shownTab()).toBe("none");
+  clickText("Open item/a");
+  expect(shownTab()).toBe("item/a");
+  clickText("Open item/b");
+  expect(shownTab()).toBe("item/b");
+  click('#right-panel [role="tab"]');
+  expect(shownTab()).toBe("item/a");
+  click(panelToggle);
+  expect(shownTab()).toBe("none");
+  click(panelToggle);
+  expect(shownTab()).toBe("item/a");
 });
 
 it("opens a tab in the hidden panel's launcher place and shows the panel", () => {
