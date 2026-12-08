@@ -1,11 +1,8 @@
 import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { vi } from "vitest";
 import { accountSettingsSchema, agentPreferencesSchema } from "../features/account/settings";
-import {
-  maxSessionBytes,
-  sessionInputSchema,
-  sessionUpdateSchema,
-} from "../features/sessions/schema";
+import { maxSessionBytes } from "../features/browser/limits";
+import { sessionInputSchema, sessionUpdateSchema } from "../features/sessions/schema";
 import {
   applySessionPatch,
   sessionPatchRequestSchema,

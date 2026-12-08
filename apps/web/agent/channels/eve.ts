@@ -2,9 +2,9 @@ import type { RouteHandlerArgs } from "eve/channels";
 import { ForbiddenError, localDev, routeAuth, type AuthFn } from "eve/channels/auth";
 import { eveChannel, type EveAuthFn } from "eve/channels/eve";
 import { z } from "zod";
-import { issueBindProof } from "../../features/agent/server/credential";
-import { agentAppOrigin, agentDeploymentHeaders } from "../../features/agent/server/deployment";
-import { sessionIdSchema } from "../../features/sessions/schema";
+import { issueBindProof } from "../../features/agent/server/bindProof";
+import { agentAppOrigin, agentDeploymentHeaders } from "../../platform/server/deployment";
+import { sessionIdSchema } from "../../features/sessions/id";
 
 const authResponseSchema = z.object({
   userId: z.string().min(1),

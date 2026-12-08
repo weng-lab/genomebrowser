@@ -13,6 +13,7 @@ import {
   type DynseqConfig,
   type DynseqCreateInput,
 } from "@weng-lab/genomebrowser-tracks/dynseq";
+import { clinGenModule } from "@weng-lab/genomebrowser-tracks/clingen";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
 import {
   bigBedModule,
@@ -67,6 +68,7 @@ describe("first-party track package", () => {
       methylCModule,
       bamModule,
       repeatMaskerModule,
+      clinGenModule,
     ]);
     expect(firstPartyTrackModules.map((module) => module.type)).toEqual([
       "ruler",
@@ -80,6 +82,7 @@ describe("first-party track package", () => {
       "methylc",
       "bam",
       "repeatmasker",
+      "clingen",
     ]);
     for (const module of firstPartyTrackModules) {
       expect(module.configSchema).toBeDefined();

@@ -11,6 +11,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",
+    "lint:policy": "node --test lint/policy.test.mjs",
     "format": "oxfmt .",
     "format:check": "oxfmt . --check",
     "test": "vitest run",
@@ -18,8 +19,7 @@
     "db:stop": "docker compose stop",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "templates": "uv run scripts/trackTemplates.py",
-    "sessions:import-sqlite": "node --env-file-if-exists=.env.local scripts/importSqliteSessions.ts"
+    "templates": "uv run scripts/trackTemplates.py"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.17",
@@ -61,7 +61,7 @@
     "@types/react-dom": "catalog:",
     "@weng-lab/render-probe": "workspace:*",
     "drizzle-kit": "^0.31.11",
-    "fflate": "^0.8.3",
+    "fflate": "catalog:",
     "jsdom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

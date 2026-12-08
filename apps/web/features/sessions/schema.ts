@@ -1,8 +1,8 @@
-import { sessionSnapshotSchema } from "./snapshot.ts";
 import { z } from "zod";
+import { sessionIdSchema } from "./id";
+import { sessionSnapshotSchema } from "./snapshot.ts";
 
-/** Saved sessions are named by database-generated UUIDs. */
-export const sessionIdSchema = z.uuid();
+export { sessionIdSchema };
 
 /** What a client creates or saves. The server derives the owner; requests cannot name one. */
 export const sessionInputSchema = z.strictObject({
@@ -45,9 +45,3 @@ export type SessionErrorCode = z.infer<typeof sessionErrorCodeSchema>;
 
 /** The body of a rejected session request. Server failures have no code. */
 export const sessionErrorSchema = z.object({ code: sessionErrorCodeSchema, message: z.string() });
-
-/** Largest accepted request body, in bytes. */
-export const maxSessionBytes = 1_000_000;
-
-/** The most tracks a session holds. An addition that does not fit is refused whole. */
-export const maxSessionTracks = 50;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createStores } from "../features/assemblies/assemblies";
+import { createStores } from "../features/browser/assemblies";
 import { createSession } from "../features/sessions/session";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import type { SessionEvent } from "../features/sessions/syncSchema";

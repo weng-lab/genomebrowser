@@ -21,8 +21,6 @@ Applications and their private shared packages live under `apps/`:
 
 - [Web app](apps/web/README.md) (`@weng-lab/web`) owns the browser, collections, and settings routes, saved sessions, workspace layout, agent commands, and the MCP endpoint.
 
-Archived applications live in `legacy/playground` and `legacy/standalone`. They are excluded from the pnpm workspace and its development and verification commands.
-
 See the [maintainer docs](docs/README.md) and [contribution guide](docs/contributing/README.md) for repository guidance.
 
 ## Install

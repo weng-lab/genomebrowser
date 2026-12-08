@@ -25,6 +25,7 @@ export function useRulerHoverHighlight(
   // A hover belongs to this view and mounted ruler, never to the next region.
   useEffect(() => clear, [clear, chromosome, start, end, width, enabled, selectionMode, color]);
   useEffect(() => {
+    // oxlint-disable-next-line genomebrowser/no-track-global-listeners -- Ruler clears its hover highlight when the window loses focus.
     window.addEventListener("blur", clear);
     return () => window.removeEventListener("blur", clear);
   }, [clear]);
