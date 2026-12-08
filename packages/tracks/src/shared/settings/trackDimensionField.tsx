@@ -42,7 +42,7 @@ export function TrackDimensionField({
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) controller.blur();
       }}
-      sx={{ alignItems: "start", display: "flex", gap: 1, minWidth: 0 }}
+      sx={{ alignItems: "start", display: "flex", flexWrap: "wrap", gap: 1, minWidth: 0 }}
     >
       <TextField
         error={controller.error !== undefined}
@@ -52,7 +52,8 @@ export function TrackDimensionField({
         required
         size="small"
         slotProps={{ htmlInput: { inputMode: "decimal", min } }}
-        sx={{ minWidth: 0 }}
+        // A floor keeps the value readable; past it, the button wraps below instead.
+        sx={{ flex: "1 1 6rem", minWidth: "6rem" }}
         type="text"
         value={controller.value}
         onChange={(event) => controller.change(event.target.value)}

@@ -40,9 +40,9 @@ export function SettingsLayoutExample() {
 
 ## `TrackSettingsFieldRow`
 
-| Prop       | Type        | Default  | Description                                                                                                                            |
-| ---------- | ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `children` | `ReactNode` | Required | Controls that belong together, such as a minimum and maximum. They share the row width and stack at viewport widths of 566 px or less. |
+| Prop       | Type        | Default  | Description                                                                                                                               |
+| ---------- | ----------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `children` | `ReactNode` | Required | Controls that belong together, such as a minimum and maximum. They share the row width and stack when the row is 30 rem wide or narrower. |
 
 ## `TrackSettingsFieldGrid`
 

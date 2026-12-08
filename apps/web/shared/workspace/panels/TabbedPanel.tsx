@@ -24,6 +24,8 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type SyntheticEvent,
+  type WheelEvent,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -33,6 +35,7 @@ import { titleRowSx } from "../frame/layout";
 import { primarySurfaceSx, visuallyHidden } from "../../ui/theme";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { Resizable } from "./Resizable";
+import { StripScrollbar } from "./StripScrollbar";
 import { closestToPointer } from "./tabDrag";
 import { TabIdProvider } from "./tabMemory";
 import type { WorkspaceTab } from "../types";
@@ -98,6 +101,7 @@ export function TabbedPanel({
 
   const strip = useRef<HTMLDivElement>(null);
   const panels = useRef<HTMLDivElement>(null);
+  const stripHover = useLingeringHover(SCROLLBAR_LINGER_MS);
 
   /**
    * Closes a tab from the keyboard and focuses the tab that shows next. Closing the last tab
@@ -178,95 +182,111 @@ export function TabbedPanel({
             onDragEnd={dropTab}
           >
             <SortableContext items={[...movable]} strategy={horizontalListSortingStrategy}>
-              <Tabs
-                ref={strip}
-                value={active?.id ?? false}
-                onChange={(_, id: string) => onSelect(id)}
-                variant="scrollable"
-                scrollButtons="auto"
-                textColor="inherit"
-                aria-label="Right panel tabs"
-                // The selected tab draws its own inset underline.
-                slotProps={{ indicator: { sx: { display: "none" } } }}
+              {/* The strip's scrollbar rests over the tabs, so the strip needs a box of its own. */}
+              <Box
+                onMouseEnter={stripHover.onMouseEnter}
+                onMouseLeave={stripHover.onMouseLeave}
                 // The strip is as wide as its tabs, so the new tab button follows the last one.
                 sx={{
+                  position: "relative",
+                  display: "flex",
                   flex: "0 1 auto",
                   minWidth: 0,
                   alignSelf: "stretch",
-                  minHeight: 0,
-                  pl: 0.5,
-                  "& .MuiTabs-list": { gap: 0.25, height: "100%" },
+                  "&:focus-within [data-strip-scrollbar]": { opacity: 1, pointerEvents: "auto" },
                 }}
               >
-                {shown.map((tab) => {
-                  const selected = tab === active;
-                  return (
-                    <CompactTab
-                      key={tab.id}
-                      value={tab.id}
-                      movable={canMove.has(tab.id)}
-                      // Inactive tabs show only their icon, so the tooltip names them.
-                      tooltip={selected ? "" : tab.title}
-                      id={tabId(tab.id)}
-                      aria-controls={panelId(tab.id)}
-                      aria-keyshortcuts={
-                        canMove.has(tab.id)
-                          ? "Delete Control+Shift+PageUp Control+Shift+PageDown"
-                          : "Delete"
-                      }
-                      icon={
-                        <Box component="span" aria-hidden sx={{ display: "flex" }}>
-                          {tab.icon}
-                        </Box>
-                      }
-                      iconPosition="start"
-                      label={
-                        <>
-                          <Box component="span" sx={selected ? titleSx : visuallyHidden}>
-                            {tab.title}
-                          </Box>
-                          {selected && (
-                            <IconButton
-                              component="span"
-                              size="small"
-                              // Delete closes the focused tab, so the button stays out of the tab order.
-                              tabIndex={-1}
-                              aria-label={`Close ${tab.title}`}
-                              title={`Close ${tab.title}`}
-                              // Pressing the close button never starts moving the tab.
-                              onMouseDown={stopDragStart}
-                              onTouchStart={stopDragStart}
-                              onClick={(event: MouseEvent) => {
-                                event.stopPropagation();
-                                onClose(tab.id);
-                              }}
-                              sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
-                            >
-                              <Close sx={{ fontSize: 16 }} />
-                            </IconButton>
-                          )}
-                        </>
-                      }
-                      onKeyDown={(event: KeyboardEvent) => {
-                        if (event.key === "Delete") {
-                          event.preventDefault();
-                          closeFromKeyboard(tab.id);
-                          return;
+                <Tabs
+                  ref={strip}
+                  value={active?.id ?? false}
+                  onChange={(_, id: string) => onSelect(id)}
+                  variant="scrollable"
+                  // Scroll buttons take too much of a narrow panel: a thin scrollbar shows on hover.
+                  scrollButtons={false}
+                  textColor="inherit"
+                  aria-label="Right panel tabs"
+                  // The selected tab draws its own inset underline.
+                  slotProps={{ indicator: { sx: { display: "none" } } }}
+                  onWheel={scrollStripSideways}
+                  sx={{
+                    flex: "0 1 auto",
+                    minWidth: 0,
+                    minHeight: 0,
+                    pl: 0.5,
+                    "& .MuiTabs-list": { gap: 0.25, height: "100%" },
+                  }}
+                >
+                  {shown.map((tab) => {
+                    const selected = tab === active;
+                    return (
+                      <CompactTab
+                        key={tab.id}
+                        value={tab.id}
+                        movable={canMove.has(tab.id)}
+                        // Inactive tabs show only their icon, so the tooltip names them.
+                        tooltip={selected ? "" : tab.title}
+                        id={tabId(tab.id)}
+                        aria-controls={panelId(tab.id)}
+                        aria-keyshortcuts={
+                          canMove.has(tab.id)
+                            ? "Delete Control+Shift+PageUp Control+Shift+PageDown"
+                            : "Delete"
                         }
-                        const step = moveStep(event);
-                        if (step === undefined) return;
-                        // Also keeps the browser from moving its own tab.
-                        event.preventDefault();
-                        moveFromKeyboard(tab.id, step);
-                      }}
-                      // A middle click closes a tab, as in an editor.
-                      onAuxClick={(event: MouseEvent) => {
-                        if (event.button === 1) onClose(tab.id);
-                      }}
-                    />
-                  );
-                })}
-              </Tabs>
+                        icon={
+                          <Box component="span" aria-hidden sx={{ display: "flex" }}>
+                            {tab.icon}
+                          </Box>
+                        }
+                        iconPosition="start"
+                        label={
+                          <>
+                            <Box component="span" sx={selected ? titleSx : visuallyHidden}>
+                              {tab.title}
+                            </Box>
+                            {selected && (
+                              <IconButton
+                                component="span"
+                                size="small"
+                                // Delete closes the focused tab, so the button stays out of the tab order.
+                                tabIndex={-1}
+                                aria-label={`Close ${tab.title}`}
+                                title={`Close ${tab.title}`}
+                                // Pressing the close button never starts moving the tab.
+                                onMouseDown={stopDragStart}
+                                onTouchStart={stopDragStart}
+                                onClick={(event: MouseEvent) => {
+                                  event.stopPropagation();
+                                  onClose(tab.id);
+                                }}
+                                sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
+                              >
+                                <Close sx={{ fontSize: 16 }} />
+                              </IconButton>
+                            )}
+                          </>
+                        }
+                        onKeyDown={(event: KeyboardEvent) => {
+                          if (event.key === "Delete") {
+                            event.preventDefault();
+                            closeFromKeyboard(tab.id);
+                            return;
+                          }
+                          const step = moveStep(event);
+                          if (step === undefined) return;
+                          // Also keeps the browser from moving its own tab.
+                          event.preventDefault();
+                          moveFromKeyboard(tab.id, step);
+                        }}
+                        // A middle click closes a tab, as in an editor.
+                        onAuxClick={(event: MouseEvent) => {
+                          if (event.button === 1) onClose(tab.id);
+                        }}
+                      />
+                    );
+                  })}
+                </Tabs>
+                <StripScrollbar strip={strip} shown={stripHover.hovered} />
+              </Box>
             </SortableContext>
           </DndContext>
           <Tooltip title="New tab" placement="bottom">
@@ -362,6 +382,37 @@ const dragModifiers = [restrictToHorizontalAxis, restrictToParentElement];
 const mouseActivation = { activationConstraint: { distance: 4 } };
 // A touch moves a tab only after a long press, so a swipe still scrolls the strip.
 const touchActivation = { activationConstraint: { delay: 250, tolerance: 5 } };
+
+/**
+ * Scrolls the strip sideways with a vertical mouse wheel, as the strip has no scroll buttons.
+ * A sideways wheel or trackpad swipe already scrolls it.
+ */
+function scrollStripSideways(event: WheelEvent<HTMLDivElement>) {
+  if (event.deltaY === 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  const scroller = event.currentTarget.querySelector<HTMLElement>(".MuiTabs-scroller");
+  if (scroller) scroller.scrollLeft += event.deltaY;
+}
+
+/** How long the strip's scrollbar stays after the pointer leaves the strip. */
+const SCROLLBAR_LINGER_MS = 1500;
+
+/** Whether the pointer is over an element, staying true for `linger` ms after it leaves. */
+function useLingeringHover(linger: number) {
+  const [hovered, setHovered] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return {
+    hovered,
+    onMouseEnter: () => {
+      clearTimeout(timer.current);
+      setHovered(true);
+    },
+    onMouseLeave: () => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setHovered(false), linger);
+    },
+  };
+}
 
 /** Keeps a press on a control inside a tab from starting to move the tab. */
 function stopDragStart(event: SyntheticEvent) {
