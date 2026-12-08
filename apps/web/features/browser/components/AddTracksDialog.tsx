@@ -25,7 +25,7 @@ import {
   type TrackStoreInstance,
 } from "@weng-lab/genomebrowser";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { isHexColor } from "../../../shared/ui/color";
+import { isHexColor } from "../../../platform/color";
 import { sortByPriority, type LineError } from "../customTracks";
 import { readTrackFile, readTracks } from "../trackInput";
 import {

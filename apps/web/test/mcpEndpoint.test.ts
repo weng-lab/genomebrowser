@@ -1,13 +1,16 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, it } from "vitest";
-import { commands } from "../features/agent/commands";
-import type { AgentAccount } from "../features/agent/server/access";
+import { controlCommands } from "../features/mcp/commands";
+import type { AgentAccount } from "../features/mcp/server/access";
+import { browserCommands } from "../features/browser/commands";
 import { createMcpEndpoint } from "../features/mcp/server/mcp";
+
+const commands = [...browserCommands, ...controlCommands] as const;
 
 // The endpoint resolves the account, session service, and relay only for a tool call,
 // so missing configuration fails that call as UNAVAILABLE instead of every MCP request.
-async function connect(dependencies: Parameters<typeof createMcpEndpoint>[0]) {
-  const endpoint = createMcpEndpoint(dependencies);
+async function connect(dependencies: Omit<Parameters<typeof createMcpEndpoint>[0], "commands">) {
+  const endpoint = createMcpEndpoint({ commands, ...dependencies });
   const client = new Client({ name: "test-agent", version: "0.0.0" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL("http://localhost/api/mcp"), {
@@ -95,6 +98,7 @@ it("refuses tool calls targeting another session when the credential is session-
 
 it("reports authentication outages as 503", async () => {
   const endpoint = createMcpEndpoint({
+    commands,
     authenticate: () => Promise.reject(new Error("Redis unavailable")),
     account: async () => allowed,
     relay: () => {

@@ -1,15 +1,15 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import {
-  maxSessionBytes,
-  type SavedSession,
-  type Session,
-  type SessionInput,
-  type SessionUpdate,
-} from "../schema";
+import { maxSessionBytes } from "../../browser/limits";
+import type { SavedSession, Session, SessionInput, SessionUpdate } from "../schema";
 import type { SessionSnapshot } from "../snapshot.ts";
-import { applySessionPatch, sessionPatchRequestSchema, type SessionEvent } from "../syncSchema";
+import {
+  applySessionPatch,
+  deepEqual,
+  sessionPatchRequestSchema,
+  type SessionEvent,
+} from "../syncSchema";
 import type { SessionBus } from "./bus";
 import { SessionError, type Sessions } from "./sessions";
 
@@ -40,8 +40,10 @@ export type SessionService = {
   /**
    * Apply a domain mutation atomically against the latest persisted state,
    * persist to PostgreSQL, and publish a revision hint to subscribed clients.
-   * Once `signal` aborts, no further load or commit starts; a commit already
-   * sent to PostgreSQL still finishes.
+   * When `apply` leaves the name and snapshot unchanged, returns the current
+   * session without saving a new revision or publishing a hint. Once `signal`
+   * aborts, no further load or commit starts; a commit already sent to
+   * PostgreSQL still finishes.
    */
   mutate<T>(
     id: string,
@@ -115,7 +117,6 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
     },
 
     async patch(id, rawRequest) {
-      await sessions.authorize(id);
       const parsed = sessionPatchRequestSchema.safeParse(rawRequest);
       if (!parsed.success) {
         throw new SessionError("INVALID_INPUT", z.prettifyError(parsed.error));
@@ -159,8 +160,11 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
         const current = await sessions.load(id);
         const result = apply(current);
         if (!result.ok) return result;
-        assertWithinSizeLimit(result.name, result.snapshot);
         options.signal?.throwIfAborted();
+        if (result.name === current.name && deepEqual(result.snapshot, current.snapshot)) {
+          return { ok: true, session: current, value: result.value };
+        }
+        assertWithinSizeLimit(result.name, result.snapshot);
         const { session, applied } = await sessions.commit(id, {
           name: result.name,
           snapshot: result.snapshot,

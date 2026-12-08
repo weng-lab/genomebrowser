@@ -10,13 +10,13 @@ import { act, StrictMode } from "react";
 import { Client } from "eve/client";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRedisConnection, type RedisConnection } from "../composition/server/redis";
-import { runCommand, type TabApp } from "../features/agent/commands";
+import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
+import { createControlCommandRunner } from "../features/mcp/commands";
+import { composeCommandRunners } from "../platform/commands";
 import { AgentChat } from "../features/agent/components/AgentChat";
-import { issueBindProof } from "../features/agent/server/credential";
-import { agentRedisNamespace } from "../features/agent/server/deployment";
-import { createCommandRelay } from "../features/agent/server/relay";
-import { createStores } from "../features/assemblies/assemblies";
+import { issueBindProof } from "../features/agent/server/bindProof";
+import { agentRedisNamespace } from "../platform/server/deployment";
+import { createCommandRelay } from "../features/mcp/server/relay";
 import { startAgentAuthorizationServer } from "./agentAuthorizationServer";
 import { attachTab, testRedisUrl } from "./redis";
 import { testServerUrl } from "./sessionFixtures";
@@ -35,7 +35,6 @@ let connection: RedisConnection | undefined;
 let relay: ReturnType<typeof createCommandRelay> | undefined;
 let tab: Exclude<Awaited<ReturnType<typeof attachTab>>, "taken"> | undefined;
 const lifetime = new AbortController();
-const stores = createStores("hg38")!;
 
 async function freePort() {
   const server = createServer();
@@ -122,6 +121,7 @@ describe.skipIf(!available)("Eve agent chat", () => {
     await cp(resolve("test/fixtures/eve-model.ts"), resolve(directory, "agent/agent.ts"));
     await symlink(resolve("node_modules"), resolve(directory, "node_modules"), "dir");
     await symlink(resolve("features"), resolve(directory, "features"), "dir");
+    await symlink(resolve("platform"), resolve(directory, "platform"), "dir");
     await symlink(resolve("shared"), resolve(directory, "shared"), "dir");
     const evePort = await freePort();
     eve = `http://127.0.0.1:${evePort}`;
@@ -231,15 +231,13 @@ describe.skipIf(!available)("Eve agent chat", () => {
   it("runs a browser tool in the bound session's tab", async () => {
     const command = (async () => {
       const message = await tab!.command();
-      const app: TabApp = {
-        stores,
-        exportImage: () => Promise.reject(new Error("Not rendered")),
-        showImage: () => {},
-        addTracksFromUrls: () => Promise.reject(new Error("Not tested")),
-        control: { take() {}, release() {} },
+      const runControl = composeCommandRunners([
+        createControlCommandRunner({ take() {}, release() {} }),
+      ]);
+      const result = await runControl(message, {
+        signal: lifetime.signal,
         save: async () => undefined,
-      };
-      const result = await runCommand(app, message, lifetime.signal);
+      });
       expect(await relay!.reply(sessionId, { commandId: message.commandId, result })).toBe(true);
       return result;
     })();

@@ -1,4 +1,4 @@
-import { useState, type RefObject } from "react";
+import { useId, useState, type RefObject } from "react";
 import Dialog from "@mui/material/Dialog";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
@@ -22,6 +22,7 @@ export function DownloadImageDialog({
   open,
   onClose,
 }: DownloadImageDialogProps) {
+  const titleId = useId();
   // Choices outlive the form, which unmounts after the dialog closes, so reopening keeps them.
   const [choices, setChoices] = useState<DownloadImageChoices>();
 
@@ -31,11 +32,11 @@ export function DownloadImageDialog({
       maxWidth="xs"
       open={open}
       onClose={onClose}
-      aria-labelledby="genomebrowser-download-image-title"
+      aria-labelledby={titleId}
       slotProps={{ paper: { sx: { borderRadius: 1.5 } } }}
     >
       <DialogTitle
-        id="genomebrowser-download-image-title"
+        id={titleId}
         sx={{
           alignItems: "center",
           bgcolor: "primary.dark",

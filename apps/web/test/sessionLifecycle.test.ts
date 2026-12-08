@@ -2,9 +2,9 @@
 
 import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createStores } from "../features/assemblies/assemblies";
+import { createStores } from "../features/browser/assemblies";
 import { snapshot } from "../features/sessions/storeSnapshot";
-import { maxSessionBytes } from "../features/sessions/schema";
+import { maxSessionBytes } from "../features/browser/limits";
 import { createSession } from "../features/sessions/session";
 import { createSessionTransport } from "../features/sessions/transport";
 import { installSessionServer, type SessionServer } from "./sessionServer";

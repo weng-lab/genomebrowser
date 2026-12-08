@@ -23,7 +23,7 @@ const geneSearch = {
 const query = JSON.stringify(geneSearch);
 const search = (body: BodyInit = query) =>
   new Request("http://localhost/api/screen-graphql", { method: "POST", body });
-const signedIn = { userId: async () => "user_1" };
+const signedIn = async () => true;
 
 it("relays a signed-in user's gene search with the app's key and passes the reply through", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(
@@ -33,7 +33,7 @@ it("relays a signed-in user's gene search with the app's key and passes the repl
         headers: { "content-type": "application/json" },
       }),
   );
-  const relay = createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch });
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
 
   const reply = await relay(search());
   expect(reply.status).toBe(200);
@@ -53,7 +53,7 @@ it("relays a signed-in user's gene search with the app's key and passes the repl
 
 it("refuses anything but a gene search before the key is used", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>();
-  const relay = createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch });
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
   const statusOf = async (body: unknown) =>
     (await relay(search(typeof body === "string" ? body : JSON.stringify(body)))).status;
   const withVariables = (variables: Record<string, unknown>) => ({
@@ -86,7 +86,7 @@ it("relays the gene search exactly as `@weng-lab/ui-components` sends it", async
     globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
   const gateway = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: { gene: [] } }));
-  const relay = createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch: gateway });
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch: gateway });
   const replies: number[] = [];
   // The page's requests go to the relay as they would to the app's route.
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
@@ -120,19 +120,19 @@ it("relays the gene search exactly as `@weng-lab/ui-components` sends it", async
 
 it("refuses signed-out users, a missing key, and oversized queries without calling the gateway", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>();
-  const signedOut = { userId: async () => null };
+  const signedOut = async () => false;
   const statusOf = async (relay: ReturnType<typeof createScreenGraphql>, body?: string) =>
     (await relay(search(body))).status;
 
   expect(
-    await statusOf(createScreenGraphql({ identity: signedOut, apiKey: "secret", fetch })),
+    await statusOf(createScreenGraphql({ isSignedIn: signedOut, apiKey: "secret", fetch })),
   ).toBe(401);
   expect(
-    await statusOf(createScreenGraphql({ identity: signedIn, apiKey: undefined, fetch })),
+    await statusOf(createScreenGraphql({ isSignedIn: signedIn, apiKey: undefined, fetch })),
   ).toBe(503);
   expect(
     await statusOf(
-      createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch }),
+      createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch }),
       "x".repeat(17 * 1024),
     ),
   ).toBe(413);
@@ -158,7 +158,7 @@ it("refuses a body declared too large without reading it", async () => {
     duplex: "half",
   } as RequestInit);
   const fetch = vi.fn<typeof globalThis.fetch>();
-  const relay = createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch });
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
 
   expect((await relay(request)).status).toBe(413);
   expect(read).not.toHaveBeenCalled();
@@ -185,7 +185,7 @@ it("stops reading a body sent without its length once it passes the limit", asyn
   } as RequestInit);
   expect(request.headers.get("content-length")).toBeNull();
   const fetch = vi.fn<typeof globalThis.fetch>();
-  const relay = createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch });
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
 
   expect((await relay(request)).status).toBe(413);
   expect(pulled).toBeLessThan(20);
@@ -201,7 +201,7 @@ it("stops the gateway's search when the page drops it, and answers 502 when the 
         gatewaySignal.addEventListener("abort", () => reject(gatewaySignal!.reason));
       }),
   );
-  const relay = createScreenGraphql({ identity: signedIn, apiKey: "secret", fetch });
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
   const page = new AbortController();
   const request = new Request("http://localhost/api/screen-graphql", {
     method: "POST",

@@ -1,5 +1,5 @@
 import { defineHook } from "eve/hooks";
-import { tabPresence } from "../../features/agent/server/tabPresence";
+import { tabPresence } from "../../features/mcp/server/tabPresence";
 
 /** How long a run waits for its session's tab to come back, as after a reload, before it stops. */
 const graceMs = Number(process.env.GB_AGENT_TAB_GRACE_MS) || 5_000;

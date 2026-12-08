@@ -1,4 +1,4 @@
-import { getAgentThreads, getTabAccount } from "../../../../../composition/server";
+import { getAgentThreads, getTabAccount } from "../../../../../server";
 import { clerkIdentity } from "../../../../../features/account/server/identity";
 import { authorizeAgentSession } from "../../../../../features/agent/server/http";
 

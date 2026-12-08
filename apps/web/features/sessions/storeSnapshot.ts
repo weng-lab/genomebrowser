@@ -5,7 +5,8 @@ import {
   type TrackSet,
   type AnyTrackInstance,
 } from "@weng-lab/genomebrowser";
-import { normalizeGroups, type SessionStores } from "../browser/regions/regionGroups";
+import type { SessionStores } from "../browser/assemblies";
+import { normalizeGroups } from "../browser/regions/regionGroups";
 import { sessionSnapshotSchema, type SessionSnapshot } from "./snapshot.ts";
 import { deepEqual, isDerivedHeightTrack, sameTrackForSync, syncedBrowserKeys } from "./syncSchema";
 

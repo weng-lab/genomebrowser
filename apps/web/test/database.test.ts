@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { connectDatabase } from "../composition/server/database";
+import { connectDatabase } from "../platform/server/database";
 
 const mocks = vi.hoisted(() => ({
   pool: vi.fn(),

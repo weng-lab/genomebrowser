@@ -1,15 +1,15 @@
 import type { ReactNode } from "react";
 import { Workspace } from "../../shared/workspace/Workspace";
-import { AccountControls } from "../../features/account/components/AccountControls";
-import { AppProviders } from "../../composition/AppProviders";
-import { brand, navigation } from "../../composition/navigation";
+import { WorkspaceAccountControls } from "./WorkspaceAccountControls";
+import { WorkspaceProviders } from "./WorkspaceProviders";
+import { brand, navigation } from "./navigation";
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (
-    <AppProviders>
-      <Workspace navigation={navigation} brand={brand} footer={<AccountControls />}>
+    <WorkspaceProviders>
+      <Workspace navigation={navigation} brand={brand} footer={<WorkspaceAccountControls />}>
         {children}
       </Workspace>
-    </AppProviders>
+    </WorkspaceProviders>
   );
 }

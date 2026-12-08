@@ -5,8 +5,8 @@ import { clerk, route, stubLayout, WorkspaceApp } from "./workspaceApp";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { act, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createStores } from "../features/assemblies/assemblies";
-import { useRemoteControl } from "../features/agent/RemoteControlProvider";
+import { createStores } from "../features/browser/assemblies";
+import { useRemoteControl } from "../features/mcp/RemoteControlProvider";
 import { useHoldSession } from "../features/sessions/SessionProvider";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
@@ -1061,7 +1061,7 @@ it("asks a signed-out user to sign in", async () => {
 
 // Session title subscriptions: a region edit changes neither the open session's name nor
 // the session list. Acknowledgements only change timestamps, which the closed menu does
-// not read. BrowserView and BrowserContent show the same stores.
+// not read. BrowserSessionView and BrowserView show the same stores.
 it("budgets session readers for an edit and its save acknowledgement", async () => {
   const id = server.add("Alpha", defaults());
   await visit(`/browser/${id}`);
@@ -1073,9 +1073,18 @@ it("budgets session readers for an edit and its save acknowledgement", async () 
     highlight.click();
     await vi.waitFor(() => expect(server.requests.at(-1)?.method).toBe("PATCH"));
   });
-  expect(edit.pick("SessionSwitcher", "SessionTitle", "BrowserView", "SessionAlert", "SaveStatus"))
-    .toMatchInlineSnapshot(`
+  expect(
+    edit.pick(
+      "SessionSwitcher",
+      "SessionTitle",
+      "BrowserSessionView",
+      "BrowserView",
+      "SessionAlert",
+      "SaveStatus",
+    ),
+  ).toMatchInlineSnapshot(`
     {
+      "BrowserSessionView": 0,
       "BrowserView": 0,
       "SaveStatus": 1,
       "SessionAlert": 0,
@@ -1090,8 +1099,8 @@ it("budgets session readers for an edit and its save acknowledgement", async () 
   });
   expect(
     acknowledgement.pick(
+      "BrowserSessionView",
       "BrowserView",
-      "BrowserContent",
       "SessionSwitcher",
       "SessionTitle",
       "SessionAlert",
@@ -1099,7 +1108,7 @@ it("budgets session readers for an edit and its save acknowledgement", async () 
     ),
   ).toMatchInlineSnapshot(`
     {
-      "BrowserContent": 0,
+      "BrowserSessionView": 0,
       "BrowserView": 0,
       "SaveStatus": 1,
       "SessionAlert": 0,
@@ -1166,10 +1175,10 @@ it("budgets the session menu when another session is deleted", async () => {
     (actionItem("Delete") as HTMLElement).click();
     await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
   });
-  expect(report.pick("SessionMenu", "SessionTitle", "BrowserView", "BrowserContent"))
+  expect(report.pick("SessionMenu", "SessionTitle", "BrowserSessionView", "BrowserView"))
     .toMatchInlineSnapshot(`
     {
-      "BrowserContent": 0,
+      "BrowserSessionView": 0,
       "BrowserView": 0,
       "SessionMenu": 1,
       "SessionTitle": 0,
@@ -1188,10 +1197,10 @@ it("budgets session readers when the open session changes", async () => {
     link("Beta")!.click();
     await vi.waitFor(() => expect(heading()).toBe("Beta"));
   });
-  expect(report.pick("SessionSwitcher", "SessionTitle", "BrowserView", "BrowserContent"))
+  expect(report.pick("SessionSwitcher", "SessionTitle", "BrowserSessionView", "BrowserView"))
     .toMatchInlineSnapshot(`
     {
-      "BrowserContent": 2,
+      "BrowserSessionView": 2,
       "BrowserView": 2,
       "SessionSwitcher": 1,
       "SessionTitle": 2,
@@ -1314,10 +1323,10 @@ it("budgets the browser when the side bar switches the left panel", async () => 
     railButton("Sessions")!.click();
     await vi.waitFor(() => expect(leftPanelTitle()).toBe("Sessions"));
   });
-  expect(report.pick("SideBar", "SessionSwitcher", "BrowserView", "BrowserContent"))
+  expect(report.pick("SideBar", "SessionSwitcher", "BrowserSessionView", "BrowserView"))
     .toMatchInlineSnapshot(`
       {
-        "BrowserContent": 0,
+        "BrowserSessionView": 0,
         "BrowserView": 0,
         "SessionSwitcher": 0,
         "SideBar": 1,

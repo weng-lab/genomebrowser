@@ -38,8 +38,7 @@ export async function startAgentAuthorizationServer() {
   const context = await import("../app/api/sessions/[id]/agent-context/route");
   const session = await import("../app/api/sessions/[id]/route");
   const { POST: mcp } = await import("../app/api/mcp/route");
-  const { closeServerConnections, getAccountSettings, getSessions } =
-    await import("../composition/server");
+  const { closeServerConnections, getAccountSettings, getSessions } = await import("../server");
 
   function token(userId: string) {
     const now = Math.floor(Date.now() / 1000);

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createStores } from "../features/assemblies/assemblies";
+import { createStores } from "../features/browser/assemblies";
 import { sessionSnapshotSchema } from "../features/sessions/snapshot";
 import { restore, snapshot } from "../features/sessions/storeSnapshot";
 

@@ -216,8 +216,11 @@ catalogs:
       specifier: 5.0.1
       version: 5.0.1
     '@weng-lab/ui-components':
-      specifier: 3.3.0
-      version: 3.3.0
+      specifier: 4.4.0
+      version: 4.4.0
+    fflate:
+      specifier: ^0.8.3
+      version: 0.8.3
     jsdom:
       specifier: ^26.1.0
       version: 26.1.0
@@ -328,7 +331,7 @@ importers:
         version: link:../../packages/ui
       '@weng-lab/ui-components':
         specifier: 'catalog:'
-        version: 3.3.0(59bfb49a3883a6dad5009e1152269108)
+        version: 4.4.0(59bfb49a3883a6dad5009e1152269108)
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)
@@ -394,7 +397,7 @@ importers:
         specifier: ^0.31.11
         version: 0.31.11
       fflate:
-        specifier: ^0.8.3
+        specifier: 'catalog:'
         version: 0.8.3
       jsdom:
         specifier: 'catalog:'
@@ -524,8 +527,8 @@ importers:
         specifier: workspace:^2.0.0
         version: link:../../ui
       '@weng-lab/ui-components':
-        specifier: ^3.3.0
-        version: 3.3.0(59bfb49a3883a6dad5009e1152269108)
+        specifier: ^4.4.0
+        version: 4.4.0(59bfb49a3883a6dad5009e1152269108)
       react:
         specifier: ^19.3.0
         version: 19.3.0
@@ -561,7 +564,7 @@ importers:
   packages/reader:
     dependencies:
       fflate:
-        specifier: ^0.8.2
+        specifier: 'catalog:'
         version: 0.8.3
     devDependencies:
       '@typescript/native':
@@ -752,7 +755,7 @@ importers:
         version: 6.1.1(vite@8.3.0(@types/node@26.6.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
       '@weng-lab/ui-components':
         specifier: 'catalog:'
-        version: 3.3.0(59bfb49a3883a6dad5009e1152269108)
+        version: 4.4.0(59bfb49a3883a6dad5009e1152269108)
       jsdom:
         specifier: 'catalog:'
         version: 26.1.0(supports-color@8.1.1)
@@ -2115,6 +2118,7 @@ packages:
   '@opentelemetry/sdk-trace-base@2.11.0':
     resolution: {integrity: sha512-H19x/TX/LZdqiYOjM7fqtSxwlplC5pgelavqbQdHbhdq0q/AI/TGkM2dfGuuynTXmJPeF2HoZVoPDu+TGoW78A==}
     engines: {node: ^18.19.0 || >=20.6.0}
+    deprecated: Use @opentelemetry/sdk-trace package
     peerDependencies:
       '@opentelemetry/api': '>=1.3.0 <1.10.0'
 
@@ -3474,8 +3478,8 @@ packages:
   '@vue/shared@3.5.43':
     resolution: {integrity: sha512-uksS7YGMR5NZyr4JNq0Rp+QyLns0ueaz20KwzIPW9R0LH1Vnt4E+XUM29PNseEbf1www2gOuhuDi5AKOIXag9Q==}
 
-  '@weng-lab/ui-components@3.3.0':
-    resolution: {integrity: sha512-YHDJuSxTOdWNXcwQ0JiDdEJAdkPhk2oAGygRojX/6P6upnA3Iaegcgnbe15ClZLJhoSZCFMbFMyavI7Q6u2MbQ==}
+  '@weng-lab/ui-components@4.4.0':
+    resolution: {integrity: sha512-oTktyDY7d3LvDGp+Cd4dtv/2Vi4O2TImhg4hw9P7HfUx66nUC4gOr13TQwAbPmaFnn8dqFOiECRqNRTUCBQYXg==}
     peerDependencies:
       '@emotion/react': ^11.14.0
       '@emotion/styled': ^11.14.0
@@ -7753,7 +7757,7 @@ snapshots:
 
   '@vue/shared@3.5.43': {}
 
-  '@weng-lab/ui-components@3.3.0(59bfb49a3883a6dad5009e1152269108)':
+  '@weng-lab/ui-components@4.4.0(59bfb49a3883a6dad5009e1152269108)':
     dependencies:
       '@emotion/react': 11.14.0(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
       '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)

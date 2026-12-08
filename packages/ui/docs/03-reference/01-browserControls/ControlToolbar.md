@@ -164,6 +164,6 @@ The controls form a named group with fieldset legends. Icon actions have accessi
 
 ## Notes
 
-Install `@weng-lab/ui-components@^3.1.4` as a peer dependency alongside the package's other peers. The toolbar uses your MUI theme. Copying uses the browser clipboard API and reports success or failure in a snackbar.
+Install `@weng-lab/ui-components` (`^3.1.4 || ^4.0.0`) as a peer dependency alongside the package's other peers. The toolbar uses your MUI theme. Copying uses the browser clipboard API and reports success or failure in a snackbar.
 
 Return to [Browser controls](README.md).

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { GenomicFile, GenomicRecord, GenomicRegion, ReadOptions } from "./genomicFile";
-import { throwIfAborted } from "./internal/abort";
 import { decodeBigBedBlock, stableSortBigBedRecords } from "./internal/bigBedDecoder";
 import { lookupChromosome, type Chromosome } from "./internal/bbi/chromosomeTree";
 import { readBbiHeader, type BbiHeader } from "./internal/bbi/commonHeader";
@@ -140,7 +139,7 @@ async function loadHeader(
 ): Promise<BbiHeader> {
   if (metadataCache.header !== undefined) return metadataCache.header;
   const header = await readBbiHeader(url, rangeOptions, requestReader);
-  throwIfAborted(rangeOptions.signal);
+  rangeOptions.signal?.throwIfAborted();
   if (header.format !== "bigBed") {
     throw new Error("Expected a BigBed file");
   }
@@ -150,15 +149,15 @@ async function loadHeader(
 
 async function prepareBigBed(url: string, cache: BigBedMetadataCache, options?: ReadOptions) {
   const signal = options?.signal;
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const rangeOptions = { signal, metadata: cache.rangeMetadata };
   const requestReader =
     cache.header === undefined
       ? await RequestRangeReader.withPrefix(url, 64n, 2n * 1024n, rangeOptions)
       : new RequestRangeReader(url, rangeOptions);
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const header = await loadHeader(url, cache, rangeOptions, requestReader);
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   return { header, requestReader, rangeOptions };
 }
 
@@ -174,7 +173,7 @@ async function loadZoomHeaders(
     prepared.rangeOptions,
     prepared.requestReader,
   );
-  throwIfAborted(prepared.rangeOptions.signal);
+  prepared.rangeOptions.signal?.throwIfAborted();
   cache.zoomHeaders = headers;
   return headers;
 }
@@ -191,7 +190,7 @@ async function readAutoSql(
       1n,
       BigInt(Math.min(4096, 65536 - chunks.length)),
     );
-    throwIfAborted(reader.signal);
+    reader.signal?.throwIfAborted();
     const end = bytes.indexOf(0);
     chunks.push(...bytes.subarray(0, end < 0 ? bytes.length : end));
     if (end >= 0) return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(chunks));
@@ -206,12 +205,12 @@ async function readBigBedMetadata(
   cache: BigBedMetadataCache,
   options?: ReadOptions,
 ): Promise<BigBedMetadata> {
-  throwIfAborted(options?.signal);
+  options?.signal?.throwIfAborted();
   if (cache.metadata !== undefined) return cache.metadata;
   const prepared = await prepareBigBed(url, cache, options);
   const headers = await loadZoomHeaders(url, cache, prepared);
   const autoSql = await readAutoSql(prepared.header.autoSqlOffset, prepared.requestReader);
-  throwIfAborted(options?.signal);
+  options?.signal?.throwIfAborted();
   cache.metadata = Object.freeze({
     fieldCount: prepared.header.fieldCount,
     definedFieldCount: prepared.header.definedFieldCount,
@@ -247,7 +246,7 @@ async function readBigBedZoom(
       rangeOptions,
       requestReader,
     );
-    throwIfAborted(options?.signal);
+    options?.signal?.throwIfAborted();
     cache.chromosomes.set(region.chromosome, chromosome);
   }
   if (!chromosome) return [];
@@ -260,13 +259,13 @@ async function readBigBedZoom(
       rangeOptions,
       requestReader,
     );
-    throwIfAborted(options?.signal);
+    options?.signal?.throwIfAborted();
     index = { tree: loaded.tree, root: loaded.root };
     cache.zoomIndexes.set(reductionLevel, index);
   }
   if (index.root === undefined && index.tree.itemCount > 0n) {
     const root = await readPrimaryRTreeRoot(url, header, index.tree, rangeOptions, requestReader);
-    throwIfAborted(options?.signal);
+    options?.signal?.throwIfAborted();
     index.root = root;
   }
   const blocks = await readBbiDataBlocks(
@@ -280,7 +279,7 @@ async function readBigBedZoom(
   );
   const records: BigBedSummaryRecord[] = [];
   for (const block of blocks) {
-    throwIfAborted(options?.signal);
+    options?.signal?.throwIfAborted();
     records.push(
       ...decodeBigWigZoomBlock(
         block.bytes,
@@ -293,7 +292,7 @@ async function readBigBedZoom(
       ),
     );
   }
-  throwIfAborted(options?.signal);
+  options?.signal?.throwIfAborted();
   return stableSortBigBedRecords(records);
 }
 
@@ -308,21 +307,21 @@ async function readBigBed<Schema extends z.ZodObject>(
   validateRegion(region);
   const signal = options?.signal;
   const rangeOptions = { signal, metadata: metadataCache.rangeMetadata };
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   // A first read prefetches enough of the file to cover the chromosome tree too.
   const requestReader =
     metadataCache.header === undefined
       ? await RequestRangeReader.withPrefix(url, 64n, 2n * 1024n, rangeOptions)
       : new RequestRangeReader(url, rangeOptions);
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const header = await loadHeader(url, metadataCache, rangeOptions, requestReader);
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   let chromosome: Chromosome | undefined;
   if (metadataCache.chromosomes.has(region.chromosome)) {
     chromosome = metadataCache.chromosomes.get(region.chromosome);
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
   } else {
     chromosome = await lookupChromosome(
       url,
@@ -331,7 +330,7 @@ async function readBigBed<Schema extends z.ZodObject>(
       rangeOptions,
       requestReader,
     );
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     metadataCache.chromosomes.set(region.chromosome, chromosome);
   }
   if (chromosome === undefined) return [];
@@ -346,13 +345,13 @@ async function readBigBed<Schema extends z.ZodObject>(
       rangeOptions,
       requestReader,
     );
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     primaryRTreeHeader = bootstrap.tree;
     primaryRTreeRoot = bootstrap.root;
     metadataCache.primaryRTreeHeader = primaryRTreeHeader;
     if (primaryRTreeRoot !== undefined) metadataCache.primaryRTreeRoot = primaryRTreeRoot;
   } else {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
   }
   if (primaryRTreeRoot === undefined && primaryRTreeHeader.itemCount > 0n) {
     primaryRTreeRoot = await readPrimaryRTreeRoot(
@@ -362,7 +361,7 @@ async function readBigBed<Schema extends z.ZodObject>(
       rangeOptions,
       requestReader,
     );
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     metadataCache.primaryRTreeRoot = primaryRTreeRoot;
   }
 
@@ -375,11 +374,11 @@ async function readBigBed<Schema extends z.ZodObject>(
     requestReader,
     primaryRTreeRoot,
   );
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   const records: BigBedRecord<Schema>[] = [];
   for (const block of blocks) {
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
     records.push(
       ...(await decodeBigBedBlock(
         block.bytes,
@@ -393,12 +392,12 @@ async function readBigBed<Schema extends z.ZodObject>(
         signal,
       )),
     );
-    throwIfAborted(signal);
+    signal?.throwIfAborted();
   }
 
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const sortedRecords = stableSortBigBedRecords(records);
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   return sortedRecords;
 }
 
@@ -421,13 +420,13 @@ export function createBigBedFile<Schema extends z.ZodObject>(
   return {
     async getHeader(readOptions) {
       const signal = readOptions?.signal;
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       // Reads only the fixed-size header, so checking a file costs one small request.
       const header = await loadHeader(url, metadataCache, {
         signal,
         metadata: metadataCache.rangeMetadata,
       });
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       return { fieldCount: header.fieldCount, definedFieldCount: header.definedFieldCount };
     },
     getMetadata(options) {
