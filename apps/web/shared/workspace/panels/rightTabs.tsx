@@ -2,9 +2,19 @@
 
 import { arrayMove } from "@dnd-kit/sortable";
 import Apps from "@mui/icons-material/Apps";
-import { createContext, useCallback, useContext, useReducer, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useReducer,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { usePanelState } from "./panelState";
+import { readSavedTabs, saveTabs, type SavedTabs } from "./savedPanels";
 import { TabLauncher } from "./TabLauncher";
 import type { WorkspaceTab } from "../types";
 
@@ -24,7 +34,9 @@ type TabAction =
   /** Moves `id` to the place of `over`, as dropping it there does. */
   | { type: "move"; id: string; over: string; available: ReadonlySet<string> }
   /** Closes every tab but `keep`, the main tab, which stays open if it was. */
-  | { type: "rescope"; keep: string | undefined };
+  | { type: "rescope"; keep: string | undefined }
+  /** Replaces the tabs with ones saved for a scope. */
+  | { type: "restore"; saved: SavedTabs };
 
 /**
  * The open tabs the page can still show, and the one that shows: the chosen one while it is
@@ -54,6 +66,19 @@ function reduce(state: TabState, action: TabAction): TabState {
       const active =
         state.active !== undefined && open.includes(state.active) ? state.active : open[0];
       return { open, active };
+    }
+    case "restore": {
+      const { open, active } = action.saved;
+      // The launcher stays last, and an open panel is never empty.
+      const tabs = [
+        ...open.filter((id) => id !== LAUNCHER),
+        ...open.filter((id) => id === LAUNCHER),
+      ];
+      if (tabs.length === 0) return { open: [LAUNCHER], active: LAUNCHER };
+      return {
+        open: tabs,
+        active: active !== undefined && tabs.includes(active) ? active : tabs[0],
+      };
     }
     case "close": {
       const { id } = action;
@@ -108,7 +133,11 @@ export function useOpenTab(): (id: string) => void {
 }
 
 type RightTabsOptions = {
-  /** What the tabs belong to, such as the open session. When it changes, all but the main tab close. */
+  /**
+   * What the tabs belong to, such as the open session. This browser saves each scope's tabs,
+   * which tab shows, and whether the panel shows, and restores them when the scope returns,
+   * after a reload too. A scope with nothing saved keeps only the main tab open.
+   */
   scope: string | undefined;
   /**
    * Called when the panel hides while focus is inside it, before it hides, since a hidden panel
@@ -124,8 +153,8 @@ type RightTabsOptions = {
 
 /**
  * The right panel's tabs for one page. Only the launcher starts open, so showing the panel
- * before opening a tab lists what it offers. The main tab, the first of `tabs`, opens like any
- * other, but its content is mounted from the start.
+ * before opening a tab lists what it offers, until a scope with saved tabs restores them. The
+ * main tab, the first of `tabs`, opens like any other, but its content is mounted from the start.
  */
 export function useRightTabs(
   tabs: readonly WorkspaceTab[],
@@ -138,14 +167,34 @@ export function useRightTabs(
     (offered): TabState =>
       offered ? { open: [LAUNCHER], active: LAUNCHER } : { open: [], active: undefined },
   );
-  // Tool tabs show what they belonged to when they opened, so a new scope closes them.
-  const [tabScope, setTabScope] = useState(scope);
-  if (scope !== tabScope) {
-    setTabScope(scope);
-    dispatch({ type: "rescope", keep: main?.id });
+  // Tool tabs show what they belonged to when they opened, so a new scope closes them and
+  // restores the tabs it had. Nothing is restored until a scope arrives, which keeps the first
+  // render the same on the server and in the browser, since only the browser has saved tabs.
+  const [tabScope, setTabScope] = useState<{ scope: string | undefined; visible?: boolean }>({
+    scope: undefined,
+  });
+  if (scope !== tabScope.scope) {
+    const saved = scope === undefined ? undefined : readSavedTabs(scope);
+    setTabScope({ scope, visible: saved?.visible });
+    if (saved && main !== undefined) dispatch({ type: "restore", saved });
+    else dispatch({ type: "rescope", keep: main?.id });
   }
   const rightOpen = usePanelState((panels) => panels.rightOpen);
   const setOpen = usePanelState((panels) => panels.setOpen);
+  // The panel's visibility is the workspace's, shared across pages, so it is restored after
+  // rendering, though before painting.
+  const restoreVisible = useEffectEvent((visible: boolean) => {
+    if (!visible && document.getElementById("right-panel")?.contains(document.activeElement))
+      returnFocus();
+    setOpen("right", visible);
+  });
+  useLayoutEffect(() => {
+    if (tabScope.visible !== undefined) restoreVisible(tabScope.visible);
+  }, [tabScope]);
+  useEffect(() => {
+    if (scope === undefined || main === undefined) return;
+    saveTabs(scope, { open: [...state.open], active: state.active, visible: rightOpen });
+  }, [scope, main, state, rightOpen]);
 
   /** Opens a tab without moving focus, as the panel's own toggles do. */
   const openTab = useCallback(

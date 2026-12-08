@@ -46,9 +46,11 @@ export type WorkspacePageProps = {
    */
   rightTab?: (id: string) => WorkspaceTab | undefined;
   /**
-   * What the right panel's tabs belong to, such as the open session. When it changes, every
-   * tab but the main one closes, and what tabs kept with `useTabMemory` is forgotten, since
-   * both were for the old one.
+   * What the right panel's tabs belong to, such as the open session. This browser saves each
+   * scope's open tabs, their order, the shown tab, whether the panel shows, and what tabs kept
+   * with `useTabMemory`. When the scope changes, the new scope's saved tabs replace the old
+   * one's, after a reload too; a scope with nothing saved keeps only the main tab open. Without
+   * a scope, nothing is saved.
    */
   rightScope?: string;
   children: ReactNode;
@@ -160,6 +162,7 @@ export function WorkspacePage({
         <TabMemoryProvider scope={rightScope}>
           <TabbedPanel
             main={main}
+            scope={rightScope}
             shown={tabs.shown}
             active={tabs.active}
             open={tabs.visible}

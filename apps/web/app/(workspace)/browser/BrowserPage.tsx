@@ -89,7 +89,8 @@ export function BrowserPage({ children }: { children: ReactNode }) {
 
 /**
  * The page's frame, with right panel tabs that belong to the open session: switching sessions
- * closes every tab but AI Assist and forgets what the tool tabs remembered. Each track's
+ * swaps them for the tabs this browser saved for the session it opens, or for AI Assist alone
+ * if it was open, and a reload restores them. Each track's
  * settings open in a tab of their own, named for the track, which closes once the track is
  * removed. Reading the session here, not in `BrowserPage`, keeps the page's heading and panels
  * from rendering again when the session or its tracks change.

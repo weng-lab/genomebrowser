@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { Side } from "../types";
+import { readSavedWidth, saveWidth } from "./savedPanels";
 
 /** Each side panel's width limits, in pixels, and the width it starts at and resets to. */
 export const sidePanelSizes = {
@@ -42,8 +43,21 @@ function createPanelState() {
   }));
 }
 const PanelStateContext = createContext<ReturnType<typeof createPanelState> | null>(null);
+/**
+ * The panels' state for the workspace's lifetime. This browser saves the right panel's width,
+ * restored after the first render, which matches the server's.
+ */
 export function PanelStateProvider({ children }: { children: ReactNode }) {
   const [store] = useState(createPanelState);
+  useLayoutEffect(() => {
+    const saved = readSavedWidth();
+    const { minWidth, maxWidth } = sidePanelSizes.right;
+    if (saved !== undefined)
+      store.getState().setWidth("right", Math.min(maxWidth, Math.max(minWidth, saved)));
+    return store.subscribe((state, previous) => {
+      if (state.rightWidth !== previous.rightWidth) saveWidth(state.rightWidth);
+    });
+  }, [store]);
   return <PanelStateContext value={store}>{children}</PanelStateContext>;
 }
 export function usePanelState<T>(selector: (state: PanelState) => T): T {

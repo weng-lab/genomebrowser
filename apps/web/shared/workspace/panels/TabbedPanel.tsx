@@ -40,6 +40,11 @@ import type { WorkspaceTab } from "../types";
 type TabbedPanelProps = {
   /** The page's main tab, which stays mounted while closed so it reopens as it was. */
   main: WorkspaceTab | undefined;
+  /**
+   * What the tabs belong to. Every tab but the main one mounts again when it changes, even with
+   * the same id, so it shows the new scope and reads what it remembered for that scope.
+   */
+  scope: string | undefined;
   /** The open tabs, in strip order. */
   shown: readonly WorkspaceTab[];
   active: WorkspaceTab | undefined;
@@ -65,6 +70,7 @@ type TabbedPanelProps = {
  */
 export function TabbedPanel({
   main,
+  scope,
   shown,
   active,
   open,
@@ -293,7 +299,9 @@ export function TabbedPanel({
                   visibility: showing ? "visible" : "hidden",
                 }}
               >
-                <TabIdProvider value={tab.id}>{tab.children}</TabIdProvider>
+                <TabIdProvider key={tab === main ? "main" : scope} value={tab.id}>
+                  {tab.children}
+                </TabIdProvider>
               </Box>
             );
           })}

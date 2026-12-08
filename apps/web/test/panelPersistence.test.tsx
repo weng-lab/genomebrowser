@@ -75,8 +75,20 @@ it("retains panel state across page remounts and resets them with the workspace"
     expect(getComputedStyle(container.querySelector("#left-panel")!).width).toBe("480px");
     render("a", "fresh-workspace");
     expect(handle().getAttribute("aria-valuenow")).toBe("300");
+
+    // The right panel's width is saved in this browser, so a new workspace, as after a
+    // reload, keeps it.
+    const rightHandle = () =>
+      container.querySelector<HTMLElement>('[role="separator"][aria-controls="right-panel"]')!;
+    act(() => {
+      rightHandle().dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    });
+    expect(rightHandle().getAttribute("aria-valuenow")).toBe("720");
+    render("a", "reloaded-workspace");
+    expect(rightHandle().getAttribute("aria-valuenow")).toBe("720");
   } finally {
     act(() => root.unmount());
     container.remove();
+    localStorage.clear();
   }
 });

@@ -1053,7 +1053,7 @@ it("opens each track's settings in a right panel tab of its own, which closes on
   expect(rightTabs()).toEqual(["New tab"]);
 });
 
-it("opens Download image as a right panel tab that keeps its choices until the open session changes", async () => {
+it("opens Download image as a right panel tab that keeps its choices for each session", async () => {
   const a = server.add("Alpha", defaults());
   server.add("Beta", defaults());
   await visit(`/browser/${a}`);
@@ -1091,6 +1091,13 @@ it("opens Download image as a right panel tab that keeps its choices until the o
   // The launcher offers it too while a session is open.
   await click(document.querySelector('#right-panel button[aria-label="New tab"]'));
   expect(launcherEntries()).toContain("Download image");
+
+  // Returning to Alpha restores its tabs and the choices made in them.
+  await openSessions();
+  await click(link("Alpha"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  expect(rightTabs()).toEqual(["Download image"]);
+  expect(png().checked).toBe(true);
 });
 
 it("asks a signed-out user to sign in", async () => {

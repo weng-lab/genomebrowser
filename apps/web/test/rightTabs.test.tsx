@@ -2,6 +2,7 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
+import { z } from "zod";
 import { setTestPathname } from "./workspaceFixture";
 import { useOpenTab, useShownTab } from "../shared/workspace/panels/rightTabs";
 import { useTabMemory } from "../shared/workspace/panels/tabMemory";
@@ -18,7 +19,15 @@ afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
   container?.remove();
+  localStorage.clear();
 });
+
+/** Unmounts the page, as a reload does, keeping what this browser saved. */
+const reload = () => {
+  act(() => root?.unmount());
+  root = undefined;
+  container.remove();
+};
 
 function Counter({ name }: { name: string }) {
   const [count, setCount] = useState(0);
@@ -27,7 +36,7 @@ function Counter({ name }: { name: string }) {
 
 /** A counter its tab keeps after closing, as a tool keeps the choices made in it. */
 function RememberedCounter({ name }: { name: string }) {
-  const [count, setCount] = useTabMemory(0);
+  const [count, setCount] = useTabMemory(0, z.number());
   return <button onClick={() => setCount(count + 1)}>{`${name} ${count}`}</button>;
 }
 
@@ -422,7 +431,7 @@ it("moves the focused tab with Ctrl+Shift+PageUp and PageDown, keeping its state
   expect(tabs()).toEqual(["Settings", "Download", "Assist", "Sort"]);
 });
 
-it("keeps what each tab remembers after it closes, until the page's scope changes", () => {
+it("keeps what each tab remembers after it closes, for each scope", () => {
   render(undefined, "alpha");
   clickText("Open sort");
   clickText("Sort 0");
@@ -436,6 +445,73 @@ it("keeps what each tab remembers after it closes, until the page's scope change
   render(undefined, "beta");
   clickText("Open sort");
   expect(shownContent()).toBe("Sort 0");
+
+  render(undefined, "alpha");
+  clickText("Open sort");
+  expect(shownContent()).toBe("Sort 1");
+});
+
+it("restores each scope's tabs, their order, the shown tab, the panel, and what tabs remembered", () => {
+  render(undefined, "alpha");
+  clickText("Open sort");
+  clickText("Sort 0");
+  clickText("Open download");
+  clickText("Open item/a");
+  const sort = [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
+    (tab) => tab.textContent === "Sort",
+  )!;
+  sort.focus();
+  act(() => {
+    sort.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "PageDown",
+        ctrlKey: true,
+        shiftKey: true,
+        bubbles: true,
+      }),
+    );
+  });
+  click('#right-panel [role="tab"]:nth-child(1)');
+  expect(tabs()).toEqual(["Download", "Sort", "Item a"]);
+  expect(selected()).toBe("Download");
+
+  // A scope with nothing saved keeps only the main tab, here closed, so the launcher shows.
+  render(undefined, "beta");
+  expect(tabs()).toEqual(["New tab"]);
+  toggleRightPanel();
+  expect(panelHidden()).toBe(true);
+
+  render(undefined, "alpha");
+  expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["Download", "Sort", "Item a"]);
+  expect(selected()).toBe("Download");
+
+  // A reload restores them too, and a tab whose item is gone drops out.
+  items = new Set(["b"]);
+  reload();
+  render(undefined, "alpha");
+  expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["Download", "Sort"]);
+  click('#right-panel [role="tab"]:nth-child(2)');
+  expect(shownContent()).toBe("Sort 1");
+
+  // The panel's visibility is the scope's too.
+  toggleRightPanel();
+  reload();
+  render(undefined, "alpha");
+  expect(panelHidden()).toBe(true);
+  toggleRightPanel();
+  expect(tabs()).toEqual(["Download", "Sort"]);
+  expect(selected()).toBe("Sort");
+});
+
+it("restores nothing without a scope", () => {
+  setup();
+  clickText("Open sort");
+  reload();
+  render();
+  expect(panelHidden()).toBe(true);
+  expect(tabs()).toEqual(["New tab"]);
 });
 
 it("builds a tab the page does not list from its id, and drops it once it cannot be built", () => {
