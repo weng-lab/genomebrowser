@@ -1,8 +1,8 @@
 import Close from "@mui/icons-material/Close";
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
 import Typography from "@mui/material/Typography";
 import { useId } from "react";
+import { IconButton } from "../../ui/IconButton";
 import { titleRowSx } from "../frame/layout";
 import { primarySurfaceSx } from "../../ui/theme";
 import { sidePanelSizes, usePanelState } from "./panelState";
@@ -68,8 +68,7 @@ export function SidePanel({ side, panel, open, animate, onClose }: SidePanelProp
             {onClose && (
               <IconButton
                 size="small"
-                aria-label={`Close ${panel.title} panel`}
-                title={`Close ${panel.title} panel`}
+                label={`Close ${panel.title} panel`}
                 onClick={onClose}
                 sx={{ ml: "auto" }}
               >

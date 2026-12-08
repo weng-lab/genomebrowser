@@ -3,6 +3,7 @@
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { useRemoteControl } from "../../mcp/RemoteControlProvider";
 import { useSession } from "../../sessions/SessionProvider";
 import { AgentChat } from "./AgentChat";
@@ -40,9 +41,7 @@ export function AgentPanel() {
       }}
     >
       <Stack spacing={2} sx={{ flex: 1, minHeight: 0 }}>
-        <Typography component="output" variant="body2" color="text.secondary">
-          {message}
-        </Typography>
+        <StatusMessage message={message} />
         {enabled && sessionId && signal && !ended ? (
           <AgentChat
             key={sessionId}
