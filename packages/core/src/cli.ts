@@ -115,7 +115,7 @@ function resolveSpecifier(specifier: string, cwd: string) {
 
 function selectTrackModules(imported: unknown, exportName: string | undefined, source: string) {
   if (exportName !== undefined) {
-    if (!isObject(imported) || !(exportName in imported)) {
+    if (!isObject(imported) || !Object.hasOwn(imported, exportName)) {
       throw new Error(`Module source "${source}" does not export "${exportName}"`);
     }
     return assertTrackModuleValue(imported[exportName], source);

@@ -25,7 +25,7 @@
     "@weng-lab/genomebrowser": "workspace:^2.0.0",
     "@weng-lab/genomebrowser-tracks": "workspace:^2.0.0",
     "@weng-lab/genomebrowser-ui": "workspace:^2.0.0",
-    "@weng-lab/ui-components": "^3.3.0",
+    "@weng-lab/ui-components": "^4.4.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },

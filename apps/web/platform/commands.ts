@@ -1,0 +1,243 @@
+import { z } from "zod";
+
+/** Which agent sent a command: a run of the agent panel, or an agent connected another way. */
+export const commandAgentSchema = z.enum(["panel", "external"]);
+
+/** A command delivered to a tab. The tab looks up `name` and validates `params`. */
+export const commandMessageSchema = z.strictObject({
+  commandId: z.uuid(),
+  name: z.string(),
+  params: z.unknown(),
+  expiresAt: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  /** Missing means `"external"`. */
+  agent: commandAgentSchema.optional(),
+});
+
+/** Stops a delivered command, if it is still running, after its caller stopped waiting. */
+export const commandCancelSchema = z.strictObject({ commandId: z.uuid() });
+
+/** A command's outcome. On success, `value` matches the command's `result` schema. */
+export const commandResultSchema = z.discriminatedUnion("ok", [
+  z.strictObject({ ok: z.literal(true), value: z.json() }),
+  z.strictObject({ ok: z.literal(false), code: z.string(), error: z.string() }),
+]);
+
+/** A tab's reply to a delivered command. */
+export const commandReplySchema = z.strictObject({
+  commandId: z.uuid(),
+  result: commandResultSchema,
+});
+
+export type CommandAgent = z.infer<typeof commandAgentSchema>;
+export type CommandMessage = z.infer<typeof commandMessageSchema>;
+export type CommandResult = z.infer<typeof commandResultSchema>;
+export type CommandReply = z.infer<typeof commandReplySchema>;
+
+export type CommandFailure = { ok: false; code: string; error: string };
+export type CommandOutcome<Value> = { ok: true; value: Value } | CommandFailure;
+export type StateCommandOutcome<Snapshot, Value> =
+  | { ok: true; value: Value; snapshot?: Snapshot }
+  | CommandFailure;
+
+export type CommandBase<
+  Params extends z.ZodObject = z.ZodObject,
+  Result extends z.ZodObject = z.ZodObject,
+> = {
+  /** Tool name, in snake_case. */
+  name: string;
+  /** Shown to agents. Say what the command does and how to fill in its parameters. */
+  description: string;
+  params: Params;
+  result: Result;
+  /**
+   * How long the tab may take to reply, in milliseconds, when five seconds is not enough. At most
+   * `longestCommandMs`.
+   */
+  timeoutMs?: number;
+};
+
+/**
+ * A command that operates purely on a snapshot. Runs on the server (with 0..N open tabs).
+ */
+export type StateCommand<
+  Snapshot,
+  Params extends z.ZodObject = z.ZodObject,
+  Result extends z.ZodObject = z.ZodObject,
+> = CommandBase<Params, Result> & {
+  target: "state";
+  /** `"read"` loads without writing; `"write"` persists the updated snapshot. */
+  access: "read" | "write";
+  run: (
+    snapshot: Snapshot,
+    params: z.output<Params>,
+  ) => StateCommandOutcome<Snapshot, z.input<Result>>;
+};
+
+/**
+ * A command that requires browser DOM/CORS access and relays to an attached browser tab.
+ */
+export type BrowserCommand<
+  App,
+  Params extends z.ZodObject = z.ZodObject,
+  Result extends z.ZodObject = z.ZodObject,
+> = CommandBase<Params, Result> & {
+  target: "browser";
+  /**
+   * Whether a success changes the open session. Its reply then waits until the
+   * session has saved the change, so state commands that follow see it.
+   */
+  changesSession?: boolean;
+  run: (
+    app: App,
+    params: z.output<Params>,
+    signal: AbortSignal,
+  ) => CommandOutcome<z.input<Result>> | Promise<CommandOutcome<z.input<Result>>>;
+};
+
+/** A state command with erased parameter/result schemas for registries and dispatch. */
+export type AnyStateCommand<Snapshot> = CommandBase & {
+  target: "state";
+  access: "read" | "write";
+  run: (snapshot: Snapshot, params: never) => StateCommandOutcome<Snapshot, unknown>;
+};
+
+/** A browser command with erased parameter/result schemas for registries and dispatch. */
+export type AnyBrowserCommand<App = never> = CommandBase & {
+  target: "browser";
+  changesSession?: boolean;
+  run: (
+    app: App,
+    params: never,
+    signal: AbortSignal,
+  ) => CommandOutcome<unknown> | Promise<CommandOutcome<unknown>>;
+};
+
+/** A command with erased parameter/result schemas for registries and dispatch. */
+export type AnyCommand<Snapshot, App = never> = AnyStateCommand<Snapshot> | AnyBrowserCommand<App>;
+
+/**
+ * Context for executing a browser-targeted command inside an attached tab.
+ * `save` persists the open session's edits when a command has `changesSession: true`.
+ */
+export type TabCommandContext = {
+  signal: AbortSignal;
+  save(): Promise<{ message: string } | undefined>;
+};
+
+/**
+ * Handles a subset of browser-targeted commands delivered to a tab.
+ * Returns `undefined` when this runner does not own `message.name`.
+ */
+export type CommandRunner = (
+  message: Pick<CommandMessage, "name" | "params" | "agent">,
+  context: TabCommandContext,
+) => Promise<CommandResult | undefined>;
+
+/**
+ * The longest a command may wait for its tab: under the MCP SDKs' default 60-second request
+ * timeout and the MCP route's `maxDuration` of 60 seconds.
+ */
+export const longestCommandMs = 55_000;
+
+function checked<C extends CommandBase>(command: C): C {
+  if ("sessionId" in command.params.shape) {
+    throw new Error(`${command.name} must not declare sessionId; the MCP tool adds it`);
+  }
+  if (command.timeoutMs !== undefined && command.timeoutMs > longestCommandMs) {
+    throw new Error(`${command.name} may wait at most ${longestCommandMs} ms for its tab`);
+  }
+  return command;
+}
+
+export function defineStateCommand<
+  Snapshot,
+  Params extends z.ZodObject,
+  Result extends z.ZodObject,
+>(
+  command: Omit<StateCommand<Snapshot, Params, Result>, "target">,
+): StateCommand<Snapshot, Params, Result> {
+  return checked({ target: "state", ...command });
+}
+
+export function defineBrowserCommand<App, Params extends z.ZodObject, Result extends z.ZodObject>(
+  command: Omit<BrowserCommand<App, Params, Result>, "target">,
+): BrowserCommand<App, Params, Result> {
+  return checked({ target: "browser", ...command });
+}
+
+/** `pending`'s value, or `"aborted"` once `signal` aborts first. */
+function unlessAborted<A>(pending: Promise<A>, signal: AbortSignal): Promise<A | "aborted"> {
+  if (signal.aborted) return Promise.resolve("aborted");
+  return new Promise((resolve, reject) => {
+    const abort = () => resolve("aborted");
+    signal.addEventListener("abort", abort, { once: true });
+    pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
+/**
+ * Look up `message.name` among `commands` (ignoring state commands), validate its parameters,
+ * and run it against `app`. A command with `changesSession: true` succeeds only after `save`
+ * persists the change. Returns `undefined` when `commands` does not own `message.name`.
+ */
+export async function runBrowserCommands<Snapshot, App>(
+  commands: readonly AnyCommand<Snapshot, App>[],
+  app: App,
+  message: Pick<CommandMessage, "name" | "params" | "agent">,
+  { signal, save }: TabCommandContext,
+): Promise<CommandResult | undefined> {
+  const command = commands.find(
+    (candidate): candidate is AnyBrowserCommand<App> =>
+      candidate.name === message.name && candidate.target === "browser",
+  );
+  if (!command) return undefined;
+  const params = command.params.safeParse(message.params);
+  if (!params.success) {
+    return { ok: false, code: "INVALID_PARAMS", error: "Invalid command parameters" };
+  }
+  // TypeScript cannot relate a looked-up command to its own parameter schema.
+  const run = command.run as (
+    app: App,
+    params: unknown,
+    signal: AbortSignal,
+  ) => CommandResult | Promise<CommandResult>;
+  const outcome = await run(app, params.data, signal);
+  if (!outcome.ok) return { ok: false, code: outcome.code, error: outcome.error };
+  if (!command.changesSession) return outcome;
+  // State commands read the saved session, so the change must be saved before the agent's next one.
+  const failure = await unlessAborted(save(), signal);
+  if (failure === "aborted") {
+    return {
+      ok: false,
+      code: "CANCELLED",
+      error: "The command stopped before the session saved its change",
+    };
+  }
+  if (failure) {
+    return {
+      ok: false,
+      code: "NOT_SAVED",
+      error: `The browser made the change, but the session could not save it: ${failure.message}`,
+    };
+  }
+  return outcome;
+}
+
+/**
+ * Try each command runner in order until one handles `message.name`.
+ * Returns `UNKNOWN_COMMAND` when no runner owns the command.
+ */
+export function composeCommandRunners(
+  runners: readonly CommandRunner[],
+): (
+  message: Pick<CommandMessage, "name" | "params" | "agent">,
+  context: TabCommandContext,
+) => Promise<CommandResult> {
+  return async (message, context) => {
+    for (const run of runners) {
+      const result = await run(message, context);
+      if (result !== undefined) return result;
+    }
+    return { ok: false, code: "UNKNOWN_COMMAND", error: `No command ${message.name}` };
+  };
+}

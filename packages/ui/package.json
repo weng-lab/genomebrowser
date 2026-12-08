@@ -80,7 +80,7 @@
     "@mui/x-data-grid-premium": "^8.0.0",
     "@mui/x-license": "^8.0.0",
     "@mui/x-tree-view": "^8.0.0",
-    "@weng-lab/ui-components": "^3.1.4",
+    "@weng-lab/ui-components": "^3.1.4 || ^4.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   }

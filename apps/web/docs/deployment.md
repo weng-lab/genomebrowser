@@ -9,13 +9,13 @@ Both are behind Vercel Authentication, so viewers need a Vercel team login. The 
 
 ## Services
 
-| Service                | Used for                             | Preview                               | Production today                                   | Production before real users                                                 |
-| ---------------------- | ------------------------------------ | ------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Vercel                 | Hosting the app                      | One URL per PR branch                 | The project's `vercel.app` domain                  | A `wenglab.org` subdomain                                                    |
-| Cloud SQL (PostgreSQL) | Saved sessions and account settings  | The development instance and database | Its own database on the development instance       | Its own login, on an instance sized and backed up for production             |
-| Google service account | Letting Vercel connect to Cloud SQL  | The development service account       | Same as Preview                                    | Its own service account                                                      |
-| Clerk                  | Accounts and sign-in                 | The development instance              | Same as Preview                                    | The lab's production instance, which works only on a `wenglab.org` subdomain |
-| Redis                  | Live session sync and agent commands | The server set as `REDIS_URL`         | Its own `REDIS_URL`, which may be Preview's server | Same as today                                                                |
+| Service                | Used for                                            | Preview                               | Production today                                   | Production before real users                                                 |
+| ---------------------- | --------------------------------------------------- | ------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Vercel                 | Hosting the app                                     | One URL per PR branch                 | The project's `vercel.app` domain                  | A `wenglab.org` subdomain                                                    |
+| Cloud SQL (PostgreSQL) | Saved sessions, account settings, and agent threads | The development instance and database | Its own database on the development instance       | Its own login, on an instance sized and backed up for production             |
+| Google service account | Letting Vercel connect to Cloud SQL                 | The development service account       | Same as Preview                                    | Its own service account                                                      |
+| Clerk                  | Accounts and sign-in                                | The development instance              | Same as Preview                                    | The lab's production instance, which works only on a `wenglab.org` subdomain |
+| Redis                  | Live session sync and agent commands                | The server set as `REDIS_URL`         | Its own `REDIS_URL`, which may be Preview's server | Same as today                                                                |
 
 ## Vercel
 
@@ -82,7 +82,7 @@ gcloud iam service-accounts add-iam-policy-binding \
 
 The instance needs a public IP but no authorized networks, since the connector authorizes connections through Google. Create the database and a login for the app in the Cloud SQL console, then [apply the migrations](#apply-migrations).
 
-The app's login reads and writes the `sessions` and `account_settings` tables. If another user creates them, grant access, for example `GRANT SELECT, INSERT, UPDATE, DELETE ON sessions, account_settings TO app_user;`. Migrations need a login that may change the schema and use the `drizzle` schema, where Drizzle records applied migrations.
+The app's login reads and writes the `sessions`, `account_settings`, and `agent_threads` tables. If another user creates them, grant access, for example `GRANT SELECT, INSERT, UPDATE, DELETE ON sessions, account_settings, agent_threads TO app_user;`. Migrations need a login that may change the schema and use the `drizzle` schema, where Drizzle records applied migrations.
 
 ## Clerk
 

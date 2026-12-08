@@ -1,5 +1,4 @@
 import type { GenomicFile, GenomicRecord } from "./genomicFile";
-import { throwIfAborted } from "./internal/abort";
 import { BinaryReader, type ByteOrder } from "./internal/binaryReader";
 import type { ExactRangeMetadata } from "./internal/httpRange";
 import { validateHttpUrl, validateRegion } from "./internal/inputValidation";
@@ -26,17 +25,17 @@ export function createTwoBitFile(options: TwoBitFileOptions): TwoBitFile {
     async read(region, options) {
       validateRegion(region);
       const signal = options?.signal;
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       const reader = new RequestRangeReader(url, { signal, metadata: rangeMetadata });
       const loadedIndex = index ?? (await readIndex(reader));
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       index = loadedIndex;
       const offset = loadedIndex.offsets.get(region.chromosome);
       if (offset === undefined) return [];
       const metadata =
         sequences.get(region.chromosome) ??
         (await readSequenceMetadata(reader, offset, loadedIndex.byteOrder));
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       sequences.set(region.chromosome, metadata);
       const end = Math.min(region.end, metadata.size);
       if (region.start >= end) return [];
@@ -45,7 +44,7 @@ export function createTwoBitFile(options: TwoBitFileOptions): TwoBitFile {
         metadata.packedOffset + BigInt(firstByte),
         BigInt(Math.ceil(end / 4) - firstByte),
       );
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       const bases = new Array<string>(end - region.start);
       for (let position = region.start; position < end; position++) {
         bases[position - region.start] = "TCAG"[
@@ -70,7 +69,7 @@ export function createTwoBitFile(options: TwoBitFileOptions): TwoBitFile {
           bases[position - region.start] = bases[position - region.start].toLowerCase();
         }
       }
-      throwIfAborted(signal);
+      signal?.throwIfAborted();
       return [
         { chromosome: region.chromosome, start: region.start, end, sequence: bases.join("") },
       ];
@@ -92,7 +91,7 @@ async function readIndex(reader: RequestRangeReader): Promise<Index> {
   let chunk: Uint8Array = new Uint8Array(0);
   let cursor = 0;
   for (let i = 0; i < count; i++) {
-    throwIfAborted(reader.signal);
+    reader.signal?.throwIfAborted();
     if (cursor >= chunk.length || chunk.length - cursor < 1 + chunk[cursor] + 4) {
       chunk = await reader.readBounded(offset, 5n, 65536n);
       cursor = 0;

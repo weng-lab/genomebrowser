@@ -1,6 +1,6 @@
 import { builtInTrackFields } from "@weng-lab/genomebrowser";
 import { expect, it } from "vitest";
-import { metadataSetInputSchema } from "../features/agent/commands/trackMetadataSchema";
+import { metadataSetInputSchema } from "../features/browser/commands/trackMetadataSchema";
 
 // The agent's schema keeps its own copy of the names core reserves, because command files
 // can't load core on the server. This keeps the copy from falling behind core's list.

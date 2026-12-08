@@ -15,7 +15,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Prefer ARIA roles and accessible names (`find role <role> <action> --name "<label>"`), `find label` / `find placeholder`, or fresh `snapshot -i` `@ref` handles over CSS selectors or DOM positions. Omit `--exact` on standard buttons whose visible label may be uppercased or include a leading icon space; keep `--exact` on explicit `aria-label` icon buttons.
 - Wait on observable UI state (`All changes saved`, visible dialog title, URL transition, absent loading spinners via `!document.querySelector('[role="progressbar"], svg animateTransform[type="rotate"]')`) instead of fixed sleeps.
 - Run all browser commands through `.agents/skills/verify-web/scripts/verify-web.mjs browser ...`.
-- Save all proof artifacts through `verify-web.mjs screenshot`, `snapshot`, or `record` so they land in `/tmp/gb-verify-evidence/<runId>/` and survive `cleanup`.
+- Save all proof artifacts through `verify-web.mjs screenshot`, `snapshot`, `record`, or `replay --record` so they land in `/tmp/gb-verify-evidence/<runId>/` and survive `cleanup`.
 - Clean up after every run (including failed runs) with `.agents/skills/verify-web/scripts/verify-web.mjs cleanup`.
 
 ## Keeping the map honest and reporting feedback
@@ -26,7 +26,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Proof and skip reporting
 
 - Capture both the user action (or before state) and the resulting state, not only the final screen.
-- UI proof includes an ARIA snapshot and a PNG screenshot (or `.webm` recording for multi-step flows) showing the app workspace and resulting state.
+- UI proof includes a PNG screenshot (plus ARIA snapshot where text/roles matter) or a deterministic `.mp4` recording via `replay --record` for multi-step flows showing the app workspace and resulting state.
 - Mutation proof includes a read-only second view of the persisted value (reload the page, show the Sessions panel, or inspect the reopen result).
 - Check `.agents/skills/verify-web/scripts/verify-web.mjs browser errors` before finishing and report any page errors.
 - Report any unreachable path with the attempted command and exact unmet precondition (for example, Redis unavailable for Remote Control or an unreachable external genomic file host).

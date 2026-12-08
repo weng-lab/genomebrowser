@@ -3,6 +3,7 @@ import { useState } from "react";
 import { GenomeBrowser, createBrowserStore, createTrackStore } from "@weng-lab/genomebrowser";
 import { dynseqModule } from "../../src/dynseq";
 import { bigWigModule } from "../../src/bigwig";
+import { ClinGenExample } from "./ClinGenExample";
 
 const url = new URL("/scores.bw", location.href).href;
 const twoBitUrl = new URL("/reference.2bit", location.href).href;
@@ -106,4 +107,5 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const showClinGen = new URLSearchParams(location.search).has("clingen");
+createRoot(document.getElementById("root")!).render(showClinGen ? <ClinGenExample /> : <App />);

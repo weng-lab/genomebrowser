@@ -1,5 +1,4 @@
 import { HttpStatusError } from "../httpStatusError";
-import { throwIfAborted } from "./abort";
 import { unsignedBigIntToNumber } from "./bigint";
 
 const MAX_UINT64 = 18_446_744_073_709_551_615n;
@@ -83,7 +82,7 @@ export async function readExactRange(
 ): Promise<Uint8Array> {
   const signal = options?.signal;
   const { end, byteLength } = validateRange(offset, length);
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   const response = await fetch(url, {
     headers: { Range: `bytes=${offset}-${end}` },
@@ -91,7 +90,7 @@ export async function readExactRange(
     cache: "no-store",
     signal,
   });
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   if (response.status !== 206) {
     throw new HttpStatusError(
@@ -105,9 +104,9 @@ export async function readExactRange(
   const contentRange = parseContentRange(response.headers.get("Content-Range"));
   const resourceSize = validateContentRange(contentRange, offset, end);
 
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const body = await response.arrayBuffer();
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   if (body.byteLength !== byteLength) {
     throw new Error(
@@ -137,14 +136,14 @@ export async function readBoundedRange(
   }
 
   const signal = options?.signal;
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const response = await fetch(url, {
     headers: { Range: `bytes=${offset}-${end}` },
     // Cached 206 responses can contain corrupt bytes even when status and length match.
     cache: "no-store",
     signal,
   });
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   if (response.status !== 206) {
     throw new HttpStatusError(
@@ -157,9 +156,9 @@ export async function readBoundedRange(
   }
   const contentRange = parseContentRange(response.headers.get("Content-Range"));
 
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
   const body = await response.arrayBuffer();
-  throwIfAborted(signal);
+  signal?.throwIfAborted();
 
   if (body.byteLength < minimumByteLength || body.byteLength > maximumByteLength) {
     throw new Error(

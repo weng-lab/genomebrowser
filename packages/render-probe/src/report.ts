@@ -39,7 +39,7 @@ export function createReport(
   const counts = Object.fromEntries([...totals].sort(([a], [b]) => compare(a, b)));
 
   const assertKnown = (name: string) => {
-    if (!(name in counts)) {
+    if (!Object.hasOwn(counts, name)) {
       throw new Error(
         `render-probe: "${name}" did not render and is not mounted under the probe. ` +
           `Known components: ${Object.keys(counts).join(", ")}`,

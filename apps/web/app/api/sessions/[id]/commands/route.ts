@@ -1,5 +1,5 @@
-import { getCommandRelay, getTabAccount } from "../../../../../composition/server";
-import { openCommandStream, receiveCommandReply } from "../../../../../features/agent/server/http";
+import { getCommandRelay, getTabAccount } from "../../../../../server";
+import { openCommandStream, receiveCommandReply } from "../../../../../features/mcp/server/http";
 
 // A stream ends itself before this, and the tab reconnects.
 export const maxDuration = 300;
