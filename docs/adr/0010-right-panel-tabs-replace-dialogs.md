@@ -1,4 +1,4 @@
-# ADR 0009: Right panel tabs replace the app's tool dialogs
+# ADR 0010: Right panel tabs replace the app's tool dialogs
 
 - Status: accepted
 - Date: 2026-12-03
