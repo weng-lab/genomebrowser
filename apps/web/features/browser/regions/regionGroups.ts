@@ -1,8 +1,4 @@
-import type {
-  BrowserStoreInstance,
-  GenomeBrowserStores,
-  MutationFailure,
-} from "@weng-lab/genomebrowser";
+import type { BrowserStoreInstance, MutationFailure } from "@weng-lab/genomebrowser";
 import { z } from "zod";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { regionGroupSchema, type RegionGroup } from "./regionGroupSchema";
@@ -56,9 +52,6 @@ export type RegionGroupState = {
 };
 
 export type RegionGroupStoreInstance = UseBoundStore<StoreApi<RegionGroupState>>;
-
-/** A session's browser and track stores, with the groups of its saved regions. */
-export type SessionStores = GenomeBrowserStores & { useRegionGroupStore: RegionGroupStoreInstance };
 
 /**
  * The name and color a new group starts with: "Group N", and the next color in turn,

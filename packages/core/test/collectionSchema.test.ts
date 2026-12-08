@@ -70,6 +70,32 @@ describe("TrackSelect collection schemas", () => {
     });
   });
 
+  it("requires an own metadata property when a view field uses an inherited name", () => {
+    const views = [
+      {
+        id: "default",
+        label: "Default",
+        columns: [{ field: "constructor" }],
+        leaf: "title",
+      },
+    ];
+
+    expect(() => validateTrackCollection({ ...validCollection, views }, registry.modules)).toThrow(
+      /metadata is missing "constructor"/,
+    );
+
+    expect(
+      validateTrackCollection(
+        {
+          ...validCollection,
+          views,
+          tracks: [{ ...validCollection.tracks[0], metadata: { constructor: "owned" } }],
+        },
+        registry.modules,
+      ).tracks[0].metadata,
+    ).toEqual({ constructor: "owned" });
+  });
+
   it("keeps module input types correlated and transforms authored config only at creation", () => {
     const transformedModule = defineTrackModule({
       type: "transformed",

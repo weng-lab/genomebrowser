@@ -1,6 +1,6 @@
 import "server-only";
-import { readJsonBody } from "../../../shared/server/readJsonBody";
-import { createResponder } from "../../../shared/server/respond";
+import { readJsonBody } from "../../../platform/server/readJsonBody";
+import { createResponder } from "../../../platform/server/respond";
 import { AccountSettingsError } from "../settings";
 
 /** Run one account settings operation. */

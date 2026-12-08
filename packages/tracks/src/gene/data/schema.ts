@@ -42,9 +42,3 @@ export const bigGenePredSchema = z.object({
   geneName2: z.string(),
   geneType: z.string(),
 });
-
-/** BigGenePredPlusV1 columns after the chromosome, start, and end fields. */
-export const bigGenePredPlusV1Schema = bigGenePredSchema.extend({
-  tags: z.string(),
-  attributes: z.string(),
-});

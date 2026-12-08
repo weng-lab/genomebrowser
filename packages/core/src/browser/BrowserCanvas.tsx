@@ -59,6 +59,7 @@ export function BrowserCanvas({
     <PanStatusContext value={panDrag.isDragging}>
       <BrowserSvgContext value={svg}>
         <svg
+          // oxlint-disable-next-line genomebrowser/no-static-jsx-id -- Public SVG selector used by host integrations and tests.
           id="browserSVG"
           role="group"
           aria-label="Genome browser"

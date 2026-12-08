@@ -1,4 +1,4 @@
-import { getAgentThreads, getSessionService } from "../../../../composition/server";
+import { getAgentThreads, getSessionService } from "../../../../server";
 import { endConversation } from "../../../../features/agent/server/conversations";
 import { endAgentThread } from "../../../../features/agent/server/http";
 import {

@@ -1,5 +1,5 @@
 import "server-only";
-import { agentAppOrigin, agentDeploymentHeaders } from "./deployment";
+import { agentAppOrigin, agentDeploymentHeaders } from "../../../platform/server/deployment";
 
 /**
  * End `conversationId` in Eve for good, as the signed-in user of `request`

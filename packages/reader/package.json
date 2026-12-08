@@ -43,7 +43,7 @@
     "prepack": "pnpm build:checked"
   },
   "dependencies": {
-    "fflate": "^0.8.2"
+    "fflate": "catalog:"
   },
   "devDependencies": {
     "@typescript/native": "catalog:",

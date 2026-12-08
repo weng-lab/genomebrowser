@@ -96,8 +96,7 @@ describe("track module type contracts", () => {
       "full" | "dense" | undefined
     >();
 
-    // eslint-disable-next-line no-constant-condition -- Compile-time-only negative type assertions.
-    if (false) {
+    void function rejectDisplayOutsideRenderers() {
       moduleA.create({
         base: {
           id: "track-a",
@@ -118,7 +117,7 @@ describe("track module type contracts", () => {
         fetch: async () => null,
         render: { full: Renderer },
       });
-    }
+    };
   });
 
   it("narrows registry lookups by literal module type", () => {
@@ -148,14 +147,13 @@ describe("track module type contracts", () => {
     expectTypeOf(track).toEqualTypeOf<ModuleInstance<typeof moduleA>>();
     expect(track.config.scale).toBe("auto");
 
-    // eslint-disable-next-line no-constant-condition -- Compile-time-only negative type assertions.
-    if (false) {
+    void function rejectForeignConfig() {
       module.create({
         base: { id: "track-a", title: "Track A" },
         // @ts-expect-error Module B's configuration is not accepted by module A.
         config: { endpoint: "YOUR_URL_HERE" },
       });
-    }
+    };
   });
 
   it("keeps erased registry lookups as module values", () => {
@@ -239,8 +237,7 @@ describe("track module type contracts", () => {
       TrackSettingsComponent<ConfigA, ItemA>
     >();
 
-    // eslint-disable-next-line no-constant-condition -- Compile-time-only negative type assertions.
-    if (false) {
+    void function rejectMutableTrackProps() {
       const props = undefined as unknown as SettingsPropsA;
       // @ts-expect-error Complete track props are read-only.
       props.track.type = "other";
@@ -257,6 +254,6 @@ describe("track module type contracts", () => {
         // @ts-expect-error TrackModule settings must use its parsed config type.
         settingsComponent: IncompatibleSettings,
       } satisfies typeof moduleA);
-    }
+    };
   });
 });

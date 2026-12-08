@@ -5,7 +5,7 @@ import { bigWigModule, checkBigWigFiles } from "@weng-lab/genomebrowser-tracks/b
 import { ccreBigBedModule, checkCcreBigBedFiles } from "@weng-lab/genomebrowser-tracks/ccre";
 import { checkGeneFiles, geneModule } from "@weng-lab/genomebrowser-tracks/gene";
 import { TrackFileError } from "@weng-lab/genomebrowser-tracks/shared";
-import { maxSessionTracks } from "../sessions/schema";
+import { maxSessionTracks } from "./limits";
 import { maxTrackMetadataBytes, metadataBytes } from "./trackMetadata";
 import {
   bigBedPresetSchema,

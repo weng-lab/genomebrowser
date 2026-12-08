@@ -50,8 +50,12 @@ Commands:
       Save a PNG screenshot under the run's evidence directory and print its path.
   snapshot [--run-id <id>] <name> [--full]
       Save an ARIA snapshot (.aria.txt) under the run's evidence directory and print its path.
-  record [--run-id <id>] start <name> | stop
-      Record a .webm video under the run's evidence directory.
+  record [--run-id <id>] start <name> [--fps <n>] [--cursor | --no-cursor] [--contact-sheet] [--format mp4|webm]
+         [--run-id <id>] restart <name> [--fps <n>] [--cursor | --no-cursor] [--contact-sheet] [--format mp4|webm]
+         [--run-id <id>] stop
+      Record a video (.mp4 by default, or .webm) under the run's evidence directory.
+  replay [--run-id <id>] <script.json | -> [--record <name>] [--pace <ms>] [--end-pause <ms>] [--fps <n>] [--no-cursor] [--no-contact-sheet] [--format mp4|webm]
+      Deterministically run a JSON list of agent-browser commands in one batch (dry run by default, or recorded at user pace with --record).
   mcp-token [--run-id <id>]
       Print a short-lived Clerk Bearer token for calling /api/mcp as the signed-in verification user.
   cleanup [--run-id <id>] [--all-verify-sessions]
@@ -249,6 +253,100 @@ async function runAgentBrowser(session, args, { json = false, allowFail = false 
   }
 }
 
+const AGENT_BROWSER_INSTALL_HINT = [
+  "Install agent-browser and download Chrome:",
+  "  npm install -g agent-browser   # or: brew install agent-browser",
+  "  agent-browser install",
+  "For video recording, ffmpeg is also required (brew install ffmpeg or apt install ffmpeg).",
+  "Run `agent-browser doctor` to verify the install.",
+].join("\n");
+
+const FFMPEG_INSTALL_HINT = [
+  "ffmpeg is required on PATH for video recording:",
+  "  brew install ffmpeg            # macOS",
+  "  sudo apt install ffmpeg        # Debian / Ubuntu",
+  "Run `agent-browser doctor` to confirm recording encoders are available.",
+].join("\n");
+
+async function isBinaryAvailable(cmd, versionArgs = ["--version"]) {
+  try {
+    await execFileAsync(cmd, versionArgs, { cwd: REPO_ROOT, timeout: 5000 });
+    return true;
+  } catch (error) {
+    return error?.code !== "ENOENT";
+  }
+}
+
+async function requireAgentBrowser() {
+  if (!(await isBinaryAvailable("agent-browser", ["--version"]))) {
+    fail(`agent-browser is not installed or not on PATH.\n${AGENT_BROWSER_INSTALL_HINT}`);
+  }
+}
+
+async function requireFfmpeg() {
+  if (!(await isBinaryAvailable("ffmpeg", ["-version"]))) {
+    fail(`ffmpeg is not installed or not on PATH.\n${FFMPEG_INSTALL_HINT}`);
+  }
+}
+
+async function runAgentBrowserBatch(session, commands) {
+  return new Promise((resolveBatch, rejectBatch) => {
+    const child = spawn("agent-browser", ["--session", session, "batch", "--bail", "--json"], {
+      cwd: REPO_ROOT,
+      env: browserEnv(),
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk.toString("utf8");
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk.toString("utf8");
+    });
+    child.once("error", (error) => {
+      rejectBatch(
+        new Error(`agent-browser batch failed to start: ${redactSecrets(error.message)}`, {
+          cause: error,
+        }),
+      );
+    });
+    child.once("close", (code) => {
+      let results = null;
+      if (stdout.trim()) {
+        try {
+          results = JSON.parse(stdout);
+        } catch {
+          // Fall through to raw output error handling below.
+        }
+      }
+      const failedIndex = Array.isArray(results)
+        ? results.findIndex((entry) => entry && entry.success === false)
+        : -1;
+      if (failedIndex !== -1) {
+        const entry = results[failedIndex];
+        const cmdText = Array.isArray(entry.command) ? entry.command.join(" ") : "";
+        rejectBatch(
+          new Error(
+            `Replay failed at step ${failedIndex + 1} (${redactSecrets(cmdText)}): ${redactSecrets(entry.error || stderr || "unknown error")}`,
+          ),
+        );
+        return;
+      }
+      if (code !== 0) {
+        rejectBatch(
+          new Error(
+            `agent-browser batch exited with code ${code}: ${redactSecrets((stderr || stdout).trim())}`,
+          ),
+        );
+        return;
+      }
+      resolveBatch(Array.isArray(results) ? results : []);
+    });
+    child.stdin.end(JSON.stringify(commands));
+  });
+}
+
 async function browserEval(session, expression) {
   const res = await runAgentBrowser(session, ["eval", expression], { json: true });
   return res.data?.result;
@@ -399,6 +497,8 @@ async function cmdLaunch(args) {
       `Port ${port} is already in use on localhost. Choose another port with --port <n> or stop the existing process first; verify-web refuses to double-drive an unknown server.`,
     );
   }
+
+  await requireAgentBrowser();
 
   const env = loadWebEnv();
   const baseUrl = `http://localhost:${port}`;
@@ -630,6 +730,15 @@ async function cmdDoctor(args) {
     detail: headMatches ? headNow : `launched at ${state.gitHead}, checkout is now ${headNow}`,
   });
 
+  const ffmpegOk = await isBinaryAvailable("ffmpeg", ["-version"]);
+  checks.push({
+    name: "ffmpeg",
+    ok: ffmpegOk,
+    detail: ffmpegOk
+      ? "ffmpeg available (video recording ready)"
+      : "ffmpeg not on PATH (screenshots work; install ffmpeg for video recording)",
+  });
+
   let currentUrl = "";
   try {
     const res = await runAgentBrowser(state.browserSession, ["get", "url"], { json: true });
@@ -734,14 +843,151 @@ async function cmdSnapshot(args) {
   console.log(outPath);
 }
 
+function resolveVideoPath(evidenceDir, name, explicitFormat) {
+  if (!name) fail("Missing recording name.");
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".mp4") || lower.endsWith(".webm")) {
+    const ext = lower.endsWith(".webm") ? ".webm" : ".mp4";
+    return safeArtifactPath(evidenceDir, name, ext);
+  }
+  const format = explicitFormat || "mp4";
+  if (format !== "mp4" && format !== "webm") {
+    fail(`Invalid --format "${format}". Expected mp4 or webm.`);
+  }
+  return safeArtifactPath(evidenceDir, name, `.${format}`);
+}
+
+function parsePositiveIntOption(value, flag, { min = 0, max = 60_000 } = {}) {
+  const num = Number(value);
+  if (!Number.isInteger(num) || num < min || num > max) {
+    fail(`Invalid ${flag} "${value}". Expected an integer between ${min} and ${max}.`);
+  }
+  return num;
+}
+
+const INTERACTION_VERBS = new Set([
+  "click",
+  "dblclick",
+  "find",
+  "fill",
+  "type",
+  "keyboard",
+  "press",
+  "check",
+  "uncheck",
+  "select",
+  "drag",
+  "hover",
+  "scroll",
+  "scrollintoview",
+  "upload",
+  "mouse",
+  "open",
+  "back",
+  "forward",
+  "reload",
+]);
+
+function isNumericWaitStep(step) {
+  return step[0] === "wait" && step.length === 2 && /^\d+$/.test(step[1]);
+}
+
+function isConditionWaitStep(step) {
+  return step[0] === "wait" && !isNumericWaitStep(step);
+}
+
+function buildPacedReplayCommands(steps, { paceMs, endPauseMs }) {
+  if (paceMs === 0 && endPauseMs === 0) return steps;
+  const paced = [];
+  if (paceMs > 0 && steps.length > 0 && steps[0][0] !== "wait") {
+    paced.push(["wait", String(Math.min(paceMs, 350))]);
+  }
+  for (let i = 0; i < steps.length; i += 1) {
+    const step = steps[i];
+    const next = steps[i + 1];
+    paced.push(step);
+    if (paceMs <= 0 || !next) continue;
+    const shouldPause =
+      (INTERACTION_VERBS.has(step[0]) && next[0] !== "wait") ||
+      (isConditionWaitStep(step) && !isNumericWaitStep(next));
+    if (shouldPause) {
+      paced.push(["wait", String(paceMs)]);
+    }
+  }
+  if (endPauseMs > 0) {
+    const last = paced[paced.length - 1];
+    if (last && isNumericWaitStep(last)) {
+      if (Number(last[1]) < endPauseMs) {
+        paced[paced.length - 1] = ["wait", String(endPauseMs)];
+      }
+    } else {
+      paced.push(["wait", String(endPauseMs)]);
+    }
+  }
+  return paced;
+}
+
+function loadReplaySteps(scriptArg) {
+  if (!scriptArg) {
+    fail(
+      "Usage: verify-web.mjs replay [--run-id <id>] <script.json | -> [--record <name>] [--pace <ms>] [--end-pause <ms>] [--fps <n>] [--no-cursor] [--no-contact-sheet] [--format mp4|webm]",
+    );
+  }
+  let raw;
+  if (scriptArg === "-") {
+    raw = readFileSync(0, "utf8");
+  } else {
+    if (!existsSync(scriptArg)) fail(`Replay script not found: ${scriptArg}`);
+    raw = readFileSync(scriptArg, "utf8");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    fail(`Invalid JSON in replay script (${scriptArg}): ${error.message}`);
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    fail("Replay script must be a non-empty JSON array of command arrays.");
+  }
+  for (let i = 0; i < parsed.length; i += 1) {
+    const step = parsed[i];
+    if (
+      !Array.isArray(step) ||
+      step.length === 0 ||
+      step.some((part) => typeof part !== "string")
+    ) {
+      fail(`Replay step ${i + 1} must be a non-empty array of strings.`);
+    }
+    if (step[0] === "record" || step[0] === "close") {
+      fail(
+        `Replay step ${i + 1} cannot call "${step[0]}"; let verify-web manage recording and session lifecycle.`,
+      );
+    }
+  }
+  return parsed;
+}
+
 async function cmdRecord(args) {
   const runId = extractOption(args, "--run-id");
+  const fpsStr = extractOption(args, "--fps");
+  const format = extractOption(args, "--format");
+  const noCursor = extractFlag(args, "--no-cursor");
+  const explicitCursor = extractFlag(args, "--cursor");
+  const contactSheet = extractFlag(args, "--contact-sheet");
   const state = loadState(runId);
   const sub = args[0];
-  if (sub === "start") {
+  if (sub === "start" || sub === "restart") {
+    await requireFfmpeg();
     const name = args[1];
-    const outPath = safeArtifactPath(state.evidenceDir, name, ".webm");
-    await runAgentBrowser(state.browserSession, ["record", "start", outPath]);
+    const outPath = resolveVideoPath(state.evidenceDir, name, format);
+    const cmdArgs = ["record", sub, outPath];
+    if (fpsStr) {
+      const fps = parsePositiveIntOption(fpsStr, "--fps", { min: 1, max: 60 });
+      cmdArgs.push("--fps", String(fps));
+    }
+    if (explicitCursor || !noCursor) cmdArgs.push("--cursor");
+    if (contactSheet) cmdArgs.push("--contact-sheet");
+    await runAgentBrowser(state.browserSession, cmdArgs);
     console.log(outPath);
     return;
   }
@@ -750,7 +996,95 @@ async function cmdRecord(args) {
     if (stdout.trim()) console.log(stdout.trim());
     return;
   }
-  fail("Usage: verify-web.mjs record [--run-id <id>] start <name> | stop");
+  fail(
+    "Usage: verify-web.mjs record [--run-id <id>] start|restart <name> [--fps <n>] [--cursor | --no-cursor] [--contact-sheet] [--format mp4|webm] | stop",
+  );
+}
+
+async function cmdReplay(args) {
+  const runId = extractOption(args, "--run-id");
+  const recordName = extractOption(args, "--record");
+  const paceStr = extractOption(args, "--pace");
+  const endPauseStr = extractOption(args, "--end-pause");
+  const fpsStr = extractOption(args, "--fps");
+  const format = extractOption(args, "--format");
+  const noCursor = extractFlag(args, "--no-cursor");
+  const noContactSheet = extractFlag(args, "--no-contact-sheet");
+  const state = loadState(runId);
+
+  const scriptArg = args[0];
+  const steps = loadReplaySteps(scriptArg);
+  const startedAt = Date.now();
+
+  if (!recordName) {
+    try {
+      await runAgentBrowserBatch(state.browserSession, steps);
+    } catch (error) {
+      fail(error.message);
+    }
+    console.log(
+      JSON.stringify(
+        {
+          mode: "dry-run",
+          steps: steps.length,
+          durationMs: Date.now() - startedAt,
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+
+  await requireFfmpeg();
+  const paceMs = paceStr === undefined ? 450 : parsePositiveIntOption(paceStr, "--pace");
+  const endPauseMs =
+    endPauseStr === undefined ? 900 : parsePositiveIntOption(endPauseStr, "--end-pause");
+  const fps =
+    fpsStr === undefined ? 30 : parsePositiveIntOption(fpsStr, "--fps", { min: 1, max: 60 });
+  const outPath = resolveVideoPath(state.evidenceDir, recordName, format);
+  const contactSheetPath = outPath.replace(/\.(mp4|webm)$/i, ".contact-sheet.png");
+  const pacedCommands = buildPacedReplayCommands(steps, { paceMs, endPauseMs });
+
+  const startArgs = ["record", "start", outPath, "--fps", String(fps)];
+  if (!noCursor) startArgs.push("--cursor");
+  if (!noContactSheet) startArgs.push("--contact-sheet");
+
+  await runAgentBrowser(state.browserSession, startArgs);
+  let batchError = null;
+  try {
+    await runAgentBrowserBatch(state.browserSession, pacedCommands);
+  } catch (error) {
+    batchError = error;
+  } finally {
+    await runAgentBrowser(state.browserSession, ["record", "stop"], { allowFail: true });
+    if (batchError) {
+      rmSync(outPath, { force: true });
+      rmSync(contactSheetPath, { force: true });
+    }
+  }
+  if (batchError) fail(batchError.message);
+
+  const videoBytes = existsSync(outPath) ? statSync(outPath).size : 0;
+  const hasContactSheet = !noContactSheet && existsSync(contactSheetPath);
+  console.log(
+    JSON.stringify(
+      {
+        mode: "recorded",
+        steps: steps.length,
+        executedCommands: pacedCommands.length,
+        paceMs,
+        endPauseMs,
+        fps,
+        durationMs: Date.now() - startedAt,
+        videoPath: outPath,
+        videoBytes,
+        contactSheetPath: hasContactSheet ? contactSheetPath : null,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 async function cmdMcpToken(args) {
@@ -862,6 +1196,9 @@ switch (command) {
     break;
   case "record":
     await cmdRecord(rest);
+    break;
+  case "replay":
+    await cmdReplay(rest);
     break;
   case "mcp-token":
     await cmdMcpToken(rest);

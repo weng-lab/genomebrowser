@@ -72,6 +72,10 @@
       "types": "./dist/src/bam/index.d.ts",
       "import": "./dist/bam.js"
     },
+    "./clingen": {
+      "types": "./dist/src/clingen/index.d.ts",
+      "import": "./dist/clingen.js"
+    },
     "./repeatmasker": {
       "types": "./dist/src/repeatmasker/index.d.ts",
       "import": "./dist/repeatmasker.js"
