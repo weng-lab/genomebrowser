@@ -1,9 +1,12 @@
+"use client";
+
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Paper from "@mui/material/Paper";
 import type { ReactNode } from "react";
+import { Button } from "./Button";
+import { formCardSx } from "./tokens";
 
-type FormCardProps = {
+export type FormCardProps = {
   id?: string;
   /** The form's accessible name. */
   label: string;
@@ -16,8 +19,9 @@ type FormCardProps = {
 };
 
 /**
- * A short form on a bordered card, set into a panel below what opened it, such as a section
- * header's add button. Escape cancels.
+ * A short form on a bordered card, set into a panel below what opened it (such as a section
+ * header's add button). Escape cancels. For a modal form in a dialog, use `ModalDialog` +
+ * `DialogForm`.
  */
 export function FormCard({ id, label, onSubmit, onCancel, describedBy, children }: FormCardProps) {
   return (
@@ -41,17 +45,7 @@ export function FormCard({ id, label, onSubmit, onCancel, describedBy, children 
   );
 }
 
-/** The card's bordered column, for a group of fields set into a form card as well. */
-export const formCardSx = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "stretch",
-  gap: 1.5,
-  p: 1.5,
-  borderRadius: 2,
-} as const;
-
-type FormCardActionsProps = {
+export type FormCardActionsProps = {
   submitLabel: string;
   /** Disables the submit button, such as while what it does cannot be done. */
   submitDisabled?: boolean;
@@ -60,7 +54,7 @@ type FormCardActionsProps = {
   align?: "start" | "end";
 };
 
-/** The card's submit button, then Cancel. */
+/** The card's primary submit button, then Cancel. */
 export function FormCardActions({
   submitLabel,
   submitDisabled,
@@ -69,28 +63,12 @@ export function FormCardActions({
 }: FormCardActionsProps) {
   return (
     <Box sx={{ display: "flex", justifyContent: `flex-${align}`, gap: 1 }}>
-      <Button
-        type="submit"
-        variant="contained"
-        size="small"
-        disableElevation
-        disabled={submitDisabled}
-        sx={formButtonSx}
-      >
+      <Button type="submit" variant="primary" size="small" disabled={submitDisabled}>
         {submitLabel}
       </Button>
-      <Button size="small" onClick={onCancel} sx={{ ...formButtonSx, color: "text.primary" }}>
+      <Button variant="neutral" size="small" onClick={onCancel}>
         Cancel
       </Button>
     </Box>
   );
 }
-
-/** Sentence-case labels on rounded buttons, for every button on a form card. */
-export const formButtonSx = {
-  px: 1.5,
-  borderRadius: 2,
-  textTransform: "none",
-  typography: "body2",
-  whiteSpace: "nowrap",
-} as const;

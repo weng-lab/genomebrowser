@@ -1,11 +1,12 @@
+"use client";
+
 import Add from "@mui/icons-material/Add";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import { alpha, type Theme } from "@mui/material/styles";
 import { useState, type KeyboardEvent } from "react";
-import { isHexColor } from "./color";
-import { colorDotSx } from "./ColorDot";
-import { ColorPickerPopover, defaultPickerColor } from "./ColorPicker";
+import { colorDotSx, defaultPickerColor, isHexColor } from "./color";
+import { ColorPickerPopover } from "./ColorPicker";
 
 export type Swatch = { name: string; color: string };
 
