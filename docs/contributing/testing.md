@@ -26,7 +26,7 @@ Keep everything between input and outcome real; fake only at an explicit boundar
 
 ## Track render snapshots
 
-Each track and user-selectable display mode has one SVG snapshot: mount it with a fixed fixture, region, and width, export with `exportBrowserImage(svg, "svg")`, and compare with `toMatchFileSnapshot` against a `.svg` file. When one changes, open both images and update only for an intended visual change; say which in the PR. Remove recurring noise in the shared export helper, not per test. Assert values users read, such as tooltip text, separately. Do not snapshot React trees, store state, or geometry.
+Each track and user-selectable display mode has one SVG snapshot: mount it with a fixed fixture, region, and width, export with `exportBrowserImage(svg, "svg")`, and compare with `toMatchFileSnapshot` against a `.svg` file. When one changes, open both images and update only for an intended visual change; say which in the PR. Remove recurring noise in the shared export helper, not per test. Assert values users read, such as tooltip text, separately.
 
 ## Other kinds
 

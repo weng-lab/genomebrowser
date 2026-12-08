@@ -1,41 +1,32 @@
 # Verifying changes
 
-Before handoff, run `pnpm format`, `pnpm verify`, and `pnpm run doctor` from the repository root. A failed format check means run `pnpm format` and verify again, not report it.
+Run `pnpm format`, `pnpm verify`, and `pnpm run doctor` from the repository root before handoff. If formatting fails, run `pnpm format` and re-verify.
 
-`pnpm verify` skips:
+`pnpm verify` skips (run when touching those areas, and note any unrun check briefly in the PR's **Risk** section):
 
-- Web database, relay, and MCP tests without test servers; see [the web app README](../../apps/web/README.md#tests). CI runs them.
-- Browser tests: `pnpm tracks test:e2e`.
-- The Rust converter: `cargo test --manifest-path tools/gtf-to-big-gene-pred-plus/Cargo.toml --locked`.
-
-Run them when your change touches what they cover, and note any unrun check briefly in the PR's **Risk** section.
+- Web DB, Redis relay, and MCP integration tests without test servers (see [apps/web/README.md](../../apps/web/README.md#tests); CI runs them).
+- Browser e2e tests: `pnpm tracks test:e2e`.
+- Rust converter tests: `cargo test --manifest-path tools/gtf-to-big-gene-pred-plus/Cargo.toml --locked`.
 
 ## Evidence
 
-Show the change working in the PR's **Evidence** section—do not substitute click-through instructions or test-file lists. Match evidence to the kind of change:
+Show the change working in the PR's **Evidence** section—do not substitute click-through instructions or test-file lists. Match evidence to the change:
 
-- Visual bug fix or layout change: one or two screenshots showing the broken and fixed (or before and after) state.
-- Multi-step interaction or new feature flow: a short deterministic video recording (~10–25 s `.mp4`) of the flow, captured with `verify-web`.
-- Non-visual change (refactor, performance optimization, render budget, API, lint, or schema change): a short Markdown table or list of before and after values, command outputs, timings, or counts.
+- **Visual fix or layout change:** 1–2 screenshots showing broken/fixed or before/after (side by side in a Markdown table; use `<img src="..." width="..." alt="..." />` if tall/wide).
+- **Multi-step interaction or new feature flow:** short deterministic video recording (~10–25 s `.mp4`) captured with `verify-web`.
+- **Non-visual change (refactor, perf, render budget, API, lint, or schema):** compact Markdown table of before/after values, command outputs, timings, or counts.
 
-Keep PR bodies tidy when attaching media:
+Upload media directly to GitHub (never commit to git, enforced by `pnpm lint:media`). Collapse extra screenshots, videos, or long tables inside `<details>` so the summary, evidence, and risk stay scannable.
 
-- Attach screenshots and videos directly to the PR or issue; never commit them to the repository.
-- Put before and after (or broken and fixed) screenshots side by side in a Markdown table instead of stacking full-width images inline.
-- Size tall or large images with `<img src="..." width="..." alt="..." />` when full width overwhelms the description.
-- Collapse extra screenshots, videos, or longer measurement tables inside `<details><summary>...</summary>...</details>` so the summary, evidence, and risk stay scannable.
+## Lint & React Doctor notes
 
-## Lint
+- Use `react-doctor-disable-next-line` for React Doctor-only findings. Do not add catch-and-log wrappers just to silence `no-floating-promises`.
+- When changing import boundaries in `.oxlintrc.json` or `apps/web/lint/rules/import-boundaries.mjs`, update `lint/policy.test.mjs` and `apps/web/lint/policy.test.mjs` fixtures together.
+- React Doctor does not block merging; report findings your change introduced and leave pre-existing ones alone.
 
-Suppress an intended exception with `oxlint-disable-next-line <rule> -- <reason>`; unused suppressions fail. Use `react-doctor-disable-next-line` for React Doctor-only findings. Do not add catch-and-log helpers to satisfy `no-floating-promises`. Import boundaries live in `.oxlintrc.json` and `apps/web/.oxlintrc.json`, with examples in `lint/policy.test.mjs` and `apps/web/lint/policy.test.mjs`; change both together.
+## Previewing automated reviews
 
-## React Doctor
-
-It does not block merging. Report findings your change caused and leave existing ones.
-
-## Automated reviews
-
-The advisory OpenCode reviewers' instructions are in `.opencode/agents/` and their triggers in `.github/workflows/`. Preview a code review locally with:
+Preview `.opencode/agents/review.md` locally without posting to GitHub:
 
 ```sh
 opencode run --standalone --auto --agent review --model vercel/openai/gpt-6-luna \
