@@ -15,9 +15,9 @@ Layer and cross-feature import boundaries are enforced by `apps/web/lint/rules/i
 
 - **Cross-feature coordination:** Prefer passing 1–2 narrow callbacks from `app/(workspace)/` (as `WorkspaceAccountControls` wires `session.close` into `AccountControls`). Ask the user before adding a new one-way edge to `allowedFeatureDeps`.
 - **Agent commands:** Put each isomorphic command in its owning feature's `commands/` folder (`features/browser/commands/`, `features/mcp/commands/`) and register it in `apps/web/server.ts`. State commands mutate sessions through `features/sessions/server/` ([ADR 0008](../adr/0008-server-authoritative-live-sessions.md)); browser commands run in the tab via `features/mcp/server/` ([ADR 0007](../adr/0007-app-owned-mcp-redis-relay.md)).
-- **New app components** (first match wins):
+- **New app components** (first match wins; see [design system](design-system.md)):
   1. Global MUI restyle → theme override in `shared/ui/theme.ts`.
   2. Useful to external embedding sites → `@weng-lab/genomebrowser-ui` (styled from host theme only).
   3. Frame layout shell (panels, title rows, header) → `shared/workspace/`.
-  4. Reused by ≥2 screens or features with plain props (no session/store/route/server imports) → `shared/ui/`, named for how it looks rather than its first feature, with a section in the design gallery (`apps/web/design/Gallery.tsx`); keep any stateful wrapper in `features/<feature>/components/`.
+  4. A basic UI primitive (buttons, inputs, dialogs, menus, alerts, status) from its first use, or a composition reused by ≥2 screens or features, with plain props (no session/store/route/server imports) → `shared/ui/`, named for what it looks like or does rather than its first feature, with a sibling `*.stories.tsx` for Storybook (`pnpm web storybook`); keep any stateful wrapper in `features/<feature>/components/`.
   5. Otherwise → `features/<feature>/components/`.

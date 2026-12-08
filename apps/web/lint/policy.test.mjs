@@ -700,6 +700,24 @@ export async function okAgentFetch() {
 
     write("apps/web/features/browser/hexDupProbe.ts", "export const re = /^#[0-9a-f]{6}$/i;\n");
     write("apps/web/platform/color.ts", "export const re = /^#[0-9a-f]{6}$/i;\n");
+    write(
+      "apps/web/features/browser/uiPrimitiveProbe.tsx",
+      `
+import Button from "@mui/material/Button";
+import { TextField, Box } from "@mui/material";
+import Dialog from "@mui/material/Dialog";
+import type { ButtonProps } from "@mui/material/Button";
+export const probe = [Button, TextField, Box, Dialog];
+export type P = ButtonProps;
+`,
+    );
+    write(
+      "apps/web/shared/ui/uiPrimitiveAllowed.tsx",
+      `
+import Button from "@mui/material/Button";
+export const ok = Button;
+`,
+    );
     result = spawnSync(oxlint, [".", "--format", "json"], {
       cwd: join(fixture, "apps/web"),
       encoding: "utf8",
@@ -714,6 +732,24 @@ export async function okAgentFetch() {
     );
     rmSync(join(fixture, "apps/web/features/browser/hexDupProbe.ts"));
     rmSync(join(fixture, "apps/web/platform/color.ts"));
+    const uiDiagnostics = JSON.parse(result.stdout).diagnostics.filter(
+      (diagnostic) =>
+        diagnostic.code === "web(use-ui-primitives)" && diagnostic.severity === "error",
+    );
+    assert.deepEqual(
+      uiDiagnostics.map((diagnostic) => [
+        toPosix(diagnostic.filename),
+        diagnostic.labels?.[0]?.span?.line,
+      ]),
+      [
+        ["features/browser/uiPrimitiveProbe.tsx", 2],
+        ["features/browser/uiPrimitiveProbe.tsx", 3],
+        ["features/browser/uiPrimitiveProbe.tsx", 4],
+      ],
+      result.stdout,
+    );
+    rmSync(join(fixture, "apps/web/features/browser/uiPrimitiveProbe.tsx"));
+    rmSync(join(fixture, "apps/web/shared/ui/uiPrimitiveAllowed.tsx"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
