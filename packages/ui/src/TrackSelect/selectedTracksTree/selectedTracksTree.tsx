@@ -6,7 +6,6 @@ import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
 import { useMemo } from "react";
 import type { TrackSelectCollectionRecord } from "../collection/collectionCompilation";
 import type { SelectedByCollection } from "../collection/collectionSelection";
-import { getActiveView } from "../collection/collectionViews";
 import { trackSelectPanelHeight } from "../trackSelectConstants";
 import { buildSelectedTree } from "./buildSelectedTree";
 import { SelectedTreeItem } from "./selectedTreeItem";
@@ -14,7 +13,7 @@ import { SelectedTreeItem } from "./selectedTreeItem";
 type SelectedTracksTreeProps = {
   collections: TrackSelectCollectionRecord[];
   selectedByCollection: SelectedByCollection;
-  activeViewIdByCollection: Map<string, string>;
+  groupingByCollection: ReadonlyMap<string, string[]>;
   selectedCount: number;
   onRemoveTrackIds: (trackIds: string[]) => void;
 };
@@ -22,7 +21,7 @@ type SelectedTracksTreeProps = {
 export function SelectedTracksTree({
   collections,
   selectedByCollection,
-  activeViewIdByCollection,
+  groupingByCollection,
   selectedCount,
   onRemoveTrackIds,
 }: SelectedTracksTreeProps) {
@@ -30,11 +29,11 @@ export function SelectedTracksTree({
     () =>
       collections.flatMap((collection) => {
         const selectedIds = selectedByCollection.get(collection.id) ?? new Set<string>();
-        const view = getActiveView(collection, activeViewIdByCollection);
-        const tree = buildSelectedTree({ collection, view, selectedIds });
+        const grouping = groupingByCollection.get(collection.id) ?? collection.grouping;
+        const tree = buildSelectedTree({ collection, grouping, selectedIds });
         return tree ? [tree] : [];
       }),
-    [activeViewIdByCollection, collections, selectedByCollection],
+    [collections, groupingByCollection, selectedByCollection],
   );
   return (
     <Paper

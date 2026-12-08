@@ -17,10 +17,10 @@ Domain terms for code, issues, and docs. Add new domain concepts here when two n
 - **Track set**: A runtime parent grouping configured tracks while each child keeps its own data, rendering, and settings (distinct from a track collection catalog).
 - **Track module / module registry**: Reusable implementation of a track type (fetching, rendering, validation, optional settings/tooltips), mapped by type ID.
 - **Track configuration / source ownership / track metadata**: Base settings plus module-specific config. Source ownership records whether host or user controls a track's data source. Track metadata (assay, cell type, user tags) is descriptive and never changes fetching or drawing.
-- **Display mode / collection view**: Display mode is how a track module draws its data; collection view organizes a track catalog.
+- **Display mode / collection grouping**: Display mode is how a track module draws its data; a collection's grouping organizes a track catalog.
 - **Base-pair detail**: Per-base glyphs drawn only when zoomed in far enough.
 - **Row layout**: Packing items into rows inside one track (`row height` != `track height`; row layout != track order).
-- **Track collection / collection entry / qualified track ID**: A catalog of configured tracks for one assembly. A **collection entry** is a recipe for one track (its type, configuration, and metadata); creating a track copies those starting values so editing the track never changes the entry. A qualified track ID (`collection::entry`) identifies an entry across collections.
+- **Track collection / collection entry / qualified track ID**: A catalog of configured tracks for one assembly. A **collection entry** is a recipe for one track (its type, configuration, and metadata); creating a track copies those starting values so editing the track never changes the entry. A qualified track ID (`collection::entry`) identifies an entry across collections. A collection's **grouping** names metadata fields, outermost first, that group its tracks when a track picker opens it; people can change it there.
 - **Render demand / fetch-affecting configuration / track resources**: Render demand is the region + width requested from a track's fetcher. **Fetch-affecting configuration** is configuration whose change requires fetching again. Track resources (readers, caches) persist across fetches and release when the track or stores unmount.
 
 ## App (`apps/web`)

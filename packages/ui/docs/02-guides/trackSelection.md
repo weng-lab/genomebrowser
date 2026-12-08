@@ -1,12 +1,12 @@
 # Choose tracks from collections
 
-`TrackSelect` lets users browse collections and submit a selection to the browser's track store. A collection describes available tracks, their metadata, and optional views for grouping and displaying them. The application supplies the collections and registers the modules that create their tracks.
+`TrackSelect` lets users browse collections and submit a selection to the browser's track store. A collection describes available tracks, their metadata, which the picker shows as columns, and an optional grouping. The application supplies the collections and registers the modules that create their tracks.
 
 Complete [installation and MUI X license setup](../../README.md#install) first. This example also requires `@weng-lab/genomebrowser-tracks` and a browser-accessible hg38 BigWig file.
 
 ## Define the collection
 
-Create `collections.ts` with a stable collection array. Replace `YOUR_URL_HERE` with your file URL. The `assay` metadata supplies both a grid column and a grouping field; `leaf: "title"` labels individual tracks.
+Create `collections.ts` with a stable collection array. Replace `YOUR_URL_HERE` with your file URL. The `Assay` metadata becomes a grid column, and `grouping` opens the collection grouped by it. Each track is labeled by its title.
 
 ```ts
 import type { TrackCollection } from "@weng-lab/genomebrowser";
@@ -17,21 +17,13 @@ export const trackCollections = [
     assembly: "hg38",
     id: "signals",
     label: "Signal tracks",
-    views: [
-      {
-        id: "by-assay",
-        label: "By assay",
-        columns: [{ field: "assay", label: "Assay" }],
-        grouping: ["assay"],
-        leaf: "title",
-      },
-    ],
+    grouping: ["Assay"],
     tracks: [
       {
         base: { id: "accessibility", title: "Accessibility signal" },
         type: "bigwig",
         config: { url: "YOUR_URL_HERE" },
-        metadata: { assay: "ATAC-seq" },
+        metadata: { Assay: "ATAC-seq" },
       },
     ],
   },
@@ -135,9 +127,11 @@ Handle storage failures through the application's error reporting. A failed save
 
 `onCommittedTrackIds` reports the complete ordered collection selection after a successful Submit. It does not report initialization, canceled drafts, or changes made directly to the track store. Saving these IDs restores membership and order, not modified track settings or browser position. Keep storage keys scoped to the assembly and collection set used by the application.
 
-## Customize views and columns
+## Customize grouping and columns
 
-Put data fields and grouping in collection views. Omitting views gives a simple title view. Multiple views let users choose different groupings; the active view determines insertion order for newly selected tracks. Existing tracks retain their relative order.
+The picker shows each track's title and a column for each metadata field, in the order the tracks first use them, headed by the field's name. So name metadata fields as their columns should read.
+
+`grouping` sets how a collection opens. People change it in the picker with the Group by field above the grid, or from a column's menu. The grouping sets the order of newly selected tracks; existing tracks keep their relative order.
 
 Keep application rendering code in `columnOverrides`. For the collection above, define an override beside the imports and pass it as `columnOverrides={columnOverrides}`:
 
@@ -146,12 +140,12 @@ import { withValueMarkers, type TrackSelectColumnOverrides } from "@weng-lab/gen
 
 const columnOverrides: TrackSelectColumnOverrides = {
   signals: {
-    assay: withValueMarkers({ "ATAC-seq": "#02c7b9" }),
+    Assay: withValueMarkers({ "ATAC-seq": "#02c7b9" }),
   },
 };
 ```
 
-The marker supplements the visible assay text. Overrides customize fields already present in the view; they do not add collection fields. See [column customization](../03-reference/03-trackSelection/columnCustomization.md) for sizing and custom cell rendering.
+The marker supplements the visible assay text. Overrides customize existing columns; they do not add collection fields. A `headerName` override also labels the field in the Group by field. See [column customization](../03-reference/03-trackSelection/columnCustomization.md) for sizing and custom cell rendering.
 
 ## Further reading
 

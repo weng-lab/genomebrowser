@@ -5,20 +5,6 @@
   "id": "default-tracks",
   "label": "Default tracks",
   "description": "Reference genes and aggregate ENCODE signals included with this project.",
-  "views": [
-    {
-      "id": "default",
-      "label": "Tracks",
-      "columns": [
-        {
-          "field": "title",
-          "label": "Track"
-        }
-      ],
-      "grouping": [],
-      "leaf": "title"
-    }
-  ],
   "tracks": [
     {
       "type": "gene",
