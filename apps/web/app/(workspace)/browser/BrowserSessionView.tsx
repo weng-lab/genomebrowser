@@ -2,12 +2,13 @@
 
 import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { AgentControlBoundary } from "../../../features/mcp/components/AgentControlBoundary";
 import { useAgentControl } from "../../../features/mcp/RemoteControlProvider";
 import { BrowserView } from "../../../features/browser/components/BrowserView";
 import { useSession } from "../../../features/sessions/SessionProvider";
+import { Button } from "../../../shared/ui/Button";
+import { StatusMessage } from "../../../shared/ui/StatusMessage";
 
 /** The open session's browser, or why none is shown. `sessionId` is the session in the URL. */
 export function BrowserSessionView({ sessionId }: { sessionId?: string }) {
@@ -49,12 +50,12 @@ function SessionAlert() {
         </Typography>
       )}
       {conflict && (
-        <Button size="small" color="error" onClick={() => void overwrite()}>
+        <Button variant="danger-ghost" size="small" onClick={() => void overwrite()}>
           Save over it
         </Button>
       )}
       {unsaveable && (
-        <Button size="small" color="error" onClick={() => void close({ discard: true })}>
+        <Button variant="danger-ghost" size="small" onClick={() => void close({ discard: true })}>
           Close without saving
         </Button>
       )}
@@ -72,15 +73,19 @@ function NoSession({ sessionId }: { sessionId?: string }) {
   else if (opening || (sessionId && !failed)) message = "Opening session…";
   else if (status === "loading") message = "Loading sessions…";
   return (
-    <Box component="output" sx={{ display: "block", p: 2 }}>
-      <Typography variant="body2" color="text.secondary">
-        {message}
-      </Typography>
-      {sessionId && failed && !opening && status !== "signed-out" && (
-        <Button size="small" sx={{ mt: 1 }} onClick={() => void open(sessionId)}>
-          Try again
-        </Button>
-      )}
-    </Box>
+    <StatusMessage
+      message={message}
+      sx={{ p: 2 }}
+      action={
+        sessionId &&
+        failed &&
+        !opening &&
+        status !== "signed-out" && (
+          <Button size="small" onClick={() => void open(sessionId)}>
+            Try again
+          </Button>
+        )
+      }
+    />
   );
 }

@@ -1,18 +1,15 @@
 "use client";
 
-import MenuItem from "@mui/material/MenuItem";
-import TextField from "@mui/material/TextField";
 import { useState } from "react";
 import { FormCard, FormCardActions } from "../../../shared/ui/FormCard";
+import { SelectField } from "../../../shared/ui/SelectField";
+import { TextField } from "../../../shared/ui/TextField";
 import { supportedAssemblies } from "../../browser/assemblies";
 import { useSession } from "../SessionProvider";
+import { useCreateDisabled } from "./sessionListStyles";
 
 /** The name a new session gets when none is entered. */
 const DEFAULT_NAME = "New session";
-
-/** Whether sessions cannot be created now: they are not ready, or another operation runs. */
-export const useCreateDisabled = () =>
-  useSession((session) => session.status !== "ready" || session.pending !== undefined);
 
 type NewSessionFormProps = {
   id: string;
@@ -41,26 +38,16 @@ export function NewSessionForm({ id, onClose }: NewSessionFormProps) {
         placeholder={DEFAULT_NAME}
         value={name}
         onChange={(event) => setName(event.target.value)}
-        size="small"
-        fullWidth
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- The form opens, from the user's click, to name the session.
         autoFocus
         slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: 200 } }}
       />
-      <TextField
-        select
+      <SelectField
         label="Assembly"
         value={assembly}
-        onChange={(event) => setAssembly(event.target.value)}
-        size="small"
-        fullWidth
-      >
-        {supportedAssemblies.map(({ id, label }) => (
-          <MenuItem key={id} value={id}>
-            {label}
-          </MenuItem>
-        ))}
-      </TextField>
+        options={supportedAssemblies.map(({ id, label }) => ({ value: id, label }))}
+        onChange={setAssembly}
+      />
       <FormCardActions submitLabel="Create" submitDisabled={disabled} onCancel={onClose} />
     </FormCard>
   );

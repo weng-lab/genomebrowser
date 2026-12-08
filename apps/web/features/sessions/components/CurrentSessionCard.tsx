@@ -2,10 +2,10 @@
 
 import Info from "@mui/icons-material/Info";
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
+import { IconButton } from "../../../shared/ui/IconButton";
 import { textBoxTrim } from "../../../shared/ui/theme";
 import type { SessionState } from "../session";
 import { formatSavedAt, formatTrackCount } from "../sessionDetails";
@@ -94,9 +94,11 @@ function SessionDetailsButton({ id }: { id: string }) {
     >
       <IconButton
         size="small"
-        aria-label="Session details"
+        label="Session details"
+        tooltip={false}
+        tone="primary"
         onClick={() => setOpenedAt(openedAt ? undefined : new Date())}
-        sx={{ flexShrink: 0, color: "primary.main" }}
+        sx={{ flexShrink: 0 }}
       >
         <Info />
       </IconButton>

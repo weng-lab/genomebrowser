@@ -2,9 +2,10 @@
 
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
 import Popover from "@mui/material/Popover";
 import { useId, useRef, useState } from "react";
+import { IconButton } from "../../../shared/ui/IconButton";
+import { tokens } from "../../../shared/ui/tokens";
 import { narrowTitleRow } from "../../../shared/workspace/frame/layout";
 import { SessionMenu } from "./SessionMenu";
 import { SessionTitle } from "./SessionTitle";
@@ -33,9 +34,9 @@ export function SessionSwitcher({ onAllSessions, onNewSession }: SessionSwitcher
       <SessionTitle />
       <IconButton
         size="small"
-        color="primary"
+        tone="primary"
         sx={{ flexShrink: 0, ml: 1 }}
-        aria-label="Session menu"
+        label="Session menu"
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
         aria-controls={menuOpen ? menuId : undefined}
@@ -49,7 +50,15 @@ export function SessionSwitcher({ onAllSessions, onNewSession }: SessionSwitcher
         anchorEl={anchor}
         onClose={close}
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-        slotProps={{ paper: { sx: { width: 280, maxWidth: "calc(100vw - 32px)" } } }}
+        slotProps={{
+          paper: {
+            sx: {
+              width: 280,
+              maxWidth: "calc(100vw - 32px)",
+              borderRadius: tokens.radius.overlay,
+            },
+          },
+        }}
       >
         <SessionMenu
           onDone={close}

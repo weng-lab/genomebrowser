@@ -1,6 +1,6 @@
 ---
 name: verify-web
-description: Drive, screenshot, record, and verify @weng-lab/web (the Next.js genome browser workspace and its Vite design gallery) like a real user. Use whenever verifying UI or behavior changes in apps/web, capturing before/after screenshots or videos for PRs and bug reports, testing sessions/browser/regions/custom-tracks/remote-control/agent-chat flows live, or diagnosing visual/interactive regressions.
+description: Drive, screenshot, record, and verify @weng-lab/web (the Next.js genome browser workspace and its Storybook design system) like a real user. Use whenever verifying UI or behavior changes in apps/web, capturing before/after screenshots or videos for PRs and bug reports, testing sessions/browser/regions/custom-tracks/remote-control/agent-chat flows live, or diagnosing visual/interactive regressions.
 ---
 
 # Verify `@weng-lab/web`
@@ -46,7 +46,7 @@ Ready signal: the command prints JSON containing `runId`, `baseUrl`, `browserSes
 Other launch modes:
 
 - **Signed-out flows:** `.agents/skills/verify-web/scripts/verify-web.mjs launch --signed-out` (opens `/browser` without signing in and waits for `Sign in to open and save sessions.`).
-- **Design gallery (`apps/web/shared/ui` without DB or Clerk):** `.agents/skills/verify-web/scripts/verify-web.mjs launch --design` (starts Vite at `http://localhost:3109` and waits for the `Design` heading).
+- **Storybook (`apps/web/shared/ui` without DB or Clerk):** `.agents/skills/verify-web/scripts/verify-web.mjs launch --design` (starts Storybook at `http://localhost:6009` and waits for the explorer tree and preview iframe).
 - **Custom port, viewport, or run ID:** `--port 3098 --viewport 1280x800 --run-id my-check` (override the Clerk test user with `GB_VERIFY_CLERK_USER_ID` or `GB_VERIFY_CLERK_EMAIL`).
 
 Isolation rules:

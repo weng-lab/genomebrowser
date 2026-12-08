@@ -1,11 +1,10 @@
 "use client";
 
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
+import { InlineAlert } from "../../../shared/ui/InlineAlert";
+import { StatusMessage } from "../../../shared/ui/StatusMessage";
+import { SwitchField } from "../../../shared/ui/SwitchField";
 import { useRemoteControl } from "../RemoteControlProvider";
 
 const stateLabels = { off: "Off", connecting: "Connecting…", connected: "Connected" };
@@ -22,36 +21,29 @@ export function RemoteControlSetting() {
   return (
     <Box sx={{ p: 1 }}>
       <Typography variant="subtitle2">Remote control</Typography>
-      <FormControlLabel
-        control={
-          <Switch
-            checked={preference.enabled}
-            disabled={preference.status !== "saved"}
-            onChange={(event) => preference.setEnabled(event.target.checked)}
-          />
-        }
+      <SwitchField
         label="Allow agents to control my open session"
+        checked={preference.enabled}
+        disabled={preference.status !== "saved"}
+        onChange={(checked) => preference.setEnabled(checked)}
       />
-      <Typography component="output" variant="body2" sx={{ display: "block" }}>
-        {preference.status === "saved" ? stateLabels[state] : preferenceLabels[preference.status]}
-      </Typography>
+      <StatusMessage
+        message={
+          preference.status === "saved" ? stateLabels[state] : preferenceLabels[preference.status]
+        }
+      />
       <Typography variant="body2" color="text.secondary">
         Saved for your account. Browsing and saving sessions work either way.
       </Typography>
       {preference.error && (
-        <Alert
+        <InlineAlert
           severity="error"
           sx={{ mt: 1 }}
-          action={
-            preference.status === "unavailable" && (
-              <Button color="inherit" size="small" onClick={preference.reload}>
-                Retry
-              </Button>
-            )
-          }
+          actionLabel={preference.status === "unavailable" ? "Retry" : undefined}
+          onAction={preference.status === "unavailable" ? preference.reload : undefined}
         >
           {preference.error}
-        </Alert>
+        </InlineAlert>
       )}
     </Box>
   );

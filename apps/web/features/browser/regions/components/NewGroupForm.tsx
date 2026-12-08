@@ -1,13 +1,12 @@
 "use client";
 
 import Box from "@mui/material/Box";
-import Checkbox from "@mui/material/Checkbox";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useId, useState } from "react";
+import { CheckboxField } from "../../../../shared/ui/CheckboxField";
 import { FormCard, FormCardActions } from "../../../../shared/ui/FormCard";
 import { SwatchPicker } from "../../../../shared/ui/SwatchPicker";
+import { TextField } from "../../../../shared/ui/TextField";
 import { swatchColors } from "../../../../shared/ui/color";
 import type { RegionGroup } from "../regionGroupSchema";
 
@@ -115,15 +114,10 @@ export function NewGroupForm({
             }}
           >
             {candidates.map((region) => (
-              <FormControlLabel
+              <CheckboxField
                 key={region.id}
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={checked.has(region.id)}
-                    onChange={() => toggle(region.id)}
-                  />
-                }
+                checked={checked.has(region.id)}
+                onChange={() => toggle(region.id)}
                 label={
                   <>
                     <Typography variant="body2" noWrap>
@@ -146,15 +140,12 @@ export function NewGroupForm({
           </Box>
         </Box>
       ) : null}
-      <FormControlLabel
+      <CheckboxField
         label="Apply color to all regions"
+        size="medium"
         disabled={!canApply}
-        control={
-          <Checkbox
-            checked={canApply && applyColor}
-            onChange={(event) => setApplyColor(event.target.checked)}
-          />
-        }
+        checked={canApply && applyColor}
+        onChange={setApplyColor}
         sx={{ ml: 0, gap: 0.5 }}
       />
       {error ? (
