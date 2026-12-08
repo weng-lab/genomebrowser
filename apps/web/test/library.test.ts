@@ -1,29 +1,57 @@
+import { readdirSync } from "node:fs";
 import { validateTrackCollection } from "@weng-lab/genomebrowser";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
 import { describe, expect, it } from "vitest";
 import {
-  findLibraryTrack,
-  libraryCollectionFiles,
+  findLibraryTracks,
   libraryCollections,
-  libraryTracks,
+  loadLibraryFile,
+  readLibraryCollection,
 } from "../features/collections/library";
 
+type LibraryFile = { id: string; assembly: string; label: string; description?: string };
+
 describe("Library", () => {
-  it("holds valid track collections", () => {
-    for (const file of libraryCollectionFiles) {
+  it("lists every file once, as the file describes itself, and each is a valid track collection", async () => {
+    const listed = libraryCollections();
+    const folder = new URL("../features/collections/library/", import.meta.url);
+    const files = readdirSync(folder).filter((name) => name.endsWith(".json"));
+    expect(new Set(listed.map(({ id }) => id)).size).toBe(files.length);
+    expect(listed).toHaveLength(files.length);
+
+    for (const collection of listed) {
+      const file = await loadLibraryFile(collection.id);
       expect(() => validateTrackCollection(file, firstPartyTrackModules)).not.toThrow();
+      const { id, assembly, label, description } = file as LibraryFile;
+      const tracks = await readLibraryCollection(collection.id);
+      expect(collection).toMatchObject({
+        id,
+        assembly,
+        name: label,
+        description,
+        trackCount: tracks.length,
+      });
     }
   });
 
-  it("names each track by its qualified track ID, with a unique ID per collection", () => {
-    const collections = libraryCollections("hg38");
-    expect(new Set(collections.map(({ id }) => id)).size).toBe(collections.length);
-    const tracks = libraryTracks("hg38");
-    expect(tracks.map(({ id }) => id)).toEqual(collections.flatMap(({ trackIds }) => trackIds));
+  it("names each track by its qualified track ID, and finds tracks by it", async () => {
+    const tracks = await readLibraryCollection("encode-aggregate-signals");
     expect(new Set(tracks.map(({ id }) => id)).size).toBe(tracks.length);
-    expect(findLibraryTrack("encode-aggregate-signals::dnase")).toMatchObject({
-      assembly: "hg38",
+    expect(tracks[0]).toMatchObject({
+      id: "encode-aggregate-signals::dnase",
+      collectionId: "encode-aggregate-signals",
       entry: { type: "bigwig", base: { title: "Aggregate DNase, all ENCODE biosamples" } },
+    });
+
+    const found = await findLibraryTracks([
+      "encode-aggregate-signals::dnase",
+      "encode-aggregate-signals::missing",
+      "missing::dnase",
+    ]);
+    expect([...found.keys()]).toEqual(["encode-aggregate-signals::dnase"]);
+    expect(found.get("encode-aggregate-signals::dnase")).toMatchObject({
+      assembly: "hg38",
+      entry: { base: { title: "Aggregate DNase, all ENCODE biosamples" } },
     });
   });
 });

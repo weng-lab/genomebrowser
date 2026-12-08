@@ -19,8 +19,8 @@ import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { AddTracksDialog, type AddTracks } from "../../browser/components/AddTracksDialog";
 import { checkTracksFromUrls } from "../../browser/urlTracks";
 import { useCollections } from "../CollectionsProvider";
-import type { CollectionsState } from "../collectionsStore";
-import { libraryCollections } from "../library";
+import type { CollectionsState, LibraryLoad } from "../collectionsStore";
+import { libraryCollections, type LibraryGroup } from "../library";
 import type { NewTrack } from "../schema";
 import {
   entryFromTrack,
@@ -29,7 +29,7 @@ import {
   type CollectionsView,
   type TrackRow,
 } from "../views";
-import { CollectionGrid, TrackGrid, type GridApiRef } from "./CollectionGrids";
+import { CollectionGrid, LibraryGrid, TrackGrid, type GridApiRef } from "./CollectionGrids";
 import { CollectionNameDialog } from "./CollectionNameDialog";
 import { TargetMenu, useTrackActions, type TrackActions } from "./TrackMenus";
 
@@ -49,6 +49,7 @@ type ContentProps = { view: CollectionsView; onSelect: (view: CollectionsView) =
 export function CollectionContent({ view, onSelect }: ContentProps) {
   const status = useCollections((state) => state.status);
   const load = useCollections((state) => state.load);
+  const loadLibrary = useCollections((state) => state.loadLibrary);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [dialog, setDialog] = useState<Dialog>();
@@ -56,8 +57,14 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
   const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null);
 
   useEffect(() => void load(), [load]);
+  // A Library collection's tracks load when it is first shown.
+  const libraryId = view.kind === "libraryCollection" ? view.id : undefined;
+  useEffect(() => {
+    // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
+    if (libraryId) void loadLibrary([libraryId]);
+  }, [libraryId, loadLibrary]);
 
-  const { own, name, rows, collections } = useViewContents(view, search);
+  const { own, name, group, libraryLoad, rows, collections, shelf } = useViewContents(view, search);
   const library = isLibraryView(view);
   const chosen = new Set(selected);
   // Selected rows a search hides stay selected, but actions take only the ones shown.
@@ -66,14 +73,18 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
     setDialog({ kind: "newCollection", tracks }),
   );
   // The Library needs no server, so it shows whatever happened to the user's own.
-  const message = library ? undefined : statusMessage(status, load);
+  const message = libraryId
+    ? libraryLoadMessage(libraryLoad, () => void loadLibrary([libraryId]))
+    : library
+      ? undefined
+      : statusMessage(status, load);
 
   return (
     // On the page itself, with no card behind it, as the design draws it.
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 360 }}>
       <ViewHeader
-        title={viewTitle(view, name)}
-        onBack={() => onSelect(library ? { kind: "library" } : { kind: "mine" })}
+        title={viewTitle(view, name, group)}
+        onNavigate={onSelect}
         menu={
           own && (
             <OwnCollectionMenu
@@ -111,6 +122,15 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
               actions={actions}
               empty={emptyText(view, search)}
             />
+          ) : library ? (
+            <LibraryGrid
+              apiRef={apiRef}
+              filterAnchor={filterAnchor}
+              collections={shelf}
+              showGroup={view.kind === "library"}
+              onOpen={({ id }) => onSelect({ kind: "libraryCollection", id })}
+              empty={emptyText(view, search)}
+            />
           ) : (
             <CollectionGrid
               apiRef={apiRef}
@@ -134,41 +154,91 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
 }
 
 /**
- * What the view lists, searched: tracks, or the user's collections. Also the user's collection it
- * shows, and that or the Library collection's name.
+ * What the view lists, searched: tracks, the user's collections, or the Library's (`shelf`). Also
+ * the user's collection it shows, that or the Library collection's name, the Library group it is
+ * in, and how loading the Library collection's tracks went.
  */
 function useViewContents(view: CollectionsView, search: string) {
   const assembly = useCollections((state) => state.assembly);
   const collections = useCollections((state) => state.collections);
+  const library = useCollections((state) => state.library);
   const own = view.kind === "collection" ? collections.find(({ id }) => id === view.id) : undefined;
-  const libraryName =
-    view.kind === "libraryCollection"
-      ? libraryCollections(assembly).find(({ id }) => id === view.id)?.name
-      : undefined;
-  const rows = viewTracks(view, assembly, collections);
+  const shelf = libraryCollections(assembly);
+  const curated =
+    view.kind === "libraryCollection" ? shelf.find(({ id }) => id === view.id) : undefined;
+  const group =
+    view.kind === "libraryGroup"
+      ? shelf.find(({ group }) => group.id === view.id)?.group
+      : curated?.group;
+  const rows = viewTracks(view, collections, library);
   const query = search.trim().toLowerCase();
+  const matches = (...texts: (string | undefined)[]) =>
+    texts.some((text) => text?.toLowerCase().includes(query));
   return {
     own,
-    name: own?.name ?? libraryName,
+    name: own?.name ?? curated?.name,
+    group,
+    libraryLoad: curated && library[curated.id],
     rows: rows && searchTracks(rows, search),
     collections: collections.filter(({ name }) => name.toLowerCase().includes(query)),
+    shelf: shelf.filter(
+      (collection) =>
+        (view.kind !== "libraryGroup" || collection.group.id === view.id) &&
+        matches(collection.name, collection.description, collection.group.name),
+    ),
   };
 }
 
 const isLibraryView = (view: CollectionsView) =>
-  view.kind === "library" || view.kind === "libraryCollection";
+  view.kind === "library" || view.kind === "libraryGroup" || view.kind === "libraryCollection";
 
-/** Where the view is, as breadcrumbs: its section, then the collection shown. */
-function viewTitle(view: CollectionsView, collectionName = ""): string[] {
+/** A breadcrumb: a place above the view, which `view` opens, or the view itself. */
+type Crumb = { label: string; view?: CollectionsView };
+
+/** Where the view is, as breadcrumbs: its section, the Library group, then the collection. */
+function viewTitle(view: CollectionsView, collectionName = "", group?: LibraryGroup): Crumb[] {
+  const library: Crumb = { label: "Library", view: { kind: "library" } };
   switch (view.kind) {
     case "mine":
-      return ["My collections"];
+      return [{ label: "My collections" }];
     case "collection":
-      return ["My collections", collectionName];
+      return [{ label: "My collections", view: { kind: "mine" } }, { label: collectionName }];
     case "library":
-      return ["Library"];
+      return [{ label: "Library" }];
+    case "libraryGroup":
+      return [library, { label: group?.name ?? "" }];
     case "libraryCollection":
-      return ["Library", collectionName];
+      return [
+        library,
+        ...(group
+          ? [{ label: group.name, view: { kind: "libraryGroup", id: group.id } } as const]
+          : []),
+        { label: collectionName },
+      ];
+  }
+}
+
+/** Loading a Library collection's tracks, or failing to, shown in place of them. */
+function libraryLoadMessage(load: LibraryLoad | undefined, retry: () => void): ReactNode {
+  switch (load?.status) {
+    case "ready":
+      return undefined;
+    case "failed":
+      return (
+        <Alert
+          severity="error"
+          sx={{ m: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={retry}>
+              Try again
+            </Button>
+          }
+        >
+          Couldn’t load this collection’s tracks. Check your connection and try again.
+        </Alert>
+      );
+    default:
+      return <LinearProgress aria-label="Loading tracks" />;
   }
 }
 
@@ -180,6 +250,9 @@ function emptyText(view: CollectionsView, search: string) {
       return "No collections yet. Use Add collection, or Add tracks to start your default collection.";
     case "collection":
       return "This collection is empty. Use Add tracks, or copy tracks here from the Library or another collection.";
+    case "library":
+    case "libraryGroup":
+      return "No collections here yet.";
     default:
       return "No tracks here yet.";
   }
@@ -242,15 +315,15 @@ function ViewActions({
 
 function ViewHeader({
   title,
-  onBack,
+  onNavigate,
   menu,
   search,
   onSearch,
   filter,
   actions,
 }: {
-  title: string[];
-  onBack: () => void;
+  title: Crumb[];
+  onNavigate: (view: CollectionsView) => void;
   menu: ReactNode;
   search: string;
   onSearch: (search: string) => void;
@@ -270,21 +343,22 @@ function ViewHeader({
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexGrow: 1, minWidth: 0 }}>
         <Breadcrumbs aria-label="Location">
-          {title.length > 1 && (
+          {title.slice(0, -1).map(({ label, view }) => (
             <Link
+              key={label}
               component="button"
               variant="h6"
               color="text.secondary"
               underline="hover"
-              onClick={onBack}
+              onClick={() => view && onNavigate(view)}
               // A button link sits on the middle by default, below the title's baseline.
               sx={{ fontWeight: "fontWeightRegular", verticalAlign: "baseline" }}
             >
-              {title[0]}
+              {label}
             </Link>
-          )}
+          ))}
           <Typography variant="h6" component="h2" color="text.primary" noWrap>
-            {title.at(-1)}
+            {title.at(-1)?.label}
           </Typography>
         </Breadcrumbs>
         {menu}

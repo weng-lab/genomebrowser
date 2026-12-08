@@ -3,7 +3,7 @@ import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import type { Identity } from "../../account/server/identity";
-import { findLibraryTrack } from "../library";
+import { findLibraryTracks } from "../library";
 import {
   CollectionsError,
   addTracksInputSchema,
@@ -108,10 +108,11 @@ function collectionTrack({
 }
 
 /** Fails unless every Library track a new track names as its origin exists for `assembly`. */
-function checkOrigins(assembly: string, tracks: readonly NewTrack[]) {
-  for (const { origin } of tracks) {
-    if (origin === undefined) continue;
-    const library = findLibraryTrack(origin);
+async function checkOrigins(assembly: string, tracks: readonly NewTrack[]) {
+  const origins = [...new Set(tracks.flatMap(({ origin }) => origin ?? []))];
+  const found = await findLibraryTracks(origins);
+  for (const origin of origins) {
+    const library = found.get(origin);
     if (!library)
       throw new CollectionsError("TRACK_NOT_FOUND", `No Library track found for ID ${origin}`);
     if (library.assembly !== assembly)
@@ -239,7 +240,7 @@ export function createCollections({
     collection: CollectionRow,
     tracks: readonly NewTrack[],
   ) {
-    checkOrigins(collection.assembly, tracks);
+    await checkOrigins(collection.assembly, tracks);
     const held = await countTracks(tx, collection.id);
     roomFor("A collection holds", maxCollectionTracks, held, tracks.length);
     const added = await insertTracks(tx, collection.id, tracks);
@@ -334,7 +335,7 @@ export function createCollections({
     async create(input) {
       const owner = await actingUser();
       const { assembly, name, tracks = [] } = parse(createCollectionInputSchema, input);
-      checkOrigins(assembly, tracks);
+      await checkOrigins(assembly, tracks);
       roomFor("A collection holds", maxCollectionTracks, 0, tracks.length);
       return db.transaction(async (tx) => {
         await lockOwner(tx, owner);
@@ -377,7 +378,7 @@ export function createCollections({
     async saveTracks(input) {
       const owner = await actingUser();
       const { assembly, tracks } = parse(saveTracksInputSchema, input);
-      checkOrigins(assembly, tracks);
+      await checkOrigins(assembly, tracks);
       return db.transaction(async (tx) => {
         // Serialized with creations, so concurrent saves create one default collection.
         await lockOwner(tx, owner);

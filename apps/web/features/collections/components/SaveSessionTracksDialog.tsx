@@ -2,7 +2,7 @@
 
 import Stack from "@mui/material/Stack";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import { CheckboxField } from "../../../shared/ui/CheckboxField";
 import { DialogForm } from "../../../shared/ui/DialogForm";
@@ -10,7 +10,6 @@ import { ModalDialog } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { useCollections } from "../CollectionsProvider";
-import { libraryTracks } from "../library";
 import { defaultCollectionName, type NewTrack } from "../schema";
 import { entryFromTrack, trackFile } from "../views";
 
@@ -41,7 +40,7 @@ const newTarget = "new";
 const defaultTarget = "default";
 
 function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "open">) {
-  const assembly = useCollections((state) => state.assembly);
+  const loadLibrary = useCollections((state) => state.loadLibrary);
   const collections = useCollections((state) => state.collections);
   const createCollection = useCollections((state) => state.createCollection);
   const addTracks = useCollections((state) => state.addTracks);
@@ -54,17 +53,20 @@ function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "o
   const [saving, setSaving] = useState(false);
   const chosen = tracks.filter(({ base }) => !unchecked.has(base.id));
   const naming = target === newTarget;
+  // Saving looks for each track's file among the Library's, so load them while the user chooses.
+  useEffect(() => void loadLibrary(), [loadLibrary]);
 
   const save = async () => {
-    // A track loaded from the Library records it, as a copy made on the Collections page does.
-    const library = new Map(libraryTracks(assembly).map(({ id, entry }) => [trackFile(entry), id]));
-    const copies = chosen.map((track): NewTrack => {
-      const origin = library.get(trackFile(track));
-      return { entry: entryFromTrack(track), ...(origin && { origin }) };
-    });
     setSaving(true);
     let saved = false;
     try {
+      // A track loaded from the Library records it, as a copy made on the Collections page does.
+      // A Library collection that can't load leaves its tracks without one.
+      const library = new Map((await loadLibrary()).map(({ id, entry }) => [trackFile(entry), id]));
+      const copies = chosen.map((track): NewTrack => {
+        const origin = library.get(trackFile(track));
+        return { entry: entryFromTrack(track), ...(origin && { origin }) };
+      });
       saved = naming
         ? (await createCollection(name.trim(), copies)) !== undefined
         : await addTracks(target === defaultTarget ? undefined : target, copies);

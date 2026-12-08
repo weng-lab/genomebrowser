@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { CollectionsRequestError, type CollectionsClient } from "./client";
+import { libraryCollections, readLibraryCollection, type LibraryTrack } from "./library";
 import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */
@@ -12,6 +13,12 @@ export type Notice = {
   undoable: boolean;
 };
 
+/** How loading a Library collection's tracks went. */
+export type LibraryLoad =
+  | { status: "loading" }
+  | { status: "ready"; tracks: readonly LibraryTrack[] }
+  | { status: "failed" };
+
 export type CollectionsState = {
   /** Whether the user's collections can be shown. */
   status: "idle" | "loading" | "ready" | "unavailable" | "signed-out";
@@ -22,8 +29,18 @@ export type CollectionsState = {
    */
   collections: readonly Collection[];
   notice: Notice | undefined;
+  /**
+   * The tracks of the assembly's Library collections asked for so far, by collection ID. Library
+   * files are large, so each loads only when a view needs its tracks.
+   */
+  library: Readonly<Record<string, LibraryLoad>>;
   /** List the user's collections, once. Later calls refresh them. */
   load(): Promise<void>;
+  /**
+   * Load the tracks of Library collections, or of all the assembly's when none are named. Each
+   * loads once; one that failed loads again. Resolves the tracks of those that loaded, in order.
+   */
+  loadLibrary(ids?: readonly string[]): Promise<LibraryTrack[]>;
   /** Create a collection, with tracks when given, resolving it once saved. */
   createCollection(name: string, tracks?: NewTrack[]): Promise<Collection | undefined>;
   renameCollection(id: string, name: string): Promise<boolean>;
@@ -83,6 +100,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   let loaded = false;
   /** Counts the changes this tab has applied, so a refresh can tell that one overtook it. */
   let changes = 0;
+  const libraryLoads = new Map<string, Promise<readonly LibraryTrack[] | undefined>>();
 
   return createStore<CollectionsState>()((set) => {
     /** Publish the collections, without what deletions take away. */
@@ -216,6 +234,29 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       }
     }
 
+    /** Load one Library collection's tracks, or join the load under way or done. */
+    function loadLibraryCollection(id: string) {
+      const started = libraryLoads.get(id);
+      if (started) return started;
+      const settle = (load: LibraryLoad) =>
+        set((state) => ({ library: { ...state.library, [id]: load } }));
+      settle({ status: "loading" });
+      const loading = readLibraryCollection(id).then(
+        (tracks) => {
+          settle({ status: "ready", tracks });
+          return tracks;
+        },
+        () => {
+          // Forgotten, so the next request tries again.
+          libraryLoads.delete(id);
+          settle({ status: "failed" });
+          return undefined;
+        },
+      );
+      libraryLoads.set(id, loading);
+      return loading;
+    }
+
     const collection = (id: string) => collections.find((each) => each.id === id);
     const collectionName = (id: string) => collection(id)?.name ?? "the collection";
     const findTrack = (collectionId: string, trackId: string): CollectionTrack | undefined =>
@@ -233,6 +274,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       assembly,
       collections: [],
       notice: undefined,
+      library: {},
 
       async load() {
         if (!loaded) {
@@ -240,6 +282,12 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           set({ status: "loading" });
         }
         await refresh();
+      },
+
+      async loadLibrary(ids) {
+        const named = ids ?? libraryCollections(assembly).map(({ id }) => id);
+        const loads = await Promise.all(named.map(loadLibraryCollection));
+        return loads.flatMap((tracks) => tracks ?? []);
       },
 
       async createCollection(name, tracks) {
