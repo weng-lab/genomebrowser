@@ -1,5 +1,6 @@
 import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
-import { libraryCollections, libraryTracks, type LibraryTrack } from "./library";
+import type { LibraryLoad } from "./collectionsStore";
+import type { LibraryTrack } from "./library";
 import {
   trackEntrySchema,
   type Collection,
@@ -8,11 +9,15 @@ import {
   type TrackEntry,
 } from "./schema";
 
-/** What the Collections page shows: the user's collections, one of them, or the Library. */
+/**
+ * What the Collections page shows: the user's collections or one of them, or the Library's
+ * collections, a group of them, or one of them.
+ */
 export type CollectionsView =
   | { kind: "mine" }
   | { kind: "collection"; id: string }
   | { kind: "library" }
+  | { kind: "libraryGroup"; id: string }
   | { kind: "libraryCollection"; id: string };
 
 /** A track as the page lists it: one of the user's collection tracks, or a Library track. */
@@ -55,24 +60,24 @@ export const collectionTrackRow = ({ id, entry, origin }: CollectionTrack) =>
   trackRow(id, entry, origin);
 export const libraryTrackRow = ({ id, entry }: LibraryTrack) => trackRow(id, entry, id);
 
-/** The tracks a view lists, or undefined for the view that lists the user's collections. */
+/**
+ * The tracks a view lists: one of the user's collections, or a Library collection once loaded.
+ * Undefined for views that list collections, and for a Library collection still loading.
+ */
 export function viewTracks(
   view: CollectionsView,
-  assembly: string,
   collections: readonly Collection[],
+  library: Readonly<Record<string, LibraryLoad>>,
 ): TrackRow[] | undefined {
   switch (view.kind) {
-    case "mine":
-      return undefined;
     case "collection":
       return (collections.find(({ id }) => id === view.id)?.tracks ?? []).map(collectionTrackRow);
-    case "library":
-      return libraryTracks(assembly).map(libraryTrackRow);
     case "libraryCollection": {
-      const tracks = new Map(libraryTracks(assembly).map((track) => [track.id, track]));
-      const collection = libraryCollections(assembly).find(({ id }) => id === view.id);
-      return (collection?.trackIds ?? []).map((id) => libraryTrackRow(tracks.get(id)!));
+      const load = library[view.id];
+      return load?.status === "ready" ? load.tracks.map(libraryTrackRow) : undefined;
     }
+    default:
+      return undefined;
   }
 }
 

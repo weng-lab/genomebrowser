@@ -2,8 +2,8 @@
   "version": 1,
   "assembly": "hg38",
   "id": "encode-aggregate-signals",
-  "label": "ENCODE aggregate signals",
-  "description": "Placeholder: signals aggregated over all ENCODE biosamples, until curated ENCODE collections replace it.",
+  "label": "Aggregate signals",
+  "description": "DNase, ATAC, and ChIP-seq signals aggregated over all ENCODE biosamples.",
   "tracks": [
     {
       "type": "bigwig",

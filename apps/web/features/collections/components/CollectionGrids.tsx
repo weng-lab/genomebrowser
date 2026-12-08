@@ -18,6 +18,7 @@ import { useId, useState, type ReactNode } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { MoreActionsButton } from "../../../shared/ui/MoreActionsButton";
 import { useCollections } from "../CollectionsProvider";
+import type { LibraryCollection } from "../library";
 import type { Collection } from "../schema";
 import type { TrackRow } from "../views";
 import { TrackMenu, type TrackActions } from "./TrackMenus";
@@ -339,5 +340,79 @@ export function CollectionGrid({
         />
       </MenuSurface>
     </>
+  );
+}
+
+type LibraryGridProps = {
+  apiRef: GridApiRef;
+  filterAnchor: HTMLElement | null;
+  collections: readonly LibraryCollection[];
+  /** Whether to show each collection's group, as the whole Library does. */
+  showGroup: boolean;
+  onOpen: (collection: LibraryCollection) => void;
+  empty: string;
+};
+
+/**
+ * Library collections, each opened by its name, with what it holds and how many tracks. They are
+ * read-only, so there is nothing to select or act on.
+ */
+export function LibraryGrid({
+  apiRef,
+  filterAnchor,
+  collections,
+  showGroup,
+  onOpen,
+  empty,
+}: LibraryGridProps) {
+  const columns: GridColDef<LibraryCollection>[] = [
+    {
+      field: "name",
+      headerName: "Name",
+      flex: 2,
+      minWidth: 220,
+      display: "flex",
+      renderCell: ({ row }) => (
+        <CollectionName
+          name={row.name}
+          isDefault={false}
+          count={row.trackCount}
+          onOpen={() => onOpen(row)}
+        />
+      ),
+    },
+  ];
+  if (showGroup)
+    columns.push({
+      field: "group",
+      headerName: "Group",
+      flex: 1,
+      minWidth: 120,
+      type: "singleSelect",
+      valueOptions: valuesOf(collections, ({ group }) => group.name),
+      valueGetter: (_, row) => row.group.name,
+    });
+  columns.push(
+    { field: "description", headerName: "Description", flex: 3, minWidth: 240 },
+    {
+      field: "trackCount",
+      headerName: "Tracks",
+      flex: 1,
+      minWidth: 100,
+      type: "number",
+      align: "left",
+      headerAlign: "left",
+    },
+  );
+  return (
+    <DataGridPremium
+      {...gridProps}
+      apiRef={apiRef}
+      slotProps={gridSlotProps(filterAnchor)}
+      aria-label="Library collections"
+      rows={collections}
+      columns={columns}
+      localeText={{ noRowsLabel: empty }}
+    />
   );
 }
