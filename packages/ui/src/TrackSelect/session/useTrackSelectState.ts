@@ -10,9 +10,10 @@ import {
 } from "../collection/collectionSelection";
 import type { TrackSelectInteractionResolver } from "../collection/collectionInteraction";
 import { getReconciledTracks } from "../collection/collectionStore";
-import { getActiveView, getInitialViewIds } from "../collection/collectionViews";
 
 type TrackSelectScreen = "collection-list" | "collection-detail";
+
+const noGrouping: string[] = [];
 
 type TrackSelectStateOptions = {
   compiledCollections: CompiledTrackCollections;
@@ -44,8 +45,9 @@ export function useTrackSelectState({
     collections.length === 1 ? "collection-detail" : "collection-list",
   );
   const [activeCollectionId, setActiveCollectionId] = useState(() => collections[0]?.id ?? "");
-  const [activeViewIdByCollection, setActiveViewIdByCollection] = useState(() =>
-    getInitialViewIds(collections),
+  // Each collection opens grouped as it asks; people can change that while the picker is open.
+  const [groupingByCollection, setGroupingByCollection] = useState<ReadonlyMap<string, string[]>>(
+    () => new Map(collections.map((collection) => [collection.id, [...collection.grouping]])),
   );
   const [selectedTrackIds, setSelectedTrackIds] = useState(() =>
     createOrderedSelectionFromTracks(compiledCollections, tracks),
@@ -56,9 +58,8 @@ export function useTrackSelectState({
   const currentScreen = getCurrentScreen(screen, collections.length);
   const activeCollection =
     compiledCollections.recordsById.get(activeCollectionId) ?? collections[0];
-  const activeView = activeCollection
-    ? getActiveView(activeCollection, activeViewIdByCollection)
-    : undefined;
+  const activeGrouping =
+    (activeCollection && groupingByCollection.get(activeCollection.id)) ?? noGrouping;
   const selectedByCollection = useMemo(
     () => createSelectionByCollection(compiledCollections, selectedTrackIds),
     [compiledCollections, selectedTrackIds],
@@ -70,14 +71,10 @@ export function useTrackSelectState({
     setScreen("collection-detail");
   }
 
-  function selectView(viewId: string) {
+  function setGrouping(grouping: string[]) {
     if (!activeCollection) return;
 
-    setActiveViewIdByCollection((current) => {
-      const next = new Map(current);
-      next.set(activeCollection.id, viewId);
-      return next;
-    });
+    setGroupingByCollection((current) => new Map(current).set(activeCollection.id, grouping));
   }
 
   function setDraftSelection(nextSelectedTrackIds: string[]) {
@@ -93,12 +90,12 @@ export function useTrackSelectState({
   }
 
   function selectActiveCollectionTracks(selectedIds: Set<string>) {
-    if (!activeCollection || !activeView) return;
+    if (!activeCollection) return;
     setDraftSelection(
       setOrderedCollectionSelection({
         selectedTrackIds,
         collection: activeCollection,
-        view: activeView,
+        grouping: activeGrouping,
         selectedIds,
       }),
     );
@@ -158,8 +155,8 @@ export function useTrackSelectState({
       collections,
       screen: currentScreen,
       activeCollection,
-      activeView,
-      activeViewIdByCollection,
+      activeGrouping,
+      groupingByCollection,
       selectedByCollection,
       selectedTrackCount,
       limitDialogOpen,
@@ -168,7 +165,7 @@ export function useTrackSelectState({
     actions: {
       selectCollection,
       backToCollections: () => setScreen("collection-list"),
-      selectView,
+      setGrouping,
       selectActiveCollectionTracks,
       removeSelectedTrackIds,
       clearDraftSelection,

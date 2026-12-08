@@ -23,15 +23,6 @@ const trackCollections = [
     assembly: "hg38",
     id: "signals",
     label: "Signal tracks",
-    views: [
-      {
-        id: "all-signals",
-        label: "All signals",
-        columns: [{ field: "title", label: "Track" }],
-        grouping: [],
-        leaf: "title",
-      },
-    ],
     tracks: [
       {
         base: {
@@ -66,9 +57,9 @@ export function TrackPicker() {
 }
 ```
 
-With one collection, the dialog opens directly on its detail screen; with multiple collections, it opens on the collection list. In grouped views, group checkboxes select or deselect all selectable descendants. Only track IDs enter the selection, not group IDs.
+With one collection, the dialog opens directly on its detail screen; with multiple collections, it opens on the collection list. The grid shows each track's title and a column for each metadata field, and opens grouped by the collection's `grouping`. People change the grouping with the Group by field above the grid or from a column's menu; changing it resets the grid's filters, sorting, column choices, and expanded groups, but not the selection. A track is grouped by the grouping fields it has, skipping any it lacks. Group checkboxes select or deselect all selectable descendants. Only track IDs enter the selection, not group IDs.
 
-The active view determines the order of newly added tracks. Groups follow their first appearance in collection order, nested groups follow the view's grouping fields, and tracks within each final group retain collection order. Changing views can therefore change the insertion order on Submit.
+The collection's current grouping determines the order of newly added tracks. At each level, tracks with none of the remaining grouping fields come first, then groups in the order their values first appear in the collection. Tracks within each final group retain collection order. Changing the grouping can therefore change the insertion order on Submit.
 
 The host controls the dialog through `open` and `onClose`. Browsing and selection changes remain a draft until the user submits them.
 
@@ -117,7 +108,7 @@ On mount, TrackSelect applies `initialTrackIds` to the store, or `defaultTrackId
 TrackSelect reapplies the initial selection when any of these inputs change:
 
 - The store passed as `useTrackStore`.
-- Collection, view, or track IDs.
+- Collection or track IDs.
 - The initial selection IDs, taken from `initialTrackIds` when supplied and otherwise from `defaultTrackIds`.
 - `maxTracks`.
 
@@ -210,9 +201,9 @@ If track creation, interaction validation, or the store update fails, the store 
 
 ### Collections
 
-Collections use the `TrackCollection` format exported by `@weng-lab/genomebrowser`. Each supplies an assembly identifier, an ID, and tracks with module types, base options, and config. Optional metadata and views describe grid columns and grouping. `validateTrackCollection` and `generateTrackCollectionJsonSchema` from core use the registered modules to validate this data and generate editor schemas.
+Collections use the `TrackCollection` format exported by `@weng-lab/genomebrowser`. Each supplies an assembly identifier, an ID, and tracks with module types, base options, and config. Optional metadata supplies grid columns, and an optional `grouping` sets how the collection opens. `validateTrackCollection` and `generateTrackCollectionJsonSchema` from core use the registered modules to validate this data and generate editor schemas.
 
-TrackSelect displays each collection's assembly identifier. It uses `label ?? id` as the collection name and an ungrouped title view when `views` is omitted. The view selector appears only when there are multiple views. Assembly matching and filtering are application responsibilities; TrackSelect does not select or change the browser assembly.
+TrackSelect displays each collection's assembly identifier. It uses `label ?? id` as the collection name, and opens a collection ungrouped when it has no `grouping`. The Group by field appears only when the collection's tracks have metadata. Each collection keeps its own grouping while the dialog is open. Assembly matching and filtering are application responsibilities; TrackSelect does not select or change the browser assembly.
 
 ### Qualified track IDs and ownership
 
@@ -225,9 +216,9 @@ TrackSelect treats any store track whose ID matches a supplied collection entry 
 - TrackSelect renders a MUI modal dialog and inherits its focus management and Escape-key dismissal behavior. The host must close the controlled dialog when `onClose` runs.
 - The close icon button has the accessible name `Close track select`. Clear, Reset, Cancel, Submit, and collection navigation use text-labeled buttons.
 - Removing a selected node uses an accessible name in the form `Remove {track label}`.
-- Collection selection and view controls use MUI X Data Grid Premium, MUI Select, and MUI X Tree View keyboard and focus behavior.
+- Collection selection and the Group by field use MUI X Data Grid Premium, MUI Autocomplete, and MUI X Tree View keyboard and focus behavior.
 - Markers created by `withValueMarkers` are hidden from assistive technology; the formatted text remains available. If you replace `renderCell`, you are responsible for preserving an accessible text equivalent and keyboard behavior.
-- MUI associates the visible `title` with the dialog as its accessible name. The view selector does not currently have a package-supplied accessible label, and TrackSelect does not expose a prop that lets the host provide one.
+- MUI associates the visible `title` with the dialog as its accessible name. The Group by field is labeled `Group by`.
 
 ## Notes
 
@@ -235,9 +226,9 @@ TrackSelect treats any store track whose ID matches a supplied collection entry 
 
 - `maxTracks` counts selected collection entries across all supplied collections, not unrelated store tracks. Attempts to increase the draft past the limit open a limit dialog; removing selections remains possible.
 - Collection IDs must be unique in `trackCollections`, and track IDs must be unique within a collection. The same authored track ID may appear in different collections because TrackSelect qualifies it with the collection ID.
-- TrackSelect validates collections against the registry before rendering dialog content. Unknown track types, unsupported properties, invalid module config, and missing view metadata fail validation.
+- TrackSelect validates collections against the registry before rendering dialog content. Unknown track types, unsupported properties, invalid module config, and grouping fields that no track has in its metadata fail validation.
 - Use the same module set for the track store, JSON Schema generation, and standalone validation. A collection generated for one registry can fail against another.
-- Keep `trackCollections` stable. Recreating the array causes unchanged collections to be parsed again and reapplies the initial selection if collection, view, or track IDs also change.
+- Keep `trackCollections` stable. Recreating the array causes unchanged collections to be parsed again and reapplies the initial selection if collection or track IDs also change.
 
 ### Theme and licensing
 

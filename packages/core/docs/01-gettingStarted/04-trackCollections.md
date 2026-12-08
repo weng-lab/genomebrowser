@@ -10,7 +10,7 @@ This chapter builds on [Add and configure tracks](02-configureTracks.md), moving
 
 Collection entries contain the same `base` and `config` inputs used when creating tracks, together with a `type` that selects their module. Listing a track in a collection does not add it to the browser or load its data. A collection can therefore describe a large catalog while the browser loads only the tracks added to its store.
 
-Create `trackCollections.ts` with the two BigWig tracks from the track-configuration chapter. The `TrackCollection<typeof trackModules>` type checks entries against the application's module set. The optional `views` field describes how a catalog UI should present the entries. This example provides a title column; larger collections can add scalar metadata and views that group entries by those fields.
+Create `trackCollections.ts` with the two BigWig tracks from the track-configuration chapter. The `TrackCollection<typeof trackModules>` type checks entries against the application's module set. Catalog UI lists the entries by title. Larger collections can add scalar metadata to each entry, which catalog UI shows as columns, and a `grouping` that groups entries by those fields.
 
 ```ts
 import type { TrackCollection } from "@weng-lab/genomebrowser";
@@ -22,13 +22,6 @@ export const trackCollections = [
     id: "signals",
     label: "Signal tracks",
     assembly: "hg38",
-    views: [
-      {
-        id: "all",
-        label: "All signals",
-        columns: [{ field: "title", label: "Track" }],
-      },
-    ],
     tracks: [
       {
         type: "bigwig",

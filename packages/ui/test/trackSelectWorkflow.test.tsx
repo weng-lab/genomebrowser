@@ -15,7 +15,7 @@ import {
 import type { TrackSelectInteraction, TrackSelectInteractionResolver } from "../src/lib";
 import TrackSelect from "../src/TrackSelect/TrackSelect";
 import { compileTrackCollections } from "../src/TrackSelect/collection/collectionCompilation";
-import type { TrackCollection, TrackCollectionView } from "@weng-lab/genomebrowser";
+import type { TrackCollection } from "@weng-lab/genomebrowser";
 import {
   type TrackSelectState,
   useTrackSelectState,
@@ -61,22 +61,6 @@ const annotationModule = defineTrackModule({
   render: { full: Renderer },
 });
 
-const defaultView: TrackCollectionView = {
-  id: "default",
-  label: "Default",
-  columns: [{ field: "title" }],
-  grouping: [],
-  leaf: "title",
-};
-
-const groupedView: TrackCollectionView = {
-  ...defaultView,
-  id: "grouped",
-  label: "Grouped",
-  columns: [{ field: "group" }],
-  grouping: ["group"],
-};
-
 function collectionTrack(id: string, group: string): TrackCollection["tracks"][number] {
   return {
     base: {
@@ -95,7 +79,6 @@ const collections: TrackCollection[] = [
     assembly: "hg38",
     id: "alpha",
     label: "Alpha",
-    views: [defaultView, groupedView],
     tracks: [
       collectionTrack("one", "A"),
       collectionTrack("two", "B"),
@@ -107,7 +90,6 @@ const collections: TrackCollection[] = [
     assembly: "hg38",
     id: "beta",
     label: "Beta",
-    views: [defaultView],
     tracks: [collectionTrack("one", "A")],
   },
 ];
@@ -258,13 +240,13 @@ describe("TrackSelect session workflow", () => {
     expect(setup.onCommittedTrackIds).toHaveBeenCalledWith(["alpha::one"]);
   });
 
-  it("submits once in active-view order and preserves non-collection tracks", async () => {
+  it("submits once in the grouping's order and preserves non-collection tracks", async () => {
     const setup = createStateOptions({ trackIds: ["unmanaged"] });
     const result = await renderState(setup.options);
 
     await act(async () => {
       result.current.actions.selectCollection("alpha");
-      result.current.actions.selectView("grouped");
+      result.current.actions.setGrouping(["group"]);
     });
     await act(async () => {
       result.current.actions.selectActiveCollectionTracks(
