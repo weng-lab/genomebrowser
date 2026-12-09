@@ -5,6 +5,7 @@ import Layers from "@mui/icons-material/Layers";
 import LayersOutlined from "@mui/icons-material/LayersOutlined";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
+import Typography from "@mui/material/Typography";
 import {
   DataGridPremium,
   GRID_CHECKBOX_SELECTION_COL_DEF,
@@ -202,6 +203,39 @@ export function CollectionIcon({ isDefault, count }: { isDefault: boolean; count
   );
 }
 
+/**
+ * A collection's icon and name, which opens it. The ellipsis goes on a span inside the button: a
+ * button that clips its own overflow lays out shorter than its line and cuts off descenders.
+ */
+function CollectionName({
+  name,
+  isDefault,
+  count,
+  onOpen,
+}: {
+  name: string;
+  isDefault: boolean;
+  count: number;
+  onOpen: () => void;
+}) {
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+      <CollectionIcon isDefault={isDefault} count={count} />
+      <Link
+        component="button"
+        underline="hover"
+        color="inherit"
+        onClick={onOpen}
+        sx={{ display: "flex", minWidth: 0 }}
+      >
+        <Typography component="span" variant="inherit" noWrap>
+          {name}
+        </Typography>
+      </Link>
+    </Box>
+  );
+}
+
 /** The rows a selection model names, in row order. */
 function selectedIds(model: GridRowSelectionModel, rows: readonly { id: string }[]) {
   return rows
@@ -240,18 +274,12 @@ export function CollectionGrid({
       minWidth: 220,
       display: "flex",
       renderCell: ({ row }) => (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-          <CollectionIcon isDefault={row.isDefault} count={row.tracks.length} />
-          <Link
-            component="button"
-            underline="hover"
-            color="inherit"
-            noWrap
-            onClick={() => onOpen(row)}
-          >
-            {row.name}
-          </Link>
-        </Box>
+        <CollectionName
+          name={row.name}
+          isDefault={row.isDefault}
+          count={row.tracks.length}
+          onOpen={() => onOpen(row)}
+        />
       ),
     },
     {
