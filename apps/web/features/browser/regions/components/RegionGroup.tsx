@@ -7,7 +7,6 @@ import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
-import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemIcon from "@mui/material/ListItemIcon";
@@ -23,15 +22,10 @@ import type { RegionGroupStoreInstance } from "../regionGroups";
 import { setRegionsColor, setRegionsHidden } from "../regions";
 import { ActionsPopover } from "../../../../shared/ui/ActionsPopover";
 import { swatchColors } from "../../../../shared/ui/color";
+import { ConfirmDialog } from "../../../../shared/ui/ConfirmDialog";
+import { IconButton } from "../../../../shared/ui/IconButton";
 import { NameAndColor } from "../../../../shared/ui/NameAndColor";
-import { ConfirmDeleteDialog } from "../../../../shared/ui/ConfirmDeleteDialog";
-
-/** One column that can shrink below the rows' text, so long names and coordinates truncate. */
-export const listSx = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr)",
-  gap: 0.5,
-} as const;
+import { listSx } from "./regionListStyles";
 
 type RegionGroupSectionProps = {
   group: RegionGroup;
@@ -232,11 +226,10 @@ function GroupVisibilityButton({
   return (
     <IconButton
       size="small"
-      aria-label={label}
-      title={label}
+      label={label}
+      tone="primary"
       disabled={members.size === 0}
       onClick={() => setRegionsHidden(browserStore, group.regionIds, !hidden)}
-      sx={{ color: "primary.main" }}
     >
       {hidden ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
     </IconButton>
@@ -318,11 +311,12 @@ function GroupActions({
           </>
         )}
       </ActionsPopover>
-      <ConfirmDeleteDialog
+      <ConfirmDialog
         open={deleting}
         title={`Delete “${group.name}”?`}
         text="The group and every region in it, with their highlights, will be removed from this session. To keep the regions, ungroup it instead."
         confirmLabel="Delete group and regions"
+        tone="danger"
         onConfirm={() => {
           onDelete();
           deleteGroup(group.id);

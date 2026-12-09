@@ -31,7 +31,8 @@ import {
 } from "../regions";
 import { AddRegionForm } from "./AddRegionForm";
 import { NewGroupForm } from "./NewGroupForm";
-import { listSx, RegionGroupSection } from "./RegionGroup";
+import { RegionGroupSection } from "./RegionGroup";
+import { listSx } from "./regionListStyles";
 import { RegionActions } from "./RegionMenu";
 
 export type RegionsPanelProps = {

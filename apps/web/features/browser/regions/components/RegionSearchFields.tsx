@@ -2,7 +2,6 @@
 
 import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import {
   formatDisplayRegion,
@@ -12,6 +11,7 @@ import {
 } from "@weng-lab/genomebrowser";
 import { useEntityAutocomplete, type Result } from "@weng-lab/ui-components";
 import { useId, useState } from "react";
+import { TextField } from "../../../../shared/ui/TextField";
 import { regionFromText } from "../regions";
 import { FieldGroup } from "./FieldGroup";
 
