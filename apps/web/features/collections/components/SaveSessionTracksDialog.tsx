@@ -1,19 +1,14 @@
 "use client";
 
-import Button from "@mui/material/Button";
-import Checkbox from "@mui/material/Checkbox";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { useState } from "react";
 import { useStore } from "zustand";
+import { CheckboxField } from "../../../shared/ui/CheckboxField";
+import { DialogForm } from "../../../shared/ui/DialogForm";
+import { ModalDialog } from "../../../shared/ui/ModalDialog";
+import { SelectField } from "../../../shared/ui/SelectField";
+import { TextField } from "../../../shared/ui/TextField";
 import { useCollections } from "../CollectionsProvider";
 import { libraryTracks } from "../library";
 import { defaultCollectionName, type NewTrack } from "../schema";
@@ -35,10 +30,10 @@ export function SaveSessionTracksDialog({
   onClose,
 }: SaveSessionTracksDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+    <ModalDialog open={open} onClose={onClose}>
       {/* The dialog unmounts its content once closed, so each opening starts afresh. */}
       <SaveForm trackStore={trackStore} onClose={onClose} />
-    </Dialog>
+    </ModalDialog>
   );
 }
 
@@ -79,80 +74,52 @@ function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "o
     if (saved) onClose();
   };
 
+  const options = [
+    // Kept while chosen, as saving makes the default collection before the dialog closes.
+    ...(!existingDefault || target === defaultTarget
+      ? [{ value: defaultTarget, label: defaultCollectionName }]
+      : []),
+    ...collections.map(({ id, name: collectionName }) => ({ value: id, label: collectionName })),
+    { value: newTarget, label: "New collection…" },
+  ];
+
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
+    <DialogForm
+      title="Save session tracks"
+      description="Copies of the tracks go to the collection, with their settings. Later changes to either stay separate."
+      submitLabel={chosen.length === 1 ? "Save 1 track" : `Save ${chosen.length} tracks`}
+      submitDisabled={chosen.length === 0 || (naming && !name.trim())}
+      submitting={saving}
+      onSubmit={() => {
         // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
         void save();
       }}
+      onCancel={onClose}
     >
-      <DialogTitle>Save session tracks</DialogTitle>
-      <DialogContent>
-        <DialogContentText sx={{ mb: 2 }}>
-          Copies of the tracks go to the collection, with their settings. Later changes to either
-          stay separate.
-        </DialogContentText>
-        <Stack spacing={2}>
-          <TextField
-            select
-            size="small"
-            label="Collection"
-            value={target}
-            onChange={(event) => setTarget(event.target.value)}
-          >
-            {/* Kept while chosen, as saving makes the default collection before the dialog closes. */}
-            {(!existingDefault || target === defaultTarget) && (
-              <MenuItem value={defaultTarget}>{defaultCollectionName}</MenuItem>
-            )}
-            {collections.map(({ id, name: collectionName }) => (
-              <MenuItem key={id} value={id}>
-                {collectionName}
-              </MenuItem>
-            ))}
-            <MenuItem value={newTarget}>New collection…</MenuItem>
-          </TextField>
-          {naming && (
-            <TextField
-              size="small"
-              label="Collection name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              slotProps={{ htmlInput: { maxLength: 200 } }}
-            />
-          )}
-          <Stack>
-            {tracks.map(({ base }) => (
-              <FormControlLabel
-                key={base.id}
-                label={base.title}
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={!unchecked.has(base.id)}
-                    onChange={(event) => {
-                      const next = new Set(unchecked);
-                      if (event.target.checked) next.delete(base.id);
-                      else next.add(base.id);
-                      setUnchecked(next);
-                    }}
-                  />
-                }
-              />
-            ))}
-          </Stack>
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button
-          type="submit"
-          variant="contained"
-          disabled={saving || chosen.length === 0 || (naming && !name.trim())}
-        >
-          {chosen.length === 1 ? "Save 1 track" : `Save ${chosen.length} tracks`}
-        </Button>
-      </DialogActions>
-    </form>
+      <SelectField label="Collection" value={target} options={options} onChange={setTarget} />
+      {naming && (
+        <TextField
+          label="Collection name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          slotProps={{ htmlInput: { maxLength: 200 } }}
+        />
+      )}
+      <Stack>
+        {tracks.map(({ base }) => (
+          <CheckboxField
+            key={base.id}
+            label={base.title}
+            checked={!unchecked.has(base.id)}
+            onChange={(checked) => {
+              const next = new Set(unchecked);
+              if (checked) next.delete(base.id);
+              else next.add(base.id);
+              setUnchecked(next);
+            }}
+          />
+        ))}
+      </Stack>
+    </DialogForm>
   );
 }

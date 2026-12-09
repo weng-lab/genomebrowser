@@ -10,20 +10,20 @@ import ExpandMore from "@mui/icons-material/ExpandMore";
 import PlaylistAdd from "@mui/icons-material/PlaylistAdd";
 import SaveAlt from "@mui/icons-material/SaveAlt";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Collapse from "@mui/material/Collapse";
-import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import ListSubheader from "@mui/material/ListSubheader";
-import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import NextLink from "next/link";
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
+import { Button } from "../../../shared/ui/Button";
+import { IconButton } from "../../../shared/ui/IconButton";
+import { SearchField } from "../../../shared/ui/SearchField";
+import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { useCollections } from "../CollectionsProvider";
 import { libraryCollections, libraryTracks } from "../library";
 import {
@@ -66,23 +66,12 @@ export function CollectionTracksPanel({
   return (
     <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
       <Box sx={{ px: 1.5, pt: 1.5, pb: 1 }}>
-        <TextField
-          size="small"
-          fullWidth
-          placeholder="Search tracks"
-          aria-label="Search tracks"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
+        <SearchField placeholder="Search tracks" value={search} onChange={setSearch} />
         {!trackStore && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            Open a session to add tracks to it.
-          </Typography>
+          <StatusMessage message="Open a session to add tracks to it." sx={{ mt: 1 }} />
         )}
         {status === "unavailable" && (
-          <Typography variant="body2" color="error" sx={{ mt: 1 }}>
-            Couldn’t load your collections.
-          </Typography>
+          <StatusMessage message="Couldn’t load your collections." tone="error" sx={{ mt: 1 }} />
         )}
       </Box>
       <Box sx={{ flexGrow: 1, minHeight: 0, overflow: "auto" }}>
@@ -216,8 +205,7 @@ function GroupItem({ group, trackStore, expandAll, onAdd }: GroupProps & { group
           <IconButton
             edge="end"
             size="small"
-            aria-label={label}
-            title={label}
+            label={label}
             disabled={!trackStore || group.rows.length === 0}
             onClick={() => onAdd(group.rows, group.library)}
           >
@@ -291,8 +279,7 @@ function TrackItem({
           <IconButton
             edge="end"
             size="small"
-            aria-label={`Add ${row.title} to the session`}
-            title={`Add ${row.title} to the session`}
+            label={`Add ${row.title} to the session`}
             onClick={onAdd}
           >
             <AddCircleOutline fontSize="small" />
