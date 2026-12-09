@@ -79,7 +79,7 @@ async function expand(group: string) {
 }
 
 async function search(text: string) {
-  const input = document.querySelector<HTMLInputElement>('input[placeholder="Search tracks"]')!;
+  const input = document.querySelector<HTMLInputElement>('input[aria-label="Search tracks"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
     input.dispatchEvent(new Event("input", { bubbles: true }));
