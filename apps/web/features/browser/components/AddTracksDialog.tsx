@@ -6,16 +6,8 @@
 
 import Close from "@mui/icons-material/Close";
 import UploadFile from "@mui/icons-material/UploadFile";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import {
   TrackMetadataEditor,
@@ -26,6 +18,12 @@ import {
 } from "@weng-lab/genomebrowser";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isHexColor } from "../../../platform/color";
+import { Button } from "../../../shared/ui/Button";
+import { IconButton } from "../../../shared/ui/IconButton";
+import { InlineAlert } from "../../../shared/ui/InlineAlert";
+import { ModalDialog, ModalDialogLayout } from "../../../shared/ui/ModalDialog";
+import { SelectField } from "../../../shared/ui/SelectField";
+import { TextField } from "../../../shared/ui/TextField";
 import { sortByPriority, type LineError } from "../customTracks";
 import { readTrackFile, readTracks } from "../trackInput";
 import {
@@ -72,10 +70,10 @@ export function AddTracksDialog({ trackStore, open, onClose }: AddTracksDialogPr
     return pending.current.signal;
   };
   return (
-    <Dialog open={open} onClose={close} fullWidth maxWidth="md">
+    <ModalDialog open={open} onClose={close} fullWidth maxWidth="md">
       {/* The dialog unmounts its content once closed, so each opening starts empty. */}
       <AddTracksForm trackStore={trackStore} startAdd={startAdd} onClose={close} />
-    </Dialog>
+    </ModalDialog>
   );
 }
 
@@ -209,120 +207,123 @@ function AddTracksForm({ trackStore, startAdd, onClose }: AddTracksFormProps) {
 
   const failed = rows?.filter((row) => row.failure).length ?? 0;
   return (
-    <>
-      <DialogTitle>Add tracks</DialogTitle>
-      <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, "&&": { pt: 1 } }}>
-        {rows === undefined ? (
-          <>
-            <Typography variant="body2" color="text.secondary">
-              Paste hosted file URLs or UCSC track lines, one per line, or cells copied from a
-              spreadsheet whose first row names the columns, starting with URL. Or upload a .txt,
-              .tsv, .csv, or .xlsx file of them. BigWig, BigBed, BigGenePred, and BAM files can be
-              added; you can review each track before adding.
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              Start a spreadsheet from the{" "}
-              <Link href={templateUrl} download>
-                template
-              </Link>
-              , or see an{" "}
-              <Link href={exampleUrl} download>
-                example with tracks filled in
-              </Link>
-              . Each has a sheet that explains the columns.
-            </Typography>
-            <TextField
-              // oxlint-disable-next-line jsx-a11y/no-autofocus -- The dialog opens to paste.
-              autoFocus
-              multiline
-              minRows={6}
-              label="URLs, track lines, or spreadsheet cells"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              slotProps={{
-                htmlInput: { spellCheck: false, sx: { fontFamily: "monospace", fontSize: 13 } },
-              }}
+    <ModalDialogLayout
+      title="Add tracks"
+      actions={
+        <>
+          {rows === undefined ? (
+            <Button
+              startIcon={<UploadFile />}
+              onClick={() => fileInput.current?.click()}
+              sx={{ mr: "auto" }}
+            >
+              Upload a file
+            </Button>
+          ) : (
+            <Button onClick={() => setRows(undefined)} disabled={adding} sx={{ mr: "auto" }}>
+              Back to text
+            </Button>
+          )}
+          {failed > 0 && (
+            <Button variant="danger-ghost" onClick={removeFailed} disabled={adding}>
+              Remove {failed} failed {failed === 1 ? "row" : "rows"}
+            </Button>
+          )}
+          <Button variant="neutral" onClick={onClose}>
+            Cancel
+          </Button>
+          {rows === undefined ? (
+            <Button variant="primary" onClick={() => review(text)} disabled={text.trim() === ""}>
+              Review
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              onClick={() => void add(rows)}
+              disabled={adding || rows.length === 0}
+            >
+              {adding
+                ? "Checking files…"
+                : `Add ${rows.length} ${rows.length === 1 ? "track" : "tracks"}`}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {rows === undefined ? (
+        <>
+          <Typography variant="body2" color="text.secondary">
+            Paste hosted file URLs or UCSC track lines, one per line, or cells copied from a
+            spreadsheet whose first row names the columns, starting with URL. Or upload a .txt,
+            .tsv, .csv, or .xlsx file of them. BigWig, BigBed, BigGenePred, and BAM files can be
+            added; you can review each track before adding.
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            Start a spreadsheet from the{" "}
+            <Link href={templateUrl} download>
+              template
+            </Link>
+            , or see an{" "}
+            <Link href={exampleUrl} download>
+              example with tracks filled in
+            </Link>
+            . Each has a sheet that explains the columns.
+          </Typography>
+          <TextField
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- The dialog opens to paste.
+            autoFocus
+            multiline
+            minRows={6}
+            label="URLs, track lines, or spreadsheet cells"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            slotProps={{
+              htmlInput: { spellCheck: false, sx: { fontFamily: "monospace", fontSize: 13 } },
+            }}
+          />
+          <input
+            ref={fileInput}
+            type="file"
+            hidden
+            aria-label="File of URLs, track lines, or a table of tracks"
+            accept=".txt,.tsv,.csv,.xlsx,text/plain,text/tab-separated-values,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onChange={(event) => void upload(event.target)}
+          />
+          {failedLines && (
+            <Box
+              component="ul"
+              aria-label={`${failedLines.unit}s that can't be added`}
+              sx={{ m: 0, pl: 3 }}
+            >
+              {failedLines.errors.map(({ line, message }) => (
+                <Typography key={line} component="li" variant="body2" color="error">
+                  {failedLines.unit} {line}: {message}
+                </Typography>
+              ))}
+            </Box>
+          )}
+        </>
+      ) : (
+        <Box
+          component="ol"
+          aria-label="Tracks to add"
+          sx={{ m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1.5 }}
+        >
+          {rows.map((row, index) => (
+            <RequestRow
+              key={row.key}
+              index={index}
+              row={row}
+              disabled={adding}
+              onChange={(update) => edit(row.key, (current) => updated(current, update))}
+              onFieldsChange={(fields) => edit(row.key, () => ({ fields }))}
+              onRemove={() => remove(row.key)}
             />
-            <input
-              ref={fileInput}
-              type="file"
-              hidden
-              aria-label="File of URLs, track lines, or a table of tracks"
-              accept=".txt,.tsv,.csv,.xlsx,text/plain,text/tab-separated-values,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              onChange={(event) => void upload(event.target)}
-            />
-            {failedLines && (
-              <Box
-                component="ul"
-                aria-label={`${failedLines.unit}s that can't be added`}
-                sx={{ m: 0, pl: 3 }}
-              >
-                {failedLines.errors.map(({ line, message }) => (
-                  <Typography key={line} component="li" variant="body2" color="error">
-                    {failedLines.unit} {line}: {message}
-                  </Typography>
-                ))}
-              </Box>
-            )}
-          </>
-        ) : (
-          <Box
-            component="ol"
-            aria-label="Tracks to add"
-            sx={{ m: 0, p: 0, display: "flex", flexDirection: "column", gap: 1.5 }}
-          >
-            {rows.map((row, index) => (
-              <RequestRow
-                key={row.key}
-                index={index}
-                row={row}
-                disabled={adding}
-                onChange={(update) => edit(row.key, (current) => updated(current, update))}
-                onFieldsChange={(fields) => edit(row.key, () => ({ fields }))}
-                onRemove={() => remove(row.key)}
-              />
-            ))}
-          </Box>
-        )}
-        {error && <Alert severity="error">{error}</Alert>}
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        {rows === undefined ? (
-          <Button
-            startIcon={<UploadFile />}
-            onClick={() => fileInput.current?.click()}
-            sx={{ mr: "auto" }}
-          >
-            Upload a file
-          </Button>
-        ) : (
-          <Button onClick={() => setRows(undefined)} disabled={adding} sx={{ mr: "auto" }}>
-            Back to text
-          </Button>
-        )}
-        {failed > 0 && (
-          <Button onClick={removeFailed} disabled={adding}>
-            Remove {failed} failed {failed === 1 ? "row" : "rows"}
-          </Button>
-        )}
-        <Button onClick={onClose}>Cancel</Button>
-        {rows === undefined ? (
-          <Button variant="contained" onClick={() => review(text)} disabled={text.trim() === ""}>
-            Review
-          </Button>
-        ) : (
-          <Button
-            variant="contained"
-            onClick={() => void add(rows)}
-            disabled={adding || rows.length === 0}
-          >
-            {adding
-              ? "Checking files…"
-              : `Add ${rows.length} ${rows.length === 1 ? "track" : "tracks"}`}
-          </Button>
-        )}
-      </DialogActions>
-    </>
+          ))}
+        </Box>
+      )}
+      {error && <InlineAlert severity="error">{error}</InlineAlert>}
+    </ModalDialogLayout>
   );
 }
 
@@ -467,12 +468,7 @@ function RequestRow({
             </Field>
           )}
         </Box>
-        <IconButton
-          aria-label={`Remove ${name}`}
-          size="small"
-          onClick={onRemove}
-          disabled={disabled}
-        >
+        <IconButton label={`Remove ${name}`} size="small" onClick={onRemove} disabled={disabled}>
           <Close fontSize="small" />
         </IconButton>
       </Box>
@@ -608,21 +604,14 @@ function Choice<Value extends string>({
   onChange,
 }: ChoiceProps<Value>) {
   return (
-    <TextField
-      select
-      size="small"
+    <SelectField
+      native
       label={label}
       value={value ?? ""}
       disabled={disabled}
-      onChange={(event) => onChange((event.target.value || undefined) as Value | undefined)}
-      slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
-    >
-      <option value="">{empty}</option>
-      {options.map(([option, optionLabel]) => (
-        <option key={option} value={option}>
-          {optionLabel}
-        </option>
-      ))}
-    </TextField>
+      emptyOption={empty}
+      options={options.map(([option, optionLabel]) => ({ value: option, label: optionLabel }))}
+      onChange={(next) => onChange(next || undefined)}
+    />
   );
 }

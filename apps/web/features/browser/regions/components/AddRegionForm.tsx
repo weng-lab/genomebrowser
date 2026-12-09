@@ -1,11 +1,11 @@
 "use client";
 
 import Add from "@mui/icons-material/Add";
-import Button from "@mui/material/Button";
-import TextField from "@mui/material/TextField";
 import type { BrowserStoreInstance, GenomicRegion } from "@weng-lab/genomebrowser";
 import { useRef, useState } from "react";
-import { FormCard, FormCardActions, formButtonSx } from "../../../../shared/ui/FormCard";
+import { Button } from "../../../../shared/ui/Button";
+import { FormCard, FormCardActions } from "../../../../shared/ui/FormCard";
+import { TextField } from "../../../../shared/ui/TextField";
 import { isSearchOpen, RegionSearchFields, useRegionSearch } from "./RegionSearchFields";
 
 type AddRegionFormProps = {
@@ -77,7 +77,7 @@ export function AddRegionForm({
             size="small"
             startIcon={<Add />}
             onClick={() => search.open(browserStore.getState().region)}
-            sx={{ ...formButtonSx, alignSelf: "flex-start" }}
+            sx={{ alignSelf: "flex-start" }}
           >
             {search.searchingGenes ? "Add by coordinates or gene" : "Add by coordinates"}
           </Button>

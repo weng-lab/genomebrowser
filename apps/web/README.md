@@ -88,9 +88,9 @@ pnpm web test
 
 `evals/` holds model evals of the agent's judgment. They stub every browser tool, but the agent still lists its tools from the app, so start `pnpm dev` with Redis running, then run `pnpm web eval` from the repository root. They call the real model, so they cost tokens and are not part of `pnpm verify`; use `--repeat` to see how stable a result is.
 
-## Design gallery
+## Storybook
 
-`pnpm web design` serves the shared components in `shared/ui/` at `http://localhost:3100`, without sign-in or a database.
+`pnpm web storybook` serves the design system tokens and shared components in `shared/ui/` at `http://localhost:6006`, without sign-in or a database. `pnpm web storybook:build` writes a static build to `apps/web/storybook-static/`.
 
 ## Connect an MCP client
 

@@ -1,8 +1,10 @@
+"use client";
+
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { ReactNode, Ref } from "react";
+import { IconButton } from "./IconButton";
+import { tokens } from "./tokens";
 
 export type SectionAction = {
   /** The button's name, which its tooltip shows. */
@@ -28,7 +30,10 @@ export type SectionHeaderProps = {
   actions?: readonly SectionAction[];
 };
 
-/** A section's heading, with its named icon actions at the right end. */
+/**
+ * A section's heading with an optional item count and named icon actions at the right end.
+ * For small uppercase labels above a list without actions, use `SectionLabel`.
+ */
 export function SectionHeader({
   title,
   count,
@@ -54,18 +59,19 @@ export function SectionHeader({
         )}
       </Typography>
       {actions.map(({ label, icon, onClick, expanded, controls, ref }) => (
-        <Tooltip key={label} title={label}>
-          <IconButton
-            ref={ref}
-            aria-label={label}
-            aria-expanded={expanded}
-            aria-controls={expanded ? controls : undefined}
-            onClick={onClick}
-            sx={actionSx}
-          >
-            {icon}
-          </IconButton>
-        </Tooltip>
+        <IconButton
+          key={label}
+          ref={ref}
+          label={label}
+          tooltip
+          tone="primary"
+          aria-expanded={expanded}
+          aria-controls={expanded ? controls : undefined}
+          onClick={onClick}
+          sx={actionSx}
+        >
+          {icon}
+        </IconButton>
       ))}
     </Box>
   );
@@ -74,8 +80,7 @@ export function SectionHeader({
 /** A rounded square, tinted while the part it shows is open. */
 const actionSx = {
   p: 0.75,
-  borderRadius: 1.5,
-  color: "primary.main",
+  borderRadius: tokens.radius.control,
   "& svg": { fontSize: 22 },
   "&[aria-expanded='true']": { bgcolor: "action.selected", color: "text.secondary" },
 } as const;

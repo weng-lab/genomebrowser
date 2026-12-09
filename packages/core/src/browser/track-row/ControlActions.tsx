@@ -22,12 +22,7 @@ export function ControlActions({
   size?: number;
 }) {
   return (
-    <Stack
-      role="toolbar"
-      aria-label={label}
-      alignItems="center"
-      onPointerDown={(event) => event.stopPropagation()}
-    >
+    <Stack role="toolbar" aria-label={label} alignItems="center">
       {actions.map((action) => (
         <ControlTooltip key={action.label} title={action.label} placement="right">
           <span>
@@ -67,7 +62,12 @@ export function ControlActionsPopover({
       anchorOrigin={{ vertical: "center", horizontal: "right" }}
       transformOrigin={{ vertical: "center", horizontal: "left" }}
       slotProps={{
-        paper: { role: "dialog", "aria-label": label, sx: { ml: 0.5, p: 0.5, borderRadius: 1 } },
+        paper: {
+          role: "dialog",
+          "aria-label": label,
+          onPointerDown: (event) => event.stopPropagation(),
+          sx: { ml: 0.5, p: 0.5, borderRadius: 1 },
+        },
       }}
     >
       <ControlActions label={label} actions={actions} />

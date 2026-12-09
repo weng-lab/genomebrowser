@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { Button } from "../../../shared/ui/Button";
+import { InlineAlert } from "../../../shared/ui/InlineAlert";
+import { StatusMessage } from "../../../shared/ui/StatusMessage";
+import { TextField } from "../../../shared/ui/TextField";
 import { AccountSettingsError, requestAgentPreferences } from "../../account/settings";
 
 const maxLength = 1_000;
@@ -99,18 +100,17 @@ export function AgentPreferencesSetting() {
           htmlInput: { maxLength, "aria-describedby": description },
         }}
         helperText={`${draft.length}/${maxLength}`}
-        fullWidth
         multiline
         minRows={3}
         maxRows={10}
-        size="small"
       />
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
-        <Button type="submit" size="small" variant="contained" disabled={!changed || busy}>
+        <Button type="submit" size="small" variant="primary" disabled={!changed || busy}>
           Save
         </Button>
         {changed && (
           <Button
+            variant="neutral"
             size="small"
             disabled={busy}
             onClick={() => {
@@ -121,31 +121,24 @@ export function AgentPreferencesSetting() {
             Discard
           </Button>
         )}
-        <Typography component="output" variant="body2" color="text.secondary">
-          {status}
-        </Typography>
+        {status && <StatusMessage message={status} />}
       </Stack>
       {state.status === "failed" && (
-        <Alert
+        <InlineAlert
           severity="error"
           sx={{ mt: 1 }}
-          action={
-            saved === undefined && (
-              <Button
-                color="inherit"
-                size="small"
-                onClick={() => {
+          actionLabel={saved === undefined ? "Retry" : undefined}
+          onAction={
+            saved === undefined
+              ? () => {
                   setState({ status: "loading" });
                   setAttempt((value) => value + 1);
-                }}
-              >
-                Retry
-              </Button>
-            )
+                }
+              : undefined
           }
         >
           {state.error}
-        </Alert>
+        </InlineAlert>
       )}
     </Box>
   );
