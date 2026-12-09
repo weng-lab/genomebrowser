@@ -107,7 +107,7 @@ The SVG has `role="group"` and the accessible name `Genome browser`. The `scale`
 
 New browser stores default to a 24-unit left margin. Settings and top/bottom actions stack vertically on tall tracks. For rows shorter than 80 logical units (including the title), click the vertical bar's dots to open the same actions in a compact MUI popup. Escape or clicking outside closes it. The arrows move a track to the top or bottom of its current set, or the unpinned standalone order. Pinned tracks cannot move.
 
-Dragging over the middle half of another standalone track outlines both tracks; releasing creates a track set. The top and bottom quarters show the reorder line instead. See [track sets](trackSets.md#dragging-and-membership).
+Start a drag anywhere on the left control bar of a standalone track or set member. Dragging over the middle half of another standalone track outlines both tracks; releasing creates a track set. The top and bottom quarters show the reorder line instead. See [track sets](trackSets.md#dragging-and-membership).
 
 Existing explicit margins, including widths restored from saved sessions, remain unchanged. Set `marginWidth: 24` for the compact column when configuring a browser. Controls, tooltips, and popups inherit the host's MUI theme. Control hints dismiss when an interaction starts, a menu is opened, Escape is pressed, or the window loses focus, scrolls, or resizes. They return on a fresh hover or keyboard Tab focus; restored focus after activating a control does not reopen a stale hint. Individual settings forms and their dialog remain the same.
 

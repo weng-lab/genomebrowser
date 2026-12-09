@@ -4,7 +4,7 @@ Import all runtime APIs and types below from `@weng-lab/genomebrowser`. The pack
 
 ## Browse by area
 
-- [Browser setup](01-browserSetup/README.md): Render a browser, create its stores, and access them from hosted components.
+- [Browser setup](01-browserSetup/README.md): Render a browser, create its stores, and use the track controls.
 - [Assemblies and regions](02-assembliesAndRegions/README.md): Choose sequence definitions and parse or validate genomic regions.
 - [Track definition](03-trackDefinition/README.md): Define modules, create instances, fetch data, and supply settings forms.
 - [Renderer integration](04-rendererIntegration/README.md): Draw track data and connect SVG content to interactions, tooltips, and automatic sizing.

@@ -173,6 +173,7 @@ export function TrackFrame({
           stroke={theme.palette.divider}
           strokeWidth={0.5}
           fill={track.base.color}
+          pointerEvents="none"
         />
         <TrackControls
           key={compactControls ? "compact" : "inline"}
@@ -187,6 +188,7 @@ export function TrackFrame({
           x2={controlWidth}
           y1={0}
           y2={wrapperHeight}
+          pointerEvents="none"
         />
       </g>
       <TrackShade
