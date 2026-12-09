@@ -107,18 +107,30 @@ function collectionTrack({
   return { id, entry, ...(origin !== null && { origin }) };
 }
 
-/** Fails unless every Library track a new track names as its origin exists for `assembly`. */
-async function checkOrigins(assembly: string, tracks: readonly NewTrack[]) {
+/**
+ * The assembly of each Library track that new tracks name as their origin. Fails for an origin
+ * the Library doesn't have. It reads Library files, so call it before taking any lock.
+ */
+async function findOrigins(tracks: readonly NewTrack[]): Promise<ReadonlyMap<string, string>> {
   const origins = [...new Set(tracks.flatMap(({ origin }) => origin ?? []))];
   const found = await findLibraryTracks(origins);
-  for (const origin of origins) {
-    const library = found.get(origin);
-    if (!library)
-      throw new CollectionsError("TRACK_NOT_FOUND", `No Library track found for ID ${origin}`);
-    if (library.assembly !== assembly)
+  return new Map(
+    origins.map((origin) => {
+      const library = found.get(origin);
+      if (!library)
+        throw new CollectionsError("TRACK_NOT_FOUND", `No Library track found for ID ${origin}`);
+      return [origin, library.assembly];
+    }),
+  );
+}
+
+/** Fails unless every origin `findOrigins` found is a Library track for `assembly`. */
+function checkOrigins(assembly: string, origins: ReadonlyMap<string, string>) {
+  for (const [origin, library] of origins) {
+    if (library !== assembly)
       throw new CollectionsError(
         "ASSEMBLY_MISMATCH",
-        `Library track ${origin} is for ${library.assembly}, not ${assembly}`,
+        `Library track ${origin} is for ${library}, not ${assembly}`,
       );
   }
 }
@@ -239,8 +251,9 @@ export function createCollections({
     owner: string,
     collection: CollectionRow,
     tracks: readonly NewTrack[],
+    origins: ReadonlyMap<string, string>,
   ) {
-    await checkOrigins(collection.assembly, tracks);
+    checkOrigins(collection.assembly, origins);
     const held = await countTracks(tx, collection.id);
     roomFor("A collection holds", maxCollectionTracks, held, tracks.length);
     const added = await insertTracks(tx, collection.id, tracks);
@@ -335,7 +348,7 @@ export function createCollections({
     async create(input) {
       const owner = await actingUser();
       const { assembly, name, tracks = [] } = parse(createCollectionInputSchema, input);
-      await checkOrigins(assembly, tracks);
+      checkOrigins(assembly, await findOrigins(tracks));
       roomFor("A collection holds", maxCollectionTracks, 0, tracks.length);
       return db.transaction(async (tx) => {
         await lockOwner(tx, owner);
@@ -369,16 +382,17 @@ export function createCollections({
     async addTracks(id, input) {
       const owner = await actingUser();
       const { tracks } = parse(addTracksInputSchema, input);
+      const origins = await findOrigins(tracks);
       return db.transaction(async (tx) => {
         await lockOwner(tx, owner);
-        return addTo(tx, owner, await lockCollection(tx, owner, id), tracks);
+        return addTo(tx, owner, await lockCollection(tx, owner, id), tracks, origins);
       });
     },
 
     async saveTracks(input) {
       const owner = await actingUser();
       const { assembly, tracks } = parse(saveTracksInputSchema, input);
-      await checkOrigins(assembly, tracks);
+      const origins = await findOrigins(tracks);
       return db.transaction(async (tx) => {
         // Serialized with creations, so concurrent saves create one default collection.
         await lockOwner(tx, owner);
@@ -396,7 +410,7 @@ export function createCollections({
         const collection =
           existing ??
           (await createRow(tx, owner, { assembly, name: defaultCollectionName, isDefault: true }));
-        return addTo(tx, owner, collection, tracks);
+        return addTo(tx, owner, collection, tracks, origins);
       });
     },
 
