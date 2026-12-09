@@ -1,21 +1,19 @@
 "use client";
 
 import Add from "@mui/icons-material/Add";
-import Search from "@mui/icons-material/Search";
 import Box from "@mui/material/Box";
-import InputAdornment from "@mui/material/InputAdornment";
-import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 import { useId, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { DeleteAllButton } from "../../../shared/ui/DeleteAllButton";
+import { SearchField } from "../../../shared/ui/SearchField";
+import { SectionHeader } from "../../../shared/ui/SectionHeader";
+import { SectionLabel } from "../../../shared/ui/SectionLabel";
 import type { Session } from "../schema";
 import type { SessionState } from "../session";
 import { byRecent, formatSavedPeriod } from "../sessionDetails";
 import { useSession } from "../SessionProvider";
-import { DeleteAllButton } from "../../../shared/ui/DeleteAllButton";
-import { SectionHeader } from "../../../shared/ui/SectionHeader";
 import { NewSessionForm } from "./NewSessionForm";
-import { labelSx, SessionList, SessionListStatus } from "./SessionList";
+import { SessionList, SessionListStatus } from "./SessionList";
 
 type SessionsPanelProps = {
   /** Whether the New session form is open below the heading. */
@@ -53,24 +51,7 @@ export function SessionsPanel({ creating, onCreatingChange }: SessionsPanelProps
   return (
     <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
       <Box component="search" sx={{ px: 1.5, pt: 1.5 }}>
-        <TextField
-          type="search"
-          size="small"
-          fullWidth
-          placeholder="Search sessions"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          slotProps={{
-            htmlInput: { "aria-label": "Search sessions" },
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <Search fontSize="small" />
-                </InputAdornment>
-              ),
-            },
-          }}
-        />
+        <SearchField placeholder="Search sessions" value={query} onChange={setQuery} />
       </Box>
       <Box sx={{ px: 1.5, pt: 1, pb: 1 }}>
         <SectionHeader
@@ -96,16 +77,9 @@ export function SessionsPanel({ creating, onCreatingChange }: SessionsPanelProps
       <Box sx={{ flexGrow: 1, minHeight: 0, overflow: "auto", px: 1, pb: 1 }}>
         {groupBy(ids, periods).map(({ period, ids }, index) => (
           <Box component="section" key={period} aria-labelledby={`${headingId}-${index}`}>
-            <Typography
-              id={`${headingId}-${index}`}
-              component="h4"
-              variant="caption"
-              display="block"
-              color="text.secondary"
-              sx={labelSx}
-            >
+            <SectionLabel id={`${headingId}-${index}`} component="h4">
               {period}
-            </Typography>
+            </SectionLabel>
             {/* The heading says when they were saved, so rows leave it out. */}
             <SessionList ids={ids} aria-labelledby={`${headingId}-${index}`} />
           </Box>

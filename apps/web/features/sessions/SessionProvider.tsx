@@ -1,11 +1,5 @@
 "use client";
 
-import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
 import { useParams, useRouter } from "next/navigation";
 import {
   createContext,
@@ -17,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useStore } from "zustand";
+import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { UndoSnackbar } from "../../shared/ui/UndoSnackbar";
 import { createStores } from "../browser/assemblies";
 import { sessionIdSchema } from "./schema";
@@ -99,18 +94,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       <HoldContext value={setHold}>{children}</HoldContext>
       {/* Here rather than in a list, so it outlasts the menu or panel the deletion came from. */}
       <SessionDeleted />
-      <Dialog open={prompt !== undefined} onClose={stay} maxWidth="xs">
-        <DialogTitle>Switch sessions?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>{prompt}</DialogContentText>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={stay}>Stay</Button>
-          <Button variant="contained" onClick={() => answer(true)}>
-            Switch
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={prompt !== undefined}
+        title="Switch sessions?"
+        text={prompt}
+        cancelLabel="Stay"
+        confirmLabel="Switch"
+        onConfirm={() => answer(true)}
+        onClose={stay}
+      />
     </SessionContext>
   );
 }

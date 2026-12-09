@@ -1,16 +1,13 @@
 "use client";
 
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Popover from "@mui/material/Popover";
 import Slider from "@mui/material/Slider";
-import TextField from "@mui/material/TextField";
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
-import { readHex } from "./color";
-import { formButtonSx } from "./FormCard";
-
-/** Where the picker starts when it is given no color, or one it cannot read. */
-export const defaultPickerColor = "#1f6fe5";
+import { Button } from "./Button";
+import { defaultPickerColor, readHex } from "./color";
+import { TextField } from "./TextField";
+import { tokens } from "./tokens";
 
 /** A color as hue (0–360), saturation (0–1), and brightness (0–1). */
 type Hsv = { h: number; s: number; v: number };
@@ -125,10 +122,10 @@ export function ColorPicker({ initialColor, label, onApply, onCancel }: ColorPic
         />
       </Box>
       <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
-        <Button size="small" onClick={onCancel} sx={{ ...formButtonSx, color: "text.primary" }}>
+        <Button variant="neutral" size="small" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" variant="contained" size="small" disableElevation sx={formButtonSx}>
+        <Button type="submit" variant="primary" size="small">
           Apply
         </Button>
       </Box>
@@ -156,7 +153,7 @@ export function ColorPickerPopover({
       onClose={onClose}
       anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
       transformOrigin={{ vertical: "top", horizontal: "left" }}
-      slotProps={{ paper: { sx: { borderRadius: 3 } } }}
+      slotProps={{ paper: { sx: { borderRadius: tokens.radius.overlay } } }}
     >
       {/* The popover mounts it only while open, so each opening starts from `initialColor`. */}
       <ColorPicker
