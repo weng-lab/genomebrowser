@@ -47,6 +47,11 @@ export const collectionTracksTable = pgTable(
       .references(() => collectionsTable.id, { onDelete: "cascade" }),
     /** Orders a collection's tracks by when they were added. */
     position: bigserial({ mode: "number" }).notNull(),
+    /**
+     * The track as a session snapshot's track, without its ID, in the current snapshot version.
+     * Entries carry no version of their own: a migration that changes the snapshot's track
+     * shape rewrites the stored entries too, as they never leave the server unconverted.
+     */
     entry: jsonb().$type<TrackEntry>().notNull(),
     /** The Library track this one was copied from, if any. */
     origin: text(),

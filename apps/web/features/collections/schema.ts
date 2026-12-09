@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { maxSessionBytes, maxSessionTracks } from "../browser/limits.ts";
 import { browserSnapshotSchema } from "../browser/snapshot.ts";
+import { maxTrackMetadataBytes, metadataBytes } from "../browser/trackMetadata.ts";
 
 // The limits of one account's collections. Change them here.
 /** The most collections an account keeps, across assemblies. */
@@ -23,6 +25,24 @@ export const trackEntrySchema = snapshotTrackSchema.omit({ source: true }).exten
   base: snapshotTrackSchema.shape.base.omit({ id: true }),
 });
 export type TrackEntry = z.infer<typeof trackEntrySchema>;
+
+/**
+ * The most bytes of JSON one track may take in a collection: a session's share per track, so
+ * any collection track fits in a session. Its metadata has the session's per-track limit too.
+ */
+export const maxCollectionTrackBytes = Math.floor(maxSessionBytes / maxSessionTracks);
+
+const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+/** A track entry a request stores, within the limits a session puts on one track. */
+const storedEntrySchema = trackEntrySchema
+  .refine((entry) => !entry.metadata || metadataBytes(entry.metadata) <= maxTrackMetadataBytes, {
+    message: `A track's metadata is limited to ${maxTrackMetadataBytes.toLocaleString("en-US")} bytes as JSON`,
+    path: ["metadata"],
+  })
+  .refine((entry) => jsonBytes(entry) <= maxCollectionTrackBytes, {
+    message: `A track is limited to ${maxCollectionTrackBytes.toLocaleString("en-US")} bytes as JSON`,
+  });
 
 /** Collections and their tracks are named by database-generated UUIDs. */
 export const collectionIdSchema = z.uuid();
@@ -70,7 +90,7 @@ export type CollectionsOverview = z.infer<typeof collectionsOverviewSchema>;
 
 /** A track to add: its entry, and the Library track it was copied from, if any. */
 export const newTrackSchema = z.strictObject({
-  entry: trackEntrySchema,
+  entry: storedEntrySchema,
   origin: libraryTrackIdSchema.optional(),
 });
 export type NewTrack = z.infer<typeof newTrackSchema>;
@@ -103,7 +123,7 @@ export const saveTracksInputSchema = z.strictObject({
 });
 export type SaveTracksInput = z.input<typeof saveTracksInputSchema>;
 
-export const editTrackInputSchema = z.strictObject({ entry: trackEntrySchema });
+export const editTrackInputSchema = z.strictObject({ entry: storedEntrySchema });
 
 export const collectionTracksInputSchema = z.strictObject({ trackIds: trackIdsSchema });
 
