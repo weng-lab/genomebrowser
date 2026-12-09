@@ -137,9 +137,24 @@ export async function readLibraryCollection(id: string): Promise<LibraryTrack[]>
   }));
 }
 
+/** Library collections `findLibraryTracks` has read, by ID, so the server parses each file once. */
+const readCollections = new Map<string, Promise<LibraryTrack[]>>();
+
+function readOnce(id: string) {
+  let read = readCollections.get(id);
+  if (!read) {
+    read = readLibraryCollection(id);
+    readCollections.set(id, read);
+    // Forgotten on failure, so the next lookup tries again.
+    void read.catch(() => readCollections.delete(id));
+  }
+  return read;
+}
+
 /**
- * The Library tracks that qualified track IDs name, with their collection's assembly, loading
- * each collection named once. IDs that name no Library track are left out.
+ * The Library tracks that qualified track IDs name, with their collection's assembly, reading
+ * each collection named once and keeping it for later lookups. IDs that name no Library track are
+ * left out.
  */
 export async function findLibraryTracks(
   ids: readonly string[],
@@ -149,7 +164,7 @@ export async function findLibraryTracks(
   const collections = libraryCollections().filter(({ id }) => named.has(id));
   const found = new Map<string, LibraryTrack & { assembly: string }>();
   for (const { id, assembly } of collections) {
-    for (const track of await readLibraryCollection(id)) {
+    for (const track of await readOnce(id)) {
       if (wanted.has(track.id)) found.set(track.id, { ...track, assembly });
     }
   }

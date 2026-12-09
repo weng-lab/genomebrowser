@@ -54,4 +54,12 @@ describe("Library", () => {
       entry: { base: { title: "Aggregate DNase, all ENCODE biosamples" } },
     });
   });
+
+  it("parses a Library file once for every lookup that names it", async () => {
+    const id = "encode-aggregate-signals::dnase";
+    const first = await findLibraryTracks([id]);
+    const second = await findLibraryTracks([id, "encode-aggregate-signals::atac"]);
+    // The same parsed entry, not one parsed again.
+    expect(second.get(id)?.entry).toBe(first.get(id)?.entry);
+  });
 });
