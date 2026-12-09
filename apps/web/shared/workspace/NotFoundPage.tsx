@@ -1,9 +1,9 @@
 "use client";
 
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import Link from "next/link";
+import { Button } from "../ui/Button";
 import { WorkspacePage } from "./WorkspacePage";
 
 export function NotFoundPage() {
@@ -24,7 +24,7 @@ export function NotFoundPage() {
           404
         </Typography>
         <Typography color="text.secondary">The page you’re looking for doesn’t exist.</Typography>
-        <Button component={Link} href="/browser" variant="contained">
+        <Button component={Link} href="/browser" variant="primary">
           Back to browser
         </Button>
       </Box>

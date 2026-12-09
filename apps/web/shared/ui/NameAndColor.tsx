@@ -1,9 +1,9 @@
 "use client";
 
 import Box from "@mui/material/Box";
-import TextField from "@mui/material/TextField";
 import { useState } from "react";
 import { SwatchPicker, type SwatchPickerProps } from "./SwatchPicker";
+import { TextField } from "./TextField";
 
 type NameAndColorProps = {
   /** The name field's accessible name and placeholder, such as "Region name". */

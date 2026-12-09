@@ -3,7 +3,8 @@
 import Paper from "@mui/material/Paper";
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
-import { FormCardActions, formCardSx } from "../../../../shared/ui/FormCard";
+import { FormCardActions } from "../../../../shared/ui/FormCard";
+import { formCardSx } from "../../../../shared/ui/tokens";
 
 type FieldGroupProps = {
   /** The group's accessible name, such as Coordinates. */
