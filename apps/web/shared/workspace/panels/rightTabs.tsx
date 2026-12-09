@@ -55,7 +55,8 @@ function reduce(state: TabState, action: TabAction): TabState {
       return { open, active };
     }
     case "forget": {
-      const open = state.open.filter((id) => !action.ids.includes(id));
+      const forgotten = new Set(action.ids);
+      const open = state.open.filter((id) => !forgotten.has(id));
       if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
       const active =
         state.active !== undefined && open.includes(state.active) ? state.active : open[0];
