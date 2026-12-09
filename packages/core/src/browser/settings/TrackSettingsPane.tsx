@@ -1,4 +1,7 @@
+import { useState } from "react";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
+import type { TrackMutationResult } from "../../modules/types";
 import Button from "@mui/material/Button";
 import { TrackSettingsFields } from "./TrackSettingsFields";
 import { PinGlyph, RemoveGlyph, useTrackSettingsActions } from "./trackSettingsActions";
@@ -11,6 +14,9 @@ import { PinGlyph, RemoveGlyph, useTrackSettingsActions } from "./trackSettingsA
 export function TrackSettingsPane({ trackId }: { trackId: string }) {
   const { title, isPinned, pinLabel, isInteractionBlocked, togglePin, remove } =
     useTrackSettingsActions(trackId);
+  // Why the last pin or remove did nothing, such as while interactions are blocked.
+  const [error, setError] = useState<string>();
+  const report = (result: TrackMutationResult) => setError(result.ok ? undefined : result.error);
   if (!title) return null;
 
   return (
@@ -22,7 +28,7 @@ export function TrackSettingsPane({ trackId }: { trackId: string }) {
           startIcon={<PinGlyph pinned={isPinned} />}
           aria-pressed={isPinned}
           disabled={isInteractionBlocked}
-          onClick={togglePin}
+          onClick={() => report(togglePin())}
         >
           {pinLabel}
         </Button>
@@ -32,11 +38,12 @@ export function TrackSettingsPane({ trackId }: { trackId: string }) {
           color="error"
           startIcon={<RemoveGlyph />}
           disabled={isInteractionBlocked}
-          onClick={remove}
+          onClick={() => report(remove())}
         >
           Remove track
         </Button>
       </Box>
+      {error && <Alert severity="error">{error}</Alert>}
       <TrackSettingsFields trackId={trackId} />
     </Box>
   );

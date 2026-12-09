@@ -1,3 +1,4 @@
+import type { TrackMutationResult } from "../../modules/types";
 import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextState";
 import {
   findTrackSet,
@@ -19,10 +20,10 @@ export type TrackSettingsActions = {
   pinLabel: string;
   /** Whether browser interactions are blocked, which blocks both actions. */
   isInteractionBlocked: boolean;
-  /** Pins or unpins the track, or its whole track set. */
-  togglePin: () => void;
-  /** Removes the track, and returns whether it was removed. */
-  remove: () => boolean;
+  /** Pins or unpins the track, or its whole track set, and returns why it could not. */
+  togglePin: () => TrackMutationResult;
+  /** Removes the track, and returns why it could not. */
+  remove: () => TrackMutationResult;
 };
 
 /**
@@ -61,7 +62,7 @@ export function useTrackSettingsActions(trackId: string): TrackSettingsActions {
           getToggledTrackPins(useTrackStore.getState(), trackSet?.trackIds ?? [trackId]),
         ),
       ),
-    remove: () => runTrackMutation(() => removeTrack(trackId)).ok,
+    remove: () => runTrackMutation(() => removeTrack(trackId)),
   };
 }
 
@@ -75,13 +76,13 @@ export type TrackSetSettingsActions = {
   pinLabel: string;
   /** Whether browser interactions are blocked, which blocks both actions. */
   isInteractionBlocked: boolean;
-  /** Pins or unpins every track in the set. */
-  togglePin: () => void;
+  /** Pins or unpins every track in the set, and returns why it could not. */
+  togglePin: () => TrackMutationResult;
   /**
-   * Removes the track set, keeping its tracks as standalone tracks, and returns whether it was
-   * removed.
+   * Removes the track set, keeping its tracks as standalone tracks, and returns why it could
+   * not.
    */
-  remove: () => boolean;
+  remove: () => TrackMutationResult;
 };
 
 /**
@@ -106,7 +107,7 @@ export function useTrackSetSettingsActions(trackSetId: string): TrackSetSettings
       runTrackMutation(() =>
         setPinnedTrackIds(getToggledTrackPins(useTrackStore.getState(), trackSet?.trackIds ?? [])),
       ),
-    remove: () => runTrackMutation(() => ungroupTrackSet(trackSetId)).ok,
+    remove: () => runTrackMutation(() => ungroupTrackSet(trackSetId)),
   };
 }
 

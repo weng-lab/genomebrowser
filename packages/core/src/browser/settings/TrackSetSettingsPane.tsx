@@ -1,4 +1,7 @@
+import { useState } from "react";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
+import type { TrackMutationResult } from "../../modules/types";
 import Button from "@mui/material/Button";
 import { TrackSetSettingsFields } from "./TrackSetSettingsFields";
 import { PinGlyph, RemoveGlyph, useTrackSetSettingsActions } from "./trackSettingsActions";
@@ -11,6 +14,9 @@ import { PinGlyph, RemoveGlyph, useTrackSetSettingsActions } from "./trackSettin
 export function TrackSetSettingsPane({ trackSetId }: { trackSetId: string }) {
   const { title, isPinned, pinLabel, isInteractionBlocked, togglePin, remove } =
     useTrackSetSettingsActions(trackSetId);
+  // Why the last pin or remove did nothing, such as while interactions are blocked.
+  const [error, setError] = useState<string>();
+  const report = (result: TrackMutationResult) => setError(result.ok ? undefined : result.error);
   if (title === undefined) return null;
 
   return (
@@ -22,7 +28,7 @@ export function TrackSetSettingsPane({ trackSetId }: { trackSetId: string }) {
           startIcon={<PinGlyph pinned={isPinned} />}
           aria-pressed={isPinned}
           disabled={isInteractionBlocked}
-          onClick={togglePin}
+          onClick={() => report(togglePin())}
         >
           {pinLabel}
         </Button>
@@ -32,11 +38,12 @@ export function TrackSetSettingsPane({ trackSetId }: { trackSetId: string }) {
           title="Keep all member tracks as standalone tracks"
           startIcon={<RemoveGlyph />}
           disabled={isInteractionBlocked}
-          onClick={remove}
+          onClick={() => report(remove())}
         >
           Remove track set
         </Button>
       </Box>
+      {error && <Alert severity="error">{error}</Alert>}
       <TrackSetSettingsFields trackSetId={trackSetId} />
     </Box>
   );

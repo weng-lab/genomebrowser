@@ -14,6 +14,7 @@ import {
   type TrackMutationResult,
   type TrackSettingsProps,
   TrackSettingsFields,
+  useTrackSetSettingsActions,
   useTrackSettingsActions,
 } from "../../src/lib";
 
@@ -484,6 +485,58 @@ describe("browser settings workflows", () => {
       expect(useTrackStore.getState().trackSets).toEqual([]);
       expect(useTrackStore.getState().getTrack("second")).toBeDefined();
       expect(pane.childElementCount).toBe(0);
+    } finally {
+      pane.remove();
+    }
+  });
+
+  it("returns why a pane's pin or remove did nothing, so the pane can say", async () => {
+    const tracks = ["first", "second"].map((id) =>
+      signalModule.create({ base: { id, title: id }, config: { url: "YOUR_URL_HERE" } }),
+    );
+    const useTrackStore = createTrackStore({
+      modules: [signalModule],
+      tracks,
+      trackSets: [{ id: "signals", title: "Signals", trackIds: ["first", "second"] }],
+    });
+    await mountBrowser(useTrackStore);
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    let track: ReturnType<typeof useTrackSettingsActions> | undefined;
+    let trackSet: ReturnType<typeof useTrackSetSettingsActions> | undefined;
+    function TrackPane({ id }: { id: string }) {
+      track = useTrackSettingsActions(id);
+      return null;
+    }
+    function SetPane({ id }: { id: string }) {
+      trackSet = useTrackSetSettingsActions(id);
+      return null;
+    }
+    try {
+      await act(async () =>
+        root?.render(
+          <GenomeBrowser
+            sizing="fixed"
+            browserStore={useBrowserStore}
+            trackStore={useTrackStore}
+            trackSettings={{
+              onOpen: () => {},
+              containers: new Map([["first", pane]]),
+              renderPane: (id) => <TrackPane id={id} />,
+            }}
+            trackSetSettings={{
+              onOpen: () => {},
+              containers: new Map([["signals", pane]]),
+              renderPane: (id) => <SetPane id={id} />,
+            }}
+          />,
+        ),
+      );
+      await blockInteractions();
+      for (const action of [track!.togglePin, track!.remove, trackSet!.togglePin, trackSet!.remove])
+        expect(action()).toMatchObject({ ok: false, code: "INTERACTION_BLOCKED" });
+      expect(useTrackStore.getState().trackSets).toHaveLength(1);
+      expect(useTrackStore.getState().getTrack("first")).toBeDefined();
     } finally {
       pane.remove();
     }

@@ -178,17 +178,17 @@ By default, each container shows the browser's pane: **Pin track** and **Remove 
 - `TrackSettingsFields` (`{ trackId: string }`) renders the track's settings: its module's settings form, then **Metadata** and **Download image**. They sit in a fieldset that is disabled while browser interactions are blocked.
 - `useTrackSettingsActions(trackId)` returns the track's pin and remove actions as `TrackSettingsActions`.
 
-| Field                  | Type                  | Description                                                                                         |
-| ---------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
-| `title`                | `string \| undefined` | The track's title, or `undefined` once the track is gone.                                           |
-| `color`                | `string \| undefined` | The track's color, or `undefined` once the track is gone.                                           |
-| `isPinned`             | `boolean`             | Whether the track, or the track set it belongs to, is pinned.                                       |
-| `pinLabel`             | `string`              | The pin action's name: **Pin track**, **Unpin track**, **Pin track set**, or **Unpin track set**.   |
-| `isInteractionBlocked` | `boolean`             | Whether browser interactions are blocked. Disable both actions while it is `true`.                  |
-| `togglePin`            | `() => void`          | Pins or unpins the track. A track in a set pins or unpins the whole set.                            |
-| `remove`               | `() => boolean`       | Removes the track and returns whether it was removed. Remove the track's container when it is gone. |
+| Field                  | Type                        | Description                                                                                                                   |
+| ---------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `title`                | `string \| undefined`       | The track's title, or `undefined` once the track is gone.                                                                     |
+| `color`                | `string \| undefined`       | The track's color, or `undefined` once the track is gone.                                                                     |
+| `isPinned`             | `boolean`                   | Whether the track, or the track set it belongs to, is pinned.                                                                 |
+| `pinLabel`             | `string`                    | The pin action's name: **Pin track**, **Unpin track**, **Pin track set**, or **Unpin track set**.                             |
+| `isInteractionBlocked` | `boolean`                   | Whether browser interactions are blocked. Disable both actions while it is `true`.                                            |
+| `togglePin`            | `() => TrackMutationResult` | Pins or unpins the track. A track in a set pins or unpins the whole set. Returns the store's result, with why it did nothing. |
+| `remove`               | `() => TrackMutationResult` | Removes the track and returns the store's result, with why it did nothing. Remove the track's container when it is gone.      |
 
-Both actions do nothing while interactions are blocked. Both hooks must render within the browser, as `renderPane`'s result does.
+Both actions do nothing while interactions are blocked, and return an `INTERACTION_BLOCKED` result; show its `error` so people know why. Both hooks must render within the browser, as `renderPane`'s result does.
 
 ```tsx
 import { TrackSettingsFields, useTrackSettingsActions } from "@weng-lab/genomebrowser";
@@ -238,15 +238,15 @@ Build your own pane from these, which must render within the browser, as `render
 - `TrackSetSettingsFields` (`{ trackSetId: string }`) renders the track set's settings, without the window's **Remove track set** and **Close**. A track set that no longer exists renders nothing.
 - `useTrackSetSettingsActions(trackSetId)` returns `TrackSetSettingsActions`:
 
-| Field                  | Type                  | Description                                                                                         |
-| ---------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
-| `title`                | `string \| undefined` | The track set's title, or `undefined` once the set is gone.                                         |
-| `isPinned`             | `boolean`             | Whether the track set is pinned.                                                                    |
-| `pinLabel`             | `string`              | **Pin track set** or **Unpin track set**.                                                           |
-| `isInteractionBlocked` | `boolean`             | Whether browser interactions are blocked. Disable both actions while it is `true`.                  |
-| `togglePin`            | `() => void`          | Pins or unpins every track in the set.                                                              |
-| `remove`               | `() => boolean`       | Removes the track set, keeping its tracks as standalone tracks, and returns whether it was removed. |
+| Field                  | Type                        | Description                                                                                     |
+| ---------------------- | --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `title`                | `string \| undefined`       | The track set's title, or `undefined` once the set is gone.                                     |
+| `isPinned`             | `boolean`                   | Whether the track set is pinned.                                                                |
+| `pinLabel`             | `string`                    | **Pin track set** or **Unpin track set**.                                                       |
+| `isInteractionBlocked` | `boolean`                   | Whether browser interactions are blocked. Disable both actions while it is `true`.              |
+| `togglePin`            | `() => TrackMutationResult` | Pins or unpins every track in the set, and returns the store's result.                          |
+| `remove`               | `() => TrackMutationResult` | Removes the track set, keeping its tracks as standalone tracks, and returns the store's result. |
 
-Both actions do nothing while interactions are blocked.
+Both actions do nothing while interactions are blocked, and return an `INTERACTION_BLOCKED` result; show its `error` so people know why.
 
 See [this reference area](README.md) or the [complete export index](../README.md#public-export-index) for related APIs.

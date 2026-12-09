@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextState";
+import { useGenomeBrowser } from "../state/browserContextState";
 import { getTrackSet } from "../state/trackSets";
 import { TrackSetSettingsFields } from "./TrackSetSettingsFields";
 import { TrackSetSettingsModal } from "./TrackSetSettingsModal";
+import { useTrackSetSettingsActions } from "./trackSettingsActions";
 import type { SettingsPosition } from "./types";
 
 /** Built-in track-set settings, mounted by the browser. */
@@ -20,8 +21,7 @@ export function DefaultTrackSetSettings({
 }) {
   const { useTrackStore } = useGenomeBrowser();
   const trackSet = useTrackStore((state) => getTrackSet(trackSetId, state.trackSets));
-  const removeTrackSet = useTrackStore((state) => state.ungroupTrackSet);
-  const { isInteractionBlocked, runTrackMutation } = useTrackMutationGate();
+  const { isInteractionBlocked, remove } = useTrackSetSettingsActions(trackSetId);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -46,7 +46,7 @@ export function DefaultTrackSetSettings({
           title="Keep all member tracks as standalone tracks"
           disabled={isInteractionBlocked}
           onClick={() => {
-            const result = runTrackMutation(() => removeTrackSet(trackSet.id));
+            const result = remove();
             setError(result.ok ? "" : result.error);
           }}
         >
