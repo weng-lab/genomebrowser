@@ -1,7 +1,6 @@
 "use client";
 
-import Portal from "@mui/material/Portal";
-import Snackbar from "@mui/material/Snackbar";
+import { StatusSnackbar } from "../../../shared/ui/StatusSnackbar";
 import { UndoSnackbar } from "../../../shared/ui/UndoSnackbar";
 import { useCollections } from "../CollectionsProvider";
 
@@ -14,6 +13,7 @@ export function CollectionsNotice() {
   const notice = useCollections((state) => state.notice);
   const undo = useCollections((state) => state.undo);
   const dismiss = useCollections((state) => state.dismiss);
+  const status = notice && !notice.undoable ? notice : undefined;
   return (
     <>
       <UndoSnackbar
@@ -23,25 +23,13 @@ export function CollectionsNotice() {
         onClose={() => void dismiss()}
         horizontal="center"
       />
-      <Portal>
-        <Snackbar
-          key={notice?.undoable ? undefined : notice?.key}
-          open={notice !== undefined && !notice.undoable}
-          message={notice?.message}
-          autoHideDuration={notice?.severity === "error" ? 8000 : 4000}
-          onClose={(_, reason) => {
-            // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-            if (reason !== "clickaway") void dismiss();
-          }}
-          anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-          slotProps={{
-            content: {
-              role: notice?.severity === "error" ? "alert" : "status",
-              sx: notice?.severity === "error" ? { bgcolor: "error.dark" } : undefined,
-            },
-          }}
-        />
-      </Portal>
+      <StatusSnackbar
+        id={status?.key}
+        message={status?.message ?? ""}
+        severity={status?.severity}
+        onClose={() => void dismiss()}
+        horizontal="center"
+      />
     </>
   );
 }
