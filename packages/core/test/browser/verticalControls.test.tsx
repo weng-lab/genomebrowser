@@ -21,7 +21,7 @@ afterEach(() => {
   probe?.unmount();
   probe = undefined;
 });
-async function mount() {
+async function mount(outsideHeight = 100) {
   const browserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10000 } },
     region: { chromosome: "chr1", start: 0, end: 1000 },
@@ -32,7 +32,10 @@ async function mount() {
     tracks: [
       module.create({ base: { id: "tall", title: "Tall", height: 100 }, config: {} }),
       module.create({ base: { id: "short", title: "Short", height: 16 }, config: {} }),
-      module.create({ base: { id: "outside", title: "Outside", height: 100 }, config: {} }),
+      module.create({
+        base: { id: "outside", title: "Outside", height: outsideHeight },
+        config: {},
+      }),
     ],
     trackSets: [{ id: "set", title: "Signals", trackIds: ["tall", "short"] }],
   });
@@ -52,6 +55,37 @@ async function click(label: string) {
   await probe!.measure(() =>
     button(label).dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
+}
+
+function dragEvents() {
+  const svg = document.querySelector('svg[aria-label="Genome browser"]')!;
+  Object.assign(svg, {
+    createSVGPoint: () => ({
+      x: 0,
+      y: 0,
+      matrixTransform() {
+        return { x: this.x, y: this.y };
+      },
+    }),
+    getScreenCTM: () => ({ inverse: () => ({}) }),
+  });
+  return (type: string, x: number, y: number, target: EventTarget = document) => {
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+    });
+    Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true } });
+    target.dispatchEvent(event);
+  };
+}
+
+function rowBounds(row: Element) {
+  return {
+    y: Number(row.getAttribute("transform")!.match(/translate\(0,([^)]+)\)/)![1]),
+    height: Number(row.getAttribute("data-track-height")),
+  };
 }
 
 it("keeps tall-track controls inline and opens short-track actions without changing individual settings", async () => {
@@ -119,32 +153,11 @@ describe.each([
     ["mostly horizontal movement", 8, 3, false],
   ])("handles %s without previewing a move", async (_, dx, dy, opensActions) => {
     const store = await mount();
-    const svg = document.querySelector('svg[aria-label="Genome browser"]')!;
-    Object.assign(svg, {
-      createSVGPoint: () => ({
-        x: 0,
-        y: 0,
-        matrixTransform() {
-          return { x: this.x, y: this.y };
-        },
-      }),
-      getScreenCTM: () => ({ inverse: () => ({}) }),
-    });
+    const pointer = dragEvents();
     const handle = button(handleLabel);
     const row = handle.closest("[data-track-id], [data-track-set-id]")!;
     const bar = handle.closest("foreignObject")!;
-    const rowY = Number(row.getAttribute("transform")!.match(/translate\(0,([^)]+)\)/)![1]);
-    const y = rowY + Number(bar.getAttribute("y")) + 8;
-    const pointer = (type: string, x: number, y: number, target: EventTarget) => {
-      const event = new MouseEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        clientX: x,
-        clientY: y,
-      });
-      Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true } });
-      target.dispatchEvent(event);
-    };
+    const y = rowBounds(row).y + Number(bar.getAttribute("y")) + 8;
     const before = store.getState();
     await probe!.measure(() => pointer("pointerdown", x, y, handle));
     await probe!.measure(() => pointer("pointermove", x + dx, y + dy, document));
@@ -154,4 +167,45 @@ describe.each([
     expect(Boolean(actions)).toBe(opensActions);
     expect(store.getState()).toBe(before);
   });
+});
+
+it.each([
+  ["Settings for Tall", 100, "short", "bottom", ["short", "tall", "outside"]],
+  ["Move Tall to bottom", 100, "short", "bottom", ["short", "tall", "outside"]],
+  ["Actions for track Short", 100, "tall", "top", ["short", "tall", "outside"]],
+  ["Settings for Outside", 100, "tall", "top", ["outside", "tall", "short"]],
+  ["Actions for track Outside", 16, "tall", "top", ["outside", "tall", "short"]],
+] as const)(
+  "drags from %s without running its click action",
+  async (label, height, targetId, edge, order) => {
+    const store = await mount(height);
+    const pointer = dragEvents();
+    const control = button(label);
+    const source = rowBounds(control.closest("[data-track-id]")!);
+    const target = rowBounds(document.querySelector(`[data-track-id="${targetId}"]`)!);
+    const y = target.y + (edge === "bottom" ? target.height - 1 : 1);
+    const before = store.getState();
+
+    await probe!.measure(() => pointer("pointerdown", 25, source.y + 8, control));
+    await probe!.measure(() => pointer("pointermove", 25, y));
+    expect(document.querySelector("[data-track-drag-overlay]")).not.toBeNull();
+    expect(store.getState()).toBe(before);
+    await probe!.measure(() => pointer("pointerup", 25, y));
+    expect(store.getState().order).toEqual(order);
+    expect(store.getState().trackSets).toEqual(before.trackSets);
+    expect(document.querySelector('[aria-label="Track settings value"]')).toBeNull();
+    expect(document.querySelector(`[role="dialog"][aria-label="${label}"]`)).toBeNull();
+  },
+);
+
+it("activates an inline settings button on a short pointer click", async () => {
+  const store = await mount();
+  const pointer = dragEvents();
+  const settings = button("Settings for Tall");
+  const { y } = rowBounds(settings.closest("[data-track-id]")!);
+  const before = store.getState();
+  await probe!.measure(() => pointer("pointerdown", 25, y + 8, settings));
+  await probe!.measure(() => pointer("pointerup", 25, y + 8));
+  expect(document.querySelector('[aria-label="Track settings value"]')).not.toBeNull();
+  expect(store.getState()).toBe(before);
 });
