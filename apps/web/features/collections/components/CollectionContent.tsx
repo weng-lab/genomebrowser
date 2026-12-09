@@ -225,17 +225,9 @@ function libraryLoadMessage(load: LibraryLoad | undefined, retry: () => void): R
       return undefined;
     case "failed":
       return (
-        <Alert
-          severity="error"
-          sx={{ m: 2 }}
-          action={
-            <Button color="inherit" size="small" onClick={retry}>
-              Try again
-            </Button>
-          }
-        >
+        <InlineAlert severity="error" actionLabel="Try again" onAction={retry} sx={{ m: 2 }}>
           Couldn’t load this collection’s tracks. Check your connection and try again.
-        </Alert>
+        </InlineAlert>
       );
     default:
       return <LinearProgress aria-label="Loading tracks" />;
