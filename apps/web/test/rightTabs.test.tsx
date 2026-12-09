@@ -296,6 +296,57 @@ it("shows the closed tab's visible neighbor after another open tab drops out of 
   expect(document.activeElement?.textContent).toBe("Sort");
 });
 
+it("keeps a tab closed whose id the page stopped offering, when it offers it again", () => {
+  setup();
+  clickText("Open settings");
+  expect(tabs()).toEqual(["Assist", "Settings"]);
+  // The settings tab's track is removed, then added back with the same id.
+  render(["assist", "download", "sort"]);
+  render();
+  expect(tabs()).toEqual(["Assist"]);
+});
+
+it("closes a tab with Backspace, as a Mac keyboard's delete key sends", () => {
+  setup();
+  clickText("Open settings");
+  const settings = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
+  settings.focus();
+  act(() => {
+    settings.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+  });
+  expect(tabs()).toEqual(["Assist"]);
+});
+
+it("focuses the tab that shows next when a tab closes from its close button", () => {
+  setup();
+  clickText("Open settings");
+  close("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement?.textContent).toBe("Assist");
+});
+
+it("keeps the main tab's content in place in the page when it closes, so it reopens as it was", () => {
+  setup();
+  clickText("Open settings");
+  const assist = [
+    ...container.querySelectorAll<HTMLElement>('#right-panel [role="tabpanel"]'),
+  ].find((panel) => panel.textContent === "Assist 0")!;
+  const removed: Node[] = [];
+  const observer = new MutationObserver((records) =>
+    records.forEach((record) => removed.push(...record.removedNodes)),
+  );
+  observer.observe(container, { childList: true, subtree: true });
+  click('#right-panel [role="tab"]');
+  close("Assist");
+  // Records arrive asynchronously; take the pending ones before disconnecting drops them.
+  observer.takeRecords().forEach((record) => removed.push(...record.removedNodes));
+  observer.disconnect();
+  expect(tabs()).toEqual(["Settings"]);
+  // Moving a node removes and inserts it, which would lose its scroll position.
+  expect(removed.some((node) => node.contains(assist))).toBe(false);
+  expect(assist.isConnected).toBe(true);
+});
+
 it("focuses the launcher when the last tab closes from the keyboard, and the title row's button when it closes", () => {
   setup();
   const assist = container.querySelector<HTMLElement>('#right-panel [role="tab"]')!;
@@ -405,12 +456,13 @@ it("moves the focused tab with Ctrl+Shift+PageUp and PageDown, keeping its state
   expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
   expect(document.activeElement?.textContent).toBe("Download");
   expect(selected()).toBe("New tab");
-  // Focus stays on the moved tab, so the panel says where it went.
+  // Focus stays on the moved tab, so the panel says where it went. Places count the tabs that
+  // move, not the launcher, which stays last.
   expect(
     [...container.querySelectorAll('#right-panel [role="status"]')].map(
       (region) => region.textContent,
     ),
-  ).toContain("Moved the Download tab to place 1 of 4.");
+  ).toContain("Moved the Download tab to place 1 of 3.");
   // The ends stay put: nothing moves before the first tab, and nothing passes the launcher.
   move("Download", "PageUp");
   move("Settings", "PageDown");

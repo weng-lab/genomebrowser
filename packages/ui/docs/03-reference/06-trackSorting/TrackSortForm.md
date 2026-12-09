@@ -97,7 +97,7 @@ One level of a sort, naming its option by ID so it can be kept while the option 
 | `id`        | `string`             | The `id` of a [`TrackSortOption`](TrackSortDialog.md#tracksortoption). |
 | `direction` | `TrackSortDirection` | `"ascending"` or `"descending"`.                                       |
 
-The list, directions, kinds of value, and ordering behave as in [`TrackSortDialog`](TrackSortDialog.md#behavior). The kinds of value follow the store's tracks while the form shows. **Apply order** sorts with [`applyTrackSort`](TrackSortDialog.md#applytracksort).
+The list, directions, kinds of value, and ordering behave as in [`TrackSortDialog`](TrackSortDialog.md#behavior). The kinds of value follow the store's tracks while the form shows, and a level leaves the sort once `options` stops offering its option. **Apply order** sorts with [`applyTrackSort`](TrackSortDialog.md#applytracksort). When the store refuses the order, such as while browser interactions are blocked, the form shows the store's error instead of **Order applied.** and does not call `onApplied`.
 
 ## Accessibility
 

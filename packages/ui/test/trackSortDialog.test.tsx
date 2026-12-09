@@ -255,6 +255,46 @@ describe("TrackSortForm in a host's own panel", () => {
     expect(container!.textContent).not.toContain("Order applied.");
   });
 
+  it("shows why the store refused the order, and does not confirm or record it", () => {
+    const trackStore = createStore();
+    const onApplied = vi.fn<(sort: readonly unknown[]) => void>();
+    mount(<TrackSortForm trackStore={trackStore} options={options} onApplied={onApplied} />);
+    addOption("Assay");
+    // The store refuses, as it does while it blocks changes.
+    act(() => {
+      trackStore.setState({
+        reorderTracks: () => ({
+          ok: false,
+          code: "INTERACTION_BLOCKED",
+          error: "Track interactions are currently blocked",
+        }),
+      });
+    });
+    clickButton("Apply order");
+    expect(container!.textContent).not.toContain("Order applied.");
+    expect(container!.querySelector('[role="alert"]')?.textContent).toContain(
+      "Track interactions are currently blocked",
+    );
+    expect(onApplied).not.toHaveBeenCalled();
+  });
+
+  it("drops a level from the sort once its option stops being offered", () => {
+    const trackStore = createStore();
+    const form = (offered: TrackSortOption[]) => (
+      <TrackSortForm trackStore={trackStore} options={offered} />
+    );
+    mount(form(options));
+    addOption("Sample");
+    addOption("Assay");
+    expect(priorityLabels()).toEqual(["Sample", "Assay"]);
+
+    // Assay stops being offered, such as when its tracks are removed, then comes back.
+    act(() => root!.render(form([options[0]])));
+    expect(priorityLabels()).toEqual(["Sample"]);
+    act(() => root!.render(form(options)));
+    expect(priorityLabels()).toEqual(["Sample"]);
+  });
+
   it("follows track changes in the kinds of value each option holds", () => {
     const values = new Map<string, TrackSortValue>([
       ["pinned", "two"],

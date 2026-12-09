@@ -159,7 +159,7 @@ The kind of value comes from what `value` returns for the unpinned standalone tr
 | True or false       | False first | True first  |
 | Mixed, or no values | Ascending   | Descending  |
 
-The list starts empty, and **Apply order** is disabled until an option is added. **Apply order** sorts with [`applyTrackSort`](#applytracksort), each option in its row's direction, and calls `onClose`. Sorting runs once per Apply; tracks added later are not sorted until the next Apply.
+The list starts empty, and **Apply order** is disabled until an option is added. **Apply order** sorts with [`applyTrackSort`](#applytracksort), each option in its row's direction, and calls `onClose` once the store accepts the order. When the store refuses it, the dialog stays open and shows why. Sorting runs once per Apply; tracks added later are not sorted until the next Apply.
 
 The dialog remembers the last applied sort, with each option's direction, while it stays mounted, and each opening starts from it. An applied option that is no longer in `options` is left out when the dialog opens, and the next Apply forgets it. **Cancel**, the close button, Escape, and clicking outside the dialog call `onClose` and discard unapplied changes. Escape during a move cancels the move and leaves the dialog open.
 

@@ -35,6 +35,8 @@ type TabAction =
   | { type: "move"; id: string; over: string; available: ReadonlySet<string> }
   /** Closes every tab but `keep`, the main tab, which stays open if it was. */
   | { type: "rescope"; keep: string | undefined }
+  /** Forgets tabs whose ids the page stopped offering, so they stay closed if offered again. */
+  | { type: "forget"; ids: readonly string[] }
   /** Replaces the tabs with ones saved for a scope. */
   | { type: "restore"; saved: SavedTabs };
 
@@ -79,6 +81,13 @@ function reduce(state: TabState, action: TabAction): TabState {
         open: tabs,
         active: active !== undefined && tabs.includes(active) ? active : tabs[0],
       };
+    }
+    case "forget": {
+      const open = state.open.filter((id) => !action.ids.includes(id));
+      if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
+      const active =
+        state.active !== undefined && open.includes(state.active) ? state.active : open[0];
+      return { open, active };
     }
     case "close": {
       const { id } = action;
@@ -173,9 +182,12 @@ export function useRightTabs(
   const [tabScope, setTabScope] = useState<{ scope: string | undefined; visible?: boolean }>({
     scope: undefined,
   });
+  // The tabs the strip showed last, to tell when one's id stops being offered.
+  const [lastShown, setLastShown] = useState<readonly string[]>([]);
   if (scope !== tabScope.scope) {
     const saved = scope === undefined ? undefined : readSavedTabs(scope);
     setTabScope({ scope, visible: saved?.visible });
+    setLastShown([]);
     if (saved && main !== undefined) dispatch({ type: "restore", saved });
     else dispatch({ type: "rescope", keep: main?.id });
   }
@@ -226,6 +238,15 @@ export function useRightTabs(
   );
   const available = new Set([...listed, ...built.keys()]);
   const visible = visibleTabs(state, available);
+  // A tab that showed and whose id the page stops offering, such as a removed track's settings,
+  // is closed for good, not just hidden, so offering the id again does not bring it back, after
+  // a reload too. An id that never showed, such as a saved one whose track has not loaded yet,
+  // stays open.
+  if (visible.open.join("\n") !== lastShown.join("\n")) {
+    const gone = lastShown.filter((id) => id !== LAUNCHER && !available.has(id));
+    setLastShown(visible.open);
+    if (gone.length > 0) dispatch({ type: "forget", ids: gone });
+  }
   const launcher: WorkspaceTab = {
     id: LAUNCHER,
     title: "New tab",
