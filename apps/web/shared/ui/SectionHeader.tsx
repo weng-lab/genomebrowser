@@ -17,6 +17,15 @@ export type SectionAction = {
    */
   expanded?: boolean;
   controls?: string;
+  /** Red, for an action that removes something, such as Remove track. */
+  destructive?: boolean;
+  /**
+   * Ignores clicks and shows the button grayed out. It stays focusable with its tooltip, so
+   * an action that is only briefly blocked keeps its place in the tab order.
+   */
+  disabled?: boolean;
+  /** Keeps the button, and its focus, when its label changes, such as Pin track to Unpin track. */
+  id?: string;
   ref?: Ref<HTMLButtonElement>;
 };
 
@@ -46,7 +55,8 @@ export function SectionHeader({
         variant="subtitle1"
         component={component}
         noWrap
-        sx={{ flexGrow: 1, fontWeight: "fontWeightMedium" }}
+        // A long title shortens to fit, rather than widening the header.
+        sx={{ flexGrow: 1, minWidth: 0, fontWeight: "fontWeightMedium" }}
       >
         {title}
         {count !== undefined && (
@@ -58,29 +68,38 @@ export function SectionHeader({
           </Box>
         )}
       </Typography>
-      {actions.map(({ label, icon, onClick, expanded, controls, ref }) => (
-        <IconButton
-          key={label}
-          ref={ref}
-          label={label}
-          tooltip
-          tone="primary"
-          aria-expanded={expanded}
-          aria-controls={expanded ? controls : undefined}
-          onClick={onClick}
-          sx={actionSx}
-        >
-          {icon}
-        </IconButton>
-      ))}
+      {actions.map(
+        ({ label, icon, onClick, expanded, controls, destructive, disabled, id, ref }) => (
+          <IconButton
+            key={id ?? label}
+            ref={ref}
+            label={label}
+            tooltip
+            tone={destructive ? "danger" : "primary"}
+            aria-expanded={expanded}
+            aria-controls={expanded ? controls : undefined}
+            aria-disabled={disabled || undefined}
+            disableRipple={disabled}
+            onClick={disabled ? undefined : onClick}
+            sx={actionSx}
+          >
+            {icon}
+          </IconButton>
+        ),
+      )}
     </Box>
   );
 }
 
-/** A rounded square, tinted while the part it shows is open. */
+/** A rounded square, tinted while the part it shows is open, grayed while disabled. */
 const actionSx = {
   p: 0.75,
   borderRadius: tokens.radius.control,
   "& svg": { fontSize: 22 },
   "&[aria-expanded='true']": { bgcolor: "action.selected", color: "text.secondary" },
+  "&[aria-disabled='true']": {
+    color: "action.disabled",
+    cursor: "default",
+    bgcolor: "transparent",
+  },
 } as const;

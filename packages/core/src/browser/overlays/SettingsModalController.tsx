@@ -47,7 +47,11 @@ export function SettingsModalController({ trackSettings }: { trackSettings?: Tra
       )}
       {trackSettings
         ? [...trackSettings.containers].map(([id, container]) =>
-            createPortal(<TrackSettingsPane trackId={id} />, container, id),
+            createPortal(
+              <HostPane trackId={id} renderPane={trackSettings.renderPane} />,
+              container,
+              id,
+            ),
           )
         : !trackSetId &&
           trackId &&
@@ -62,4 +66,36 @@ export function SettingsModalController({ trackSettings }: { trackSettings?: Tra
           )}
     </>
   );
+}
+
+/** A host container's content: the host's pane, or the browser's, while the track exists. */
+function HostPane({
+  trackId,
+  renderPane,
+}: {
+  trackId: string;
+  renderPane: TrackSettingsHost["renderPane"];
+}) {
+  const { useTrackStore } = useGenomeBrowser();
+  const trackExists = useTrackStore((state) => state.getTrack(trackId) !== undefined);
+  if (!trackExists) return null;
+  return renderPane ? (
+    <RenderedPane trackId={trackId} renderPane={renderPane} />
+  ) : (
+    <TrackSettingsPane trackId={trackId} />
+  );
+}
+
+/**
+ * The host's pane, called in a component of its own, so hooks the host calls in `renderPane`
+ * belong to it and stop when the track goes, rather than changing `HostPane`'s hooks.
+ */
+function RenderedPane({
+  trackId,
+  renderPane,
+}: {
+  trackId: string;
+  renderPane: NonNullable<TrackSettingsHost["renderPane"]>;
+}) {
+  return renderPane(trackId);
 }

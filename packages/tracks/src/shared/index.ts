@@ -11,6 +11,7 @@ export type { HorizontalBounds, RowLayoutConfig } from "./layout";
 export { TrackBaseSettings } from "./settings";
 export {
   TrackSettingsColorField,
+  TrackSettingsColorFieldProvider,
   TrackSettingsFieldGrid,
   TrackSettingsFieldRow,
   TrackSettingsFullRow,
@@ -23,6 +24,7 @@ export {
 } from "./settings";
 export type {
   TrackSettingsColorFieldProps,
+  TrackSettingsColorFieldProviderProps,
   TrackSettingsFieldGridProps,
   TrackSettingsFieldRowProps,
   TrackSettingsFullRowProps,

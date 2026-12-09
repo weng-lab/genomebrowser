@@ -13,6 +13,8 @@ import {
   type AnyTrackInstance,
   type TrackMutationResult,
   type TrackSettingsProps,
+  TrackSettingsFields,
+  useTrackSettingsActions,
 } from "../../src/lib";
 
 let holdFetch = false;
@@ -355,6 +357,72 @@ describe("browser settings workflows", () => {
       await openSettings("Signal");
       expect(opened).toEqual(["signal"]);
       expect(document.querySelector("dialog")).not.toBeNull();
+    } finally {
+      pane.remove();
+    }
+  });
+
+  it("shows the host's own pane in its container, built from the browser's settings", async () => {
+    const tracks = ["signal", "other"].map((id) =>
+      signalModule.create({
+        base: { id, title: id === "signal" ? "Signal" : "Other" },
+        config: { url: "YOUR_URL_HERE" },
+      }),
+    );
+    const useTrackStore = createTrackStore({ modules: [signalModule], tracks });
+    await mountBrowser(useTrackStore);
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    const panes: string[] = [];
+    // The browser calls renderPane as a component of its own, so a host may call hooks in it,
+    // and removing the track must not change another component's hooks.
+    const renderPane = (trackId: string) => {
+      panes.push(trackId);
+      // oxlint-disable-next-line react-hooks/rules-of-hooks -- The browser renders renderPane as a component, which this test proves.
+      const { title, pinLabel, togglePin } = useTrackSettingsActions(trackId);
+      return (
+        <section>
+          <h2>{title}</h2>
+          <button type="button" onClick={togglePin}>
+            {pinLabel}
+          </button>
+          <TrackSettingsFields trackId={trackId} />
+        </section>
+      );
+    };
+    const render = () =>
+      act(async () =>
+        root?.render(
+          <GenomeBrowser
+            sizing="fixed"
+            browserStore={useBrowserStore}
+            trackStore={useTrackStore}
+            trackSettings={{
+              onOpen: () => {},
+              containers: new Map([["signal", pane]]),
+              renderPane,
+            }}
+          />,
+        ),
+      );
+    try {
+      await render();
+      expect(pane.querySelector("h2")?.textContent).toBe("Signal");
+      expect(pane.textContent).toContain("Clamp indicator color");
+      expect(pane.querySelector('[aria-label="Download track as SVG"]')).not.toBeNull();
+      // The browser's own pane and its Remove track are replaced, not added to.
+      expect(pane.textContent).not.toContain("Remove track");
+      await act(async () =>
+        [...pane.querySelectorAll("button")].find((b) => b.textContent === "Pin track")?.click(),
+      );
+      expect(useTrackStore.getState().pinnedTrackIds).toEqual(["signal"]);
+
+      panes.length = 0;
+      await act(async () => useTrackStore.getState().removeTrack("signal"));
+      expect(pane.childElementCount).toBe(0);
+      await render();
+      expect(pane.childElementCount).toBe(0);
+      expect(panes).toEqual([]);
     } finally {
       pane.remove();
     }

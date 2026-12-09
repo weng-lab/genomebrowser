@@ -1042,9 +1042,9 @@ it("opens each track's settings in a right panel tab of its own, which closes on
   expect(launcherEntries()).toEqual(["AI Assist", "Download image", "Sort tracks"]);
 
   await click(withText('#right-panel [role="tab"]', "GENCODE 50 basic"));
-  await click(withText('#right-panel [role="tabpanel"]:not([inert]) button', "Remove track"));
+  await click(shownTab()?.querySelector('button[aria-label="Remove track"]'));
   expect(rightTabs()).toEqual(["Human cCREs", "New tab"]);
-  expect(shownTab()?.textContent).toContain("Remove track");
+  expect(shownTab()?.querySelector("h2")?.textContent).toBe("Human cCREs");
 
   // Settings belong to the open session's tracks, so switching sessions closes them.
   await openSessions();

@@ -14,6 +14,7 @@ import { useBrowserSvgRef } from "../BrowserSvg";
 import { browserTabs, trackSettingsTabTrack } from "../panels";
 import { useTrackSettingsContainers } from "../trackSettingsContainers";
 import { AddTracksDialog } from "./AddTracksDialog";
+import { TrackSettingsPane } from "./TrackSettingsPane";
 
 export type BrowserViewProps = {
   stores: GenomeBrowserStores;
@@ -93,6 +94,7 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
         trackSettings={{
           onOpen: openTrackSettings,
           containers: trackSettingsContainers,
+          renderPane: renderTrackSettingsPane,
           shownTrackId,
         }}
       />
@@ -103,4 +105,9 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
       />
     </>
   );
+}
+
+/** Each track's settings tab shows the app's own pane around the browser's settings. */
+function renderTrackSettingsPane(trackId: string) {
+  return <TrackSettingsPane trackId={trackId} />;
 }

@@ -1,11 +1,29 @@
 import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextState";
 import { findTrackSet, getToggledTrackPins, isTrackPinned } from "../state/trackSets";
 
+/** A track's pin and remove actions, with what a header shows beside them. */
+export type TrackSettingsActions = {
+  /** The track's title, or undefined once the track is gone. */
+  title: string | undefined;
+  /** The track's color, or undefined once the track is gone. */
+  color: string | undefined;
+  /** Whether the track, or the track set it belongs to, is pinned. */
+  isPinned: boolean;
+  /** The pin action's name: Pin or Unpin, track or track set. */
+  pinLabel: string;
+  /** Whether browser interactions are blocked, which blocks both actions. */
+  isInteractionBlocked: boolean;
+  /** Pins or unpins the track, or its whole track set. */
+  togglePin: () => void;
+  /** Removes the track, and returns whether it was removed. */
+  remove: () => boolean;
+};
+
 /**
  * A track's pin and remove actions, as its settings offer them, wherever they show. Pinning a
  * track in a set pins the whole set. Both are blocked while interactions are.
  */
-export function useTrackSettingsActions(trackId: string) {
+export function useTrackSettingsActions(trackId: string): TrackSettingsActions {
   const { useTrackStore } = useGenomeBrowser();
   const title = useTrackStore((state) => state.getTrack(trackId)?.base.title);
   const color = useTrackStore((state) => state.getTrack(trackId)?.base.color);
@@ -37,7 +55,6 @@ export function useTrackSettingsActions(trackId: string) {
           getToggledTrackPins(useTrackStore.getState(), trackSet?.trackIds ?? [trackId]),
         ),
       ),
-    /** Whether the track was removed. */
     remove: () => runTrackMutation(() => removeTrack(trackId)).ok,
   };
 }

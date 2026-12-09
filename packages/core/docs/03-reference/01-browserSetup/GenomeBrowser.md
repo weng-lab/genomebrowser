@@ -170,6 +170,55 @@ export function BrowserWithSettingsPanel() {
 }
 ```
 
+### Your own pane
+
+By default, each container shows the browser's pane: **Pin track** and **Remove track** buttons over the track's settings. Pass `renderPane` to show your own pane instead, such as one built from your app's components. The browser calls it with the track's ID only while the track exists, as a component of its own, and renders the result into that track's container through the same portal, so the components below work inside it. Return your pane as a component, such as `(trackId) => <SettingsPane trackId={trackId} />`, so its hooks follow React's rules. The built-in window is unaffected.
+
+- `TrackSettingsFields` (`{ trackId: string }`) renders the track's settings: its module's settings form, then **Metadata** and **Download image**. They sit in a fieldset that is disabled while browser interactions are blocked.
+- `useTrackSettingsActions(trackId)` returns the track's pin and remove actions as `TrackSettingsActions`.
+
+| Field                  | Type                  | Description                                                                                         |
+| ---------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
+| `title`                | `string \| undefined` | The track's title, or `undefined` once the track is gone.                                           |
+| `color`                | `string \| undefined` | The track's color, or `undefined` once the track is gone.                                           |
+| `isPinned`             | `boolean`             | Whether the track, or the track set it belongs to, is pinned.                                       |
+| `pinLabel`             | `string`              | The pin action's name: **Pin track**, **Unpin track**, **Pin track set**, or **Unpin track set**.   |
+| `isInteractionBlocked` | `boolean`             | Whether browser interactions are blocked. Disable both actions while it is `true`.                  |
+| `togglePin`            | `() => void`          | Pins or unpins the track. A track in a set pins or unpins the whole set.                            |
+| `remove`               | `() => boolean`       | Removes the track and returns whether it was removed. Remove the track's container when it is gone. |
+
+Both actions do nothing while interactions are blocked. Both hooks must render within the browser, as `renderPane`'s result does.
+
+```tsx
+import { TrackSettingsFields, useTrackSettingsActions } from "@weng-lab/genomebrowser";
+
+function SettingsPane({ trackId }: { trackId: string }) {
+  const { title, pinLabel, isPinned, isInteractionBlocked, togglePin, remove } =
+    useTrackSettingsActions(trackId);
+  return (
+    <section aria-label={`${title} settings`}>
+      <button
+        type="button"
+        aria-pressed={isPinned}
+        disabled={isInteractionBlocked}
+        onClick={togglePin}
+      >
+        {pinLabel}
+      </button>
+      <button type="button" disabled={isInteractionBlocked} onClick={remove}>
+        Remove track
+      </button>
+      <TrackSettingsFields trackId={trackId} />
+    </section>
+  );
+}
+
+// Pass it with the containers above:
+// trackSettings={{ onOpen, containers, renderPane: (id) => <SettingsPane trackId={id} /> }}
+```
+
+To restyle every settings section inside your pane without changing the window, wrap the pane in a nested MUI `ThemeProvider` that overrides `GbTrackSettingsSection`. See [TrackSettingsSection](../03-trackDefinition/trackSettings.md#tracksettingssection).
+
 ## Track-set settings
 
 Track sets use a thin left bracket with no expanded parent row. Click the bracket's three dots for settings and adjacent move-up/down actions. Right-click opens the complete menu, including pin and show/hide actions. The dialog and gutter inherit the host's MUI theme. The standard per-track settings dialog remains available. See [track sets](trackSets.md).

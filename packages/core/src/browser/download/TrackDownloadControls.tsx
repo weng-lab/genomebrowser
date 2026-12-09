@@ -1,12 +1,12 @@
 import { useState } from "react";
 import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import SvgIcon from "@mui/material/SvgIcon";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { TrackSettingsSection } from "../settings/TrackSettingsSection";
 import { useIsInteractionBlocked } from "../state/browserContextState";
 import { useTrackDownload } from "./useTrackDownload";
 
@@ -20,22 +20,7 @@ export function TrackDownloadControls({ trackId }: { trackId: string }) {
   const includeRuler = hasRuler && !isRuler && includedRulerId === rulerTrackId;
 
   return (
-    <Box
-      component="fieldset"
-      aria-label="Download track"
-      sx={{
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 1,
-        m: 0,
-        minWidth: 0,
-        px: 1.25,
-        pb: 1.25,
-      }}
-    >
-      <Typography component="legend" variant="subtitle2" sx={{ px: 0.5 }}>
-        Download image
-      </Typography>
+    <TrackSettingsSection title="Download image" aria-label="Download track">
       <Stack spacing={1}>
         <Stack
           direction="row"
@@ -98,7 +83,7 @@ export function TrackDownloadControls({ trackId }: { trackId: string }) {
           </Alert>
         )}
       </Stack>
-    </Box>
+    </TrackSettingsSection>
   );
 }
 

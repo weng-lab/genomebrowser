@@ -8,6 +8,7 @@ import Stack from "@mui/material/Stack";
 import SvgIcon from "@mui/material/SvgIcon";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { TrackSettingsSection } from "../TrackSettingsSection";
 import {
   metadataFromRows,
   newMetadataRow,
@@ -51,22 +52,7 @@ export function TrackMetadataEditor({ value, onChange, disabled }: TrackMetadata
   };
 
   return (
-    <Box
-      component="fieldset"
-      aria-label="Metadata"
-      sx={{
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 1,
-        m: 0,
-        minWidth: 0,
-        px: 1.25,
-        pb: 1.25,
-      }}
-    >
-      <Typography component="legend" variant="subtitle2" sx={{ px: 0.5 }}>
-        Metadata
-      </Typography>
+    <TrackSettingsSection title="Metadata" aria-label="Metadata">
       <Stack spacing={1.5}>
         {value.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
@@ -91,7 +77,7 @@ export function TrackMetadataEditor({ value, onChange, disabled }: TrackMetadata
           </Button>
         </Box>
       </Stack>
-    </Box>
+    </TrackSettingsSection>
   );
 }
 

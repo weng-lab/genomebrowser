@@ -98,3 +98,16 @@ export const formCardSx = {
   p: 1.5,
   borderRadius: tokens.radius.button,
 } as const;
+
+/**
+ * The look every app button shares, for a theme that restyles buttons it does not render
+ * through `Button`, such as a package's inside an app pane.
+ */
+export const baseButtonSx = {
+  px: 1.5,
+  borderRadius: tokens.radius.button,
+  textTransform: "none",
+  typography: "body2",
+  fontWeight: "fontWeightMedium",
+  whiteSpace: "nowrap",
+} as const;

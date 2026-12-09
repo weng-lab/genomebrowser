@@ -12,7 +12,7 @@ Product and implementation constraints that lint and TypeScript cannot enforce. 
 ## Embedded UI
 
 - Packages render inside scientific host sites. Use MUI and inherit colors, spacing, and typography from the host theme; track colors come from track config, independent of chrome.
-- Settings apply live; use Apply/Cancel only when a workflow genuinely needs a draft, and preserve entered values on validation failure. Track modules own their settings forms; core owns the track settings around them and the window they open in, and a host can show them in its own element instead through `GenomeBrowser`'s `trackSettings`.
+- Settings apply live; use Apply/Cancel only when a workflow genuinely needs a draft, and preserve entered values on validation failure. Track modules own their settings forms; core owns the track settings around them and the window they open in, and a host can show them in its own element instead, in its own pane, through `GenomeBrowser`'s `trackSettings`.
 - Keep labels visible, name icon actions, never use color as the sole state signal, and wrap or stack on narrow viewports rather than shrinking controls.
 
 ## Agent invariants (`apps/web`)
