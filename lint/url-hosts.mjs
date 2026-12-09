@@ -23,6 +23,8 @@ export const knownHosts = new Set([
   "search.clinicalgenome.org",
   "cspec.genome.network",
   "clinicalgenome.org",
+  // ClinVar variation details
+  "www.ncbi.nlm.nih.gov",
   // Specifications, tools, and services the docs and config reference
   "www.w3.org",
   "json-schema.org",

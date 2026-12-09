@@ -1489,6 +1489,227 @@
             },
             "required": ["base", "config", "type"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "base": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "display": {
+                    "default": "pack",
+                    "type": "string",
+                    "enum": ["pack", "full", "squish", "dense"]
+                  },
+                  "height": {
+                    "default": 14,
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "color": {
+                    "default": "#000000",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false
+              },
+              "config": {
+                "type": "object",
+                "properties": {
+                  "dataset": {
+                    "type": "string",
+                    "enum": ["clinvarMain", "clinvarCnv", "clinvarSubLolly"]
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "submissionUrl": {
+                    "default": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/clinvarSubLolly/clinvarSub.bb",
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "showLabels": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "mergeSpannedItems": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "rowHeight": {
+                    "default": 14,
+                    "type": "number",
+                    "minimum": 1
+                  },
+                  "filters": {
+                    "default": {},
+                    "type": "object",
+                    "properties": {
+                      "significance": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": ["BN", "LB", "CF", "PG", "LP", "RF", "OT", "VUS", "UC"]
+                        }
+                      },
+                      "origin": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": ["GERM", "SOM", "GERMSOM", "NOVO", "UNK"]
+                        }
+                      },
+                      "variantType": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "SUBST",
+                            "STRUCT",
+                            "LOSS",
+                            "GAIN",
+                            "INS",
+                            "INV",
+                            "SEQALT",
+                            "SEQLEN"
+                          ]
+                        }
+                      },
+                      "consequence": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "genic downstream transcript variant",
+                            "no sequence alteration",
+                            "inframe indel",
+                            "stop lost",
+                            "genic upstream transcript variant",
+                            "initiatior codon variant",
+                            "inframe insertion",
+                            "inframe deletion",
+                            "splice acceptor variant",
+                            "splice donor variant",
+                            "5 prime UTR variant",
+                            "nonsense",
+                            "non-coding transcript variant",
+                            "3 prime UTR variant",
+                            "frameshift variant",
+                            "intron variant",
+                            "synonymous variant",
+                            "missense variant",
+                            "",
+                            "initiator codon variant"
+                          ]
+                        }
+                      },
+                      "minLength": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 999999999
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "maxLength": {
+                        "default": null,
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 999999999
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "categories": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 5
+                    }
+                  },
+                  "minSubmissions": {
+                    "default": 1,
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "circleScale": {
+                    "default": 1,
+                    "type": "number",
+                    "minimum": 0.25,
+                    "maximum": 2
+                  },
+                  "showCategoryLabels": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "interpretationHeight": {
+                    "default": 128,
+                    "type": "integer",
+                    "minimum": 11,
+                    "maximum": 512
+                  }
+                },
+                "required": ["dataset", "url"],
+                "additionalProperties": false
+              },
+              "metadata": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "type": {
+                "type": "string",
+                "const": "clinvar"
+              }
+            },
+            "required": ["base", "config", "type"],
+            "additionalProperties": false
           }
         ]
       }

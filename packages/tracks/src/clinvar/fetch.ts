@@ -1,0 +1,156 @@
+import type { GenomicRegion, TrackFetchContext } from "@weng-lab/genomebrowser";
+import {
+  BigBedReadLimitError,
+  type BigBedFile,
+  type BigBedMetadata,
+  type BigBedRecord,
+  type BigBedSummaryRecord,
+} from "@weng-lab/genomic-reader";
+import type { z } from "zod";
+import { getCachedBigBedFile } from "../shared/cachedFiles";
+import { getAutoSqlFieldNames } from "../shared/autoSql";
+import {
+  interpretationSchema,
+  snvWindowCoverage,
+  submissionSchema,
+  variantSchema,
+  type ClinVarConfig,
+} from "./schema";
+
+export type ClinVarVariant = BigBedRecord<typeof variantSchema>;
+export type ClinVarInterpretation = BigBedRecord<typeof interpretationSchema>;
+export type ClinVarSubmission = BigBedRecord<typeof submissionSchema>;
+
+export type ClinVarItem =
+  | (ClinVarVariant & { kind: "variant" })
+  | (ClinVarInterpretation & { kind: "interpretation" })
+  | {
+      kind: "merged";
+      chromosome: string;
+      start: number;
+      end: number;
+      variants: readonly ClinVarVariant[];
+    };
+
+export type ClinVarData =
+  | { kind: "variants"; records: ClinVarVariant[] }
+  | { kind: "interpretations"; records: ClinVarInterpretation[] }
+  | { kind: "coverage"; summaries: BigBedSummaryRecord[]; reason: "window" | "items" }
+  | { kind: "zoom-in"; reason: "window" | "items" };
+
+const regionalLimit = {
+  maxRecords: 50_000,
+  maxDataBytes: 8 * 1024 * 1024,
+  includeBoundaryInsertions: true,
+};
+
+export async function fetchClinVar({
+  track: { config },
+  demand: { region, visibleRegion, assembly, width },
+  signal,
+  resources,
+}: TrackFetchContext<ClinVarConfig>): Promise<ClinVarData> {
+  if (assembly.id !== "hg38") throw new Error("UCSC ClinVar tracks require the hg38 assembly.");
+  if (config.dataset === "clinvarSubLolly") {
+    const file = getCachedBigBedFile(resources, config.url, interpretationSchema);
+    validateClinVarLayout(
+      await file.getMetadata({ signal }),
+      interpretationSchema,
+      9,
+      config.dataset,
+    );
+    try {
+      const records = await file.read(region, { signal, ...regionalLimit });
+      return { kind: "interpretations", records };
+    } catch (error) {
+      if (!(error instanceof BigBedReadLimitError)) throw error;
+      return { kind: "zoom-in", reason: "items" };
+    }
+  }
+
+  const file = getCachedBigBedFile(resources, config.url, variantSchema);
+  const metadata = await file.getMetadata({ signal });
+  validateClinVarLayout(metadata, variantSchema, 12, config.dataset);
+  if (
+    config.dataset === "clinvarMain" &&
+    visibleRegion.end - visibleRegion.start > snvWindowCoverage
+  )
+    return readCoverage("window");
+  try {
+    const records = await file.read(region, {
+      signal,
+      ...regionalLimit,
+      maxRecords: 6_000,
+      maxDataBytes: 4 * 1024 * 1024,
+    });
+    return { kind: "variants", records };
+  } catch (error) {
+    if (!(error instanceof BigBedReadLimitError)) throw error;
+    return readCoverage("items");
+  }
+
+  async function readCoverage(reason: "window" | "items"): Promise<ClinVarData> {
+    // UCSC targets two samples per pixel and chooses an indexed reduction at or below that size.
+    const target = (region.end - region.start) / Math.max(1, width) / 2;
+    const reduction =
+      metadata.zoomLevels.filter((level) => level <= target).at(-1) ?? metadata.zoomLevels[0];
+    if (reduction === undefined) return { kind: "zoom-in", reason };
+    return {
+      kind: "coverage",
+      reason,
+      summaries: await file.readZoomLevel(region, reduction, { signal }),
+    };
+  }
+}
+
+export async function readClinVarSubmissions(
+  file: BigBedFile<typeof submissionSchema>,
+  circle: ClinVarInterpretation,
+  signal: AbortSignal,
+): Promise<ClinVarSubmission[]> {
+  validateClinVarLayout(await file.getMetadata({ signal }), submissionSchema, 9, "clinvarSub");
+  const region: GenomicRegion = {
+    chromosome: circle.chromosome,
+    start: circle.start,
+    end: Math.max(circle.start + 1, circle.end),
+  };
+  const variants = new Set(circle.variantIds);
+  const accessions = new Set(circle.subIds);
+  const candidates = await file.read(region, {
+    signal,
+    maxRecords: 10_000,
+    maxDataBytes: 2 * 1024 * 1024,
+    includeBoundaryInsertions: true,
+  });
+  return candidates.filter(
+    (row) =>
+      row.start === circle.start &&
+      row.end === circle.end &&
+      row.score === circle.score &&
+      variants.has(row.varId) &&
+      accessions.has(row.scv),
+  );
+}
+
+function validateClinVarLayout<Schema extends z.ZodObject>(
+  metadata: BigBedMetadata,
+  schema: Schema,
+  definedFieldCount: number,
+  source: string,
+) {
+  const expected = ["chrom", "chromStart", "chromEnd", ...Object.keys(schema.shape)];
+  // The released lolly AutoSQL has three comments without a closing quote.
+  const autoSql = metadata.autoSql?.replace(
+    /^(\s*lstring\s+(?:changes|variantIds|subIds)\s*;)[^\r\n]*/gm,
+    "$1",
+  );
+  const names = autoSql === undefined ? [] : getAutoSqlFieldNames(autoSql);
+  if (
+    metadata.definedFieldCount !== definedFieldCount ||
+    metadata.fieldCount !== expected.length ||
+    names.length !== expected.length ||
+    names.some((name, index) => name !== expected[index])
+  ) {
+    throw new Error(`The BigBed AutoSQL layout does not match UCSC ${source}.`);
+  }
+}
