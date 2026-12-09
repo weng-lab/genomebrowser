@@ -2,9 +2,11 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createCollections } from "../features/collections/server/collections";
 import { collectionTracksTable, collectionsTable } from "../features/collections/server/table";
+import { maxTrackMetadataBytes } from "../features/browser/trackMetadata";
 import {
   defaultCollectionName,
   maxCollections,
+  maxCollectionTrackBytes,
   maxCollectionTracks,
   maxTracksPerRequest,
   type TrackEntry,
@@ -233,6 +235,40 @@ describe.skipIf(!testServerUrl)("collections", () => {
     await expect(
       alice().saveTracks({ assembly: "hg38", tracks: [track("Liver")] }),
     ).rejects.toMatchObject({ code: "LIMIT" });
+  });
+
+  it("refuses tracks bigger than a session takes, however they arrive", async () => {
+    const study = await alice().create({
+      assembly: "hg38",
+      name: "Study",
+      tracks: [track("Liver")],
+    });
+    const notes = { ...entry("Notes"), metadata: { Notes: "x".repeat(maxTrackMetadataBytes) } };
+    const longUrl = {
+      ...entry("Long URL"),
+      config: { url: `https://example.org/${"a".repeat(maxCollectionTrackBytes)}.bw` },
+    };
+
+    await expect(
+      alice().create({ assembly: "hg38", name: "Big", tracks: [{ entry: notes }] }),
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      message: expect.stringContaining("metadata"),
+    });
+    await expect(
+      alice().addTracks(study.id, { tracks: [{ entry: longUrl }] }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      alice().saveTracks({ assembly: "hg38", tracks: [{ entry: notes }] }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      alice().editTrack(study.id, study.tracks[0].id, { entry: longUrl }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+
+    const { collections } = await alice().list("hg38");
+    expect(collections.map(({ name, tracks }) => [name, titles(tracks)])).toEqual([
+      ["Study", ["Liver"]],
+    ]);
   });
 
   it("rejects signed-out requests", async () => {
