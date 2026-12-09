@@ -88,16 +88,21 @@ export function TabbedPanel({
   const width = usePanelState((state) => state.rightWidth);
   const setWidth = usePanelState((state) => state.setWidth);
   const shownMain = main !== undefined && shown.includes(main);
-  const mounted = main && !shownMain ? [...shown, main] : shown;
+  // Panels mount in a fixed order, not the strip's, so closing or moving a tab never moves
+  // another's content in the page, which would lose its scroll position.
+  const mounted = [...(main && !shownMain ? [...shown, main] : shown)].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
 
   const strip = useRef<HTMLDivElement>(null);
   const panels = useRef<HTMLDivElement>(null);
 
   /**
-   * Closes a tab from the keyboard and focuses the tab that shows next. Closing the last tab
-   * hides the panel, and hiding moves focus out of it.
+   * Closes a tab from the keyboard or its close button and focuses the tab that shows next,
+   * rather than leaving focus on the page body. Closing the last tab hides the panel, and
+   * hiding moves focus out of it.
    */
-  const closeFromKeyboard = (id: string) => {
+  const closeAndFocusNext = (id: string) => {
     flushSync(() => onClose(id));
     strip.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
   };
@@ -205,8 +210,8 @@ export function TabbedPanel({
                       aria-controls={panelId(tab.id)}
                       aria-keyshortcuts={
                         canMove.has(tab.id)
-                          ? "Delete Control+Shift+PageUp Control+Shift+PageDown"
-                          : "Delete"
+                          ? "Delete Backspace Control+Shift+PageUp Control+Shift+PageDown"
+                          : "Delete Backspace"
                       }
                       icon={
                         <Box component="span" aria-hidden sx={{ display: "flex" }}>
@@ -231,7 +236,7 @@ export function TabbedPanel({
                               onTouchStart={stopDragStart}
                               onClick={(event: MouseEvent) => {
                                 event.stopPropagation();
-                                onClose(tab.id);
+                                closeAndFocusNext(tab.id);
                               }}
                               sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
                             >
@@ -241,9 +246,10 @@ export function TabbedPanel({
                         </>
                       }
                       onKeyDown={(event: KeyboardEvent) => {
-                        if (event.key === "Delete") {
+                        // Backspace too: a Mac keyboard's delete key sends it.
+                        if (event.key === "Delete" || event.key === "Backspace") {
                           event.preventDefault();
-                          closeFromKeyboard(tab.id);
+                          closeAndFocusNext(tab.id);
                           return;
                         }
                         const step = moveStep(event);
@@ -349,6 +355,7 @@ const dragModifiers = [restrictToHorizontalAxis, restrictToParentElement];
 
 // A mouse press moves a tab only once dragged a few pixels, so clicking still selects it.
 const mouseActivation = { activationConstraint: { distance: 4 } };
+
 // A touch moves a tab only after a long press, so a swipe still scrolls the strip.
 const touchActivation = { activationConstraint: { delay: 250, tolerance: 5 } };
 
