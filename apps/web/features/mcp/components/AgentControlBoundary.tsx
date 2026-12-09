@@ -3,8 +3,8 @@
 import type { ReactNode } from "react";
 import type { SxProps, Theme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
+import { Button } from "../../../shared/ui/Button";
 import { useAgentControl } from "../RemoteControlProvider";
 
 /**

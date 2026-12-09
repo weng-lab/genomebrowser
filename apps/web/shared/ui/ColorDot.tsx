@@ -1,7 +1,8 @@
 import Box from "@mui/material/Box";
 import type { SxProps, Theme } from "@mui/material/styles";
+import { colorDotSx } from "./color";
 
-type ColorDotProps = {
+export type ColorDotProps = {
   /** A color, or null for none, which shows as a dotted ring. */
   color: string | null;
   /** The dot's width and height, in pixels. */
@@ -31,10 +32,4 @@ export function ColorDot({ color, size, outlined = false, faded = false, sx }: C
       ]}
     />
   );
-}
-
-/** A dot's fill and border, for round controls that show a color as a `ColorDot` does. */
-export function colorDotSx(color: string | null, outlined = false) {
-  if (color === null) return { border: 2, borderStyle: "dotted", borderColor: "text.secondary" };
-  return { border: 2, borderColor: color, bgcolor: outlined ? "transparent" : color };
 }

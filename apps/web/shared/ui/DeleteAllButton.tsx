@@ -1,12 +1,11 @@
 "use client";
 
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
-import Button from "@mui/material/Button";
 import { useState } from "react";
-import { type ConfirmDeleteAlternative, ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
-import { formButtonSx } from "./FormCard";
+import { Button } from "./Button";
+import { ConfirmDialog, type ConfirmAlternative } from "./ConfirmDialog";
 
-type DeleteAllButtonProps = {
+export type DeleteAllButtonProps = {
   /** The button's label, such as “Delete all regions”. */
   label: string;
   disabled?: boolean;
@@ -17,12 +16,12 @@ type DeleteAllButtonProps = {
   /** Called once the deletion is confirmed, after the confirmation closes. */
   onDelete: () => void;
   /** A narrower deletion the confirmation also offers, such as all but the open item. */
-  confirmAlternative?: ConfirmDeleteAlternative;
+  confirmAlternative?: ConfirmAlternative;
 };
 
 /**
- * A full-width button at the foot of a panel that deletes everything in it, after asking,
- * since that removes so much at once.
+ * A full-width destructive button at the foot of a panel that deletes everything in it after
+ * asking via `ConfirmDialog`.
  */
 export function DeleteAllButton({
   label,
@@ -38,21 +37,21 @@ export function DeleteAllButton({
     <>
       <Button
         fullWidth
-        variant="outlined"
-        color="error"
+        variant="danger-outline"
         startIcon={<DeleteOutline />}
         disabled={disabled}
         onClick={() => setConfirming(true)}
-        // A quiet border, with the form buttons' sentence-case label.
-        sx={{ ...formButtonSx, borderColor: "divider", fontWeight: "fontWeightMedium" }}
+        // A quiet border at rest, keeping the panel footer calm until hovered.
+        sx={{ borderColor: "divider" }}
       >
         {label}
       </Button>
-      <ConfirmDeleteDialog
+      <ConfirmDialog
         open={confirming}
         title={confirmTitle}
         text={confirmText}
         confirmLabel={confirmLabel}
+        tone="danger"
         onConfirm={onDelete}
         alternative={confirmAlternative}
         onClose={() => setConfirming(false)}

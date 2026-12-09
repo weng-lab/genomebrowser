@@ -1,7 +1,6 @@
 import Add from "@mui/icons-material/Add";
 import Close from "@mui/icons-material/Close";
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Tooltip from "@mui/material/Tooltip";
@@ -9,6 +8,7 @@ import { type ComponentProps, type KeyboardEvent, type MouseEvent, useId, useRef
 import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
 import { primarySurfaceSx, visuallyHidden } from "../../ui/theme";
+import { IconButton } from "../../ui/IconButton";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { Resizable } from "./Resizable";
 import { TabIdProvider } from "./tabMemory";
@@ -143,8 +143,7 @@ export function TabbedPanel({
                           size="small"
                           // Delete closes the focused tab, so the button stays out of the tab order.
                           tabIndex={-1}
-                          aria-label={`Close ${tab.title}`}
-                          title={`Close ${tab.title}`}
+                          label={`Close ${tab.title}`}
                           onClick={(event: MouseEvent) => {
                             event.stopPropagation();
                             onClose(tab.id);
@@ -169,11 +168,9 @@ export function TabbedPanel({
               );
             })}
           </Tabs>
-          <Tooltip title="New tab" placement="bottom">
-            <IconButton aria-label="New tab" size="small" onClick={newTab} sx={{ ml: 0.25 }}>
-              <Add sx={{ fontSize: 20 }} />
-            </IconButton>
-          </Tooltip>
+          <IconButton label="New tab" tooltip size="small" onClick={newTab} sx={{ ml: 0.25 }}>
+            <Add sx={{ fontSize: 20 }} />
+          </IconButton>
         </Box>
         <Box ref={panels} sx={{ position: "relative", flexGrow: 1, minHeight: 0 }}>
           {mounted.map((tab) => {
