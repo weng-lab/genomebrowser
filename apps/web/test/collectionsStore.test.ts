@@ -19,6 +19,7 @@ const track = (id: string, title: string): CollectionTrack => ({
 });
 const liver = track("8f0b6a3e-0e5f-4d6b-9c55-1d2a3b4c5d6e", "Liver enhancers");
 const kidney = track("9a1c7b4f-1f6a-4e7c-8d66-2e3b4c5d6e7f", "Kidney peaks");
+const heart = track("a72d8c5b-2a7b-4f8d-9e77-4a5b6c7d8e9f", "Heart DNase");
 const study: Collection = {
   id: "0b2d8c5a-2a7b-4f8d-9e77-3f4c5d6e7f80",
   assembly: "hg38",
@@ -30,8 +31,10 @@ const study: Collection = {
 };
 
 // The collections routes in memory, as far as these tests use them. Each deletion is recorded.
+// `holdRemovals` keeps track removals unanswered until the function it returns is called.
 function installCollectionsServer(collections: Collection[]) {
   const deletions: string[] = [];
+  let held: Promise<void> | undefined;
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
   const update = (id: string, change: (collection: Collection) => Collection) => {
     collections = collections.map((each) => (each.id === id ? change(each) : each));
@@ -58,6 +61,7 @@ function installCollectionsServer(collections: Collection[]) {
     }
     const [, id, action] = /^\/api\/collections\/([^/]+)(?:\/tracks\/(remove))?$/.exec(path) ?? [];
     if (action === "remove") {
+      await held;
       const ids = body.trackIds as string[];
       deletions.push(...ids);
       const collection = update(id, (each) => ({
@@ -73,7 +77,19 @@ function installCollectionsServer(collections: Collection[]) {
     }
     return new Response(JSON.stringify({ message: "unexpected" }), { status: 500 });
   });
-  return { deletions };
+  return {
+    deletions,
+    holdRemovals() {
+      let release = () => {};
+      held = new Promise((resolve) => {
+        release = resolve;
+      });
+      return () => {
+        held = undefined;
+        release();
+      };
+    },
+  };
 }
 
 describe("collections store", () => {
@@ -113,6 +129,27 @@ describe("collections store", () => {
     expect(store.getState().collections).toEqual([]);
     await store.getState().dismiss();
     expect(server.deletions).toEqual([kidney.id, study.id]);
+  });
+
+  it("hides and sends every removal made while an earlier one is still being deleted", async () => {
+    server = installCollectionsServer([{ ...study, tracks: [liver, kidney, heart] }]);
+    const store = storeFor();
+    await store.getState().load();
+    const release = server.holdRemovals();
+
+    await store.getState().removeTracks(study.id, [liver.id]);
+    // Each removal sends the one before it; the server holds Liver's open.
+    const second = store.getState().removeTracks(study.id, [kidney.id]);
+    expect(titles(store.getState().collections[0])).toEqual(["Heart DNase"]);
+    const third = store.getState().removeTracks(study.id, [heart.id]);
+    expect(titles(store.getState().collections[0])).toEqual([]);
+
+    release();
+    await Promise.all([second, third]);
+    expect(titles(store.getState().collections[0])).toEqual([]);
+    await store.getState().dismiss();
+    expect(server.deletions).toEqual([liver.id, kidney.id, heart.id]);
+    expect(titles(store.getState().collections[0])).toEqual([]);
   });
 
   it("saves tracks to the default collection, and Undo takes them out", async () => {
