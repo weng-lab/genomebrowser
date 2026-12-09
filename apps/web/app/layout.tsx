@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { signInPath } from "../features/account/signIn";
-import { MuiXLicense } from "../shared/ui/MuiXLicense";
+import { MuiXLicense } from "./MuiXLicense";
 import "./globals.css";
 
 export const metadata: Metadata = {
