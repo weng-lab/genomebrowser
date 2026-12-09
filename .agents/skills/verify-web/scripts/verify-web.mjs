@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Harness for driving and verifying @weng-lab/web (and its Vite design gallery)
+ * Harness for driving and verifying @weng-lab/web (and its Storybook)
  * with isolated agent-browser sessions, Clerk dev sign-in tokens, health checks,
  * evidence capture, and safe teardown.
  */
@@ -33,7 +33,7 @@ const LATEST_POINTER = "/tmp/gb-verify-latest.txt";
 const EVIDENCE_ROOT = "/tmp/gb-verify-evidence";
 const DEFAULT_VERIFY_EMAIL = "verify-web+clerk_test@example.com";
 const DEFAULT_PORT = 3099;
-const DEFAULT_DESIGN_PORT = 3109;
+const DEFAULT_DESIGN_PORT = 6009;
 const DEFAULT_REDIS_URL = "redis://127.0.0.1:6379";
 
 function usage() {
@@ -41,7 +41,7 @@ function usage() {
 
 Commands:
   launch [--port <n>] [--run-id <id>] [--signed-out] [--design] [--skip-migrate] [--viewport <WxH>]
-      Start an isolated @weng-lab/web (or design gallery) instance and open a matching agent-browser session.
+      Start an isolated @weng-lab/web (or Storybook) instance and open a matching agent-browser session.
   doctor [--run-id <id>]
       Read-only health check: server process, HTTP readiness, Postgres/Redis, browser session, auth, and git HEAD.
   browser [--run-id <id>] [--] <agent-browser args...>
@@ -562,13 +562,15 @@ async function cmdLaunch(args) {
           "--filter",
           "@weng-lab/web",
           "exec",
-          "vite",
-          "design",
+          "storybook",
+          "dev",
           "--host",
           "localhost",
           "--port",
           String(port),
-          "--strictPort",
+          "--exact-port",
+          "--no-open",
+          "--ci",
         ]
       : [
           "--filter",
@@ -604,7 +606,11 @@ async function cmdLaunch(args) {
       await runAgentBrowser(browserSession, ["open", baseUrl]);
       browserOpened = true;
       await runAgentBrowser(browserSession, ["set", "viewport", vpWidth, vpHeight]);
-      await runAgentBrowser(browserSession, ["wait", "--text", "Design"]);
+      await runAgentBrowser(browserSession, [
+        "wait",
+        "--fn",
+        "Boolean(document.querySelector('#storybook-explorer-tree') && document.querySelector('iframe#storybook-preview-iframe'))",
+      ]);
     } else if (signedOut) {
       await runAgentBrowser(browserSession, ["open", `${baseUrl}/browser`]);
       browserOpened = true;

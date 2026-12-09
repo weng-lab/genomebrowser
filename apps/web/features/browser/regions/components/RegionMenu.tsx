@@ -11,11 +11,11 @@ import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import MenuList from "@mui/material/MenuList";
 import type { BrowserStoreInstance, Highlight } from "@weng-lab/genomebrowser";
 import { useState, type Ref } from "react";
+import { MenuAction, MenuSurface } from "../../../../shared/ui/ActionMenu";
 import { ActionsPopover } from "../../../../shared/ui/ActionsPopover";
 import { swatchColors } from "../../../../shared/ui/color";
 import { ColorDot } from "../../../../shared/ui/ColorDot";
@@ -178,42 +178,35 @@ function RegionMenu({
           <ListItemText primary="Delete" />
         </MenuItem>
       </MenuList>
-      <Menu
-        anchorEl={groupMenu}
+      <MenuSurface
+        anchor={groupMenu}
         open={groupMenu !== null}
         onClose={() => setGroupMenu(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "left" }}
+        placement="side"
+        label="Move to group"
+        minWidth={220}
         onKeyDown={(event) => {
           // ArrowLeft goes back to the item that opened the groups.
           if (event.key === "ArrowLeft") setGroupMenu(null);
-        }}
-        slotProps={{
-          list: { dense: true, "aria-label": "Move to group" },
-          paper: { sx: { minWidth: 220, borderRadius: 3 } },
         }}
       >
         {groups
           .filter((group) => group !== current)
           .map((group) => (
-            <MenuItem
+            <MenuAction
               key={group.id}
+              icon={<ColorDot color={group.color} size={12} sx={{ ml: 0.25 }} />}
+              label={group.name}
               onClick={move(() => regionGroupStore.getState().addToGroup(highlight.id, group.id))}
-            >
-              <ListItemIcon>
-                <ColorDot color={group.color} size={12} sx={{ ml: 0.25 }} />
-              </ListItemIcon>
-              <ListItemText primary={group.name} slotProps={{ primary: { noWrap: true } }} />
-            </MenuItem>
+            />
           ))}
         {groups.some((group) => group !== current) ? <Divider /> : null}
-        <MenuItem onClick={act(() => opener && onAddToNewGroup(highlight.id, opener))}>
-          <ListItemIcon>
-            <CreateNewFolder fontSize="small" />
-          </ListItemIcon>
-          <ListItemText primary="Move to new group" />
-        </MenuItem>
-      </Menu>
+        <MenuAction
+          icon={<CreateNewFolder fontSize="small" />}
+          label="Move to new group"
+          onClick={act(() => opener && onAddToNewGroup(highlight.id, opener))}
+        />
+      </MenuSurface>
     </>
   );
 }

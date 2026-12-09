@@ -1,5 +1,6 @@
 import { grey } from "@mui/material/colors";
 import { alpha, createTheme, type Theme } from "@mui/material/styles";
+import { tokens } from "./tokens";
 
 declare module "@mui/material/styles" {
   interface TypeBackground {
@@ -10,7 +11,7 @@ declare module "@mui/material/styles" {
   }
 }
 
-const textPrimary = "#151822";
+const textPrimary = tokens.color.text.primary;
 
 /**
  * Trims a text box to its cap height and baseline. A font's space above and below its
@@ -65,16 +66,16 @@ export const primarySurfaceSx = {
 } as const;
 
 /** The corner radius of control cards and the buttons inside them, so the two match. */
-const controlRadius = (theme: Theme) => Number(theme.shape.borderRadius) * 1.5;
+const controlRadius = (theme: Theme) => Number(theme.shape.borderRadius) * tokens.radius.control;
 
 // Shared theme for the web application and workspace.
 export const theme = createTheme({
   palette: {
-    primary: { main: "#171C55", dark: "#0F133E", light: "#5260A4", contrastText: "#FFFFFF" },
-    secondary: { main: "#7FA6E8", dark: "#5C88D5", light: "#9DBFF8", contrastText: "#0F133E" },
-    text: { primary: textPrimary, secondary: "#666970", disabled: "#9C9EA6" },
-    background: { default: "#FFFFFF", paper: "#FBFBFE", subtle: "#F2F5FF", muted: "#E9EAF1" },
-    divider: "#CED1D9",
+    primary: tokens.color.brand,
+    secondary: tokens.color.accent,
+    text: tokens.color.text,
+    background: tokens.color.surface,
+    divider: tokens.color.border.divider,
     action: {
       // Icons use this color. MUI's default is 54% black; icons should be fully opaque.
       active: grey[800],
