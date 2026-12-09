@@ -21,7 +21,9 @@ type TabAction =
   /** `listed` is the ids the page lists now, so the next tab is one the user can see. */
   | { type: "close"; id: string; listed: ReadonlySet<string> }
   /** Closes every tab but `keep`, the main tab, which stays open if it was. */
-  | { type: "rescope"; keep: string | undefined };
+  | { type: "rescope"; keep: string | undefined }
+  /** Forgets tabs whose ids the page stopped offering, so they stay closed if offered again. */
+  | { type: "forget"; ids: readonly string[] };
 
 /**
  * The open tabs the page still lists, and the one that shows: the chosen one while it is
@@ -47,6 +49,13 @@ function reduce(state: TabState, action: TabAction): TabState {
       return state.open.includes(action.id) ? { ...state, active: action.id } : state;
     case "rescope": {
       const open = state.open.filter((tab) => tab === action.keep || tab === LAUNCHER);
+      if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
+      const active =
+        state.active !== undefined && open.includes(state.active) ? state.active : open[0];
+      return { open, active };
+    }
+    case "forget": {
+      const open = state.open.filter((id) => !action.ids.includes(id));
       if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
       const active =
         state.active !== undefined && open.includes(state.active) ? state.active : open[0];
@@ -113,8 +122,11 @@ export function useRightTabs(
   );
   // Tool tabs show what they belonged to when they opened, so a new scope closes them.
   const [tabScope, setTabScope] = useState(scope);
+  // The tabs the strip showed last, to tell when one's id stops being offered.
+  const [lastShown, setLastShown] = useState<readonly string[]>([]);
   if (scope !== tabScope) {
     setTabScope(scope);
+    setLastShown([]);
     dispatch({ type: "rescope", keep: main?.id });
   }
   const rightOpen = usePanelState((panels) => panels.rightOpen);
@@ -142,6 +154,14 @@ export function useRightTabs(
 
   const listed = new Set(tabs.map(({ id }) => id));
   const visible = visibleTabs(state, listed);
+  // A tab that showed and whose id the page stops offering, such as a removed track's settings,
+  // is closed for good, not just hidden, so offering the id again does not bring it back. An id
+  // that never showed, such as one saved before what it shows has loaded, stays open.
+  if (visible.open.join("\n") !== lastShown.join("\n")) {
+    const gone = lastShown.filter((id) => id !== LAUNCHER && !listed.has(id));
+    setLastShown(visible.open);
+    if (gone.length > 0) dispatch({ type: "forget", ids: gone });
+  }
   const launcher: WorkspaceTab = {
     id: LAUNCHER,
     title: "New tab",

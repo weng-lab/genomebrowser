@@ -51,16 +51,21 @@ export function TabbedPanel({
   const width = usePanelState((state) => state.rightWidth);
   const setWidth = usePanelState((state) => state.setWidth);
   const shownMain = main !== undefined && shown.includes(main);
-  const mounted = main && !shownMain ? [...shown, main] : shown;
+  // Panels mount in a fixed order, not the strip's, so closing or moving a tab never moves
+  // another's content in the page, which would lose its scroll position.
+  const mounted = [...(main && !shownMain ? [...shown, main] : shown)].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
 
   const strip = useRef<HTMLDivElement>(null);
   const panels = useRef<HTMLDivElement>(null);
 
   /**
-   * Closes a tab from the keyboard and focuses the tab that shows next. Closing the last tab
-   * hides the panel, and hiding moves focus out of it.
+   * Closes a tab from the keyboard or its close button and focuses the tab that shows next,
+   * rather than leaving focus on the page body. Closing the last tab hides the panel, and
+   * hiding moves focus out of it.
    */
-  const closeFromKeyboard = (id: string) => {
+  const closeAndFocusNext = (id: string) => {
     flushSync(() => onClose(id));
     strip.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
   };
@@ -125,7 +130,7 @@ export function TabbedPanel({
                   tooltip={selected ? "" : tab.title}
                   id={tabId(tab.id)}
                   aria-controls={panelId(tab.id)}
-                  aria-keyshortcuts="Delete"
+                  aria-keyshortcuts="Delete Backspace"
                   icon={
                     <Box component="span" aria-hidden sx={{ display: "flex" }}>
                       {tab.icon}
@@ -146,7 +151,7 @@ export function TabbedPanel({
                           label={`Close ${tab.title}`}
                           onClick={(event: MouseEvent) => {
                             event.stopPropagation();
-                            onClose(tab.id);
+                            closeAndFocusNext(tab.id);
                           }}
                           sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
                         >
@@ -156,9 +161,10 @@ export function TabbedPanel({
                     </>
                   }
                   onKeyDown={(event: KeyboardEvent) => {
-                    if (event.key !== "Delete") return;
+                    // Backspace too: a Mac keyboard's delete key sends it.
+                    if (event.key !== "Delete" && event.key !== "Backspace") return;
                     event.preventDefault();
-                    closeFromKeyboard(tab.id);
+                    closeAndFocusNext(tab.id);
                   }}
                   // A middle click closes a tab, as in an editor.
                   onAuxClick={(event: MouseEvent) => {
