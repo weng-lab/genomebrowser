@@ -3,12 +3,13 @@
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import Download from "@mui/icons-material/Download";
 import Sort from "@mui/icons-material/Sort";
-import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
+import type { AnyTrackInstance, TrackStore } from "@weng-lab/genomebrowser";
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
 import {
   browserPanels,
   browserTabs,
+  trackSetSettingsTabSet,
   trackSettingsTabTrack,
 } from "../../../features/browser/panels";
 import { TrackSettingsContainersProvider } from "../../../features/browser/trackSettingsContainers";
@@ -22,7 +23,12 @@ import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspac
 import { BrowserTools } from "./BrowserTools";
 import { DownloadImageTab } from "./DownloadImageTab";
 import { SortTracksTab } from "./SortTracksTab";
-import { TrackSettingsIcon, TrackSettingsTab } from "./TrackSettingsTab";
+import {
+  TrackSetSettingsIcon,
+  TrackSetSettingsTab,
+  TrackSettingsIcon,
+  TrackSettingsTab,
+} from "./TrackSettingsTab";
 
 /**
  * The browser's frame around `children`, the browser route's page. The browser layout
@@ -104,8 +110,21 @@ function SessionWorkspacePage({
   tools: readonly WorkspaceTab[];
 }) {
   const sessionId = useSession((session) => session.active?.id);
-  const tracks = useOpenSessionTracks();
-  const trackSettingsTab = (id: string): WorkspaceTab | undefined => {
+  const tracks = useOpenSessionTrackState(selectTracks, NO_TRACKS);
+  const trackSets = useOpenSessionTrackState(selectTrackSets, NO_TRACK_SETS);
+  // A settings tab for an open id, a track's or a track set's, while that still exists.
+  const settingsTab = (id: string): WorkspaceTab | undefined => {
+    const trackSetId = trackSetSettingsTabSet(id);
+    if (trackSetId !== undefined) {
+      const trackSet = trackSets.find((candidate) => candidate.id === trackSetId);
+      if (!trackSet) return undefined;
+      return {
+        id,
+        title: trackSet.title,
+        icon: <TrackSetSettingsIcon />,
+        children: <TrackSetSettingsTab trackSetId={trackSet.id} />,
+      };
+    }
     const trackId = trackSettingsTabTrack(id);
     const track = tracks.find((candidate) => candidate.base.id === trackId);
     if (!track) return undefined;
@@ -120,16 +139,17 @@ function SessionWorkspacePage({
     <WorkspacePage
       {...props}
       right={sessionId === undefined ? right : [...right, ...tools]}
-      rightTab={trackSettingsTab}
+      rightTab={settingsTab}
       rightScope={sessionId}
     />
   );
 }
 
 const NO_TRACKS: readonly AnyTrackInstance[] = [];
+const NO_TRACK_SETS: TrackStore["trackSets"] = [];
 
-/** The open session's tracks, following their changes, or none while no session is open. */
-function useOpenSessionTracks() {
+/** Part of the open session's track state, following its changes, or `none` while none is open. */
+function useOpenSessionTrackState<T>(select: (state: TrackStore) => T, none: T): T {
   const trackStore = useSession((session) => session.active?.stores.useTrackStore);
   const subscribe = useCallback(
     (onChange: () => void) => trackStore?.subscribe(onChange) ?? (() => {}),
@@ -137,7 +157,10 @@ function useOpenSessionTracks() {
   );
   return useSyncExternalStore(
     subscribe,
-    () => trackStore?.getState().tracks ?? NO_TRACKS,
-    () => NO_TRACKS,
+    () => (trackStore ? select(trackStore.getState()) : none),
+    () => none,
   );
 }
+
+const selectTracks = (state: TrackStore) => state.tracks;
+const selectTrackSets = (state: TrackStore) => state.trackSets;

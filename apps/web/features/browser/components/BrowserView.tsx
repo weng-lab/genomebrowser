@@ -14,6 +14,7 @@ import { useBrowserSvgRef } from "../BrowserSvg";
 import { browserTabs, trackSettingsTabTrack } from "../panels";
 import { useTrackSettingsContainers } from "../trackSettingsContainers";
 import { AddTracksDialog } from "./AddTracksDialog";
+import { TrackSetSettingsPane } from "./TrackSetSettingsPane";
 import { TrackSettingsPane } from "./TrackSettingsPane";
 
 export type BrowserViewProps = {
@@ -28,7 +29,7 @@ export type BrowserViewProps = {
 
 /**
  * Pure genome browser presentation for one set of browser and track stores. Its tools and
- * each track's settings open in right panel tabs. Expects `BrowserSvgProvider` and
+ * each track's and track set's settings open in right panel tabs. Expects `BrowserSvgProvider` and
  * `TrackSettingsContainersProvider` in its ancestor tree, inside a `WorkspacePage`.
  */
 export function BrowserView({ stores, locked = false }: BrowserViewProps) {
@@ -38,6 +39,11 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   // A track's gear opens its settings in a right panel tab, which the browser renders into.
   const openTrackSettings = useCallback(
     (trackId: string) => openTab(browserTabs.trackSettings(trackId)),
+    [openTab],
+  );
+  // A track set's bracket opens its settings in a right panel tab of its own too.
+  const openTrackSetSettings = useCallback(
+    (trackSetId: string) => openTab(browserTabs.trackSetSettings(trackSetId)),
     [openTab],
   );
   const trackSettingsContainers = useTrackSettingsContainers();
@@ -93,9 +99,14 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
         svgRef={svgRef}
         trackSettings={{
           onOpen: openTrackSettings,
-          containers: trackSettingsContainers,
+          containers: trackSettingsContainers.track,
           renderPane: renderTrackSettingsPane,
           shownTrackId,
+        }}
+        trackSetSettings={{
+          onOpen: openTrackSetSettings,
+          containers: trackSettingsContainers.trackSet,
+          renderPane: renderTrackSetSettingsPane,
         }}
       />
       <AddTracksDialog
@@ -110,4 +121,9 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
 /** Each track's settings tab shows the app's own pane around the browser's settings. */
 function renderTrackSettingsPane(trackId: string) {
   return <TrackSettingsPane trackId={trackId} />;
+}
+
+/** Each track set's settings tab shows the app's own pane around the browser's settings. */
+function renderTrackSetSettingsPane(trackSetId: string) {
+  return <TrackSetSettingsPane trackSetId={trackSetId} />;
 }

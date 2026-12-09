@@ -1285,11 +1285,14 @@ it("saves child sorting from set settings and gutter visibility changes", async 
   await act(async () => {
     settings!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
+  // The settings open in a right panel tab, not a window.
+  const settingsTab = '#right-panel [role="tabpanel"]:not([inert])';
   await vi.waitFor(() =>
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Annotations"),
+    expect(document.querySelector(`${settingsTab} h2`)?.textContent).toBe("Annotations"),
   );
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
   const direction = [
-    ...document.querySelectorAll<HTMLElement>('[role="dialog"] [role="combobox"]'),
+    ...document.querySelectorAll<HTMLElement>(`${settingsTab} [role="combobox"]`),
   ].find((select) =>
     select
       .getAttribute("aria-labelledby")
@@ -1298,7 +1301,7 @@ it("saves child sorting from set settings and gutter visibility changes", async 
   )!;
   await act(async () => direction.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
   await click(withText('[role="option"]', "Descending"));
-  await click(withText('[role="dialog"] button', "Sort tracks in set"));
+  await click(withText(`${settingsTab} button`, "Sort tracks in set"));
   await vi.waitFor(() =>
     expect(server.stored.get(id)!.snapshot.tracks.map(({ base }) => base.id)).toEqual([
       "ruler",
@@ -1306,7 +1309,7 @@ it("saves child sorting from set settings and gutter visibility changes", async 
       "genes",
     ]),
   );
-  await click(withText('[role="dialog"] button', "Close"));
+  await click(document.querySelector('#right-panel [aria-label="Close Annotations"]'));
   await act(async () => {
     document
       .querySelector('[aria-label="Show track set Annotations"]')!
@@ -1345,7 +1348,11 @@ it.each(["Remove track set", "Remove from track set"] as const)(
           .dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true })),
       );
       await click(document.querySelector('[aria-label="Settings for track set Annotations"]'));
-      await click(withText('[role="dialog"] button', action));
+      await click(
+        document.querySelector(
+          '#right-panel [role="tabpanel"]:not([inert]) button[aria-label="Remove track set"]',
+        ),
+      );
     } else {
       await act(async () =>
         document

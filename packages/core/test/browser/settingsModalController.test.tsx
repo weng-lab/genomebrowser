@@ -428,6 +428,67 @@ describe("browser settings workflows", () => {
     }
   });
 
+  it("shows a track set's settings in the host's container instead of the window", async () => {
+    const tracks = ["first", "second"].map((id) =>
+      signalModule.create({
+        base: { id, title: id === "first" ? "First" : "Second" },
+        config: { url: "YOUR_URL_HERE" },
+      }),
+    );
+    const useTrackStore = createTrackStore({
+      modules: [signalModule],
+      tracks,
+      trackSets: [{ id: "signals", title: "Signals", trackIds: ["first", "second"] }],
+    });
+    await mountBrowser(useTrackStore);
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    const opened: string[] = [];
+    const onOpen = (trackSetId: string) => opened.push(trackSetId);
+    const render = (containers: ReadonlyMap<string, Element>) =>
+      act(async () =>
+        root?.render(
+          <GenomeBrowser
+            sizing="fixed"
+            browserStore={useBrowserStore}
+            trackStore={useTrackStore}
+            trackSetSettings={{ onOpen, containers }}
+          />,
+        ),
+      );
+    const button = (text: string) =>
+      [...pane.querySelectorAll("button")].find((element) => element.textContent === text);
+    try {
+      await render(new Map());
+      await act(async () =>
+        (document.querySelector('[aria-label="Actions for track set Signals"]') ??
+          document.querySelector('[aria-label="Show track set Signals"]'))!.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true }),
+        ),
+      );
+      await act(async () =>
+        document
+          .querySelector('[aria-label="Settings for track set Signals"]')!
+          .dispatchEvent(new MouseEvent("click", { bubbles: true })),
+      );
+      expect(opened).toEqual(["signals"]);
+      expect(document.querySelector("dialog")).toBeNull();
+
+      // The pane works on the browser's own stores, from outside the browser.
+      await render(new Map([["signals", pane]]));
+      expect(pane.textContent).toContain("Show track set");
+      expect(pane.textContent).toContain("Second");
+      await act(async () => button("Pin track set")?.click());
+      expect(useTrackStore.getState().pinnedTrackIds).toEqual(["first", "second"]);
+      await act(async () => button("Remove track set")?.click());
+      expect(useTrackStore.getState().trackSets).toEqual([]);
+      expect(useTrackStore.getState().getTrack("second")).toBeDefined();
+      expect(pane.childElementCount).toBe(0);
+    } finally {
+      pane.remove();
+    }
+  });
+
   it("shades the track whose settings show, in the window or where the host says", async () => {
     const tracks = ["first", "second"].map((id) =>
       signalModule.create({

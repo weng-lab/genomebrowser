@@ -83,18 +83,19 @@ Renderers retain SVG font-size attributes for their existing layout. CSS rules t
 
 ## API
 
-| Prop            | Type                      | Default        | Description                                                                                                                                                                   |
-| --------------- | ------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browserStore`  | `BrowserStoreInstance`    | Required       | Stable store for assembly, region, configured fixed track width, margin, typography, selection, and highlights.                                                               |
-| `trackStore`    | `TrackStoreInstance`      | Required       | Stable store for registered modules, tracks, and ordering.                                                                                                                    |
-| `sizing`        | `"responsive" \| "fixed"` | `"responsive"` | Follow the wrapper's content width, or use the browser store's configured track width. Can change while mounted.                                                              |
-| `scale`         | `number`                  | `1`            | Finite positive magnification factor for the entire SVG. Invalid values throw a `RangeError`. Can change while mounted.                                                       |
-| `className`     | `string`                  | None           | Additional CSS class on the outer `div`, alongside `genomebrowser`.                                                                                                           |
-| `style`         | `CSSProperties`           | None           | Inline styles on the outer `div`, merged after the default wrapper styles.                                                                                                    |
-| `svgRef`        | `Ref<SVGSVGElement>`      | None           | Receives the browser's `<svg>` while it renders, and `null` otherwise. Pass it to [exportBrowserImage](exportBrowserImage.md) or [useBrowserDownload](useBrowserDownload.md). |
-| `trackSettings` | `TrackSettingsHost`       | None           | Shows each track's settings in your own elements instead of the built-in window. See [Track settings](#track-settings).                                                       |
+| Prop               | Type                      | Default        | Description                                                                                                                                                                   |
+| ------------------ | ------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browserStore`     | `BrowserStoreInstance`    | Required       | Stable store for assembly, region, configured fixed track width, margin, typography, selection, and highlights.                                                               |
+| `trackStore`       | `TrackStoreInstance`      | Required       | Stable store for registered modules, tracks, and ordering.                                                                                                                    |
+| `sizing`           | `"responsive" \| "fixed"` | `"responsive"` | Follow the wrapper's content width, or use the browser store's configured track width. Can change while mounted.                                                              |
+| `scale`            | `number`                  | `1`            | Finite positive magnification factor for the entire SVG. Invalid values throw a `RangeError`. Can change while mounted.                                                       |
+| `className`        | `string`                  | None           | Additional CSS class on the outer `div`, alongside `genomebrowser`.                                                                                                           |
+| `style`            | `CSSProperties`           | None           | Inline styles on the outer `div`, merged after the default wrapper styles.                                                                                                    |
+| `svgRef`           | `Ref<SVGSVGElement>`      | None           | Receives the browser's `<svg>` while it renders, and `null` otherwise. Pass it to [exportBrowserImage](exportBrowserImage.md) or [useBrowserDownload](useBrowserDownload.md). |
+| `trackSettings`    | `TrackSettingsHost`       | None           | Shows each track's settings in your own elements instead of the built-in window. See [Track settings](#track-settings).                                                       |
+| `trackSetSettings` | `TrackSetSettingsHost`    | None           | Shows each track set's settings in your own elements instead of the built-in window. See [Track-set settings](#track-set-settings).                                           |
 
-`GenomeBrowserProps` and `TrackSettingsHost` are exported from `@weng-lab/genomebrowser`.
+`GenomeBrowserProps`, `TrackSettingsHost`, and `TrackSetSettingsHost` are exported from `@weng-lab/genomebrowser`.
 
 The [browser store](browserStore.md) configures the logical gutter and fixed track width. The gutter applies in both sizing modes; the configured track width applies only to fixed sizing. Responsive measurements are local to each mounted browser and never update the store; two browsers sharing stores can have different sizes and scales.
 
@@ -134,7 +135,7 @@ Opening the menu focuses its first enabled action. Use the arrow keys to move th
 
 A track's settings control, in its controls column or their compact popup, opens the track's settings: its module's settings form, its metadata, and **Download image**, with **Pin track** and **Remove track**. By default they open in a draggable window over the browser. While the window is open, the browser shades its track in the track's color.
 
-Pass `trackSettings` to show them in your own layout instead, such as a side panel or tabs. The settings control then calls `onOpen` with the track's ID and opens no window. Add an element for that ID to `containers`, and the browser renders the track's settings into it. It renders them through a React portal, so they keep the browser's stores, data, and theme, and settings forms that call [useGenomeBrowser](useGenomeBrowser.md) keep working. Several tracks can show their settings at once, each in its own element. Remove an entry to close that track's settings. An entry whose track no longer exists, such as after **Remove track**, renders nothing; remove it when the track is removed. Track-set settings still open in the window. Set `shownTrackId` to the track whose settings the user sees now, such as the selected tab, and the browser shades that track as it does for the window; leave it unset while none show.
+Pass `trackSettings` to show them in your own layout instead, such as a side panel or tabs. The settings control then calls `onOpen` with the track's ID and opens no window. Add an element for that ID to `containers`, and the browser renders the track's settings into it. It renders them through a React portal, so they keep the browser's stores, data, and theme, and settings forms that call [useGenomeBrowser](useGenomeBrowser.md) keep working. Several tracks can show their settings at once, each in its own element. Remove an entry to close that track's settings. An entry whose track no longer exists, such as after **Remove track**, renders nothing; remove it when the track is removed. Track-set settings open in the window unless you pass [trackSetSettings](#track-set-settings). Set `shownTrackId` to the track whose settings the user sees now, such as the selected tab, and the browser shades that track as it does for the window; leave it unset while none show.
 
 Using the stores above:
 
@@ -222,5 +223,30 @@ To restyle every settings section inside your pane without changing the window, 
 ## Track-set settings
 
 Track sets use a thin left bracket with no expanded parent row. Click the bracket's three dots for settings and adjacent move-up/down actions. Right-click opens the complete menu, including pin and show/hide actions. The dialog and gutter inherit the host's MUI theme. The standard per-track settings dialog remains available. See [track sets](trackSets.md).
+
+A track set's settings hold whether it shows, whether tracks may move into or out of it, a display mode for all its children, sorting within the set, and each child's visibility and settings. In a child's settings, an edit that applies to every track of its type applies only to the set's tracks. By default they open in a draggable window with **Remove track set** and **Close**.
+
+Pass `trackSetSettings` to show them in your own layout instead, as [`trackSettings`](#track-settings) does for tracks. It takes `onOpen`, `containers`, and `renderPane`, which work as theirs do, by track set ID:
+
+- The track set's settings control calls `onOpen` with its ID and opens no window.
+- Add an element for that ID to `containers`, and the browser renders the track set's settings into it through a React portal. Track set IDs and track IDs are separate, so keep the two hosts' containers apart.
+- An entry whose track set no longer exists, such as after **Remove track set**, renders nothing; remove it when the set is removed.
+- By default, each container shows **Pin track set** and **Remove track set** buttons over the settings. Pass `renderPane` to show your own pane instead. The browser calls it with the track set's ID only while the set exists, as a component of its own.
+
+Build your own pane from these, which must render within the browser, as `renderPane`'s result does:
+
+- `TrackSetSettingsFields` (`{ trackSetId: string }`) renders the track set's settings, without the window's **Remove track set** and **Close**. A track set that no longer exists renders nothing.
+- `useTrackSetSettingsActions(trackSetId)` returns `TrackSetSettingsActions`:
+
+| Field                  | Type                  | Description                                                                                         |
+| ---------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
+| `title`                | `string \| undefined` | The track set's title, or `undefined` once the set is gone.                                         |
+| `isPinned`             | `boolean`             | Whether the track set is pinned.                                                                    |
+| `pinLabel`             | `string`              | **Pin track set** or **Unpin track set**.                                                           |
+| `isInteractionBlocked` | `boolean`             | Whether browser interactions are blocked. Disable both actions while it is `true`.                  |
+| `togglePin`            | `() => void`          | Pins or unpins every track in the set.                                                              |
+| `remove`               | `() => boolean`       | Removes the track set, keeping its tracks as standalone tracks, and returns whether it was removed. |
+
+Both actions do nothing while interactions are blocked.
 
 See [this reference area](README.md) or the [complete export index](../README.md#public-export-index) for related APIs.

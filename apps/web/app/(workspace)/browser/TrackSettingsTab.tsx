@@ -1,8 +1,13 @@
 "use client";
 
 import Settings from "@mui/icons-material/Settings";
+import ViewStream from "@mui/icons-material/ViewStream";
 import Box from "@mui/material/Box";
-import { useTrackSettingsContainer } from "../../../features/browser/trackSettingsContainers";
+import type { ReactNode } from "react";
+import {
+  useTrackSettingsContainer,
+  type SettingsKind,
+} from "../../../features/browser/trackSettingsContainers";
 import { BrowserToolTab } from "./BrowserToolTab";
 
 /**
@@ -11,19 +16,48 @@ import { BrowserToolTab } from "./BrowserToolTab";
  * control.
  */
 export function TrackSettingsTab({ trackId }: { trackId: string }) {
-  return <BrowserToolTab changesSession>{() => <Container trackId={trackId} />}</BrowserToolTab>;
+  return (
+    <BrowserToolTab changesSession>{() => <Container kind="track" id={trackId} />}</BrowserToolTab>
+  );
 }
 
-function Container({ trackId }: { trackId: string }) {
-  const container = useTrackSettingsContainer(trackId);
+/** The right panel tab for one track set's settings, which the browser renders into it too. */
+export function TrackSetSettingsTab({ trackSetId }: { trackSetId: string }) {
+  return (
+    <BrowserToolTab changesSession>
+      {() => <Container kind="trackSet" id={trackSetId} />}
+    </BrowserToolTab>
+  );
+}
+
+function Container({ kind, id }: { kind: SettingsKind; id: string }) {
+  const container = useTrackSettingsContainer(kind, id);
   return <Box ref={container} />;
 }
 
 /**
- * A settings tab's icon: a gear in the track's color, so open settings tabs are told apart by
- * their icons alone. A light disc keeps any track color visible on the navy tab strip.
+ * A track settings tab's icon: a gear in the track's color, so open settings tabs are told
+ * apart by their icons alone.
  */
 export function TrackSettingsIcon({ color }: { color: string }) {
+  return (
+    <TabIconDisc color={color}>
+      <Settings />
+    </TabIconDisc>
+  );
+}
+
+/** A track set settings tab's icon: stacked tracks, so it is told apart from a track's tab. */
+export function TrackSetSettingsIcon() {
+  return (
+    <TabIconDisc color="primary.main">
+      <ViewStream />
+    </TabIconDisc>
+  );
+}
+
+/** A light disc behind a tab's icon, which keeps any color visible on the navy tab strip. */
+function TabIconDisc({ color, children }: { color: string; children: ReactNode }) {
   return (
     <Box
       component="span"
@@ -38,7 +72,7 @@ export function TrackSettingsIcon({ color }: { color: string }) {
         color,
       }}
     >
-      <Settings />
+      {children}
     </Box>
   );
 }

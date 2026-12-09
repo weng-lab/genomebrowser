@@ -14,7 +14,8 @@ export type SettingsModalProps = {
 
 /**
  * Shows track settings where the host chooses instead of in the browser's window, such as in
- * an app's side panel. Track set settings still open in the browser's window.
+ * an app's side panel. Track set settings open in the window unless `TrackSetSettingsHost`
+ * shows them too.
  */
 export type TrackSettingsHost = {
   /** The user asked for a track's settings, from its gear. Show them, then add a container. */
@@ -37,4 +38,25 @@ export type TrackSettingsHost = {
    * or none. The browser shades that track in its color, as it does while its window is open.
    */
   shownTrackId?: string;
+};
+
+/**
+ * Shows track set settings where the host chooses instead of in the browser's window, as
+ * `TrackSettingsHost` does for tracks. Track set IDs and track IDs are separate, so keep their
+ * containers apart.
+ */
+export type TrackSetSettingsHost = {
+  /** The user asked for a track set's settings, from its bracket. Show them, then add a container. */
+  onOpen: (trackSetId: string) => void;
+  /**
+   * The element each track set's settings render into, by track set ID, through a portal. An ID
+   * with no track set renders nothing.
+   */
+  containers: ReadonlyMap<string, Element>;
+  /**
+   * What a container shows for a track set, in place of the browser's pane: build it from
+   * `TrackSetSettingsFields` and `useTrackSetSettingsActions`. It renders within the browser as a
+   * component of its own, and only while the track set exists.
+   */
+  renderPane?: (trackSetId: string) => ReactNode;
 };

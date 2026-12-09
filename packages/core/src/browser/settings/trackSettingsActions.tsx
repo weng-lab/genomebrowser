@@ -1,5 +1,11 @@
 import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextState";
-import { findTrackSet, getToggledTrackPins, isTrackPinned } from "../state/trackSets";
+import {
+  findTrackSet,
+  getToggledTrackPins,
+  getTrackSet,
+  isTrackPinned,
+  isTrackSetPinned,
+} from "../state/trackSets";
 
 /** A track's pin and remove actions, with what a header shows beside them. */
 export type TrackSettingsActions = {
@@ -56,6 +62,51 @@ export function useTrackSettingsActions(trackId: string): TrackSettingsActions {
         ),
       ),
     remove: () => runTrackMutation(() => removeTrack(trackId)).ok,
+  };
+}
+
+/** A track set's pin and remove actions, with the title a header shows beside them. */
+export type TrackSetSettingsActions = {
+  /** The track set's title, or undefined once the track set is gone. */
+  title: string | undefined;
+  /** Whether the track set is pinned. */
+  isPinned: boolean;
+  /** The pin action's name: Pin track set or Unpin track set. */
+  pinLabel: string;
+  /** Whether browser interactions are blocked, which blocks both actions. */
+  isInteractionBlocked: boolean;
+  /** Pins or unpins every track in the set. */
+  togglePin: () => void;
+  /**
+   * Removes the track set, keeping its tracks as standalone tracks, and returns whether it was
+   * removed.
+   */
+  remove: () => boolean;
+};
+
+/**
+ * A track set's pin and remove actions, as its settings offer them, wherever they show. Both
+ * are blocked while interactions are.
+ */
+export function useTrackSetSettingsActions(trackSetId: string): TrackSetSettingsActions {
+  const { useTrackStore } = useGenomeBrowser();
+  const trackSet = useTrackStore((state) => getTrackSet(trackSetId, state.trackSets));
+  const isPinned = useTrackStore((state) =>
+    isTrackSetPinned(getTrackSet(trackSetId, state.trackSets), new Set(state.pinnedTrackIds)),
+  );
+  const setPinnedTrackIds = useTrackStore((state) => state.setPinnedTrackIds);
+  const ungroupTrackSet = useTrackStore((state) => state.ungroupTrackSet);
+  const { isInteractionBlocked, runTrackMutation } = useTrackMutationGate();
+  return {
+    title: trackSet?.title,
+    isPinned,
+    pinLabel: isPinned ? "Unpin track set" : "Pin track set",
+    isInteractionBlocked,
+    togglePin: () =>
+      runTrackMutation(() =>
+        setPinnedTrackIds(getToggledTrackPins(useTrackStore.getState(), trackSet?.trackIds ?? [])),
+      ),
+    remove: () => runTrackMutation(() => ungroupTrackSet(trackSetId)).ok,
   };
 }
 
