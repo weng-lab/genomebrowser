@@ -80,7 +80,8 @@ export function StripScrollbar({ strip, shown }: StripScrollbarProps) {
         height: 4,
         zIndex: 2,
         opacity: visible ? 1 : 0,
-        pointerEvents: visible ? "auto" : "none",
+        // Only the thumb takes the pointer, so a click on a tab's bottom edge reaches the tab.
+        pointerEvents: "none",
         transition: (theme: Theme) =>
           theme.transitions.create("opacity", { duration: theme.transitions.duration.short }),
       }}
@@ -99,6 +100,7 @@ export function StripScrollbar({ strip, shown }: StripScrollbarProps) {
           borderRadius: 2,
           cursor: "default",
           touchAction: "none",
+          pointerEvents: visible ? "auto" : "none",
           bgcolor: ({ palette }: Theme) =>
             alpha(palette.primary.contrastText, dragging ? 0.6 : 0.4),
           "&:hover": {
