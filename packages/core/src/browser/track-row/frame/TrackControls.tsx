@@ -105,8 +105,17 @@ export const TrackControls = memo(function TrackControls({
         height={Math.max(1, wrapperHeight - 4)}
         style={{ touchAction: canMove ? "none" : "auto" }}
         onPointerDown={(event) => {
-          if (canMove)
-            startDrag({ kind: "track", id: trackId }, event, compact ? showActions : undefined);
+          if (!canMove) return;
+          const button = event.target instanceof Element ? event.target.closest("button") : null;
+          // The bar captures the pointer, so activate an inline button only on a short click.
+          const activateButton =
+            button && !button.disabled
+              ? () => {
+                  button.focus();
+                  button.click();
+                }
+              : undefined;
+          startDrag({ kind: "track", id: trackId }, event, compact ? showActions : activateButton);
         }}
       >
         <Box
@@ -120,6 +129,7 @@ export const TrackControls = memo(function TrackControls({
             bgcolor: "action.hover",
             "&:hover": { bgcolor: "action.selected" },
             cursor: canMove ? "grab" : "default",
+            ...(canMove && { "& button": { cursor: "inherit" } }),
           }}
         >
           {compact ? (

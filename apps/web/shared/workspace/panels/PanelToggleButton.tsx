@@ -1,7 +1,5 @@
-import IconButton from "@mui/material/IconButton";
 import MenuOpenIcon from "@mui/icons-material/MenuOpen";
-import Tooltip from "@mui/material/Tooltip";
-import { onPrimaryIconButtonSx } from "../../ui/theme";
+import { IconButton } from "../../ui/IconButton";
 
 type Side = "left" | "right";
 
@@ -23,18 +21,18 @@ export function PanelToggleButton({
   const shortcut = side === "left" ? "Ctrl+B" : "Ctrl+Alt+B";
   const pointsLeft = side === "left" ? open : !open;
   return (
-    <Tooltip title={`${label} (${shortcut})`} placement={tooltipPlacement}>
-      <IconButton
-        aria-label={label}
-        aria-expanded={open}
-        aria-controls={`${side}-panel`}
-        aria-keyshortcuts={side === "left" ? "Control+b" : "Control+Alt+b"}
-        onClick={onToggle}
-        // While the panel is open, the button sits over the panel's navy title row.
-        sx={open ? onPrimaryIconButtonSx : undefined}
-      >
-        <MenuOpenIcon sx={{ transform: pointsLeft ? "none" : "scaleX(-1)" }} />
-      </IconButton>
-    </Tooltip>
+    <IconButton
+      label={label}
+      tooltip={`${label} (${shortcut})`}
+      tooltipPlacement={tooltipPlacement}
+      // While the panel is open, the button sits over the panel's navy title row.
+      tone={open ? "onPrimary" : "default"}
+      aria-expanded={open}
+      aria-controls={`${side}-panel`}
+      aria-keyshortcuts={side === "left" ? "Control+b" : "Control+Alt+b"}
+      onClick={onToggle}
+    >
+      <MenuOpenIcon sx={{ transform: pointsLeft ? "none" : "scaleX(-1)" }} />
+    </IconButton>
   );
 }

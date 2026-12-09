@@ -1,8 +1,9 @@
 "use client";
 
 import List from "@mui/material/List";
-import Typography from "@mui/material/Typography";
+import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { useSession } from "../SessionProvider";
+import { listSx, textSx } from "./sessionListStyles";
 import { SessionRow } from "./SessionRow";
 
 const statusMessages = {
@@ -44,30 +45,10 @@ export function SessionListStatus({ count, empty }: { count: number; empty: stri
   else if (count === 0) message = empty;
   if (!message) return null;
   return (
-    <Typography
-      variant="body2"
-      component="output"
-      display="block"
-      color={status === "unavailable" ? "error" : "text.secondary"}
+    <StatusMessage
+      message={message}
+      tone={status === "unavailable" ? "error" : "neutral"}
       sx={{ ...textSx, py: 1.25 }}
-    >
-      {message}
-    </Typography>
+    />
   );
 }
-
-/** A list of rows, spaced apart. */
-export const listSx = { display: "flex", flexDirection: "column", gap: 0.25, py: 0.75 } as const;
-
-/** Text outside a row, lined up with the rows' text. */
-export const textSx = { px: 1.5 } as const;
-
-/** Bold gray capitals above a list. */
-export const labelSx = {
-  ...textSx,
-  pt: 1.25,
-  pb: 0.75,
-  fontWeight: "fontWeightBold",
-  letterSpacing: "0.06em",
-  textTransform: "uppercase",
-} as const;

@@ -1,6 +1,7 @@
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
+import { tokens } from "./tokens";
 
 export type EmptyStateProps = {
   title: string;
@@ -8,7 +9,10 @@ export type EmptyStateProps = {
   description?: ReactNode;
 };
 
-/** A dashed placeholder where a list or section would show content it does not have yet. */
+/**
+ * A dashed placeholder card where a list or section would show content it does not have yet.
+ * For a quieter one-line loading, signed-out, or error status, use `StatusMessage`.
+ */
 export function EmptyState({ title, description }: EmptyStateProps) {
   return (
     <Box
@@ -22,7 +26,7 @@ export function EmptyState({ title, description }: EmptyStateProps) {
         border: 1,
         borderStyle: "dashed",
         borderColor: "divider",
-        borderRadius: 1,
+        borderRadius: tokens.radius.button,
         textAlign: "center",
       }}
     >

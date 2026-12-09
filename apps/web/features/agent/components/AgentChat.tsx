@@ -8,14 +8,15 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { SessionSnapshot } from "eve/client";
 import { activeTurn, openInteractions } from "eve/events";
+import { Button } from "../../../shared/ui/Button";
+import { InlineAlert } from "../../../shared/ui/InlineAlert";
+import { StatusMessage } from "../../../shared/ui/StatusMessage";
+import { TextField } from "../../../shared/ui/TextField";
 import { useHoldSession } from "../../sessions/SessionProvider";
 import { useAgentControlHandle } from "../../mcp/RemoteControlProvider";
 import { useAgentSession } from "../useAgentSession";
@@ -26,13 +27,9 @@ type ChatProps = { sessionId: string; signal: AbortSignal; connected: boolean };
 /** The browser session's agent thread, remounted when the browser session changes. */
 export function AgentChat({ sessionId, signal, connected }: ChatProps) {
   const thread = useAgentThread(sessionId, signal);
-  if (thread.status === "loading")
-    return (
-      <Typography component="output" variant="body2" color="text.secondary">
-        Loading the conversation…
-      </Typography>
-    );
-  if (thread.status === "failed") return <Alert severity="error">{thread.error.message}</Alert>;
+  if (thread.status === "loading") return <StatusMessage message="Loading the conversation…" />;
+  if (thread.status === "failed")
+    return <InlineAlert severity="error">{thread.error.message}</InlineAlert>;
   return (
     <Conversation
       sessionId={sessionId}
@@ -218,7 +215,7 @@ function Conversation({
                 <Button
                   key={option.id}
                   size="small"
-                  variant="outlined"
+                  variant="secondary"
                   disabled={busy || !connected}
                   onClick={() => {
                     setFailure(undefined);
@@ -236,7 +233,7 @@ function Conversation({
       ))}
 
       {(failure || agent.error) && (
-        <Alert severity="error">{failure ?? agent.error?.message}</Alert>
+        <InlineAlert severity="error">{failure ?? agent.error?.message}</InlineAlert>
       )}
 
       <Box component="form" onSubmit={handleSubmit}>
@@ -246,17 +243,15 @@ function Conversation({
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}
           disabled={!connected || busy}
-          fullWidth
           multiline
           minRows={2}
           maxRows={5}
-          size="small"
         />
         <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
           <Button
             type="submit"
             size="small"
-            variant="contained"
+            variant="primary"
             disabled={!connected || busy || !draft.trim()}
           >
             Send
@@ -264,7 +259,7 @@ function Conversation({
           {running && (
             <Button
               size="small"
-              variant="outlined"
+              variant="secondary"
               onClick={() => {
                 setFailure(undefined);
                 control.release("panel");
@@ -274,11 +269,7 @@ function Conversation({
               Stop
             </Button>
           )}
-          {running && (
-            <Typography component="output" variant="body2" color="text.secondary">
-              Working…
-            </Typography>
-          )}
+          {running && <StatusMessage message="Working…" />}
           {conversationId && !busy && !running && (
             <Button
               size="small"

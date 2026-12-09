@@ -19,6 +19,7 @@ When a rule can become a type, lint rule, or test, move it there and delete the 
 | ------------------------------------- | -------------------------------------------------------------------------------- |
 | Terms                                 | [glossary.md](glossary.md)                                                       |
 | Decisions lint cannot enforce         | [code-standards.md](design/code-standards.md)                                                |
+| Web UI design system & Storybook      | [design-system.md](design/design-system.md)                                                  |
 | Package roles and where features go   | [architecture.md](design/architecture.md), [feature-placement.md](design/feature-placement.md) |
 | Recorded decisions                    | [adr/](adr/README.md)                                                            |
 | Issues, PRs, commits                  | [contributing/](contributing/README.md)                                          |
