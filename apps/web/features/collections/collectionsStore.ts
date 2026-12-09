@@ -17,8 +17,8 @@ export type CollectionsState = {
   status: "idle" | "loading" | "ready" | "unavailable" | "signed-out";
   assembly: string;
   /**
-   * The user's collections for the assembly, oldest first, without what a deletion that can
-   * still be undone takes away.
+   * The user's collections for the assembly, oldest first, without what deletions take away
+   * while they can be undone or are being sent.
    */
   collections: readonly Collection[];
   notice: Notice | undefined;
@@ -67,21 +67,32 @@ const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
  */
 export function createCollectionsStore({ client, assembly }: CollectionsStoreOptions) {
   let collections: readonly Collection[] = [];
+  /** The deletion its notice still offers to undo. */
   let pending: Pending | undefined;
+  /** Deletions sent or waiting their turn, hidden until the server answers. */
+  const sending = new Set<Pending>();
+  /** The last deletion sent. Each waits for the one before, so answers apply in order. */
+  let sent: Promise<void> = Promise.resolve();
   let undoNotice: (() => Promise<void>) | undefined;
   let loaded = false;
 
   return createStore<CollectionsState>()((set) => {
-    /** Publish the collections, without what a pending deletion takes away. */
+    /** Publish the collections, without what deletions take away. */
     function show(next: readonly Collection[] = collections) {
       collections = next;
-      const hidden = pending;
+      const hidden = [...sending, ...(pending ? [pending] : [])];
+      const deleted = new Set(
+        hidden.flatMap((each) => (each.kind === "collection" ? each.id : [])),
+      );
       set({
         collections: collections.flatMap((collection) => {
-          if (hidden?.kind === "collection") return collection.id === hidden.id ? [] : [collection];
-          if (hidden?.kind !== "tracks" || hidden.collectionId !== collection.id)
-            return [collection];
-          const gone = new Set(hidden.ids);
+          if (deleted.has(collection.id)) return [];
+          const gone = new Set(
+            hidden.flatMap((each) =>
+              each.kind === "tracks" && each.collectionId === collection.id ? each.ids : [],
+            ),
+          );
+          if (gone.size === 0) return [collection];
           return [{ ...collection, tracks: collection.tracks.filter(({ id }) => !gone.has(id)) }];
         }),
       });
@@ -110,13 +121,15 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
 
     /** Take tracks or a collection away now, and delete them once the notice ends without Undo. */
     async function deleteLater(deleting: Pending, message: string) {
-      await confirmPending();
+      // Sends the waiting deletion before this one takes its place, so neither is lost.
+      const earlier = confirmPending();
       pending = deleting;
       show();
       post(message, async () => {
         pending = undefined;
         show();
       });
+      await earlier;
     }
 
     function fail(error: unknown, action: string) {
@@ -142,16 +155,27 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       }
     }
 
-    /** Delete what is waiting, once. Resolves when the server answers. */
-    async function confirmPending({ keepalive = false } = {}) {
+    /**
+     * Delete what is waiting, once, after the deletions sent before it. Resolves when the server
+     * answers. With `keepalive`, as when the page is closing, it is sent at once instead.
+     */
+    function confirmPending({ keepalive = false } = {}): Promise<void> {
       const deleting = pending;
-      if (!deleting) return;
+      if (!deleting) return Promise.resolve();
       pending = undefined;
       undoNotice = undefined;
+      sending.add(deleting);
+      if (keepalive) return send(deleting, true);
+      sent = sent.then(() => send(deleting, false));
+      return sent;
+    }
+
+    /** Delete tracks or a collection on the server, then stop hiding them. Never rejects. */
+    async function send(deleting: Pending, keepalive: boolean) {
       try {
         if (deleting.kind === "collection") {
           await client.remove(deleting.id, { keepalive });
-          show(collections.filter(({ id }) => id !== deleting.id));
+          collections = collections.filter(({ id }) => id !== deleting.id);
         } else {
           const removed = await client.removeTracks(deleting.collectionId, deleting.ids, {
             keepalive,
@@ -159,8 +183,10 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           replace(removed.collection);
         }
       } catch (error) {
-        show();
         fail(error, "Deleting");
+      } finally {
+        sending.delete(deleting);
+        show();
       }
     }
 
