@@ -85,7 +85,7 @@ export function TabbedPanel({
   onMove,
 }: TabbedPanelProps) {
   const sensors = useSensors(
-    useSensor(MouseSensor, mouseActivation),
+    useSensor(PrimaryButtonMouseSensor, mouseActivation),
     useSensor(TouchSensor, touchActivation),
   );
   const canMove = new Set(movable);
@@ -97,17 +97,22 @@ export function TabbedPanel({
   const width = usePanelState((state) => state.rightWidth);
   const setWidth = usePanelState((state) => state.setWidth);
   const shownMain = main !== undefined && shown.includes(main);
-  const mounted = main && !shownMain ? [...shown, main] : shown;
+  // Panels mount in a fixed order, not the strip's, so closing or moving a tab never moves
+  // another's content in the page, which would lose its scroll position.
+  const mounted = [...(main && !shownMain ? [...shown, main] : shown)].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
 
   const strip = useRef<HTMLDivElement>(null);
   const panels = useRef<HTMLDivElement>(null);
   const stripHover = useLingeringHover(SCROLLBAR_LINGER_MS);
 
   /**
-   * Closes a tab from the keyboard and focuses the tab that shows next. Closing the last tab
-   * hides the panel, and hiding moves focus out of it.
+   * Closes a tab from the keyboard or its close button and focuses the tab that shows next,
+   * rather than leaving focus on the page body. Closing the last tab hides the panel, and
+   * hiding moves focus out of it.
    */
-  const closeFromKeyboard = (id: string) => {
+  const closeAndFocusNext = (id: string) => {
     flushSync(() => onClose(id));
     strip.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
   };
@@ -128,7 +133,10 @@ export function TabbedPanel({
     const over = movable[index + step];
     if (index === -1 || over === undefined) return;
     moveTab(id, over);
-    setMoved(`Moved the ${title(id)} tab to place ${index + step + 1} of ${shown.length}.`);
+    // Cleared first, so the same move again is announced again. Places count only the tabs that
+    // move, not the launcher, which stays last.
+    flushSync(() => setMoved(""));
+    setMoved(`Moved the ${title(id)} tab to place ${index + step + 1} of ${movable.length}.`);
   };
   // dnd-kit's own announcements name tabs by id.
   const announcements: Announcements = {
@@ -229,8 +237,8 @@ export function TabbedPanel({
                         aria-controls={panelId(tab.id)}
                         aria-keyshortcuts={
                           canMove.has(tab.id)
-                            ? "Delete Control+Shift+PageUp Control+Shift+PageDown"
-                            : "Delete"
+                            ? "Delete Backspace Control+Shift+PageUp Control+Shift+PageDown"
+                            : "Delete Backspace"
                         }
                         icon={
                           <Box component="span" aria-hidden sx={{ display: "flex" }}>
@@ -255,7 +263,7 @@ export function TabbedPanel({
                                 onTouchStart={stopDragStart}
                                 onClick={(event: MouseEvent) => {
                                   event.stopPropagation();
-                                  onClose(tab.id);
+                                  closeAndFocusNext(tab.id);
                                 }}
                                 sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
                               >
@@ -265,9 +273,10 @@ export function TabbedPanel({
                           </>
                         }
                         onKeyDown={(event: KeyboardEvent) => {
-                          if (event.key === "Delete") {
+                          // Backspace too: a Mac keyboard's delete key sends it.
+                          if (event.key === "Delete" || event.key === "Backspace") {
                             event.preventDefault();
-                            closeFromKeyboard(tab.id);
+                            closeAndFocusNext(tab.id);
                             return;
                           }
                           const step = moveStep(event);
@@ -377,6 +386,19 @@ const dragModifiers = [restrictToHorizontalAxis, restrictToParentElement];
 
 // A mouse press moves a tab only once dragged a few pixels, so clicking still selects it.
 const mouseActivation = { activationConstraint: { distance: 4 } };
+
+/**
+ * Moves tabs with the primary mouse button only. dnd-kit's own sensor moves them with any but
+ * the right button, so a middle-button drag would move a tab, then close it as its middle
+ * click.
+ */
+class PrimaryButtonMouseSensor extends MouseSensor {
+  static activators = MouseSensor.activators.map(({ eventName, handler }) => ({
+    eventName,
+    handler: (...args: Parameters<typeof handler>) =>
+      args[0].nativeEvent.button === 0 && handler(...args),
+  }));
+}
 // A touch moves a tab only after a long press, so a swipe still scrolls the strip.
 const touchActivation = { activationConstraint: { delay: 250, tolerance: 5 } };
 

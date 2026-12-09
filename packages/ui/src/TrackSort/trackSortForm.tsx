@@ -1,4 +1,4 @@
-import { Button, Stack, Typography } from "@mui/material";
+import { Alert, Button, Stack, Typography } from "@mui/material";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { useState } from "react";
 import { TrackSortOptionPicker } from "./trackSortOptionPicker";
@@ -19,7 +19,8 @@ export type TrackSortFormProps = {
   options: readonly TrackSortOption[];
   /**
    * The sort the form starts with, such as the last one applied. Read once, when the form
-   * mounts. Levels whose option is not offered drop out.
+   * mounts. Levels whose option is not offered drop out, as a level does whenever its option
+   * stops being offered.
    */
   defaultSort?: readonly TrackSortLevel[];
   /** Called after **Apply order** commits the order, with the levels it sorted by. */
@@ -56,6 +57,12 @@ export function TrackSortForm({
   const [levels, setLevels] = useState(() =>
     defaultSort.filter(({ id }) => options.some((option) => option.id === id)),
   );
+  // Options can stop being offered while the form is open. Their levels drop out of the sort
+  // then, rather than hiding and coming back later or being lost on the next reorder.
+  const offered = levels.filter(({ id }) => options.some((option) => option.id === id));
+  if (offered.length !== levels.length) setLevels(offered);
+  // Why the last Apply order changed nothing, until the sort changes or applies.
+  const [error, setError] = useState<string>();
   // The track order the last Apply produced, kept until the sort changes. The form can stay
   // open while tracks move by other means, so it confirms only while they keep that order.
   const [appliedOrder, setAppliedOrder] = useState<readonly string[]>();
@@ -78,6 +85,7 @@ export function TrackSortForm({
   const edit = (update: (current: TrackSortLevel[]) => TrackSortLevel[]) => {
     setLevels(update);
     setAppliedOrder(undefined);
+    setError(undefined);
   };
   const add = (id: string) => edit((current) => [...current, { id, direction: "ascending" }]);
   const remove = (id: string) => edit((current) => current.filter((level) => level.id !== id));
@@ -91,8 +99,14 @@ export function TrackSortForm({
       const option = options.find((candidate) => candidate.id === id);
       return option ? [{ option, direction }] : [];
     });
-    // The order comes from the store's own tracks, so the store always accepts it.
-    applyTrackSort(trackStore, rules);
+    const result = applyTrackSort(trackStore, rules);
+    // The store can refuse the order, such as while it blocks changes; nothing is applied then.
+    if (!result.ok) {
+      setAppliedOrder(undefined);
+      setError(result.error);
+      return;
+    }
+    setError(undefined);
     setAppliedOrder(trackStore.getState().order);
     onApplied?.(rules.map(({ option, direction }) => ({ id: option.id, direction })));
   };
@@ -125,6 +139,11 @@ export function TrackSortForm({
         <Typography component="output" variant="caption" color="text.secondary">
           Order applied.
         </Typography>
+      )}
+      {error && (
+        <Alert severity="error" sx={{ py: 0 }}>
+          {error}
+        </Alert>
       )}
       <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
         {onCancel && <Button onClick={onCancel}>Cancel</Button>}
