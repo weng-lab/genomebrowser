@@ -1,13 +1,9 @@
 "use client";
 
-import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
-import TextField from "@mui/material/TextField";
 import { useState } from "react";
+import { DialogForm } from "../../../shared/ui/DialogForm";
+import { ModalDialog } from "../../../shared/ui/ModalDialog";
+import { TextField } from "../../../shared/ui/TextField";
 
 type CollectionNameDialogProps = {
   open: boolean;
@@ -24,10 +20,10 @@ type CollectionNameDialogProps = {
 /** Asks for a collection's name, to create or rename it. */
 export function CollectionNameDialog({ open, onClose, ...props }: CollectionNameDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+    <ModalDialog open={open} onClose={onClose}>
       {/* The dialog unmounts its content once closed, so each opening starts from the default. */}
       <NameForm {...props} onClose={onClose} />
-    </Dialog>
+    </ModalDialog>
   );
 }
 
@@ -52,33 +48,26 @@ function NameForm({
     if (saved) onClose();
   };
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
+    <DialogForm
+      title={title}
+      description={text}
+      submitLabel={confirmLabel}
+      submitDisabled={!name.trim()}
+      submitting={saving}
+      onSubmit={() => {
         // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
         if (name.trim()) void save();
       }}
+      onCancel={onClose}
     >
-      <DialogTitle>{title}</DialogTitle>
-      <DialogContent>
-        <DialogContentText sx={{ mb: 2 }}>{text}</DialogContentText>
-        <TextField
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- The dialog opens to type a name.
-          autoFocus
-          fullWidth
-          size="small"
-          label="Collection name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          slotProps={{ htmlInput: { maxLength: 200 } }}
-        />
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button type="submit" variant="contained" disabled={!name.trim() || saving}>
-          {confirmLabel}
-        </Button>
-      </DialogActions>
-    </form>
+      <TextField
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The dialog opens to type a name.
+        autoFocus
+        label="Collection name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        slotProps={{ htmlInput: { maxLength: 200 } }}
+      />
+    </DialogForm>
   );
 }

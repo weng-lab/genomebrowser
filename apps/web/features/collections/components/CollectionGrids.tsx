@@ -3,12 +3,8 @@
 import InboxOutlined from "@mui/icons-material/InboxOutlined";
 import Layers from "@mui/icons-material/Layers";
 import LayersOutlined from "@mui/icons-material/LayersOutlined";
-import MoreVert from "@mui/icons-material/MoreVert";
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
 import {
   DataGridPremium,
   GRID_CHECKBOX_SELECTION_COL_DEF,
@@ -17,7 +13,9 @@ import {
   type GridSlotsComponentsProps,
   type useGridApiRef,
 } from "@mui/x-data-grid-premium";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
+import { MoreActionsButton } from "../../../shared/ui/MoreActionsButton";
 import { useCollections } from "../CollectionsProvider";
 import type { Collection } from "../schema";
 import type { TrackRow } from "../views";
@@ -104,6 +102,7 @@ export function TrackGrid({
 }: TrackGridProps) {
   const signedIn = useCollections((state) => state.status !== "signed-out");
   const [menu, setMenu] = useState<{ row: TrackRow; anchor: HTMLElement }>();
+  const menuId = useId();
   const columns: GridColDef<TrackRow>[] = [
     { field: "title", headerName: "Name", flex: 2, minWidth: 220 },
     {
@@ -128,13 +127,12 @@ export function TrackGrid({
     columns.push({
       ...actionsColumn,
       renderCell: ({ row }) => (
-        <IconButton
-          size="small"
-          aria-label={`Actions for track ${row.title}`}
+        <MoreActionsButton
+          label={`Actions for track ${row.title}`}
+          popup="menu"
+          controls={menu?.row.id === row.id ? menuId : undefined}
           onClick={(event) => setMenu({ row, anchor: event.currentTarget })}
-        >
-          <MoreVert fontSize="small" />
-        </IconButton>
+        />
       ),
     });
   return (
@@ -182,6 +180,7 @@ export function TrackGrid({
       />
       {menu && (
         <TrackMenu
+          id={menuId}
           anchor={menu.anchor}
           row={menu.row}
           sourceId={sourceId}
@@ -231,6 +230,7 @@ export function CollectionGrid({
   empty,
 }: CollectionGridProps) {
   const [menu, setMenu] = useState<{ collection: Collection; anchor: HTMLElement }>();
+  const menuId = useId();
   const close = () => setMenu(undefined);
   const columns: GridColDef<Collection>[] = [
     {
@@ -276,13 +276,12 @@ export function CollectionGrid({
     {
       ...actionsColumn,
       renderCell: ({ row }) => (
-        <IconButton
-          size="small"
-          aria-label={`Actions for collection ${row.name}`}
+        <MoreActionsButton
+          label={`Actions for collection ${row.name}`}
+          popup="menu"
+          controls={menu?.collection.id === row.id ? menuId : undefined}
           onClick={(event) => setMenu({ collection: row, anchor: event.currentTarget })}
-        >
-          <MoreVert fontSize="small" />
-        </IconButton>
+        />
       ),
     },
   ];
@@ -297,25 +296,20 @@ export function CollectionGrid({
         columns={columns}
         localeText={{ noRowsLabel: empty }}
       />
-      <Menu anchorEl={menu?.anchor ?? null} open={menu !== undefined} onClose={close}>
-        <MenuItem
-          onClick={() => {
-            close();
-            if (menu) onRename(menu.collection);
-          }}
-        >
-          Rename
-        </MenuItem>
-        <MenuItem
-          sx={{ color: "error.main" }}
-          onClick={() => {
-            close();
-            if (menu) onDelete(menu.collection);
-          }}
-        >
-          Delete collection
-        </MenuItem>
-      </Menu>
+      <MenuSurface
+        id={menuId}
+        anchor={menu?.anchor ?? null}
+        open={menu !== undefined}
+        onClose={close}
+        label={menu && `Actions for collection ${menu.collection.name}`}
+      >
+        <MenuAction label="Rename" onClick={() => menu && onRename(menu.collection)} />
+        <MenuAction
+          tone="danger"
+          label="Delete collection"
+          onClick={() => menu && onDelete(menu.collection)}
+        />
+      </MenuSurface>
     </>
   );
 }

@@ -3,11 +3,8 @@
 import Add from "@mui/icons-material/Add";
 import ChevronRight from "@mui/icons-material/ChevronRight";
 import Divider from "@mui/material/Divider";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
 import { useState } from "react";
+import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { useCollections } from "../CollectionsProvider";
 import { defaultCollectionName, type NewTrack } from "../schema";
 import { newTrack, type TrackRow } from "../views";
@@ -74,51 +71,43 @@ export function TargetMenu({
 }: TargetMenuProps) {
   const collections = useCollections((state) => state.collections);
   const targets = collections.filter(({ id }) => id !== sourceId);
-  const pick = (target: Target) => {
-    onClose();
-    onPick(target);
-  };
   const offerDefault = mode === "copy" && !collections.some(({ isDefault }) => isDefault);
+  // Choosing a target closes the menu first, through the surface's onClose.
   return (
-    <Menu
-      anchorEl={anchor}
+    <MenuSurface
+      anchor={anchor}
       open={anchor !== null}
       onClose={onClose}
-      anchorOrigin={
-        placement === "side"
-          ? { vertical: "top", horizontal: "right" }
-          : { vertical: "bottom", horizontal: "left" }
-      }
-      transformOrigin={{ vertical: "top", horizontal: "left" }}
-      slotProps={{ list: { "aria-label": mode === "copy" ? "Copy to" : "Move to" } }}
+      label={mode === "copy" ? "Copy to" : "Move to"}
+      placement={placement}
     >
       {offerDefault && (
-        <MenuItem onClick={() => pick({ kind: "default" })}>{defaultCollectionName}</MenuItem>
+        <MenuAction label={defaultCollectionName} onClick={() => onPick({ kind: "default" })} />
       )}
       {targets.map(({ id, name }) => (
-        <MenuItem key={id} onClick={() => pick({ kind: "collection", id })}>
-          {name}
-        </MenuItem>
+        <MenuAction key={id} label={name} onClick={() => onPick({ kind: "collection", id })} />
       ))}
       {mode === "move" && targets.length === 0 && (
-        <MenuItem disabled dense>
-          No other collections yet.
-        </MenuItem>
+        <MenuAction disabled label="No other collections yet." onClick={() => {}} />
       )}
       {mode === "copy" && [
         <Divider key="divider" />,
-        <MenuItem key="new" onClick={() => pick({ kind: "new" })}>
-          <ListItemIcon>
-            <Add fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>New collection…</ListItemText>
-        </MenuItem>,
+        <MenuAction
+          key="new"
+          icon={<Add fontSize="small" />}
+          label="New collection…"
+          onClick={() => onPick({ kind: "new" })}
+        />,
       ]}
-    </Menu>
+    </MenuSurface>
   );
 }
 
+const chevron = <ChevronRight fontSize="small" sx={{ ml: 2, color: "text.secondary" }} />;
+
 type TrackMenuProps = {
+  /** The menu's ID, which the button that opens it names. */
+  id: string;
   anchor: Anchor;
   row: TrackRow;
   /** The user's collection the track is in, which offers Move and Remove. */
@@ -128,7 +117,7 @@ type TrackMenuProps = {
 };
 
 /** A track's actions: copy it to a collection, or move or remove it from its own. */
-export function TrackMenu({ anchor, row, sourceId, actions, onClose }: TrackMenuProps) {
+export function TrackMenu({ id, anchor, row, sourceId, actions, onClose }: TrackMenuProps) {
   const signedIn = useCollections((state) => state.status !== "signed-out");
   const [submenu, setSubmenu] = useState<{ mode: "copy" | "move"; anchor: Anchor }>();
   const close = () => {
@@ -137,34 +126,36 @@ export function TrackMenu({ anchor, row, sourceId, actions, onClose }: TrackMenu
   };
   return (
     <>
-      <Menu anchorEl={anchor} open={anchor !== null && !submenu} onClose={close}>
-        <MenuItem
+      <MenuSurface
+        id={id}
+        anchor={anchor}
+        open={anchor !== null && !submenu}
+        onClose={close}
+        label={`Actions for ${row.title}`}
+      >
+        <MenuAction
           disabled={!signedIn}
+          keepOpen
+          label="Copy to collection"
+          endIcon={chevron}
           onClick={(event) => setSubmenu({ mode: "copy", anchor: event.currentTarget })}
-        >
-          <ListItemText>Copy to collection</ListItemText>
-          <ChevronRight fontSize="small" sx={{ ml: 2, color: "text.secondary" }} />
-        </MenuItem>
+        />
         {sourceId && [
-          <MenuItem
+          <MenuAction
             key="move"
+            keepOpen
+            label="Move to collection"
+            endIcon={chevron}
             onClick={(event) => setSubmenu({ mode: "move", anchor: event.currentTarget })}
-          >
-            <ListItemText>Move to collection</ListItemText>
-            <ChevronRight fontSize="small" sx={{ ml: 2, color: "text.secondary" }} />
-          </MenuItem>,
-          <MenuItem
+          />,
+          <MenuAction
             key="remove"
-            sx={{ color: "error.main" }}
-            onClick={() => {
-              close();
-              actions.remove([row]);
-            }}
-          >
-            Remove from collection
-          </MenuItem>,
+            tone="danger"
+            label="Remove from collection"
+            onClick={() => actions.remove([row])}
+          />,
         ]}
-      </Menu>
+      </MenuSurface>
       <TargetMenu
         anchor={submenu?.anchor ?? null}
         mode={submenu?.mode ?? "copy"}

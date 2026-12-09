@@ -2,21 +2,20 @@
 
 import Add from "@mui/icons-material/Add";
 import FilterList from "@mui/icons-material/FilterList";
-import MoreVert from "@mui/icons-material/MoreVert";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
-import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
 import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { gridPreferencePanelStateSelector, useGridApiRef } from "@mui/x-data-grid-premium";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ConfirmDeleteDialog } from "../../../shared/ui/ConfirmDeleteDialog";
+import { ActionMenu, MenuAction } from "../../../shared/ui/ActionMenu";
+import { Button } from "../../../shared/ui/Button";
+import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
+import { IconButton } from "../../../shared/ui/IconButton";
+import { InlineAlert } from "../../../shared/ui/InlineAlert";
+import { SearchField } from "../../../shared/ui/SearchField";
+import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { AddTracksDialog, type AddTracks } from "../../browser/components/AddTracksDialog";
 import { checkTracksFromUrls } from "../../browser/urlTracks";
 import { useCollections } from "../CollectionsProvider";
@@ -196,23 +195,21 @@ function statusMessage(
       return <LinearProgress aria-label="Loading your collections" />;
     case "unavailable":
       return (
-        <Alert
+        <InlineAlert
           severity="error"
+          actionLabel="Try again"
+          onAction={() => void retry()}
           sx={{ m: 2 }}
-          action={
-            <Button color="inherit" size="small" onClick={() => void retry()}>
-              Try again
-            </Button>
-          }
         >
           Couldn’t load your collections. Check your connection and try again.
-        </Alert>
+        </InlineAlert>
       );
     case "signed-out":
       return (
-        <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
-          Sign in to keep your own collections. The Library is open to everyone.
-        </Typography>
+        <StatusMessage
+          message="Sign in to keep your own collections. The Library is open to everyone."
+          sx={{ p: 2 }}
+        />
       );
     default:
       return undefined;
@@ -232,11 +229,11 @@ function ViewActions({
   return (
     <>
       {view.kind === "mine" && (
-        <Button variant="outlined" startIcon={<Add />} onClick={() => onOpen("newCollection")}>
+        <Button variant="secondary" startIcon={<Add />} onClick={() => onOpen("newCollection")}>
           Add collection
         </Button>
       )}
-      <Button variant="contained" startIcon={<Add />} onClick={() => onOpen("addTracks")}>
+      <Button variant="primary" startIcon={<Add />} onClick={() => onOpen("addTracks")}>
         Add tracks
       </Button>
     </>
@@ -292,12 +289,11 @@ function ViewHeader({
         </Breadcrumbs>
         {menu}
       </Box>
-      <TextField
-        size="small"
+      <SearchField
         placeholder="Search"
-        aria-label="Search"
         value={search}
-        onChange={(event) => onSearch(event.target.value)}
+        onChange={onSearch}
+        fullWidth={false}
         sx={{ width: 220 }}
       />
       {filter}
@@ -322,8 +318,7 @@ function FilterButton({
   return (
     <IconButton
       ref={ref}
-      aria-label="Filter"
-      title="Filter"
+      label="Filter"
       aria-haspopup="dialog"
       onPointerDown={() => {
         wasOpen.current = apiRef.current ? gridPreferencePanelStateSelector(apiRef).open : false;
@@ -347,37 +342,11 @@ function OwnCollectionMenu({
   onRename: () => void;
   onDelete: () => void;
 }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const close = () => setAnchor(null);
   return (
-    <>
-      <IconButton
-        size="small"
-        aria-label={`Actions for collection ${name}`}
-        onClick={(event) => setAnchor(event.currentTarget)}
-      >
-        <MoreVert fontSize="small" />
-      </IconButton>
-      <Menu anchorEl={anchor} open={anchor !== null} onClose={close}>
-        <MenuItem
-          onClick={() => {
-            close();
-            onRename();
-          }}
-        >
-          Rename
-        </MenuItem>
-        <MenuItem
-          sx={{ color: "error.main" }}
-          onClick={() => {
-            close();
-            onDelete();
-          }}
-        >
-          Delete collection
-        </MenuItem>
-      </Menu>
-    </>
+    <ActionMenu label={`Actions for collection ${name}`}>
+      <MenuAction label="Rename" onClick={onRename} />
+      <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />
+    </ActionMenu>
   );
 }
 
@@ -407,7 +376,7 @@ function SelectionBar({
       </Typography>
       <Button
         size="small"
-        variant="outlined"
+        variant="secondary"
         disabled={!signedIn}
         onClick={(event) => setMenu({ mode: "copy", anchor: event.currentTarget })}
       >
@@ -417,15 +386,14 @@ function SelectionBar({
         <>
           <Button
             size="small"
-            variant="outlined"
+            variant="secondary"
             onClick={(event) => setMenu({ mode: "move", anchor: event.currentTarget })}
           >
             Move to collection
           </Button>
           <Button
             size="small"
-            variant="outlined"
-            color="error"
+            variant="danger-outline"
             onClick={() => {
               actions.remove(rows);
               onDone();
@@ -513,11 +481,12 @@ function ContentDialogs({
         }
         onClose={onClose}
       />
-      <ConfirmDeleteDialog
+      <ConfirmDialog
         open={dialog?.kind === "deleteCollection"}
         title={`Delete ${dialog?.kind === "deleteCollection" ? dialog.name : "collection"}?`}
         text="The collection and its tracks are deleted. Sessions keep the tracks they have."
         confirmLabel="Delete collection"
+        tone="danger"
         onConfirm={() => {
           // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
           if (dialog?.kind === "deleteCollection") void deleteCollection(dialog.id);
