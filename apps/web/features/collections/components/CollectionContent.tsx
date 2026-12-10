@@ -428,6 +428,9 @@ function useSaveFromUrls(collectionId: string | undefined): AddTracks {
   return async (requests, signal) => {
     const checked = await checkTracksFromUrls(requests, signal);
     if (!checked.ok) return checked;
+    // Closing the dialog while the files were checked stops the save before it starts.
+    if (signal.aborted)
+      return { ok: false, code: "CANCELLED", error: "Adding the tracks was cancelled." };
     const tracks = checked.tracks.map(({ track }) => ({ entry: entryFromTrack(track) }));
     return (await addTracks(collectionId, tracks))
       ? { ok: true, tracks: checked.tracks.map(({ added }) => added) }
