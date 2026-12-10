@@ -1489,6 +1489,193 @@
             },
             "required": ["base", "config", "type"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "base": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "display": {
+                    "default": "dense",
+                    "type": "string",
+                    "enum": ["dense", "squish", "pack", "full"]
+                  },
+                  "height": {
+                    "default": 16,
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "color": {
+                    "default": "#000000",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false
+              },
+              "config": {
+                "type": "object",
+                "properties": {
+                  "dataset": {
+                    "type": "string",
+                    "enum": ["dbSnp155", "dbSnp155Common"]
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "rowHeight": {
+                    "default": 16,
+                    "type": "number",
+                    "minimum": 1
+                  },
+                  "maxRows": {
+                    "default": 100,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 250
+                  },
+                  "detailSpan": {
+                    "default": 40000,
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 200000
+                  },
+                  "labels": {
+                    "default": ["rs", "refAlt"],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["rs", "refAlt", "majorMinor", "maf", "consequence"]
+                    }
+                  },
+                  "frequencySource": {
+                    "default": "1000Genomes",
+                    "type": "string",
+                    "enum": [
+                      "1000Genomes",
+                      "dbGaP_PopFreq",
+                      "TOPMED",
+                      "KOREAN",
+                      "SGDP_PRJ",
+                      "Qatari",
+                      "NorthernSweden",
+                      "Siberian",
+                      "TWINSUK",
+                      "TOMMO",
+                      "ALSPAC",
+                      "GENOME_DK",
+                      "GnomAD",
+                      "GoNL",
+                      "Estonian",
+                      "Vietnamese",
+                      "Korea1K",
+                      "HapMap",
+                      "PRJEB36033",
+                      "HGDP_Stanford",
+                      "Daghestan",
+                      "PAGE_STUDY",
+                      "Chileans",
+                      "MGP",
+                      "PRJEB37584",
+                      "GoESP",
+                      "ExAC",
+                      "GnomAD_exomes",
+                      "FINRISK",
+                      "PharmGKB",
+                      "PRJEB37766"
+                    ]
+                  },
+                  "minMaf": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 0.5
+                  },
+                  "classes": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["snv", "mnv", "ins", "del", "delins", "identity"]
+                    }
+                  },
+                  "consequences": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "properties": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "graphHeight": {
+                    "default": 36,
+                    "type": "integer",
+                    "minimum": 12,
+                    "maximum": 120
+                  },
+                  "graphMaximum": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "graphAggregation": {
+                    "default": "mean",
+                    "type": "string",
+                    "enum": ["mean", "max"]
+                  }
+                },
+                "required": ["dataset", "url"],
+                "additionalProperties": false
+              },
+              "metadata": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "type": {
+                "type": "string",
+                "const": "dbsnp"
+              }
+            },
+            "required": ["base", "config", "type"],
+            "additionalProperties": false
           }
         ]
       }

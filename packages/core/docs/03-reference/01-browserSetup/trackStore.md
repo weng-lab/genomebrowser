@@ -183,7 +183,7 @@ Use one operation when tracks must be added or removed together. Calling `remove
 
 ### applyTrackChanges
 
-`applyTrackChanges<Track extends AnyTrackInstance>(changes: { add?: Track[]; remove?: string[] }): TrackMutationResult` removes the listed IDs and appends the validated additions in one state update. Both lists default to empty.
+`applyTrackChanges<Track extends AnyTrackInstance>(changes: { add?: Track[]; remove?: string[]; addTrackSets?: TrackSetInput[] }): TrackMutationResult` removes the listed IDs, appends validated tracks, and creates any supplied sets in one state update. All lists default to empty. Added sets can reference members added in the same batch. Invalid membership rejects the entire batch.
 
 Every removal ID must exist. Repeated removal IDs are treated as one removal. The resulting list must have unique IDs, so you can replace an instance by removing and adding the same ID in this call. Any failed validation, missing removal ID, or duplicate resulting ID rejects the entire operation.
 

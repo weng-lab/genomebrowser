@@ -16,6 +16,7 @@ import {
   type TrackMetadataRow,
   type TrackStoreInstance,
 } from "@weng-lab/genomebrowser";
+import { createDbSnpTrackSet } from "@weng-lab/genomebrowser-tracks/dbsnp";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isHexColor } from "../../../platform/color";
 import { Button } from "../../../shared/ui/Button";
@@ -25,6 +26,7 @@ import { ModalDialog, ModalDialogLayout } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { sortByPriority, type LineError } from "../customTracks";
+import { maxSessionTracks } from "../limits";
 import { readTrackFile, readTracks } from "../trackInput";
 import {
   addTracksFromUrls,
@@ -44,14 +46,19 @@ import {
   type UrlTrackType,
 } from "../urlTrackTypes";
 
-type AddTracksDialogProps = { trackStore: TrackStoreInstance; open: boolean; onClose: () => void };
+type AddTracksDialogProps = {
+  trackStore: TrackStoreInstance;
+  showDbSnp: boolean;
+  open: boolean;
+  onClose: () => void;
+};
 
 /**
  * Adds tracks from pasted or uploaded file URLs, UCSC track lines, or a table of tracks. Reviewing
  * reads the text into one row per track, which can be edited; adding checks every file and adds
  * all the rows or none, showing each failure on its row.
  */
-export function AddTracksDialog({ trackStore, open, onClose }: AddTracksDialogProps) {
+export function AddTracksDialog({ trackStore, showDbSnp, open, onClose }: AddTracksDialogProps) {
   // The add in progress. Every way of closing stops it at once, since the content stays mounted
   // while the dialog fades out, and an add that ended then would still add its tracks.
   const pending = useRef<AbortController>(undefined);
@@ -72,7 +79,12 @@ export function AddTracksDialog({ trackStore, open, onClose }: AddTracksDialogPr
   return (
     <ModalDialog open={open} onClose={close} fullWidth maxWidth="md">
       {/* The dialog unmounts its content once closed, so each opening starts empty. */}
-      <AddTracksForm trackStore={trackStore} startAdd={startAdd} onClose={close} />
+      <AddTracksForm
+        trackStore={trackStore}
+        showDbSnp={showDbSnp}
+        startAdd={startAdd}
+        onClose={close}
+      />
     </ModalDialog>
   );
 }
@@ -98,12 +110,13 @@ const optionalText = (value: string) => value.trim() || undefined;
 
 type AddTracksFormProps = {
   trackStore: TrackStoreInstance;
+  showDbSnp: boolean;
   /** Starts an add, returning the signal that closing the dialog aborts. */
   startAdd: () => AbortSignal;
   onClose: () => void;
 };
 
-function AddTracksForm({ trackStore, startAdd, onClose }: AddTracksFormProps) {
+function AddTracksForm({ trackStore, showDbSnp, startAdd, onClose }: AddTracksFormProps) {
   const [text, setText] = useState("");
   // The lines or table rows that can't be tracks, which stop the review.
   const [failedLines, setFailedLines] = useState<{ unit: "Line" | "Row"; errors: LineError[] }>();
@@ -205,6 +218,27 @@ function AddTracksForm({ trackStore, startAdd, onClose }: AddTracksFormProps) {
     }
   }
 
+  function addDbSnp() {
+    const { tracks, trackSets } = createDbSnpTrackSet();
+    const state = trackStore.getState();
+    if (
+      state.trackSets.some(({ id }) => id === trackSets[0].id) ||
+      tracks.some(({ base }) => state.getTrack(base.id))
+    ) {
+      setError("This session already contains dbSNP 155 tracks.");
+      return;
+    }
+    if (state.tracks.length + tracks.length > maxSessionTracks) {
+      setError(
+        `A session holds at most ${maxSessionTracks} tracks. Leave room for both dbSNP tracks.`,
+      );
+      return;
+    }
+    const result = state.applyTrackChanges({ add: tracks, addTrackSets: trackSets });
+    if (result.ok) onClose();
+    else setError(result.error);
+  }
+
   const failed = rows?.filter((row) => row.failure).length ?? 0;
   return (
     <ModalDialogLayout
@@ -252,6 +286,13 @@ function AddTracksForm({ trackStore, startAdd, onClose }: AddTracksFormProps) {
     >
       {rows === undefined ? (
         <>
+          {showDbSnp && (
+            <Box>
+              <Button variant="neutral" onClick={addDbSnp}>
+                Add dbSNP 155 track set
+              </Button>
+            </Box>
+          )}
           <Typography variant="body2" color="text.secondary">
             Paste hosted file URLs or UCSC track lines, one per line, or cells copied from a
             spreadsheet whose first row names the columns, starting with URL. Or upload a .txt,

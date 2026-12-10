@@ -19,6 +19,7 @@ const trackEntries = {
   cave: path.resolve(__dirname, "src/cave/index.ts"),
   ccre: path.resolve(__dirname, "src/ccre/index.ts"),
   clingen: path.resolve(__dirname, "src/clingen/index.ts"),
+  dbsnp: path.resolve(__dirname, "src/dbsnp/index.ts"),
   gene: path.resolve(__dirname, "src/gene/index.ts"),
   methylc: path.resolve(__dirname, "src/methylc/index.ts"),
   shared: path.resolve(__dirname, "src/shared/index.ts"),

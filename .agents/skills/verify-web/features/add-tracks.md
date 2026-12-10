@@ -1,8 +1,10 @@
-# Add custom tracks
+# Add tracks
 
-Add custom tracks lets a user paste or upload hosted BigWig, BigBed, BigGenePred, or BAM URLs (or UCSC track lines, or a table of tracks from a spreadsheet), review and edit inferred titles, types, colors, visibility, and metadata, see clear errors for unsupported or unreachable files, and add validated tracks to the open session.
+The dialog adds the built-in dbSNP 155 track set or lets a user paste or upload hosted BigWig, BigBed, BigGenePred, or BAM URLs (or UCSC track lines, or a table of tracks from a spreadsheet), review and edit inferred titles, types, colors, visibility, and metadata, see clear errors for unsupported or unreachable files, and add validated tracks to the open session.
 
 ## Sub-features
+
+- `add-tracks-dbsnp` adds All dbSNP (155) and Common dbSNP (155) as one saved track set with independent child settings.
 
 - `add-tracks-parse-errors` rejects empty input, non-HTTP(S) URLs, or malformed UCSC track lines with per-line error messages before review.
 - `add-tracks-review` parses valid URLs or track lines into editable rows showing inferred title, type, color, and metadata fields.
@@ -15,6 +17,7 @@ Add custom tracks lets a user paste or upload hosted BigWig, BigBed, BigGenePred
 ## How to get to it (user POV)
 
 - Open a session at `/browser/<id>` and click `Add tracks` in the browser toolbar.
+- Click `Add dbSNP 155 track set` to add both dbSNP tracks.
 - Paste one or more URLs or UCSC track lines into `URLs, track lines, or spreadsheet cells`, or click `Upload a file` to load a `.txt`, `.tsv`, `.csv`, or `.xlsx` file.
 - Copy cells from a spreadsheet, with its header row, and paste them into the same box.
 - Download the `template` or the `example with tracks filled in` from the links under the dialog's instructions, fill it in, and upload it.
@@ -27,6 +30,7 @@ Preconditions:
 - `@weng-lab/web` is healthy (`verify-web.mjs doctor` passes) and a fresh `hg38` session is open at `/browser/<id>`.
 - Outbound HTTPS access to `downloads.wenglab.org` (or a reachable test BigWig/BigBed URL) is available for the success path.
 
+- **Add dbSNP 155.** At `chr19:44,908,500-44,909,500`, open `Add tracks` and run `verify-web.mjs browser find role button click --name "Add dbSNP 155 track set"`. Wait for both track titles. In Common dbSNP, select `rs429358` and confirm the alleles and population allele frequencies. Close its details, change the frequency source in the child settings, then reload after `All changes saved` and confirm the setting and the track set persisted. Zoom out to chr19 and confirm the density graphs. On one child, set a positive minimum MAF and confirm its zoom-in message.
 - **Open dialog and check invalid input.** Click `Add tracks`: `verify-web.mjs browser find role button click --name "Add tracks"`. Confirm the `Add tracks` dialog opens with `Review` disabled while empty. Paste an unsupported plain-text BED URL (`verify-web.mjs browser find role textbox fill --name "URLs, track lines, or spreadsheet cells" "https://example.test/sample.bed"`) and click `verify-web.mjs browser find role button click --name "Review"`. Click `Add 1 track` (`verify-web.mjs browser find role button click --name "Add 1 track"`). Confirm the dialog stays open, the row displays an `UNSUPPORTED_FORMAT` / `bedToBigBed` error, and `Remove 1 failed row` appears.
 - **Return to text and review a valid track.** Click `verify-web.mjs browser find role button click --name "Back to text"`. Paste a real BigBed URL (for example the known Weng Lab cCRE BigBed `https://downloads.wenglab.org/GRCh38-cCREs.DCC.bigBed`): `verify-web.mjs browser find role textbox fill --name "URLs, track lines, or spreadsheet cells" "https://downloads.wenglab.org/GRCh38-cCREs.DCC.bigBed"`. Click `verify-web.mjs browser find role button click --name "Review"`. Confirm one row labeled `Track 1` appears with inferred type `From the URL: BigBed` and editable `Title`.
 - **Review a pasted table.** Click `verify-web.mjs browser find role button click --name "Back to text"`. Fill the box with tab-separated cells, as a spreadsheet copies them, with a value that isn't a number: `verify-web.mjs browser find role textbox fill --name "URLs, track lines, or spreadsheet cells" $'URL\tTitle\tReplicate (number)\nhttps://downloads.wenglab.org/GRCh38-cCREs.DCC.bigBed\tTable cCREs\ttwo'`, then click `Review`. Confirm the list `Rows that can't be added` shows `Row 2: Replicate "two" is not a number.` Fill the box again with `2` in place of `two` and click `Review`. Confirm one row titled `Table cCREs` appears, with a `Replicate` metadata field of type Number holding `2`.

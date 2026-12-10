@@ -76,6 +76,10 @@
       "types": "./dist/src/clingen/index.d.ts",
       "import": "./dist/clingen.js"
     },
+    "./dbsnp": {
+      "types": "./dist/src/dbsnp/index.d.ts",
+      "import": "./dist/dbsnp.js"
+    },
     "./repeatmasker": {
       "types": "./dist/src/repeatmasker/index.d.ts",
       "import": "./dist/repeatmasker.js"

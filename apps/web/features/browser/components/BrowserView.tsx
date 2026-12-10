@@ -29,6 +29,7 @@ export type BrowserViewProps = {
  */
 export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   const { useBrowserStore, useTrackStore } = stores;
+  const supportsDbSnp = useBrowserStore((state) => state.assembly.id === "hg38");
   const svgRef = useBrowserSvgRef();
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
@@ -92,6 +93,7 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
       />
       <AddTracksDialog
         trackStore={useTrackStore}
+        showDbSnp={supportsDbSnp}
         open={addOpen && !locked}
         onClose={() => setAddOpen(false)}
       />
