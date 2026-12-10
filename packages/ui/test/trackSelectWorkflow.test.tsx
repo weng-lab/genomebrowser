@@ -15,7 +15,7 @@ import {
 import type { TrackSelectInteraction, TrackSelectInteractionResolver } from "../src/lib";
 import TrackSelect from "../src/TrackSelect/TrackSelect";
 import { compileTrackCollections } from "../src/TrackSelect/collection/collectionCompilation";
-import type { TrackCollection, TrackCollectionView } from "@weng-lab/genomebrowser";
+import type { TrackCollection } from "@weng-lab/genomebrowser";
 import {
   type TrackSelectState,
   useTrackSelectState,
@@ -61,22 +61,6 @@ const annotationModule = defineTrackModule({
   render: { full: Renderer },
 });
 
-const defaultView: TrackCollectionView = {
-  id: "default",
-  label: "Default",
-  columns: [{ field: "title" }],
-  grouping: [],
-  leaf: "title",
-};
-
-const groupedView: TrackCollectionView = {
-  ...defaultView,
-  id: "grouped",
-  label: "Grouped",
-  columns: [{ field: "group" }],
-  grouping: ["group"],
-};
-
 function collectionTrack(id: string, group: string): TrackCollection["tracks"][number] {
   return {
     base: {
@@ -91,10 +75,10 @@ function collectionTrack(id: string, group: string): TrackCollection["tracks"][n
 
 const collections: TrackCollection[] = [
   {
+    version: 1,
     assembly: "hg38",
     id: "alpha",
     label: "Alpha",
-    views: [defaultView, groupedView],
     tracks: [
       collectionTrack("one", "A"),
       collectionTrack("two", "B"),
@@ -102,10 +86,10 @@ const collections: TrackCollection[] = [
     ],
   },
   {
+    version: 1,
     assembly: "hg38",
     id: "beta",
     label: "Beta",
-    views: [defaultView],
     tracks: [collectionTrack("one", "A")],
   },
 ];
@@ -256,13 +240,38 @@ describe("TrackSelect session workflow", () => {
     expect(setup.onCommittedTrackIds).toHaveBeenCalledWith(["alpha::one"]);
   });
 
-  it("submits once in active-view order and preserves non-collection tracks", async () => {
+  it("drops a grouping field once a replaced collection's tracks no longer have it", async () => {
+    let options = createStateOptions().options;
+    let current: TrackSelectState | undefined;
+    function Harness() {
+      current = useTrackSelectState(options);
+      return null;
+    }
+    await renderUi(<Harness />);
+    await act(async () => current?.actions.setGrouping(["group"]));
+    expect(current?.state.activeGrouping).toEqual(["group"]);
+
+    // The host replaces the collections, keeping their IDs, without the field.
+    const withoutGroup = collections.map((collection) => ({
+      ...collection,
+      tracks: collection.tracks.map((track) => ({ ...track, metadata: {} })),
+    }));
+    options = {
+      ...options,
+      compiledCollections: createStateOptions({ trackCollections: withoutGroup }).options
+        .compiledCollections,
+    };
+    await rerenderUi(<Harness />);
+    expect(current?.state.activeGrouping).toEqual([]);
+  });
+
+  it("submits once in the grouping's order and preserves non-collection tracks", async () => {
     const setup = createStateOptions({ trackIds: ["unmanaged"] });
     const result = await renderState(setup.options);
 
     await act(async () => {
       result.current.actions.selectCollection("alpha");
-      result.current.actions.selectView("grouped");
+      result.current.actions.setGrouping(["group"]);
     });
     await act(async () => {
       result.current.actions.selectActiveCollectionTracks(

@@ -12,7 +12,7 @@ Use `@weng-lab/genomebrowser-ui` to add application controls to a genome browser
 
 [Browse this section](02-guides/README.md).
 
-- [Choose tracks from collections](02-guides/trackSelection.md): connect a picker, set defaults, save selections, and customize collection views.
+- [Choose tracks from collections](02-guides/trackSelection.md): connect a picker, set defaults, save selections, and customize grouping and columns.
 - [Handle collection track interactions](02-guides/trackInteractions.md): attach callbacks from application code and use current runtime values alongside collection metadata.
 - [Connect a chromosome overview](02-guides/chromosomeOverview.md): load cytobands, show the browser region and highlights, and navigate when a highlight is activated.
 

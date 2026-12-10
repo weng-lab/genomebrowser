@@ -3,24 +3,37 @@ import { describe, expect, it } from "vitest";
 import { DataGridCellValue, ValueMarkerCell } from "../src/TrackSelect/collection/CollectionCells";
 import {
   getCollectionColumns,
+  getFieldLabel,
   withValueMarkers,
 } from "../src/TrackSelect/collection/collectionColumns";
-import type { TrackCollectionView } from "@weng-lab/genomebrowser";
 
-const defaultView: TrackCollectionView = {
-  id: "default",
-  label: "Default",
-  columns: [
-    { field: "assay", label: "Assay" },
-    { field: "biosample", label: "Biosample" },
-  ],
-  grouping: [],
-  leaf: "title",
-};
+const catalog = (id: string) => ({ id, fields: ["assay", "biosample"] });
 
 describe("TrackSelect collection columns", () => {
+  it("shows the track's ID and title, then each metadata field, labeled by its name", () => {
+    const columns = getCollectionColumns(catalog("catalog-a"));
+
+    expect(
+      columns.map(({ field, headerName, groupable }) => [field, headerName, groupable]),
+    ).toEqual([
+      ["id", "ID", false],
+      ["title", "Track", false],
+      ["assay", "assay", true],
+      ["biosample", "biosample", true],
+    ]);
+  });
+
+  it("labels fields with the host's header overrides", () => {
+    const columnOverrides = { "catalog-a": { biosample: { headerName: "Biosample" } } };
+
+    expect(getFieldLabel("catalog-a", "biosample", columnOverrides)).toBe("Biosample");
+    expect(getFieldLabel("catalog-b", "biosample", columnOverrides)).toBe("biosample");
+    expect(getFieldLabel("catalog-a", "title")).toBe("Track");
+    expect(getFieldLabel("catalog-a", "constructor")).toBe("constructor");
+  });
+
   it("adds the default value renderer to generated columns", () => {
-    const columns = getCollectionColumns("catalog-a", defaultView);
+    const columns = getCollectionColumns(catalog("catalog-a"));
     const assayColumn = columns.find((column) => column.field === "assay");
     const rendered = assayColumn?.renderCell?.({
       value: "ATAC",
@@ -45,9 +58,9 @@ describe("TrackSelect collection columns", () => {
       },
     };
 
-    const collectionAColumns = getCollectionColumns("catalog-a", defaultView, columnOverrides);
-    const collectionBColumns = getCollectionColumns("catalog-b", defaultView, columnOverrides);
-    const collectionCColumns = getCollectionColumns("catalog-c", defaultView, columnOverrides);
+    const collectionAColumns = getCollectionColumns(catalog("catalog-a"), columnOverrides);
+    const collectionBColumns = getCollectionColumns(catalog("catalog-b"), columnOverrides);
+    const collectionCColumns = getCollectionColumns(catalog("catalog-c"), columnOverrides);
 
     expect(collectionAColumns.find((column) => column.field === "assay")).toMatchObject({
       width: 220,
@@ -57,26 +70,6 @@ describe("TrackSelect collection columns", () => {
     expect(collectionBColumns.find((column) => column.field === "assay")?.width).toBe(300);
     expect(collectionCColumns.find((column) => column.field === "assay")?.width).toBeUndefined();
     expect(collectionAColumns.some((column) => column.field === "missing")).toBe(false);
-  });
-
-  it("applies a collection override across its views", () => {
-    const columnOverrides = { "catalog-a": { assay: { width: 220 } } };
-    const alternateView: TrackCollectionView = {
-      ...defaultView,
-      id: "alternate",
-      label: "Alternate",
-      columns: [{ field: "assay", label: "Data type" }],
-    };
-
-    const defaultAssay = getCollectionColumns("catalog-a", defaultView, columnOverrides).find(
-      (column) => column.field === "assay",
-    );
-    const alternateAssay = getCollectionColumns("catalog-a", alternateView, columnOverrides).find(
-      (column) => column.field === "assay",
-    );
-
-    expect(defaultAssay?.width).toBe(220);
-    expect(alternateAssay?.width).toBe(220);
   });
 });
 
