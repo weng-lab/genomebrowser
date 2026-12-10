@@ -146,7 +146,8 @@ type RightTabsOptions = {
   /**
    * What the tabs belong to, such as the open session. This browser saves each scope's tabs,
    * which tab shows, and whether the panel shows, and restores them when the scope returns,
-   * after a reload too. A scope with nothing saved keeps only the main tab open.
+   * after a reload too. A scope with nothing saved keeps only the main tab open. Saved tabs are
+   * read while rendering, so pass a scope only once the page has hydrated.
    */
   scope: string | undefined;
   /**
@@ -178,8 +179,9 @@ export function useRightTabs(
       offered ? { open: [LAUNCHER], active: LAUNCHER } : { open: [], active: undefined },
   );
   // Tool tabs show what they belonged to when they opened, so a new scope closes them and
-  // restores the tabs it had. Nothing is restored until a scope arrives, which keeps the first
-  // render the same on the server and in the browser, since only the browser has saved tabs.
+  // restores the tabs it had. Nothing is restored until a scope arrives, and `WorkspacePage`
+  // passes one only after hydrating, so the first render matches the server's, which has no
+  // saved tabs.
   const [tabScope, setTabScope] = useState<{ scope: string | undefined; visible?: boolean }>({
     scope: undefined,
   });
