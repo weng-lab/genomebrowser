@@ -27,7 +27,9 @@ const MemoryContext = createContext<MemoryContextValue | null>(null);
 const TabIdContext = createContext<string | null>(null);
 
 /** Names the right panel tab that the content inside belongs to, for `useTabMemory`. */
-export const TabIdProvider = TabIdContext;
+export function TabIdProvider({ value, children }: { value: string; children: ReactNode }) {
+  return <TabIdContext value={value}>{children}</TabIdContext>;
+}
 
 /** What the tabs remembered for `scope` in this browser, or nothing for no scope. */
 function savedMemory(scope: string | undefined): Memory {
