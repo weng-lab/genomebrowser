@@ -321,6 +321,38 @@ it("closes a tab with Backspace, as a Mac keyboard's delete key sends", () => {
   expect(tabs()).toEqual(["Assist"]);
 });
 
+/** Middle-clicks the tab titled `title`. */
+function middleClick(title: string) {
+  const tab = [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
+    (element) => element.textContent?.startsWith(title),
+  )!;
+  act(() => {
+    tab.dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true }));
+  });
+  return tab;
+}
+
+it("focuses the tab that shows next when the focused tab closes from a middle click", () => {
+  setup();
+  clickText("Open settings");
+  container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1].focus();
+  middleClick("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement?.textContent).toBe("Assist");
+});
+
+it("leaves focus in place when a middle click closes a tab that did not hold it", () => {
+  setup();
+  clickText("Open settings");
+  const opener = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent === "Open download",
+  )!;
+  opener.focus();
+  middleClick("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement).toBe(opener);
+});
+
 it("focuses the tab that shows next when a tab closes from its close button", () => {
   setup();
   clickText("Open settings");
@@ -435,7 +467,7 @@ it("moves focus to a tab opened from elsewhere on the page, but not when its own
   expect(document.activeElement).toBe(toggle);
 });
 
-it("moves the focused tab with Ctrl+Shift+PageUp and PageDown, keeping its state and the launcher last", () => {
+it("moves the focused tab with Alt+Shift+Left and Right, keeping its state and the launcher last", () => {
   setup();
   clickText("Open settings");
   clickText("Settings 0");
@@ -446,17 +478,17 @@ it("moves the focused tab with Ctrl+Shift+PageUp and PageDown, keeping its state
     [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
       (element) => element.textContent === title,
     )!;
-  const move = (title: string, key: "PageUp" | "PageDown") => {
+  const move = (title: string, key: "ArrowLeft" | "ArrowRight") => {
     tab(title).focus();
     act(() => {
       document.activeElement!.dispatchEvent(
-        new KeyboardEvent("keydown", { key, ctrlKey: true, shiftKey: true, bubbles: true }),
+        new KeyboardEvent("keydown", { key, altKey: true, shiftKey: true, bubbles: true }),
       );
     });
   };
 
-  move("Download", "PageUp");
-  move("Download", "PageUp");
+  move("Download", "ArrowLeft");
+  move("Download", "ArrowLeft");
   expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
   expect(document.activeElement?.textContent).toBe("Download");
   expect(selected()).toBe("New tab");
@@ -468,15 +500,15 @@ it("moves the focused tab with Ctrl+Shift+PageUp and PageDown, keeping its state
     ),
   ).toContain("Moved the Download tab to place 1 of 3.");
   // The ends stay put: nothing moves before the first tab, and nothing passes the launcher.
-  move("Download", "PageUp");
-  move("Settings", "PageDown");
-  move("New tab", "PageUp");
+  move("Download", "ArrowLeft");
+  move("Settings", "ArrowRight");
+  move("New tab", "ArrowLeft");
   expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
 
-  move("Settings", "PageUp");
+  move("Settings", "ArrowLeft");
   expect(tabs()).toEqual(["Download", "Settings", "Assist", "New tab"]);
   expect(document.activeElement?.textContent).toBe("Settings");
-  move("Download", "PageDown");
+  move("Download", "ArrowRight");
   expect(tabs()).toEqual(["Settings", "Download", "Assist", "New tab"]);
   expect(document.activeElement?.textContent).toBe("Download");
   click('#right-panel [role="tab"]:nth-child(1)');
@@ -520,8 +552,8 @@ it("restores each scope's tabs, their order, the shown tab, the panel, and what 
   act(() => {
     sort.dispatchEvent(
       new KeyboardEvent("keydown", {
-        key: "PageDown",
-        ctrlKey: true,
+        key: "ArrowRight",
+        altKey: true,
         shiftKey: true,
         bubbles: true,
       }),
