@@ -31,10 +31,11 @@ const study: Collection = {
 };
 
 // The collections routes in memory, as far as these tests use them. Each deletion is recorded.
-// `holdRemovals` keeps track removals unanswered until the function it returns is called.
+// `holdRemoval` holds the answer to the removal of a track, which the server has already made,
+// until the function it returns is called.
 function installCollectionsServer(collections: Collection[]) {
   const deletions: string[] = [];
-  let held: Promise<void> | undefined;
+  let held: { trackId: string; answer: Promise<void> } | undefined;
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
   const update = (id: string, change: (collection: Collection) => Collection) => {
     collections = collections.map((each) => (each.id === id ? change(each) : each));
@@ -61,14 +62,15 @@ function installCollectionsServer(collections: Collection[]) {
     }
     const [, id, action] = /^\/api\/collections\/([^/]+)(?:\/tracks\/(remove))?$/.exec(path) ?? [];
     if (action === "remove") {
-      await held;
       const ids = body.trackIds as string[];
       deletions.push(...ids);
       const collection = update(id, (each) => ({
         ...each,
         tracks: each.tracks.filter((each) => !ids.includes(each.id)),
       }));
-      return json({ collection, removed: ids });
+      const answer = json({ collection, removed: ids });
+      if (held && ids.includes(held.trackId)) await held.answer;
+      return answer;
     }
     if (id && init.method === "DELETE") {
       deletions.push(id);
@@ -79,15 +81,13 @@ function installCollectionsServer(collections: Collection[]) {
   });
   return {
     deletions,
-    holdRemovals() {
+    holdRemoval(trackId: string) {
       let release = () => {};
-      held = new Promise((resolve) => {
+      const answer = new Promise<void>((resolve) => {
         release = resolve;
       });
-      return () => {
-        held = undefined;
-        release();
-      };
+      held = { trackId, answer };
+      return release;
     },
   };
 }
@@ -135,7 +135,7 @@ describe("collections store", () => {
     server = installCollectionsServer([{ ...study, tracks: [liver, kidney, heart] }]);
     const store = storeFor();
     await store.getState().load();
-    const release = server.holdRemovals();
+    const release = server.holdRemoval(liver.id);
 
     await store.getState().removeTracks(study.id, [liver.id]);
     // Each removal sends the one before it; the server holds Liver's open.
@@ -149,6 +149,24 @@ describe("collections store", () => {
     expect(titles(store.getState().collections[0])).toEqual([]);
     await store.getState().dismiss();
     expect(server.deletions).toEqual([liver.id, kidney.id, heart.id]);
+    expect(titles(store.getState().collections[0])).toEqual([]);
+  });
+
+  it("keeps tracks removed when an earlier removal's answer arrives after a later one's", async () => {
+    const store = storeFor();
+    await store.getState().load();
+    const release = server.holdRemoval(liver.id);
+
+    await store.getState().removeTracks(study.id, [liver.id]);
+    // Sends Liver's removal, which the server makes but holds the answer to. Hiding the page then
+    // sends Kidney's at once, and its answer arrives first.
+    const second = store.getState().removeTracks(study.id, [kidney.id]);
+    await vi.waitFor(() => expect(server.deletions).toEqual([liver.id]));
+    await store.getState().dismiss({ keepalive: true });
+    release();
+    await second;
+
+    expect(server.deletions).toEqual([liver.id, kidney.id]);
     expect(titles(store.getState().collections[0])).toEqual([]);
   });
 

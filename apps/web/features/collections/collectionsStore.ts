@@ -71,7 +71,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   let pending: Pending | undefined;
   /** Deletions sent or waiting their turn, hidden until the server answers. */
   const sending = new Set<Pending>();
-  /** The last deletion sent. Each waits for the one before, so answers apply in order. */
+  /** The last deletion sent. Each waits for the one before, so they reach the server in order. */
   let sent: Promise<void> = Promise.resolve();
   let undoNotice: (() => Promise<void>) | undefined;
   let loaded = false;
@@ -157,7 +157,8 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
 
     /**
      * Delete what is waiting, once, after the deletions sent before it. Resolves when the server
-     * answers. With `keepalive`, as when the page is closing, it is sent at once instead.
+     * answers. With `keepalive`, as when the page is closing, it is sent at once instead, as a
+     * closing page can't wait for the deletions before it.
      */
     function confirmPending({ keepalive = false } = {}): Promise<void> {
       const deleting = pending;
@@ -177,10 +178,17 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           await client.remove(deleting.id, { keepalive });
           collections = collections.filter(({ id }) => id !== deleting.id);
         } else {
-          const removed = await client.removeTracks(deleting.collectionId, deleting.ids, {
+          const { removed } = await client.removeTracks(deleting.collectionId, deleting.ids, {
             keepalive,
           });
-          replace(removed.collection);
+          // Only the tracks this request removed, so an answer that arrives after a later
+          // deletion's, as one sent while the page is hidden can, never brings those back.
+          const gone = new Set(removed);
+          collections = collections.map((each) =>
+            each.id === deleting.collectionId
+              ? { ...each, tracks: each.tracks.filter(({ id }) => !gone.has(id)) }
+              : each,
+          );
         }
       } catch (error) {
         fail(error, "Deleting");
