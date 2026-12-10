@@ -209,6 +209,21 @@ describe("DownloadImageForm in a host's own panel", () => {
     expect(container?.textContent).not.toContain("Downloaded");
   });
 
+  it("does not confirm a download when the region changes before it finishes", async () => {
+    const browserStore = createTestBrowserStore();
+    hook.download.mockImplementation(async () => {
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 300, end: 400 });
+      return true;
+    });
+    mount(<PanelHost browserStore={browserStore} />);
+
+    typeInto(getFilenameField(), "figure-1");
+    await clickAndSettle("Download SVG");
+    expect(hook.download).toHaveBeenCalledOnce();
+    expect(container?.textContent).not.toContain("Downloaded");
+    expect(getFilenameField().value).toBe("");
+  });
+
   it("does not confirm a download that fails", async () => {
     hook.download.mockResolvedValue(false);
     mount(<PanelHost browserStore={createTestBrowserStore()} />);

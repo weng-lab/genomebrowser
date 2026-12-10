@@ -151,6 +151,9 @@ export function DownloadImageFormParts({
   };
 
   const handleDownload = async () => {
+    // The confirmation only describes the region the image was started from, and the region
+    // subscription above only runs while a confirmation shows.
+    const region = browserStore.getState().region;
     setIsStarting(true);
     setDownloaded(undefined);
     // Capturing a large browser blocks the page, so show progress before it starts.
@@ -165,7 +168,7 @@ export function DownloadImageFormParts({
     setIsStarting(false);
     if (!saved) return;
     setFilename("");
-    setDownloaded(format);
+    if (browserStore.getState().region === region) setDownloaded(format);
     onDownloaded?.();
   };
 
