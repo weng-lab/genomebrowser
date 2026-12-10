@@ -29,7 +29,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
-import { primarySurfaceSx, visuallyHidden } from "../../ui/theme";
+import { onPrimaryStateSx, primarySurfaceSx, visuallyHidden } from "../../ui/theme";
 import { IconButton } from "../../ui/IconButton";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { Resizable } from "./Resizable";
@@ -404,7 +404,8 @@ const closeSx = {
   p: 0.25,
   borderRadius: "50%",
   cursor: "pointer",
-  "&:hover": { bgcolor: "action.hover" },
+  // The strip's own buttons get this tint from its navy surface; this target is not a button.
+  "&:hover": onPrimaryStateSx,
 } as const;
 
 const titleSx = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" } as const;
