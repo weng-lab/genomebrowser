@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import FormControl from "@mui/material/FormControl";
@@ -80,7 +80,25 @@ const scales: { value: DownloadImageChoices["scale"]; label: string; description
  * Choose a format, resolution, and contents, then download every track of the browser as one
  * image. `DownloadImageDialog` shows it in a dialog; a host can also show it in its own panel.
  */
-export function DownloadImageForm({
+export function DownloadImageForm(props: DownloadImageFormProps) {
+  return <DownloadImageFormParts {...props} />;
+}
+
+/** Places the form's fields and its button row, which `DownloadImageForm` stacks. */
+export type FormLayout = (parts: { fields: ReactNode; actions: ReactNode }) => ReactNode;
+
+const stackLayout: FormLayout = ({ fields, actions }) => (
+  <Stack spacing={2}>
+    {fields}
+    {actions}
+  </Stack>
+);
+
+/**
+ * `DownloadImageForm` with its parts placed by `layout`, so `DownloadImageDialog` can keep its
+ * buttons in the dialog's actions, below the scrolling content. Not exported from the package.
+ */
+export function DownloadImageFormParts({
   browserStore,
   svgRef,
   defaultChoices = defaultDownloadImageChoices,
@@ -88,7 +106,8 @@ export function DownloadImageForm({
   onDownloaded,
   onCancel,
   closing = false,
-}: DownloadImageFormProps) {
+  layout = stackLayout,
+}: DownloadImageFormProps & { layout?: FormLayout }) {
   const useBrowserStore = browserStore;
   const isLoading = useBrowserStore((state) => state.isLoading);
   const { download, isDownloading, error, defaultFilename } = useBrowserDownload(
@@ -100,7 +119,8 @@ export function DownloadImageForm({
   // A typed name belongs to one export, so it starts empty and clears after a download.
   const [filename, setFilename] = useState("");
   const [isStarting, setIsStarting] = useState(false);
-  // The format of the last image downloaded, confirmed until the next download starts.
+  // The format of the last image downloaded, confirmed until the next download starts or
+  // anything that image was made from changes, so it never seems to describe another image.
   const [downloaded, setDownloaded] = useState<TrackImageFormat>();
   const live = useRef(!closing);
   const isBusy = isStarting || isDownloading;
@@ -114,9 +134,19 @@ export function DownloadImageForm({
     };
   }, [closing]);
 
+  // Moving the browser changes the image too. Subscribing only while the confirmation shows
+  // keeps the form from rendering as the browser moves.
+  useEffect(() => {
+    if (!downloaded) return;
+    return browserStore.subscribe((state, previous) => {
+      if (state.region !== previous.region) setDownloaded(undefined);
+    });
+  }, [browserStore, downloaded]);
+
   const change = (patch: Partial<DownloadImageChoices>) => {
     const next = { ...choices, ...patch };
     setChoices(next);
+    setDownloaded(undefined);
     onChoicesChange?.(next);
   };
 
@@ -139,7 +169,7 @@ export function DownloadImageForm({
     onDownloaded?.();
   };
 
-  return (
+  const fields = (
     <Stack spacing={2}>
       <Typography variant="body2" color="text.secondary">
         Includes every track and highlight in the current region.
@@ -151,7 +181,10 @@ export function DownloadImageForm({
         disabled={isBusy}
         value={filename}
         placeholder={defaultFilename}
-        onChange={(event) => setFilename(event.target.value)}
+        onChange={(event) => {
+          setFilename(event.target.value);
+          setDownloaded(undefined);
+        }}
         slotProps={{
           inputLabel: { shrink: true },
           input: {
@@ -242,19 +275,22 @@ export function DownloadImageForm({
           {error}
         </Alert>
       )}
-      <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
-        <Button
-          variant="contained"
-          startIcon={<DownloadIcon />}
-          disabled={isBusy || isLoading}
-          onClick={() => void handleDownload()}
-        >
-          Download {format.toUpperCase()}
-        </Button>
-      </Stack>
     </Stack>
   );
+  const actions = (
+    <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+      {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+      <Button
+        variant="contained"
+        startIcon={<DownloadIcon />}
+        disabled={isBusy || isLoading}
+        onClick={() => void handleDownload()}
+      >
+        Download {format.toUpperCase()}
+      </Button>
+    </Stack>
+  );
+  return layout({ fields, actions });
 }
 
 function OptionLabel({ label, description }: { label: string; description: string }) {
