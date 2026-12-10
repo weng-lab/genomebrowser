@@ -394,7 +394,7 @@ it("moves focus to a tab opened from elsewhere on the page, but not when its own
   expect(document.activeElement).toBe(toggle);
 });
 
-it("moves the focused tab with Ctrl+Shift+PageUp and PageDown, keeping its state and the launcher last", () => {
+it("moves the focused tab with Alt+Shift+Left and Right, keeping its state and the launcher last", () => {
   setup();
   clickText("Open settings");
   clickText("Settings 0");
@@ -405,17 +405,17 @@ it("moves the focused tab with Ctrl+Shift+PageUp and PageDown, keeping its state
     [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
       (element) => element.textContent === title,
     )!;
-  const move = (title: string, key: "PageUp" | "PageDown") => {
+  const move = (title: string, key: "ArrowLeft" | "ArrowRight") => {
     tab(title).focus();
     act(() => {
       document.activeElement!.dispatchEvent(
-        new KeyboardEvent("keydown", { key, ctrlKey: true, shiftKey: true, bubbles: true }),
+        new KeyboardEvent("keydown", { key, altKey: true, shiftKey: true, bubbles: true }),
       );
     });
   };
 
-  move("Download", "PageUp");
-  move("Download", "PageUp");
+  move("Download", "ArrowLeft");
+  move("Download", "ArrowLeft");
   expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
   expect(document.activeElement?.textContent).toBe("Download");
   expect(selected()).toBe("New tab");
@@ -427,15 +427,15 @@ it("moves the focused tab with Ctrl+Shift+PageUp and PageDown, keeping its state
     ),
   ).toContain("Moved the Download tab to place 1 of 3.");
   // The ends stay put: nothing moves before the first tab, and nothing passes the launcher.
-  move("Download", "PageUp");
-  move("Settings", "PageDown");
-  move("New tab", "PageUp");
+  move("Download", "ArrowLeft");
+  move("Settings", "ArrowRight");
+  move("New tab", "ArrowLeft");
   expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
 
-  move("Settings", "PageUp");
+  move("Settings", "ArrowLeft");
   expect(tabs()).toEqual(["Download", "Settings", "Assist", "New tab"]);
   expect(document.activeElement?.textContent).toBe("Settings");
-  move("Download", "PageDown");
+  move("Download", "ArrowRight");
   expect(tabs()).toEqual(["Settings", "Download", "Assist", "New tab"]);
   expect(document.activeElement?.textContent).toBe("Download");
   click('#right-panel [role="tab"]:nth-child(1)');
