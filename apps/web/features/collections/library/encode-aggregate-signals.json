@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "encode-aggregate-signals",
+  "label": "Aggregate signals",
+  "description": "DNase, ATAC, and ChIP-seq signals aggregated over all ENCODE biosamples.",
+  "tracks": [
+    {
+      "type": "bigwig",
+      "base": {
+        "id": "dnase",
+        "title": "Aggregate DNase, all ENCODE biosamples",
+        "display": "full",
+        "height": 50,
+        "color": "#06da93"
+      },
+      "config": { "url": "https://downloads.wenglab.org/DNAse_All_ENCODE_MAR20_2024_merged.bw" },
+      "metadata": { "Assay": "DNase-seq", "Source": "ENCODE" }
+    },
+    {
+      "type": "bigwig",
+      "base": {
+        "id": "atac",
+        "title": "Aggregate ATAC, all ENCODE biosamples",
+        "display": "full",
+        "height": 50,
+        "color": "#02c7b9"
+      },
+      "config": { "url": "https://downloads.wenglab.org/ATAC_All_ENCODE_MAR20_2024_merged.bw" },
+      "metadata": { "Assay": "ATAC-seq", "Source": "ENCODE" }
+    },
+    {
+      "type": "bigwig",
+      "base": {
+        "id": "h3k4me3",
+        "title": "Aggregate H3K4me3, all ENCODE biosamples",
+        "display": "full",
+        "height": 50,
+        "color": "#ff0000"
+      },
+      "config": { "url": "https://downloads.wenglab.org/H3K4me3_All_ENCODE_MAR20_2024_merged.bw" },
+      "metadata": { "Assay": "ChIP-seq", "Target": "H3K4me3", "Source": "ENCODE" }
+    },
+    {
+      "type": "bigwig",
+      "base": {
+        "id": "h3k27ac",
+        "title": "Aggregate H3K27ac, all ENCODE biosamples",
+        "display": "full",
+        "height": 50,
+        "color": "#ffcd00"
+      },
+      "config": { "url": "https://downloads.wenglab.org/H3K27ac_All_ENCODE_MAR20_2024_merged.bw" },
+      "metadata": { "Assay": "ChIP-seq", "Target": "H3K27ac", "Source": "ENCODE" }
+    },
+    {
+      "type": "bigwig",
+      "base": {
+        "id": "ctcf",
+        "title": "Aggregate CTCF, all ENCODE biosamples",
+        "display": "full",
+        "height": 50,
+        "color": "#00b0d0"
+      },
+      "config": { "url": "https://downloads.wenglab.org/CTCF_All_ENCODE_MAR20_2024_merged.bw" },
+      "metadata": { "Assay": "ChIP-seq", "Target": "CTCF", "Source": "ENCODE" }
+    }
+  ]
+}

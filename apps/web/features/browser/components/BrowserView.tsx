@@ -11,6 +11,7 @@ import SortIcon from "@mui/icons-material/Sort";
 import { Button } from "../../../shared/ui/Button";
 import { useBrowserSvgRef } from "../BrowserSvg";
 import { getTrackSortOptions } from "../trackSort";
+import { addTracksFromUrls } from "../urlTracks";
 import { AddTracksDialog } from "./AddTracksDialog";
 
 export type BrowserViewProps = {
@@ -91,7 +92,7 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
         onClose={() => setDownloadOpen(false)}
       />
       <AddTracksDialog
-        trackStore={useTrackStore}
+        add={(requests, signal) => addTracksFromUrls(useTrackStore, requests, signal)}
         open={addOpen && !locked}
         onClose={() => setAddOpen(false)}
       />
