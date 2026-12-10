@@ -7,6 +7,20 @@ export type RowGroup<Row> = {
 };
 
 /**
+ * `grouping` without fields that none of a collection's tracks have any more, as when a host
+ * replaces a collection while the picker is open. The same array when no field is dropped, so a
+ * grid given it doesn't regroup.
+ */
+export function withKnownFields<Grouping extends readonly string[]>(
+  grouping: Grouping,
+  fields: readonly string[],
+): Grouping {
+  const known = new Set(fields);
+  if (grouping.every((field) => known.has(field))) return grouping;
+  return grouping.filter((field) => known.has(field)) as readonly string[] as Grouping;
+}
+
+/**
  * Groups rows one level deep, as the grid's row grouping does. Each row is grouped by the first
  * of `fields` it has a value for, skipping fields it lacks; rows with none of them stay
  * ungrouped. The grid lists ungrouped rows before the groups, and groups in the order their

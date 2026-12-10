@@ -1,6 +1,7 @@
 import type { TrackStore } from "@weng-lab/genomebrowser";
 import { useMemo, useState } from "react";
 import type { CompiledTrackCollections } from "../collection/collectionCompilation";
+import { withKnownFields } from "../collection/collectionGrouping";
 import {
   clearOrderedSelection,
   createOrderedSelectionFromTracks,
@@ -58,8 +59,10 @@ export function useTrackSelectState({
   const currentScreen = getCurrentScreen(screen, collections.length);
   const activeCollection =
     compiledCollections.recordsById.get(activeCollectionId) ?? collections[0];
-  const activeGrouping =
-    (activeCollection && groupingByCollection.get(activeCollection.id)) ?? noGrouping;
+  const chosenGrouping = activeCollection && groupingByCollection.get(activeCollection.id);
+  const activeGrouping = chosenGrouping
+    ? withKnownFields(chosenGrouping, activeCollection.fields)
+    : noGrouping;
   const selectedByCollection = useMemo(
     () => createSelectionByCollection(compiledCollections, selectedTrackIds),
     [compiledCollections, selectedTrackIds],

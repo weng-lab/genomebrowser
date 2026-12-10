@@ -5,6 +5,7 @@ import Typography from "@mui/material/Typography";
 import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
 import { useMemo } from "react";
 import type { TrackSelectCollectionRecord } from "../collection/collectionCompilation";
+import { withKnownFields } from "../collection/collectionGrouping";
 import type { SelectedByCollection } from "../collection/collectionSelection";
 import { trackSelectPanelHeight } from "../trackSelectConstants";
 import { buildSelectedTree } from "./buildSelectedTree";
@@ -29,7 +30,10 @@ export function SelectedTracksTree({
     () =>
       collections.flatMap((collection) => {
         const selectedIds = selectedByCollection.get(collection.id) ?? new Set<string>();
-        const grouping = groupingByCollection.get(collection.id) ?? collection.grouping;
+        const grouping = withKnownFields(
+          groupingByCollection.get(collection.id) ?? collection.grouping,
+          collection.fields,
+        );
         const tree = buildSelectedTree({ collection, grouping, selectedIds });
         return tree ? [tree] : [];
       }),
