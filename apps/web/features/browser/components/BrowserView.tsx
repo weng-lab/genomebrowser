@@ -13,6 +13,7 @@ import { useOpenTab } from "../../../shared/workspace/panels/rightTabs";
 import { useBrowserSvgRef } from "../BrowserSvg";
 import { browserTabs } from "../panels";
 import { getTrackSortOptions } from "../trackSort";
+import { addTracksFromUrls } from "../urlTracks";
 import { AddTracksDialog } from "./AddTracksDialog";
 
 export type BrowserViewProps = {
@@ -87,7 +88,7 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
       </Box>
       <GenomeBrowser browserStore={useBrowserStore} trackStore={useTrackStore} svgRef={svgRef} />
       <AddTracksDialog
-        trackStore={useTrackStore}
+        add={(requests, signal) => addTracksFromUrls(useTrackStore, requests, signal)}
         open={addOpen && !locked}
         onClose={() => setAddOpen(false)}
       />

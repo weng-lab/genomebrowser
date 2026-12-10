@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "ccres",
+  "label": "cCREs",
+  "description": "SCREEN's registry of candidate cis-regulatory elements (cCREs), from all ENCODE biosamples.",
+  "tracks": [
+    {
+      "type": "ccre-bigbed",
+      "base": {
+        "id": "registry",
+        "title": "Human cCREs, all ENCODE biosamples",
+        "display": "dense",
+        "height": 20,
+        "color": "#000000"
+      },
+      "config": { "url": "https://downloads.wenglab.org/GRCh38-cCREs.DCC.bigBed" },
+      "metadata": { "Source": "ENCODE" }
+    }
+  ]
+}
