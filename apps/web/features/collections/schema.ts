@@ -10,6 +10,11 @@ export const maxCollections = 50;
 export const maxCollectionTracks = 500;
 /** The most tracks one request adds or names. */
 export const maxTracksPerRequest = 200;
+/**
+ * The most bytes of track JSON an account keeps across all its collections: ten sessions' worth.
+ * It bounds a collection listing too, which returns every track of an assembly at once.
+ */
+export const maxAccountTrackBytes = 10 * maxSessionBytes;
 
 /** The name the default collection starts with. Users can rename it. */
 export const defaultCollectionName = "Default collection";
@@ -27,14 +32,16 @@ export const trackEntrySchema = snapshotTrackSchema.omit({ source: true }).exten
 export type TrackEntry = z.infer<typeof trackEntrySchema>;
 
 /**
- * The most bytes of JSON one track may take in a collection: a session's share per track, which
- * bounds what an account stores. Its metadata has the session's per-track limit too. A session
- * also holds each track's ID and its own state, so many tracks near this size may still be more
- * than it saves; the session's own limit applies when they are loaded.
+ * The most bytes of JSON one track may take in a collection: a session's share per track. Its
+ * metadata has the session's per-track limit too. A session also holds each track's ID and its
+ * own state, so many tracks near this size may still be more than it saves; the session's own
+ * limit applies when they are loaded.
  */
 export const maxCollectionTrackBytes = Math.floor(maxSessionBytes / maxSessionTracks);
 
-const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+/** A track entry's size as JSON, which the per-track and per-account limits count. */
+export const entryBytes = (entry: TrackEntry) =>
+  new TextEncoder().encode(JSON.stringify(entry)).length;
 
 /** A track entry a request stores, within the limits a session puts on one track. */
 const storedEntrySchema = trackEntrySchema
@@ -42,7 +49,7 @@ const storedEntrySchema = trackEntrySchema
     message: `A track's metadata is limited to ${maxTrackMetadataBytes.toLocaleString("en-US")} bytes as JSON`,
     path: ["metadata"],
   })
-  .refine((entry) => jsonBytes(entry) <= maxCollectionTrackBytes, {
+  .refine((entry) => entryBytes(entry) <= maxCollectionTrackBytes, {
     message: `A track is limited to ${maxCollectionTrackBytes.toLocaleString("en-US")} bytes as JSON`,
   });
 

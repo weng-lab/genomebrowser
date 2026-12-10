@@ -5,6 +5,8 @@ import { collectionTracksTable, collectionsTable } from "../features/collections
 import { maxTrackMetadataBytes } from "../features/browser/trackMetadata";
 import {
   defaultCollectionName,
+  entryBytes,
+  maxAccountTrackBytes,
   maxCollections,
   maxCollectionTrackBytes,
   maxCollectionTracks,
@@ -269,6 +271,61 @@ describe.skipIf(!testServerUrl)("collections", () => {
     expect(collections.map(({ name, tracks }) => [name, titles(tracks)])).toEqual([
       ["Study", ["Liver"]],
     ]);
+  });
+
+  it("keeps each account's tracks within its byte limit, however they arrive", async () => {
+    // A track of exactly `bytes` bytes as JSON.
+    const sized = (title: string, bytes: number) => {
+      const url = `https://example.org/${encodeURIComponent(title)}.bw?`;
+      const unpadded = { ...entry(title), config: { url } };
+      return {
+        entry: { ...unpadded, config: { url: url + "a".repeat(bytes - entryBytes(unpadded)) } },
+      };
+    };
+    const largest = (title: string) => sized(title, maxCollectionTrackBytes);
+    const many = (prefix: string, length: number) =>
+      Array.from({ length }, (_, index) => largest(`${prefix}${index}`));
+
+    // 499 of the largest tracks, a 1 KB one, and a 5 KB one leave 14 KB of room.
+    expect(maxAccountTrackBytes).toBe(500 * maxCollectionTrackBytes);
+    const first = await alice().create({ assembly: "hg38", name: "First", tracks: many("A", 200) });
+    await alice().addTracks(first.id, { tracks: [...many("B", 199), sized("Small", 1_000)] });
+    const second = await alice().create({
+      assembly: "hg38",
+      name: "Second",
+      tracks: [...many("C", 100), sized("Filler", 5_000)],
+    });
+    const [held] = (await alice().list("hg38")).collections;
+    const small = held.tracks.find(({ entry }) => entry.base.title === "Small")!;
+
+    const over = sized("Over", 14_001);
+    const refused = { code: "LIMIT", message: expect.stringContaining("Remove tracks") };
+    await expect(alice().addTracks(second.id, { tracks: [over] })).rejects.toMatchObject(refused);
+    await expect(
+      alice().create({ assembly: "hg38", name: "Third", tracks: [over] }),
+    ).rejects.toMatchObject(refused);
+    await expect(alice().saveTracks({ assembly: "hg38", tracks: [over] })).rejects.toMatchObject(
+      refused,
+    );
+    await expect(
+      alice().copyTracks(first.id, { to: second.id, trackIds: [held.tracks[0].id] }),
+    ).rejects.toMatchObject(refused);
+    await expect(alice().editTrack(first.id, small.id, largest("Small"))).rejects.toMatchObject(
+      refused,
+    );
+
+    // A move adds no bytes, a track that just fits is kept, and other accounts have their own room.
+    await alice().moveTracks(first.id, { to: second.id, trackIds: [held.tracks[0].id] });
+    await alice().addTracks(second.id, { tracks: [sized("Fits", 14_000)] });
+    await bob().create({ assembly: "hg38", name: "Bob's", tracks: [largest("Bob")] });
+
+    const { collections } = await alice().list("hg38");
+    expect(collections.map(({ name, tracks }) => [name, tracks.length])).toEqual([
+      ["First", 399],
+      ["Second", 103],
+    ]);
+    const bytes = collections.flatMap(({ tracks }) => tracks.map(({ entry }) => entryBytes(entry)));
+    expect(bytes.reduce((sum, each) => sum + each, 0)).toBe(maxAccountTrackBytes);
   });
 
   it("rejects signed-out requests", async () => {

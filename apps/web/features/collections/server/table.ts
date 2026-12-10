@@ -3,6 +3,7 @@ import {
   bigserial,
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -53,6 +54,8 @@ export const collectionTracksTable = pgTable(
      * shape rewrites the stored entries too, as they never leave the server unconverted.
      */
     entry: jsonb().$type<TrackEntry>().notNull(),
+    /** The entry's size as JSON, which counts toward the owner's storage limit. */
+    bytes: integer().notNull(),
     /** The Library track this one was copied from, if any. */
     origin: text(),
   },

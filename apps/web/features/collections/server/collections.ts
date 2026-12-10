@@ -13,6 +13,8 @@ import {
   createCollectionInputSchema,
   defaultCollectionName,
   editTrackInputSchema,
+  entryBytes,
+  maxAccountTrackBytes,
   maxCollections,
   maxCollectionTracks,
   renameCollectionInputSchema,
@@ -141,7 +143,10 @@ export function createCollections({
     return userId;
   }
 
-  /** Serializes the user's collection creations, so concurrent ones cannot pass the limit. */
+  /**
+   * Serializes the user's writes that create collections or add track bytes, so concurrent ones
+   * cannot pass the limits. Taken before any collection lock, so locks always come in one order.
+   */
   async function lockOwner(tx: Transaction, owner: string) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`collections:${owner}`}))`);
   }
@@ -175,6 +180,25 @@ export function createCollections({
     return held;
   }
 
+  /**
+   * Fails, undoing the transaction's writes, if they took the user's collections past the
+   * account's track bytes. Call it after a write that may add bytes, under `lockOwner`.
+   */
+  async function checkAccountBytes(tx: Transaction, owner: string) {
+    const [{ held }] = await tx
+      .select({
+        held: sql<number>`coalesce(sum(${collectionTracksTable.bytes}), 0)`.mapWith(Number),
+      })
+      .from(collectionTracksTable)
+      .innerJoin(collectionsTable, eq(collectionsTable.id, collectionTracksTable.collectionId))
+      .where(eq(collectionsTable.owner, owner));
+    if (held <= maxAccountTrackBytes) return;
+    throw new CollectionsError(
+      "LIMIT",
+      `Your collections hold at most ${maxAccountTrackBytes / 1_000_000} MB of tracks, and this would go over by ${Math.ceil((held - maxAccountTrackBytes) / 1000)} KB. Remove tracks to make room.`,
+    );
+  }
+
   /** Marks the collection changed and returns it with its tracks. */
   async function touch(tx: Transaction, id: string): Promise<Collection> {
     const [row] = await tx
@@ -200,6 +224,7 @@ export function createCollections({
           id,
           collectionId,
           entry,
+          bytes: entryBytes(entry),
           origin: origin ?? null,
         })),
       )
@@ -207,11 +232,18 @@ export function createCollections({
     return rows.toSorted((a, b) => a.position - b.position).map(({ id }) => id);
   }
 
-  async function addTo(tx: Transaction, collection: CollectionRow, tracks: readonly NewTrack[]) {
+  /** Adds tracks to the user's collection. Call it under `lockOwner`. */
+  async function addTo(
+    tx: Transaction,
+    owner: string,
+    collection: CollectionRow,
+    tracks: readonly NewTrack[],
+  ) {
     checkOrigins(collection.assembly, tracks);
     const held = await countTracks(tx, collection.id);
     roomFor("A collection holds", maxCollectionTracks, held, tracks.length);
     const added = await insertTracks(tx, collection.id, tracks);
+    await checkAccountBytes(tx, owner);
     return { collection: await touch(tx, collection.id), added };
   }
 
@@ -308,6 +340,7 @@ export function createCollections({
         await lockOwner(tx, owner);
         const row = await createRow(tx, owner, { assembly, name });
         await insertTracks(tx, row.id, tracks);
+        await checkAccountBytes(tx, owner);
         return { ...row, tracks: await tracksOf(tx, row.id) };
       });
     },
@@ -335,7 +368,10 @@ export function createCollections({
     async addTracks(id, input) {
       const owner = await actingUser();
       const { tracks } = parse(addTracksInputSchema, input);
-      return db.transaction(async (tx) => addTo(tx, await lockCollection(tx, owner, id), tracks));
+      return db.transaction(async (tx) => {
+        await lockOwner(tx, owner);
+        return addTo(tx, owner, await lockCollection(tx, owner, id), tracks);
+      });
     },
 
     async saveTracks(input) {
@@ -359,7 +395,7 @@ export function createCollections({
         const collection =
           existing ??
           (await createRow(tx, owner, { assembly, name: defaultCollectionName, isDefault: true }));
-        return addTo(tx, collection, tracks);
+        return addTo(tx, owner, collection, tracks);
       });
     },
 
@@ -367,11 +403,12 @@ export function createCollections({
       const owner = await actingUser();
       const { entry } = parse(editTrackInputSchema, input);
       return db.transaction(async (tx) => {
+        await lockOwner(tx, owner);
         const collection = await lockCollection(tx, owner, id);
         const edited = collectionTrackIdSchema.safeParse(trackId).success
           ? await tx
               .update(collectionTracksTable)
-              .set({ entry })
+              .set({ entry, bytes: entryBytes(entry) })
               .where(
                 and(
                   eq(collectionTracksTable.id, trackId),
@@ -385,6 +422,7 @@ export function createCollections({
             "TRACK_NOT_FOUND",
             `Track ${trackId} is not in ${collection.name}`,
           );
+        await checkAccountBytes(tx, owner);
         return touch(tx, id);
       });
     },
@@ -415,6 +453,7 @@ export function createCollections({
       const owner = await actingUser();
       const { to, trackIds } = parse(transferTracksInputSchema, input);
       return db.transaction(async (tx) => {
+        await lockOwner(tx, owner);
         const { source, target } = await lockPair(tx, owner, id, to);
         const [copies, held] = await Promise.all([
           tracksIn(tx, source, trackIds),
@@ -426,6 +465,7 @@ export function createCollections({
           target.id,
           copies.map(({ entry, origin }) => ({ entry, origin })),
         );
+        await checkAccountBytes(tx, owner);
         return { collection: await touch(tx, target.id), added };
       });
     },

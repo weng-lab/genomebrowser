@@ -50,6 +50,13 @@
       "when": 1796422192950,
       "tag": "0006_collections",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796924989946,
+      "tag": "0007_collection_track_bytes",
+      "breakpoints": true
     }
   ]
 }
