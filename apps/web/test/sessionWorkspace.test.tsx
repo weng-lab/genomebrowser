@@ -1008,7 +1008,7 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
     // The tab stays open beside the sorted browser.
     expect(text()).toContain("Order applied.");
     // Closing it and opening it again starts from the sort last applied.
-    await click(document.querySelector('#right-panel [aria-label="Close Sort tracks"]'));
+    await click(document.querySelector('#right-panel [title="Close Sort tracks"]'));
     expect(text()).not.toContain("Apply order");
     await click(withText("button", "Sort tracks"));
     const priority = [
