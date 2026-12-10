@@ -1,10 +1,5 @@
-import { WorkspacePage } from "../../../shared/workspace/WorkspacePage";
-import { CollectionsView } from "../../../features/collections/components/CollectionsView";
+import { CollectionsPage } from "../../../features/collections/components/CollectionsPage";
 
-export default function CollectionsPage() {
-  return (
-    <WorkspacePage title="Collections">
-      <CollectionsView />
-    </WorkspacePage>
-  );
+export default function Collections() {
+  return <CollectionsPage />;
 }

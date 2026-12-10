@@ -1,4 +1,3 @@
-import type { TrackCollectionView } from "@weng-lab/genomebrowser";
 import { getOrderedSelectedRows } from "./collectionOrder";
 import type {
   CompiledTrackCollections,
@@ -38,18 +37,18 @@ export function createSelectionByCollection(
 export function setOrderedCollectionSelection({
   selectedTrackIds,
   collection,
-  view,
+  grouping,
   selectedIds,
 }: {
   selectedTrackIds: readonly string[];
   collection: TrackSelectCollectionRecord;
-  view: TrackCollectionView;
+  grouping: readonly string[];
   selectedIds: Set<string>;
 }) {
   const next = selectedTrackIds.filter((id) => !collection.trackIds.has(id) || selectedIds.has(id));
   const retainedIds = new Set(next);
   const additions: string[] = [];
-  for (const row of getOrderedSelectedRows(collection, view, selectedIds)) {
+  for (const row of getOrderedSelectedRows(collection, grouping, selectedIds)) {
     if (!retainedIds.has(row.id)) additions.push(row.id);
   }
 

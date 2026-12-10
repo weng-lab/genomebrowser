@@ -13,6 +13,7 @@ import { useOpenTab, useShownTab } from "../../../shared/workspace/panels/rightT
 import { useBrowserSvgRef } from "../BrowserSvg";
 import { browserTabs, trackSettingsTabTrack } from "../panels";
 import { useTrackSettingsContainers } from "../trackSettingsContainers";
+import { addTracksFromUrls } from "../urlTracks";
 import { AddTracksDialog } from "./AddTracksDialog";
 
 export type BrowserViewProps = {
@@ -97,7 +98,7 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
         }}
       />
       <AddTracksDialog
-        trackStore={useTrackStore}
+        add={(requests, signal) => addTracksFromUrls(useTrackStore, requests, signal)}
         open={addOpen && !locked}
         onClose={() => setAddOpen(false)}
       />
