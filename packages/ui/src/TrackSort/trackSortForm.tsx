@@ -174,5 +174,5 @@ export function TrackSortFormParts({
       </Button>
     </Stack>
   );
-  return layout({ fields, actions });
+  return <>{layout({ fields, actions })}</>;
 }

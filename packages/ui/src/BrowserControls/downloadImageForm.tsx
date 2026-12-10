@@ -290,7 +290,7 @@ export function DownloadImageFormParts({
       </Button>
     </Stack>
   );
-  return layout({ fields, actions });
+  return <>{layout({ fields, actions })}</>;
 }
 
 function OptionLabel({ label, description }: { label: string; description: string }) {

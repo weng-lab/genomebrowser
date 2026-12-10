@@ -149,23 +149,20 @@ export function WorkspacePage({
             {children}
           </Box>
         </Box>
-        {/* A page with no right tabs has no right panel, so nothing can show the launcher. */}
-        {main && (
-          <TabMemoryProvider scope={rightScope}>
-            <TabbedPanel
-              main={main}
-              shown={tabs.shown}
-              active={tabs.active}
-              open={tabs.visible}
-              animate={transitionEnabled}
-              onSelect={tabs.selectTab}
-              onClose={tabs.closeTab}
-              onNewTab={tabs.openLauncher}
-              movable={tabs.movable}
-              onMove={tabs.moveTab}
-            />
-          </TabMemoryProvider>
-        )}
+        <TabMemoryProvider scope={rightScope}>
+          <TabbedPanel
+            main={main}
+            shown={tabs.shown}
+            active={tabs.active}
+            open={tabs.visible}
+            animate={transitionEnabled}
+            onSelect={tabs.selectTab}
+            onClose={tabs.closeTab}
+            onNewTab={tabs.openLauncher}
+            movable={tabs.movable}
+            onMove={tabs.moveTab}
+          />
+        </TabMemoryProvider>
       </Box>
     </OpenTabProvider>
   );
