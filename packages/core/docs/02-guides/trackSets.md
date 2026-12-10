@@ -64,7 +64,7 @@ Core supplies the bracket, drag behavior, and built-in MUI settings window. No t
 
 ## Create and arrange sets by dragging
 
-Start a track drag in the blank area of its left control bar. Hover over the middle half of another standalone track to outline both tracks and show `Create track set with <title>`. Release to create a set with the target first and dragged track second. Its generated title is `Track set N`; a host control can rename it through `updateTrackSet(id, { title })`.
+Start a drag anywhere on an unpinned track's left control bar, including its icons or dots. Click an icon or the dots to use its action. Hover over the middle half of another standalone track to outline both tracks and show `Create track set with <title>`. Release to create a set with the target first and dragged track second. Its generated title is `Track set N`; a host control can rename it through `updateTrackSet(id, { title })`.
 
 Move toward the target's top or bottom quarter to switch to an insertion line and `Move track here`. The preview changes as the pointer moves; nothing is committed until release. This works when the browser has no existing sets.
 

@@ -89,7 +89,7 @@ To sort programmatically, get the available `TrackSortOption` values with `getTr
 
 ## Dragging and membership
 
-Drag a track by the blank area of its left control bar. Drag the parent bracket to move the whole set. A drop preview appears over a valid target after more than five logical SVG units of vertical travel. Releasing a compact control within five units of the starting point opens its actions. A drop changes order or membership only on release.
+Drag a track from anywhere on its left control bar, including its action icons or dots. Drag the parent bracket to move the whole set. A drop preview appears over a valid target after more than five logical SVG units of vertical travel. Releasing an action icon or the dots within five units of the starting point activates that control. A drop changes order or membership only on release.
 
 | Drag target                                                            | Preview                                                                  | Result on release                                                                               |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
