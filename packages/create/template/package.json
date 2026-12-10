@@ -22,9 +22,9 @@
     "@mui/x-data-grid-premium": "^8.29.3",
     "@mui/x-license": "^8.29.3",
     "@mui/x-tree-view": "^8.29.3",
-    "@weng-lab/genomebrowser": "workspace:^2.0.0",
-    "@weng-lab/genomebrowser-tracks": "workspace:^2.0.0",
-    "@weng-lab/genomebrowser-ui": "workspace:^2.0.0",
+    "@weng-lab/genomebrowser": "workspace:^3.0.0-alpha.0",
+    "@weng-lab/genomebrowser-tracks": "workspace:^3.0.0-alpha.0",
+    "@weng-lab/genomebrowser-ui": "workspace:^3.0.0-alpha.0",
     "@weng-lab/ui-components": "^4.4.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"

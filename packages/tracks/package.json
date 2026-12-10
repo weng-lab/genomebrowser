@@ -1,6 +1,6 @@
 {
   "name": "@weng-lab/genomebrowser-tracks",
-  "version": "2.0.0",
+  "version": "3.0.0-alpha.0",
   "description": "First-party track modules for @weng-lab/genomebrowser.",
   "homepage": "https://github.com/weng-lab/genomebrowser#readme",
   "bugs": {
@@ -83,7 +83,7 @@
   },
   "publishConfig": {
     "access": "public",
-    "tag": "latest"
+    "tag": "alpha"
   },
   "scripts": {
     "build": "vite build && node scripts/verify-package.mjs",
@@ -102,7 +102,7 @@
     "@dnd-kit/core": "catalog:",
     "@dnd-kit/sortable": "catalog:",
     "@dnd-kit/utilities": "catalog:",
-    "@weng-lab/genomic-reader": "workspace:^2.0.0",
+    "@weng-lab/genomic-reader": "workspace:^2.1.0-alpha.0",
     "react-colorful": "^5.8.0",
     "zod": "catalog:"
   },
@@ -115,7 +115,7 @@
     "@types/react-dom": "catalog:",
     "@typescript/native": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "@weng-lab/genomebrowser": "workspace:^2.0.0",
+    "@weng-lab/genomebrowser": "workspace:^3.0.0-alpha.0",
     "@weng-lab/render-probe": "workspace:*",
     "jsdom": "catalog:",
     "react": "catalog:",
@@ -129,7 +129,7 @@
     "@emotion/react": "^11.0.0",
     "@emotion/styled": "^11.0.0",
     "@mui/material": "^7.0.0",
-    "@weng-lab/genomebrowser": "^2.0.0",
+    "@weng-lab/genomebrowser": "^3.0.0-alpha.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   }

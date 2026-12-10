@@ -1,6 +1,6 @@
 {
   "name": "@weng-lab/genomebrowser-ui",
-  "version": "2.1.0",
+  "version": "3.0.0-alpha.0",
   "description": "Optional React application controls for @weng-lab/genomebrowser.",
   "homepage": "https://github.com/weng-lab/genomebrowser#readme",
   "bugs": {
@@ -28,7 +28,7 @@
   },
   "publishConfig": {
     "access": "public",
-    "tag": "latest"
+    "tag": "alpha"
   },
   "scripts": {
     "build": "vite build",
@@ -46,8 +46,8 @@
     "@dnd-kit/modifiers": "catalog:",
     "@dnd-kit/sortable": "catalog:",
     "@dnd-kit/utilities": "catalog:",
-    "@weng-lab/genomebrowser": "workspace:^2.0.0",
-    "@weng-lab/genomic-reader": "workspace:^2.0.0",
+    "@weng-lab/genomebrowser": "workspace:^3.0.0-alpha.0",
+    "@weng-lab/genomic-reader": "workspace:^2.1.0-alpha.0",
     "zod": "catalog:"
   },
   "devDependencies": {
