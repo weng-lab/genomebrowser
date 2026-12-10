@@ -11,6 +11,7 @@ import PlaylistAdd from "@mui/icons-material/PlaylistAdd";
 import SaveAlt from "@mui/icons-material/SaveAlt";
 import Box from "@mui/material/Box";
 import Collapse from "@mui/material/Collapse";
+import LinearProgress from "@mui/material/LinearProgress";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
@@ -25,7 +26,8 @@ import { IconButton } from "../../../shared/ui/IconButton";
 import { SearchField } from "../../../shared/ui/SearchField";
 import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { useCollections } from "../CollectionsProvider";
-import { libraryCollections, libraryTracks } from "../library";
+import type { LibraryLoad } from "../collectionsStore";
+import { libraryGroups } from "../library";
 import {
   collectionTrackRow,
   libraryTrackRow,
@@ -110,7 +112,23 @@ export function CollectionTracksPanel({
   );
 }
 
-type Group = { id: string; name: string; rows: TrackRow[]; library: boolean };
+/**
+ * A collection as the panel lists it. A Library collection's tracks load when it is opened,
+ * added, or searched, so until then it has only its track count.
+ */
+type Group = {
+  id: string;
+  name: string;
+  /** How many tracks it holds. */
+  count: number;
+  /** Its tracks that match the search, once loaded. */
+  rows: TrackRow[] | undefined;
+  /** How loading a Library collection's tracks went, if it was asked for. */
+  status?: LibraryLoad["status"];
+  library: boolean;
+  /** Load a Library collection's tracks, resolving undefined if they couldn't load. */
+  load?: () => Promise<TrackRow[] | undefined>;
+};
 
 function Groups({
   trackStore,
@@ -124,26 +142,50 @@ function Groups({
   const assembly = useCollections((state) => state.assembly);
   const status = useCollections((state) => state.status);
   const collections = useCollections((state) => state.collections);
+  const library = useCollections((state) => state.library);
+  const loadLibrary = useCollections((state) => state.loadLibrary);
+  const searching = search.trim() !== "";
+  // A search looks through every Library track, so it loads them all.
+  useEffect(() => {
+    // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
+    if (searching) void loadLibrary();
+  }, [searching, loadLibrary]);
   const mine: Group[] = collections.map(({ id, name, tracks }) => ({
     id,
     name,
+    count: tracks.length,
     rows: searchTracks(tracks.map(collectionTrackRow), search),
     library: false,
   }));
-  const tracks = new Map(libraryTracks(assembly).map((track) => [track.id, track]));
-  const library: Group[] = libraryCollections(assembly).map(({ id, name, trackIds }) => ({
-    id: `library:${id}`,
-    name,
-    rows: searchTracks(
-      trackIds.map((trackId) => libraryTrackRow(tracks.get(trackId)!)),
-      search,
-    ),
-    library: true,
+  const shelves = libraryGroups(assembly).map((group) => ({
+    ...group,
+    collections: group.collections.map(({ id, name, trackCount }): Group => {
+      const loaded = library[id];
+      return {
+        id: `library:${id}`,
+        name,
+        count: trackCount,
+        rows:
+          loaded?.status === "ready"
+            ? searchTracks(loaded.tracks.map(libraryTrackRow), search)
+            : undefined,
+        status: loaded?.status,
+        library: true,
+        load: async () => (await loadLibrary([id]))?.map(libraryTrackRow),
+      };
+    }),
   }));
-  const searching = search.trim() !== "";
-  // A search leaves out the groups it finds nothing in, and opens the rest.
+  // A search leaves out the collections it finds nothing in, and opens the rest. One that
+  // couldn't load stays, to try again.
   const visible = (groups: Group[]) =>
-    searching ? groups.filter(({ rows }) => rows.length > 0) : groups;
+    searching
+      ? groups.filter(({ rows, status }) => (rows?.length ?? 0) > 0 || status === "failed")
+      : groups;
+  const shownShelves = shelves
+    .map((shelf) => ({ ...shelf, collections: visible(shelf.collections) }))
+    .filter(({ collections: shown }) => shown.length > 0);
+  const searchingLibrary =
+    searching && Object.values(library).some(({ status: load }) => load === "loading");
   const props = { trackStore, expandAll: searching, onAdd };
   return (
     <>
@@ -155,7 +197,26 @@ function Groups({
           {...props}
         />
       )}
-      <GroupList title="Library" groups={visible(library)} empty="Nothing matches." {...props} />
+      <ListSubheader component="div" disableSticky sx={{ lineHeight: 2.5 }}>
+        Library
+      </ListSubheader>
+      {searchingLibrary && <LinearProgress aria-label="Searching the Library" sx={{ mx: 2 }} />}
+      {shownShelves.length === 0 && !searchingLibrary && (
+        <StatusMessage
+          message={searching ? "Nothing matches." : "No collections yet."}
+          sx={{ px: 2, py: 1 }}
+        />
+      )}
+      {shownShelves.map((shelf) => (
+        <GroupList
+          key={shelf.id}
+          title={shelf.name}
+          nested
+          groups={shelf.collections}
+          empty=""
+          {...props}
+        />
+      ))}
     </>
   );
 }
@@ -168,15 +229,23 @@ type GroupProps = {
 
 function GroupList({
   title,
+  nested = false,
   groups,
   empty,
   ...props
-}: GroupProps & { title: string; groups: Group[]; empty: string }) {
+}: GroupProps & { title: string; nested?: boolean; groups: Group[]; empty: string }) {
   return (
     <List
       dense
       subheader={
-        <ListSubheader disableSticky sx={{ lineHeight: 2.5 }}>
+        <ListSubheader
+          disableSticky
+          sx={
+            nested
+              ? { lineHeight: 2, pl: 3, typography: "caption", color: "text.secondary" }
+              : { lineHeight: 2.5 }
+          }
+        >
           {title}
         </ListSubheader>
       }
@@ -197,6 +266,11 @@ function GroupItem({ group, trackStore, expandAll, onAdd }: GroupProps & { group
   const [open, setOpen] = useState(false);
   const shown = open || expandAll;
   const label = `Add ${group.name} to the session`;
+  const count = group.rows?.length ?? group.count;
+  const addAll = async () => {
+    const rows = group.rows ?? (await group.load?.()) ?? [];
+    if (rows.length > 0) onAdd(rows, group.library);
+  };
   return (
     <>
       <ListItem
@@ -206,14 +280,21 @@ function GroupItem({ group, trackStore, expandAll, onAdd }: GroupProps & { group
             edge="end"
             size="small"
             label={label}
-            disabled={!trackStore || group.rows.length === 0}
-            onClick={() => onAdd(group.rows, group.library)}
+            disabled={!trackStore || group.status === "loading" || count === 0}
+            onClick={() => void addAll()}
           >
             <PlaylistAdd fontSize="small" />
           </IconButton>
         }
       >
-        <ListItemButton onClick={() => setOpen(!open)} aria-expanded={shown}>
+        <ListItemButton
+          onClick={() => {
+            // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
+            if (!open) void group.load?.();
+            setOpen(!open);
+          }}
+          aria-expanded={shown}
+        >
           {shown ? (
             <ExpandLess fontSize="small" sx={{ mr: 0.5 }} />
           ) : (
@@ -221,28 +302,46 @@ function GroupItem({ group, trackStore, expandAll, onAdd }: GroupProps & { group
           )}
           <ListItemText
             primary={group.name}
-            secondary={`${group.rows.length} ${group.rows.length === 1 ? "track" : "tracks"}`}
+            secondary={
+              group.status === "failed"
+                ? "Couldn’t load its tracks"
+                : `${count} ${count === 1 ? "track" : "tracks"}`
+            }
             slotProps={{ primary: { noWrap: true } }}
           />
         </ListItemButton>
       </ListItem>
       <Collapse in={shown} unmountOnExit>
-        <List dense disablePadding>
-          {group.rows.map((row) =>
-            trackStore ? (
-              <TrackItem
-                key={row.id}
-                row={row}
-                trackStore={trackStore}
-                onAdd={() => onAdd([row], group.library)}
-              />
-            ) : (
-              <ListItem key={row.id} sx={{ pl: 5 }}>
-                <ListItemText primary={row.title} secondary={row.kind} />
-              </ListItem>
-            ),
-          )}
-        </List>
+        {group.rows ? (
+          <List dense disablePadding>
+            {group.rows.map((row) =>
+              trackStore ? (
+                <TrackItem
+                  key={row.id}
+                  row={row}
+                  trackStore={trackStore}
+                  onAdd={() => onAdd([row], group.library)}
+                />
+              ) : (
+                <ListItem key={row.id} sx={{ pl: 5 }}>
+                  <ListItemText primary={row.title} secondary={row.kind} />
+                </ListItem>
+              ),
+            )}
+          </List>
+        ) : group.status === "failed" ? (
+          <StatusMessage
+            message="Couldn’t load these tracks."
+            action={
+              <Button size="small" onClick={() => void group.load?.()}>
+                Try again
+              </Button>
+            }
+            sx={{ pl: 5, pr: 2, py: 0.5 }}
+          />
+        ) : (
+          <LinearProgress aria-label={`Loading ${group.name}`} sx={{ ml: 5, mr: 2, my: 1 }} />
+        )}
       </Collapse>
     </>
   );

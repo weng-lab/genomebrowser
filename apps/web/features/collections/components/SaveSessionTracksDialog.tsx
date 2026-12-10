@@ -2,15 +2,15 @@
 
 import Stack from "@mui/material/Stack";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { CheckboxField } from "../../../shared/ui/CheckboxField";
 import { DialogForm } from "../../../shared/ui/DialogForm";
+import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { ModalDialog } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { useCollections } from "../CollectionsProvider";
-import { libraryTracks } from "../library";
 import { defaultCollectionName, type NewTrack } from "../schema";
 import { entryFromTrack, trackFile } from "../views";
 
@@ -29,10 +29,25 @@ export function SaveSessionTracksDialog({
   trackStore,
   onClose,
 }: SaveSessionTracksDialogProps) {
+  // The save in progress. Every way of closing stops it before it reaches the server, since the
+  // content stays mounted while the dialog fades out.
+  const pending = useRef<AbortController>(undefined);
+  const close = () => {
+    pending.current?.abort();
+    onClose();
+  };
+  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (!open) pending.current?.abort();
+  }, [open]);
+  const startSave = () => {
+    pending.current = new AbortController();
+    return pending.current.signal;
+  };
   return (
-    <ModalDialog open={open} onClose={onClose}>
+    <ModalDialog open={open} onClose={close}>
       {/* The dialog unmounts its content once closed, so each opening starts afresh. */}
-      <SaveForm trackStore={trackStore} onClose={onClose} />
+      <SaveForm trackStore={trackStore} startSave={startSave} onClose={close} />
     </ModalDialog>
   );
 }
@@ -40,8 +55,15 @@ export function SaveSessionTracksDialog({
 const newTarget = "new";
 const defaultTarget = "default";
 
-function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "open">) {
-  const assembly = useCollections((state) => state.assembly);
+type SaveFormProps = {
+  trackStore: TrackStoreInstance;
+  /** Starts a save, returning the signal that closing the dialog aborts. */
+  startSave: () => AbortSignal;
+  onClose: () => void;
+};
+
+function SaveForm({ trackStore, startSave, onClose }: SaveFormProps) {
+  const loadLibrary = useCollections((state) => state.loadLibrary);
   const collections = useCollections((state) => state.collections);
   const createCollection = useCollections((state) => state.createCollection);
   const addTracks = useCollections((state) => state.addTracks);
@@ -52,19 +74,31 @@ function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "o
   const [target, setTarget] = useState(existingDefault?.id ?? defaultTarget);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
   const chosen = tracks.filter(({ base }) => !unchecked.has(base.id));
   const naming = target === newTarget;
+  // Saving looks for each track's file among the Library's, so load them while the user chooses.
+  useEffect(() => void loadLibrary(), [loadLibrary]);
 
   const save = async () => {
-    // A track loaded from the Library records it, as a copy made on the Collections page does.
-    const library = new Map(libraryTracks(assembly).map(({ id, entry }) => [trackFile(entry), id]));
-    const copies = chosen.map((track): NewTrack => {
-      const origin = library.get(trackFile(track));
-      return { entry: entryFromTrack(track), ...(origin && { origin }) };
-    });
+    const signal = startSave();
     setSaving(true);
+    setError(undefined);
     let saved = false;
     try {
+      // A track loaded from the Library records it, as a copy made on the Collections page does,
+      // so saving waits for every Library collection and stops if any can't load.
+      const libraryTracks = await loadLibrary();
+      if (signal.aborted) return;
+      if (!libraryTracks) {
+        setError("Couldn’t check which tracks came from the Library. Try again.");
+        return;
+      }
+      const library = new Map(libraryTracks.map(({ id, entry }) => [trackFile(entry), id]));
+      const copies = chosen.map((track): NewTrack => {
+        const origin = library.get(trackFile(track));
+        return { entry: entryFromTrack(track), ...(origin && { origin }) };
+      });
       saved = naming
         ? (await createCollection(name.trim(), copies)) !== undefined
         : await addTracks(target === defaultTarget ? undefined : target, copies);
@@ -96,6 +130,7 @@ function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "o
       }}
       onCancel={onClose}
     >
+      {error && <InlineAlert severity="error">{error}</InlineAlert>}
       <SelectField label="Collection" value={target} options={options} onChange={setTarget} />
       {naming && (
         <TextField

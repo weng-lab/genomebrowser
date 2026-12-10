@@ -74,26 +74,52 @@ async function expand(group: string) {
     return found;
   });
   await click(header);
+  // A Library collection's tracks load when it is first opened.
+  await vi.waitFor(() => expect(labeled(`Loading ${group}`)).toBeNull());
+}
+
+async function search(text: string) {
+  const input = document.querySelector<HTMLInputElement>('input[aria-label="Search tracks"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 }
 
 it("adds Library tracks to the open session from the Tracks panel, skipping files it shows", async () => {
   await openTracksPanel();
 
   // The starter tracks show the same files as these Library tracks.
-  await expand("Reference annotations");
+  await expand("Gene annotations");
   expect(labeled("GENCODE 50 basic is loaded")).not.toBeNull();
-  expect(labeled("Human cCREs, all ENCODE biosamples is loaded")).not.toBeNull();
   expect(labeled("Add GENCODE 40 comprehensive to the session")).not.toBeNull();
+  await expand("cCREs");
+  expect(labeled("Human cCREs, all ENCODE biosamples is loaded")).not.toBeNull();
 
-  await expand("ENCODE aggregate signals");
+  await expand("Aggregate signals");
   await click(labeled(`Add ${dnase} to the session`));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, dnase]));
   expect(labeled(`${dnase} is loaded`)).not.toBeNull();
 
   // The whole collection adds the rest; the session keeps its one copy of DNase.
-  await click(labeled("Add ENCODE aggregate signals to the session"));
+  await click(labeled("Add Aggregate signals to the session"));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, ...signals]));
   expect(document.body.textContent).toContain("Added 4 tracks. 1 was already loaded.");
+});
+
+it("searches and adds Library collections that have not been opened", async () => {
+  await openTracksPanel();
+
+  // Adding a whole collection loads its tracks first.
+  await click(labeled("Add Aggregate signals to the session"));
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, ...signals]));
+
+  // A search looks through Library collections nobody opened yet.
+  await search("comprehensive");
+  await vi.waitFor(() =>
+    expect(labeled("Add GENCODE 40 comprehensive to the session")).not.toBeNull(),
+  );
+  expect(document.body.textContent).not.toContain("Aggregate signals");
 });
 
 it("saves copies of the session's file tracks to the default collection", async () => {
@@ -110,11 +136,11 @@ it("saves copies of the session's file tracks to the default collection", async 
     tracks: [
       {
         entry: { type: "gene", base: { title: "GENCODE 50 basic" } },
-        origin: "reference-annotations::gencode-50-basic",
+        origin: "gencode-genes::gencode-50-basic",
       },
       {
         entry: { type: "ccre-bigbed", base: { title: "Human cCREs" } },
-        origin: "reference-annotations::ccres",
+        origin: "ccres::registry",
       },
     ],
   });
@@ -123,7 +149,7 @@ it("saves copies of the session's file tracks to the default collection", async 
 
   // The panel's messages share the page's one notice, so an add replaces the save's Undo offer
   // instead of stacking over it.
-  await expand("ENCODE aggregate signals");
+  await expand("Aggregate signals");
   await click(labeled(`Add ${dnase} to the session`));
   await vi.waitFor(() => expect(document.body.textContent).toContain(`Added ${dnase}.`));
   await vi.waitFor(() =>
