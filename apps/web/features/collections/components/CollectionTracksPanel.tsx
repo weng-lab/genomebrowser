@@ -126,8 +126,8 @@ type Group = {
   /** How loading a Library collection's tracks went, if it was asked for. */
   status?: LibraryLoad["status"];
   library: boolean;
-  /** Load a Library collection's tracks, resolving none if they couldn't load. */
-  load?: () => Promise<TrackRow[]>;
+  /** Load a Library collection's tracks, resolving undefined if they couldn't load. */
+  load?: () => Promise<TrackRow[] | undefined>;
 };
 
 function Groups({
@@ -171,7 +171,7 @@ function Groups({
             : undefined,
         status: loaded?.status,
         library: true,
-        load: async () => (await loadLibrary([id])).map(libraryTrackRow),
+        load: async () => (await loadLibrary([id]))?.map(libraryTrackRow),
       };
     }),
   }));
