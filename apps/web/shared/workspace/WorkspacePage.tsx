@@ -4,7 +4,7 @@ import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useSyncExternalStore } from "react";
 import { Header } from "./frame/Header";
 import { useShownLeftPanel } from "./navigation";
 import { PageTitleRow } from "./frame/PageTitleRow";
@@ -55,6 +55,21 @@ export type WorkspacePageProps = {
   rightScope?: string;
   children: ReactNode;
 };
+
+const subscribeNever = () => () => {};
+
+/**
+ * `scope` once the page has hydrated, and nothing before. Only the browser has saved tabs, so
+ * the right panel reads them only after the render that must match the server's.
+ */
+function useHydratedScope(scope: string | undefined): string | undefined {
+  return useSyncExternalStore(
+    subscribeNever,
+    () => scope,
+    () => undefined,
+  );
+}
+
 export function WorkspacePage({
   title,
   subtitle,
@@ -72,8 +87,9 @@ export function WorkspacePage({
   const toggleLeft = () => toggle("left");
   // Hiding the right panel from inside it moves focus to the main tab's button.
   const mainButton = useRef<HTMLButtonElement>(null);
+  const scope = useHydratedScope(rightScope);
   const tabs = useRightTabs(right ?? [], {
-    scope: rightScope,
+    scope,
     returnFocus: () => mainButton.current?.focus(),
     build: rightTab,
   });
@@ -159,10 +175,10 @@ export function WorkspacePage({
             <ShownTabProvider value={tabs.shownId}>{children}</ShownTabProvider>
           </Box>
         </Box>
-        <TabMemoryProvider scope={rightScope}>
+        <TabMemoryProvider scope={scope}>
           <TabbedPanel
             main={main}
-            scope={rightScope}
+            scope={scope}
             shown={tabs.shown}
             active={tabs.active}
             open={tabs.visible}

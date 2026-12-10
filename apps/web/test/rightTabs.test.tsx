@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { setTestPathname } from "./workspaceFixture";
 import { useOpenTab, useShownTab } from "../shared/workspace/panels/rightTabs";
@@ -69,6 +70,31 @@ const buildItemTab = (id: string) => {
   return { id, title: `Item ${item}`, icon: <span />, children: <Counter name={`Item ${item}`} /> };
 };
 
+/** The page listing the tabs with `ids`. */
+function page(ids = Object.keys(TITLES), scope?: string) {
+  return (
+    <Workspace navigation={{ sections: [] }}>
+      <WorkspacePage
+        title="Browser"
+        rightScope={scope}
+        rightTab={buildItemTab}
+        right={ids.map((id) => ({
+          id,
+          title: TITLES[id],
+          icon: <span />,
+          children: REMEMBERING.has(id) ? (
+            <RememberedCounter name={TITLES[id]} />
+          ) : (
+            <Counter name={TITLES[id]} />
+          ),
+        }))}
+      >
+        <Opener />
+      </WorkspacePage>
+    </Workspace>
+  );
+}
+
 /** Renders the page listing the tabs with `ids`; rendering again keeps the page mounted. */
 function render(ids = Object.keys(TITLES), scope?: string) {
   if (!root) {
@@ -77,29 +103,7 @@ function render(ids = Object.keys(TITLES), scope?: string) {
     document.body.append(container);
     root = createRoot(container);
   }
-  act(() =>
-    root!.render(
-      <Workspace navigation={{ sections: [] }}>
-        <WorkspacePage
-          title="Browser"
-          rightScope={scope}
-          rightTab={buildItemTab}
-          right={ids.map((id) => ({
-            id,
-            title: TITLES[id],
-            icon: <span />,
-            children: REMEMBERING.has(id) ? (
-              <RememberedCounter name={TITLES[id]} />
-            ) : (
-              <Counter name={TITLES[id]} />
-            ),
-          }))}
-        >
-          <Opener />
-        </WorkspacePage>
-      </Workspace>,
-    ),
-  );
+  act(() => root!.render(page(ids, scope)));
 }
 const tabs = () =>
   [...container.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
@@ -555,6 +559,31 @@ it("restores each scope's tabs, their order, the shown tab, the panel, and what 
   toggleRightPanel();
   expect(tabs()).toEqual(["Download", "Sort"]);
   expect(selected()).toBe("Sort");
+});
+
+it("hydrates the server's page before restoring a scope's saved tabs", () => {
+  render(undefined, "alpha");
+  clickText("Open sort");
+  clickText("Sort 0");
+  reload();
+
+  // The server renders with a scope but no storage.
+  vi.stubGlobal("localStorage", undefined);
+  const html = renderToString(page(undefined, "alpha"));
+  vi.unstubAllGlobals();
+  container = document.createElement("div");
+  container.innerHTML = html;
+  document.body.append(container);
+  const errors: unknown[] = [];
+  act(() => {
+    root = hydrateRoot(container, page(undefined, "alpha"), {
+      onRecoverableError: (error) => errors.push(error),
+    });
+  });
+  expect(errors).toEqual([]);
+  expect(tabs()).toEqual(["Sort"]);
+  expect(panelHidden()).toBe(false);
+  expect(shownContent()).toBe("Sort 1");
 });
 
 it("restores nothing without a scope", () => {
