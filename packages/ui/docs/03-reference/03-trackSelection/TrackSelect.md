@@ -203,7 +203,7 @@ If track creation, interaction validation, or the store update fails, the store 
 
 Collections use the `TrackCollection` format exported by `@weng-lab/genomebrowser`. Each supplies an assembly identifier, an ID, and tracks with module types, base options, and config. Optional metadata supplies grid columns, and an optional `grouping` sets how the collection opens. `validateTrackCollection` and `generateTrackCollectionJsonSchema` from core use the registered modules to validate this data and generate editor schemas.
 
-TrackSelect displays each collection's assembly identifier. It uses `label ?? id` as the collection name, and opens a collection ungrouped when it has no `grouping`. The Group by field appears only when the collection's tracks have metadata. Each collection keeps its own grouping while the dialog is open. Assembly matching and filtering are application responsibilities; TrackSelect does not select or change the browser assembly.
+TrackSelect displays each collection's assembly identifier. It uses `label ?? id` as the collection name, and opens a collection ungrouped when it has no `grouping`. The Group by field appears only when the collection's tracks have metadata. Each collection keeps its own grouping while the dialog is open; a changed `grouping` in the collection data applies the next time the dialog opens. If you replace a collection while the dialog is open and its tracks lose a grouping field, that field leaves the grouping. Assembly matching and filtering are application responsibilities; TrackSelect does not select or change the browser assembly.
 
 ### Qualified track IDs and ownership
 

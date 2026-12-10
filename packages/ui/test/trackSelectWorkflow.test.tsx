@@ -240,6 +240,31 @@ describe("TrackSelect session workflow", () => {
     expect(setup.onCommittedTrackIds).toHaveBeenCalledWith(["alpha::one"]);
   });
 
+  it("drops a grouping field once a replaced collection's tracks no longer have it", async () => {
+    let options = createStateOptions().options;
+    let current: TrackSelectState | undefined;
+    function Harness() {
+      current = useTrackSelectState(options);
+      return null;
+    }
+    await renderUi(<Harness />);
+    await act(async () => current?.actions.setGrouping(["group"]));
+    expect(current?.state.activeGrouping).toEqual(["group"]);
+
+    // The host replaces the collections, keeping their IDs, without the field.
+    const withoutGroup = collections.map((collection) => ({
+      ...collection,
+      tracks: collection.tracks.map((track) => ({ ...track, metadata: {} })),
+    }));
+    options = {
+      ...options,
+      compiledCollections: createStateOptions({ trackCollections: withoutGroup }).options
+        .compiledCollections,
+    };
+    await rerenderUi(<Harness />);
+    expect(current?.state.activeGrouping).toEqual([]);
+  });
+
   it("submits once in the grouping's order and preserves non-collection tracks", async () => {
     const setup = createStateOptions({ trackIds: ["unmanaged"] });
     const result = await renderState(setup.options);
