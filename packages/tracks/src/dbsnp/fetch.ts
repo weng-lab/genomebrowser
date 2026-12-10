@@ -1,6 +1,6 @@
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import { BigBedReadLimitError, type BigBedSummaryRecord } from "@weng-lab/genomic-reader";
-import { getAutoSqlFieldNames } from "../shared/autoSql";
+import { bigBedLayoutMismatch } from "../shared/autoSql";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
 import { bigDbSnpSchema, hasValidArrayCounts, type DbSnpConfig, type DbSnpVariant } from "./schema";
 
@@ -23,14 +23,8 @@ export async function fetchDbSnp({
   if (assembly.id !== "hg38") throw new Error("UCSC dbSNP 155 tracks require the hg38 assembly.");
 
   const file = getCachedBigBedFile(resources, config.url, bigDbSnpSchema);
-  const { definedFieldCount, fieldCount, autoSql, zoomLevels } = await file.getMetadata({ signal });
-  const names = autoSql ? getAutoSqlFieldNames(autoSql) : [];
-  if (
-    definedFieldCount !== 4 ||
-    fieldCount !== fieldNames.length ||
-    names.length !== fieldNames.length ||
-    names.some((name, i) => name !== fieldNames[i])
-  ) {
+  const metadata = await file.getMetadata({ signal });
+  if (bigBedLayoutMismatch(metadata, 4, fieldNames)) {
     throw new Error("Expected the UCSC bigDbSnp BigBed schema (BED4+13).");
   }
 
@@ -51,7 +45,7 @@ export async function fetchDbSnp({
     }
   }
 
-  const reduction = densityReduction(zoomLevels, span, width);
+  const reduction = densityReduction(metadata.zoomLevels, span, width);
   if (reduction === undefined) return { kind: "zoom-in" };
   return { kind: "density", bins: await file.readZoomLevel(region, reduction, { signal }) };
 }

@@ -72,6 +72,10 @@
       "types": "./dist/src/bam/index.d.ts",
       "import": "./dist/bam.js"
     },
+    "./clinvar": {
+      "types": "./dist/src/clinvar/index.d.ts",
+      "import": "./dist/clinvar.js"
+    },
     "./clingen": {
       "types": "./dist/src/clingen/index.d.ts",
       "import": "./dist/clingen.js"

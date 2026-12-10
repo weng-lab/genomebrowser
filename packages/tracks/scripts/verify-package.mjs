@@ -15,6 +15,7 @@ const trackNames = [
   "ccre",
   "clingen",
   "dbsnp",
+  "clinvar",
   "dynseq",
   "gene",
   "methylc",
@@ -32,6 +33,7 @@ const expectedRuntimeExports = new Map([
   ["./ccre", ["ccreBigBedModule", "checkCcreBigBedFiles"]],
   ["./clingen", ["clinGenModule", "createClinGenTrackSet"]],
   ["./dbsnp", ["dbSnpModule", "createDbSnpTrackSet"]],
+  ["./clinvar", ["clinVarModule", "createClinVarTrackSet"]],
   ["./gene", ["geneModule", "checkGeneFiles", "getGeneDatasetsForAssembly", "getGeneDatasetTitle"]],
   ["./methylc", ["methylCModule"]],
   [

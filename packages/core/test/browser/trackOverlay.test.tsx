@@ -54,6 +54,18 @@ it("portals into a stationary layer, preserves context, resizes, and removes lab
       </TrackLabel>,
     );
     expect(target.querySelector("rect")?.getAttribute("y")).toBe("66");
+    await render(
+      700,
+      <TrackLabel anchor="left" y={12} variant="plain" fontSize={6}>
+        LP
+      </TrackLabel>,
+    );
+    expect(target.querySelector("rect")).toBeNull();
+    const label = target.querySelector("text");
+    expect(label?.textContent).toBe("LP");
+    expect(label?.getAttribute("x")).toBe("4");
+    expect(label?.getAttribute("y")).toBe("12");
+    expect(label?.getAttribute("font-size")).toBe("6");
     await render(10, <TrackLabel anchor="top-left">too wide</TrackLabel>);
     expect(target.querySelector("text")).toBeNull();
     await act(async () => root.unmount());
