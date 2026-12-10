@@ -38,9 +38,10 @@ export type CollectionsState = {
   load(): Promise<void>;
   /**
    * Load the tracks of Library collections, or of all the assembly's when none are named. Each
-   * loads once; one that failed loads again. Resolves the tracks of those that loaded, in order.
+   * loads once; one that failed loads again. Resolves their tracks in order, or undefined when any
+   * of them couldn't load.
    */
-  loadLibrary(ids?: readonly string[]): Promise<LibraryTrack[]>;
+  loadLibrary(ids?: readonly string[]): Promise<LibraryTrack[] | undefined>;
   /** Create a collection, with tracks when given, resolving it once saved. */
   createCollection(name: string, tracks?: NewTrack[]): Promise<Collection | undefined>;
   renameCollection(id: string, name: string): Promise<boolean>;
@@ -275,6 +276,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       async loadLibrary(ids) {
         const named = ids ?? libraryCollections(assembly).map(({ id }) => id);
         const loads = await Promise.all(named.map(loadLibraryCollection));
+        if (loads.some((tracks) => tracks === undefined)) return undefined;
         return loads.flatMap((tracks) => tracks ?? []);
       },
 
