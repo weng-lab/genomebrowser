@@ -82,7 +82,16 @@ gcloud iam service-accounts add-iam-policy-binding \
 
 The instance needs a public IP but no authorized networks, since the connector authorizes connections through Google. Create the database and a login for the app in the Cloud SQL console, then [apply the migrations](#apply-migrations).
 
-The app's login reads and writes the `sessions`, `account_settings`, and `agent_threads` tables. If another user creates them, grant access, for example `GRANT SELECT, INSERT, UPDATE, DELETE ON sessions, account_settings, agent_threads TO app_user;`. Migrations need a login that may change the schema and use the `drizzle` schema, where Drizzle records applied migrations.
+Migrations need a login that may change the schema and use the `drizzle` schema, where Drizzle records applied migrations. If the app connects with a different login, that login needs access to every table and sequence the migrations create, now and in later migrations. Run this once in each database as the migration login, with the app's login in place of `app_user`:
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO app_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO app_user;
+```
+
+The first two cover what exists. The last two cover what the migration login creates later, so a migration that adds a table needs no grant of its own. Without the sequence grants, the app can read a table whose rows a sequence numbers, such as a collection's tracks, but can't add to it.
 
 ## Clerk
 
@@ -106,6 +115,14 @@ Set `SCREEN_API_KEY` to a key for the lab's GraphQL gateway, from [console.wengl
 ## Apply migrations
 
 Builds do not run migrations. Preview and Production have separate databases, so apply reviewed migrations to both before deploying code that needs them. A migration takes effect at once for every deployment using that database, so prefer changes the deployed code tolerates, such as adding columns.
+
+A database that misses a migration breaks whatever needs it, such as creating sessions. To see which migrations a database has, run this through the proxy or in Cloud SQL Studio:
+
+```sql
+SELECT id, created_at FROM drizzle.__drizzle_migrations ORDER BY created_at;
+```
+
+Each row's `created_at` is a migration's `when` in `apps/web/drizzle/meta/_journal.json`. A journal entry with no row is missing, and `db:migrate` applies every missing migration in order, however far behind the database is.
 
 ### Install the tools
 
@@ -160,14 +177,14 @@ Run the migration and the insert in one transaction, as a user that owns the tab
 
 Set these on Production only and leave Preview on the development resources.
 
-1. **Database.** Production already has its own database. Give it a login with only the privileges the app needs, and move it to a production instance unless this one is sized and backed up for production. Check the instance's connection limit against expected traffic: each server process holds up to five connections.
+1. **Database.** Production already has its own database. Give it a login with only the privileges the app needs ([Create a database](#create-a-database) lists the grants), and move it to a production instance unless this one is sized and backed up for production. Check the instance's connection limit against expected traffic: each server process holds up to five connections.
 2. **Google access.** Create a production service account with `roles/cloudsql.client`, grant `roles/iam.workloadIdentityUser` on it to `owner:TEAM_SLUG:project:genomebrowser:environment:production`, and remove that subject from the development service account.
 3. **Clerk.** Serve Production on a `wenglab.org` subdomain, configure sign-in methods on the production instance, and switch Production to its keys. Sessions belong to Clerk user IDs, so users on the production instance won't own beta sessions saved under the development instance.
 4. **Access.** Decide whether Production stays behind Vercel Authentication or opens to the public.
 
 ## Check a deployment
 
-Open the deployment, sign in, create a session, change the region, then reload and reopen it. Deployments are behind Vercel Authentication, so viewers need a Vercel team login. If the app shows that saved sessions are unavailable, open the deployment's runtime logs in the Vercel dashboard and find the `Session request failed` errors for `/api/sessions`.
+Open the deployment, sign in, create a session, change the region, then reload and reopen it. Then open Collections, open a Library collection, and copy a track to a new collection, which writes to the collections tables. Deployments are behind Vercel Authentication, so viewers need a Vercel team login. If the app shows that saved sessions are unavailable, open the deployment's runtime logs in the Vercel dashboard and find the `Session request failed` errors for `/api/sessions`.
 
 To check remote control, open a session with remote control on and confirm the AI Assist panel shows Connected. If it keeps reconnecting, find `Remote control request failed` or `Command relay Redis error` in the runtime logs for `/api/sessions/<id>/commands`.
 
