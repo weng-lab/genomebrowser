@@ -32,10 +32,19 @@ const study: Collection = {
 
 // The collections routes in memory, as far as these tests use them. Each deletion is recorded.
 // `holdRemoval` holds the answer to the removal of a track, which the server has already made,
-// until the function it returns is called.
+// until the function it returns is called. `holdList` holds the next listing the same way; it
+// lists the collections as they were when it was asked for.
 function installCollectionsServer(collections: Collection[]) {
   const deletions: string[] = [];
   let held: { trackId: string; answer: Promise<void> } | undefined;
+  let heldList: Promise<void> | undefined;
+  const hold = () => {
+    let release = () => {};
+    const answer = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { answer, release };
+  };
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
   const update = (id: string, change: (collection: Collection) => Collection) => {
     collections = collections.map((each) => (each.id === id ? change(each) : each));
@@ -44,8 +53,13 @@ function installCollectionsServer(collections: Collection[]) {
   vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
     const path = new URL(input, "http://localhost").pathname;
     const body = init.body ? JSON.parse(init.body as string) : undefined;
-    if (path === "/api/collections" && (init.method ?? "GET") === "GET")
-      return json({ collections });
+    if (path === "/api/collections" && (init.method ?? "GET") === "GET") {
+      const answer = json({ collections });
+      const waiting = heldList;
+      heldList = undefined;
+      if (waiting) await waiting;
+      return answer;
+    }
     if (path === "/api/collections/default/tracks") {
       const tracks = (body.tracks as NewTrack[]).map((each) => ({
         ...each,
@@ -82,11 +96,13 @@ function installCollectionsServer(collections: Collection[]) {
   return {
     deletions,
     holdRemoval(trackId: string) {
-      let release = () => {};
-      const answer = new Promise<void>((resolve) => {
-        release = resolve;
-      });
+      const { answer, release } = hold();
       held = { trackId, answer };
+      return release;
+    },
+    holdList() {
+      const { answer, release } = hold();
+      heldList = answer;
       return release;
     },
   };
@@ -168,6 +184,22 @@ describe("collections store", () => {
 
     expect(server.deletions).toEqual([liver.id, kidney.id]);
     expect(titles(store.getState().collections[0])).toEqual([]);
+  });
+
+  it("keeps a change made while a refresh was on its way, rather than the older list", async () => {
+    const store = storeFor();
+    await store.getState().load();
+    const release = server.holdList();
+
+    // The refresh lists Liver, but its answer arrives only after Liver's removal is done.
+    const refreshing = store.getState().load();
+    await store.getState().removeTracks(study.id, [liver.id]);
+    await store.getState().dismiss();
+    release();
+    await refreshing;
+
+    expect(server.deletions).toEqual([liver.id]);
+    expect(titles(store.getState().collections[0])).toEqual(["Kidney peaks"]);
   });
 
   it("saves tracks to the default collection, and Undo takes them out", async () => {

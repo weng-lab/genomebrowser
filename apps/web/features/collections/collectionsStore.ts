@@ -75,6 +75,8 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   let sent: Promise<void> = Promise.resolve();
   let undoNotice: (() => Promise<void>) | undefined;
   let loaded = false;
+  /** Counts the changes this tab has applied, so a refresh can tell that one overtook it. */
+  let changes = 0;
 
   return createStore<CollectionsState>()((set) => {
     /** Publish the collections, without what deletions take away. */
@@ -103,6 +105,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       const byId = new Map(changed.map((collection) => [collection.id, collection]));
       const kept = collections.map((current) => byId.get(current.id) ?? current);
       const added = changed.filter(({ id }) => !collections.some((current) => current.id === id));
+      changes++;
       show([...kept, ...added]);
     }
 
@@ -146,7 +149,15 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
 
     async function refresh() {
       try {
-        show((await client.list(assembly)).collections);
+        // A list asked for before a change reached the server lacks it, and can arrive after the
+        // change's own answer. Ask again rather than show it over the newer collections.
+        let before: number;
+        let listed: readonly Collection[];
+        do {
+          before = changes;
+          ({ collections: listed } = await client.list(assembly));
+        } while (before !== changes);
+        show(listed);
         set({ status: "ready" });
       } catch (error) {
         const signedOut =
@@ -190,6 +201,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
               : each,
           );
         }
+        changes++;
       } catch (error) {
         fail(error, "Deleting");
       } finally {
