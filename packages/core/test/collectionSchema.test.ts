@@ -30,6 +30,7 @@ describe("TrackSelect collection schemas", () => {
   const registry = createTrackStore({ modules: [signalModule] }).getState().registry;
 
   const validCollection = {
+    version: 1,
     assembly: "hg38",
     id: "catalog",
     label: "Collection",
@@ -122,6 +123,7 @@ describe("TrackSelect collection schemas", () => {
     expectTypeOf<Entry>().not.toHaveProperty("source");
     expectTypeOf<Entry>().not.toHaveProperty("interaction");
     const authored = {
+      version: 1,
       assembly: "hg38",
       id: "typed",
       views: [{ id: "main", label: "Main", columns: [{ field: "title" }] }],
@@ -179,6 +181,20 @@ describe("TrackSelect collection schemas", () => {
     // @ts-expect-error Unknown modules cannot be authored with this module tuple.
     const unknownType: Entry["type"] = "missing";
     void [mismatched, resolved, unknownType];
+  });
+
+  it("requires the collection format version", () => {
+    const { version: _version, ...unversioned } = validCollection;
+    const formatError = /version: Must be 1, the current collection format version/;
+
+    expect(() => validateTrackCollection(unversioned, registry.modules)).toThrow(formatError);
+    expect(() =>
+      validateTrackCollection({ ...validCollection, version: 2 }, registry.modules),
+    ).toThrow(formatError);
+    expect(generateTrackCollectionJsonSchema(registry.modules)).toMatchObject({
+      properties: { version: { const: 1 } },
+      required: expect.arrayContaining(["version"]),
+    });
   });
 
   it("rejects unknown track types and invalid nested config", () => {

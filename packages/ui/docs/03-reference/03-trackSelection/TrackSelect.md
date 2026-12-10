@@ -19,6 +19,7 @@ const useTrackStore = createTrackStore({
 
 const trackCollections = [
   {
+    version: 1,
     assembly: "hg38",
     id: "signals",
     label: "Signal tracks",

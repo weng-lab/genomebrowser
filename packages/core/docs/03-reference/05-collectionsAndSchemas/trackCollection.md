@@ -26,6 +26,7 @@ Reference it in a collection file for module-aware completion and structural che
 ```json
 {
   "$schema": "./trackCollection.schema.json",
+  "version": 1,
   "assembly": "hg38",
   "id": "signals",
   "tracks": [
@@ -49,6 +50,7 @@ import { trackModules } from "./trackModules";
 const datasets = [{ id: "signal", title: "Signal", url: "YOUR_URL_HERE" }];
 
 export const authoredCollection = {
+  version: 1,
   assembly: "hg38",
   id: "signals",
   tracks: datasets.map(({ id, title, url }) => ({
@@ -92,6 +94,7 @@ TrackSelect handles validation and selected-track creation for its supplied coll
 | Field         | Type                  | Default  | Description                                                                                                                      |
 | ------------- | --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `$schema`     | `string`              | Omitted  | Non-empty schema reference for JSON editors. Core preserves it without fetching the schema.                                      |
+| `version`     | `1`                   | Required | The collection format's version. A change to the format increases it, so collections saved in an earlier format can be migrated. |
 | `assembly`    | `string`              | Required | Non-empty assembly identifier. Core preserves its exact spelling; the application decides whether it matches the active browser. |
 | `id`          | `string`              | Required | Non-empty collection identifier. Applications combining collections must ensure unique IDs.                                      |
 | `label`       | `string`              | Omitted  | Optional non-empty display name.                                                                                                 |
