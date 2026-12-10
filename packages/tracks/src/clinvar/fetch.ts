@@ -8,7 +8,7 @@ import {
 } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
-import { getAutoSqlFieldNames } from "../shared/autoSql";
+import { bigBedLayoutMismatch } from "../shared/autoSql";
 import {
   interpretationSchema,
   snvWindowCoverage,
@@ -20,6 +20,11 @@ import {
 export type ClinVarVariant = BigBedRecord<typeof variantSchema>;
 export type ClinVarInterpretation = BigBedRecord<typeof interpretationSchema>;
 export type ClinVarSubmission = BigBedRecord<typeof submissionSchema>;
+export type ClinVarSubmissionLoader = (
+  url: string,
+  item: ClinVarInterpretation,
+  signal: AbortSignal,
+) => Promise<ClinVarSubmission[]>;
 
 export type ClinVarItem =
   | (ClinVarVariant & { kind: "variant" })
@@ -34,7 +39,11 @@ export type ClinVarItem =
 
 export type ClinVarData =
   | { kind: "variants"; records: ClinVarVariant[] }
-  | { kind: "interpretations"; records: ClinVarInterpretation[] }
+  | {
+      kind: "interpretations";
+      records: ClinVarInterpretation[];
+      loadSubmissions: ClinVarSubmissionLoader;
+    }
   | { kind: "coverage"; summaries: BigBedSummaryRecord[]; reason: "window" | "items" }
   | { kind: "zoom-in"; reason: "window" | "items" };
 
@@ -61,7 +70,16 @@ export async function fetchClinVar({
     );
     try {
       const records = await file.read(region, { signal, ...regionalLimit });
-      return { kind: "interpretations", records };
+      return {
+        kind: "interpretations",
+        records,
+        loadSubmissions: (url, item, signal) =>
+          readClinVarSubmissions(
+            getCachedBigBedFile(resources, url, submissionSchema),
+            item,
+            signal,
+          ),
+      };
     } catch (error) {
       if (!(error instanceof BigBedReadLimitError)) throw error;
       return { kind: "zoom-in", reason: "items" };
@@ -103,7 +121,7 @@ export async function fetchClinVar({
   }
 }
 
-export async function readClinVarSubmissions(
+async function readClinVarSubmissions(
   file: BigBedFile<typeof submissionSchema>,
   circle: ClinVarInterpretation,
   signal: AbortSignal,
@@ -139,18 +157,7 @@ function validateClinVarLayout<Schema extends z.ZodObject>(
   source: string,
 ) {
   const expected = ["chrom", "chromStart", "chromEnd", ...Object.keys(schema.shape)];
-  // The released lolly AutoSQL has three comments without a closing quote.
-  const autoSql = metadata.autoSql?.replace(
-    /^(\s*lstring\s+(?:changes|variantIds|subIds)\s*;)[^\r\n]*/gm,
-    "$1",
-  );
-  const names = autoSql === undefined ? [] : getAutoSqlFieldNames(autoSql);
-  if (
-    metadata.definedFieldCount !== definedFieldCount ||
-    metadata.fieldCount !== expected.length ||
-    names.length !== expected.length ||
-    names.some((name, index) => name !== expected[index])
-  ) {
+  if (bigBedLayoutMismatch(metadata, definedFieldCount, expected)) {
     throw new Error(`The BigBed AutoSQL layout does not match UCSC ${source}.`);
   }
 }

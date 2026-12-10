@@ -3,7 +3,7 @@ import type { BigBedSummaryRecord } from "@weng-lab/genomic-reader";
 import { bed12Blocks } from "../bigbed/bed12";
 import type { ClinVarVariant } from "./fetch";
 
-type CoveragePart = { start: number; end: number; mean: number; coveredFraction: number };
+type CoveragePart = { start: number; end: number; mean: number };
 
 function intervalCoverage(records: ClinVarVariant[], viewport: GenomicRegion): CoveragePart[] {
   const events = records
@@ -25,8 +25,7 @@ function intervalCoverage(records: ClinVarVariant[], viewport: GenomicRegion): C
   let depth = 0;
   let last = viewport.start;
   for (const { base, delta } of events) {
-    if (base > last && depth > 0)
-      parts.push({ start: last, end: base, mean: depth, coveredFraction: 1 });
+    if (base > last && depth > 0) parts.push({ start: last, end: base, mean: depth });
     depth += delta;
     last = base;
   }
@@ -35,13 +34,12 @@ function intervalCoverage(records: ClinVarVariant[], viewport: GenomicRegion): C
 
 function summaryCoverage(summaries: BigBedSummaryRecord[]): CoveragePart[] {
   return summaries.flatMap((record) =>
-    record.validCount > 0
+    record.validCount > 0 && record.end > record.start
       ? [
           {
             start: record.start,
             end: record.end,
-            mean: record.mean,
-            coveredFraction: record.validCount / (record.end - record.start),
+            mean: record.sum / (record.end - record.start),
           },
         ]
       : [],
@@ -56,16 +54,13 @@ function pixelMeans(parts: CoveragePart[], viewport: GenomicRegion, bins: number
     const start = viewport.start + Math.floor((index * span) / bins);
     const end = viewport.start + Math.floor(((index + 1) * span) / bins);
     while (first < parts.length && parts[first].end <= start) first++;
-    let covered = 0;
     let sum = 0;
     for (let part = first; part < parts.length && parts[part].start < end; part++) {
       const segment = parts[part];
       const bases = Math.max(0, Math.min(end, segment.end) - Math.max(start, segment.start));
-      const weight = bases * segment.coveredFraction;
-      covered += weight;
-      sum += weight * segment.mean;
+      sum += bases * segment.mean;
     }
-    if (covered > 0) means[index] = sum / covered;
+    means[index] = sum / (end - start);
   }
   return means;
 }

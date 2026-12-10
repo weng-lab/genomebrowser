@@ -8,17 +8,16 @@ import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
-import { createBigBedFile } from "@weng-lab/genomic-reader";
 import { TrackTooltip } from "../shared/tooltips/trackTooltip";
 import { formatGenomicInterval } from "../shared/tooltips/trackTooltipFormatters";
-import {
-  readClinVarSubmissions,
-  type ClinVarInterpretation,
-  type ClinVarItem,
-  type ClinVarSubmission,
-  type ClinVarVariant,
+import type {
+  ClinVarSubmissionLoader,
+  ClinVarInterpretation,
+  ClinVarItem,
+  ClinVarSubmission,
+  ClinVarVariant,
 } from "./fetch";
-import { significanceLabels, submissionSchema } from "./schema";
+import { significanceLabels } from "./schema";
 
 const entities: Record<string, string> = {
   amp: "&",
@@ -35,7 +34,7 @@ function sourceText(value: string) {
     .replace(/<br\s*\/?\s*>/gi, "\n")
     .replace(/<[^>]*>/g, "")
     .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (entity: string, name: string) => {
-      if (!name.startsWith("#")) return entities[name] ?? entity;
+      if (!name.startsWith("#")) return Object.hasOwn(entities, name) ? entities[name] : entity;
       const digitStart = name[1]?.toLowerCase() === "x" ? 2 : 1;
       const code = Number.parseInt(name.slice(digitStart), digitStart === 2 ? 16 : 10);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
@@ -96,15 +95,23 @@ function abbreviate(text: string, length: number) {
   return text.length <= length ? text : text.slice(0, length - 3) + "...";
 }
 
+export type ClinVarSelection =
+  | { item: Exclude<ClinVarItem, { kind: "interpretation" }> }
+  | {
+      item: Extract<ClinVarItem, { kind: "interpretation" }>;
+      loadSubmissions: ClinVarSubmissionLoader;
+    };
+
 export function ClinVarDialog({
-  item,
+  selection,
   submissionUrl,
   onClose,
 }: {
-  item: ClinVarItem;
+  selection: ClinVarSelection;
   submissionUrl: string;
   onClose: () => void;
 }) {
+  const { item } = selection;
   const heading = useId();
   const [selectedVariant, setSelectedVariant] = useState<ClinVarVariant>();
   return (
@@ -135,8 +142,12 @@ export function ClinVarDialog({
               </Stack>
             ))}
           {item.kind === "variant" && <VariantDetails variant={item} />}
-          {item.kind === "interpretation" && (
-            <InterpretationDetails item={item} url={submissionUrl} />
+          {"loadSubmissions" in selection && (
+            <InterpretationDetails
+              item={selection.item}
+              url={submissionUrl}
+              loadSubmissions={selection.loadSubmissions}
+            />
           )}
         </Stack>
       </DialogContent>
@@ -181,12 +192,19 @@ function VariantDetails({ variant }: { variant: ClinVarVariant }) {
   );
 }
 
-function InterpretationDetails({ item, url }: { item: ClinVarInterpretation; url: string }) {
+function InterpretationDetails({
+  item,
+  url,
+  loadSubmissions,
+}: {
+  item: ClinVarInterpretation;
+  url: string;
+  loadSubmissions: ClinVarSubmissionLoader;
+}) {
   const [result, setResult] = useState<{ rows: ClinVarSubmission[] } | { error: string }>();
   useEffect(() => {
     const controller = new AbortController();
-    const file = createBigBedFile({ url, schema: submissionSchema });
-    void readClinVarSubmissions(file, item, controller.signal).then(
+    void loadSubmissions(url, item, controller.signal).then(
       (rows) => {
         if (!controller.signal.aborted) setResult({ rows });
       },
@@ -196,7 +214,7 @@ function InterpretationDetails({ item, url }: { item: ClinVarInterpretation; url
       },
     );
     return () => controller.abort();
-  }, [item, url]);
+  }, [item, url, loadSubmissions]);
 
   return (
     <>

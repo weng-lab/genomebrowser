@@ -12,6 +12,8 @@ import {
 } from "@weng-lab/genomebrowser-tracks/clinvar";
 import { mountTrack } from "../mountTrack";
 import { exportTrackSvg } from "../exportTrackSvg";
+import * as filters from "../../src/clinvar/filters";
+import * as viewportVariants from "../../src/clinvar/viewportVariants";
 
 const region = { chromosome: "chr17", start: 43_049_999, end: 43_051_000 };
 const wide = { ...region, start: 36_000_000, end: 50_000_000 };
@@ -81,7 +83,10 @@ function mount(index: number, display: ClinVarDisplay, target = region) {
   });
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 it("registers and restores one track set with the three independent ClinVar datasets", () => {
   const serialized = JSON.parse(
@@ -155,13 +160,15 @@ it.each(
   );
 });
 
-it("uses the indexed mean coverage for wide views and describes why filters require zooming", async () => {
+it("uses indexed coverage over all bases and describes why filters require zooming", async () => {
   serveClinVar();
   const view = await mount(0, "pack", wide);
   expect(view.container.textContent).toContain("windows over 10 Mb");
-  expect(
+  const maximum = Number(
     view.content.querySelector("path[data-coverage-max]")?.getAttribute("data-coverage-max"),
-  ).toBe("1");
+  );
+  expect(maximum).toBeGreaterThan(0);
+  expect(maximum).toBeLessThan(1);
   await view.update({ config: { filters: { significance: ["LB"] } } });
   expect(view.container.textContent).toContain("Zoom in to apply filters");
   expect(view.content.querySelector("path[data-coverage-max]")).toBeNull();
@@ -261,7 +268,7 @@ it("matches clicked submissions by variant, category and accession within their 
   const view = await mountTrack({
     module: clinVarModule,
     track: { base: { ...base, display: "full" }, config },
-    data: { kind: "interpretations", records: [{ ...record, subIds: record.subIds.slice(0, 1) }] },
+    data: { ...input, records: [{ ...record, subIds: record.subIds.slice(0, 1) }] },
     region,
     assembly: hg38,
   });
@@ -276,7 +283,173 @@ it("matches clicked submissions by variant, category and accession within their 
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(record.subIds[0]),
   );
   expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain(record.subIds[1]);
+  const isHeaderRequest = ([url, init]: Parameters<typeof fetch>) =>
+    requestUrl(url).endsWith("/clinvarSub.bb") &&
+    new Headers(init?.headers).get("Range")?.startsWith("bytes=0-");
+  expect(request.mock.calls.filter(isHeaderRequest)).toHaveLength(1);
+  const close = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+    (button) => button.textContent === "Close",
+  );
+  if (!close) throw new Error("Submission details have no close button");
+  await act(async () => close.click());
+  request.mockClear();
+  await view.click(circle);
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(record.subIds[0]),
+  );
   expect(request.mock.calls.some(([url]) => requestUrl(url).endsWith("/clinvarSub.bb"))).toBe(true);
+  expect(request.mock.calls.filter(isHeaderRequest)).toHaveLength(0);
+});
+
+it("distinguishes indexed bins containing one and fifty covered bases at the same depth", async () => {
+  const { base, config } = tracks[0];
+  const region = { chromosome: "chr17", start: 0, end: 200 };
+  const view = await mountTrack({
+    module: clinVarModule,
+    track: { base: { ...base, display: "dense" }, config },
+    assembly: hg38,
+    region,
+    width: 2,
+    data: {
+      kind: "coverage",
+      reason: "window",
+      summaries: [1, 50].map((count, index) => ({
+        chromosome: region.chromosome,
+        start: index * 100,
+        end: (index + 1) * 100,
+        kind: "summary" as const,
+        validCount: count,
+        min: 1,
+        max: 1,
+        sum: count,
+        sumSquares: count,
+        mean: 1,
+      })),
+    },
+  });
+  const graph = view.content.querySelector("path[data-coverage-max]");
+  expect(graph?.getAttribute("data-coverage-max")).toBe("0.5");
+  expect(graph?.getAttribute("d")).toBe("M0,64v-1h1v1ZM1,64v-46h1v46Z");
+});
+
+it.each(modes)("keeps the empty-state message legible in %s", async (display) => {
+  const { base, config } = tracks[0];
+  const view = await mountTrack({
+    module: clinVarModule,
+    track: { base: { ...base, display }, config: { ...config, rowHeight: 8 } },
+    data: { kind: "variants", records: [] },
+    assembly: hg38,
+    region,
+  });
+  expect(view.container.textContent).toContain("No ClinVar annotations in view");
+  expect(view.height).toBeGreaterThanOrEqual(14);
+});
+
+it("matches any listed molecular consequence and treats blank as missing", async () => {
+  serveClinVar();
+  const data = await clinVarModule.fetch(context(0));
+  if (data.kind !== "variants") throw new Error("Expected ClinVar variants");
+  const row = data.records[0];
+  const rows = [
+    { ...row, molConseq: "intron variant, missense variant," },
+    { ...row, molConseq: " " },
+  ];
+  const defaults = tracks[0].config.filters;
+  expect(
+    filters.filterVariants(rows, "clinvarMain", { ...defaults, consequence: ["missense variant"] }),
+  ).toEqual([rows[0]]);
+  expect(filters.filterVariants(rows, "clinvarMain", { ...defaults, consequence: [""] })).toEqual([
+    rows[1],
+  ]);
+});
+
+it("clears selected details on a source change and preserves unknown HTML entities as text", async () => {
+  serveClinVar();
+  const data = await clinVarModule.fetch(context(0));
+  if (data.kind !== "variants") throw new Error("Expected ClinVar variants");
+  const { base, config } = tracks[0];
+  const row = { ...data.records[0], origName: "example|A &amp; &constructor; &toString;" };
+  const view = await mountTrack({
+    module: clinVarModule,
+    track: { base: { ...base, display: "full" }, config },
+    data: { ...data, records: [row] },
+    assembly: hg38,
+    region,
+  });
+  const feature = view.content.querySelector('rect[role="button"]');
+  if (!feature) throw new Error("Expected a visible variant");
+  await view.click(feature);
+  expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe(
+    "A & &constructor; &toString;",
+  );
+  await view.update({ config: { url: "https://example.test/clinvarMain.bb" } });
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  await view.update({ config: { url: config.url } });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it("reuses variant filters and the overscan index when panning inside the loaded region", async () => {
+  const filter = vi.spyOn(filters, "filterVariants");
+  const index = vi.spyOn(viewportVariants, "indexClinVarVariants");
+  serveClinVar();
+  const data = await clinVarModule.fetch(context(0));
+  if (data.kind !== "variants") throw new Error("Expected ClinVar variants");
+  const { base, config } = tracks[0];
+  const view = await mountTrack({
+    module: clinVarModule,
+    track: { base: { ...base, display: "pack" }, config },
+    data,
+    assembly: hg38,
+    region,
+    visibleRegion: { ...region, end: region.end - 100 },
+  });
+  expect(filter).toHaveBeenCalledTimes(1);
+  expect(index).toHaveBeenCalledTimes(1);
+  for (const offset of [20, 40, 60]) {
+    await view.setView({
+      visibleRegion: { ...region, start: region.start + offset, end: region.end - 100 + offset },
+    });
+  }
+  expect(filter).toHaveBeenCalledTimes(1);
+  expect(index).toHaveBeenCalledTimes(1);
+  await view.update({ config: { filters: { significance: ["LB"] } } });
+  expect(filter).toHaveBeenCalledTimes(2);
+  expect(index).toHaveBeenCalledTimes(2);
+});
+
+it("picks nearby overscan from either side while leaving boundary insertions visible", async () => {
+  serveClinVar();
+  const data = await clinVarModule.fetch(context(0));
+  if (data.kind !== "variants") throw new Error("Expected ClinVar variants");
+  const row = data.records[0];
+  const viewport = { ...region, start: 2_000, end: 2_100 };
+  const left = (distance: number) => ({
+    ...row,
+    start: viewport.start - distance - 1,
+    end: viewport.start - distance,
+  });
+  const right = (distance: number) => ({
+    ...row,
+    start: viewport.end + distance,
+    end: viewport.end + distance + 1,
+  });
+  const start = { ...row, start: viewport.start, end: viewport.start };
+  const end = { ...row, start: viewport.end, end: viewport.end };
+  const records = [
+    right(0),
+    start,
+    left(0),
+    end,
+    left(1),
+    right(1),
+    ...Array.from({ length: 1_000 }, (_, i) => left(i + 50)),
+  ];
+  const index = viewportVariants.indexClinVarVariants(records);
+  const { visible, outside } = viewportVariants.partitionClinVarVariants(index, viewport);
+  expect(visible).toEqual([start, end]);
+  const nearest = viewportVariants.nearestClinVarOverscan(index, outside, viewport);
+  expect(nearest).toHaveLength(1_000);
+  expect(nearest.slice(0, 4)).toEqual([right(0), left(0), left(1), right(1)]);
 });
 
 it("applies independent settings without rereading the source", async () => {

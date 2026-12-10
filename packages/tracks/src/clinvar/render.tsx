@@ -1,31 +1,27 @@
-import { useState } from "react";
-import {
-  TrackLabel,
-  useInteraction,
-  useTooltip,
-  type TrackRendererProps,
-} from "@weng-lab/genomebrowser";
+import { useMemo, useState } from "react";
+import { TrackLabel, type TrackRendererProps } from "@weng-lab/genomebrowser";
 import { bigLollyHeight } from "../shared/bigLollyLayout";
 import { createGenomicXScale } from "../shared/coordinates";
-import type { FeatureEvents } from "../shared/featureEvents";
+import { useFeatureEvents, type FeatureEvents } from "../shared/featureEvents";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout/rowLayout";
 import { ClinVarCoverage, coverageHeight } from "./coverage";
-import { ClinVarDialog } from "./details";
+import { ClinVarDialog, type ClinVarSelection } from "./details";
 import type { ClinVarData, ClinVarItem } from "./fetch";
-import {
-  filterVariants,
-  hasVariantFilters,
-  mergesSpanningCnvs,
-  overlapsClinVar,
-  spansViewport,
-} from "./filters";
+import { filterVariants, hasVariantFilters, mergesSpanningCnvs, spansViewport } from "./filters";
 import { ClinVarInterpretations } from "./interpretations";
 import { layoutClinVarIntervals } from "./intervalLayout";
 import { ClinVarIntervals } from "./intervals";
 import type { ClinVarConfig, ClinVarDisplay } from "./schema";
+import {
+  indexClinVarVariants,
+  nearestClinVarOverscan,
+  partitionClinVarVariants,
+} from "./viewportVariants";
 
 type Props = TrackRendererProps<ClinVarConfig, ClinVarData>;
 type ItemEvents = (item: ClinVarItem, label: string, focusable: boolean) => FeatureEvents;
+
+const messageHeight = 24;
 
 export function DenseClinVar(props: Props) {
   return <ClinVarTrack {...props} display="dense" />;
@@ -41,61 +37,90 @@ export function FullClinVar(props: Props) {
 }
 
 function ClinVarTrack(props: Props & { display: ClinVarDisplay }) {
-  const { id, width, config, display } = props;
-  const interaction = useInteraction<ClinVarItem>();
-  const tooltip = useTooltip<ClinVarItem, ClinVarConfig>();
-  const [selected, setSelected] = useState<{ url: string; item: ClinVarItem }>();
+  const { id, width, config, display, data, region, visibleRegion } = props;
+  const { url, dataset, filters } = config;
+  const [selection, setSelection] = useState<{ url: string; selected?: ClinVarSelection }>({ url });
+  if (selection.url !== url) setSelection({ url });
 
-  const events: ItemEvents = (item, label, focusable) => {
-    const activate = () => {
-      tooltip.hide();
-      if (interaction?.onClick) interaction.onClick(item);
-      else setSelected({ url: config.url, item });
-    };
-    return {
-      role: focusable ? "button" : undefined,
-      "aria-label": focusable ? label : undefined,
-      tabIndex: focusable ? 0 : undefined,
-      style: { cursor: "pointer" },
-      onClick: activate,
-      onKeyDown: focusable
-        ? (event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            event.preventDefault();
-            event.stopPropagation();
-            activate();
-          }
+  const events = useFeatureEvents<ClinVarItem, ClinVarConfig>((item) => {
+    if (item.kind === "interpretation") {
+      if (data.kind === "interpretations") {
+        setSelection({ url, selected: { item, loadSubmissions: data.loadSubmissions } });
+      }
+    } else {
+      setSelection({ url, selected: { item } });
+    }
+  });
+
+  const index = useMemo(
+    () =>
+      data.kind === "variants"
+        ? indexClinVarVariants(filterVariants(data.records, dataset, filters))
         : undefined,
-      onMouseEnter: (event) => {
-        interaction?.onHover?.(item);
-        tooltip.show(item, event);
-      },
-      onMouseLeave: () => {
-        interaction?.onLeave?.(item);
-        tooltip.hide();
-      },
-    };
-  };
+    [data, dataset, filters],
+  );
+  const variants = useMemo(
+    () =>
+      index ? variantViewport(index, config, display, region, visibleRegion, width) : undefined,
+    [index, config, display, region, visibleRegion, width],
+  );
 
-  const { content, height } = clinVarPlot(props, display, events);
+  const { content, height } = clinVarPlot(props, display, events, variants);
   useTrackHeight(id, height);
   return (
     <g>
       <rect width={width} height={height} fill="transparent" pointerEvents="none" />
       {content}
-      {selected?.url === config.url && (
+      {selection.url === url && selection.selected && (
         <ClinVarDialog
           key={config.submissionUrl}
-          item={selected.item}
+          selection={selection.selected}
           submissionUrl={config.submissionUrl}
-          onClose={() => setSelected(undefined)}
+          onClose={() => setSelection({ url })}
         />
       )}
     </g>
   );
 }
 
-function clinVarPlot(props: Props, display: ClinVarDisplay, events: ItemEvents) {
+function variantViewport(
+  index: ReturnType<typeof indexClinVarVariants>,
+  config: ClinVarConfig,
+  display: ClinVarDisplay,
+  region: Props["region"],
+  viewport: Props["visibleRegion"],
+  width: number,
+) {
+  const { visible, outside } = partitionClinVarVariants(index, viewport);
+  const spanning = mergesSpanningCnvs(config, display)
+    ? visible.filter((record) => spansViewport(record, viewport)).length
+    : 0;
+  const count = visible.length - Math.max(0, spanning - 1);
+  const detailLimit = display === "dense" ? 5_000 : 1_000;
+  if (count > detailLimit) return { kind: "coverage" as const, source: { records: visible } };
+
+  // Keep the nearest off-screen annotations so a pan can expose them without a new fetch.
+  const nearby = nearestClinVarOverscan(index, outside, viewport);
+  return {
+    kind: "intervals" as const,
+    empty: count === 0,
+    layout: layoutClinVarIntervals(
+      [...visible, ...nearby],
+      config,
+      display,
+      region,
+      viewport,
+      width,
+    ),
+  };
+}
+
+function clinVarPlot(
+  props: Props,
+  display: ClinVarDisplay,
+  events: ItemEvents,
+  variants: ReturnType<typeof variantViewport> | undefined,
+) {
   const { data, config, region, visibleRegion, width } = props;
   if (data.kind === "interpretations") {
     return {
@@ -110,95 +135,57 @@ function clinVarPlot(props: Props, display: ClinVarDisplay, events: ItemEvents) 
       ),
     };
   }
-  if (data.kind === "zoom-in") {
+  if (data.kind === "zoom-in" || (data.kind === "coverage" && hasVariantFilters(config))) {
+    const message =
+      data.kind === "coverage"
+        ? "Zoom in to apply filters to individual annotations."
+        : data.reason === "window"
+          ? "Window too wide. Zoom in to view annotations."
+          : "Too many annotations. Zoom in for details.";
     return {
-      height: 24,
+      height: messageHeight,
       content: (
         <TrackLabel anchor="center" overflow="truncate">
-          {data.reason === "window"
-            ? "Window too wide. Zoom in to view annotations."
-            : "Too many annotations. Zoom in for details."}
+          {message}
         </TrackLabel>
       ),
     };
   }
-
-  const x = createGenomicXScale(region, width);
-  if (data.kind === "coverage") {
-    if (hasVariantFilters(config)) {
-      return {
-        height: 24,
-        content: (
-          <TrackLabel anchor="center" overflow="truncate">
-            Zoom in to apply filters to individual annotations.
-          </TrackLabel>
-        ),
-      };
-    }
+  const source =
+    data.kind === "coverage" ? data : variants?.kind === "coverage" ? variants.source : undefined;
+  if (source) {
     const message =
-      data.reason === "window"
+      data.kind === "coverage" && data.reason === "window"
         ? "Density graph for windows over 10 Mb. Zoom in for annotations."
         : "Density graph: too many annotations. Zoom in for details.";
     return {
       height: coverageHeight,
-      content: <ClinVarCoverage source={data} viewport={visibleRegion} x={x} message={message} />,
-    };
-  }
-
-  const records = filterVariants(data.records, config);
-  const visible = records.filter((record) => overlapsClinVar(record, visibleRegion));
-  const spanning = mergesSpanningCnvs(config, display)
-    ? visible.filter((record) => spansViewport(record, visibleRegion)).length
-    : 0;
-  const count = visible.length - Math.max(0, spanning - 1);
-  const detailLimit = display === "dense" ? 5_000 : 1_000;
-  if (count > detailLimit) {
-    return {
-      height: coverageHeight,
       content: (
         <ClinVarCoverage
-          source={{ records: visible }}
+          source={source}
           viewport={visibleRegion}
-          x={x}
-          message="Density graph: too many annotations. Zoom in for details."
+          x={createGenomicXScale(region, width)}
+          message={message}
         />
       ),
     };
   }
 
-  // Prioritize the edges that can enter view during a pan and keep packing work bounded.
-  const outside = records.filter((record) => !overlapsClinVar(record, visibleRegion));
-  const nearby =
-    outside.length <= 1_000
-      ? outside
-      : outside
-          .toSorted((a, b) => distance(a, visibleRegion) - distance(b, visibleRegion))
-          .slice(0, 1_000);
-  const layout = layoutClinVarIntervals(
-    [...visible, ...nearby],
-    config,
-    display,
-    region,
-    visibleRegion,
-    width,
-  );
+  if (variants?.kind !== "intervals")
+    throw new Error("ClinVar variants require an interval layout");
+  const { layout, empty } = variants;
   return {
-    height: trackHeightFromRowCount(layout.visibleRowCount, layout.rowHeight),
+    height: empty
+      ? messageHeight
+      : trackHeightFromRowCount(layout.visibleRowCount, layout.rowHeight),
     content: (
       <ClinVarIntervals
         layout={layout}
         region={region}
         dataset={config.dataset}
         events={events}
-        empty={count === 0}
+        empty={empty}
       />
     ),
   };
-}
-
-function distance(
-  record: { start: number; end: number },
-  viewport: { start: number; end: number },
-) {
-  return Math.max(viewport.start - record.end, record.start - viewport.end, 0);
 }

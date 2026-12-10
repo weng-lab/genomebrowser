@@ -21,7 +21,11 @@ export function ClinVarIntervals({
   const { rows, rowHeight, fontSize, x } = layout;
   return (
     <g>
-      {empty && <TrackLabel anchor="center">No ClinVar annotations in view</TrackLabel>}
+      {empty && (
+        <TrackLabel anchor="center" overflow="truncate">
+          No ClinVar annotations in view
+        </TrackLabel>
+      )}
       {rows.map((row, index) => (
         <g key={index} transform={`translate(0 ${index * rowHeight})`}>
           {row.map(({ item, color, start, end, label, visible }, column) => (

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { BigLolly } from "../shared/bigLolly";
 import { bigLollyHeight } from "../shared/bigLollyLayout";
@@ -25,26 +26,23 @@ export function ClinVarInterpretations({
 >) {
   const { categories, minSubmissions, interpretationHeight, circleScale, showCategoryLabels } =
     config;
-  const selectedCategories = new Set(categories);
-  const points = records.flatMap((row) => {
-    if (
-      row.start < visibleRegion.start ||
-      row.start >= visibleRegion.end ||
-      (selectedCategories.size > 0 && !selectedCategories.has(row.score)) ||
-      row.subIds.length < minSubmissions
-    )
-      return [];
-    return [
-      {
+  const points = useMemo(() => {
+    const selectedCategories = new Set(categories);
+    return records
+      .filter(
+        (row) =>
+          (selectedCategories.size === 0 || selectedCategories.has(row.score)) &&
+          row.subIds.length >= minSubmissions,
+      )
+      .map((row) => ({
         item: { ...row, kind: "interpretation" as const },
         start: row.start,
         value: row.score,
         size: row.lollySize,
         color: row.reserved,
         label: row.changes || row.name,
-      },
-    ];
-  });
+      }));
+  }, [records, categories, minSubmissions]);
   return (
     <BigLolly
       points={points}

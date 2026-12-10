@@ -1,5 +1,10 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
+import {
+  intervalLabelGap,
+  intervalLabelWidth,
+  placeIntervalLabel,
+} from "../shared/layout/intervalLabel";
 import { packViewportRows } from "../shared/layout/viewportRows";
 import type { ClinVarItem, ClinVarVariant } from "./fetch";
 import { mergesSpanningCnvs, overlapsClinVar, spansViewport } from "./filters";
@@ -14,7 +19,6 @@ type Glyph = {
   visible: boolean;
   label?: { text: string; x: number; width: number; anchor: "start" | "end"; fill?: string };
 };
-const labelGap = 4;
 
 export function layoutClinVarIntervals(
   records: ClinVarVariant[],
@@ -50,14 +54,26 @@ export function layoutClinVarIntervals(
     ) {
       const text = variantLabel(item, config.dataset);
       if (item.kind === "merged") {
-        const labelWidth = text.length * fontSize * 0.65;
-        if (viewRight - viewLeft >= labelWidth + 2 * labelGap) {
+        const labelWidth = intervalLabelWidth(text, fontSize);
+        if (viewRight - viewLeft >= labelWidth + 2 * intervalLabelGap) {
           const [r, g, b] = channels(color);
           const fill = 299 * r + 587 * g + 114 * b > 150_000 ? "black" : "white";
-          glyph.label = { text, x: viewLeft + labelGap, width: labelWidth, anchor: "start", fill };
+          glyph.label = {
+            text,
+            x: viewLeft + intervalLabelGap,
+            width: labelWidth,
+            anchor: "start",
+            fill,
+          };
         }
       } else {
-        glyph.label = placeLabel(text, fontSize, start, end, viewLeft, viewRight);
+        glyph.label = placeIntervalLabel(
+          text,
+          fontSize,
+          { start, end },
+          { start: viewLeft, end: viewRight },
+          "left",
+        );
       }
     }
     return [glyph];
@@ -83,7 +99,7 @@ export function layoutClinVarIntervals(
       end: label?.anchor === "start" ? Math.max(end, label.x + label.width) : end,
     }),
     (glyph) => glyph.visible,
-    { gap: labelGap },
+    { gap: intervalLabelGap },
   );
   return { ...packed, rowHeight, fontSize, x };
 }
@@ -91,19 +107,6 @@ export function layoutClinVarIntervals(
 export function variantLabel(item: Variant, dataset: ClinVarConfig["dataset"]) {
   if (item.kind === "merged") return `Merged ${item.variants.length} items`;
   return dataset === "clinvarMain" ? item._label || item.name : item.name;
-}
-
-function placeLabel(
-  text: string,
-  fontSize: number,
-  start: number,
-  end: number,
-  left: number,
-  right: number,
-): Glyph["label"] {
-  const width = text.length * fontSize * 0.65;
-  if (start - labelGap - width >= left) return { text, x: start - labelGap, width, anchor: "end" };
-  if (end + labelGap + width <= right) return { text, x: end + labelGap, width, anchor: "start" };
 }
 
 function mergeSpanning(

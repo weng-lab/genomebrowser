@@ -30,22 +30,28 @@ export function hasVariantFilters(config: ClinVarConfig) {
   );
 }
 
-export function filterVariants(records: ClinVarVariant[], config: ClinVarConfig) {
-  const { significance, origin, variantType, consequence, minLength, maxLength } = config.filters;
-  const limits = variantLengthLimits(config.dataset);
+export function filterVariants(
+  records: ClinVarVariant[],
+  dataset: ClinVarConfig["dataset"],
+  filters: ClinVarConfig["filters"],
+) {
+  const { significance, origin, variantType, consequence, minLength, maxLength } = filters;
+  const limits = variantLengthLimits(dataset);
+  const selectedConsequences = new Set(consequence);
   const min = Math.max(minLength ?? limits.min, limits.min);
   const max = Math.min(maxLength ?? limits.max, limits.max);
   return records.filter((row) => {
     // Current CNV BigBeds emit VUS, while the UCSC CNV menu and older releases use UC.
-    const code =
-      config.dataset === "clinvarCnv" && row._clinSignCode === "VUS" ? "UC" : row._clinSignCode;
+    const code = dataset === "clinvarCnv" && row._clinSignCode === "VUS" ? "UC" : row._clinSignCode;
     return (
       row._varLen >= min &&
       row._varLen <= max &&
       includes(significance, code) &&
       includes(origin, row._originCode) &&
       includes(variantType, row._allTypeCode) &&
-      (config.dataset === "clinvarCnv" || includes(consequence, row.molConseq))
+      (dataset === "clinvarCnv" ||
+        selectedConsequences.size === 0 ||
+        matchesConsequence(row.molConseq, selectedConsequences))
     );
   });
 }
@@ -60,6 +66,14 @@ export function spansViewport(item: ClinVarVariant, viewport: GenomicRegion) {
     item.start < viewport.start &&
     item.end > viewport.end
   );
+}
+
+function matchesConsequence(value: string, selected: ReadonlySet<string>) {
+  const terms = value
+    .split(",")
+    .map((term) => term.trim())
+    .filter(Boolean);
+  return terms.length === 0 ? selected.has("") : terms.some((term) => selected.has(term));
 }
 
 function includes(allowed: readonly string[], value: string) {
