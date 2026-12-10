@@ -280,6 +280,38 @@ it("closes a tab with Backspace, as a Mac keyboard's delete key sends", () => {
   expect(tabs()).toEqual(["Assist"]);
 });
 
+/** Middle-clicks the tab titled `title`. */
+function middleClick(title: string) {
+  const tab = [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
+    (element) => element.textContent?.startsWith(title),
+  )!;
+  act(() => {
+    tab.dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true }));
+  });
+  return tab;
+}
+
+it("focuses the tab that shows next when the focused tab closes from a middle click", () => {
+  setup();
+  clickText("Open settings");
+  container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1].focus();
+  middleClick("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement?.textContent).toBe("Assist");
+});
+
+it("leaves focus in place when a middle click closes a tab that did not hold it", () => {
+  setup();
+  clickText("Open settings");
+  const opener = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent === "Open download",
+  )!;
+  opener.focus();
+  middleClick("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement).toBe(opener);
+});
+
 it("focuses the tab that shows next when a tab closes from its close button", () => {
   setup();
   clickText("Open settings");
