@@ -32,7 +32,7 @@ export function BrowserWithDownloadPanel() {
 }
 ```
 
-The form stays in place after a download, so people can download the view again in another format. It confirms each download with **Downloaded SVG image.** or **Downloaded PNG image.** and clears a typed file name, which belongs to one download.
+The form stays in place after a download, so people can download the view again in another format. It confirms each download with **Downloaded SVG image.** or **Downloaded PNG image.** and clears a typed file name, which belongs to one download. The confirmation goes away once the format, resolution, contents, file name, or browser region changes, since the next download would be a different image.
 
 ## Examples
 

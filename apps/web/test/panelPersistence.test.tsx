@@ -84,6 +84,12 @@ it("retains panel state across page remounts and resets them with the workspace"
       rightHandle().dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
     });
     expect(rightHandle().getAttribute("aria-valuenow")).toBe("720");
+    // It is saved once it settles, not on every change, or at once when the page hides.
+    expect(localStorage.getItem("workspace:right-panel-width")).toBeNull();
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(localStorage.getItem("workspace:right-panel-width")).toBe("720");
     render("a", "reloaded-workspace");
     expect(rightHandle().getAttribute("aria-valuenow")).toBe("720");
   } finally {

@@ -43,9 +43,14 @@ function createPanelState() {
   }));
 }
 const PanelStateContext = createContext<ReturnType<typeof createPanelState> | null>(null);
+/** How long the right panel's width must stay put before this browser saves it. */
+const SAVE_WIDTH_DELAY_MS = 300;
+
 /**
  * The panels' state for the workspace's lifetime. This browser saves the right panel's width,
- * restored after the first render, which matches the server's.
+ * restored after the first render, which matches the server's. A drag changes the width every
+ * frame, so it is saved once the width settles, or at once when the page hides or the
+ * workspace unmounts.
  */
 export function PanelStateProvider({ children }: { children: ReactNode }) {
   const [store] = useState(createPanelState);
@@ -54,9 +59,24 @@ export function PanelStateProvider({ children }: { children: ReactNode }) {
     const { minWidth, maxWidth } = sidePanelSizes.right;
     if (saved !== undefined)
       store.getState().setWidth("right", Math.min(maxWidth, Math.max(minWidth, saved)));
-    return store.subscribe((state, previous) => {
-      if (state.rightWidth !== previous.rightWidth) saveWidth(state.rightWidth);
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const flush = () => {
+      if (pending === undefined) return;
+      clearTimeout(pending);
+      pending = undefined;
+      saveWidth(store.getState().rightWidth);
+    };
+    const unsubscribe = store.subscribe((state, previous) => {
+      if (state.rightWidth === previous.rightWidth) return;
+      clearTimeout(pending);
+      pending = setTimeout(flush, SAVE_WIDTH_DELAY_MS);
     });
+    window.addEventListener("pagehide", flush);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
   }, [store]);
   return <PanelStateContext value={store}>{children}</PanelStateContext>;
 }

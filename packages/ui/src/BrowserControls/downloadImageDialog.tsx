@@ -1,11 +1,12 @@
 import { useId, useState, type RefObject } from "react";
 import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
 import type { BrowserStoreInstance } from "@weng-lab/genomebrowser";
-import { DownloadImageForm, type DownloadImageChoices } from "./downloadImageForm";
+import { DownloadImageFormParts, type DownloadImageChoices } from "./downloadImageForm";
 
 export type DownloadImageDialogProps = {
   browserStore: BrowserStoreInstance;
@@ -57,18 +58,23 @@ export function DownloadImageDialog({
           <CloseIcon />
         </IconButton>
       </DialogTitle>
-      {/* MUI drops the top padding under a title; keep the 8px gap the dialog has always had. */}
-      <DialogContent sx={{ p: { xs: 1.5, sm: 2 }, "&&": { pt: 1 } }}>
-        <DownloadImageForm
-          browserStore={browserStore}
-          svgRef={svgRef}
-          defaultChoices={choices}
-          onChoicesChange={setChoices}
-          onDownloaded={onClose}
-          onCancel={onClose}
-          closing={!open}
-        />
-      </DialogContent>
+      <DownloadImageFormParts
+        browserStore={browserStore}
+        svgRef={svgRef}
+        defaultChoices={choices}
+        onChoicesChange={setChoices}
+        onDownloaded={onClose}
+        onCancel={onClose}
+        closing={!open}
+        // The buttons stay below the scrolling content, in the dialog's actions.
+        layout={({ fields, actions }) => (
+          <>
+            {/* MUI drops the top padding under a title; keep the 8px gap the dialog has had. */}
+            <DialogContent sx={{ p: { xs: 1.5, sm: 2 }, "&&": { pt: 1 } }}>{fields}</DialogContent>
+            <DialogActions sx={{ px: { xs: 1.5, sm: 2 }, pb: 2 }}>{actions}</DialogActions>
+          </>
+        )}
+      />
     </Dialog>
   );
 }

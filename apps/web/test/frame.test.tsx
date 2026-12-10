@@ -67,31 +67,30 @@ it("collapses independently and restores panels through accessible controls", ()
 });
 it("shows the right panel on the launcher from its toggle, and on the main tab from the title row's button", () => {
   setup();
-  const button = () =>
-    container.querySelector<HTMLButtonElement>('header button[aria-controls="right-panel"]')!;
+  const button = () => container.querySelector<HTMLButtonElement>("header button[aria-pressed]")!;
   const hidden = () => container.querySelector("#right-panel")?.hasAttribute("inert");
   const selected = () =>
     container.querySelector('#right-panel [role="tab"][aria-selected="true"]')?.textContent;
   expect(button().textContent).toBe("Assistant");
-  expect(button().getAttribute("aria-expanded")).toBe("false");
+  expect(button().getAttribute("aria-pressed")).toBe("false");
   expect(rightToggle().getAttribute("aria-label")).toBe("Show right panel");
 
   act(() => rightToggle().click());
   expect(hidden()).toBe(false);
   expect(selected()).toBe("New tab");
   expect(rightToggle().getAttribute("aria-expanded")).toBe("true");
-  expect(button().getAttribute("aria-expanded")).toBe("false");
+  expect(button().getAttribute("aria-pressed")).toBe("false");
 
   act(() => button().click());
   expect(selected()).toBe("Assistant");
   expect(container.querySelector('#right-panel [role="tabpanel"]:not([inert])')?.textContent).toBe(
     "Assistant content",
   );
-  expect(button().getAttribute("aria-expanded")).toBe("true");
+  expect(button().getAttribute("aria-pressed")).toBe("true");
 
   act(() => rightToggle().click());
   expect(hidden()).toBe(true);
-  expect(button().getAttribute("aria-expanded")).toBe("false");
+  expect(button().getAttribute("aria-pressed")).toBe("false");
   expect(rightToggle().getAttribute("aria-expanded")).toBe("false");
 });
 
@@ -114,6 +113,7 @@ it("renders page-supplied content without side panels and a sidebar footer", () 
   );
   expect(container.querySelector("header h1")?.textContent).toBe("Settings");
   expect(container.querySelector('button[aria-controls="left-panel"]')).toBeNull();
+  expect(container.querySelector("#right-panel")).toBeNull();
   expect(container.querySelector("nav")?.lastElementChild?.textContent).toBe("Account");
   expect(
     container.querySelector("nav")?.lastElementChild?.previousElementSibling?.getAttribute("href"),

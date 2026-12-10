@@ -104,6 +104,23 @@ describe("TrackSortDialog", () => {
     expect(sortableOrder(trackStore)).toEqual(["s2-atac", "s1-atac", "s2-rna", "s1-rna"]);
   });
 
+  it("keeps Cancel and Apply order in the dialog's actions, below the scrolling content", () => {
+    mount(<DialogHost trackStore={createStore()} />);
+
+    clickButton("Open sort");
+    const dialog = document.querySelector('[role="dialog"]');
+    const actions = dialog?.querySelector(".MuiDialogActions-root");
+    expect([...actions!.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
+      "Cancel",
+      "Apply order",
+    ]);
+    expect(
+      [...dialog!.querySelectorAll(".MuiDialogContent-root button")].map(
+        (button) => button.textContent,
+      ),
+    ).not.toContain("Apply order");
+  });
+
   it("discards cancelled drafts and reopens with the last applied sort", () => {
     vi.useFakeTimers();
     const trackStore = createStore();

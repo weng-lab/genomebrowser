@@ -61,6 +61,17 @@ describe("DownloadImageDialog opened from the Manage group", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("keeps Cancel and Download in the dialog's actions, below the scrolling content", () => {
+    mountControls();
+    act(() => getButton("Download image").click());
+    const actions = dialog()?.querySelector(".MuiDialogActions-root");
+    expect([...actions!.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
+      "Cancel",
+      "Download SVG",
+    ]);
+    expect(dialog()?.querySelector(".MuiDialogContent-root button")).toBeNull();
+  });
+
   it("offers PNG resolutions and passes the chosen scale", async () => {
     mountControls();
     act(() => getButton("Download image").click());
@@ -174,6 +185,28 @@ describe("DownloadImageForm in a host's own panel", () => {
     await clickAndSettle("Download PNG");
     expect(hook.download).toHaveBeenLastCalledWith("png", { ...defaults, scale: 2 });
     expect(container?.textContent).toContain("Downloaded PNG image.");
+  });
+
+  it("stops confirming a download once the format, name, or region changes", async () => {
+    const browserStore = createTestBrowserStore();
+    mount(<PanelHost browserStore={browserStore} />);
+
+    await clickAndSettle("Download SVG");
+    expect(container?.textContent).toContain("Downloaded SVG image.");
+    act(() => getRadio("PNG").click());
+    expect(container?.textContent).not.toContain("Downloaded");
+
+    await clickAndSettle("Download PNG");
+    expect(container?.textContent).toContain("Downloaded PNG image.");
+    typeInto(getFilenameField(), "figure-2");
+    expect(container?.textContent).not.toContain("Downloaded");
+
+    await clickAndSettle("Download PNG");
+    expect(container?.textContent).toContain("Downloaded PNG image.");
+    act(() => {
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 300, end: 400 });
+    });
+    expect(container?.textContent).not.toContain("Downloaded");
   });
 
   it("does not confirm a download that fails", async () => {

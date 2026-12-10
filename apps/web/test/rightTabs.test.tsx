@@ -117,8 +117,8 @@ const clickText = (text: string) =>
       .find((button) => button.textContent === text)!
       .click(),
   );
-const close = (title: string) => click(`#right-panel [aria-label="Close ${title}"]`);
-const mainButton = 'header button[aria-controls="right-panel"]';
+const close = (title: string) => click(`#right-panel [title="Close ${title}"]`);
+const mainButton = "header button[aria-pressed]";
 const panelToggle = 'button[aria-keyshortcuts="Control+Alt+b"]';
 const newTab = '#right-panel button[aria-label="New tab"]';
 const entries = () =>
@@ -253,7 +253,7 @@ it("shows the next tab when the shown one closes, then the launcher, and hides t
   expect(panelHidden()).toBe(false);
   close("New tab");
   expect(panelHidden()).toBe(true);
-  expect(container.querySelector(mainButton)!.getAttribute("aria-expanded")).toBe("false");
+  expect(container.querySelector(mainButton)!.getAttribute("aria-pressed")).toBe("false");
 
   // With no tab open, showing the panel shows the launcher; its main tab's button shows that tab.
   toggleRightPanel();
