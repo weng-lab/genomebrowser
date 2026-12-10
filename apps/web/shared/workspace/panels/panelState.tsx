@@ -47,6 +47,33 @@ const PanelStateContext = createContext<ReturnType<typeof createPanelState> | nu
 const SAVE_WIDTH_DELAY_MS = 300;
 
 /**
+ * Saves the right panel's width in this browser once it stays put, or at once when the page
+ * hides. Returns a function that stops, saving a width not yet saved.
+ */
+function saveWidthWhenSettled(store: ReturnType<typeof createPanelState>): () => void {
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  const save = () => {
+    clearTimeout(pending);
+    pending = undefined;
+    saveWidth(store.getState().rightWidth);
+  };
+  const saveUnsaved = () => {
+    if (pending !== undefined) save();
+  };
+  const unsubscribe = store.subscribe((state, previous) => {
+    if (state.rightWidth === previous.rightWidth) return;
+    clearTimeout(pending);
+    pending = setTimeout(save, SAVE_WIDTH_DELAY_MS);
+  });
+  window.addEventListener("pagehide", saveUnsaved);
+  return () => {
+    unsubscribe();
+    window.removeEventListener("pagehide", saveUnsaved);
+    saveUnsaved();
+  };
+}
+
+/**
  * The panels' state for the workspace's lifetime. This browser saves the right panel's width,
  * restored after the first render, which matches the server's. A drag changes the width every
  * frame, so it is saved once the width settles, or at once when the page hides or the
@@ -59,24 +86,7 @@ export function PanelStateProvider({ children }: { children: ReactNode }) {
     const { minWidth, maxWidth } = sidePanelSizes.right;
     if (saved !== undefined)
       store.getState().setWidth("right", Math.min(maxWidth, Math.max(minWidth, saved)));
-    let pending: ReturnType<typeof setTimeout> | undefined;
-    const flush = () => {
-      if (pending === undefined) return;
-      clearTimeout(pending);
-      pending = undefined;
-      saveWidth(store.getState().rightWidth);
-    };
-    const unsubscribe = store.subscribe((state, previous) => {
-      if (state.rightWidth === previous.rightWidth) return;
-      clearTimeout(pending);
-      pending = setTimeout(flush, SAVE_WIDTH_DELAY_MS);
-    });
-    window.addEventListener("pagehide", flush);
-    return () => {
-      unsubscribe();
-      window.removeEventListener("pagehide", flush);
-      flush();
-    };
+    return saveWidthWhenSettled(store);
   }, [store]);
   return <PanelStateContext value={store}>{children}</PanelStateContext>;
 }

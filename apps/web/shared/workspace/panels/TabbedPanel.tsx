@@ -41,7 +41,10 @@ import { TabIdProvider } from "./tabMemory";
 import type { WorkspaceTab } from "../types";
 
 type TabbedPanelProps = {
-  /** The page's main tab, which stays mounted while closed so it reopens as it was. */
+  /**
+   * The page's main tab, which stays mounted while closed so it reopens as it was. Without one,
+   * the page offers no tabs and the panel renders nothing.
+   */
   main: WorkspaceTab | undefined;
   /**
    * What the tabs belong to. Every tab but the main one mounts again when it changes, even with
@@ -159,6 +162,8 @@ export function TabbedPanel({
       ?.focus();
   };
 
+  // A page with no right tabs has no right panel, so nothing can show the launcher.
+  if (main === undefined) return null;
   return (
     <Resizable
       id="right-panel"
