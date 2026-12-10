@@ -27,8 +27,10 @@ export const trackEntrySchema = snapshotTrackSchema.omit({ source: true }).exten
 export type TrackEntry = z.infer<typeof trackEntrySchema>;
 
 /**
- * The most bytes of JSON one track may take in a collection: a session's share per track, so
- * any collection track fits in a session. Its metadata has the session's per-track limit too.
+ * The most bytes of JSON one track may take in a collection: a session's share per track, which
+ * bounds what an account stores. Its metadata has the session's per-track limit too. A session
+ * also holds each track's ID and its own state, so many tracks near this size may still be more
+ * than it saves; the session's own limit applies when they are loaded.
  */
 export const maxCollectionTrackBytes = Math.floor(maxSessionBytes / maxSessionTracks);
 
