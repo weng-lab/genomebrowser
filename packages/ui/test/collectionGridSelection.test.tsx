@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { compileTrackCollections } from "../src/TrackSelect/collection/collectionCompilation";
 import { CollectionGrid } from "../src/TrackSelect/collection/collectionGrid";
+import { buildSelectedTree } from "../src/TrackSelect/selectedTracksTree/buildSelectedTree";
 import type { TrackCollection } from "@weng-lab/genomebrowser";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -15,15 +16,7 @@ const collection = {
   assembly: "hg38",
   id: "catalog",
   label: "Collection",
-  views: [
-    {
-      id: "grouped",
-      label: "Grouped",
-      columns: [{ field: "title" }],
-      grouping: ["category", "subgroup"],
-      leaf: "title",
-    },
-  ],
+  grouping: ["category", "subgroup"],
   tracks: [
     {
       base: {
@@ -56,8 +49,30 @@ const collection = {
 } satisfies TrackCollection;
 
 const collectionRecord = compileTrackCollections([collection]).records[0];
-const view = collectionRecord.views[0];
 const groupALeafIds = ["catalog::one", "catalog::two"];
+
+function unevenTrack(id: string, metadata: Record<string, string>) {
+  return { base: { id, title: id }, type: "signal", config: { url: id }, metadata };
+}
+
+// Only some tracks have an Assay.
+const unevenRecord = compileTrackCollections([
+  {
+    version: 1,
+    assembly: "hg38",
+    id: "uneven",
+    grouping: ["Source", "Assay"],
+    tracks: [
+      unevenTrack("gene50", { Source: "GENCODE" }),
+      unevenTrack("gene40", { Source: "GENCODE" }),
+      unevenTrack("ccre", { Source: "ENCODE" }),
+      unevenTrack("dnase", { Source: "ENCODE", Assay: "DNase" }),
+      unevenTrack("chip1", { Source: "ENCODE", Assay: "ChIP" }),
+      unevenTrack("chip2", { Source: "ENCODE", Assay: "ChIP" }),
+      unevenTrack("blank", {}),
+    ],
+  },
+]).records[0];
 
 let container: HTMLDivElement | undefined;
 let root: Root | undefined;
@@ -69,18 +84,22 @@ afterEach(() => {
   root = undefined;
 });
 
-function renderGrid(initialIds: string[] = [], acceptSelection = true) {
+function renderGrid(initialIds: string[] = [], acceptSelection = true, record = collectionRecord) {
   const onSelectionChange = vi.fn<(selectedIds: Set<string>) => void>();
   let setSelectedIds: ((selectedIds: Set<string>) => void) | undefined;
+  let setGrouping: ((grouping: string[]) => void) | undefined;
 
   function Harness() {
     const [selectedIds, setSelection] = useState(() => new Set(initialIds));
+    const [grouping, setGroupingState] = useState(() => [...record.grouping]);
     setSelectedIds = setSelection;
+    setGrouping = setGroupingState;
 
     return (
       <CollectionGrid
-        collection={collectionRecord}
-        view={view}
+        collection={record}
+        grouping={grouping}
+        onGroupingChange={setGroupingState}
         selectedIds={selectedIds}
         onSelectionChange={(nextSelectedIds) => {
           onSelectionChange(nextSelectedIds);
@@ -100,7 +119,17 @@ function renderGrid(initialIds: string[] = [], acceptSelection = true) {
     setSelectedIds: (ids: string[]) => {
       act(() => setSelectedIds?.(new Set(ids)));
     },
+    setGrouping: (grouping: string[]) => {
+      act(() => setGrouping?.(grouping));
+    },
   };
+}
+
+function columnHeaders() {
+  return Array.from(
+    container?.querySelectorAll<HTMLElement>('[role="columnheader"]') ?? [],
+    (header) => header.textContent?.trim(),
+  ).filter(Boolean);
 }
 
 function getRow(label: string) {
@@ -239,6 +268,59 @@ describe("CollectionGrid grouped selection", () => {
       expect(emittedIds).toEqual(new Set(["catalog::one"]));
     }
   });
+
+  it("regroups, keeping the selection and showing the columns grouping doesn't use", () => {
+    const grid = renderGrid(groupALeafIds);
+    expect(columnHeaders()).toEqual(["Track"]);
+    expect(getRowCheckbox("Group A").checked).toBe(true);
+
+    grid.setGrouping(["subgroup"]);
+    expect(columnHeaders()).toEqual(["Track", "category"]);
+    expect(getRowCheckbox("Nested A").checked).toBe(true);
+    expect(getRowCheckbox("Nested B").checked).toBe(false);
+
+    grid.setGrouping([]);
+    expect(columnHeaders()).toEqual(["Track", "category", "subgroup"]);
+    expect(getRowCheckbox("Track one").checked).toBe(true);
+    expect(getRowCheckbox("Track three").checked).toBe(false);
+    expect(grid.onSelectionChange).not.toHaveBeenCalled();
+  });
+
+  it("regroups tracks with uneven metadata without selecting others", () => {
+    const selected = ["uneven::gene50", "uneven::ccre", "uneven::chip1", "uneven::chip2"];
+    const grid = renderGrid(selected, true, unevenRecord);
+
+    grid.setGrouping(["Assay"]);
+    grid.setGrouping(["Assay", "Source"]);
+
+    expect(grid.onSelectionChange).not.toHaveBeenCalled();
+    expect(getRowCheckbox("GENCODE (2)").checked).toBe(false);
+    expect(isIndeterminate("GENCODE (2)")).toBe(true);
+    expect(getRowCheckbox("ENCODE (1)").checked).toBe(true);
+  });
+
+  it.each([[["Source", "Assay"]], [["Assay", "Source"]]])(
+    "orders rows grouped by %j as the selected tracks tree does",
+    (grouping) => {
+      const grid = renderGrid([], true, unevenRecord);
+      grid.setGrouping(grouping);
+      const titles = new Map(unevenRecord.rows.map((row) => [row.id, row.title]));
+      const gridLabels = Array.from(
+        container?.querySelectorAll<HTMLElement>('[role="row"][aria-level="1"]') ?? [],
+        (row) => {
+          const id = row.dataset.id ?? "";
+          return id.startsWith("auto-generated-row-") ? id.split("/").at(-1) : titles.get(id);
+        },
+      );
+      const tree = buildSelectedTree({
+        collection: unevenRecord,
+        grouping,
+        selectedIds: new Set(unevenRecord.trackIds),
+      });
+
+      expect(gridLabels).toEqual(tree?.children?.map((node) => node.label));
+    },
+  );
 
   it("keeps the accepted controlled presentation when a selection increase is rejected", () => {
     const grid = renderGrid([], false);

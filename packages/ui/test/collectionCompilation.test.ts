@@ -7,15 +7,7 @@ const collection = {
   assembly: "hg38",
   id: "catalog",
   label: "Catalog",
-  views: [
-    {
-      id: "default",
-      label: "Default",
-      columns: [{ field: "assay" }],
-      grouping: [],
-      leaf: "title",
-    },
-  ],
+  grouping: ["assay"],
   tracks: [
     {
       base: {
@@ -44,13 +36,16 @@ describe("TrackSelect collection compilation", () => {
       },
     ]);
     expect(record.trackIds).toEqual(new Set(["catalog::one"]));
+    expect(record.grouping).toEqual(["assay"]);
+    // A metadata `id` would be hidden behind the track's own, so it gets no column.
+    expect(record.fields).toEqual(["assay"]);
     expect(compiled.recordsById.get("catalog")).toBe(record);
     expect(compiled.tracksById.get("catalog::one")).toEqual({
       collectionId: "catalog",
       qualifiedTrackId: "catalog::one",
       track: collection.tracks[0],
     });
-    expect(compiled.key).toBe('["catalog",["default"],["one"]]');
+    expect(compiled.key).toBe('["catalog",["one"]]');
   });
 
   it("rejects duplicate collection and qualified track IDs while compiling", () => {
