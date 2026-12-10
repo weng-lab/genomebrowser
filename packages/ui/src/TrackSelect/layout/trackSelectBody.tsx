@@ -18,8 +18,8 @@ export function TrackSelectBody({
     collections,
     screen,
     activeCollection,
-    activeView,
-    activeViewIdByCollection,
+    activeGrouping,
+    groupingByCollection,
     selectedByCollection,
     selectedTrackCount,
   } = state;
@@ -38,7 +38,8 @@ export function TrackSelectBody({
         ) : (
           <CollectionGrid
             collection={activeCollection}
-            view={activeView}
+            grouping={activeGrouping}
+            onGroupingChange={actions.setGrouping}
             selectedIds={getActiveCollectionSelection(activeCollection, selectedByCollection)}
             onSelectionChange={actions.selectActiveCollectionTracks}
             columnOverrides={columnOverrides}
@@ -55,7 +56,7 @@ export function TrackSelectBody({
         <SelectedTracksTree
           collections={collections}
           selectedByCollection={selectedByCollection}
-          activeViewIdByCollection={activeViewIdByCollection}
+          groupingByCollection={groupingByCollection}
           selectedCount={selectedTrackCount}
           onRemoveTrackIds={actions.removeSelectedTrackIds}
         />

@@ -43,6 +43,9 @@ export const knownHosts = new Set([
   "sts.googleapis.com",
   "www.googleapis.com",
   "api.clerk.com",
+  // README badges
+  "img.shields.io",
+  "www.npmjs.com",
 ]);
 
 /** Lists `[path, host]` for URLs in `files` (path to text) whose host is neither reserved nor known. */

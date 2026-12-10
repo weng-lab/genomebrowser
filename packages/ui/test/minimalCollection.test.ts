@@ -18,6 +18,7 @@ const signalModule = defineTrackModule({
 });
 const registry = createTrackStore({ modules: [signalModule] }).getState().registry;
 const minimal: TrackCollection = {
+  version: 1,
   assembly: "lab/custom-v1",
   id: "signals",
   tracks: [
@@ -73,15 +74,7 @@ describe("portable track collections", () => {
     const record = compiledCollections.records[0];
     expect(record.label).toBe("signals");
     expect(record.assembly).toBe("lab/custom-v1");
-    expect(record.views).toEqual([
-      {
-        id: "default",
-        label: "Tracks",
-        columns: [{ field: "title", label: "Track" }],
-        grouping: [],
-        leaf: "title",
-      },
-    ]);
+    expect(record.grouping).toEqual([]);
     expect(record.rows[0]).toMatchObject({ id: "signals::one", title: "Signal one" });
     const [track] = getReconciledTracks({
       compiledCollections,
@@ -93,7 +86,7 @@ describe("portable track collections", () => {
     expect(track?.base.id).toBe("signals::one");
     expect(track?.base.color).toBe("#2266aa");
     expect(minimal.tracks[0].base.id).toBe("one");
-    expect(minimal).not.toHaveProperty("views");
+    expect(minimal).not.toHaveProperty("grouping");
   });
 
   it.each([undefined, "", 38, { id: "hg38" }])("rejects invalid assembly %j", (assembly) => {
@@ -122,21 +115,22 @@ describe("portable track collections", () => {
     ).toThrow(/duplicates/);
   });
 
-  it("requires metadata only when an authored view uses it", () => {
+  it("requires metadata only when the grouping uses it", () => {
+    expect(() =>
+      validateTrackCollection({ ...minimal, grouping: ["assay"] }, registry.modules),
+    ).toThrow(/no track has in its metadata/);
+    // Named views aren't part of the format: `grouping` replaced them.
     expect(() =>
       validateTrackCollection(
         { ...minimal, views: [{ id: "assay", label: "Assay", columns: [{ field: "assay" }] }] },
         registry.modules,
       ),
-    ).toThrow(/metadata is missing "assay"/);
-    expect(() => validateTrackCollection({ ...minimal, views: [] }, registry.modules)).toThrow(
-      /views/,
-    );
+    ).toThrow(/views/);
   });
 
-  it("exposes only assembly, id and tracks as required collection fields in JSON Schema", () => {
+  it("exposes only version, assembly, id and tracks as required collection fields in JSON Schema", () => {
     expect(generateTrackCollectionJsonSchema(registry.modules)).toMatchObject({
-      required: ["assembly", "id", "tracks"],
+      required: ["version", "assembly", "id", "tracks"],
       properties: {
         tracks: {
           items: {

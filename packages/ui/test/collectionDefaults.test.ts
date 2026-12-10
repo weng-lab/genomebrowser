@@ -21,7 +21,7 @@ import {
   setOrderedCollectionSelection,
 } from "../src/TrackSelect/collection/collectionSelection";
 import { getReconciledTracks } from "../src/TrackSelect/collection/collectionStore";
-import type { TrackCollection, TrackCollectionView } from "@weng-lab/genomebrowser";
+import type { TrackCollection } from "@weng-lab/genomebrowser";
 
 function Renderer() {
   return null;
@@ -38,20 +38,12 @@ const signalModule = defineTrackModule<SignalItem>()({
 });
 const registry = createTrackStore({ modules: [signalModule] }).getState().registry;
 
-const defaultView: TrackCollectionView = {
-  id: "default",
-  label: "Default",
-  columns: [{ field: "title" }],
-  grouping: [],
-  leaf: "title",
-};
-
 const collections: TrackCollection[] = [
   {
+    version: 1,
     assembly: "hg38",
     id: "alpha",
     label: "Alpha",
-    views: [defaultView],
     tracks: [
       {
         base: {
@@ -74,10 +66,10 @@ const collections: TrackCollection[] = [
     ],
   },
   {
+    version: 1,
     assembly: "hg38",
     id: "beta",
     label: "Beta",
-    views: [defaultView],
     tracks: [
       {
         base: {
@@ -146,6 +138,7 @@ describe("TrackSelect default track reconciliation", () => {
     const tagged = compileTrackCollections([
       validateTrackCollection(
         {
+          version: 1,
           assembly: "hg38",
           id: "tagged",
           tracks: [
@@ -391,11 +384,11 @@ describe("TrackSelect ordered draft selection", () => {
     expect(Array.from(selectedByCollection.get("beta") ?? [])).toEqual(["beta::one"]);
   });
 
-  it("preserves surviving tracks and appends additions in active-view order", () => {
+  it("preserves surviving tracks and appends additions in the grouping's order", () => {
     const next = setOrderedCollectionSelection({
       selectedTrackIds: ["beta::one", "alpha::one"],
       collection: compiledCollections.records[0],
-      view: defaultView,
+      grouping: [],
       selectedIds: new Set(["alpha::two", "alpha::one"]),
     });
 
