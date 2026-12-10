@@ -247,7 +247,7 @@ it("locks the browser while an agent holds control, until it releases it or the 
   await act(async () => route.back());
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
   // Show the agent panel, which the right panel starts without.
-  await click('header button[aria-controls="right-panel"]');
+  await click("header button[aria-pressed]");
   const control = (name: string, id: string) =>
     act(async () =>
       latest().send({ commandId: id, name, expiresAt: Date.now() + 5000, params: {} }),
