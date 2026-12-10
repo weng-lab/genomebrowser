@@ -71,7 +71,7 @@ type TabbedPanelProps = {
  * The right panel: a compact strip of closable tabs in its title row over the shown tab's
  * content. Inactive tabs shrink to their icon, so many fit in a narrow panel. Open tabs stay
  * mounted while another shows, so their state survives. The user can drag the movable tabs
- * into any order, or move the focused one with Ctrl+Shift+PageUp and PageDown. The header's
+ * into any order, or move the focused one with Alt+Shift+Left and Right. The header's
  * right panel toggle sits over the row's right end.
  */
 export function TabbedPanel({
@@ -242,7 +242,7 @@ export function TabbedPanel({
                         aria-controls={panelId(tab.id)}
                         aria-keyshortcuts={
                           canMove.has(tab.id)
-                            ? "Delete Backspace Control+Shift+PageUp Control+Shift+PageDown"
+                            ? "Delete Backspace Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
                             : "Delete Backspace"
                         }
                         icon={
@@ -287,13 +287,20 @@ export function TabbedPanel({
                           }
                           const step = moveStep(event);
                           if (step === undefined) return;
-                          // Also keeps the browser from moving its own tab.
+                          // Also keeps the page from scrolling sideways.
                           event.preventDefault();
                           moveFromKeyboard(tab.id, step);
                         }}
-                        // A middle click closes a tab, as in an editor.
-                        onAuxClick={(event: MouseEvent) => {
-                          if (event.button === 1) onClose(tab.id);
+                        // A middle click closes a tab, as in an editor. Focus moves to the next
+                        // tab only when the closed one held it, so a middle click from elsewhere
+                        // on the page leaves focus where it was.
+                        onAuxClick={(event: MouseEvent<HTMLElement>) => {
+                          if (event.button !== 1) return;
+                          if (event.currentTarget.contains(document.activeElement)) {
+                            closeAndFocusNext(tab.id);
+                          } else {
+                            onClose(tab.id);
+                          }
                         }}
                       />
                     );
@@ -377,11 +384,15 @@ function CompactTab({ tooltip, movable, ...props }: CompactTabProps) {
   );
 }
 
-/** Ctrl+Shift+PageUp and PageDown move the focused tab one place, as in an editor or a browser. */
+/**
+ * Alt+Shift+Left and Right (Option+Shift on a Mac) move the focused tab one place. Browsers use
+ * Ctrl+Shift+PageUp and PageDown to move their own tabs, and laptop keyboards often lack those
+ * keys. The tab strip's own arrow keys move focus only when no modifier is held.
+ */
 function moveStep(event: KeyboardEvent): -1 | 1 | undefined {
-  if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey) return undefined;
-  if (event.key === "PageUp") return -1;
-  if (event.key === "PageDown") return 1;
+  if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return undefined;
+  if (event.key === "ArrowLeft") return -1;
+  if (event.key === "ArrowRight") return 1;
   return undefined;
 }
 
