@@ -42,6 +42,12 @@ export type CollectionsState = {
   copyTracks(from: string, to: string, trackIds: string[]): Promise<void>;
   /** Move tracks to the end of another collection. */
   moveTracks(from: string, to: string, trackIds: string[]): Promise<void>;
+  /**
+   * Report something done with collection tracks outside the collections, such as adding them
+   * to a session, in the same notice, so two messages never stack. Like an operation's report,
+   * it replaces the notice and first confirms a deletion the notice offered to undo.
+   */
+  announce(message: string, severity?: Notice["severity"]): Promise<void>;
   /** Take back what the notice reports. */
   undo(): Promise<void>;
   /**
@@ -325,6 +331,12 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         } catch (error) {
           fail(error, "Moving the tracks");
         }
+      },
+
+      async announce(message, severity = "info") {
+        await confirmPending();
+        undoNotice = undefined;
+        set({ notice: { key: crypto.randomUUID(), message, severity, undoable: false } });
       },
 
       async undo() {
