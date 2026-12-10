@@ -267,9 +267,16 @@ export function TabbedPanel({
                         event.preventDefault();
                         moveFromKeyboard(tab.id, step);
                       }}
-                      // A middle click closes a tab, as in an editor.
-                      onAuxClick={(event: MouseEvent) => {
-                        if (event.button === 1) onClose(tab.id);
+                      // A middle click closes a tab, as in an editor. Focus moves to the next
+                      // tab only when the closed one held it, so a middle click from elsewhere
+                      // on the page leaves focus where it was.
+                      onAuxClick={(event: MouseEvent<HTMLElement>) => {
+                        if (event.button !== 1) return;
+                        if (event.currentTarget.contains(document.activeElement)) {
+                          closeAndFocusNext(tab.id);
+                        } else {
+                          onClose(tab.id);
+                        }
                       }}
                     />
                   );
