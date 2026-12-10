@@ -94,8 +94,7 @@ Look up an export below to find its documentation. Store methods and module memb
 | Exports                             | Reference                                                                                                                            |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `TrackCollection`                   | [TrackCollection](05-collectionsAndSchemas/trackCollection.md#trackcollection)                                                       |
-| `TrackCollectionView`               | [TrackCollectionView](05-collectionsAndSchemas/trackCollection.md#trackcollectionview)                                               |
-| `TrackCollectionColumn`             | [TrackCollectionColumn](05-collectionsAndSchemas/trackCollection.md#trackcollectioncolumn)                                           |
+| `trackMetadataFields`               | [trackMetadataFields](05-collectionsAndSchemas/trackCollection.md#trackmetadatafields)                                               |
 | `validateTrackCollection`           | [validateTrackCollection](05-collectionsAndSchemas/validateTrackCollection.md#validatetrackcollection)                               |
 | `generateTrackCollectionJsonSchema` | [generateTrackCollectionJsonSchema](05-collectionsAndSchemas/generateTrackCollectionJsonSchema.md#generatetrackcollectionjsonschema) |
 

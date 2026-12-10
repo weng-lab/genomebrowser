@@ -53,6 +53,11 @@ export type WorkspacePageProps = {
    * a scope, nothing is saved.
    */
   rightScope?: string;
+  /**
+   * The main area's background: the tinted workspace surface that cards sit on, by default, or
+   * the plain page background for content drawn without cards, such as a table.
+   */
+  surface?: "tinted" | "plain";
   children: ReactNode;
 };
 
@@ -79,6 +84,7 @@ export function WorkspacePage({
   right,
   rightTab,
   rightScope,
+  surface = "tinted",
   children,
 }: WorkspacePageProps) {
   const leftOpen = usePanelState((state) => state.leftOpen);
@@ -170,7 +176,13 @@ export function WorkspacePage({
           />
           <Box
             component="main"
-            sx={{ flexGrow: 1, minHeight: 0, overflow: "auto", p: 1, bgcolor: "background.subtle" }}
+            sx={{
+              flexGrow: 1,
+              minHeight: 0,
+              overflow: "auto",
+              p: 1,
+              bgcolor: surface === "plain" ? "background.default" : "background.subtle",
+            }}
           >
             <ShownTabProvider value={tabs.shownId}>{children}</ShownTabProvider>
           </Box>

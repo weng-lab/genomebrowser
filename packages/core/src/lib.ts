@@ -111,7 +111,7 @@ export type {
   TrackSettingsProps,
   TrackUpdate,
 } from "./modules/types";
-export { builtInTrackFields } from "./modules/trackMetadata";
+export { builtInTrackFields, trackMetadataFields } from "./modules/trackMetadata";
 export { TrackMetadataEditor } from "./browser/settings/metadata/TrackMetadataEditor";
 export type { TrackMetadataEditorProps } from "./browser/settings/metadata/TrackMetadataEditor";
 export { metadataFromRows, metadataRows } from "./browser/settings/metadata/metadataRows";
@@ -146,8 +146,4 @@ export type { TrackLabelProps } from "./browser/track-overlay/TrackLabel";
 // Collections and schemas
 export { validateTrackCollection } from "./collections/validateTrackCollection";
 export { generateTrackCollectionJsonSchema } from "./collections/generateJsonSchema";
-export type {
-  TrackCollection,
-  TrackCollectionView,
-  TrackCollectionColumn,
-} from "./collections/collectionSchema";
+export type { TrackCollection } from "./collections/collectionSchema";
