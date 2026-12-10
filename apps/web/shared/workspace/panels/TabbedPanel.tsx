@@ -252,23 +252,24 @@ export function TabbedPanel({
                               {tab.title}
                             </Box>
                             {selected && (
-                              <IconButton
+                              // A pointer target only, so the tab holds no control of its own:
+                              // the keyboard closes the focused tab with Delete, which the tab
+                              // announces.
+                              <Box
                                 component="span"
-                                size="small"
-                                // Delete closes the focused tab, so the button stays out of the tab order.
-                                tabIndex={-1}
-                                label={`Close ${tab.title}`}
-                                // Pressing the close button never starts moving the tab.
+                                aria-hidden
+                                title={`Close ${tab.title}`}
+                                // Pressing the close target never starts moving the tab.
                                 onMouseDown={stopDragStart}
                                 onTouchStart={stopDragStart}
                                 onClick={(event: MouseEvent) => {
                                   event.stopPropagation();
                                   closeAndFocusNext(tab.id);
                                 }}
-                                sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
+                                sx={closeSx}
                               >
                                 <Close sx={{ fontSize: 16 }} />
-                              </IconButton>
+                              </Box>
                             )}
                           </>
                         }
@@ -359,12 +360,10 @@ function CompactTab({ tooltip, movable, ...props }: CompactTabProps) {
   return (
     // No tooltip follows a tab being dragged or shows over the tabs it passes.
     <Tooltip title={active ? "" : tooltip} placement="bottom" describeChild>
-      {/* A div, so the close button inside it is not a button inside a button. */}
       <Tab
         {...props}
         {...listeners}
         ref={setNodeRef}
-        component="div"
         // Translate, not transform: tabs differ in width, and scaling would stretch them.
         style={{ transform: CSS.Translate.toString(transform), transition }}
         sx={[tabSx, isDragging && draggingSx]}
@@ -433,7 +432,7 @@ function useLingeringHover(linger: number) {
   };
 }
 
-/** Keeps a press on a control inside a tab from starting to move the tab. */
+/** Keeps a press on the close target inside a tab from starting to move the tab. */
 function stopDragStart(event: SyntheticEvent) {
   event.stopPropagation();
 }
@@ -451,6 +450,15 @@ const draggingSx = {
     const surface = palette.primary.main;
     return `linear-gradient(${tint}, ${tint}), linear-gradient(${surface}, ${surface})`;
   },
+} as const;
+
+const closeSx = {
+  display: "inline-flex",
+  ml: 0.5,
+  p: 0.25,
+  borderRadius: "50%",
+  cursor: "pointer",
+  "&:hover": { bgcolor: "action.hover" },
 } as const;
 
 const titleSx = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" } as const;

@@ -20,17 +20,20 @@ type PanelButtonProps = {
  * Shows the page's main right panel tab from the title row, opening it if it was closed, or
  * hides the right panel while that tab shows. It stays in place, highlighted while the tab shows.
  * It names no shortcut: Ctrl+Alt+B hides the whole panel whichever tab shows.
+ *
+ * It is a toggle button pressed while the main tab shows, not an expander: the panel can be open
+ * on another tab, which the header's right panel toggle reports with `aria-expanded`. Its name
+ * stays the tab's title, and the tooltip describes what a press does.
  */
 export function PanelButton({ title, icon, open, onToggle, ref }: PanelButtonProps) {
   return (
-    <Tooltip title={`${open ? "Hide" : "Show"} ${title}`} placement="bottom">
+    <Tooltip title={`${open ? "Hide" : "Show"} ${title}`} placement="bottom" describeChild>
       <Button
         ref={ref}
         variant={open ? "primary" : "secondary"}
         size="small"
         startIcon={icon}
-        aria-expanded={open}
-        aria-controls="right-panel"
+        aria-pressed={open}
         onClick={onToggle}
         sx={[buttonSx, icon !== undefined && iconOnlyWhenNarrowSx]}
       >

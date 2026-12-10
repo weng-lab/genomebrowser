@@ -1,6 +1,6 @@
 import { Alert, Button, Stack, Typography } from "@mui/material";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { TrackSortOptionPicker } from "./trackSortOptionPicker";
 import {
   applyTrackSort,
@@ -39,14 +39,33 @@ export type TrackSortFormProps = {
  * once. `TrackSortDialog` shows it in a dialog; a host can also show it in its own panel,
  * where it stays after applying so the sort can be adjusted and applied again.
  */
-export function TrackSortForm({
+export function TrackSortForm(props: TrackSortFormProps) {
+  return <TrackSortFormParts {...props} />;
+}
+
+/** Places the form's fields and its button row, which `TrackSortForm` stacks. */
+type FormLayout = (parts: { fields: ReactNode; actions: ReactNode }) => ReactNode;
+
+const stackLayout: FormLayout = ({ fields, actions }) => (
+  <Stack spacing={1.5}>
+    {fields}
+    {actions}
+  </Stack>
+);
+
+/**
+ * `TrackSortForm` with its parts placed by `layout`, so `TrackSortDialog` can keep its buttons
+ * in the dialog's actions, below the scrolling content. Not exported from the package.
+ */
+export function TrackSortFormParts({
   trackStore,
   options,
   defaultSort = [],
   onApplied,
   onCancel,
   onMovingChange,
-}: TrackSortFormProps) {
+  layout = stackLayout,
+}: TrackSortFormProps & { layout?: FormLayout }) {
   const useTrackStore = trackStore;
   // Followed, not read once, so the kinds of value stay right while the form stays open.
   const tracks = useTrackStore((state) => state.tracks);
@@ -111,7 +130,7 @@ export function TrackSortForm({
     onApplied?.(rules.map(({ option, direction }) => ({ id: option.id, direction })));
   };
 
-  return (
+  const fields = (
     <Stack spacing={1.5}>
       <Typography variant="body2" color="text.secondary">
         Add the options to sort by, then drag them to set their priority — tracks group by the top
@@ -145,12 +164,15 @@ export function TrackSortForm({
           {error}
         </Alert>
       )}
-      <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-        {onCancel && <Button onClick={onCancel}>Cancel</Button>}
-        <Button variant="contained" disabled={rows.length === 0} onClick={apply}>
-          Apply order
-        </Button>
-      </Stack>
     </Stack>
   );
+  const actions = (
+    <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+      {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+      <Button variant="contained" disabled={rows.length === 0} onClick={apply}>
+        Apply order
+      </Button>
+    </Stack>
+  );
+  return layout({ fields, actions });
 }

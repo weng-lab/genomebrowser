@@ -86,7 +86,9 @@ it("retains browser edits across pages and restores the saved session on a new W
   // The tab is named for the track as it is now.
   expect(selectedTab()).toBe("Retained coordinates");
   await act(async () =>
-    document.querySelector<HTMLButtonElement>('[aria-label="Close Retained coordinates"]')!.click(),
+    document
+      .querySelector<HTMLElement>('#right-panel [title="Close Retained coordinates"]')!
+      .click(),
   );
   expect(browserText()).toContain("Retained coordinates");
 

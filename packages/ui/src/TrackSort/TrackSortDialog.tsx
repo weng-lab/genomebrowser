@@ -1,8 +1,8 @@
 import CloseIcon from "@mui/icons-material/Close";
-import { Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
+import { Dialog, DialogActions, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { useState } from "react";
-import { TrackSortForm, type TrackSortLevel } from "./trackSortForm";
+import { TrackSortFormParts, type TrackSortLevel } from "./trackSortForm";
 import type { TrackSortOption } from "./trackSortOrder";
 
 export type TrackSortDialogProps = {
@@ -62,21 +62,28 @@ export function TrackSortDialog({
           <CloseIcon />
         </IconButton>
       </DialogTitle>
-      {/* MUI drops the top padding under a title; keep the 12px gap the dialog has always had. */}
-      <DialogContent sx={{ p: { xs: 1.5, sm: 2 }, "&&": { pt: 1.5 } }}>
-        {/* The dialog unmounts its content when closed, resetting the draft for the next opening. */}
-        <TrackSortForm
-          trackStore={trackStore}
-          options={options}
-          defaultSort={applied}
-          onApplied={(sort) => {
-            setApplied(sort);
-            onClose();
-          }}
-          onCancel={onClose}
-          onMovingChange={setMoving}
-        />
-      </DialogContent>
+      {/* The dialog unmounts its content when closed, resetting the draft for the next opening. */}
+      <TrackSortFormParts
+        trackStore={trackStore}
+        options={options}
+        defaultSort={applied}
+        onApplied={(sort) => {
+          setApplied(sort);
+          onClose();
+        }}
+        onCancel={onClose}
+        onMovingChange={setMoving}
+        // The buttons stay below the scrolling content, in the dialog's actions.
+        layout={({ fields, actions }) => (
+          <>
+            {/* MUI drops the top padding under a title; keep the 12px gap the dialog has had. */}
+            <DialogContent sx={{ p: { xs: 1.5, sm: 2 }, "&&": { pt: 1.5 } }}>
+              {fields}
+            </DialogContent>
+            <DialogActions>{actions}</DialogActions>
+          </>
+        )}
+      />
     </Dialog>
   );
 }
