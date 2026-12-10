@@ -143,20 +143,20 @@ export function TabbedPanel({
                         {tab.title}
                       </Box>
                       {selected && (
-                        <IconButton
+                        // A pointer target only, so the tab holds no control of its own: the
+                        // keyboard closes the focused tab with Delete, which the tab announces.
+                        <Box
                           component="span"
-                          size="small"
-                          // Delete closes the focused tab, so the button stays out of the tab order.
-                          tabIndex={-1}
-                          label={`Close ${tab.title}`}
+                          aria-hidden
+                          title={`Close ${tab.title}`}
                           onClick={(event: MouseEvent) => {
                             event.stopPropagation();
                             closeAndFocusNext(tab.id);
                           }}
-                          sx={{ ml: 0.5, p: 0.25, color: "inherit" }}
+                          sx={closeSx}
                         >
                           <Close sx={{ fontSize: 16 }} />
-                        </IconButton>
+                        </Box>
                       )}
                     </>
                   }
@@ -218,11 +218,19 @@ type CompactTabProps = ComponentProps<typeof Tab> & { tooltip: string };
 function CompactTab({ tooltip, ...props }: CompactTabProps) {
   return (
     <Tooltip title={tooltip} placement="bottom" describeChild>
-      {/* A div, so the close button inside it is not a button inside a button. */}
-      <Tab {...props} component="div" sx={tabSx} />
+      <Tab {...props} sx={tabSx} />
     </Tooltip>
   );
 }
+
+const closeSx = {
+  display: "inline-flex",
+  ml: 0.5,
+  p: 0.25,
+  borderRadius: "50%",
+  cursor: "pointer",
+  "&:hover": { bgcolor: "action.hover" },
+} as const;
 
 const titleSx = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" } as const;
 
