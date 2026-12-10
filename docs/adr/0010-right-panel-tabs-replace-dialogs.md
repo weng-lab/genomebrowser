@@ -35,14 +35,14 @@ These must be in place by the change named in each:
 3. Replace the code that opens the dialog with `openTab(id)`, and delete the app's dialog state.
 4. Update the tool's `verify-web` feature file and its tests in the same change.
 
-| Tool                                     | Opened from     | Owner of the body                                     | What moving it needs                                                                                                                                                                            |
-| ---------------------------------------- | --------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AI Assist                                | Title row       | `apps/web` agent feature                              | Done: the browser page's main tab                                                                                                                                                               |
-| Add tracks                               | Browser toolbar | `apps/web` (`AddTracksDialog`)                        | App-only: split the form from the dialog                                                                                                                                                        |
-| Sort tracks                              | Browser toolbar | `@weng-lab/genomebrowser-ui` (`TrackSortForm`)        | Done: the form is exported, follows track changes, and the tab stays open after Apply order                                                                                                     |
-| Download image                           | Browser toolbar | `@weng-lab/genomebrowser-ui` (`DownloadImageForm`)    | Done: the form is exported, the tab stays open after a download, and reopening it keeps the choices                                                                                             |
-| Track settings, metadata, track download | A track's menu  | `@weng-lab/genomebrowser` (`SettingsModalController`) | Core must let the host choose where settings open (for example a `GenomeBrowser` callback when settings are requested) and export the settings body; without the callback, core keeps its modal |
-| Agent image preview                      | An agent reply  | `apps/web` (`ImagePreviewDialog`)                     | Optional; decide when it moves                                                                                                                                                                  |
+| Tool | Opened from | Owner of the body | What moving it needs |
+| --- | --- | --- | --- |
+| AI Assist | Title row | `apps/web` agent feature | Done: the browser page's main tab |
+| Add tracks | Browser toolbar | `apps/web` (`AddTracksDialog`) | App-only: split the form from the dialog |
+| Sort tracks | Browser toolbar | `@weng-lab/genomebrowser-ui` (`TrackSortForm`) | Done: the form is exported, follows track changes, and the tab stays open after Apply order |
+| Download image | Browser toolbar | `@weng-lab/genomebrowser-ui` (`DownloadImageForm`) | Done: the form is exported, the tab stays open after a download, and reopening it keeps the choices |
+| Track settings, metadata, track download | A track's menu | `@weng-lab/genomebrowser` (`SettingsModalController`) | Core must let the host choose where settings open (for example a `GenomeBrowser` callback when settings are requested) and export the settings body; without the callback, core keeps its modal |
+| Agent image preview | An agent reply | `apps/web` (`ImagePreviewDialog`) | Optional; decide when it moves |
 
 ## Consequences
 
