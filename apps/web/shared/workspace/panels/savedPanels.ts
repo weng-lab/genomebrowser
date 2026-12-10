@@ -24,7 +24,7 @@ const savedTabsSchema = z.object({
   savedAt: z.number(),
 });
 export type SavedTabs = Omit<z.infer<typeof savedTabsSchema>, "savedAt">;
-const savedScopesSchema = z.record(z.string(), savedTabsSchema);
+type SavedScope = z.infer<typeof savedTabsSchema>;
 
 function read(key: string): unknown {
   try {
@@ -43,9 +43,19 @@ function write(key: string, value: unknown) {
   }
 }
 
-function readScopes() {
-  const parsed = savedScopesSchema.safeParse(read(TABS_KEY));
-  return parsed.success ? parsed.data : {};
+/**
+ * Every scope's saved tabs. Each scope is checked on its own, so one unreadable scope is
+ * forgotten without losing the others when the next save writes them back.
+ */
+function readScopes(): Record<string, SavedScope> {
+  const parsed = z.record(z.string(), z.unknown()).safeParse(read(TABS_KEY));
+  if (!parsed.success) return {};
+  const scopes: Record<string, SavedScope> = {};
+  for (const [scope, value] of Object.entries(parsed.data)) {
+    const tabs = savedTabsSchema.safeParse(value);
+    if (tabs.success) scopes[scope] = tabs.data;
+  }
+  return scopes;
 }
 
 /** The right panel's saved width, or nothing if none is saved. */
