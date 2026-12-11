@@ -259,7 +259,7 @@ describe("browser sizing", () => {
     expect(activeObserver.disconnect).toHaveBeenCalledOnce();
   });
 
-  it.each([0, -1, NaN, Infinity])("rejects invalid scale %s", (scale) => {
+  it.each([0, -1, Number.NaN, Infinity])("rejects invalid scale %s", (scale) => {
     const { props } = fixture();
     expect(() => renderToStaticMarkup(<GenomeBrowser {...props} scale={scale} />)).toThrow(
       /scale must be a finite positive number/,

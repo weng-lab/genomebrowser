@@ -198,7 +198,7 @@ it("ignores an obsolete detail request after the setting changes again", async (
 it("validates initial settings and rejects invalid updates without changing the cutoff", () => {
   const f = fixture();
   expect(f.browserStore.getState().basePairDetail).toEqual({ maxVisibleBases: 100 });
-  for (const maxVisibleBases of [0, -1, 1.5, Infinity, NaN]) {
+  for (const maxVisibleBases of [0, -1, 1.5, Infinity, Number.NaN]) {
     expect(f.browserStore.getState().setBasePairDetail({ maxVisibleBases })).toMatchObject({
       ok: false,
       code: "INVALID_BASE_PAIR_DETAIL",

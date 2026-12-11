@@ -219,7 +219,7 @@ describe("createBigWigFile", () => {
     const file = createBigWigFile({ url });
     const validRegion = { chromosome: "chr1", start: 0, end: 100 };
 
-    for (const coordinate of [NaN, Infinity, 0.5, "0"]) {
+    for (const coordinate of [Number.NaN, Infinity, 0.5, "0"]) {
       await expect(file.read({ ...validRegion, start: coordinate as never })).rejects.toThrow(
         TypeError,
       );

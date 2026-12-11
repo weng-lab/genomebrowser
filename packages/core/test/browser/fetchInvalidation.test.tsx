@@ -136,7 +136,7 @@ describe("configuration-driven fetching", () => {
   it.each([
     ["JSON content", { items: [1, "a", null] }, { items: [1, "a", null] }, false],
     ["changed JSON content", { items: [1] }, { items: [2] }, true],
-    ["NaN versus null", NaN, null, true],
+    ["NaN versus null", Number.NaN, null, true],
     ["opposite infinities", Infinity, -Infinity, true],
     ["Date identity", new Date(0), new Date(0), true],
     ["Map identity", new Map([["key", 1]]), new Map([["key", 1]]), true],

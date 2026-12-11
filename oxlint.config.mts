@@ -272,6 +272,8 @@ export default {
     "unicorn/prefer-string-replace-all": "error",
     // Index from the end with .at(-1) instead of length arithmetic.
     "unicorn/prefer-at": "error",
+    // Use Number.isNaN and friends; the global versions coerce their argument first.
+    "unicorn/prefer-number-properties": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

@@ -161,7 +161,7 @@ export function darkenBamColor(color: string): string {
     "#" +
     [1, 3, 5]
       .map((offset) =>
-        Math.round(parseInt(color.slice(offset, offset + 2), 16) * 0.6)
+        Math.round(Number.parseInt(color.slice(offset, offset + 2), 16) * 0.6)
           .toString(16)
           .padStart(2, "0"),
       )
