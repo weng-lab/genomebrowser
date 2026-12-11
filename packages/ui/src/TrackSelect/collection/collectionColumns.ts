@@ -63,10 +63,10 @@ export function withValueMarkers(markers: ValueMarkerMap): TrackSelectColumnOver
 
   return {
     renderCell: (params) => {
-      const value = params.formattedValue ?? params.value;
+      const value: unknown = params.formattedValue ?? params.value;
       return createElement(ValueMarkerCell, {
         value,
-        marker: markerConfigs.get(String(value ?? "")),
+        marker: markerConfigs.get(markerKey(value)),
       });
     },
   };
@@ -86,4 +86,11 @@ function getColumn(field: string): GridColDef<CollectionGridRow> {
 
 function renderDefaultCell(params: GridRenderCellParams<CollectionGridRow>) {
   return createElement(DataGridCellValue, { value: params.formattedValue ?? params.value });
+}
+
+/** Marker configs are keyed by the cell's text; values without one, such as null, match "". */
+function markerKey(value: unknown) {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+    ? String(value)
+    : "";
 }

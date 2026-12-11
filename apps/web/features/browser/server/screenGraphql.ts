@@ -176,7 +176,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * may send either; more than one is refused.
  */
 function isPrefix(value: unknown): value is Prefix {
-  const prefix = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  const prefix: unknown = Array.isArray(value) && value.length === 1 ? value[0] : value;
   return typeof prefix === "string" && prefix.trim().length > 0 && prefix.length <= maxPrefixLength;
 }
 

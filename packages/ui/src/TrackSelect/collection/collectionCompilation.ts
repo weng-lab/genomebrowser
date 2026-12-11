@@ -1,5 +1,5 @@
 import { trackMetadataFields } from "@weng-lab/genomebrowser";
-import type { TrackCollection, validateTrackCollection } from "@weng-lab/genomebrowser";
+import type { TrackCollection } from "@weng-lab/genomebrowser";
 
 export type CollectionGridRow = {
   id: string;
@@ -36,7 +36,7 @@ export type CompiledTrackCollections = Readonly<{
 }>;
 
 export function compileTrackCollections(
-  trackCollections: ReturnType<typeof validateTrackCollection>[],
+  trackCollections: TrackCollection[],
 ): CompiledTrackCollections {
   const records: TrackSelectCollectionRecord[] = [];
   const recordsById = new Map<string, TrackSelectCollectionRecord>();

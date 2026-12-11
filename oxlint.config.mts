@@ -295,6 +295,12 @@ export default {
     // Functions that use nothing from their enclosing function move to module scope, where they are
     // created once and can be tested alone.
     "unicorn/consistent-function-scoping": "error",
+    // An any value is narrowed before it reaches a typed boundary, instead of spreading.
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
@@ -448,6 +454,17 @@ export default {
   overrides: [
     ...libraries.map(libraryOverride),
     {
+      // JavaScript files have no types to narrow, so every value is any.
+      files: ["**/*.{js,jsx,mjs,cjs}"],
+      rules: {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+      },
+    },
+    {
       // Command-line tools and build scripts print their results.
       files: [
         "packages/core/src/cli.ts",
@@ -464,6 +481,13 @@ export default {
         "react/globals": "off",
         // Tests cast module components to render them with hand-built props.
         "typescript/no-explicit-any": "off",
+        // Vitest's matchers (expect.objectContaining, expect.any), mock.calls, and JSON.parse return
+        // any; tests read them directly, and a wrong shape fails the assertion.
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
         // A helper defined inside a test stays next to the only test that uses it.
         "unicorn/consistent-function-scoping": "off",
         // Tests take DOM prototype members, such as the input value setter, and call them

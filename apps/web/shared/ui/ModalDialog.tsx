@@ -11,6 +11,7 @@ import { useId } from "react";
 import type { ReactNode } from "react";
 import { IconButton } from "./IconButton";
 import { dialogActionsSx, dialogFieldsSx, tokens } from "./tokens";
+import { sxEntries } from "./sx";
 
 export type ModalDialogProps = {
   open: boolean;
@@ -57,14 +58,7 @@ export function ModalDialogLayout({
   return (
     <>
       <DialogTitle>{title}</DialogTitle>
-      <DialogContent
-        sx={[
-          dialogFieldsSx,
-          ...(Array.isArray(contentSx) ? contentSx : contentSx ? [contentSx] : []),
-        ]}
-      >
-        {children}
-      </DialogContent>
+      <DialogContent sx={[dialogFieldsSx, ...sxEntries(contentSx)]}>{children}</DialogContent>
       {actions && (
         <DialogActions disableSpacing sx={dialogActionsSx}>
           {actions}
@@ -139,10 +133,7 @@ export function ModalDialog({
             )}
           </DialogTitle>
           <DialogContent
-            sx={[
-              ...(stackedContent ? [dialogFieldsSx] : []),
-              ...(Array.isArray(contentSx) ? contentSx : contentSx ? [contentSx] : []),
-            ]}
+            sx={[...(stackedContent ? [dialogFieldsSx] : []), ...sxEntries(contentSx)]}
           >
             {children}
           </DialogContent>

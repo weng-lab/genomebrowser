@@ -39,6 +39,12 @@ export default {
         "typescript/unbound-method": "off",
         // As in the root config's test override: helpers stay next to the test that uses them.
         "unicorn/consistent-function-scoping": "off",
+        // As in the root config's test override: Vitest matchers, mocks, and JSON.parse return any.
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
         "genomebrowser/no-arbitrary-snapshots": "error",
         "no-restricted-imports": ["error", { patterns: [testImportRestriction] }],
       },

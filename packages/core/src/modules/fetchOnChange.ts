@@ -61,7 +61,7 @@ function replaceNonJsonValue(this: unknown, key: string, value: unknown) {
       if (original === null || Array.isArray(original)) {
         return original;
       }
-      const prototype = Object.getPrototypeOf(original);
+      const prototype: unknown = Object.getPrototypeOf(original);
       if (prototype === Object.prototype || prototype === null) {
         return original;
       }
@@ -83,7 +83,9 @@ function createSchemaSignature(schema: z.core.$ZodType, value: unknown): unknown
     }
 
     const signature: Record<string, unknown> = {};
-    for (const [field, fieldSchema] of Object.entries(schema.shape)) {
+    // Zod types an unparameterized object's shape as Record<string, any>; its fields are schemas.
+    const shape = schema.shape as Readonly<Record<string, z.ZodType>>;
+    for (const [field, fieldSchema] of Object.entries(shape)) {
       const fieldSignature = createSchemaSignature(fieldSchema, Reflect.get(value, field));
       if (fieldSignature !== undefined) {
         signature[field] = fieldSignature;

@@ -155,6 +155,10 @@ function parseExpandedFields(
   return { tags: fields[0], attributes: fields[1] };
 }
 
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
+}
+
 function parseAttributes(value: string, label: string): GeneAttributes {
   let parsed: unknown;
   try {
@@ -167,16 +171,17 @@ function parseAttributes(value: string, label: string): GeneAttributes {
   }
 
   const attributes: GeneAttributes = {};
-  for (const [key, attribute] of Object.entries(parsed)) {
-    if (
-      typeof attribute !== "string" &&
-      (!Array.isArray(attribute) || attribute.some((entry) => typeof entry !== "string"))
-    ) {
+  const entries: [string, unknown][] = Object.entries(parsed);
+  for (const [key, attribute] of entries) {
+    if (typeof attribute === "string") {
+      attributes[key] = attribute;
+    } else if (isStringList(attribute)) {
+      attributes[key] = [...attribute];
+    } else {
       throw new Error(
         `Invalid BigGenePred record ${label}: attribute values must be strings or string arrays.`,
       );
     }
-    attributes[key] = Array.isArray(attribute) ? [...attribute] : attribute;
   }
   return attributes;
 }

@@ -42,6 +42,8 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
   const reader = new BinaryReader(bytes, byteOrder);
   const decoder = new TextDecoder();
   const records: ParsedBigBedRecord<Schema>[] = [];
+  // Zod types a generic object's shape as Record<string, any>; its fields are schemas.
+  const shape = schema.shape as Readonly<Record<string, z.ZodType>>;
 
   while (reader.remaining > 0) {
     signal?.throwIfAborted();
@@ -85,7 +87,7 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
     for (let index = 0; index < fieldNames.length; index += 1) {
       const fieldName = fieldNames[index];
       signal?.throwIfAborted();
-      const result = await schema.shape[fieldName]!.safeParseAsync(tokens[index]);
+      const result = await shape[fieldName].safeParseAsync(tokens[index]);
       if (!result.success) {
         throw new BigBedParseError(result.error, {
           region: { chromosome, start, end },

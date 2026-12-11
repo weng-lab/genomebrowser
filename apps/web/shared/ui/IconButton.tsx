@@ -6,6 +6,7 @@ import Tooltip from "@mui/material/Tooltip";
 import type { TooltipProps } from "@mui/material/Tooltip";
 import type { ElementType } from "react";
 import { onPrimaryIconButtonSx } from "./theme";
+import { sxEntries } from "./sx";
 
 export type IconButtonTone = "default" | "primary" | "onPrimary";
 
@@ -49,7 +50,7 @@ export function IconButton<C extends ElementType = "button">({
       {...props}
       aria-label={label}
       title={tooltip === undefined ? label : undefined}
-      sx={[...(toneSx ? [toneSx] : []), ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      sx={[...(toneSx ? [toneSx] : []), ...sxEntries(sx)]}
     />
   );
 
