@@ -90,7 +90,7 @@
     "tag": "latest"
   },
   "scripts": {
-    "build": "vite build && node scripts/verify-package.mjs",
+    "build": "vite build && tsc -p tsconfig.build.json && node scripts/verify-package.mjs",
     "build:checked": "pnpm typecheck && pnpm build",
     "typecheck": "tsc -b",
     "test": "vitest run",
@@ -117,16 +117,14 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@typescript/native": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@weng-lab/genomebrowser": "workspace:^2.0.0",
     "@weng-lab/render-probe": "workspace:*",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "typescript": "catalog:",
+    "typescript": "catalog:native",
     "vite": "catalog:",
-    "vite-plugin-dts": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {

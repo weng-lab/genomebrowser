@@ -1,7 +1,6 @@
 import react from "@vitejs/plugin-react";
 import path, { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import dts from "vite-plugin-dts";
 import { defineConfig } from "vitest/config";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -50,14 +49,7 @@ export default defineConfig({
       },
     },
   },
-  plugins: [
-    react(),
-    dts({
-      entryRoot: "src",
-      include: ["src"],
-      tsconfigPath: "./tsconfig.app.json",
-    }),
-  ],
+  plugins: [react()],
   build: {
     lib: {
       entry: trackEntries,
