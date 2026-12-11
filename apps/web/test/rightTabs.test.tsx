@@ -308,6 +308,26 @@ it("shows the closed tab's visible neighbor after another open tab drops out of 
   expect(document.activeElement?.textContent).toBe("Sort");
 });
 
+it("shows the next tab and moves focus to it when the shown tab drops out with focus inside", () => {
+  setup();
+  clickText("Open download");
+  clickText("Open settings");
+  clickText("Open sort");
+  click('#right-panel [role="tab"]:nth-child(3)');
+  expect(selected()).toBe("Settings");
+  // Focus is in the settings tab, as on its own Remove track button.
+  [...container.querySelectorAll<HTMLButtonElement>("#right-panel button")]
+    .find((button) => button.textContent === "Settings 0")!
+    .focus();
+
+  // The settings tab's track is removed, so the page stops listing it.
+  render(["assist", "download", "sort"]);
+  expect(tabs()).toEqual(["Assist", "Download", "Sort"]);
+  expect(selected()).toBe("Sort");
+  expect(document.activeElement?.getAttribute("role")).toBe("tab");
+  expect(document.activeElement?.textContent).toBe("Sort");
+});
+
 it("keeps a tab closed whose id the page stopped offering, when it offers it again", () => {
   setup();
   clickText("Open settings");

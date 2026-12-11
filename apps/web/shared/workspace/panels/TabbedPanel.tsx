@@ -209,7 +209,9 @@ export function TabbedPanel({
                   flex: "0 1 auto",
                   minWidth: 0,
                   alignSelf: "stretch",
-                  "&:focus-within [data-strip-scrollbar]": { opacity: 1, pointerEvents: "auto" },
+                  // Only shows it: the track stays clear of the pointer, so a click on a tab's
+                  // bottom edge still reaches the tab, and the thumb takes the pointer on hover.
+                  "&:focus-within [data-strip-scrollbar]": { opacity: 1 },
                 }}
               >
                 <Tabs
