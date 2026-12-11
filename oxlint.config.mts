@@ -224,6 +224,9 @@ export default {
     "genomebrowser/no-public-secret-env": "error",
     "genomebrowser/no-deprecated-mui-props": "error",
 
+    // Rules adopted from @cloudflare/oxlint-config.
+    "typescript/no-explicit-any": "error",
+
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
     "for-direction": "error",
@@ -380,6 +383,8 @@ export default {
       rules: {
         // Test harness components hand a hook's result to the test through an outer variable.
         "react/globals": "off",
+        // Tests cast module components to render them with hand-built props.
+        "typescript/no-explicit-any": "off",
         "genomebrowser/no-arbitrary-snapshots": "error",
         "no-restricted-imports": ["error", { patterns: [testImportRestriction] }],
       },
