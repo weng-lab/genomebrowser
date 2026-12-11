@@ -289,6 +289,9 @@ export default {
     "react/button-has-type": "error",
     // ES modules await at the top level instead of wrapping the entry point in a promise chain.
     "unicorn/prefer-top-level-await": "error",
+    // console.error and console.warn report failures; console.log, info, and debug are leftovers,
+    // except in CLIs and scripts, which print their output (see overrides).
+    "no-console": ["error", { allow: ["error", "warn"] }],
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
@@ -441,6 +444,16 @@ export default {
   },
   overrides: [
     ...libraries.map(libraryOverride),
+    {
+      // Command-line tools and build scripts print their results.
+      files: [
+        "packages/core/src/cli.ts",
+        "packages/create/src/**",
+        "**/scripts/**",
+        "**/*.e2e.mjs",
+      ],
+      rules: { "no-console": "off" },
+    },
     {
       files: ["packages/*/test/**", "apps/*/test/**", "**/*.test.*", "**/*.spec.*"],
       rules: {
