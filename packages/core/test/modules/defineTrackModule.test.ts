@@ -483,8 +483,8 @@ describe("defineTrackModule", () => {
   it("types renderer props with module config only", () => {
     type ExampleConfig = { url: string; enabled: boolean };
     const Renderer = (props: TrackRendererProps<ExampleConfig, null>) => {
-      props.config.url satisfies string;
-      props.id satisfies string;
+      expectTypeOf(props.config.url).toEqualTypeOf<string>();
+      expectTypeOf(props.id).toEqualTypeOf<string>();
       return null;
     };
 
@@ -509,8 +509,8 @@ describe("defineTrackModule", () => {
         dense: DenseRenderer,
       },
       tooltipComponent: ({ item, context }) => {
-        item.signalValue.toFixed(2);
-        context.config.url.toUpperCase();
+        expectTypeOf(item.signalValue).toEqualTypeOf<number>();
+        expectTypeOf(context.config.url).toEqualTypeOf<string>();
         return null;
       },
     });
@@ -525,8 +525,8 @@ describe("defineTrackModule", () => {
       },
       {
         onClick: (item, context) => {
-          item.signalValue.toFixed(2);
-          context.config.url.toUpperCase();
+          expectTypeOf(item.signalValue).toEqualTypeOf<number>();
+          expectTypeOf(context.config.url).toEqualTypeOf<string>();
         },
       },
     );

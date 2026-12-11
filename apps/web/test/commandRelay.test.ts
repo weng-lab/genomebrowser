@@ -186,6 +186,7 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     await Promise.all([long, short]);
   });
 
+  // oxlint-disable-next-line vitest/expect-expect -- Passes when every attaching stream ends before the timeout instead of hanging.
   it("ends a tab stream that was still attaching when the relay closed", async () => {
     for (const delayMs of [0, 1, 2, 5, 10, 20]) {
       const commands = relay({ heartbeatIntervalMs: 30_000 });

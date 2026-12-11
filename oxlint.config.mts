@@ -168,6 +168,8 @@ export default {
     "vitest/no-focused-tests": "error",
     // Vitest takes a failure message as the second argument.
     "vitest/valid-expect": ["error", { maxArgs: 2 }],
+    // Tests also assert through expect-named helpers such as expectResult.
+    "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*", "**.expect*"] }],
     "no-unused-vars": "error",
     eqeqeq: "error",
     "preserve-caught-error": "error",
