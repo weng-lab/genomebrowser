@@ -1,7 +1,6 @@
 import { Alert, Button, Stack, Typography } from "@mui/material";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { TrackSortOptionPicker } from "./trackSortOptionPicker";
 import {
   applyTrackSort,
@@ -94,6 +93,24 @@ export function TrackSortFormParts({
   if (appliedOrder !== undefined && !sameOrder(order, appliedOrder)) setAppliedOrder(undefined);
   const applied = appliedOrder !== undefined;
   const fieldsRef = useRef<HTMLDivElement>(null);
+  // Where focus goes once a removed row's Remove button is gone: the next row's option, or
+  // the picker when none is left.
+  const focusAfterRemove = useRef<{ next: string | undefined }>(undefined);
+  useLayoutEffect(() => {
+    const pending = focusAfterRemove.current;
+    if (pending === undefined) return;
+    focusAfterRemove.current = undefined;
+    const { next } = pending;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const fields = fieldsRef.current;
+    const target =
+      next === undefined
+        ? fields?.querySelector<HTMLElement>('input[role="combobox"]')
+        : [...(fields?.querySelectorAll<HTMLElement>("[data-sort-remove]") ?? [])].find(
+            (button) => button.dataset.sortRemove === next,
+          );
+    target?.focus();
+  });
 
   const valueTypes = JSON.parse(valueTypesKey) as TrackSortValueType[][];
   const described = options.map(({ id, label }, index) => ({
@@ -119,16 +136,8 @@ export function TrackSortFormParts({
    */
   const remove = (id: string) => {
     const index = rows.findIndex((row) => row.id === id);
-    const neighbor = rows[index + 1] ?? rows[index - 1];
-    flushSync(() => edit((current) => current.filter((level) => level.id !== id)));
-    if (document.activeElement && document.activeElement !== document.body) return;
-    const fields = fieldsRef.current;
-    const target = neighbor
-      ? [...(fields?.querySelectorAll<HTMLElement>("[data-sort-remove]") ?? [])].find(
-          (button) => button.dataset.sortRemove === neighbor.id,
-        )
-      : fields?.querySelector<HTMLElement>('input[role="combobox"]');
-    target?.focus();
+    focusAfterRemove.current = { next: (rows[index + 1] ?? rows[index - 1])?.id };
+    edit((current) => current.filter((level) => level.id !== id));
   };
   const reorder = (ids: readonly string[]) =>
     edit((current) => ids.flatMap((id) => current.find((level) => level.id === id) ?? []));
