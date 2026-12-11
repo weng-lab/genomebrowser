@@ -18,11 +18,11 @@ export const columnOverrides: TrackSelectColumnOverrides = {
 };
 ```
 
-Pass `columnOverrides` to TrackSelect. The collection must have the ID `signals` and expose the corresponding fields in its view.
+Pass `columnOverrides` to TrackSelect. The collection must have the ID `signals`, and its tracks must have the corresponding metadata fields.
 
 ## TrackSelectColumnOverride and TrackSelectColumnOverrides
 
-`TrackSelectColumnOverrides` is a read-only map shaped as `collectionId -> field -> TrackSelectColumnOverride`. A `TrackSelectColumnOverride` accepts every partial MUI `GridColDef` option except `field`, which always comes from the collection view.
+`TrackSelectColumnOverrides` is a read-only map shaped as `collectionId -> field -> TrackSelectColumnOverride`. A `TrackSelectColumnOverride` accepts every partial MUI `GridColDef` option except `field`, which always comes from the collection's metadata.
 
 ```ts
 type TrackSelectColumnOverride = Omit<Partial<GridColDef>, "field">;
@@ -31,7 +31,7 @@ type TrackSelectColumnOverrides = Readonly<
 >;
 ```
 
-`GridColDef` is the MUI X Data Grid Premium column type. Overrides are shallowly merged into generated columns. Setting `width` removes generated `flex` unless the override also supplies `flex`. Setting `renderCell` replaces the default truncating, tooltip-enabled renderer. Unknown collection IDs and fields are ignored. Overrides do not add fields to the collection view.
+`GridColDef` is the MUI X Data Grid Premium column type. Overrides are shallowly merged into generated columns. Setting `width` removes generated `flex` unless the override also supplies `flex`. Setting `renderCell` replaces the default truncating, tooltip-enabled renderer. Unknown collection IDs and fields are ignored. Overrides do not add columns. A `headerName` override also labels the field in the Group by field.
 
 ## withValueMarkers
 

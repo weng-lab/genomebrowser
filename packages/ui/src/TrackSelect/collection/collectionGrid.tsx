@@ -11,60 +11,51 @@ import type { CollectionGridRow, TrackSelectCollectionRecord } from "./collectio
 import { getCollectionColumns, type TrackSelectColumnOverrides } from "./collectionColumns";
 import { trackSelectPanelHeight } from "../trackSelectConstants";
 import { TrackSelectEmptyPanel } from "../trackSelectEmptyPanel";
-import type { TrackCollectionView } from "@weng-lab/genomebrowser";
 
-type CollectionGridProps = {
+type CollectionGridProps = Omit<CollectionDataGridProps, "collection"> & {
   collection: TrackSelectCollectionRecord | undefined;
-  view: TrackCollectionView | undefined;
-  selectedIds: Set<string>;
-  onSelectionChange: (selectedIds: Set<string>) => void;
-  columnOverrides?: TrackSelectColumnOverrides;
 };
 
 type CollectionDataGridProps = {
   collection: TrackSelectCollectionRecord;
-  view: TrackCollectionView;
+  /** Metadata fields that group the rows, outermost first. */
+  grouping: string[];
+  onGroupingChange: (grouping: string[]) => void;
   selectedIds: Set<string>;
   onSelectionChange: (selectedIds: Set<string>) => void;
   columnOverrides?: TrackSelectColumnOverrides;
 };
 
-export function CollectionGrid({
-  collection,
-  view,
-  selectedIds,
-  onSelectionChange,
-  columnOverrides,
-}: CollectionGridProps) {
-  if (!collection || !view) {
+export function CollectionGrid({ collection, ...props }: CollectionGridProps) {
+  if (!collection) {
     return <TrackSelectEmptyPanel>No track collection selected.</TrackSelectEmptyPanel>;
   }
 
+  // A new grouping gets a new grid. Regrouping in place lets MUI derive group selection from
+  // its previous row order, which can select tracks nobody chose.
   return (
     <CollectionDataGrid
-      key={`${collection.id}:${view.id}`}
+      key={JSON.stringify([collection.id, props.grouping])}
       collection={collection}
-      view={view}
-      selectedIds={selectedIds}
-      onSelectionChange={onSelectionChange}
-      columnOverrides={columnOverrides}
+      {...props}
     />
   );
 }
 
 function CollectionDataGrid({
   collection,
-  view,
+  grouping,
+  onGroupingChange,
   selectedIds,
   onSelectionChange,
   columnOverrides,
 }: CollectionDataGridProps) {
   const columns = useMemo(
-    () => getCollectionColumns(collection.id, view, columnOverrides),
-    [collection.id, columnOverrides, view],
+    () => getCollectionColumns(collection, columnOverrides),
+    [collection, columnOverrides],
   );
-  const [columnVisibilityModel, setColumnVisibilityModel] = useState<GridColumnVisibilityModel>(
-    () => getColumnVisibilityModel(view),
+  const [columnVisibilityModel, setColumnVisibilityModel] = useState(() =>
+    getGroupingVisibility(grouping),
   );
   const apiRef = useGridApiRef();
   const [gridSelectionModel, setGridSelectionModel] = useState<GridRowSelectionModel>(() => ({
@@ -95,9 +86,10 @@ function CollectionDataGrid({
           rows={collection.rows}
           columns={columns}
           getRowId={getRowId}
-          rowGroupingModel={view.grouping}
+          rowGroupingModel={grouping}
+          onRowGroupingModelChange={onGroupingChange}
           groupingColDef={{
-            leafField: view.leaf,
+            leafField: "title",
             display: "flex",
             minWidth: 300,
             maxWidth: 500,
@@ -166,14 +158,15 @@ function selectionModelsAreEqual(left: GridRowSelectionModel, right: GridRowSele
   return true;
 }
 
-function getColumnVisibilityModel(view: TrackCollectionView) {
+/**
+ * Columns hidden when the grid opens: the ID always; while grouped, the grouped fields, whose
+ * values label the group rows, and the title, which labels each track in the grouping column.
+ */
+function getGroupingVisibility(grouping: readonly string[]): GridColumnVisibilityModel {
   const visibility: GridColumnVisibilityModel = { id: false };
+  if (grouping.length === 0) return visibility;
 
-  for (const column of view.columns) {
-    if (column.hidden) visibility[column.field] = false;
-  }
-  for (const field of view.grouping) visibility[field] = false;
-  if (view.grouping.length > 0) visibility[view.leaf] = false;
-
+  visibility.title = false;
+  for (const field of grouping) visibility[field] = false;
   return visibility;
 }

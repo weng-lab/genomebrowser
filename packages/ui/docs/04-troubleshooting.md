@@ -20,7 +20,7 @@ When relying on `defaultTrackIds`, keep TrackSelect mounted even while it is clo
 
 ## The collection fails to open
 
-Read the collection validation error. Confirm that every track type is registered and every config matches its module. Remove unsupported properties, give collections unique IDs, and give tracks unique IDs within each collection. Check that metadata fields used for columns and grouping exist in the collection entries.
+Read the collection validation error. Confirm that every track type is registered and every config matches its module. Remove unsupported properties, give collections unique IDs, and give tracks unique IDs within each collection. Check that each field in a collection's `grouping` is a metadata field of at least one entry.
 
 Use the same modules for collection schema generation, validation, and the runtime store. TypeScript's `satisfies` checks structure but does not replace runtime validation.
 
@@ -30,7 +30,7 @@ Validation also runs while TrackSelect is closed. An application loading externa
 
 Initialization uses `initialTrackIds` when supplied, otherwise `defaultTrackIds`. Passing `[]` explicitly clears collection tracks; omitting both preserves the initial store.
 
-TrackSelect can reapply the initial selection when it remounts, receives a different store, or its collection, view, or track IDs change. Changing `maxTracks` or the IDs used for initialization also reapplies it.
+TrackSelect can reapply the initial selection when it remounts, receives a different store, or its collection or track IDs change. Changing `maxTracks` or the IDs used for initialization also reapplies it.
 
 Keep the picker mounted and use `open` for visibility. Keep restored IDs stable rather than feeding every live track change back into `initialTrackIds`.
 
@@ -46,7 +46,7 @@ Initial and default lists must contain unique, known qualified IDs in the form `
 
 A failed creation, invalid interaction resolver result, or rejected store update leaves the store unchanged and keeps the dialog open with an error. Read that error and check the selected entries against their registered modules. Resolver output may contain only supported callback functions.
 
-Newly selected tracks follow the active view's grouping and collection source order. Existing tracks retain their relative order. Reset restores the supplied default order in the draft; Submit then applies it. See [TrackSelect](03-reference/03-trackSelection/TrackSelect.md).
+Newly selected tracks follow the collection's current grouping and collection source order. Existing tracks retain their relative order. Reset restores the supplied default order in the draft; Submit then applies it. See [TrackSelect](03-reference/03-trackSelection/TrackSelect.md).
 
 ## A fixed track disappears or its source becomes read-only
 

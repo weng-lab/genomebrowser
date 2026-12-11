@@ -1,5 +1,6 @@
 import { grey } from "@mui/material/colors";
 import { alpha, createTheme, type Theme } from "@mui/material/styles";
+import type {} from "@mui/x-data-grid-premium/themeAugmentation";
 import { tokens } from "./tokens";
 
 declare module "@mui/material/styles" {
@@ -141,6 +142,23 @@ export const theme = createTheme({
           borderRadius: controlRadius(theme),
         }),
         action: ({ theme }) => ({ "& .MuiButton-root": { color: theme.palette.secondary.main } }),
+      },
+    },
+    // Data grids sit on the page, so their rows and header take the page's white rather than the
+    // paper color, and column dividers use the divider color, which the grid would otherwise
+    // lighten almost to white.
+    MuiDataGrid: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          // Doubled to outweigh the grid's own variables, which it sets with one class.
+          "&&": {
+            "--DataGrid-t-color-background-base": theme.palette.background.default,
+            "--DataGrid-t-header-background-base": theme.palette.background.default,
+          },
+          // Dividers go between columns, not at the grid's right edge.
+          "& .MuiDataGrid-columnHeader--last .MuiDataGrid-columnSeparator": { display: "none" },
+        }),
+        columnSeparator: ({ theme }) => ({ color: theme.palette.divider }),
       },
     },
     MuiTooltip: {

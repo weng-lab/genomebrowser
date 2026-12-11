@@ -2,7 +2,7 @@
 
 // TEMPORARY PLACEMENT (#368): adding tracks from URLs lives in this dialog until the collections
 // design settles. The review flow is expected to move into that design, so keep it independent of
-// the dialog and of the session, which it reaches only through `addTracksFromUrls` in `add`.
+// where the tracks go, which the caller's `add` decides: the open session, or a collection.
 
 import Close from "@mui/icons-material/Close";
 import UploadFile from "@mui/icons-material/UploadFile";
@@ -14,9 +14,7 @@ import {
   metadataFromRows,
   metadataRows,
   type TrackMetadataRow,
-  type TrackStoreInstance,
 } from "@weng-lab/genomebrowser";
-import { createDbSnpTrackSet } from "@weng-lab/genomebrowser-tracks/dbsnp";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isHexColor } from "../../../platform/color";
 import { Button } from "../../../shared/ui/Button";
@@ -26,15 +24,14 @@ import { ModalDialog, ModalDialogLayout } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { sortByPriority, type LineError } from "../customTracks";
-import { maxSessionTracks } from "../limits";
 import { readTrackFile, readTracks } from "../trackInput";
 import {
-  addTracksFromUrls,
   defaultColor,
   headerBedPreset,
   titleFromUrl,
   typeFromUrl,
   type TrackRequest,
+  type UrlTracksOutcome,
 } from "../urlTracks";
 import {
   bigBedPresetSchema,
@@ -47,18 +44,25 @@ import {
 } from "../urlTrackTypes";
 
 type AddTracksDialogProps = {
-  trackStore: TrackStoreInstance;
-  showDbSnp: boolean;
+  /** Adds the checked requests, every one or none, such as to the open session. */
+  add: AddTracks;
+  addDbSnp?: () => string | undefined;
   open: boolean;
   onClose: () => void;
 };
+
+/** Adds track requests, every one or none, until `signal` aborts. */
+export type AddTracks = (
+  requests: TrackRequest[],
+  signal: AbortSignal,
+) => Promise<UrlTracksOutcome>;
 
 /**
  * Adds tracks from pasted or uploaded file URLs, UCSC track lines, or a table of tracks. Reviewing
  * reads the text into one row per track, which can be edited; adding checks every file and adds
  * all the rows or none, showing each failure on its row.
  */
-export function AddTracksDialog({ trackStore, showDbSnp, open, onClose }: AddTracksDialogProps) {
+export function AddTracksDialog({ add, addDbSnp, open, onClose }: AddTracksDialogProps) {
   // The add in progress. Every way of closing stops it at once, since the content stays mounted
   // while the dialog fades out, and an add that ended then would still add its tracks.
   const pending = useRef<AbortController>(undefined);
@@ -79,12 +83,7 @@ export function AddTracksDialog({ trackStore, showDbSnp, open, onClose }: AddTra
   return (
     <ModalDialog open={open} onClose={close} fullWidth maxWidth="md">
       {/* The dialog unmounts its content once closed, so each opening starts empty. */}
-      <AddTracksForm
-        trackStore={trackStore}
-        showDbSnp={showDbSnp}
-        startAdd={startAdd}
-        onClose={close}
-      />
+      <AddTracksForm add={add} addDbSnp={addDbSnp} startAdd={startAdd} onClose={close} />
     </ModalDialog>
   );
 }
@@ -109,14 +108,14 @@ const exampleUrl = "/templates/genome-browser-tracks-example.xlsx";
 const optionalText = (value: string) => value.trim() || undefined;
 
 type AddTracksFormProps = {
-  trackStore: TrackStoreInstance;
-  showDbSnp: boolean;
+  add: AddTracks;
+  addDbSnp?: () => string | undefined;
   /** Starts an add, returning the signal that closing the dialog aborts. */
   startAdd: () => AbortSignal;
   onClose: () => void;
 };
 
-function AddTracksForm({ trackStore, showDbSnp, startAdd, onClose }: AddTracksFormProps) {
+function AddTracksForm({ add: addRequests, addDbSnp, startAdd, onClose }: AddTracksFormProps) {
   const [text, setText] = useState("");
   // The lines or table rows that can't be tracks, which stop the review.
   const [failedLines, setFailedLines] = useState<{ unit: "Line" | "Row"; errors: LineError[] }>();
@@ -204,7 +203,7 @@ function AddTracksForm({ trackStore, showDbSnp, startAdd, onClose }: AddTracksFo
     setAdding(true);
     setError(undefined);
     try {
-      const outcome = await addTracksFromUrls(trackStore, requests, signal);
+      const outcome = await addRequests(requests, signal);
       if (signal.aborted) return;
       if (outcome.ok) onClose();
       else if (outcome.failures) {
@@ -216,27 +215,6 @@ function AddTracksForm({ trackStore, showDbSnp, startAdd, onClose }: AddTracksFo
     } finally {
       setAdding(false);
     }
-  }
-
-  function addDbSnp() {
-    const { tracks, trackSets } = createDbSnpTrackSet();
-    const state = trackStore.getState();
-    if (
-      state.trackSets.some(({ id }) => id === trackSets[0].id) ||
-      tracks.some(({ base }) => state.getTrack(base.id))
-    ) {
-      setError("This session already contains dbSNP 155 tracks.");
-      return;
-    }
-    if (state.tracks.length + tracks.length > maxSessionTracks) {
-      setError(
-        `A session holds at most ${maxSessionTracks} tracks. Leave room for both dbSNP tracks.`,
-      );
-      return;
-    }
-    const result = state.applyTrackChanges({ add: tracks, addTrackSets: trackSets });
-    if (result.ok) onClose();
-    else setError(result.error);
   }
 
   const failed = rows?.filter((row) => row.failure).length ?? 0;
@@ -286,9 +264,16 @@ function AddTracksForm({ trackStore, showDbSnp, startAdd, onClose }: AddTracksFo
     >
       {rows === undefined ? (
         <>
-          {showDbSnp && (
+          {addDbSnp && (
             <Box>
-              <Button variant="neutral" onClick={addDbSnp}>
+              <Button
+                variant="neutral"
+                onClick={() => {
+                  const error = addDbSnp();
+                  if (error === undefined) onClose();
+                  else setError(error);
+                }}
+              >
                 Add dbSNP 155 track set
               </Button>
             </Box>

@@ -26,6 +26,7 @@ Reference it in a collection file for module-aware completion and structural che
 ```json
 {
   "$schema": "./trackCollection.schema.json",
+  "version": 1,
   "assembly": "hg38",
   "id": "signals",
   "tracks": [
@@ -49,6 +50,7 @@ import { trackModules } from "./trackModules";
 const datasets = [{ id: "signal", title: "Signal", url: "YOUR_URL_HERE" }];
 
 export const authoredCollection = {
+  version: 1,
   assembly: "hg38",
   id: "signals",
   tracks: datasets.map(({ id, title, url }) => ({
@@ -87,16 +89,17 @@ TrackSelect handles validation and selected-track creation for its supplied coll
 
 ## TrackCollection
 
-`TrackCollection<Modules>` describes authored input. `Modules` defaults to `readonly AnyTrackModule[]` for general collection handling. Supply `typeof trackModules` to derive a union of entries from specific modules. Views may omit defaults; validated views have `grouping` and `leaf` resolved.
+`TrackCollection<Modules>` describes authored input. `Modules` defaults to `readonly AnyTrackModule[]` for general collection handling. Supply `typeof trackModules` to derive a union of entries from specific modules.
 
 | Field         | Type                  | Default  | Description                                                                                                                      |
 | ------------- | --------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `$schema`     | `string`              | Omitted  | Non-empty schema reference for JSON editors. Core preserves it without fetching the schema.                                      |
+| `version`     | `1`                   | Required | The collection format's version. A change to the format increases it, so collections saved in an earlier format can be migrated. |
 | `assembly`    | `string`              | Required | Non-empty assembly identifier. Core preserves its exact spelling; the application decides whether it matches the active browser. |
 | `id`          | `string`              | Required | Non-empty collection identifier. Applications combining collections must ensure unique IDs.                                      |
 | `label`       | `string`              | Omitted  | Optional non-empty display name.                                                                                                 |
 | `description` | `string`              | Omitted  | Optional non-empty descriptive text.                                                                                             |
-| `views`       | Array of view inputs  | Omitted  | If supplied, at least one view. View input may omit `grouping` and `leaf`.                                                       |
+| `grouping`    | `string[]`            | Omitted  | Metadata fields that group the tracks when a collection UI opens the collection, outermost first. See [grouping](#grouping).     |
 | `tracks`      | Array of track inputs | Required | Authored entries in collection order. May be empty; track IDs must be unique within a validated collection.                      |
 
 A collection does not contain chromosome lengths, viewport state, highlights, or selection mode. Its assembly ID does not perform preset lookup or alias matching. Use separate collections for different assemblies. Objects reject unknown collection-level fields.
@@ -124,39 +127,36 @@ Collection entries reject `source` and interaction callbacks. Supply runtime own
 
 When serializing runtime tracks, config must still satisfy the module's creation input. A transformed runtime config is not necessarily valid collection input; preserve authored values or explicitly convert them back to input form.
 
-### Metadata in views
+### Metadata columns
 
-Entries use the same [TrackMetadata](../03-trackDefinition/trackInstances.md#trackmetadata) as runtime tracks. The built-in view fields are `id`, `title`, and `type`. All other referenced fields must exist in every track's metadata. Avoid using those built-in names as metadata keys because collection UI treats them as built-in values.
+Entries use the same [TrackMetadata](../03-trackDefinition/trackInstances.md#trackmetadata) as runtime tracks. Entries don't need the same fields. A collection UI shows the track's title and a column for each metadata field, in the order the tracks first use them ([`trackMetadataFields`](#trackmetadatafields)), so write each entry's keys in the order the columns should appear, named as they should be labeled.
 
-## Views and columns
+Don't use `id`, `title`, or `type` ([`builtInTrackFields`](../03-trackDefinition/trackMetadataEditor.md#builtintrackfields)) as metadata keys: a collection UI shows the track's own ID, title, and type under those names.
 
-Views describe ways a collection UI can organize tracks. Core validates their structure and field references; rendering and selection behavior belong to the UI consuming them.
+### Grouping
 
-### TrackCollectionView
+`grouping` names metadata fields, outermost first. A collection UI opens the collection grouped by them, and people can change the grouping from there. For example, `["Biosample", "Assay"]` groups tracks by biosample, then by assay within each biosample.
 
-`TrackCollectionView` describes a validated view with defaults resolved. For authoring, use the view input type within `TrackCollection["views"]`.
+`validateTrackCollection` checks that each field is a metadata key of at least one track, isn't one of the built-in fields, and isn't repeated. A track may lack some grouping fields; TrackSelect groups it by the ones it has.
 
-| Field         | Type                      | Default   | Description                                                  |
-| ------------- | ------------------------- | --------- | ------------------------------------------------------------ |
-| `id`          | `string`                  | Required  | Non-empty view ID, unique within the collection.             |
-| `label`       | `string`                  | Required  | Non-empty display name.                                      |
-| `description` | `string`                  | Omitted   | Optional non-empty descriptive text.                         |
-| `columns`     | `TrackCollectionColumn[]` | Required  | Non-empty list of available fields.                          |
-| `grouping`    | `string[]`                | `[]`      | Non-empty field names in outermost-to-innermost group order. |
-| `leaf`        | `string`                  | `"title"` | Non-empty field name used to label a final track item.       |
+## trackMetadataFields
 
-`validateTrackCollection` checks view structure, ID uniqueness, and references to track metadata, and applies these defaults. View objects reject unknown fields.
+```ts
+function trackMetadataFields(
+  tracks: readonly { metadata?: Readonly<Record<string, unknown>> }[],
+): string[];
+```
 
-### TrackCollectionColumn
+Returns the metadata fields the tracks use, in the order they first appear, without the built-in fields. It accepts collection entries or runtime tracks. Collection UI uses it to choose its columns.
 
-| Field         | Type      | Default  | Description                                         |
-| ------------- | --------- | -------- | --------------------------------------------------- |
-| `field`       | `string`  | Required | Non-empty built-in field or metadata key.           |
-| `label`       | `string`  | Omitted  | Optional non-empty column label.                    |
-| `description` | `string`  | Omitted  | Optional non-empty column description.              |
-| `width`       | `number`  | Omitted  | Positive finite preferred column width.             |
-| `hidden`      | `boolean` | Omitted  | Initial visibility preference for the consuming UI. |
+```ts
+import { trackMetadataFields } from "@weng-lab/genomebrowser";
 
-These are schema defaults. Label fallbacks, column sizing, and visibility behavior depend on the UI component.
+trackMetadataFields([
+  { metadata: { Assay: "DNase-seq" } },
+  { metadata: { Biosample: "heart", Assay: "ATAC-seq" } },
+]);
+// ["Assay", "Biosample"]
+```
 
 See [this reference area](README.md) or the [complete export index](../README.md#public-export-index) for related APIs.

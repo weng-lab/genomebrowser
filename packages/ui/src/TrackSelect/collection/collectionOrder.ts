@@ -1,31 +1,19 @@
-import type { TrackCollectionView } from "@weng-lab/genomebrowser";
 import type { CollectionGridRow, TrackSelectCollectionRecord } from "./collectionCompilation";
-import { groupRowsByField } from "./collectionGrouping";
+import { groupRows } from "./collectionGrouping";
 
+/** Orders a collection's selected rows as the grid shows them under `grouping`. */
 export function getOrderedSelectedRows(
   collection: TrackSelectCollectionRecord,
-  view: TrackCollectionView,
+  grouping: readonly string[],
   selectedIds: Set<string>,
 ) {
   const selectedRows = collection.rows.filter((row) => selectedIds.has(row.id));
-  return flattenRowsByGrouping(selectedRows, view.grouping);
+  return flattenGroups(selectedRows, grouping);
 }
 
-function flattenRowsByGrouping(rows: CollectionGridRow[], grouping: string[]) {
-  if (grouping.length === 0) return rows;
-  return flattenGroup(rows, grouping, 0);
-}
+function flattenGroups(rows: CollectionGridRow[], fields: readonly string[]): CollectionGridRow[] {
+  if (fields.length === 0) return rows;
 
-function flattenGroup(
-  rows: CollectionGridRow[],
-  grouping: string[],
-  depth: number,
-): CollectionGridRow[] {
-  if (depth >= grouping.length) return rows;
-
-  const groupedRows = groupRowsByField(rows, grouping[depth], (row) => row.id);
-
-  return Array.from(groupedRows.values()).flatMap((group) =>
-    flattenGroup(group, grouping, depth + 1),
-  );
+  const { ungrouped, groups } = groupRows(rows, fields);
+  return [...ungrouped, ...groups.flatMap((group) => flattenGroups(group.rows, group.fields))];
 }

@@ -2,6 +2,11 @@ import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { vi } from "vitest";
 import { accountSettingsSchema, agentPreferencesSchema } from "../features/account/settings";
 import { maxSessionBytes } from "../features/browser/limits";
+import {
+  defaultCollectionName,
+  type Collection,
+  type NewTrack,
+} from "../features/collections/schema";
 import { sessionInputSchema, sessionUpdateSchema } from "../features/sessions/schema";
 import {
   applySessionPatch,
@@ -59,6 +64,8 @@ export function installSessionServer() {
     settingsRequests: [] as (boolean | "GET")[],
     /** Saved sessions of any owner, by ID. */
     stored,
+    /** The signed-in user's collections, as the collections routes these tests use keep them. */
+    collections: [] as Collection[],
     add(name: string, snapshot: SessionSnapshot, owner?: string): string {
       const id = crypto.randomUUID();
       const now = new Date();
@@ -132,6 +139,35 @@ export function installSessionServer() {
       server.hold(method).lose();
     },
   };
+
+  // Listing collections, and saving tracks to the default collection. The Library needs no server.
+  function collectionsRoute(url: URL, init: RequestInit) {
+    if (!server.user) return rejected("UNAUTHENTICATED", 401);
+    if (url.pathname === "/api/collections" && (init.method ?? "GET") === "GET")
+      return json({ collections: server.collections });
+    if (url.pathname !== "/api/collections/default/tracks")
+      throw new Error(`Unexpected request ${url.pathname}`);
+    const { tracks } = JSON.parse(init.body as string) as { tracks: NewTrack[] };
+    const added = tracks.map((track) => ({ ...track, id: crypto.randomUUID() }));
+    const now = new Date();
+    const existing = server.collections.find(({ isDefault }) => isDefault);
+    const collection: Collection = existing
+      ? { ...existing, tracks: [...existing.tracks, ...added], updatedAt: now }
+      : {
+          id: crypto.randomUUID(),
+          assembly: "hg38",
+          name: defaultCollectionName,
+          isDefault: true,
+          tracks: added,
+          createdAt: now,
+          updatedAt: now,
+        };
+    server.collections = [
+      ...server.collections.filter(({ id }) => id !== collection.id),
+      collection,
+    ];
+    return json({ collection, added: added.map(({ id }) => id) });
+  }
 
   function json(body: unknown, status = 200) {
     return Response.json(body, { status });
@@ -264,6 +300,7 @@ export function installSessionServer() {
       }
       return json({ text: server.agentPreferences.get(owner) ?? "" });
     }
+    if (url.pathname.startsWith("/api/collections")) return collectionsRoute(url, init);
     const settings = url.pathname === "/api/account/settings";
     if (!settings && !url.pathname.startsWith("/api/sessions"))
       throw new Error(`Unexpected request ${input}`);

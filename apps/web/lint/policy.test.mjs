@@ -365,7 +365,10 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
       ["apps/web/features/browser/probe.ts", "../agent/useAgentSession", false],
       ["apps/web/features/browser/probe.ts", "../account/settings", false],
       ["apps/web/features/account/probe.ts", "../sessions/SessionProvider", false],
-      ["apps/web/features/collections/probe.ts", "../browser/region", false],
+      ["apps/web/features/collections/probe.ts", "../browser/region", true],
+      ["apps/web/features/collections/server/probe.ts", "../../account/server/identity", true],
+      ["apps/web/features/collections/probe.ts", "../sessions/schema", false],
+      ["apps/web/features/browser/probe.ts", "../collections/schema", false],
       ["apps/web/features/brandnew/probe.ts", "../sessions/schema", false],
       ["apps/web/features/sessions/probe.ts", "../brandnew/helper", false],
 

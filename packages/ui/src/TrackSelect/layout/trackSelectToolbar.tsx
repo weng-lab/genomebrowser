@@ -1,17 +1,18 @@
-import Typography from "@mui/material/Typography";
+import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import MenuItem from "@mui/material/MenuItem";
-import Select, { type SelectChangeEvent } from "@mui/material/Select";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import { getFieldLabel, type TrackSelectColumnOverrides } from "../collection/collectionColumns";
 import { useTrackSelect } from "../session/trackSelectContext";
 
-export function TrackSelectToolbar() {
+export function TrackSelectToolbar({
+  columnOverrides,
+}: {
+  columnOverrides?: TrackSelectColumnOverrides;
+}) {
   const { state, actions } = useTrackSelect();
-  const { collections, screen, activeCollection, activeView } = state;
-
-  function handleViewChange(event: SelectChangeEvent) {
-    actions.selectView(event.target.value);
-  }
+  const { collections, screen, activeCollection, activeGrouping } = state;
 
   return (
     <Box
@@ -41,23 +42,19 @@ export function TrackSelectToolbar() {
           {activeCollection.label} · {activeCollection.assembly}
         </Typography>
       ) : null}
-      {screen === "collection-detail" &&
-      activeCollection &&
-      activeView &&
-      activeCollection.views.length > 1 ? (
-        <Select
+      {screen === "collection-detail" && activeCollection && activeCollection.fields.length > 0 ? (
+        // Fields are added outermost first; the grid's column menus change the same grouping.
+        <Autocomplete
+          multiple
           size="small"
-          inputProps={{ "aria-label": "Collection view" }}
-          value={activeView.id}
-          onChange={handleViewChange}
-          sx={{ minWidth: 180 }}
-        >
-          {activeCollection.views.map((view) => (
-            <MenuItem key={view.id} value={view.id}>
-              {view.label}
-            </MenuItem>
-          ))}
-        </Select>
+          filterSelectedOptions
+          options={activeCollection.fields}
+          value={activeGrouping}
+          onChange={(_event, grouping) => actions.setGrouping(grouping)}
+          getOptionLabel={(field) => getFieldLabel(activeCollection.id, field, columnOverrides)}
+          renderInput={(params) => <TextField {...params} label="Group by" />}
+          sx={{ minWidth: 240, maxWidth: 480 }}
+        />
       ) : null}
     </Box>
   );

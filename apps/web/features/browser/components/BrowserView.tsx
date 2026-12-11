@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { GenomeBrowser } from "@weng-lab/genomebrowser";
+import { createDbSnpTrackSet } from "@weng-lab/genomebrowser-tracks/dbsnp";
 import { ControlToolbar, DownloadImageDialog, TrackSortDialog } from "@weng-lab/genomebrowser-ui";
 import Box from "@mui/material/Box";
 import DownloadIcon from "@mui/icons-material/Download";
@@ -10,7 +11,9 @@ import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import SortIcon from "@mui/icons-material/Sort";
 import { Button } from "../../../shared/ui/Button";
 import { useBrowserSvgRef } from "../BrowserSvg";
+import { maxSessionTracks } from "../limits";
 import { getTrackSortOptions } from "../trackSort";
+import { addTracksFromUrls } from "../urlTracks";
 import { AddTracksDialog } from "./AddTracksDialog";
 
 export type BrowserViewProps = {
@@ -54,6 +57,22 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
     setSortOpen(true);
   };
 
+  function addDbSnp() {
+    const { tracks, trackSets } = createDbSnpTrackSet();
+    const state = useTrackStore.getState();
+    if (
+      state.trackSets.some(({ id }) => id === trackSets[0].id) ||
+      tracks.some(({ base }) => state.getTrack(base.id))
+    ) {
+      return "This session already contains dbSNP 155 tracks.";
+    }
+    if (state.tracks.length + tracks.length > maxSessionTracks) {
+      return `A session holds at most ${maxSessionTracks} tracks. Leave room for both dbSNP tracks.`;
+    }
+    const result = state.applyTrackChanges({ add: tracks, addTrackSets: trackSets });
+    return result.ok ? undefined : result.error;
+  }
+
   return (
     <>
       <Box key={locked ? "locked" : "free"} sx={{ mb: 2 }}>
@@ -92,8 +111,8 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
         onClose={() => setDownloadOpen(false)}
       />
       <AddTracksDialog
-        trackStore={useTrackStore}
-        showDbSnp={supportsDbSnp}
+        add={(requests, signal) => addTracksFromUrls(useTrackStore, requests, signal)}
+        addDbSnp={supportsDbSnp ? addDbSnp : undefined}
         open={addOpen && !locked}
         onClose={() => setAddOpen(false)}
       />

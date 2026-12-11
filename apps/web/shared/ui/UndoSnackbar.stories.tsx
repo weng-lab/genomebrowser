@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Button } from "./Button";
 import { UndoSnackbar } from "./UndoSnackbar";
 
-function UndoSnackbarExample() {
+function UndoSnackbarExample({ horizontal }: { horizontal?: "left" | "center" }) {
   const [deleted, setDeleted] = useState<number>();
   const count = useRef(0);
   return (
@@ -22,6 +22,7 @@ function UndoSnackbarExample() {
         message={`Deleted session ${deleted}`}
         onUndo={() => setDeleted(undefined)}
         onClose={() => setDeleted(undefined)}
+        horizontal={horizontal}
       />
     </>
   );
@@ -36,3 +37,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+/** Clear of a side panel's buttons, as the Collections notices sit. */
+export const Centered: Story = {
+  args: { horizontal: "center" },
+};

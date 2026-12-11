@@ -1,8 +1,7 @@
 import { createElement } from "react";
 import type { GridColDef, GridRenderCellParams } from "@mui/x-data-grid-premium";
 import { DataGridCellValue, ValueMarkerCell } from "./CollectionCells";
-import type { CollectionGridRow } from "./collectionCompilation";
-import type { TrackCollectionColumn, TrackCollectionView } from "@weng-lab/genomebrowser";
+import type { CollectionGridRow, TrackSelectCollectionRecord } from "./collectionCompilation";
 
 export type TrackSelectColumnOverride = Omit<Partial<GridColDef>, "field">;
 
@@ -16,30 +15,42 @@ export type ValueMarkerConfig = {
 
 export type ValueMarkerMap = Readonly<Record<string, string | ValueMarkerConfig>>;
 
-const builtInLabels: Record<string, string> = {
-  id: "ID",
-  title: "Title",
-  type: "Type",
-};
+const builtInLabels = new Map([
+  ["id", "ID"],
+  ["title", "Track"],
+]);
 
+type ColumnSource = Pick<TrackSelectCollectionRecord, "id" | "fields">;
+
+/**
+ * The grid's columns: the track's ID (hidden) and title, then one column for each metadata
+ * field, in the order the tracks first use them. Host overrides apply last.
+ */
 export function getCollectionColumns(
-  collectionId: string,
-  view: TrackCollectionView,
+  collection: ColumnSource,
   columnOverrides?: TrackSelectColumnOverrides,
 ): GridColDef<CollectionGridRow>[] {
-  const viewColumnsByField = new Map(view.columns.map((column) => [column.field, column]));
-  const collectionOverrides = columnOverrides?.[collectionId];
+  const collectionOverrides = columnOverrides?.[collection.id];
 
-  return getViewFields(view).map((field) => {
+  return ["id", "title", ...collection.fields].map((field) => {
     const override = collectionOverrides?.[field];
 
     return {
-      ...getColumn(field, viewColumnsByField.get(field)),
+      ...getColumn(field),
       ...(override?.width !== undefined && override.flex === undefined ? { flex: undefined } : {}),
       ...override,
       field,
     };
   });
+}
+
+/** A field's column header, as the grid shows it. */
+export function getFieldLabel(
+  collectionId: string,
+  field: string,
+  columnOverrides?: TrackSelectColumnOverrides,
+) {
+  return columnOverrides?.[collectionId]?.[field]?.headerName ?? builtInLabels.get(field) ?? field;
 }
 
 export function withValueMarkers(markers: ValueMarkerMap): TrackSelectColumnOverride {
@@ -61,27 +72,18 @@ export function withValueMarkers(markers: ValueMarkerMap): TrackSelectColumnOver
   };
 }
 
-function getColumn(
-  field: string,
-  column: TrackCollectionColumn | undefined,
-): GridColDef<CollectionGridRow> {
+function getColumn(field: string): GridColDef<CollectionGridRow> {
   return {
     field,
-    headerName: column?.label ?? builtInLabels[field] ?? field,
-    description: column?.description,
-    width: column?.width,
-    flex: column?.width ? undefined : 1,
+    headerName: builtInLabels.get(field) ?? field,
+    flex: 1,
     minWidth: 120,
+    // The title labels each track in the grouping column, and IDs are unique.
+    groupable: !builtInLabels.has(field),
     renderCell: renderDefaultCell,
   };
 }
 
 function renderDefaultCell(params: GridRenderCellParams<CollectionGridRow>) {
   return createElement(DataGridCellValue, { value: params.formattedValue ?? params.value });
-}
-
-function getViewFields(view: TrackCollectionView) {
-  return [
-    ...new Set(["id", ...view.columns.map((column) => column.field), ...view.grouping, view.leaf]),
-  ];
 }

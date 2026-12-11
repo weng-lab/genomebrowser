@@ -27,13 +27,23 @@ type UndoSnackbarProps = {
    * otherwise be lost with the offer.
    */
   focusAfterUndo?: () => HTMLElement | null | undefined;
+  /** Where along the bottom the offer sits, such as clear of a side panel's buttons. */
+  horizontal?: "left" | "center";
 };
 
 /**
- * A short offer at the bottom left to undo what was just done. When that took away what had
- * focus, such as a deleted list row, Undo takes focus, so the keyboard can reach it.
+ * A short offer at the bottom of the page, at the left unless placed elsewhere, to undo what was
+ * just done. When that took away what had focus, such as a deleted list row, Undo takes focus,
+ * so the keyboard can reach it.
  */
-export function UndoSnackbar({ id, message, onUndo, onClose, focusAfterUndo }: UndoSnackbarProps) {
+export function UndoSnackbar({
+  id,
+  message,
+  onUndo,
+  onClose,
+  focusAfterUndo,
+  horizontal = "left",
+}: UndoSnackbarProps) {
   // The last offer stays while it fades out.
   const [shown, setShown] = useState({ id, message });
   if (id !== undefined && (id !== shown.id || message !== shown.message)) setShown({ id, message });
@@ -61,7 +71,7 @@ export function UndoSnackbar({ id, message, onUndo, onClose, focusAfterUndo }: U
         // The time runs while the user is in another window, so it cannot wait indefinitely.
         disableWindowBlurListener
         onClose={close}
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        anchorOrigin={{ vertical: "bottom", horizontal }}
         action={
           <UndoButton
             onUndo={onUndo}

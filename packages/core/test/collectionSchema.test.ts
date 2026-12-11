@@ -3,8 +3,8 @@ import { z } from "zod";
 import {
   createTrackStore,
   defineTrackModule,
+  trackMetadataFields,
   type TrackCollection,
-  type TrackCollectionView,
 } from "../src/lib";
 import { generateTrackCollectionJsonSchema } from "../src/lib";
 import { validateTrackCollection } from "../src/lib";
@@ -30,17 +30,11 @@ describe("TrackSelect collection schemas", () => {
   const registry = createTrackStore({ modules: [signalModule] }).getState().registry;
 
   const validCollection = {
+    version: 1,
     assembly: "hg38",
     id: "catalog",
     label: "Collection",
-    views: [
-      {
-        id: "default",
-        label: "Default",
-        columns: [{ field: "assay" }],
-        leaf: "title",
-      },
-    ],
+    grouping: ["assay"],
     tracks: [
       {
         base: {
@@ -70,30 +64,56 @@ describe("TrackSelect collection schemas", () => {
     });
   });
 
-  it("requires an own metadata property when a view field uses an inherited name", () => {
-    const views = [
-      {
-        id: "default",
-        label: "Default",
-        columns: [{ field: "constructor" }],
-        leaf: "title",
-      },
-    ];
+  it("accepts grouping by metadata that only some tracks have", () => {
+    const second = { ...validCollection.tracks[0], base: { id: "signal-2", title: "Signal 2" } };
+    const collection = {
+      ...validCollection,
+      grouping: ["assay", "biosample"],
+      tracks: [
+        { ...validCollection.tracks[0], metadata: { assay: "DNase" } },
+        { ...second, metadata: { biosample: "heart" } },
+      ],
+    };
 
-    expect(() => validateTrackCollection({ ...validCollection, views }, registry.modules)).toThrow(
-      /metadata is missing "constructor"/,
+    expect(validateTrackCollection(collection, registry.modules).grouping).toEqual([
+      "assay",
+      "biosample",
+    ]);
+  });
+
+  it("rejects grouping by fields that aren't any track's metadata", () => {
+    const invalid = (grouping: string[]) => () =>
+      validateTrackCollection({ ...validCollection, grouping }, registry.modules);
+
+    expect(invalid(["biosample"])).toThrow(
+      'grouping.0 names "biosample", which no track has in its metadata',
     );
-
+    expect(invalid(["assay", "assay"])).toThrow('grouping.1 repeats "assay"');
+    expect(invalid(["title"])).toThrow(
+      'grouping.0 names the built-in field "title", not a metadata field',
+    );
+    // Inherited names are not metadata unless a track sets them itself.
+    expect(invalid(["constructor"])).toThrow(/no track has in its metadata/);
     expect(
       validateTrackCollection(
         {
           ...validCollection,
-          views,
+          grouping: ["constructor"],
           tracks: [{ ...validCollection.tracks[0], metadata: { constructor: "owned" } }],
         },
         registry.modules,
       ).tracks[0].metadata,
     ).toEqual({ constructor: "owned" });
+  });
+
+  it("lists metadata fields in the order tracks first use them", () => {
+    expect(
+      trackMetadataFields([
+        { metadata: { assay: "DNase", title: "shadowed" } },
+        {},
+        { metadata: { biosample: "heart", assay: "ATAC" } },
+      ]),
+    ).toEqual(["assay", "biosample"]);
   });
 
   it("keeps module input types correlated and transforms authored config only at creation", () => {
@@ -122,9 +142,9 @@ describe("TrackSelect collection schemas", () => {
     expectTypeOf<Entry>().not.toHaveProperty("source");
     expectTypeOf<Entry>().not.toHaveProperty("interaction");
     const authored = {
+      version: 1,
       assembly: "hg38",
       id: "typed",
-      views: [{ id: "main", label: "Main", columns: [{ field: "title" }] }],
       tracks: [
         {
           type: "transformed",
@@ -135,10 +155,8 @@ describe("TrackSelect collection schemas", () => {
     } satisfies TrackCollection<typeof modules>;
     const validated = validateTrackCollection(authored, modules);
     expectTypeOf(validated.tracks).toEqualTypeOf<Entry[]>();
-    expectTypeOf(validated.views).toEqualTypeOf<TrackCollectionView[] | undefined>();
+    expectTypeOf(validated.grouping).toEqualTypeOf<string[] | undefined>();
     expect(validated.tracks).toBe(authored.tracks);
-    expect(validated.views?.[0]).toMatchObject({ grouping: [], leaf: "title" });
-    expect(authored.views[0]).not.toHaveProperty("grouping");
     const entry = validated.tracks[0];
     if (entry.type !== "transformed") throw new Error("Unexpected module");
     const track = transformedModule.create({ base: entry.base, config: entry.config });
@@ -179,6 +197,20 @@ describe("TrackSelect collection schemas", () => {
     // @ts-expect-error Unknown modules cannot be authored with this module tuple.
     const unknownType: Entry["type"] = "missing";
     void [mismatched, resolved, unknownType];
+  });
+
+  it("requires the collection format version", () => {
+    const { version: _version, ...unversioned } = validCollection;
+    const formatError = /version: Must be 1, the current collection format version/;
+
+    expect(() => validateTrackCollection(unversioned, registry.modules)).toThrow(formatError);
+    expect(() =>
+      validateTrackCollection({ ...validCollection, version: 2 }, registry.modules),
+    ).toThrow(formatError);
+    expect(generateTrackCollectionJsonSchema(registry.modules)).toMatchObject({
+      properties: { version: { const: 1 } },
+      required: expect.arrayContaining(["version"]),
+    });
   });
 
   it("rejects unknown track types and invalid nested config", () => {

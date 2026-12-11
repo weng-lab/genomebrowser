@@ -28,7 +28,7 @@ export function TrackSelectContent(props: TrackSelectContentProps) {
 
   return (
     <TrackSelectContext value={trackSelect}>
-      <TrackSelectToolbar />
+      <TrackSelectToolbar columnOverrides={props.columnOverrides} />
       <TrackSelectBody columnOverrides={props.columnOverrides} />
       <TrackSelectSubmitError />
       <TrackSelectActionBar />

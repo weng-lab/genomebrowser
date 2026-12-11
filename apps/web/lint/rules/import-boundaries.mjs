@@ -10,6 +10,8 @@ export const allowedFeatureDeps = {
   sessions: ["browser", "account"],
   mcp: ["sessions", "account"],
   agent: ["mcp", "sessions", "account"],
+  // Collection tracks are browser tracks; sessions stay out, so the app layer connects the two.
+  collections: ["browser", "account"],
 };
 
 const DB_PACKAGES = ["drizzle-orm", "drizzle-kit", "pg"];
