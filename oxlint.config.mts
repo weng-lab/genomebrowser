@@ -227,6 +227,7 @@ export default {
     // Rules adopted from @cloudflare/oxlint-config.
     "typescript/no-explicit-any": "error",
     "no-useless-assignment": "error",
+    "typescript/ban-ts-comment": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
