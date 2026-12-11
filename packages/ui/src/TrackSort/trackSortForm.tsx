@@ -1,12 +1,14 @@
 import { Alert, Button, Stack, Typography } from "@mui/material";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { TrackSortOptionPicker } from "./trackSortOptionPicker";
 import {
   applyTrackSort,
   trackSortValueTypes,
   type TrackSortDirection,
   type TrackSortOption,
+  type TrackSortValueType,
 } from "./trackSortOrder";
 import { TrackSortPriorityList } from "./trackSortPriorityList";
 
@@ -67,11 +69,15 @@ export function TrackSortFormParts({
   layout = stackLayout,
 }: TrackSortFormProps & { layout?: FormLayout }) {
   const useTrackStore = trackStore;
-  // Followed, not read once, so the kinds of value stay right while the form stays open.
-  const tracks = useTrackStore((state) => state.tracks);
-  const pinnedTrackIds = useTrackStore((state) => state.pinnedTrackIds);
+  // Followed, not read once, so the kinds of value stay right while the form stays open. The
+  // selector returns a string, so the form renders only when they change, not on each track
+  // update, such as a height change while the browser pans.
+  const valueTypesKey = useTrackStore((state) => {
+    const types = trackSortValueTypes(state, options);
+    return JSON.stringify(options.map(({ id }) => types.get(id) ?? []));
+  });
   const order = useTrackStore((state) => state.order);
-  const trackSets = useTrackStore((state) => state.trackSets);
+  const hasTrackSets = useTrackStore((state) => state.trackSets.length > 0);
   // Options no longer offered, such as a field whose tracks were removed, drop out.
   const [levels, setLevels] = useState(() =>
     defaultSort.filter(({ id }) => options.some((option) => option.id === id)),
@@ -82,19 +88,18 @@ export function TrackSortFormParts({
   if (offered.length !== levels.length) setLevels(offered);
   // Why the last Apply order changed nothing, until the sort changes or applies.
   const [error, setError] = useState<string>();
-  // The track order the last Apply produced, kept until the sort changes. The form can stay
-  // open while tracks move by other means, so it confirms only while they keep that order.
+  // The track order the last Apply produced, kept until the sort changes or the tracks first
+  // move by other means. Moving them back to that order later does not confirm it again.
   const [appliedOrder, setAppliedOrder] = useState<readonly string[]>();
-  const applied =
-    appliedOrder !== undefined &&
-    appliedOrder.length === order.length &&
-    order.every((id, index) => id === appliedOrder[index]);
+  if (appliedOrder !== undefined && !sameOrder(order, appliedOrder)) setAppliedOrder(undefined);
+  const applied = appliedOrder !== undefined;
+  const fieldsRef = useRef<HTMLDivElement>(null);
 
-  const valueTypes = trackSortValueTypes({ tracks, order, trackSets, pinnedTrackIds }, options);
-  const described = options.map(({ id, label }) => ({
+  const valueTypes = JSON.parse(valueTypesKey) as TrackSortValueType[][];
+  const described = options.map(({ id, label }, index) => ({
     id,
     label,
-    types: valueTypes.get(id) ?? [],
+    types: valueTypes[index] ?? [],
   }));
   const rows = levels.flatMap(({ id, direction }) => {
     const option = described.find((candidate) => candidate.id === id);
@@ -107,7 +112,24 @@ export function TrackSortFormParts({
     setError(undefined);
   };
   const add = (id: string) => edit((current) => [...current, { id, direction: "ascending" }]);
-  const remove = (id: string) => edit((current) => current.filter((level) => level.id !== id));
+  /**
+   * Removes a level. Its Remove button goes with its row, so focus moves to the next row's
+   * Remove button, or the previous row's for the last row, or the picker once none are left,
+   * rather than to the page body.
+   */
+  const remove = (id: string) => {
+    const index = rows.findIndex((row) => row.id === id);
+    const neighbor = rows[index + 1] ?? rows[index - 1];
+    flushSync(() => edit((current) => current.filter((level) => level.id !== id)));
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const fields = fieldsRef.current;
+    const target = neighbor
+      ? [...(fields?.querySelectorAll<HTMLElement>("[data-sort-remove]") ?? [])].find(
+          (button) => button.dataset.sortRemove === neighbor.id,
+        )
+      : fields?.querySelector<HTMLElement>('input[role="combobox"]');
+    target?.focus();
+  };
   const reorder = (ids: readonly string[]) =>
     edit((current) => ids.flatMap((id) => current.find((level) => level.id === id) ?? []));
   const setDirection = (id: string, direction: TrackSortDirection) =>
@@ -119,7 +141,7 @@ export function TrackSortFormParts({
       return option ? [{ option, direction }] : [];
     });
     const result = applyTrackSort(trackStore, rules);
-    // The store can refuse the order, such as while it blocks changes; nothing is applied then.
+    // `reorderTracks` can refuse an invalid order; nothing is applied then.
     if (!result.ok) {
       setAppliedOrder(undefined);
       setError(result.error);
@@ -131,12 +153,12 @@ export function TrackSortFormParts({
   };
 
   const fields = (
-    <Stack spacing={1.5}>
+    <Stack ref={fieldsRef} spacing={1.5}>
       <Typography variant="body2" color="text.secondary">
         Add the options to sort by, then drag them to set their priority — tracks group by the top
         option first, breaking ties with the option below it. Tracks without a value go last.
       </Typography>
-      {trackSets.length > 0 && (
+      {hasTrackSets && (
         <Typography variant="body2" color="text.secondary">
           Track sets move together using their first track's values. The order within each set stays
           the same.
@@ -175,4 +197,8 @@ export function TrackSortFormParts({
     </Stack>
   );
   return <>{layout({ fields, actions })}</>;
+}
+
+function sameOrder(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
 }

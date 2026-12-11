@@ -8,7 +8,7 @@ import {
   type DragEndEvent,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
-import { restrictToHorizontalAxis, restrictToParentElement } from "@dnd-kit/modifiers";
+import { restrictToFirstScrollableAncestor, restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import Add from "@mui/icons-material/Add";
@@ -136,6 +136,9 @@ export function TabbedPanel({
     const over = movable[index + step];
     if (index === -1 || over === undefined) return;
     moveTab(id, over);
+    // Moving a tab left moves its neighbor's element rather than its own, so focus alone
+    // would not bring its new place into view in a scrolled strip.
+    document.getElementById(tabId(id))?.scrollIntoView({ block: "nearest", inline: "nearest" });
     // Cleared first, so the same move again is announced again. Places count only the tabs that
     // move, not the launcher, which stays last.
     flushSync(() => setMoved(""));
@@ -282,7 +285,9 @@ export function TabbedPanel({
                           // Backspace too: a Mac keyboard's delete key sends it.
                           if (event.key === "Delete" || event.key === "Backspace") {
                             event.preventDefault();
-                            closeAndFocusNext(tab.id);
+                            // Holding the key closes one tab, not each tab that takes focus after
+                            // it.
+                            if (!event.repeat) closeAndFocusNext(tab.id);
                             return;
                           }
                           const step = moveStep(event);
@@ -292,11 +297,16 @@ export function TabbedPanel({
                           moveFromKeyboard(tab.id, step);
                         }}
                         // A middle click closes a tab, as in an editor. Focus moves to the next
-                        // tab only when the closed one held it, so a middle click from elsewhere
-                        // on the page leaves focus where it was.
+                        // tab only when the closed tab or its panel held it, so a middle click
+                        // from elsewhere on the page leaves focus where it was.
                         onAuxClick={(event: MouseEvent<HTMLElement>) => {
                           if (event.button !== 1) return;
-                          if (event.currentTarget.contains(document.activeElement)) {
+                          const holdsFocus = (element: Element | null) =>
+                            element?.contains(document.activeElement) ?? false;
+                          if (
+                            holdsFocus(event.currentTarget) ||
+                            holdsFocus(document.getElementById(panelId(tab.id)))
+                          ) {
                             closeAndFocusNext(tab.id);
                           } else {
                             onClose(tab.id);
@@ -396,8 +406,10 @@ function moveStep(event: KeyboardEvent): -1 | 1 | undefined {
   return undefined;
 }
 
-// A dragged tab's transform would otherwise count toward the strip's scroll width.
-const dragModifiers = [restrictToHorizontalAxis, restrictToParentElement];
+// A dragged tab's transform would otherwise count toward the strip's scroll width. It stays
+// within the strip's scroller, not the tab list: in an overflowing strip, the list is only as
+// wide as the scroller and moves with its scroll, so it would hold tabs out of its right part.
+const dragModifiers = [restrictToHorizontalAxis, restrictToFirstScrollableAncestor];
 
 // A mouse press moves a tab only once dragged a few pixels, so clicking still selects it.
 const mouseActivation = { activationConstraint: { distance: 4 } };

@@ -2,7 +2,7 @@
 import { act, useState } from "react";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { setTestPathname } from "./workspaceFixture";
 import { useOpenTab, useShownTab } from "../shared/workspace/panels/rightTabs";
@@ -15,6 +15,14 @@ import { WorkspacePage } from "../shared/workspace/WorkspacePage";
 
 let root: Root | undefined;
 let container: HTMLDivElement;
+/** The elements asked to scroll into view, which jsdom cannot do itself. */
+let scrolledIntoView: Element[] = [];
+beforeEach(() => {
+  scrolledIntoView = [];
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolledIntoView.push(this);
+  };
+});
 afterEach(() => {
   items = new Set(["a", "b"]);
   act(() => root?.unmount());
@@ -310,6 +318,20 @@ it("keeps a tab closed whose id the page stopped offering, when it offers it aga
   expect(tabs()).toEqual(["Assist"]);
 });
 
+it("closes one tab while Delete is held, not each tab that takes focus after it", () => {
+  setup();
+  clickText("Open settings");
+  const settings = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
+  settings.focus();
+  pressDelete(settings);
+  act(() => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Delete", repeat: true, bubbles: true }),
+    );
+  });
+  expect(tabs()).toEqual(["Assist"]);
+});
+
 it("closes a tab with Backspace, as a Mac keyboard's delete key sends", () => {
   setup();
   clickText("Open settings");
@@ -336,6 +358,18 @@ it("focuses the tab that shows next when the focused tab closes from a middle cl
   setup();
   clickText("Open settings");
   container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1].focus();
+  middleClick("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement?.textContent).toBe("Assist");
+});
+
+it("focuses the tab that shows next when a middle click closes the tab whose panel holds focus", () => {
+  setup();
+  clickText("Open settings");
+  const button = [...container.querySelectorAll("button")].find(
+    (element) => element.textContent === "Settings 0",
+  )!;
+  button.focus();
   middleClick("Settings");
   expect(tabs()).toEqual(["Assist"]);
   expect(document.activeElement?.textContent).toBe("Assist");
@@ -491,6 +525,9 @@ it("moves the focused tab with Alt+Shift+Left and Right, keeping its state and t
   move("Download", "ArrowLeft");
   expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
   expect(document.activeElement?.textContent).toBe("Download");
+  // Its element keeps its place in the page as its neighbors move past, so in a scrolled strip
+  // only scrolling brings its new place into view.
+  expect(scrolledIntoView.at(-1)).toBe(tab("Download"));
   expect(selected()).toBe("New tab");
   // Focus stays on the moved tab, so the panel says where it went. Places count the tabs that
   // move, not the launcher, which stays last.
