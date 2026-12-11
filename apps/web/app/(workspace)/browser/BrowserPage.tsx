@@ -1,6 +1,7 @@
 "use client";
 
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
+import Download from "@mui/icons-material/Download";
 import { useState, type ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
 import { supportedAssemblies } from "../../../features/browser/assemblies";
@@ -13,8 +14,10 @@ import { SessionsPanel } from "../../../features/sessions/components/SessionsPan
 import { SessionSwitcher } from "../../../features/sessions/components/SessionSwitcher";
 import { useSession } from "../../../features/sessions/SessionProvider";
 import { usePanelState } from "../../../shared/workspace/panels/panelState";
-import { WorkspacePage } from "../../../shared/workspace/WorkspacePage";
+import type { WorkspaceTab } from "../../../shared/workspace/types";
+import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspace/WorkspacePage";
 import { BrowserTools } from "./BrowserTools";
+import { DownloadImageTab } from "./DownloadImageTab";
 
 /**
  * The browser's frame around `children`, the browser route's page. The browser layout
@@ -34,7 +37,7 @@ export function BrowserPage({ children }: { children: ReactNode }) {
     supportedAssemblies[0].id;
   return (
     <CollectionsScope assembly={assembly}>
-      <WorkspacePage
+      <SessionWorkspacePage
         title="Browser"
         heading={
           <SessionSwitcher
@@ -67,11 +70,42 @@ export function BrowserPage({ children }: { children: ReactNode }) {
             children: <AgentPanel />,
           },
         ]}
+        tools={[
+          {
+            id: browserTabs.downloadImage,
+            title: "Download image",
+            icon: <Download />,
+            children: <DownloadImageTab />,
+          },
+        ]}
       >
         {children}
-      </WorkspacePage>
+      </SessionWorkspacePage>
       <CollectionsNotice />
     </CollectionsScope>
+  );
+}
+
+/**
+ * The page's frame, with right panel tabs that belong to the open session: switching sessions
+ * closes every tab but AI Assist. Reading the session here, not in `BrowserPage`, keeps the
+ * page's heading and panels from rendering again when the session changes.
+ */
+function SessionWorkspacePage({
+  right = [],
+  tools,
+  ...props
+}: Omit<WorkspacePageProps, "rightScope"> & {
+  /** Tabs for tools that work on the open session, so the page offers them only while one is. */
+  tools: readonly WorkspaceTab[];
+}) {
+  const sessionId = useSession((session) => session.active?.id);
+  return (
+    <WorkspacePage
+      {...props}
+      right={sessionId === undefined ? right : [...right, ...tools]}
+      rightScope={sessionId}
+    />
   );
 }
 

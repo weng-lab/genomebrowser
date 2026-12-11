@@ -3,13 +3,15 @@
 import { useState } from "react";
 import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { GenomeBrowser } from "@weng-lab/genomebrowser";
-import { ControlToolbar, DownloadImageDialog, TrackSortDialog } from "@weng-lab/genomebrowser-ui";
+import { ControlToolbar, TrackSortDialog } from "@weng-lab/genomebrowser-ui";
 import Box from "@mui/material/Box";
 import DownloadIcon from "@mui/icons-material/Download";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import SortIcon from "@mui/icons-material/Sort";
 import { Button } from "../../../shared/ui/Button";
+import { useOpenTab } from "../../../shared/workspace/panels/rightTabs";
 import { useBrowserSvgRef } from "../BrowserSvg";
+import { browserTabs } from "../panels";
 import { getTrackSortOptions } from "../trackSort";
 import { addTracksFromUrls } from "../urlTracks";
 import { AddTracksDialog } from "./AddTracksDialog";
@@ -31,7 +33,7 @@ export type BrowserViewProps = {
 export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   const { useBrowserStore, useTrackStore } = stores;
   const svgRef = useBrowserSvgRef();
-  const [downloadOpen, setDownloadOpen] = useState(false);
+  const openTab = useOpenTab();
   const [sortOpen, setSortOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   // Dialogs and the search list render outside an inert browser, so locking
@@ -72,7 +74,7 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
               <Button
                 size="small"
                 startIcon={<DownloadIcon />}
-                onClick={() => setDownloadOpen(true)}
+                onClick={() => openTab(browserTabs.downloadImage)}
               >
                 Download
               </Button>
@@ -85,12 +87,6 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
         />
       </Box>
       <GenomeBrowser browserStore={useBrowserStore} trackStore={useTrackStore} svgRef={svgRef} />
-      <DownloadImageDialog
-        browserStore={useBrowserStore}
-        svgRef={svgRef}
-        open={downloadOpen}
-        onClose={() => setDownloadOpen(false)}
-      />
       <AddTracksDialog
         add={(requests, signal) => addTracksFromUrls(useTrackStore, requests, signal)}
         open={addOpen && !locked}

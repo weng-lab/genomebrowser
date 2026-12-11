@@ -2,7 +2,7 @@
 
 > **Experimental.** This dialog uses the experimental `useBrowserDownload` hook from `@weng-lab/genomebrowser` and may change.
 
-`DownloadImageDialog` lets people download every track and highlight in the current region as one SVG or PNG image. Pass the browser store and the `svgRef` given to the same `GenomeBrowser`. The host owns the dialog's visibility.
+`DownloadImageDialog` lets people download every track and highlight in the current region as one SVG or PNG image. Pass the browser store and the `svgRef` given to the same `GenomeBrowser`. The host owns the dialog's visibility. To show the same options in your own panel, use [`DownloadImageForm`](DownloadImageForm.md).
 
 ## Usage
 

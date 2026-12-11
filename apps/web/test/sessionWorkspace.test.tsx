@@ -75,6 +75,8 @@ const railButton = (label: string) =>
   document.querySelector<HTMLButtonElement>(
     `nav[aria-label="Workspace"] button[aria-label="${label}"]`,
   );
+const launcherEntries = () =>
+  [...document.querySelectorAll('#right-panel [role="menuitem"]')].map((item) => item.textContent);
 const leftPanelTitle = () => document.querySelector("#left-panel h2")?.textContent;
 const newSessionForm = () => document.querySelector('form[aria-label="New session"]');
 const withText = (selector: string, content: string) =>
@@ -1004,6 +1006,46 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
   },
 );
 
+it("opens Download image as a right panel tab that keeps its choices until the open session changes", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const rightTabs = () =>
+    [...document.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
+  const shownTab = () =>
+    document.querySelector('#right-panel [role="tabpanel"]:not([inert])')?.textContent;
+
+  // The right panel starts hidden; the tab opens in the launcher's place and shows it.
+  await click(withText("button", "Download"));
+  expect(rightTabs()).toEqual(["Download image"]);
+  // Opening it moves focus there, as opening the dialog did.
+  expect(document.activeElement?.textContent).toBe("Download image");
+  expect(shownTab()).toContain("Download SVG");
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+  // Closing it and opening it again keeps the choices.
+  const png = () =>
+    document.querySelector<HTMLInputElement>('#right-panel input[type="radio"][value="png"]')!;
+  await click(png());
+  await click(document.querySelector('#right-panel [title="Close Download image"]'));
+  expect(rightTabs()).toEqual(["New tab"]);
+  await click(withText("button", "Download"));
+  expect(png().checked).toBe(true);
+  expect(shownTab()).toContain("Download PNG");
+
+  // The tab downloaded Alpha's browser, so Beta starts without it, and with the usual choices.
+  await openSessions();
+  await click(link("Beta"));
+  await vi.waitFor(() => expect(heading()).toBe("Beta"));
+  expect(rightTabs()).toEqual(["New tab"]);
+  await click(withText("button", "Download"));
+  expect(shownTab()).toContain("Download SVG");
+  // The launcher offers it too while a session is open.
+  await click(document.querySelector('#right-panel button[aria-label="New tab"]'));
+  expect(launcherEntries()).toContain("Download image");
+});
+
 it("asks a signed-out user to sign in", async () => {
   server.user = null;
   clerk.signIn(null);
@@ -1012,6 +1054,9 @@ it("asks a signed-out user to sign in", async () => {
   await openSessions();
   expect(text()).toContain("Sign in to save sessions.");
   expect(menuItem("New session")?.getAttribute("aria-disabled")).toBe("true");
+  // The browser's tools work on an open session, so the launcher offers only AI Assist.
+  await click(document.querySelector('button[aria-label="Show right panel"]'));
+  expect(launcherEntries()).toEqual(["AI Assist"]);
 });
 
 // Session title subscriptions: a region edit changes neither the open session's name nor

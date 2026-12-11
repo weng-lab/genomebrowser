@@ -5,7 +5,7 @@
 export const browserPanels = { tools: "tools", sessions: "sessions", tracks: "tracks" } as const;
 
 /**
- * The ids of the browser's right panel tabs. AI Assist is the main tab; tools such as track
- * settings will open their own tabs beside it.
+ * The ids of the browser's right panel tabs. AI Assist is the main tab; tools open their own
+ * tabs beside it.
  */
-export const browserTabs = { assist: "assist" } as const;
+export const browserTabs = { assist: "assist", downloadImage: "download-image" } as const;

@@ -7,6 +7,7 @@ export {
   ManagementControls,
   SelectionControls,
   DownloadImageDialog,
+  DownloadImageForm,
   NavigationButton,
 } from "./BrowserControls";
 export type {
@@ -17,6 +18,8 @@ export type {
   ManagementControlsProps,
   SelectionControlsProps,
   DownloadImageDialogProps,
+  DownloadImageChoices,
+  DownloadImageFormProps,
   NavigationButtonProps,
   NavigationAction,
 } from "./BrowserControls";
