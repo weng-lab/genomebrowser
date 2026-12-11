@@ -154,6 +154,9 @@ export default {
     "jsx-a11y/role-has-required-aria-props": "error",
     "jsx-a11y/tabindex-no-positive": "error",
     "jsx-a11y/no-autofocus": "error",
+    // Off: SVG has no native button or image, toolbar groups are not form fieldsets, and
+    // splitters, two-thumb sliders, and swatch radios need roles no native tag can style.
+    "jsx-a11y/prefer-tag-over-role": "off",
     "vitest/no-focused-tests": "error",
     "no-unused-vars": "error",
     eqeqeq: "error",
