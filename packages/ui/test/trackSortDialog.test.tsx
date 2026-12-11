@@ -266,10 +266,34 @@ describe("TrackSortForm in a host's own panel", () => {
     expect(container!.textContent).toContain("Order applied.");
 
     // Moving a track, as dragging it in the browser does, means the order is no longer the sort's.
+    const applied = trackStore.getState().order;
     act(() => {
-      trackStore.getState().reorderTracks(trackStore.getState().order.toReversed());
+      trackStore.getState().reorderTracks(applied.toReversed());
     });
     expect(container!.textContent).not.toContain("Order applied.");
+
+    // Moving it back, as undo would, doesn't confirm an order the form no longer vouches for.
+    act(() => {
+      trackStore.getState().reorderTracks(applied);
+    });
+    expect(container!.textContent).not.toContain("Order applied.");
+  });
+
+  it("moves focus to the next row, then the picker, as Remove buttons go with their rows", () => {
+    const trackStore = createStore();
+    mount(<TrackSortForm trackStore={trackStore} options={options} />);
+    addOption("Sample");
+    addOption("Assay");
+    // With every option added, the picker stays focusable.
+    expect(picker().disabled).toBe(false);
+    expect(document.activeElement).toBe(picker());
+
+    removeButton("Sample").focus();
+    removeOption("Sample");
+    expect(document.activeElement).toBe(removeButton("Assay"));
+    removeOption("Assay");
+    expect(priorityLabels()).toEqual([]);
+    expect(document.activeElement).toBe(picker());
   });
 
   it("shows why the store refused the order, and does not confirm or record it", () => {
@@ -277,20 +301,20 @@ describe("TrackSortForm in a host's own panel", () => {
     const onApplied = vi.fn<(sort: readonly unknown[]) => void>();
     mount(<TrackSortForm trackStore={trackStore} options={options} onApplied={onApplied} />);
     addOption("Assay");
-    // The store refuses, as it does while it blocks changes.
+    // The store refuses, as `reorderTracks` does for an order it can't apply.
     act(() => {
       trackStore.setState({
         reorderTracks: () => ({
           ok: false,
-          code: "INTERACTION_BLOCKED",
-          error: "Track interactions are currently blocked",
+          code: "INVALID_TRACK_ORDER",
+          error: "Track set members must remain together.",
         }),
       });
     });
     clickButton("Apply order");
     expect(container!.textContent).not.toContain("Order applied.");
     expect(container!.querySelector('[role="alert"]')?.textContent).toContain(
-      "Track interactions are currently blocked",
+      "Track set members must remain together.",
     );
     expect(onApplied).not.toHaveBeenCalled();
   });
@@ -396,10 +420,15 @@ function clickButton(label: string) {
   act(() => button!.click());
 }
 
-function removeOption(label: string) {
+function removeButton(label: string) {
   const button = document.body.querySelector<HTMLElement>(`[aria-label="Remove ${label}"]`);
   expect(button).not.toBeNull();
-  act(() => button!.click());
+  return button!;
+}
+
+function removeOption(label: string) {
+  const button = removeButton(label);
+  act(() => button.click());
 }
 
 function picker() {
@@ -421,7 +450,7 @@ function openPicker() {
 const optionLabel = (option: HTMLElement) => option.children[0]?.textContent;
 
 function pickerOptions() {
-  return picker().disabled ? [] : openPicker().map(optionLabel);
+  return picker().readOnly ? [] : openPicker().map(optionLabel);
 }
 
 function pickerValueTypes() {

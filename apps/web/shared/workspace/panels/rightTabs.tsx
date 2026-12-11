@@ -42,13 +42,28 @@ type TabAction =
 
 /**
  * The open tabs the page can still show, and the one that shows: the chosen one while it is
- * available, otherwise the first. Ids the page stops listing or building, such as a removed
+ * available, otherwise its neighbor. Ids the page stops listing or building, such as a removed
  * track's, drop out, and the launcher takes their place once none is left.
  */
 function visibleTabs(state: TabState, available: ReadonlySet<string>): TabState {
-  const open = state.open.filter((id) => id === LAUNCHER || available.has(id));
+  return keepOpen(state, (id) => id === LAUNCHER || available.has(id));
+}
+
+/**
+ * Keeps the open tabs that pass `keep`. When the shown one goes, the tab after it shows, or
+ * the one before it at the end, as closing it does, rather than the first.
+ */
+function keepOpen(state: TabState, keep: (id: string) => boolean): TabState {
+  const open = state.open.filter(keep);
   if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
-  const active = state.active !== undefined && open.includes(state.active) ? state.active : open[0];
+  if (state.active !== undefined && open.includes(state.active)) {
+    return { open, active: state.active };
+  }
+  const index = state.active === undefined ? -1 : state.open.indexOf(state.active);
+  const active =
+    index === -1
+      ? open[0]
+      : (state.open.slice(index + 1).find(keep) ?? state.open.slice(0, index).findLast(keep));
   return { open, active };
 }
 
@@ -84,11 +99,7 @@ function reduce(state: TabState, action: TabAction): TabState {
     }
     case "forget": {
       const forgotten = new Set(action.ids);
-      const open = state.open.filter((id) => !forgotten.has(id));
-      if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
-      const active =
-        state.active !== undefined && open.includes(state.active) ? state.active : open[0];
-      return { open, active };
+      return keepOpen(state, (id) => !forgotten.has(id));
     }
     case "close": {
       const { id } = action;
@@ -187,6 +198,8 @@ export function useRightTabs(
   });
   // The tabs the strip showed last, to tell when one's id stops being offered.
   const [lastShown, setLastShown] = useState<readonly string[]>([]);
+  // Counts tabs dropping out, so focus can follow when it went with one.
+  const [dropped, setDropped] = useState(0);
   if (scope !== tabScope.scope) {
     const saved = scope === undefined ? undefined : readSavedTabs(scope);
     setTabScope({ scope, visible: saved?.visible });
@@ -248,8 +261,22 @@ export function useRightTabs(
   if (visible.open.join("\n") !== lastShown.join("\n")) {
     const gone = lastShown.filter((id) => id !== LAUNCHER && !available.has(id));
     setLastShown(visible.open);
-    if (gone.length > 0) dispatch({ type: "forget", ids: gone });
+    if (gone.length > 0) {
+      dispatch({ type: "forget", ids: gone });
+      setDropped((count) => count + 1);
+    }
   }
+  // A tab that drops out takes its pane with it, such as a settings tab whose own Remove track
+  // button removed its track. Focus in it falls to the page body then, so it moves to the tab
+  // that shows next instead.
+  useLayoutEffect(() => {
+    if (dropped === 0) return;
+    const focused = document.activeElement;
+    if (focused && focused !== document.body) return;
+    document
+      .querySelector<HTMLElement>('#right-panel:not([inert]) [role="tab"][aria-selected="true"]')
+      ?.focus();
+  }, [dropped]);
   const launcher: WorkspaceTab = {
     id: LAUNCHER,
     title: "New tab",

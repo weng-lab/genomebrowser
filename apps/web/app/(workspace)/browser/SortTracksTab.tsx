@@ -1,6 +1,8 @@
 "use client";
 
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
+import { useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { TrackSortForm, type TrackSortLevel } from "@weng-lab/genomebrowser-ui";
 import { z } from "zod";
 import { useTabMemory } from "../../../shared/workspace/panels/tabMemory";
@@ -27,16 +29,23 @@ export function SortTracksTab() {
 
 function SortTracksForm({ trackStore }: { trackStore: TrackStoreInstance }) {
   const useTrackStore = trackStore;
-  // The tab can stay open while tracks change, so the fields it offers follow them.
-  const tracks = useTrackStore((state) => state.tracks);
-  const order = useTrackStore((state) => state.order);
-  const trackSets = useTrackStore((state) => state.trackSets);
-  const pinnedTrackIds = useTrackStore((state) => state.pinnedTrackIds);
+  // The tab can stay open while tracks change, so the fields it offers follow them. It
+  // subscribes to their ids alone, so a track update that offers the same fields, such as a
+  // height change while the browser pans, doesn't render the tab, even behind another tab.
+  const optionIds = useTrackStore(
+    useShallow((state) => getTrackSortOptions(state).map(({ id }) => id)),
+  );
+  // Built again only when the ids change. An option reads its value from the track it's given,
+  // so options built from an earlier state with the same ids sort the current tracks correctly.
+  const options = useMemo(
+    () => getTrackSortOptions(trackStore.getState()).filter(({ id }) => optionIds.includes(id)),
+    [trackStore, optionIds],
+  );
   const [lastSort, setLastSort] = useTabMemory<readonly TrackSortLevel[]>([], lastSortSchema);
   return (
     <TrackSortForm
       trackStore={trackStore}
-      options={getTrackSortOptions({ tracks, order, trackSets, pinnedTrackIds })}
+      options={options}
       defaultSort={lastSort}
       onApplied={setLastSort}
     />

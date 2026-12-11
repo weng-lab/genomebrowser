@@ -32,7 +32,7 @@ export function BrowserWithSortPanel() {
 }
 ```
 
-The form stays in place after **Apply order**, so people can see the new order beside it, change the sort, and apply it again. It shows **Order applied.** until the sort changes or the tracks move by other means, such as a drag in the browser, a track added or removed, or another sort.
+The form stays in place after **Apply order**, so people can see the new order beside it, change the sort, and apply it again. It shows **Order applied.** until the sort changes or the tracks first move by other means, such as a drag in the browser, a track added or removed, or another sort; moving them back to the applied order does not show it again.
 
 ## Examples
 
@@ -97,11 +97,11 @@ One level of a sort, naming its option by ID so it can be kept while the option 
 | `id`        | `string`             | The `id` of a [`TrackSortOption`](TrackSortDialog.md#tracksortoption). |
 | `direction` | `TrackSortDirection` | `"ascending"` or `"descending"`.                                       |
 
-The list, directions, kinds of value, and ordering behave as in [`TrackSortDialog`](TrackSortDialog.md#behavior). The kinds of value follow the store's tracks while the form shows, and a level leaves the sort once `options` stops offering its option. **Apply order** sorts with [`applyTrackSort`](TrackSortDialog.md#applytracksort). When the store refuses the order, such as while browser interactions are blocked, the form shows the store's error instead of **Order applied.** and does not call `onApplied`.
+The list, directions, kinds of value, and ordering behave as in [`TrackSortDialog`](TrackSortDialog.md#behavior). The kinds of value follow the store's tracks while the form shows, and a level leaves the sort once `options` stops offering its option. **Apply order** sorts with [`applyTrackSort`](TrackSortDialog.md#applytracksort). When `reorderTracks` refuses the order with `INVALID_TRACK_ORDER`, the form shows the store's error instead of **Order applied.** and does not call `onApplied`.
 
 ## Accessibility
 
-The form's controls are the dialog's: a labeled "Add sort option" combobox, a direction button group named after each option, a remove button named "Remove" followed by the option label, and keyboard moves in the "Sort priority" list. The confirmation is announced as a status.
+The form's controls are the dialog's: a labeled "Add sort option" combobox, a direction button group named after each option, a remove button named "Remove" followed by the option label, and keyboard moves in the "Sort priority" list. Removing an option moves focus to the next option's remove button, or the previous one's for the last option, or the picker once none are left. The picker stays focusable, read-only, once every option is added. The confirmation is announced as a status.
 
 ## Related reference
 

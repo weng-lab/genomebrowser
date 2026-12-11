@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import FormControl from "@mui/material/FormControl";
 import FormControlLabel from "@mui/material/FormControlLabel";
@@ -119,11 +120,12 @@ export function DownloadImageFormParts({
   // A typed name belongs to one export, so it starts empty and clears after a download.
   const [filename, setFilename] = useState("");
   const [isStarting, setIsStarting] = useState(false);
-  // The format of the last image downloaded, confirmed until the next download starts or
-  // anything that image was made from changes, so it never seems to describe another image.
+  // The format of the last image downloaded, confirmed until the next download starts or the
+  // choices, file name, or region change, so it never seems to describe another image.
   const [downloaded, setDownloaded] = useState<TrackImageFormat>();
   const live = useRef(!closing);
   const isBusy = isStarting || isDownloading;
+  const unavailable = isBusy || isLoading;
   const formatLabelId = useId();
   const resolutionLabelId = useId();
 
@@ -151,6 +153,7 @@ export function DownloadImageFormParts({
   };
 
   const handleDownload = async () => {
+    if (unavailable) return;
     // The confirmation only describes the region the image was started from, and the region
     // subscription above only runs while a confirmation shows.
     const region = browserStore.getState().region;
@@ -261,18 +264,27 @@ export function DownloadImageFormParts({
         </Typography>
       )}
       {isBusy && (
-        <Stack component="output" spacing={0.5}>
-          <Typography variant="caption" color="text.secondary">
+        <Stack spacing={0.5}>
+          <Typography variant="caption" color="text.secondary" aria-hidden>
             Preparing image…
           </Typography>
           <LinearProgress aria-label="Preparing image" />
         </Stack>
       )}
       {downloaded && !isBusy && (
-        <Typography component="output" variant="caption" color="text.secondary">
+        <Typography variant="caption" color="text.secondary" aria-hidden>
           Downloaded {downloaded.toUpperCase()} image.
         </Typography>
       )}
+      {/* One status that stays mounted and only changes its text, since many screen readers
+          announce only changes to a live region already on the page. */}
+      <Box component="output" sx={visuallyHiddenSx}>
+        {isBusy
+          ? "Preparing image…"
+          : downloaded
+            ? `Downloaded ${downloaded.toUpperCase()} image.`
+            : ""}
+      </Box>
       {error && !isBusy && (
         <Alert severity="error" sx={{ py: 0 }}>
           {error}
@@ -283,10 +295,13 @@ export function DownloadImageFormParts({
   const actions = (
     <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
       {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+      {/* Unavailable rather than disabled, so the button keeps focus while the image is
+          prepared instead of dropping it to the page body. */}
       <Button
         variant="contained"
         startIcon={<DownloadIcon />}
-        disabled={isBusy || isLoading}
+        aria-disabled={unavailable}
+        className={unavailable ? "Mui-disabled" : undefined}
         onClick={() => void handleDownload()}
       >
         Download {format.toUpperCase()}
@@ -295,6 +310,15 @@ export function DownloadImageFormParts({
   );
   return <>{layout({ fields, actions })}</>;
 }
+
+const visuallyHiddenSx = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
 
 function OptionLabel({ label, description }: { label: string; description: string }) {
   return (

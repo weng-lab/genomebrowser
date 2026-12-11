@@ -197,6 +197,7 @@ function PriorityRow({
         edge="end"
         size="small"
         aria-label={`Remove ${option.label}`}
+        data-sort-remove={option.id}
         onPointerDown={stopDragActivation}
         onKeyDown={stopDragActivation}
         onClick={() => onRemove(option.id)}
