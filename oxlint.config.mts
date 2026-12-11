@@ -143,6 +143,7 @@ export default {
     "react/jsx-key": "error",
     "react/jsx-no-duplicate-props": "error",
     "react/no-did-mount-set-state": "error",
+    "react/globals": "error",
     "react/immutability": "error",
     "react/refs": "error",
     "no-debugger": "error",
@@ -214,6 +215,8 @@ export default {
     {
       files: ["packages/*/test/**", "apps/*/test/**", "**/*.test.*", "**/*.spec.*"],
       rules: {
+        // Test harness components hand a hook's result to the test through an outer variable.
+        "react/globals": "off",
         "genomebrowser/no-arbitrary-snapshots": "error",
         "no-restricted-imports": ["error", { patterns: [testImportRestriction] }],
       },
