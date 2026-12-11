@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { setTestPathname } from "./workspaceFixture";
 import { useOpenTab } from "../shared/workspace/panels/rightTabs";
 import { useTabMemory } from "../shared/workspace/panels/tabMemory";
@@ -13,6 +13,14 @@ import { WorkspacePage } from "../shared/workspace/WorkspacePage";
 
 let root: Root | undefined;
 let container: HTMLDivElement;
+/** The elements asked to scroll into view, which jsdom cannot do itself. */
+let scrolledIntoView: Element[] = [];
+beforeEach(() => {
+  scrolledIntoView = [];
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolledIntoView.push(this);
+  };
+});
 afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
@@ -476,6 +484,9 @@ it("moves the focused tab with Alt+Shift+Left and Right, keeping its state and t
   move("Download", "ArrowLeft");
   expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
   expect(document.activeElement?.textContent).toBe("Download");
+  // Its element keeps its place in the page as its neighbors move past, so in a scrolled strip
+  // only scrolling brings its new place into view.
+  expect(scrolledIntoView.at(-1)).toBe(tab("Download"));
   expect(selected()).toBe("New tab");
   // Focus stays on the moved tab, so the panel says where it went. Places count the tabs that
   // move, not the launcher, which stays last.

@@ -42,3 +42,22 @@ it("keeps the shown tab in place while the pointer stays over it", () => {
   });
   expect(drop[0]?.id).toBe("shown");
 });
+
+it("keeps the shown tab in place when it's picked up near its start, by its icon", () => {
+  // The icon-only tab's center (20) is nearer the pointer than the shown tab's own (117).
+  const drop = closestToPointer({
+    ...strip,
+    collisionRect: rect(46, 150),
+    pointerCoordinates: { x: 50, y: 16 },
+  });
+  expect(drop[0]?.id).toBe("shown");
+});
+
+it("drops on the nearest tab when the pointer is past the end of the strip", () => {
+  const drop = closestToPointer({
+    ...strip,
+    collisionRect: rect(100, 150),
+    pointerCoordinates: { x: 260, y: 16 },
+  });
+  expect(drop[0]?.id).toBe("shown");
+});
