@@ -81,6 +81,7 @@ beforeEach(async () => {
   });
 });
 
+// oxlint-disable vitest/no-standalone-expect -- Every test ends by checking that only the tooltip's error was caught and reported.
 afterEach(async () => {
   try {
     await act(async () => root.unmount());
@@ -99,6 +100,7 @@ afterEach(async () => {
     else Reflect.deleteProperty(SVGElement.prototype, "getBBox");
   }
 });
+// oxlint-enable vitest/no-standalone-expect
 
 async function event(id: string, type = "mousemove", x = 40) {
   const target = container.querySelector(`[data-testid="${id}"]`);
