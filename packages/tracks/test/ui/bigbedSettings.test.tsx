@@ -2,7 +2,8 @@
 
 import { act } from "react";
 import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BigBedSettings } from "../../src/bigbed/settings";
 

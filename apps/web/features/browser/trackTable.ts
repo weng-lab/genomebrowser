@@ -1,15 +1,17 @@
-import { builtInTrackFields, type TrackMetadata } from "@weng-lab/genomebrowser";
+import { builtInTrackFields } from "@weng-lab/genomebrowser";
+import type { TrackMetadata } from "@weng-lab/genomebrowser";
 import { isHexColor } from "../../platform/color";
-import { hexColor, type LineError, type ParsedTrack } from "./customTracks";
-import { parseUrl, type TrackRequest } from "./urlTracks";
+import { hexColor } from "./customTracks";
+import type { LineError, ParsedTrack } from "./customTracks";
+import { parseUrl } from "./urlTracks";
+import type { TrackRequest } from "./urlTracks";
 import {
   bigBedPresetSchema,
   trackVisibilitySchema,
   urlTrackTypeLabels,
   urlTrackTypeSchema,
-  type BigBedPreset,
-  type UrlTrackType,
 } from "./urlTrackTypes";
+import type { BigBedPreset, UrlTrackType } from "./urlTrackTypes";
 
 /** Tracks read from a table, with the rows that can't be tracks; or why the table can't be read. */
 export type TrackTable =

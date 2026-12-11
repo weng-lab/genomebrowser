@@ -11,12 +11,8 @@ import {
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { useState } from "react";
 import { TrackSortOptionPicker } from "./trackSortOptionPicker";
-import {
-  applyTrackSort,
-  trackSortValueTypes,
-  type TrackSortDirection,
-  type TrackSortOption,
-} from "./trackSortOrder";
+import { applyTrackSort, trackSortValueTypes } from "./trackSortOrder";
+import type { TrackSortDirection, TrackSortOption } from "./trackSortOrder";
 import { TrackSortPriorityList } from "./trackSortPriorityList";
 
 /** One level of the dialog's sort, by option ID. */

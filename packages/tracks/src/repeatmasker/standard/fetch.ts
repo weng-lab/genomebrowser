@@ -1,7 +1,8 @@
 import { validateRepeatMaskerLayout } from "../layout";
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import { getCachedBigBedFile } from "../../shared/cachedFiles";
-import { standardRepeatMaskerSchema, type StandardRepeatMaskerConfig } from "./schema";
+import { standardRepeatMaskerSchema } from "./schema";
+import type { StandardRepeatMaskerConfig } from "./schema";
 import { repeatCategory } from "./presentation";
 import type { StandardRepeatMaskerData } from "./types";
 

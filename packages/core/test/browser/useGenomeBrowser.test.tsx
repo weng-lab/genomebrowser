@@ -3,8 +3,10 @@ import { openTrackSettings } from "../trackActions";
 
 import { createBrowserContextValue } from "./createBrowserContextValue";
 
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -16,9 +18,8 @@ import {
   GenomeBrowser,
   useGenomeBrowser,
   useTooltip,
-  type GenomeBrowserStores,
-  type TrackFetchContext,
 } from "../../src/lib";
+import type { GenomeBrowserStores, TrackFetchContext } from "../../src/lib";
 import { idleDataSource } from "./idleDataSource";
 import { BrowserContext } from "../../src/browser/state/browserContextState";
 

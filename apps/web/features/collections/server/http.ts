@@ -2,7 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
 import { createResponder } from "../../../platform/server/respond";
-import { CollectionsError, type CollectionsErrorCode } from "../schema";
+import { CollectionsError } from "../schema";
+import type { CollectionsErrorCode } from "../schema";
 
 const statuses: Record<CollectionsErrorCode, number> = {
   INVALID_INPUT: 400,

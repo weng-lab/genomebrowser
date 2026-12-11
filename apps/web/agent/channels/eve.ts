@@ -1,6 +1,8 @@
 import type { RouteHandlerArgs } from "eve/channels";
-import { ForbiddenError, localDev, routeAuth, type AuthFn } from "eve/channels/auth";
-import { eveChannel, type EveAuthFn } from "eve/channels/eve";
+import { ForbiddenError, localDev, routeAuth } from "eve/channels/auth";
+import type { AuthFn } from "eve/channels/auth";
+import { eveChannel } from "eve/channels/eve";
+import type { EveAuthFn } from "eve/channels/eve";
 import { z } from "zod";
 import { issueBindProof } from "../../features/agent/server/bindProof";
 import { agentAppOrigin, agentDeploymentHeaders } from "../../platform/server/deployment";

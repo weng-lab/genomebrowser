@@ -5,7 +5,8 @@ import ButtonBase from "@mui/material/ButtonBase";
 import InputBase from "@mui/material/InputBase";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { sessionInputSchema } from "../schema";
 import { useSession } from "../SessionProvider";
 

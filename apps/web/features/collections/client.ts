@@ -6,11 +6,8 @@ import {
   collectionsOverviewSchema,
   movedTracksSchema,
   removedTracksSchema,
-  type CollectionsErrorCode,
-  type CreateCollectionInput,
-  type NewTrack,
-  type TrackEntry,
 } from "./schema";
+import type { CollectionsErrorCode, CreateCollectionInput, NewTrack, TrackEntry } from "./schema";
 
 /**
  * A failed collections request. `UNAVAILABLE` covers network failures, server errors, and

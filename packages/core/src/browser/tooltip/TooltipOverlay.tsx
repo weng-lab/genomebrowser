@@ -1,4 +1,5 @@
-import { use, useEffect, useLayoutEffect, useRef, useState, type ErrorInfo } from "react";
+import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ErrorInfo } from "react";
 import { createPortal } from "react-dom";
 import { BrowserSvgContext } from "../svg/browserSvgState";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";

@@ -1,19 +1,18 @@
 // @vitest-environment jsdom
 
-import {
-  createTrackStore,
-  type TrackInstance,
-  type TrackMutationResult,
-  type TrackStoreInstance,
-  type TrackUpdate,
+import { createTrackStore } from "@weng-lab/genomebrowser";
+import type {
+  TrackInstance,
+  TrackMutationResult,
+  TrackStoreInstance,
+  TrackUpdate,
 } from "@weng-lab/genomebrowser";
-import {
-  bulkBedModule,
-  type BulkBedConfig,
-  type BulkBedRect,
-} from "@weng-lab/genomebrowser-tracks/bulkbed";
-import { act, Profiler, type ProfilerOnRenderCallback } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
+import type { BulkBedConfig, BulkBedRect } from "@weng-lab/genomebrowser-tracks/bulkbed";
+import { act, Profiler } from "react";
+import type { ProfilerOnRenderCallback } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BulkBedSettings } from "../../src/bulkbed/settings";
 

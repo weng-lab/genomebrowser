@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { BigBedParseError } from "../bigBedParseError";
 import type { GenomicRecord } from "../genomicFile";
-import { BinaryReader, type ByteOrder } from "./binaryReader";
+import { BinaryReader } from "./binaryReader";
+import type { ByteOrder } from "./binaryReader";
 
 type AwaitedSchemaOutput<Schema extends z.ZodObject> = {
   [Key in keyof z.output<Schema>]: Awaited<z.output<Schema>[Key]>;

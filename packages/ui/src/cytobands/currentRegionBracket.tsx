@@ -1,4 +1,5 @@
-import { formatDisplayRegion, type GenomicRegion } from "@weng-lab/genomebrowser";
+import { formatDisplayRegion } from "@weng-lab/genomebrowser";
+import type { GenomicRegion } from "@weng-lab/genomebrowser";
 
 const bracketColor = "#1976d2";
 const minimumBracketWidth = 8;

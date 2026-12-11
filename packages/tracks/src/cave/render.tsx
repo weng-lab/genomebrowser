@@ -1,9 +1,12 @@
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
-import { useRef, useState, type MouseEvent } from "react";
+import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import { getPointAtMouseX, hasBigWigData } from "../bigwig/helpers";
 import { ValueLabels } from "../shared/ValueLabels";
 import { clientXToTrackX } from "../shared/coordinates";
-import { condenseSignalRecords, type SignalPoint } from "../shared/signal";
+import { condenseSignalRecords } from "../shared/signal";
+import type { SignalPoint } from "../shared/signal";
 import type { YRange } from "../bigwig/types";
 import type { CaveData, CaveTooltipItem } from "./types";
 import type { CaveConfig } from "./schema";

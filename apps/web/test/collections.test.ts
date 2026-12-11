@@ -11,8 +11,8 @@ import {
   maxCollectionTrackBytes,
   maxCollectionTracks,
   maxTracksPerRequest,
-  type TrackEntry,
 } from "../features/collections/schema";
+import type { TrackEntry } from "../features/collections/schema";
 import { createTestDatabase, testServerUrl } from "./sessionFixtures";
 
 // Real PostgreSQL with the committed migrations; see sessionFixtures.ts.

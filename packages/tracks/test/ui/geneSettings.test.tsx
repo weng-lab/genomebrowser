@@ -4,12 +4,13 @@ import {
   geneModule,
   getGeneDatasetsForAssembly,
   getGeneDatasetTitle,
-  type GeneCreateInput,
 } from "@weng-lab/genomebrowser-tracks/gene";
+import type { GeneCreateInput } from "@weng-lab/genomebrowser-tracks/gene";
 import { describe, expect, it } from "vitest";
 import { reorderTagColors } from "../../src/gene/settings/reorderTagColors";
 import { publishObservedGeneTags } from "../../src/gene/data/tagCatalog";
-import { mountTrack, type MountedTrack } from "../mountTrack";
+import { mountTrack } from "../mountTrack";
+import type { MountedTrack } from "../mountTrack";
 
 let view: MountedTrack;
 let container: HTMLDialogElement;

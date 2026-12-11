@@ -7,15 +7,15 @@ import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
-import { alpha, type Theme } from "@mui/material/styles";
-import {
-  formatDisplayRegion,
-  type BrowserStoreInstance,
-  type Highlight,
-} from "@weng-lab/genomebrowser";
-import { useEffect, useId, useRef, useState, type Ref, type RefObject } from "react";
+import { alpha } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
+import { formatDisplayRegion } from "@weng-lab/genomebrowser";
+import type { BrowserStoreInstance, Highlight } from "@weng-lab/genomebrowser";
+import { useEffect, useId, useRef, useState } from "react";
+import type { Ref, RefObject } from "react";
 import type { RegionGroup } from "../regionGroupSchema";
-import { newGroupDefaults, type RegionGroupStoreInstance } from "../regionGroups";
+import { newGroupDefaults } from "../regionGroups";
+import type { RegionGroupStoreInstance } from "../regionGroups";
 import { ColorDot } from "../../../../shared/ui/ColorDot";
 import { DeleteAllButton } from "../../../../shared/ui/DeleteAllButton";
 import { EmptyState } from "../../../../shared/ui/EmptyState";

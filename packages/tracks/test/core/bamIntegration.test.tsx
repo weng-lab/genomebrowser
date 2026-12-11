@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
-import {
-  bamModule,
-  type BamRecord,
-  type BamConfig,
-  type BamData,
-} from "@weng-lab/genomebrowser-tracks/bam";
+import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
+import type { BamRecord, BamConfig, BamData } from "@weng-lab/genomebrowser-tracks/bam";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

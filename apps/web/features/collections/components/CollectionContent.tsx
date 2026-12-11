@@ -8,7 +8,8 @@ import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 import { gridPreferencePanelStateSelector, useGridApiRef } from "@mui/x-data-grid-premium";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { ActionMenu, MenuAction } from "../../../shared/ui/ActionMenu";
 import { Button } from "../../../shared/ui/Button";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
@@ -16,22 +17,21 @@ import { IconButton } from "../../../shared/ui/IconButton";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { SearchField } from "../../../shared/ui/SearchField";
 import { StatusMessage } from "../../../shared/ui/StatusMessage";
-import { AddTracksDialog, type AddTracks } from "../../browser/components/AddTracksDialog";
+import { AddTracksDialog } from "../../browser/components/AddTracksDialog";
+import type { AddTracks } from "../../browser/components/AddTracksDialog";
 import { checkTracksFromUrls } from "../../browser/urlTracks";
 import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState, LibraryLoad } from "../collectionsStore";
-import { libraryCollections, type LibraryGroup } from "../library";
+import { libraryCollections } from "../library";
+import type { LibraryGroup } from "../library";
 import type { NewTrack } from "../schema";
-import {
-  entryFromTrack,
-  searchTracks,
-  viewTracks,
-  type CollectionsView,
-  type TrackRow,
-} from "../views";
-import { CollectionGrid, LibraryGrid, TrackGrid, type GridApiRef } from "./CollectionGrids";
+import { entryFromTrack, searchTracks, viewTracks } from "../views";
+import type { CollectionsView, TrackRow } from "../views";
+import { CollectionGrid, LibraryGrid, TrackGrid } from "./CollectionGrids";
+import type { GridApiRef } from "./CollectionGrids";
 import { CollectionNameDialog } from "./CollectionNameDialog";
-import { TargetMenu, useTrackActions, type TrackActions } from "./TrackMenus";
+import { TargetMenu, useTrackActions } from "./TrackMenus";
+import type { TrackActions } from "./TrackMenus";
 
 type Dialog =
   | { kind: "newCollection"; tracks?: NewTrack[] }

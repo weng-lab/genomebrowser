@@ -7,13 +7,8 @@ import { checkGeneFiles, geneModule } from "@weng-lab/genomebrowser-tracks/gene"
 import { TrackFileError } from "@weng-lab/genomebrowser-tracks/shared";
 import { maxSessionTracks } from "./limits";
 import { maxTrackMetadataBytes, metadataBytes } from "./trackMetadata";
-import {
-  bigBedPresetSchema,
-  urlTrackTypeSchema,
-  type BigBedPreset,
-  type TrackVisibility,
-  type UrlTrackType,
-} from "./urlTrackTypes";
+import { bigBedPresetSchema, urlTrackTypeSchema } from "./urlTrackTypes";
+import type { BigBedPreset, TrackVisibility, UrlTrackType } from "./urlTrackTypes";
 
 /** A file URL to add as a track, and the choices that the URL alone cannot make. */
 export type TrackRequest = {

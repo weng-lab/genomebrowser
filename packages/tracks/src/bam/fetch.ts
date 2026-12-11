@@ -1,6 +1,7 @@
 import { readCachedTwoBitSequence } from "../shared/cachedFiles";
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
-import { createBamFile, type BamFile } from "@weng-lab/genomic-reader";
+import { createBamFile } from "@weng-lab/genomic-reader";
+import type { BamFile } from "@weng-lab/genomic-reader";
 import type { BamConfig } from "./schema";
 import type { BamData } from "./types";
 

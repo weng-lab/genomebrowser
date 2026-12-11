@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-  createBrowserStore,
-  createTrackStore,
-  GenomeBrowser,
-  type GenomicRegion,
-} from "@weng-lab/genomebrowser";
-import { bigBedModule, type BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
+import type { GenomicRegion } from "@weng-lab/genomebrowser";
+import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
+import type { BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

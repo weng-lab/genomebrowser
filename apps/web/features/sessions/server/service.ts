@@ -4,14 +4,11 @@ import { z } from "zod";
 import { maxSessionBytes } from "../../browser/limits";
 import type { SavedSession, Session, SessionInput, SessionUpdate } from "../schema";
 import type { SessionSnapshot } from "../snapshot.ts";
-import {
-  applySessionPatch,
-  deepEqual,
-  sessionPatchRequestSchema,
-  type SessionEvent,
-} from "../syncSchema";
+import { applySessionPatch, deepEqual, sessionPatchRequestSchema } from "../syncSchema";
+import type { SessionEvent } from "../syncSchema";
 import type { SessionBus } from "./bus";
-import { SessionError, type Sessions } from "./sessions";
+import { SessionError } from "./sessions";
+import type { Sessions } from "./sessions";
 
 export type SessionMutationOutcome<T> =
   | { ok: true; session: SavedSession; value: T }

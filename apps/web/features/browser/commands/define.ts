@@ -3,8 +3,10 @@ import type { z } from "zod";
 import {
   defineBrowserCommand as defineGenericBrowserCommand,
   defineStateCommand as defineGenericStateCommand,
-  type BrowserCommand as GenericBrowserCommand,
-  type StateCommand as GenericStateCommand,
+} from "../../../platform/commands";
+import type {
+  BrowserCommand as GenericBrowserCommand,
+  StateCommand as GenericStateCommand,
 } from "../../../platform/commands";
 import type { BrowserSnapshot } from "../snapshot";
 import type { TrackRequest, UrlTracksOutcome } from "../urlTracks";

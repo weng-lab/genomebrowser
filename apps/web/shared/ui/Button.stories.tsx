@@ -4,7 +4,8 @@ import Download from "@mui/icons-material/Download";
 import Stack from "@mui/material/Stack";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
-import { Button, type ButtonVariant } from "./Button";
+import { Button } from "./Button";
+import type { ButtonVariant } from "./Button";
 
 const meta = {
   title: "Primitives/Button",

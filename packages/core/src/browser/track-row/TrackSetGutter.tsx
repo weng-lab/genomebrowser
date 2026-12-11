@@ -1,4 +1,5 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
@@ -13,16 +14,14 @@ import {
   useSettingsStore,
   useTrackMutationGate,
 } from "../state/browserContextState";
-import {
-  getTrackSet,
-  getToggledTrackPins,
-  isTrackSetPinned,
-  type TrackSet,
-} from "../state/trackSets";
+import { getTrackSet, getToggledTrackPins, isTrackSetPinned } from "../state/trackSets";
+import type { TrackSet } from "../state/trackSets";
 import { getTrackSetMovement } from "../state/trackPlacement";
 import { useTrackDrag } from "./reorder/trackDragContext";
-import { TRACK_SET_GUTTER_WIDTH, type TrackSetLayout } from "./layout/trackLayout";
-import { ControlActionsPopover, type ControlAction } from "./ControlActions";
+import { TRACK_SET_GUTTER_WIDTH } from "./layout/trackLayout";
+import type { TrackSetLayout } from "./layout/trackLayout";
+import { ControlActionsPopover } from "./ControlActions";
+import type { ControlAction } from "./ControlActions";
 import { SettingsIcon, MoveUpIcon, MoveDownIcon } from "./frame/icons";
 import type { TrackMutationResult } from "../../modules/types";
 

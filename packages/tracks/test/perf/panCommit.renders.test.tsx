@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
 
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
-import {
-  createBrowserStore,
-  createTrackStore,
-  GenomeBrowser,
-  type AnyTrackModule,
-} from "@weng-lab/genomebrowser";
-import { bigBedModule, type BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
+import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
+import type { AnyTrackModule } from "@weng-lab/genomebrowser";
+import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
+import type { BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
 import { caveModule } from "@weng-lab/genomebrowser-tracks/cave";
-import { geneModule, type GeneTranscript } from "@weng-lab/genomebrowser-tracks/gene";
+import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
+import type { GeneTranscript } from "@weng-lab/genomebrowser-tracks/gene";
 import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
 import type { BigWigRecord } from "@weng-lab/genomic-reader";

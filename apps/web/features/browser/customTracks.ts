@@ -1,5 +1,6 @@
 import type { TrackMetadata } from "@weng-lab/genomebrowser";
-import { parseUrl, type TrackRequest } from "./urlTracks";
+import { parseUrl } from "./urlTracks";
+import type { TrackRequest } from "./urlTracks";
 import type { BigBedPreset, TrackVisibility } from "./urlTrackTypes";
 
 /** A track request read from one line of pasted text. */

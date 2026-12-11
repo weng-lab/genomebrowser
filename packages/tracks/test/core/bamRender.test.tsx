@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import {
-  bamModule,
-  type BamData,
-  type BamDisplay,
-  type BamRecord,
-} from "@weng-lab/genomebrowser-tracks/bam";
-import { mountTrack, type MountedTrack } from "../mountTrack";
+import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
+import type { BamData, BamDisplay, BamRecord } from "@weng-lab/genomebrowser-tracks/bam";
+import { mountTrack } from "../mountTrack";
+import type { MountedTrack } from "../mountTrack";
 
 function read(overrides: Partial<BamRecord> = {}): BamRecord {
   return {

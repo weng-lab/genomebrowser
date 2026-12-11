@@ -1,6 +1,7 @@
 import "server-only";
 import { parseJson } from "../../../platform/parseJson";
-import { sessionEventSchema, type SessionEvent } from "../syncSchema";
+import { sessionEventSchema } from "../syncSchema";
+import type { SessionEvent } from "../syncSchema";
 
 type BusRedisPublisher = {
   withCommandOptions(options: { abortSignal: AbortSignal }): {

@@ -4,7 +4,8 @@ import FormHelperText from "@mui/material/FormHelperText";
 import TextField from "@mui/material/TextField";
 import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import { useId } from "react";
-import { parseFiniteNumber, useDraftController, type DraftValidation } from "./draftInput";
+import { parseFiniteNumber, useDraftController } from "./draftInput";
+import type { DraftValidation } from "./draftInput";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";
 
 type CompleteRange = { min: number; max: number };

@@ -9,8 +9,10 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import SvgIcon from "@mui/material/SvgIcon";
 import TextField from "@mui/material/TextField";
-import { useGenomeBrowser, type TrackSettingsProps } from "@weng-lab/genomebrowser";
-import { useState, type ComponentProps } from "react";
+import { useGenomeBrowser } from "@weng-lab/genomebrowser";
+import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { useState } from "react";
+import type { ComponentProps } from "react";
 import { TrackSettingsColorField } from "../../shared/settings/trackSettingsColorField";
 import {
   TrackSettingsFieldGrid,
@@ -21,11 +23,8 @@ import { TrackSettingsLayout } from "../../shared/settings/trackSettingsLayout";
 import { TrackSettingsSection } from "../../shared/settings/trackSettingsSection";
 import { TrackSettingsUrlField } from "../../shared/settings/trackSettingsUrlField";
 import { useObservedGeneTags } from "../data/tagCatalog";
-import {
-  getGeneDatasetsForAssembly,
-  getGeneDatasetTitle,
-  type GeneDataset,
-} from "../data/datasets";
+import { getGeneDatasetsForAssembly, getGeneDatasetTitle } from "../data/datasets";
+import type { GeneDataset } from "../data/datasets";
 import type { GeneInteractionTarget } from "../interactions";
 import { reorderTagColors } from "./reorderTagColors";
 import type { GeneConfig, GeneTagColor } from "../schema";

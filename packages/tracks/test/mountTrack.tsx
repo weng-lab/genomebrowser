@@ -1,14 +1,13 @@
-import { act, useSyncExternalStore, type ComponentType } from "react";
+import { act, useSyncExternalStore } from "react";
+import type { ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { onTestFinished } from "vitest";
-import {
-  createBrowserStore,
-  createTrackStore,
-  GenomeBrowser,
-  type AnyTrackModule,
-  type AssemblyDefinition,
-  type GenomicRegion,
-  type TrackRendererProps,
+import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
+import type {
+  AnyTrackModule,
+  AssemblyDefinition,
+  GenomicRegion,
+  TrackRendererProps,
 } from "@weng-lab/genomebrowser";
 
 type TrackStoreState = ReturnType<ReturnType<typeof createTrackStore>["getState"]>;

@@ -5,9 +5,8 @@ import {
   rowCountFromTrackHeight,
   rowHeightFromTrackHeight,
   trackHeightFromRowCount,
-  type HorizontalBounds,
-  type RowLayoutConfig,
 } from "@weng-lab/genomebrowser-tracks/shared";
+import type { HorizontalBounds, RowLayoutConfig } from "@weng-lab/genomebrowser-tracks/shared";
 import { packViewportRows } from "../../src/shared/layout/viewportRows";
 
 type Item = { id: string; start: number; end: number; label?: string };

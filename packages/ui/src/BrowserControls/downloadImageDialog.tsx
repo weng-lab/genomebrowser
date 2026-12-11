@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { RefObject } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -20,11 +21,8 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
-import {
-  useBrowserDownload,
-  type BrowserStoreInstance,
-  type TrackImageFormat,
-} from "@weng-lab/genomebrowser";
+import { useBrowserDownload } from "@weng-lab/genomebrowser";
+import type { BrowserStoreInstance, TrackImageFormat } from "@weng-lab/genomebrowser";
 
 export type DownloadImageDialogProps = {
   browserStore: BrowserStoreInstance;

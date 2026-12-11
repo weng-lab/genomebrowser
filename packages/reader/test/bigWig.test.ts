@@ -1,15 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
-import {
-  createBigWigFile,
-  type BigWigFile,
-  type BigWigFileOptions,
-  type BigWigSummaryRecord,
-  type BigWigValueRecord,
-  type GenomicFile,
-  type GenomicRecord,
-  type GenomicRegion,
-  type ReadOptions,
+import { createBigWigFile } from "../src/lib";
+import type {
+  BigWigFile,
+  BigWigFileOptions,
+  BigWigSummaryRecord,
+  BigWigValueRecord,
+  GenomicFile,
+  GenomicRecord,
+  GenomicRegion,
+  ReadOptions,
 } from "../src/lib";
 import { parseBbiHeader } from "../src/internal/bbi/commonHeader";
 import { parseBbiZoomHeaders } from "../src/internal/bbi/zoomHeaders";

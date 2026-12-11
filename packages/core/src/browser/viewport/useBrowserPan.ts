@@ -1,13 +1,5 @@
-import {
-  createContext,
-  use,
-  useEffect,
-  useLayoutEffect,
-  useState,
-  useRef,
-  type MouseEvent,
-  type PointerEvent,
-} from "react";
+import { createContext, use, useEffect, useLayoutEffect, useState, useRef } from "react";
+import type { MouseEvent, PointerEvent } from "react";
 import type { GenomicRegion } from "../../genome/region";
 import { svgPoint } from "../../modules/utils/svg";
 import type { BrowserStoreInstance } from "../state/browserStore";

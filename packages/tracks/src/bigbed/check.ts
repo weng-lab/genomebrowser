@@ -1,4 +1,5 @@
-import { bedSchemaStandardColumns, type BedSchemaKey } from "../shared/bedSchemas";
+import { bedSchemaStandardColumns } from "../shared/bedSchemas";
+import type { BedSchemaKey } from "../shared/bedSchemas";
 import { checkBedSchemaColumns, readBigBedHeader } from "../shared/bigBedFileChecks";
 import type { TrackFileCheckOptions } from "../shared/fileChecks";
 

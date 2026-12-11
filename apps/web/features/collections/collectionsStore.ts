@@ -1,6 +1,8 @@
 import { createStore } from "zustand/vanilla";
-import { CollectionsRequestError, type CollectionsClient } from "./client";
-import { libraryCollections, readLibraryCollection, type LibraryTrack } from "./library";
+import { CollectionsRequestError } from "./client";
+import type { CollectionsClient } from "./client";
+import { libraryCollections, readLibraryCollection } from "./library";
+import type { LibraryTrack } from "./library";
 import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */

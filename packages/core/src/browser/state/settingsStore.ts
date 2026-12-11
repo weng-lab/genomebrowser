@@ -1,4 +1,5 @@
-import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { create } from "zustand";
+import type { StoreApi, UseBoundStore } from "zustand";
 import type { SettingsPosition } from "../settings/types";
 
 export type SettingsStore = {

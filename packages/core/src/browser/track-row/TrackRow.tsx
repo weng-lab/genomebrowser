@@ -1,4 +1,5 @@
-import { useSyncExternalStore, type ErrorInfo } from "react";
+import { useSyncExternalStore } from "react";
+import type { ErrorInfo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { DrawnTrack } from "../../modules/types";
 import type { GenomicRegion } from "../../genome/region";

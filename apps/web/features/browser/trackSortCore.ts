@@ -2,9 +2,11 @@ import {
   getTrackBlocks,
   getTrackSortFields,
   sortTrackItems,
-  type TrackSet,
-  type TrackSortDirection,
-  type TrackSortRule,
+} from "@weng-lab/genomebrowser/track-order";
+import type {
+  TrackSet,
+  TrackSortDirection,
+  TrackSortRule,
 } from "@weng-lab/genomebrowser/track-order";
 import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
 

@@ -1,5 +1,7 @@
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
-import { useRef, useState, type MouseEvent } from "react";
+import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import {
   createYScale,
   getPointAtMouseX,

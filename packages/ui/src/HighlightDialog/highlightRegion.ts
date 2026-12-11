@@ -1,10 +1,5 @@
-import {
-  normalizeRegion,
-  parseDisplayRegion,
-  type AssemblyDefinition,
-  type GenomicRegion,
-  type Highlight,
-} from "@weng-lab/genomebrowser";
+import { normalizeRegion, parseDisplayRegion } from "@weng-lab/genomebrowser";
+import type { AssemblyDefinition, GenomicRegion, Highlight } from "@weng-lab/genomebrowser";
 
 type ParseHighlightRegionResult =
   | { ok: true; region: GenomicRegion }

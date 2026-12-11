@@ -3,7 +3,8 @@ import { retainTrackMembership } from "@weng-lab/genomebrowser/track-order";
 import { regionGroupSchema } from "../browser/regions/regionGroupSchema";
 import { normalizeGroups } from "../browser/regions/regionGroups";
 import { sessionIdSchema, sessionInputSchema } from "./schema";
-import { sessionSnapshotSchema, type SessionSnapshot } from "./snapshot.ts";
+import { sessionSnapshotSchema } from "./snapshot.ts";
+import type { SessionSnapshot } from "./snapshot.ts";
 
 /** Normalized session state (`name` + parsed `SessionSnapshot`). */
 export type SessionDocument = {

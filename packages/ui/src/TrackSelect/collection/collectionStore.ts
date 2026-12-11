@@ -1,8 +1,6 @@
 import type { TrackStore } from "@weng-lab/genomebrowser";
-import {
-  adaptTrackSelectInteraction,
-  type TrackSelectInteractionResolver,
-} from "./collectionInteraction";
+import { adaptTrackSelectInteraction } from "./collectionInteraction";
+import type { TrackSelectInteractionResolver } from "./collectionInteraction";
 import type { CompiledTrackCollections } from "./collectionCompilation";
 
 export function getReconciledTracks({

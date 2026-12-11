@@ -2,7 +2,8 @@
 
 import Box from "@mui/material/Box";
 import { useState } from "react";
-import { SwatchPicker, type SwatchPickerProps } from "./SwatchPicker";
+import { SwatchPicker } from "./SwatchPicker";
+import type { SwatchPickerProps } from "./SwatchPicker";
 import { TextField } from "./TextField";
 
 type NameAndColorProps = {

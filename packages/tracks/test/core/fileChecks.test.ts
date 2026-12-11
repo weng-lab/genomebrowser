@@ -5,10 +5,10 @@ import { checkBigBedFiles } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { checkBigWigFiles } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { checkCcreBigBedFiles } from "@weng-lab/genomebrowser-tracks/ccre";
 import { checkGeneFiles } from "@weng-lab/genomebrowser-tracks/gene";
-import {
-  TrackFileError,
-  type TrackFileCheckOptions,
-  type TrackFileErrorCode,
+import { TrackFileError } from "@weng-lab/genomebrowser-tracks/shared";
+import type {
+  TrackFileCheckOptions,
+  TrackFileErrorCode,
 } from "@weng-lab/genomebrowser-tracks/shared";
 
 afterEach(() => vi.unstubAllGlobals());

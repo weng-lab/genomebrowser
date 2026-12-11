@@ -2,12 +2,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { Deferred, Effect, Exit, Scope } from "effect";
 import { parseJson } from "../../../platform/parseJson";
-import {
-  commandResultSchema,
-  type CommandMessage,
-  type CommandReply,
-  type CommandResult,
-} from "../../../platform/commands";
+import { commandResultSchema } from "../../../platform/commands";
+import type { CommandMessage, CommandReply, CommandResult } from "../../../platform/commands";
 import { tabLeaseKey } from "./tabPresence";
 
 type RelayRedisPublisher = {

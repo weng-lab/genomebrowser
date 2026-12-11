@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
-import Tooltip, { type TooltipProps } from "@mui/material/Tooltip";
+import { useEffect, useRef, useState } from "react";
+import type { ReactElement } from "react";
+import Tooltip from "@mui/material/Tooltip";
+import type { TooltipProps } from "@mui/material/Tooltip";
 import { useTooltipDismissal } from "../tooltip/useTooltipDismissal";
 
 /** Control hints stay dismissed after activation until a fresh hover or keyboard focus. */

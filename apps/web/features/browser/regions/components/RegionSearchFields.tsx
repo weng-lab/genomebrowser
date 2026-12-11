@@ -3,13 +3,10 @@
 import Autocomplete from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import {
-  formatDisplayRegion,
-  normalizeRegion,
-  type AssemblyDefinition,
-  type GenomicRegion,
-} from "@weng-lab/genomebrowser";
-import { useEntityAutocomplete, type Result } from "@weng-lab/ui-components";
+import { formatDisplayRegion, normalizeRegion } from "@weng-lab/genomebrowser";
+import type { AssemblyDefinition, GenomicRegion } from "@weng-lab/genomebrowser";
+import { useEntityAutocomplete } from "@weng-lab/ui-components";
+import type { Result } from "@weng-lab/ui-components";
 import { useId, useState } from "react";
 import { TextField } from "../../../../shared/ui/TextField";
 import { regionFromText } from "../regions";

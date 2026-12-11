@@ -1,4 +1,5 @@
-import { useRef, useState, type ComponentProps } from "react";
+import { useRef, useState } from "react";
+import type { ComponentProps } from "react";
 import {
   Box,
   ButtonBase,
@@ -12,8 +13,10 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import CloseIcon from "@mui/icons-material/Close";
-import { formatDisplayRegion, type BrowserStoreInstance } from "@weng-lab/genomebrowser";
-import { type Result, GenomeSearch } from "@weng-lab/ui-components";
+import { formatDisplayRegion } from "@weng-lab/genomebrowser";
+import type { BrowserStoreInstance } from "@weng-lab/genomebrowser";
+import { GenomeSearch } from "@weng-lab/ui-components";
+import type { Result } from "@weng-lab/ui-components";
 import { LabeledGroup } from "../LabeledGroup/labeledGroup";
 
 export type RegionControlsProps = {

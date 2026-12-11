@@ -4,7 +4,8 @@ import { fetchStandardRepeatMasker } from "./standard/fetch";
 import { fetchBigRmsk } from "./joined/fetch";
 import { bigRmskSchema } from "./joined/schema";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
-import { standardConfig, joinedConfig, type RepeatMaskerConfig } from "./schema";
+import { standardConfig, joinedConfig } from "./schema";
+import type { RepeatMaskerConfig } from "./schema";
 import type { RepeatMaskerData } from "./types";
 
 export async function fetchRepeatMasker(

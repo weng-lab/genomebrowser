@@ -1,6 +1,7 @@
 "use client";
 
-import MuiButton, { type ButtonProps as MuiButtonProps } from "@mui/material/Button";
+import MuiButton from "@mui/material/Button";
+import type { ButtonProps as MuiButtonProps } from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ElementType } from "react";

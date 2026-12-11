@@ -7,7 +7,8 @@ import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import { useEffect, useRef, useState } from "react";
 import { HexColorPicker } from "react-colorful";
 import { normalizeHexColor, validateHexColorDraft } from "./color";
-import { useDraftController, type DraftValidation } from "./draftInput";
+import { useDraftController } from "./draftInput";
+import type { DraftValidation } from "./draftInput";
 
 type CommonTrackSettingsColorFieldProps = {
   disabled?: boolean;

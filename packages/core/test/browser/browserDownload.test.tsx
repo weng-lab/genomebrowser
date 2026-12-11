@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
-import { act, createRef, type RefObject } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act, createRef } from "react";
+import type { RefObject } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -12,10 +14,8 @@ import {
   exportBrowserImage,
   saveBrowserImage,
   useBrowserDownload,
-  type BrowserDownload,
-  type BrowserStoreInstance,
-  type TrackRendererProps,
 } from "../../src/lib";
+import type { BrowserDownload, BrowserStoreInstance, TrackRendererProps } from "../../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

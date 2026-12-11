@@ -1,5 +1,6 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
-import { condenseSignalRecords, type SignalPoint } from "../shared/signal";
+import { condenseSignalRecords } from "../shared/signal";
+import type { SignalPoint } from "../shared/signal";
 import type { BigWigData, YRange } from "./types";
 import type { BigWigConfig, YRangeOverride } from "./schema";
 

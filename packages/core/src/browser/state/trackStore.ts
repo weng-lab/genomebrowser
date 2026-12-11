@@ -1,7 +1,9 @@
-import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { create } from "zustand";
+import type { StoreApi, UseBoundStore } from "zustand";
 import type { MutationFailure } from "../../mutation";
 import { PublicInputValidationError } from "../../modules/schemas";
-import { createModuleRegistry, type ModuleRegistry } from "../../modules/registry";
+import { createModuleRegistry } from "../../modules/registry";
+import type { ModuleRegistry } from "../../modules/registry";
 import type {
   AnyTrackInstance,
   AnyTrackModule,
@@ -9,12 +11,8 @@ import type {
   TrackMutationErrorCode,
   TrackUpdate,
 } from "../../modules/types";
-import {
-  getTrackPlacement,
-  getAdjacentTrackSetPlacement,
-  type TrackMoveSource,
-  type TrackMoveDestination,
-} from "./trackPlacement";
+import { getTrackPlacement, getAdjacentTrackSetPlacement } from "./trackPlacement";
+import type { TrackMoveSource, TrackMoveDestination } from "./trackPlacement";
 import {
   getTrackSet,
   findTrackSet,
@@ -25,10 +23,10 @@ import {
   ungroupReducedTrackSets,
   orderTrackSets,
   isContiguousOrder,
-  type TrackSet,
-  type TrackSetInput,
 } from "./trackSets";
-import { sortTrackItems, type TrackSortRule } from "./trackSort";
+import type { TrackSet, TrackSetInput } from "./trackSets";
+import { sortTrackItems } from "./trackSort";
+import type { TrackSortRule } from "./trackSort";
 
 export type TrackStoreOptions<
   Modules extends readonly AnyTrackModule[] = readonly AnyTrackModule[],

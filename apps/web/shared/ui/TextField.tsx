@@ -1,6 +1,7 @@
 "use client";
 
-import MuiTextField, { type TextFieldProps as MuiTextFieldProps } from "@mui/material/TextField";
+import MuiTextField from "@mui/material/TextField";
+import type { TextFieldProps as MuiTextFieldProps } from "@mui/material/TextField";
 import { tokens } from "./tokens";
 
 export type TextFieldProps = Omit<MuiTextFieldProps, "select" | "variant">;

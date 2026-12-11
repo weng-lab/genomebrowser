@@ -1,8 +1,6 @@
 import type { z } from "zod";
-import {
-  defineBrowserCommand as defineGenericBrowserCommand,
-  type BrowserCommand as GenericBrowserCommand,
-} from "../../../platform/commands";
+import { defineBrowserCommand as defineGenericBrowserCommand } from "../../../platform/commands";
+import type { BrowserCommand as GenericBrowserCommand } from "../../../platform/commands";
 
 /** What an agent control command acts on in the browser tab. */
 export type ControlCommandApp = {

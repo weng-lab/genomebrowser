@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 
 import { createBrowserStore } from "@weng-lab/genomebrowser";
-import { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act } from "react";
+import type { ComponentProps } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   ControlToolbar,
@@ -10,8 +12,8 @@ import {
   NavigationControls,
   InteractionControls,
   ManagementControls,
-  type ControlToolbarProps,
 } from "../src/lib";
+import type { ControlToolbarProps } from "../src/lib";
 
 const searchProps = vi.hoisted(() => ({
   current: undefined as

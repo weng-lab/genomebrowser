@@ -1,4 +1,5 @@
-import { defineEval, type ToolStub } from "eve/evals";
+import { defineEval } from "eve/evals";
+import type { ToolStub } from "eve/evals";
 import { satisfies } from "eve/evals/expect";
 import { calls } from "eve/events";
 import { browser, tool, tracks } from "./stubs";

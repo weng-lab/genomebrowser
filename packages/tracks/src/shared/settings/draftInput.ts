@@ -1,5 +1,6 @@
 import type { MutationFailure } from "@weng-lab/genomebrowser";
-import { useEffect, useEffectEvent, useState, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import type { KeyboardEvent } from "react";
 
 type DraftCommitResult = { ok: true } | MutationFailure<string>;
 

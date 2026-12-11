@@ -1,6 +1,7 @@
 "use client";
 
-import { StatusTag, type StatusTone } from "../../../shared/ui/StatusTag";
+import { StatusTag } from "../../../shared/ui/StatusTag";
+import type { StatusTone } from "../../../shared/ui/StatusTag";
 import { narrowTitleRow } from "../../../shared/workspace/frame/layout";
 import type { SaveStatus as Status } from "../autosave";
 import { useSession } from "../SessionProvider";

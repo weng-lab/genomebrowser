@@ -1,10 +1,7 @@
 import type { BamConfig } from "./schema";
 import type { BamData, BamDisplay } from "./types";
-import {
-  defineTrackModule,
-  type TrackRenderer,
-  type ModuleCreateInput,
-} from "@weng-lab/genomebrowser";
+import { defineTrackModule } from "@weng-lab/genomebrowser";
+import type { TrackRenderer, ModuleCreateInput } from "@weng-lab/genomebrowser";
 import type { BamRecord } from "@weng-lab/genomic-reader";
 import { configSchema } from "./schema";
 import { fetchBam } from "./fetch";

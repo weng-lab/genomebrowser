@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 
-import {
-  createTrackStore,
-  defineTrackModule,
-  type TrackStoreInstance,
-} from "@weng-lab/genomebrowser";
-import { act, useState, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createTrackStore, defineTrackModule } from "@weng-lab/genomebrowser";
+import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
+import { act, useState } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { TrackSortDialog, type TrackSortOption, type TrackSortValue } from "../src/lib";
+import { TrackSortDialog } from "../src/lib";
+import type { TrackSortOption, TrackSortValue } from "../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

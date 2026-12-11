@@ -3,8 +3,8 @@ import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextS
 import {
   SETTINGS_MODAL_VIEWPORT_INSET,
   useDraggableSettingsModal,
-  type DraggableSettingsModalResult,
 } from "./useDraggableSettingsModal";
+import type { DraggableSettingsModalResult } from "./useDraggableSettingsModal";
 import { findTrackSet, isTrackPinned, getToggledTrackPins } from "../state/trackSets";
 import { getReadableTextColor } from "./settingsColor";
 import type { SettingsModalProps } from "./types";

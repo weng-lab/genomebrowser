@@ -2,13 +2,15 @@
 
 // Import first: it mocks the Next.js router before the app's modules load.
 import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import { useAgentControl } from "../features/mcp/RemoteControlProvider";
 import { snapshot } from "../features/sessions/storeSnapshot";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { installSessionServer } from "./sessionServer";
+import type { SessionServer } from "./sessionServer";
 
 class Stream extends EventTarget {
   static opened: Stream[] = [];

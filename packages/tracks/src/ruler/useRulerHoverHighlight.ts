@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef } from "react";
-import { useGenomeBrowser, type GenomicRegion } from "@weng-lab/genomebrowser";
+import { useGenomeBrowser } from "@weng-lab/genomebrowser";
+import type { GenomicRegion } from "@weng-lab/genomebrowser";
 
 export function useRulerHoverHighlight(
   visibleRegion: GenomicRegion,

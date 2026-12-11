@@ -1,20 +1,20 @@
 import { TrackLabel, useBasePairDetail } from "@weng-lab/genomebrowser";
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import type { BamRecord, TwoBitRecord } from "@weng-lab/genomic-reader";
-import { memo, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
+import { memo, useEffect, useEffectEvent, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import { clientXToTrackX, createGenomicXScale } from "../shared/coordinates";
 import { useTrackHeight } from "../shared/layout";
 import { ValueLabels } from "../shared/ValueLabels";
-import { binCoverage, computeCoverageRuns, findCoverageBin, type BamCoverageBin } from "./coverage";
+import { binCoverage, computeCoverageRuns, findCoverageBin } from "./coverage";
+import type { BamCoverageBin } from "./coverage";
 import { buildCigarPaths, roundPixel } from "./cigarPaths";
 import { filterBamRecords } from "./filters";
-import {
-  computeJunctions,
-  filterJunctions,
-  layoutJunctionArcs,
-  type JunctionArc,
-} from "./junctions";
-import { darkenBamColor, layoutBam, type BamRowAssignment } from "./layout";
+import { computeJunctions, filterJunctions, layoutJunctionArcs } from "./junctions";
+import type { JunctionArc } from "./junctions";
+import { darkenBamColor, layoutBam } from "./layout";
+import type { BamRowAssignment } from "./layout";
 import type { BamData, BamDisplay, BamTooltipItem } from "./types";
 import type { BamConfig } from "./schema";
 

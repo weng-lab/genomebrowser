@@ -7,13 +7,10 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import {
-  createHighlightId,
-  formatDisplayRegion,
-  type BrowserStoreInstance,
-  type Highlight,
-} from "@weng-lab/genomebrowser";
-import { useReducer, type SyntheticEvent } from "react";
+import { createHighlightId, formatDisplayRegion } from "@weng-lab/genomebrowser";
+import type { BrowserStoreInstance, Highlight } from "@weng-lab/genomebrowser";
+import { useReducer } from "react";
+import type { SyntheticEvent } from "react";
 import { parseHighlightRegion, resolveHighlightRegion } from "./highlightRegion";
 
 const defaultColor = "#3366cc";

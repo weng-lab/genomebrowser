@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 
-import { createBrowserStore, type BrowserStoreInstance } from "@weng-lab/genomebrowser";
+import { createBrowserStore } from "@weng-lab/genomebrowser";
+import type { BrowserStoreInstance } from "@weng-lab/genomebrowser";
 import { act, useRef, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DownloadImageDialog, ManagementControls } from "../src/lib";
 

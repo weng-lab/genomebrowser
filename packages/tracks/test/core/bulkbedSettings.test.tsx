@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 
 import { act, Profiler } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createTrackStore,
-  type TrackInstance,
-  type TrackMutationResult,
-  type TrackStoreInstance,
-  type TrackUpdate,
+import { createTrackStore } from "@weng-lab/genomebrowser";
+import type {
+  TrackInstance,
+  TrackMutationResult,
+  TrackStoreInstance,
+  TrackUpdate,
 } from "@weng-lab/genomebrowser";
 import { bulkBedModule } from "../../src/bulkbed";
 import { BulkBedSettings } from "../../src/bulkbed/settings";

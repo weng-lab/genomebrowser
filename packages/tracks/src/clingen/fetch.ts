@@ -3,13 +3,8 @@ import type { BigBedFileOptions, BigBedRecord } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
 import { getAutoSqlFieldNames } from "../shared/autoSql";
-import {
-  haploSchema,
-  triploSchema,
-  geneDiseaseSchema,
-  cspecSchema,
-  type ClinGenConfig,
-} from "./schema";
+import { haploSchema, triploSchema, geneDiseaseSchema, cspecSchema } from "./schema";
+import type { ClinGenConfig } from "./schema";
 
 export type ClinGenItem =
   | (BigBedRecord<typeof haploSchema> & { dataset: "clinGenHaplo"; color: string })

@@ -11,7 +11,8 @@ import { ModalDialog } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { useCollections } from "../CollectionsProvider";
-import { defaultCollectionName, type NewTrack } from "../schema";
+import { defaultCollectionName } from "../schema";
+import type { NewTrack } from "../schema";
 import { entryFromTrack, trackFile } from "../views";
 
 type SaveSessionTracksDialogProps = {

@@ -1,4 +1,5 @@
-import { memo, type ComponentType } from "react";
+import { memo } from "react";
+import type { ComponentType } from "react";
 import { TrackRuntimeProvider } from "../../../modules/TrackRuntimeProvider";
 import type { DrawnTrack, TrackRendererProps } from "../../../modules/types";
 import type { GenomicRegion } from "../../../genome/region";

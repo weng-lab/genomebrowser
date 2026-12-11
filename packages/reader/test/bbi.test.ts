@@ -1,7 +1,8 @@
 import { zlibSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { lookupChromosome } from "../src/internal/bbi/chromosomeTree";
-import { parseBbiHeader, readBbiHeader, type BbiHeader } from "../src/internal/bbi/commonHeader";
+import { parseBbiHeader, readBbiHeader } from "../src/internal/bbi/commonHeader";
+import type { BbiHeader } from "../src/internal/bbi/commonHeader";
 import { readBbiDataBlocks } from "../src/internal/bbi/dataBlocks";
 import {
   bootstrapPrimaryRTree,

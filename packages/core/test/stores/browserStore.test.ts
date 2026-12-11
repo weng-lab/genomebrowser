@@ -1,11 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import {
-  createBrowserStore,
-  hg38,
-  type AssemblyDefinition,
-  type BrowserStoreInput,
-  type GenomicRegion,
-} from "../../src/lib";
+import { createBrowserStore, hg38 } from "../../src/lib";
+import type { AssemblyDefinition, BrowserStoreInput, GenomicRegion } from "../../src/lib";
 
 const testAssembly: AssemblyDefinition = {
   id: "test",

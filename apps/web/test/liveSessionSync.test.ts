@@ -1,31 +1,28 @@
 import { hg38, normalizeRegion } from "@weng-lab/genomebrowser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
+import { createRedisConnection } from "../platform/server/redis";
+import type { RedisConnection } from "../platform/server/redis";
 import { createStores } from "../features/browser/assemblies";
 import { assemblyChromosomes, normalizeAssemblyRegion } from "../features/browser/assemblyRegions";
 import { browserCommands } from "../features/browser/commands";
 import { runServerStateCommand } from "../features/mcp/server/stateCommands";
-import {
-  createMemorySessionBus,
-  createRedisSessionBus,
-  type SessionBus,
-} from "../features/sessions/server/bus";
+import { createMemorySessionBus, createRedisSessionBus } from "../features/sessions/server/bus";
+import type { SessionBus } from "../features/sessions/server/bus";
 import { openSessionEventStream } from "../features/sessions/server/http";
 import { createSessionService } from "../features/sessions/server/service";
-import {
-  maxRecentSaveIds,
-  SessionError,
-  type Sessions,
-} from "../features/sessions/server/sessions";
+import { maxRecentSaveIds, SessionError } from "../features/sessions/server/sessions";
+import type { Sessions } from "../features/sessions/server/sessions";
 import type {
   SavedSession,
   Session,
   SessionInput,
   SessionUpdate,
 } from "../features/sessions/schema";
-import { sessionSnapshotSchema, type SessionSnapshot } from "../features/sessions/snapshot.ts";
+import { sessionSnapshotSchema } from "../features/sessions/snapshot.ts";
+import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { applyRemoteSnapshot, snapshot } from "../features/sessions/storeSnapshot";
-import { diffSessionPatch, syncKey, type SessionEvent } from "../features/sessions/syncSchema";
+import { diffSessionPatch, syncKey } from "../features/sessions/syncSchema";
+import type { SessionEvent } from "../features/sessions/syncSchema";
 import { testNamespace, testRedisUrl } from "./redis";
 
 const runStateCommand = (

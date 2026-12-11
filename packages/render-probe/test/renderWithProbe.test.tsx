@@ -1,18 +1,11 @@
-import {
-  Component,
-  createContext,
-  forwardRef,
-  memo,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { Component, createContext, forwardRef, memo, useContext, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { createStore, useStore } from "zustand";
-import { renderWithProbe, type Probe } from "../src";
+import { renderWithProbe } from "../src";
+import type { Probe } from "../src";
 
 let probe: Probe | undefined;
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { trackEntrySchema, type TrackEntry } from "./schema";
+import { trackEntrySchema } from "./schema";
+import type { TrackEntry } from "./schema";
 
 /**
  * A curated collection in the track collection format, with every entry complete as a saved

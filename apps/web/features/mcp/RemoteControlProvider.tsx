@@ -8,18 +8,19 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
 } from "react";
-import { composeCommandRunners, type CommandRunner } from "../../platform/commands";
+import type { ReactNode } from "react";
+import { composeCommandRunners } from "../../platform/commands";
+import type { CommandRunner } from "../../platform/commands";
 import type { SessionState } from "../sessions/session";
 import { useSession } from "../sessions/SessionProvider";
-import { createAgentControl, type AgentControl } from "./agentControl";
+import { createAgentControl } from "./agentControl";
+import type { AgentControl } from "./agentControl";
 import { createControlCommandRunner } from "./commands";
-import { connectRemoteControl, type RemoteControlState } from "./remoteControl";
-import {
-  useRemoteControlPreference,
-  type RemoteControlPreference,
-} from "./remoteControlPreference";
+import { connectRemoteControl } from "./remoteControl";
+import type { RemoteControlState } from "./remoteControl";
+import { useRemoteControlPreference } from "./remoteControlPreference";
+import type { RemoteControlPreference } from "./remoteControlPreference";
 
 type RemoteControl = { state: RemoteControlState; preference: RemoteControlPreference };
 type ActiveStores = NonNullable<SessionState["active"]>["stores"];

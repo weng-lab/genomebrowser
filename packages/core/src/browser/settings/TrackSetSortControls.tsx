@@ -7,8 +7,10 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextState";
-import { isTrackSetPinned, type TrackSet } from "../state/trackSets";
-import { getTrackSortFields, type TrackSortDirection } from "../state/trackSort";
+import { isTrackSetPinned } from "../state/trackSets";
+import type { TrackSet } from "../state/trackSets";
+import { getTrackSortFields } from "../state/trackSort";
+import type { TrackSortDirection } from "../state/trackSort";
 
 export function TrackSetSortControls({ trackSet }: { trackSet: TrackSet }) {
   const { useTrackStore } = useGenomeBrowser();

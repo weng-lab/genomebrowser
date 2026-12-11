@@ -28,13 +28,8 @@ import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { useCollections } from "../CollectionsProvider";
 import type { LibraryLoad } from "../collectionsStore";
 import { libraryGroups } from "../library";
-import {
-  collectionTrackRow,
-  libraryTrackRow,
-  searchTracks,
-  trackFile,
-  type TrackRow,
-} from "../views";
+import { collectionTrackRow, libraryTrackRow, searchTracks, trackFile } from "../views";
+import type { TrackRow } from "../views";
 import { loadMessage, loadTracks } from "../loadTracks";
 import { SaveSessionTracksDialog } from "./SaveSessionTracksDialog";
 

@@ -1,5 +1,6 @@
 import { readBigBedHeader } from "../shared/bigBedFileChecks";
-import { TrackFileError, type TrackFileCheckOptions } from "../shared/fileChecks";
+import { TrackFileError } from "../shared/fileChecks";
+import type { TrackFileCheckOptions } from "../shared/fileChecks";
 import { bigGenePredSchema } from "./data/schema";
 
 const bigBedFile = { field: "url", name: "BigBed file" };

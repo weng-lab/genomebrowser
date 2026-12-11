@@ -1,12 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent,
-  type RefCallback,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties, PointerEvent, RefCallback } from "react";
 import type { SettingsPosition } from "./types";
 
 export const SETTINGS_MODAL_VIEWPORT_INSET = 8;

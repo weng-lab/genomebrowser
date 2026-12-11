@@ -244,6 +244,8 @@ export default {
     "react/jsx-no-script-url": "error",
     // Every block gets braces, so adding a line to an if body cannot fall outside it.
     curly: "error",
+    // Type imports are whole `import type` statements, never inline `type` specifiers.
+    "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

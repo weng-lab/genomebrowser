@@ -1,9 +1,6 @@
 import { isTrackVisible } from "../state/trackSets";
-import {
-  basePairDetailVisible,
-  getBasePairDetailStatus,
-  type BasePairDetailStatus,
-} from "../viewport/basePairDetail";
+import { basePairDetailVisible, getBasePairDetailStatus } from "../viewport/basePairDetail";
+import type { BasePairDetailStatus } from "../viewport/basePairDetail";
 import type { AssemblyDefinition } from "../../genome/assembly";
 import type { GenomicRegion } from "../../genome/region";
 import { createFetchSignature } from "../../modules/fetchOnChange";
@@ -12,7 +9,8 @@ import type { AnyTrackInstance, TrackFetch } from "../../modules/types";
 import type { BrowserStoreInstance } from "../state/browserStore";
 import type { TrackStoreInstance } from "../state/trackStore";
 import { getRenderWindow, PAN_OVERSCAN_MULTIPLIER } from "../viewport/renderWindow";
-import { createTrackResourceStore, type TrackResourceStoreInstance } from "./trackResourceStore";
+import { createTrackResourceStore } from "./trackResourceStore";
+import type { TrackResourceStoreInstance } from "./trackResourceStore";
 
 const WIDTH_DEBOUNCE_MS = 200;
 

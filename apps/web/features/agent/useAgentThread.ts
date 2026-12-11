@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Client, ClientError, SessionNotActiveError, type SessionSnapshot } from "eve/client";
+import { Client, ClientError, SessionNotActiveError } from "eve/client";
+import type { SessionSnapshot } from "eve/client";
 
 export type AgentThread =
   | { status: "loading" }

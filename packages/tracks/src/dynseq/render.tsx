@@ -1,5 +1,6 @@
 import { useBasePairDetail } from "@weng-lab/genomebrowser";
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { DenseBigWig, FullBigWig } from "../bigwig/render";
 import { createYScale, getViewportRange } from "../bigwig/helpers";
 import { createGenomicXScale } from "../shared/coordinates";

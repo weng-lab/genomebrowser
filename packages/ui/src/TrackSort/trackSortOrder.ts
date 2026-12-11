@@ -1,14 +1,12 @@
-import {
-  getTrackBlocks,
-  getTrackSortValueTypes,
-  sortTrackItems,
-  type AnyTrackInstance,
-  type TrackMutationResult,
-  type TrackSortOption,
-  type TrackSortRule,
-  type TrackSortValueType,
-  type TrackStore,
-  type TrackStoreInstance,
+import { getTrackBlocks, getTrackSortValueTypes, sortTrackItems } from "@weng-lab/genomebrowser";
+import type {
+  AnyTrackInstance,
+  TrackMutationResult,
+  TrackSortOption,
+  TrackSortRule,
+  TrackSortValueType,
+  TrackStore,
+  TrackStoreInstance,
 } from "@weng-lab/genomebrowser";
 
 export type {

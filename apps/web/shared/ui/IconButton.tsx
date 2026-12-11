@@ -1,9 +1,9 @@
 "use client";
 
-import MuiIconButton, {
-  type IconButtonProps as MuiIconButtonProps,
-} from "@mui/material/IconButton";
-import Tooltip, { type TooltipProps } from "@mui/material/Tooltip";
+import MuiIconButton from "@mui/material/IconButton";
+import type { IconButtonProps as MuiIconButtonProps } from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
+import type { TooltipProps } from "@mui/material/Tooltip";
 import type { ElementType } from "react";
 import { onPrimaryIconButtonSx } from "./theme";
 

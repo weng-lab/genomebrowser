@@ -6,7 +6,8 @@ import { createSession } from "../features/sessions/session";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import type { SessionEvent } from "../features/sessions/syncSchema";
 import { createSessionTransport } from "../features/sessions/transport";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { installSessionServer } from "./sessionServer";
+import type { SessionServer } from "./sessionServer";
 
 /**
  * In-memory EventSource broker wired to `installSessionServer` so two real

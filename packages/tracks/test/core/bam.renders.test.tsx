@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { GenomeBrowser, createBrowserStore, createTrackStore } from "@weng-lab/genomebrowser";
-import { bamModule, type BamRecord } from "@weng-lab/genomebrowser-tracks/bam";
+import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
+import type { BamRecord } from "@weng-lab/genomebrowser-tracks/bam";
 
 const records: BamRecord[] = [1100, 1120].map((start, index) => ({
   chromosome: "chr1",

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { bigWigModule, type BigWigData } from "@weng-lab/genomebrowser-tracks/bigwig";
+import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
+import type { BigWigData } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { resolveBigWigRange } from "../../src/bigwig/helpers";
 import { mountTrack } from "../mountTrack";
 

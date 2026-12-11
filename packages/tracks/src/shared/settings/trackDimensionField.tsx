@@ -2,7 +2,8 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import type { TrackMutationResult } from "@weng-lab/genomebrowser";
-import { parseFiniteNumber, useDraftController, type DraftValidation } from "./draftInput";
+import { parseFiniteNumber, useDraftController } from "./draftInput";
+import type { DraftValidation } from "./draftInput";
 
 type TrackDimensionFieldProps = {
   label: string;

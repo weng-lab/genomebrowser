@@ -1,25 +1,23 @@
 // @vitest-environment jsdom
 
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   validateTrackCollection,
   createTrackStore,
   defineTrackModule,
-  type TrackInteraction,
-  type TrackRuntimeContext,
-  type TrackStore,
 } from "@weng-lab/genomebrowser";
+import type { TrackInteraction, TrackRuntimeContext, TrackStore } from "@weng-lab/genomebrowser";
 import type { TrackSelectInteraction, TrackSelectInteractionResolver } from "../src/lib";
 import TrackSelect from "../src/TrackSelect/TrackSelect";
 import { compileTrackCollections } from "../src/TrackSelect/collection/collectionCompilation";
 import type { TrackCollection } from "@weng-lab/genomebrowser";
-import {
-  type TrackSelectState,
-  useTrackSelectState,
-} from "../src/TrackSelect/session/useTrackSelectState";
+import { useTrackSelectState } from "../src/TrackSelect/session/useTrackSelectState";
+import type { TrackSelectState } from "../src/TrackSelect/session/useTrackSelectState";
 
 const trackSelectContentProbe = vi.hoisted(() => ({
   current: undefined as TrackSelectState | undefined,

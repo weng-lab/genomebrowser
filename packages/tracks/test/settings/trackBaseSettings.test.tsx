@@ -6,13 +6,16 @@ import {
   defineTrackModule,
   GenomeBrowser,
   hg38,
-  type TrackBase,
-  type TrackMutationResult,
-  type TrackStoreInstance,
-  type TrackUpdate,
+} from "@weng-lab/genomebrowser";
+import type {
+  TrackBase,
+  TrackMutationResult,
+  TrackStoreInstance,
+  TrackUpdate,
 } from "@weng-lab/genomebrowser";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { bigBedModule } from "../../src/bigbed";

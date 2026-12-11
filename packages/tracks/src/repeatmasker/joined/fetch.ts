@@ -1,7 +1,8 @@
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import type { BigBedRecord } from "@weng-lab/genomic-reader";
 import { fetchBigBedRows } from "../../bigbed/fetch";
-import { bigRmskSchema, type BigRmskConfig } from "./schema";
+import { bigRmskSchema } from "./schema";
+import type { BigRmskConfig } from "./schema";
 import type { BigRmskData, BigRmskRepeat } from "./types";
 
 export async function fetchBigRmsk({

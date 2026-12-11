@@ -3,7 +3,8 @@
 import Box from "@mui/material/Box";
 import Popover from "@mui/material/Popover";
 import Slider from "@mui/material/Slider";
-import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useState } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
 import { Button } from "./Button";
 import { defaultPickerColor, readHex } from "./color";
 import { TextField } from "./TextField";

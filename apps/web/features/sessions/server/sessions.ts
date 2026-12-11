@@ -3,15 +3,13 @@ import { sessionSnapshotSchema } from "../snapshot.ts";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
-import {
-  sessionIdSchema,
-  sessionInputSchema,
-  sessionUpdateSchema,
-  type SavedSession,
-  type Session,
-  type SessionErrorCode,
-  type SessionInput,
-  type SessionUpdate,
+import { sessionIdSchema, sessionInputSchema, sessionUpdateSchema } from "../schema";
+import type {
+  SavedSession,
+  Session,
+  SessionErrorCode,
+  SessionInput,
+  SessionUpdate,
 } from "../schema";
 import type { Identity } from "../../account/server/identity";
 import { sessionsTable } from "./table";

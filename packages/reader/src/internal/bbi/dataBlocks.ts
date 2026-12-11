@@ -2,12 +2,12 @@ import { unzlibSync } from "fflate";
 import type { ExactRangeOptions } from "../httpRange";
 import { RequestRangeReader } from "../requestRangeReader";
 import type { BbiHeader } from "./commonHeader";
-import {
-  findPrimaryDataBlocks,
-  type BbiQuery,
-  type BlockReference,
-  type ParsedPrimaryRTreeNode,
-  type PrimaryRTreeHeader,
+import { findPrimaryDataBlocks } from "./regionalIndex";
+import type {
+  BbiQuery,
+  BlockReference,
+  ParsedPrimaryRTreeNode,
+  PrimaryRTreeHeader,
 } from "./regionalIndex";
 
 export type BbiDataBlock = {

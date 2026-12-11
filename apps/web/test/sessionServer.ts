@@ -2,17 +2,11 @@ import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { vi } from "vitest";
 import { accountSettingsSchema, agentPreferencesSchema } from "../features/account/settings";
 import { maxSessionBytes } from "../features/browser/limits";
-import {
-  defaultCollectionName,
-  type Collection,
-  type NewTrack,
-} from "../features/collections/schema";
+import { defaultCollectionName } from "../features/collections/schema";
+import type { Collection, NewTrack } from "../features/collections/schema";
 import { sessionInputSchema, sessionUpdateSchema } from "../features/sessions/schema";
-import {
-  applySessionPatch,
-  sessionPatchRequestSchema,
-  type SessionPatch,
-} from "../features/sessions/syncSchema";
+import { applySessionPatch, sessionPatchRequestSchema } from "../features/sessions/syncSchema";
+import type { SessionPatch } from "../features/sessions/syncSchema";
 
 type Request = {
   method: string;

@@ -1,11 +1,8 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import type { BrowserStoreInstance } from "../state/browserStore";
-import {
-  exportBrowserImage,
-  getDefaultImageFilename,
-  saveBrowserImage,
-  type BrowserDownloadOptions,
-} from "./browserImage";
+import { exportBrowserImage, getDefaultImageFilename, saveBrowserImage } from "./browserImage";
+import type { BrowserDownloadOptions } from "./browserImage";
 import type { TrackImageFormat } from "./useTrackDownload";
 
 export type BrowserDownload = {

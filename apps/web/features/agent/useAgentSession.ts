@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { SessionStore, type SessionSnapshot, type SessionStoreSnapshot } from "eve/client";
+import { SessionStore } from "eve/client";
+import type { SessionSnapshot, SessionStoreSnapshot } from "eve/client";
 import { activeTurn } from "eve/events";
 import type { AgentControl } from "../mcp/agentControl";
 import { isLostConversation } from "./useAgentThread";

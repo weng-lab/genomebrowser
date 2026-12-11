@@ -1,11 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
-import {
-  createTrackStore,
-  defineTrackModule,
-  trackMetadataFields,
-  type TrackCollection,
-} from "../src/lib";
+import { createTrackStore, defineTrackModule, trackMetadataFields } from "../src/lib";
+import type { TrackCollection } from "../src/lib";
 import { generateTrackCollectionJsonSchema } from "../src/lib";
 import { validateTrackCollection } from "../src/lib";
 

@@ -1,7 +1,9 @@
 import type { BrowserStoreInstance, MutationFailure } from "@weng-lab/genomebrowser";
 import { z } from "zod";
-import { create, type StoreApi, type UseBoundStore } from "zustand";
-import { regionGroupSchema, type RegionGroup } from "./regionGroupSchema";
+import { create } from "zustand";
+import type { StoreApi, UseBoundStore } from "zustand";
+import { regionGroupSchema } from "./regionGroupSchema";
+import type { RegionGroup } from "./regionGroupSchema";
 import { colorInTurn } from "./regionColor";
 
 export type RegionGroupErrorCode = "GROUP_NOT_FOUND" | "REGION_NOT_FOUND" | "INVALID_GROUP";

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -8,9 +9,11 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { act, StrictMode } from "react";
 import { Client } from "eve/client";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
+import { createRedisConnection } from "../platform/server/redis";
+import type { RedisConnection } from "../platform/server/redis";
 import { createControlCommandRunner } from "../features/mcp/commands";
 import { composeCommandRunners } from "../platform/commands";
 import { AgentChat } from "../features/agent/components/AgentChat";

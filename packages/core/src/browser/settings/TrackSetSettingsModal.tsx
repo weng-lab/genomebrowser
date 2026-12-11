@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useEffectEvent, useId, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef } from "react";
+import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";

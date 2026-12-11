@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import DownloadIcon from "@mui/icons-material/Download";
-import { saveBrowserImage, type BrowserImage } from "@weng-lab/genomebrowser";
+import { saveBrowserImage } from "@weng-lab/genomebrowser";
+import type { BrowserImage } from "@weng-lab/genomebrowser";
 import { Button } from "../../../shared/ui/Button";
 import { ModalDialog } from "../../../shared/ui/ModalDialog";
 

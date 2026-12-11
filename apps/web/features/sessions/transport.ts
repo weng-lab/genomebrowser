@@ -1,13 +1,7 @@
 import { Data, Effect } from "effect";
 import { z } from "zod";
-import {
-  savedSessionSchema,
-  sessionErrorSchema,
-  sessionSchema,
-  type SessionErrorCode,
-  type SessionInput,
-  type SessionUpdate,
-} from "./schema";
+import { savedSessionSchema, sessionErrorSchema, sessionSchema } from "./schema";
+import type { SessionErrorCode, SessionInput, SessionUpdate } from "./schema";
 import type { SessionPatchRequest } from "./syncSchema";
 
 /**

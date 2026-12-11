@@ -20,17 +20,19 @@ import {
   renameCollectionInputSchema,
   saveTracksInputSchema,
   transferTracksInputSchema,
-  type AddedTracks,
-  type AddTracksInput,
-  type Collection,
-  type CollectionsOverview,
-  type CollectionTrack,
-  type CreateCollectionInput,
-  type MovedTracks,
-  type NewTrack,
-  type RemovedTracks,
-  type SaveTracksInput,
-  type TrackEntry,
+} from "../schema";
+import type {
+  AddedTracks,
+  AddTracksInput,
+  Collection,
+  CollectionsOverview,
+  CollectionTrack,
+  CreateCollectionInput,
+  MovedTracks,
+  NewTrack,
+  RemovedTracks,
+  SaveTracksInput,
+  TrackEntry,
 } from "../schema";
 import { collectionTracksTable, collectionsTable } from "./table";
 

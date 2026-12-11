@@ -1,4 +1,5 @@
-import { formatDisplayRegion, type GenomicRegion } from "../../genome/region";
+import { formatDisplayRegion } from "../../genome/region";
+import type { GenomicRegion } from "../../genome/region";
 import type { Highlight } from "../state/browserStore";
 
 /**

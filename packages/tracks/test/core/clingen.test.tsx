@@ -2,19 +2,10 @@
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderWithProbe } from "@weng-lab/render-probe";
-import {
-  GenomeBrowser,
-  createBrowserStore,
-  createTrackStore,
-  hg38,
-  type TrackFetchContext,
-} from "@weng-lab/genomebrowser";
-import {
-  clinGenModule,
-  createClinGenTrackSet,
-  type ClinGenConfig,
-  type ClinGenDisplay,
-} from "@weng-lab/genomebrowser-tracks/clingen";
+import { GenomeBrowser, createBrowserStore, createTrackStore, hg38 } from "@weng-lab/genomebrowser";
+import type { TrackFetchContext } from "@weng-lab/genomebrowser";
+import { clinGenModule, createClinGenTrackSet } from "@weng-lab/genomebrowser-tracks/clingen";
+import type { ClinGenConfig, ClinGenDisplay } from "@weng-lab/genomebrowser-tracks/clingen";
 import { clinGenFiles, clinGenResources, serveClinGen } from "../fixtures/clingen";
 import { mountTrack } from "../mountTrack";
 import { exportTrackSvg } from "../exportTrackSvg";

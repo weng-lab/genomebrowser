@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  createTrackStore,
-  type TrackResources,
-  type TrackFetchContext,
-} from "@weng-lab/genomebrowser";
-import { bamModule, type BamConfig } from "@weng-lab/genomebrowser-tracks/bam";
+import { createTrackStore } from "@weng-lab/genomebrowser";
+import type { TrackResources, TrackFetchContext } from "@weng-lab/genomebrowser";
+import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
+import type { BamConfig } from "@weng-lab/genomebrowser-tracks/bam";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
 
 const mocks = vi.hoisted(() => ({ createBamFile: vi.fn(), createTwoBitFile: vi.fn() }));

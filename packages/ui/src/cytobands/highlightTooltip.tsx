@@ -1,6 +1,8 @@
-import { formatDisplayRegion, type Highlight } from "@weng-lab/genomebrowser";
+import { formatDisplayRegion } from "@weng-lab/genomebrowser";
+import type { Highlight } from "@weng-lab/genomebrowser";
 import { useTheme } from "@mui/material/styles";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { renderedHighlight } from "./highlightLayer";
 

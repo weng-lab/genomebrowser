@@ -1,5 +1,7 @@
-import { formatDisplayRegion, type Highlight } from "@weng-lab/genomebrowser";
-import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { formatDisplayRegion } from "@weng-lab/genomebrowser";
+import type { Highlight } from "@weng-lab/genomebrowser";
+import { useState } from "react";
+import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import type { CytobandsProps } from "./cytobandsTypes";
 import { HighlightTooltip } from "./highlightTooltip";
 

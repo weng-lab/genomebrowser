@@ -1,9 +1,12 @@
-import { Cause, Effect, Exit, Result, Schedule, Scope, Semaphore, type Fiber } from "effect";
+import { Cause, Effect, Exit, Result, Schedule, Scope, Semaphore } from "effect";
+import type { Fiber } from "effect";
 import { createStore } from "zustand/vanilla";
 import type { SessionStores } from "../browser/assemblies";
 import { restore, snapshot } from "./storeSnapshot";
-import { startAutosave, type Autosave, type SaveStatus } from "./autosave";
-import { sessionInputSchema, type Session } from "./schema";
+import { startAutosave } from "./autosave";
+import type { Autosave, SaveStatus } from "./autosave";
+import { sessionInputSchema } from "./schema";
+import type { Session } from "./schema";
 import type { SessionSnapshot } from "./snapshot";
 import type { SessionRequestError, SessionTransport } from "./transport";
 

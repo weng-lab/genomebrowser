@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 
-import { act, useLayoutEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act, useLayoutEffect, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useBrowserPan } from "../../src/browser/viewport/useBrowserPan";
-import { createBrowserStore, type BrowserStore } from "../../src/browser/state/browserStore";
+import { createBrowserStore } from "../../src/browser/state/browserStore";
+import type { BrowserStore } from "../../src/browser/state/browserStore";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

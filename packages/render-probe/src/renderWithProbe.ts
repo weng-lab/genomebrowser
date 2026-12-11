@@ -1,9 +1,13 @@
-import { traverseRenderedFibers, type Fiber, type FiberRoot } from "bippy";
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { traverseRenderedFibers } from "bippy";
+import type { Fiber, FiberRoot } from "bippy";
+import { act } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { componentName, instanceName, isCountedFiber, renderReasons } from "./internal/fibers";
 import { getRegistry } from "./internal/registry";
-import { createReport, type InstanceRenders, type RenderReport } from "./report";
+import { createReport } from "./report";
+import type { InstanceRenders, RenderReport } from "./report";
 
 /** A mounted React tree whose committed renders can be measured. */
 export interface Probe {

@@ -1,15 +1,13 @@
 import type { GenomicRegion, TrackResources } from "@weng-lab/genomebrowser";
-import {
-  createBigBedFile,
-  createBigWigFile,
-  createTwoBitFile,
-  type BigBedFileOptions,
-  type BigBedRecord,
-  type BigWigFile,
-  type BigWigRecord,
-  type BigWigValueRecord,
-  type TwoBitFile,
-  type TwoBitRecord,
+import { createBigBedFile, createBigWigFile, createTwoBitFile } from "@weng-lab/genomic-reader";
+import type {
+  BigBedFileOptions,
+  BigBedRecord,
+  BigWigFile,
+  BigWigRecord,
+  BigWigValueRecord,
+  TwoBitFile,
+  TwoBitRecord,
 } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 

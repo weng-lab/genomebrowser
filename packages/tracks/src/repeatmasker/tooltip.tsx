@@ -1,7 +1,8 @@
 import type { TrackRuntimeContext } from "@weng-lab/genomebrowser";
 import { StandardRepeatMaskerTooltip } from "./standard/tooltip";
 import { BigRmskTooltip, BigRmskSummaryTooltip } from "./joined/tooltip";
-import { standardConfig, joinedConfig, type RepeatMaskerConfig } from "./schema";
+import { standardConfig, joinedConfig } from "./schema";
+import type { RepeatMaskerConfig } from "./schema";
 import type { RepeatMaskerItem } from "./types";
 
 export function RepeatMaskerTooltip({

@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import {
   GenomeBrowser,
   createBrowserStore,
   createTrackStore,
   defineTrackModule,
-  type TrackSetInput,
 } from "../../src/lib";
+import type { TrackSetInput } from "../../src/lib";
 import { chooseTrackSetAction } from "../trackSetActions";
 
 function GroupingSignal({ data }: { data: number }) {

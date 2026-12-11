@@ -1,4 +1,5 @@
-import { readBoundedRange, readExactRange, type ExactRangeOptions } from "./httpRange";
+import { readBoundedRange, readExactRange } from "./httpRange";
+import type { ExactRangeOptions } from "./httpRange";
 
 export class RequestRangeReader {
   readonly #url: string;

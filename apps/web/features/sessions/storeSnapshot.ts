@@ -1,13 +1,9 @@
-import {
-  createBrowserStore,
-  createTrackStore,
-  getTrackBlocks,
-  type TrackSet,
-  type AnyTrackInstance,
-} from "@weng-lab/genomebrowser";
+import { createBrowserStore, createTrackStore, getTrackBlocks } from "@weng-lab/genomebrowser";
+import type { TrackSet, AnyTrackInstance } from "@weng-lab/genomebrowser";
 import type { SessionStores } from "../browser/assemblies";
 import { normalizeGroups } from "../browser/regions/regionGroups";
-import { sessionSnapshotSchema, type SessionSnapshot } from "./snapshot.ts";
+import { sessionSnapshotSchema } from "./snapshot.ts";
+import type { SessionSnapshot } from "./snapshot.ts";
 import { deepEqual, isDerivedHeightTrack, sameTrackForSync, syncedBrowserKeys } from "./syncSchema";
 
 /** Serializable browser, track, and region-group state, as saved and as returned to agents. */

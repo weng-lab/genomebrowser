@@ -3,7 +3,8 @@
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import { useState } from "react";
 import { Button } from "./Button";
-import { ConfirmDialog, type ConfirmAlternative } from "./ConfirmDialog";
+import { ConfirmDialog } from "./ConfirmDialog";
+import type { ConfirmAlternative } from "./ConfirmDialog";
 
 export type DeleteAllButtonProps = {
   /** The button's label, such as “Delete all regions”. */

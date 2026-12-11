@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 
-import { createBrowserStore, type GenomicRegion, type Highlight } from "@weng-lab/genomebrowser";
+import { createBrowserStore } from "@weng-lab/genomebrowser";
+import type { GenomicRegion, Highlight } from "@weng-lab/genomebrowser";
 import type { Cytoband } from "@weng-lab/genomic-reader";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
-import { act, useState, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act, useState } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Cytobands, type CytobandColors, type CytobandsProps } from "../src/lib";
+import { Cytobands } from "../src/lib";
+import type { CytobandColors, CytobandsProps } from "../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

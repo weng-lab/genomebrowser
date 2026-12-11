@@ -1,7 +1,10 @@
-import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { create } from "zustand";
+import type { StoreApi, UseBoundStore } from "zustand";
 import { z } from "zod";
-import { createAssemblyDefinition, type AssemblyDefinition } from "../../genome/assembly";
-import { normalizeRegion, type GenomicRegion, type RegionErrorCode } from "../../genome/region";
+import { createAssemblyDefinition } from "../../genome/assembly";
+import type { AssemblyDefinition } from "../../genome/assembly";
+import { normalizeRegion } from "../../genome/region";
+import type { GenomicRegion, RegionErrorCode } from "../../genome/region";
 import type { MutationFailure } from "../../mutation";
 import { formatZodError, parsePublicInput } from "../../modules/schemas";
 

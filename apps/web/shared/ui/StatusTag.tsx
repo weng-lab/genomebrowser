@@ -1,6 +1,7 @@
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
-import { alpha, type Theme } from "@mui/material/styles";
+import { alpha } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import { visuallyHidden } from "./theme";
 

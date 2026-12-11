@@ -3,8 +3,10 @@
 import Add from "@mui/icons-material/Add";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
-import { alpha, type Theme } from "@mui/material/styles";
-import { useState, type KeyboardEvent } from "react";
+import { alpha } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
+import { useState } from "react";
+import type { KeyboardEvent } from "react";
 import { colorDotSx, defaultPickerColor, isHexColor } from "./color";
 import { ColorPickerPopover } from "./ColorPicker";
 

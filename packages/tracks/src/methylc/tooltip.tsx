@@ -1,5 +1,6 @@
 import type { TrackTooltipComponent } from "@weng-lab/genomebrowser";
-import { TrackTooltip, type TrackTooltipRow } from "../shared/tooltips/trackTooltip";
+import { TrackTooltip } from "../shared/tooltips/trackTooltip";
+import type { TrackTooltipRow } from "../shared/tooltips/trackTooltip";
 import { formatSignalValue } from "../shared/tooltips/trackTooltipFormatters";
 import type { MethylCShowRows, MethylCTooltipItem } from "./types";
 import type { MethylCConfig } from "./schema";

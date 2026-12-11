@@ -2,8 +2,10 @@
 
 import Button from "@mui/material/Button";
 import Portal from "@mui/material/Portal";
-import Snackbar, { type SnackbarCloseReason } from "@mui/material/Snackbar";
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import Snackbar from "@mui/material/Snackbar";
+import type { SnackbarCloseReason } from "@mui/material/Snackbar";
+import { useEffect, useRef, useState } from "react";
+import type { SyntheticEvent } from "react";
 
 /** How long the offer stays up. It waits while hovered and while Undo has keyboard focus. */
 const offerDuration = 6000;

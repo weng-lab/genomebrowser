@@ -1,34 +1,34 @@
 import "server-only";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import {
-  clerkAgentIdentity,
-  clerkIdentity,
-  type Identity,
-} from "./features/account/server/identity";
-import {
-  createAccountSettings,
-  type AccountSettingsStore,
-} from "./features/account/server/settings";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { clerkAgentIdentity, clerkIdentity } from "./features/account/server/identity";
+import type { Identity } from "./features/account/server/identity";
+import { createAccountSettings } from "./features/account/server/settings";
+import type { AccountSettingsStore } from "./features/account/server/settings";
 import { browserCommands } from "./features/browser/commands";
 import { createScreenGraphql } from "./features/browser/server/screenGraphql";
-import { createCollections, type Collections } from "./features/collections/server/collections";
+import { createCollections } from "./features/collections/server/collections";
+import type { Collections } from "./features/collections/server/collections";
 import { controlCommands } from "./features/mcp/commands";
 import type { AgentAccount } from "./features/mcp/server/access";
 import { readCommandCredential } from "./features/mcp/server/credential";
-import { createMcpEndpoint, type McpCaller } from "./features/mcp/server/mcp";
-import { createCommandRelay, type CommandRelay } from "./features/mcp/server/relay";
+import { createMcpEndpoint } from "./features/mcp/server/mcp";
+import type { McpCaller } from "./features/mcp/server/mcp";
+import { createCommandRelay } from "./features/mcp/server/relay";
+import type { CommandRelay } from "./features/mcp/server/relay";
 import { agentRedisNamespace } from "./platform/server/deployment";
-import { createAgentThreads, type AgentThreads } from "./features/agent/server/threads";
-import {
-  createMemorySessionBus,
-  createRedisSessionBus,
-  type SessionBus,
-} from "./features/sessions/server/bus";
-import { createSessions, type Sessions } from "./features/sessions/server/sessions";
-import { createSessionService, type SessionService } from "./features/sessions/server/service";
+import { createAgentThreads } from "./features/agent/server/threads";
+import type { AgentThreads } from "./features/agent/server/threads";
+import { createMemorySessionBus, createRedisSessionBus } from "./features/sessions/server/bus";
+import type { SessionBus } from "./features/sessions/server/bus";
+import { createSessions } from "./features/sessions/server/sessions";
+import type { Sessions } from "./features/sessions/server/sessions";
+import { createSessionService } from "./features/sessions/server/service";
+import type { SessionService } from "./features/sessions/server/service";
 import { closeAccessRedis } from "./platform/server/accessRedis";
 import { connectDatabase } from "./platform/server/database";
-import { createRedisConnection, type RedisConnection } from "./platform/server/redis";
+import { createRedisConnection } from "./platform/server/redis";
+import type { RedisConnection } from "./platform/server/redis";
 
 type Services = {
   db: NodePgDatabase;

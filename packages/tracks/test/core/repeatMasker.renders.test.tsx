@@ -5,7 +5,8 @@ import { standardRepeatFile } from "../fixtures/repeatMaskerStandard";
 import { exampleBigRmsk } from "../fixtures/bigRmsk";
 import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
 import { repeatMaskerModule as module } from "@weng-lab/genomebrowser-tracks/repeatmasker";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { requestUrl, serveRepeatMasker, sources } from "../fixtures/repeatMasker";
 // jsdom has no SVG geometry. A tooltip measures itself on the animation frame after a hover.
 Object.defineProperty(SVGElement.prototype, "getBBox", {

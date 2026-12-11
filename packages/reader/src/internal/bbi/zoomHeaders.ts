@@ -1,6 +1,7 @@
 import { checkedByteLength } from "../bigint";
 import { BinaryReader } from "../binaryReader";
-import { readExactRange, type ExactRangeOptions } from "../httpRange";
+import { readExactRange } from "../httpRange";
+import type { ExactRangeOptions } from "../httpRange";
 import type { RequestRangeReader } from "../requestRangeReader";
 import type { BbiHeader } from "./commonHeader";
 

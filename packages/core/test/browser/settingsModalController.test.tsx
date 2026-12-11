@@ -2,7 +2,8 @@ import { openTrackSettings } from "../trackActions";
 // @vitest-environment jsdom
 
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -10,10 +11,8 @@ import {
   createBrowserStore,
   createTrackStore,
   defineTrackModule,
-  type AnyTrackInstance,
-  type TrackMutationResult,
-  type TrackSettingsProps,
 } from "../../src/lib";
+import type { AnyTrackInstance, TrackMutationResult, TrackSettingsProps } from "../../src/lib";
 
 let holdFetch = false;
 const fetchData = () => (holdFetch ? new Promise<null>(() => {}) : Promise.resolve(null));

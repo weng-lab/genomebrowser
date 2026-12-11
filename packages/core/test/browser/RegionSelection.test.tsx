@@ -2,16 +2,15 @@
 
 import { createBrowserContextValue } from "./createBrowserContextValue";
 
-import { act, useLayoutEffect, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act, useLayoutEffect } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RegionSelection } from "../../src/browser/viewport/RegionSelection";
 import { BrowserContext } from "../../src/browser/state/browserContextState";
-import {
-  createBrowserStore,
-  type BrowserStoreInput,
-  type BrowserStoreInstance,
-} from "../../src/browser/state/browserStore";
+import { createBrowserStore } from "../../src/browser/state/browserStore";
+import type { BrowserStoreInput, BrowserStoreInstance } from "../../src/browser/state/browserStore";
 import { createTrackStore } from "../../src/browser/state/trackStore";
 import type { GenomicRegion } from "../../src/genome/region";
 import { idleDataSource } from "./idleDataSource";

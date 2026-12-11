@@ -1,13 +1,8 @@
 import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
 import type { LibraryLoad } from "./collectionsStore";
 import type { LibraryTrack } from "./library";
-import {
-  trackEntrySchema,
-  type Collection,
-  type CollectionTrack,
-  type NewTrack,
-  type TrackEntry,
-} from "./schema";
+import { trackEntrySchema } from "./schema";
+import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
 
 /**
  * What the Collections page shows: the user's collections or one of them, or the Library's

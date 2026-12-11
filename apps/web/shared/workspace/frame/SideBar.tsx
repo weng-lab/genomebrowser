@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
-import { NavRail, type NavRailItem } from "../../ui/NavRail";
+import { NavRail } from "../../ui/NavRail";
+import type { NavRailItem } from "../../ui/NavRail";
 import { routeMatch, useShownLeftPanel } from "../navigation";
 import { usePanelState } from "../panels/panelState";
 import type { WorkspaceNavigation, WorkspaceNavigationItem } from "../types";

@@ -1,21 +1,15 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { UndoSnackbar } from "../../shared/ui/UndoSnackbar";
 import { createStores } from "../browser/assemblies";
 import { sessionIdSchema } from "./schema";
-import { createSession, type SessionState, type SessionStore } from "./session";
+import { createSession } from "./session";
+import type { SessionState, SessionStore } from "./session";
 import { createSessionTransport } from "./transport";
 
 const SessionContext = createContext<SessionStore | null>(null);

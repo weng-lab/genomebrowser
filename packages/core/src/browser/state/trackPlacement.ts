@@ -6,9 +6,8 @@ import {
   getTrackSet,
   indexTrackSets,
   isTrackSetPinned,
-  type TrackSet,
-  type TrackSetOrder,
 } from "./trackSets";
+import type { TrackSet, TrackSetOrder } from "./trackSets";
 
 export type TrackMoveSource = { kind: "track" | "set"; id: string };
 

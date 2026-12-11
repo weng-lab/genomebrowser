@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 
 import type { TrackMutationResult, TrackUpdate } from "@weng-lab/genomebrowser";
-import {
-  caveModule,
-  type CaveConfig,
-  type CaveTooltipItem,
-} from "@weng-lab/genomebrowser-tracks/cave";
+import { caveModule } from "@weng-lab/genomebrowser-tracks/cave";
+import type { CaveConfig, CaveTooltipItem } from "@weng-lab/genomebrowser-tracks/cave";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CaveSettings } from "../../src/cave/settings";
 

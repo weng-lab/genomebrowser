@@ -1,4 +1,5 @@
-import { getDisplayName, getReactWorkTagsForFiber, isCompositeFiber, type Fiber } from "bippy";
+import { getDisplayName, getReactWorkTagsForFiber, isCompositeFiber } from "bippy";
+import type { Fiber } from "bippy";
 
 export type RenderReason = "mount" | "state" | "context" | "parent" | `props.${string}`;
 

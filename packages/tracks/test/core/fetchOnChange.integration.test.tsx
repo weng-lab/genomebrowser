@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-  createBrowserStore,
-  createTrackStore,
-  GenomeBrowser,
-  type TrackMutationResult,
-} from "@weng-lab/genomebrowser";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
+import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
 import { caveModule } from "@weng-lab/genomebrowser-tracks/cave";
-import { methylCModule, type MethylCUrls } from "@weng-lab/genomebrowser-tracks/methylc";
+import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
+import type { MethylCUrls } from "@weng-lab/genomebrowser-tracks/methylc";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =

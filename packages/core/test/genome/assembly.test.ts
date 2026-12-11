@@ -1,13 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import {
-  ce11,
-  createAssemblyDefinition,
-  dm6,
-  hg38,
-  mm10,
-  tair10,
-  type AssemblyDefinition,
-} from "../../src/lib";
+import { ce11, createAssemblyDefinition, dm6, hg38, mm10, tair10 } from "../../src/lib";
+import type { AssemblyDefinition } from "../../src/lib";
 
 describe("createAssemblyDefinition", () => {
   it("creates a custom assembly definition", () => {

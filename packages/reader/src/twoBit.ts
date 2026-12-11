@@ -1,5 +1,6 @@
 import type { GenomicFile, GenomicRecord } from "./genomicFile";
-import { BinaryReader, type ByteOrder } from "./internal/binaryReader";
+import { BinaryReader } from "./internal/binaryReader";
+import type { ByteOrder } from "./internal/binaryReader";
 import type { ExactRangeMetadata } from "./internal/httpRange";
 import { validateHttpUrl, validateRegion } from "./internal/inputValidation";
 import { RequestRangeReader } from "./internal/requestRangeReader";

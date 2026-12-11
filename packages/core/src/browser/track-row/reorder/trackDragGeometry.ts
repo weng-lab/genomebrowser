@@ -1,5 +1,6 @@
 import type { TrackMoveDestination, TrackMoveSource } from "../../state/trackPlacement";
-import { canTransferTrack, getTrackBlocks, type TrackBlock } from "../../state/trackSets";
+import { canTransferTrack, getTrackBlocks } from "../../state/trackSets";
+import type { TrackBlock } from "../../state/trackSets";
 import type { TrackStore } from "../../state/trackStore";
 import type { TrackLayout } from "../layout/trackLayout";
 import { getTrackLayoutSnapshot } from "../layout/useTrackLayout";

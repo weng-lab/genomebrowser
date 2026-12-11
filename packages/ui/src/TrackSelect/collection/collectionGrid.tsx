@@ -1,14 +1,11 @@
 import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
-import {
-  DataGridPremium,
-  type GridColumnVisibilityModel,
-  type GridRowSelectionModel,
-  useGridApiRef,
-} from "@mui/x-data-grid-premium";
+import { DataGridPremium, useGridApiRef } from "@mui/x-data-grid-premium";
+import type { GridColumnVisibilityModel, GridRowSelectionModel } from "@mui/x-data-grid-premium";
 import { useEffect, useMemo, useState } from "react";
 import type { CollectionGridRow, TrackSelectCollectionRecord } from "./collectionCompilation";
-import { getCollectionColumns, type TrackSelectColumnOverrides } from "./collectionColumns";
+import { getCollectionColumns } from "./collectionColumns";
+import type { TrackSelectColumnOverrides } from "./collectionColumns";
 import { trackSelectPanelHeight } from "../trackSelectConstants";
 import { TrackSelectEmptyPanel } from "../trackSelectEmptyPanel";
 

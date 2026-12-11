@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createTrackStore, hg38, type TrackResources } from "@weng-lab/genomebrowser";
-import { rulerModule, type RulerData } from "@weng-lab/genomebrowser-tracks/ruler";
+import { createTrackStore, hg38 } from "@weng-lab/genomebrowser";
+import type { TrackResources } from "@weng-lab/genomebrowser";
+import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
+import type { RulerData } from "@weng-lab/genomebrowser-tracks/ruler";
 import { tickStep } from "../../src/ruler/helpers";
 import { mountTrack } from "../mountTrack";
 const { read, createFile } = vi.hoisted(() => ({ read: vi.fn(), createFile: vi.fn() }));

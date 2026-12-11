@@ -1,4 +1,5 @@
-import { useSyncExternalStore, type MouseEventHandler, type ReactNode } from "react";
+import { useSyncExternalStore } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 import { beforeEach, vi } from "vitest";
 import { WorkspaceAccountControls } from "../app/(workspace)/WorkspaceAccountControls";
 import { WorkspaceProviders } from "../app/(workspace)/WorkspaceProviders";

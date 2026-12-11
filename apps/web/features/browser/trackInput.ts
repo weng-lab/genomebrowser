@@ -1,5 +1,6 @@
 import type { CellValue, SheetData } from "read-excel-file/universal";
-import { parseCustomTracks, type LineError, type ParsedTrack } from "./customTracks";
+import { parseCustomTracks } from "./customTracks";
+import type { LineError, ParsedTrack } from "./customTracks";
 import { parseDelimited, readTrackTable, toTabSeparated } from "./trackTable";
 
 /**

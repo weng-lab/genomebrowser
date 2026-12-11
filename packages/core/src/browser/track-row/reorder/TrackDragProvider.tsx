@@ -1,20 +1,18 @@
-import { useCallback, useEffect, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { PointerEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTheme } from "@mui/material/styles";
 import { svgPoint } from "../../../modules/utils/svg";
-import { useGenomeBrowser, type GenomeBrowserStores } from "../../state/browserContextState";
+import { useGenomeBrowser } from "../../state/browserContextState";
+import type { GenomeBrowserStores } from "../../state/browserContextState";
 import type { BrowserStore } from "../../state/browserStore";
 import type { TrackStore } from "../../state/trackStore";
 import type { TrackMoveSource } from "../../state/trackPlacement";
 import { TRACK_SET_EMPTY_HEIGHT, TRACK_SET_GUTTER_WIDTH } from "../layout/trackLayout";
-import { TrackDragContext, type StartTrackDrag } from "./trackDragContext";
-import {
-  getDragBlocks,
-  getDragSourceBounds,
-  getTrackDrop,
-  type DragBlock,
-  type TrackDrop,
-} from "./trackDragGeometry";
+import { TrackDragContext } from "./trackDragContext";
+import type { StartTrackDrag } from "./trackDragContext";
+import { getDragBlocks, getDragSourceBounds, getTrackDrop } from "./trackDragGeometry";
+import type { DragBlock, TrackDrop } from "./trackDragGeometry";
 
 // A drop requires vertical travel beyond this distance, in logical SVG units.
 const MIN_DRAG_DISTANCE = 5;

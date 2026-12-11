@@ -1,10 +1,6 @@
 import { Deferred, Effect, Exit, Scope } from "effect";
-import {
-  commandCancelSchema,
-  commandMessageSchema,
-  type CommandMessage,
-  type CommandResult,
-} from "../../platform/commands";
+import { commandCancelSchema, commandMessageSchema } from "../../platform/commands";
+import type { CommandMessage, CommandResult } from "../../platform/commands";
 import { parseJson } from "../../platform/parseJson";
 
 export type RemoteControlState = "off" | "connecting" | "connected";

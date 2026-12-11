@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { bamModule, type BamConfigInput } from "@weng-lab/genomebrowser-tracks/bam";
-import { mountTrack, type MountedTrack } from "../mountTrack";
+import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
+import type { BamConfigInput } from "@weng-lab/genomebrowser-tracks/bam";
+import { mountTrack } from "../mountTrack";
+import type { MountedTrack } from "../mountTrack";
 
 let view: MountedTrack;
 let container: HTMLDialogElement;

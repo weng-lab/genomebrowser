@@ -7,9 +7,8 @@ import {
   accountSettingsSchema,
   agentPreferencesSchema,
   defaultAccountSettings,
-  type AccountSettings,
-  type AgentPreferences,
 } from "../settings";
+import type { AccountSettings, AgentPreferences } from "../settings";
 import type { Identity } from "./identity";
 import { accountSettingsTable } from "./table";
 

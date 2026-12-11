@@ -1,12 +1,5 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode, RefObject, PointerEvent as ReactPointerEvent } from "react";
 import type { GenomicRegion } from "../../genome/region";
 import { svgPoint } from "../../modules/utils/svg";
 import type { BrowserSelectionMode, SelectionHighlightStyle } from "../state/browserStore";

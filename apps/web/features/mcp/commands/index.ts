@@ -1,8 +1,5 @@
-import {
-  runBrowserCommands,
-  type CommandAgent,
-  type CommandRunner,
-} from "../../../platform/commands";
+import { runBrowserCommands } from "../../../platform/commands";
+import type { CommandAgent, CommandRunner } from "../../../platform/commands";
 import { releaseControl, takeControl } from "./control";
 import type { ControlCommandApp } from "./define";
 

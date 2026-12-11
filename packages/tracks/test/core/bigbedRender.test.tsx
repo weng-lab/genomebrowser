@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { bigBedModule, type BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
+import type { BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { mountTrack } from "../mountTrack";
 
 const config = { url: "YOUR_URL_HERE", rowHeight: 7 };

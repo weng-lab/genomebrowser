@@ -3,7 +3,8 @@ import { Connector, IpAddressTypes } from "@google-cloud/cloud-sql-connector";
 import { attachDatabasePool } from "@vercel/functions";
 import { getVercelOidcToken } from "@vercel/oidc";
 import { IdentityPoolClient } from "google-auth-library";
-import { Pool, type PoolConfig } from "pg";
+import { Pool } from "pg";
+import type { PoolConfig } from "pg";
 
 type Env = Record<string, string | undefined>;
 

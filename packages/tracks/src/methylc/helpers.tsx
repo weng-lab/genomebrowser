@@ -1,6 +1,7 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { lighten } from "../bigwig/helpers";
-import { condenseSignalRecords, type SignalPoint } from "../shared/signal";
+import { condenseSignalRecords } from "../shared/signal";
+import type { SignalPoint } from "../shared/signal";
 import type { YRange } from "../bigwig/types";
 import type { MethylCData } from "./types";
 export function condenseMethylCChannels(data: MethylCData, region: GenomicRegion, width: number) {

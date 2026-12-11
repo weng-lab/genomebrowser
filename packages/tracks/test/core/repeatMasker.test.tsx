@@ -1,15 +1,12 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createTrackStore,
-  type TrackFetchContext,
-  type TrackResources,
-} from "@weng-lab/genomebrowser";
-import {
-  repeatMaskerModule as module,
-  type RepeatMaskerConfig,
-  type RepeatMaskerData,
+import { createTrackStore } from "@weng-lab/genomebrowser";
+import type { TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
+import { repeatMaskerModule as module } from "@weng-lab/genomebrowser-tracks/repeatmasker";
+import type {
+  RepeatMaskerConfig,
+  RepeatMaskerData,
 } from "@weng-lab/genomebrowser-tracks/repeatmasker";
 import { mountTrack } from "../mountTrack";
 import { standardRepeatFile } from "../fixtures/repeatMaskerStandard";

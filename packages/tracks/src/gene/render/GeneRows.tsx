@@ -1,4 +1,5 @@
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { createGenomicXScale } from "../../shared/coordinates";
 import { useRowLayout } from "../../shared/layout";

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { commandReplySchema } from "../../../platform/commands";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
 import { jsonError, noStoreHeaders } from "../../../platform/server/respond";
-import { authorizeRemoteControl, type AgentAccount, type RemoteControlDenial } from "./access";
+import { authorizeRemoteControl } from "./access";
+import type { AgentAccount, RemoteControlDenial } from "./access";
 import type { CommandRelay } from "./relay";
 
 /** Resolved for each request, so missing configuration is reported like any other outage. */

@@ -8,7 +8,8 @@ import {
   defineTrackModule,
   fetchOnChange,
 } from "../../src/lib";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { chooseTrackSetAction, openTrackSetMenu } from "../trackSetActions";
 
 function Signal({ data, color }: { data: number; color: string }) {

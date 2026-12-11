@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineTrackModule, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { defineTrackModule } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { useRowLayout } from "@weng-lab/genomebrowser-tracks/shared";
 import { mountTrack } from "../mountTrack";
 

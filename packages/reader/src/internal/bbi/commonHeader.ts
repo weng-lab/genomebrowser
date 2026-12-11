@@ -1,5 +1,7 @@
-import { BinaryReader, type ByteOrder } from "../binaryReader";
-import { readExactRange, type ExactRangeOptions } from "../httpRange";
+import { BinaryReader } from "../binaryReader";
+import type { ByteOrder } from "../binaryReader";
+import { readExactRange } from "../httpRange";
+import type { ExactRangeOptions } from "../httpRange";
 import type { RequestRangeReader } from "../requestRangeReader";
 
 // Wire constants and layout follow UCSC's public sig.h and bbiFile.h.

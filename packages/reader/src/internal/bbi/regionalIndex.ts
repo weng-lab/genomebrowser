@@ -1,5 +1,6 @@
 import { addUint64Offset, checkedByteLength } from "../bigint";
-import { BinaryReader, type ByteOrder } from "../binaryReader";
+import { BinaryReader } from "../binaryReader";
+import type { ByteOrder } from "../binaryReader";
 import type { ExactRangeOptions } from "../httpRange";
 import { RequestRangeReader } from "../requestRangeReader";
 import type { BbiHeader } from "./commonHeader";

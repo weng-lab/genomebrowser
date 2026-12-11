@@ -1,12 +1,11 @@
-import {
-  normalizeRegion,
-  parseDisplayRegion,
-  type AssemblyDefinition,
-  type BrowserHighlightMutationResult,
-  type BrowserStoreInstance,
-  type GenomicRegion,
-  type Highlight,
-  type MutationFailure,
+import { normalizeRegion, parseDisplayRegion } from "@weng-lab/genomebrowser";
+import type {
+  AssemblyDefinition,
+  BrowserHighlightMutationResult,
+  BrowserStoreInstance,
+  GenomicRegion,
+  Highlight,
+  MutationFailure,
 } from "@weng-lab/genomebrowser";
 import { hexColorMessage, isHexColor } from "../../../platform/color";
 import { colorInTurn } from "./regionColor";

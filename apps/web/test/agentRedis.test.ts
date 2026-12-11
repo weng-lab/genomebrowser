@@ -1,4 +1,5 @@
-import { connect, createServer, type Socket } from "node:net";
+import { connect, createServer } from "node:net";
+import type { Socket } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { issueCommandCredential, readCommandCredential } from "../features/mcp/server/credential";
 import { testRedisUrl } from "./redis";

@@ -7,7 +7,8 @@ import { snapshot } from "../features/sessions/storeSnapshot";
 import { maxSessionBytes } from "../features/browser/limits";
 import { createSession } from "../features/sessions/session";
 import { createSessionTransport } from "../features/sessions/transport";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { installSessionServer } from "./sessionServer";
+import type { SessionServer } from "./sessionServer";
 
 // The session owner, its Effect autosave, the HTTP transport, and the stores are real.
 // Only `fetch` is replaced, by the in-memory session routes, and timers are fake.

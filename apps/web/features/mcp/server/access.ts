@@ -1,7 +1,8 @@
 import "server-only";
 import { AccountSettingsError } from "../../account/settings";
 import type { AccountSettingsStore } from "../../account/server/settings";
-import { SessionError, type Sessions } from "../../sessions/server/sessions";
+import { SessionError } from "../../sessions/server/sessions";
+import type { Sessions } from "../../sessions/server/sessions";
 
 /** The acting account's saved sessions and settings. */
 export type AgentAccount = { sessions: Sessions; settings: Pick<AccountSettingsStore, "get"> };

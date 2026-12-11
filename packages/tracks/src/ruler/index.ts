@@ -1,4 +1,5 @@
-import { defineTrackModule, type ModuleCreateInput } from "@weng-lab/genomebrowser";
+import { defineTrackModule } from "@weng-lab/genomebrowser";
+import type { ModuleCreateInput } from "@weng-lab/genomebrowser";
 import { configSchema } from "./schema";
 import { fetchRuler } from "./fetch";
 import { Ruler } from "./render";

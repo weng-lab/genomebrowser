@@ -6,7 +6,8 @@ import {
   DenseStandardRepeatMasker,
 } from "./standard/render";
 import { FullBigRmsk, PackedBigRmsk, DenseBigRmsk } from "./joined/render";
-import { standardConfig, joinedConfig, type RepeatMaskerConfig } from "./schema";
+import { standardConfig, joinedConfig } from "./schema";
+import type { RepeatMaskerConfig } from "./schema";
 import type { RepeatMaskerData } from "./types";
 
 type Props = TrackRendererProps<RepeatMaskerConfig, RepeatMaskerData>;

@@ -6,22 +6,23 @@ import LayersOutlined from "@mui/icons-material/LayersOutlined";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import {
-  DataGridPremium,
-  GRID_CHECKBOX_SELECTION_COL_DEF,
-  type GridColDef,
-  type GridRowSelectionModel,
-  type GridSlotsComponentsProps,
-  type useGridApiRef,
+import { DataGridPremium, GRID_CHECKBOX_SELECTION_COL_DEF } from "@mui/x-data-grid-premium";
+import type {
+  GridColDef,
+  GridRowSelectionModel,
+  GridSlotsComponentsProps,
+  useGridApiRef,
 } from "@mui/x-data-grid-premium";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { MoreActionsButton } from "../../../shared/ui/MoreActionsButton";
 import { useCollections } from "../CollectionsProvider";
 import type { LibraryCollection } from "../library";
 import type { Collection } from "../schema";
 import type { TrackRow } from "../views";
-import { TrackMenu, type TrackActions } from "./TrackMenus";
+import { TrackMenu } from "./TrackMenus";
+import type { TrackActions } from "./TrackMenus";
 
 /** The grid the page's header controls, such as its Filter button. */
 export type GridApiRef = ReturnType<typeof useGridApiRef>;

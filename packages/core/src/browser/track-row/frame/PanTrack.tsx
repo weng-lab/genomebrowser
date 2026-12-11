@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useIsInteractionBlocked } from "../../state/browserContextState";
 import type { BrowserPan } from "../../viewport/useBrowserPan";
 

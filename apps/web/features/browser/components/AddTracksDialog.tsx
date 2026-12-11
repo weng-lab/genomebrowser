@@ -9,13 +9,10 @@ import UploadFile from "@mui/icons-material/UploadFile";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import {
-  TrackMetadataEditor,
-  metadataFromRows,
-  metadataRows,
-  type TrackMetadataRow,
-} from "@weng-lab/genomebrowser";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { TrackMetadataEditor, metadataFromRows, metadataRows } from "@weng-lab/genomebrowser";
+import type { TrackMetadataRow } from "@weng-lab/genomebrowser";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { isHexColor } from "../../../platform/color";
 import { Button } from "../../../shared/ui/Button";
 import { IconButton } from "../../../shared/ui/IconButton";
@@ -23,25 +20,18 @@ import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { ModalDialog, ModalDialogLayout } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
-import { sortByPriority, type LineError } from "../customTracks";
+import { sortByPriority } from "../customTracks";
+import type { LineError } from "../customTracks";
 import { readTrackFile, readTracks } from "../trackInput";
-import {
-  defaultColor,
-  headerBedPreset,
-  titleFromUrl,
-  typeFromUrl,
-  type TrackRequest,
-  type UrlTracksOutcome,
-} from "../urlTracks";
+import { defaultColor, headerBedPreset, titleFromUrl, typeFromUrl } from "../urlTracks";
+import type { TrackRequest, UrlTracksOutcome } from "../urlTracks";
 import {
   bigBedPresetSchema,
   trackVisibilitySchema,
   urlTrackTypeLabels,
   urlTrackTypeSchema,
-  type BigBedPreset,
-  type TrackVisibility,
-  type UrlTrackType,
 } from "../urlTrackTypes";
+import type { BigBedPreset, TrackVisibility, UrlTrackType } from "../urlTrackTypes";
 
 type AddTracksDialogProps = {
   /** Adds the checked requests, every one or none, such as to the open session. */

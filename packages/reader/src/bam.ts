@@ -8,8 +8,8 @@ import {
   bamChunks,
   parseBamIndex,
   readBamIndexReferenceCount,
-  type BamIndex,
 } from "./internal/bamIndex";
+import type { BamIndex } from "./internal/bamIndex";
 import { decodeBamRecords } from "./internal/bamDecoder";
 import type { ExactRangeMetadata } from "./internal/httpRange";
 import { validateHttpUrl, validateRegion } from "./internal/inputValidation";

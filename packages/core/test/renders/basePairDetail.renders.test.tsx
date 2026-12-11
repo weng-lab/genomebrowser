@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { afterEach, expect, it } from "vitest";
 import { z } from "zod";
 import {

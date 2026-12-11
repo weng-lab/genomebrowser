@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { renderWithProbe, type Probe, type RenderReport } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe, RenderReport } from "@weng-lab/render-probe";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";

@@ -3,8 +3,8 @@ import {
   minimumRowHeight,
   rowCountFromTrackHeight,
   trackHeightFromRowCount,
-  type RowLayoutConfig,
 } from "../layout/rowLayout";
+import type { RowLayoutConfig } from "../layout/rowLayout";
 import { TrackDimensionField } from "./trackDimensionField";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";
 

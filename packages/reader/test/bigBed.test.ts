@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
-import { bed3Schema, createBigBedFile, type GenomicFile, type GenomicRecord } from "../src/lib";
+import { bed3Schema, createBigBedFile } from "../src/lib";
+import type { GenomicFile, GenomicRecord } from "../src/lib";
 import { parseBbiHeader } from "../src/internal/bbi/commonHeader";
 
 const url = "https://example.test/basic.bb";

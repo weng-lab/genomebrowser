@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCollectionsClient } from "../features/collections/client";
 import { createCollectionsStore } from "../features/collections/collectionsStore";
-import {
-  defaultCollectionName,
-  type Collection,
-  type CollectionTrack,
-  type NewTrack,
-} from "../features/collections/schema";
+import { defaultCollectionName } from "../features/collections/schema";
+import type { Collection, CollectionTrack, NewTrack } from "../features/collections/schema";
 
 const now = new Date("2026-12-01T00:00:00Z");
 const track = (id: string, title: string): CollectionTrack => ({

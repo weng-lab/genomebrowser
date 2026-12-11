@@ -4,15 +4,10 @@ import { parseJson } from "../../platform/parseJson";
 import type { SessionStores } from "../browser/assemblies";
 import { applyRemoteSnapshot, snapshot } from "./storeSnapshot";
 import type { SavedSession, Session } from "./schema";
-import {
-  applySessionPatch,
-  diffSessionPatch,
-  sessionEventSchema,
-  syncKey,
-  type SessionDocument,
-  type SessionPatch,
-} from "./syncSchema";
-import { SessionRequestError, type SessionTransport } from "./transport";
+import { applySessionPatch, diffSessionPatch, sessionEventSchema, syncKey } from "./syncSchema";
+import type { SessionDocument, SessionPatch } from "./syncSchema";
+import { SessionRequestError } from "./transport";
+import type { SessionTransport } from "./transport";
 
 /**
  * `saving` while edits are unsaved or a write is outstanding, `retrying` after a

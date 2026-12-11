@@ -5,9 +5,8 @@ import {
   normalizeRegion,
   parseDisplayRegion,
   parseRegion,
-  type GenomicRegion,
-  type RegionResult,
 } from "../../src/lib";
+import type { GenomicRegion, RegionResult } from "../../src/lib";
 
 describe("parseRegion", () => {
   it("exposes a string-only public parsing facade", () => {

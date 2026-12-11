@@ -1,7 +1,8 @@
 import type { z } from "zod";
 import { isBuiltInTrackField, trackMetadataFields } from "../modules/trackMetadata";
 import type { AnyTrackModule } from "../modules/types";
-import { createTrackCollectionSchema, type TrackCollection } from "./collectionSchema";
+import { createTrackCollectionSchema } from "./collectionSchema";
+import type { TrackCollection } from "./collectionSchema";
 
 function formatZodError(error: z.ZodError) {
   return error.issues

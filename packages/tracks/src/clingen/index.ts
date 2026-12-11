@@ -1,14 +1,7 @@
-import {
-  defineTrackModule,
-  type ModuleCreateInput,
-  type TrackSetInput,
-} from "@weng-lab/genomebrowser";
-import {
-  clinGenConfigSchema,
-  clinGenDatasets,
-  clinGenDatasetSchema,
-  type ClinGenDisplay,
-} from "./schema";
+import { defineTrackModule } from "@weng-lab/genomebrowser";
+import type { ModuleCreateInput, TrackSetInput } from "@weng-lab/genomebrowser";
+import { clinGenConfigSchema, clinGenDatasets, clinGenDatasetSchema } from "./schema";
+import type { ClinGenDisplay } from "./schema";
 import { fetchClinGen } from "./fetch";
 import { ClinGenTooltip } from "./details";
 import { DenseClinGen, PackedClinGen, FullClinGen } from "./render";

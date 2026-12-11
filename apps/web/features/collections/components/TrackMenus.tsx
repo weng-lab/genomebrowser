@@ -6,8 +6,10 @@ import Divider from "@mui/material/Divider";
 import { useState } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { useCollections } from "../CollectionsProvider";
-import { defaultCollectionName, type NewTrack } from "../schema";
-import { newTrack, type TrackRow } from "../views";
+import { defaultCollectionName } from "../schema";
+import type { NewTrack } from "../schema";
+import { newTrack } from "../views";
+import type { TrackRow } from "../views";
 
 type Anchor = HTMLElement | null;
 

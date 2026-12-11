@@ -2,7 +2,8 @@ import { useBasePairDetail } from "@weng-lab/genomebrowser";
 import { SequenceBase } from "./SequenceBase";
 import { useRulerHoverHighlight } from "./useRulerHoverHighlight";
 import { tickStep } from "./helpers";
-import { useAutoTrackHeight, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useAutoTrackHeight } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import type { RulerConfig } from "./schema";
 import type { RulerData } from "./fetch";
 

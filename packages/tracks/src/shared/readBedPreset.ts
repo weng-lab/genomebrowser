@@ -1,6 +1,7 @@
 import { BigBedParseError } from "@weng-lab/genomic-reader";
 import type { GenomicRegion, TrackResources } from "@weng-lab/genomebrowser";
-import { bedSchemas, type BedSchemaKey } from "./bedSchemas";
+import { bedSchemas } from "./bedSchemas";
+import type { BedSchemaKey } from "./bedSchemas";
 import { readCachedBigBedRows } from "./cachedFiles";
 
 export async function readBedPreset(

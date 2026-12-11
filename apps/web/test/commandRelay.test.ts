@@ -1,11 +1,9 @@
 import { createClient } from "redis";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
-import {
-  createCommandRelay,
-  type CommandRelay,
-  type CommandRelayOptions,
-} from "../features/mcp/server/relay";
+import { createRedisConnection } from "../platform/server/redis";
+import type { RedisConnection } from "../platform/server/redis";
+import { createCommandRelay } from "../features/mcp/server/relay";
+import type { CommandRelay, CommandRelayOptions } from "../features/mcp/server/relay";
 import { attachTab, closedPort, stalledServer, testNamespace, testRedisUrl } from "./redis";
 
 // Real Redis. Each test uses its own namespace; relays stand in for server instances.

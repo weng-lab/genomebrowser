@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { useGenomeBrowser, useTrackMutationGate } from "../../state/browserContextState";
 import { TrackMetadataEditor } from "./TrackMetadataEditor";
-import {
-  metadataFromRows,
-  metadataRows,
-  sameMetadata,
-  type TrackMetadataRow,
-} from "./metadataRows";
+import { metadataFromRows, metadataRows, sameMetadata } from "./metadataRows";
+import type { TrackMetadataRow } from "./metadataRows";
 
 /**
  * The settings modal's metadata section for one track. Each edit that leaves every field

@@ -1,5 +1,6 @@
 import type { GenomicRecord } from "../genomicFile";
-import { BinaryReader, type ByteOrder } from "./binaryReader";
+import { BinaryReader } from "./binaryReader";
+import type { ByteOrder } from "./binaryReader";
 
 const BED_GRAPH_SECTION_TYPE = 1;
 const VARIABLE_STEP_SECTION_TYPE = 2;

@@ -4,16 +4,15 @@ import {
   decodeBigWigZoomBlock,
   stableSortBigWigRecords,
 } from "./internal/bigWigDecoder";
-import { lookupChromosome, type Chromosome } from "./internal/bbi/chromosomeTree";
-import { readBbiHeader, type BbiHeader } from "./internal/bbi/commonHeader";
+import { lookupChromosome } from "./internal/bbi/chromosomeTree";
+import type { Chromosome } from "./internal/bbi/chromosomeTree";
+import { readBbiHeader } from "./internal/bbi/commonHeader";
+import type { BbiHeader } from "./internal/bbi/commonHeader";
 import { readBbiDataBlocks } from "./internal/bbi/dataBlocks";
-import {
-  bootstrapPrimaryRTree,
-  readPrimaryRTreeRoot,
-  type ParsedPrimaryRTreeNode,
-  type PrimaryRTreeHeader,
-} from "./internal/bbi/regionalIndex";
-import { readBbiZoomHeaders, type BbiZoomHeader } from "./internal/bbi/zoomHeaders";
+import { bootstrapPrimaryRTree, readPrimaryRTreeRoot } from "./internal/bbi/regionalIndex";
+import type { ParsedPrimaryRTreeNode, PrimaryRTreeHeader } from "./internal/bbi/regionalIndex";
+import { readBbiZoomHeaders } from "./internal/bbi/zoomHeaders";
+import type { BbiZoomHeader } from "./internal/bbi/zoomHeaders";
 import type { ExactRangeMetadata } from "./internal/httpRange";
 import { validateHttpUrl, validateRegion } from "./internal/inputValidation";
 import { RequestRangeReader } from "./internal/requestRangeReader";

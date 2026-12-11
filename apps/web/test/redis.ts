@@ -1,4 +1,5 @@
-import { createServer, type Server, type Socket } from "node:net";
+import { createServer } from "node:net";
+import type { Server, Socket } from "node:net";
 import type { CommandMessage } from "../platform/commands";
 import type { CommandRelay } from "../features/mcp/server/relay";
 

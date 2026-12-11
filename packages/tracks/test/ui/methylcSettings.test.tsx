@@ -1,20 +1,18 @@
 // @vitest-environment jsdom
 
-import {
-  createTrackStore,
-  type TrackInstance,
-  type TrackMutationResult,
-  type TrackSource,
-  type TrackStoreInstance,
-  type TrackUpdate,
+import { createTrackStore } from "@weng-lab/genomebrowser";
+import type {
+  TrackInstance,
+  TrackMutationResult,
+  TrackSource,
+  TrackStoreInstance,
+  TrackUpdate,
 } from "@weng-lab/genomebrowser";
-import {
-  methylCModule,
-  type MethylCConfig,
-  type MethylCTooltipItem,
-} from "@weng-lab/genomebrowser-tracks/methylc";
+import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
+import type { MethylCConfig, MethylCTooltipItem } from "@weng-lab/genomebrowser-tracks/methylc";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MethylCSettings } from "../../src/methylc/settings";
 

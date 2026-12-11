@@ -1,13 +1,6 @@
 import Box from "@mui/material/Box";
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from "react";
 import { useTransitionEnabled } from "../useTransitionEnabled";
 
 type ResizableProps = {
