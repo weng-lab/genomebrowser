@@ -231,6 +231,7 @@ export default {
     "typescript/no-unsafe-function-type": "error",
     "typescript/no-non-null-asserted-nullish-coalescing": "error",
     "no-fallthrough": "error",
+    "array-callback-return": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
