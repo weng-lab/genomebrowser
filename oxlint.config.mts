@@ -159,6 +159,8 @@ export default {
     // splitters, two-thumb sliders, and swatch radios need roles no native tag can style.
     "jsx-a11y/prefer-tag-over-role": "off",
     "vitest/no-focused-tests": "error",
+    // Vitest takes a failure message as the second argument.
+    "vitest/valid-expect": ["error", { maxArgs: 2 }],
     "no-unused-vars": "error",
     eqeqeq: "error",
     "preserve-caught-error": "error",
