@@ -2,8 +2,10 @@ import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import { alpha, type Theme } from "@mui/material/styles";
-import { Fragment, type ElementType, type MouseEvent, type ReactNode } from "react";
+import { alpha } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
+import { Fragment } from "react";
+import type { ElementType, MouseEvent, ReactNode } from "react";
 import { primarySurfaceSx } from "./theme";
 
 /** The rail's width: a 40px icon button, 4px padding on each side, and its border. */

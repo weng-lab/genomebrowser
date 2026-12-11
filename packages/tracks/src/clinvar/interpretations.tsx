@@ -4,7 +4,8 @@ import { BigLolly } from "../shared/bigLolly";
 import { bigLollyHeight } from "../shared/bigLollyLayout";
 import type { FeatureEvents } from "../shared/featureEvents";
 import type { ClinVarInterpretation, ClinVarItem } from "./fetch";
-import { significanceLabels, type ClinVarConfig, type ClinVarDisplay } from "./schema";
+import { significanceLabels } from "./schema";
+import type { ClinVarConfig, ClinVarDisplay } from "./schema";
 
 const axis = { min: 0, max: 5, labels: significanceLabels };
 

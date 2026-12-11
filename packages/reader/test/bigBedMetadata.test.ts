@@ -12,7 +12,9 @@ function serve(poisonHttpCache = false) {
     const end = Math.min(Number(match[2]), bytes.length - 1);
     const body = bytes.slice(start, end + 1);
     // Reproduce a browser cache returning zero-filled 206 bodies with the right length.
-    if (poisonHttpCache && init?.cache !== "no-store") body.fill(0);
+    if (poisonHttpCache && init?.cache !== "no-store") {
+      body.fill(0);
+    }
     return new Response(body, {
       status: 206,
       headers: poisonHttpCache ? {} : { "Content-Range": `bytes ${start}-${end}/${bytes.length}` },

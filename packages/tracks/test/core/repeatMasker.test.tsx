@@ -1,15 +1,12 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createTrackStore,
-  type TrackFetchContext,
-  type TrackResources,
-} from "@weng-lab/genomebrowser";
-import {
-  repeatMaskerModule as module,
-  type RepeatMaskerConfig,
-  type RepeatMaskerData,
+import { createTrackStore } from "@weng-lab/genomebrowser";
+import type { TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
+import { repeatMaskerModule as module } from "@weng-lab/genomebrowser-tracks/repeatmasker";
+import type {
+  RepeatMaskerConfig,
+  RepeatMaskerData,
 } from "@weng-lab/genomebrowser-tracks/repeatmasker";
 import { mountTrack } from "../mountTrack";
 import { standardRepeatFile } from "../fixtures/repeatMaskerStandard";
@@ -45,7 +42,7 @@ function context(
       region: testRegion,
       visibleRegion: testRegion,
       width: 1000,
-      assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+      assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
       basePairDetail: false,
     },
   };
@@ -116,10 +113,11 @@ describe("RepeatMasker public module", () => {
     for (const mode of ["full", "pack", "dense"] as const) {
       const view = await markup(joined, mode, { view: "joined" });
       expect(view.querySelectorAll("[data-bigrmsk-block]")).toHaveLength(2);
-      if (mode !== "dense")
+      if (mode !== "dense") {
         expect(view.querySelector("[data-bigrmsk-join]")?.getAttribute("data-consensus-gap")).toBe(
           "-5",
         );
+      }
     }
     expect(
       (await markup(joined, "full", { view: "joined" })).querySelectorAll("[data-bigrmsk-context]"),
@@ -143,8 +141,9 @@ describe("RepeatMasker public module", () => {
       standard.view !== "standard" ||
       standard.data.kind !== "repeats" ||
       joined.view !== "joined"
-    )
+    ) {
       throw Error("Expected details");
+    }
     // Tooltip dispatch follows the result, including a hover retained across a view switch.
     expect(
       renderToStaticMarkup(
@@ -195,7 +194,7 @@ describe("RepeatMasker public module", () => {
   });
 
   it("uses bounded summaries for either source and avoids raw reads when joined zooms are absent", async () => {
-    const wide = { chromosome: "chr1", start: 0, end: 248956422 };
+    const wide = { chromosome: "chr1", start: 0, end: 248_956_422 };
     serveRepeatMasker();
     const standard = await module.fetch(context({}, wide));
     expect(standard).toMatchObject({ view: "standard", data: { kind: "summary" } });

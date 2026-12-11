@@ -9,13 +9,10 @@ import UploadFile from "@mui/icons-material/UploadFile";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import {
-  TrackMetadataEditor,
-  metadataFromRows,
-  metadataRows,
-  type TrackMetadataRow,
-} from "@weng-lab/genomebrowser";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { TrackMetadataEditor, metadataFromRows, metadataRows } from "@weng-lab/genomebrowser";
+import type { TrackMetadataRow } from "@weng-lab/genomebrowser";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { isHexColor } from "../../../platform/color";
 import { Button } from "../../../shared/ui/Button";
 import { IconButton } from "../../../shared/ui/IconButton";
@@ -23,25 +20,18 @@ import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { ModalDialog, ModalDialogLayout } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
-import { sortByPriority, type LineError } from "../customTracks";
+import { sortByPriority } from "../customTracks";
+import type { LineError } from "../customTracks";
 import { readTrackFile, readTracks } from "../trackInput";
-import {
-  defaultColor,
-  headerBedPreset,
-  titleFromUrl,
-  typeFromUrl,
-  type TrackRequest,
-  type UrlTracksOutcome,
-} from "../urlTracks";
+import { defaultColor, headerBedPreset, titleFromUrl, typeFromUrl } from "../urlTracks";
+import type { TrackRequest, UrlTracksOutcome } from "../urlTracks";
 import {
   bigBedPresetSchema,
   trackVisibilitySchema,
   urlTrackTypeLabels,
   urlTrackTypeSchema,
-  type BigBedPreset,
-  type TrackVisibility,
-  type UrlTrackType,
 } from "../urlTrackTypes";
+import type { BigBedPreset, TrackVisibility, UrlTrackType } from "../urlTrackTypes";
 
 type AddTracksDialogProps = {
   /** Adds the checked requests, every one or none, such as to the open session. */
@@ -73,7 +63,9 @@ export function AddTracksDialog({ add, open, onClose }: AddTracksDialogProps) {
   // the dialog from outside, such as when the agent takes control.
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
-    if (!open) pending.current?.abort();
+    if (!open) {
+      pending.current?.abort();
+    }
   }, [open]);
   const startAdd = () => {
     pending.current = new AbortController();
@@ -160,7 +152,9 @@ function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormPro
     const file = input.files?.[0];
     // Choosing the same file again, after editing it, reads it again.
     input.value = "";
-    if (!file) return;
+    if (!file) {
+      return;
+    }
     const read = await readTrackFile(file);
     if (!read.ok) {
       setFailedLines(undefined);
@@ -186,8 +180,11 @@ function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormPro
     const problems = new Map<number, string>();
     for (const [index, row] of toAdd.entries()) {
       const request = rowRequest(row);
-      if (typeof request === "string") problems.set(index, request);
-      else requests.push(request);
+      if (typeof request === "string") {
+        problems.set(index, request);
+      } else {
+        requests.push(request);
+      }
     }
     if (problems.size > 0) {
       setRows(
@@ -202,14 +199,19 @@ function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormPro
     setError(undefined);
     try {
       const outcome = await addRequests(requests, signal);
-      if (signal.aborted) return;
-      if (outcome.ok) onClose();
-      else if (outcome.failures) {
+      if (signal.aborted) {
+        return;
+      }
+      if (outcome.ok) {
+        onClose();
+      } else if (outcome.failures) {
         const reasons = new Map(outcome.failures.map((f) => [f.index, `${f.code}: ${f.error}`]));
         setRows(toAdd.map((row, index) => ({ ...row, failure: reasons.get(index) })));
-      } else setError(outcome.error);
-    } catch (caught) {
-      setError(`The tracks could not be added: ${String(caught)}`);
+      } else {
+        setError(outcome.error);
+      }
+    } catch (cause) {
+      setError(`The tracks could not be added: ${String(cause)}`);
     } finally {
       setAdding(false);
     }
@@ -343,9 +345,13 @@ function updated(
   update: Partial<RowRequest>,
 ): Pick<Row, "request" | "titleFromFile"> {
   // Editing the title, even clearing it, makes it the row's own.
-  if ("title" in update) return { request: { ...request, ...update }, titleFromFile: false };
+  if ("title" in update) {
+    return { request: { ...request, ...update }, titleFromFile: false };
+  }
   const next = { ...request, ...update };
-  if (titleFromFile && update.url !== undefined) next.title = titleFromUrl(update.url);
+  if (titleFromFile && update.url !== undefined) {
+    next.title = titleFromUrl(update.url);
+  }
   return { request: next, titleFromFile };
 }
 
@@ -353,7 +359,9 @@ function updated(
 function rowRequest({ request, fields }: Row): TrackRequest | string {
   const result = metadataFromRows(fields);
   // The editor already says under each field what's wrong with it.
-  if (!result.ok) return "Finish or fix the metadata fields above.";
+  if (!result.ok) {
+    return "Finish or fix the metadata fields above.";
+  }
   const { metadata } = result;
   return Object.keys(metadata).length > 0 ? { ...request, metadata } : request;
 }
@@ -542,13 +550,17 @@ function ColorField({ trackName, color, fallback, effect, disabled, onChange }: 
 function useHeaderPreset(url: string, enabled: boolean): BigBedPreset | "reading" | undefined {
   const [read, setRead] = useState<{ url: string; preset?: BigBedPreset }>();
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     const controller = new AbortController();
     const timer = setTimeout(() => {
       headerBedPreset(url, controller.signal).then(
         (preset) => setRead({ url, preset }),
         () => {
-          if (!controller.signal.aborted) setRead({ url });
+          if (!controller.signal.aborted) {
+            setRead({ url });
+          }
         },
       );
     }, 300);
@@ -557,12 +569,16 @@ function useHeaderPreset(url: string, enabled: boolean): BigBedPreset | "reading
       controller.abort();
     };
   }, [url, enabled]);
-  if (!enabled) return undefined;
+  if (!enabled) {
+    return undefined;
+  }
   return read?.url === url ? read.preset : "reading";
 }
 
 function headerChoice(header: BigBedPreset | "reading" | undefined) {
-  if (header === "reading") return "Reading the file's header…";
+  if (header === "reading") {
+    return "Reading the file's header…";
+  }
   return header ? `From the file's header: ${header}` : "From the file's header";
 }
 
@@ -580,9 +596,12 @@ function colorEffect(type: UrlTrackType | undefined, preset: BigBedPreset | unde
     case "bam":
       return `Reads keep their strand colors, ${marginOnly}.`;
     case "bigbed":
-      if (preset === "bed9")
+      if (preset === "bed9") {
         return `Features keep the file's colors (itemRgb), ${marginOnly}. Choose bed6 columns to color them with it.`;
-      if (preset) return "Colors every feature.";
+      }
+      if (preset) {
+        return "Colors every feature.";
+      }
       return "Colors every feature, unless the file has its own colors (bed9).";
     default:
       return undefined;

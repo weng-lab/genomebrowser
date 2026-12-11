@@ -1,11 +1,8 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import type { BrowserStoreInstance } from "../state/browserStore";
-import {
-  exportBrowserImage,
-  getDefaultImageFilename,
-  saveBrowserImage,
-  type BrowserDownloadOptions,
-} from "./browserImage";
+import { exportBrowserImage, getDefaultImageFilename, saveBrowserImage } from "./browserImage";
+import type { BrowserDownloadOptions } from "./browserImage";
 import type { TrackImageFormat } from "./useTrackDownload";
 
 export type BrowserDownload = {
@@ -16,7 +13,7 @@ export type BrowserDownload = {
   /** Name, without extension, used when no `filename` is given. Follows the current region. */
   defaultFilename: string;
   /** Resolves true when a download is initiated, false on failure or cancellation. */
-  download(format: TrackImageFormat, options?: BrowserDownloadOptions): Promise<boolean>;
+  download: (format: TrackImageFormat, options?: BrowserDownloadOptions) => Promise<boolean>;
 };
 
 /**
@@ -34,6 +31,7 @@ export function useBrowserDownload(
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Clears the last browser's download state as its download is aborted.
     setIsDownloading(false);
     setError(null);
     return () => {
@@ -43,14 +41,18 @@ export function useBrowserDownload(
   }, [browserStore]);
 
   const download = async (format: TrackImageFormat, options: BrowserDownloadOptions = {}) => {
-    if (active.current) return false;
+    if (active.current) {
+      return false;
+    }
     const controller = new AbortController();
     active.current = controller;
     setIsDownloading(true);
     setError(null);
     try {
       const { isLoading, region } = browserStore.getState();
-      if (isLoading) throw new Error("Wait for the tracks to finish loading before downloading.");
+      if (isLoading) {
+        throw new Error("Wait for the tracks to finish loading before downloading.");
+      }
       const filename = options.filename?.trim() || getDefaultImageFilename(region);
       const image = await exportBrowserImage(
         svgRef.current,
@@ -67,7 +69,9 @@ export function useBrowserDownload(
       }
       return false;
     } finally {
-      if (active.current === controller) active.current = null;
+      if (active.current === controller) {
+        active.current = null;
+      }
       setIsDownloading(active.current !== null);
     }
   };

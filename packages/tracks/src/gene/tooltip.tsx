@@ -1,5 +1,6 @@
 import type { TrackTooltipComponent } from "@weng-lab/genomebrowser";
-import { TrackTooltip, type TrackTooltipRow } from "../shared/tooltips/trackTooltip";
+import { TrackTooltip } from "../shared/tooltips/trackTooltip";
+import type { TrackTooltipRow } from "../shared/tooltips/trackTooltip";
 import { formatGenomicInterval } from "../shared/tooltips/trackTooltipFormatters";
 import type {
   GeneInteractionTarget,
@@ -126,7 +127,9 @@ function uniqueValues(values: readonly string[]): string[] {
 }
 
 function compactList(values: readonly string[]): string {
-  if (values.length <= 3) return values.join(", ");
+  if (values.length <= 3) {
+    return values.join(", ");
+  }
   return `${values.slice(0, 2).join(", ")} +${values.length - 2}`;
 }
 

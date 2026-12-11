@@ -27,14 +27,17 @@ function reduce(state: State, event: Event): State {
     case "loaded":
       return { status: "saved", enabled: event.enabled };
     case "failed":
-      if (event.unauthenticated) return { status: "signed-out" };
+      if (event.unauthenticated) {
+        return { status: "signed-out" };
+      }
       // A failed save keeps the choice that was already saved.
-      if (state.status === "saving")
+      if (state.status === "saving") {
         return {
           status: "saved",
           enabled: state.previous,
           error: "Remote control could not be saved. Try again.",
         };
+      }
       return { status: "unavailable", error: "Remote control settings could not be loaded." };
   }
 }
@@ -65,14 +68,20 @@ export function useRemoteControlPreference(): RemoteControlPreference {
   const request = useRef<{ controller: AbortController; save: boolean }>(undefined);
 
   const send = useCallback((save?: boolean) => {
-    if (request.current?.save) return;
+    if (request.current?.save) {
+      return;
+    }
     request.current?.controller.abort();
     const controller = new AbortController();
     request.current = { controller, save: save !== undefined };
-    if (save !== undefined) dispatch({ type: "save", enabled: save });
+    if (save !== undefined) {
+      dispatch({ type: "save", enabled: save });
+    }
     // A replaced or unmounted request changes nothing.
     const settle = (event: Event) => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        return;
+      }
       request.current = undefined;
       dispatch(event);
     };
@@ -81,11 +90,11 @@ export function useRemoteControlPreference(): RemoteControlPreference {
       save === undefined ? undefined : { remoteControl: save },
     ).then(
       (settings) => settle({ type: "loaded", enabled: settings.remoteControl }),
-      (failure: unknown) =>
+      (error: unknown) =>
         settle({
           type: "failed",
           unauthenticated:
-            failure instanceof AccountSettingsError && failure.code === "UNAUTHENTICATED",
+            error instanceof AccountSettingsError && error.code === "UNAUTHENTICATED",
         }),
     );
   }, []);

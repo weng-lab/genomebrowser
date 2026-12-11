@@ -44,7 +44,7 @@ function createContext(
     },
     demand: {
       basePairDetail: true,
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
       region,
       visibleRegion: region,
       width: 100,
@@ -121,9 +121,11 @@ describe("BigBed parse guidance", () => {
   it.each([undefined, "bed9"] as const)("explains the selected preset %s", async (preset) => {
     const { BigBedParseError } = await import("@weng-lab/genomic-reader");
     const result = bedSchemas.bed9.shape.color.safeParse("61.1871");
-    if (result.success) throw new Error("Expected an invalid color");
+    if (result.success) {
+      throw new Error("Expected an invalid color");
+    }
     const error = new BigBedParseError(result.error, {
-      region: { chromosome: "chr12", start: 53379407, end: 53380249 },
+      region: { chromosome: "chr12", start: 53_379_407, end: 53_380_249 },
       column: 9,
       field: "color",
       value: "61.1871",
@@ -135,10 +137,11 @@ describe("BigBed parse guidance", () => {
     const failure = await fetchBigBed({
       ...context,
       track: { ...context.track, config: { ...context.track.config, bedSchema: preset } },
-    }).catch((caught: unknown) => caught);
+    }).catch((cause: unknown) => cause);
     expect(failure).toBeInstanceOf(Error);
-    if (!(failure instanceof Error))
+    if (!(failure instanceof Error)) {
       throw new Error("Expected fetchBigBed to reject with an Error");
+    }
     expect(failure.message).toContain('Column 9 (color): received "61.1871"');
     expect(failure.message).toContain("Expected itemRgb as 0 or R,G,B");
     expect(failure.message).toContain(

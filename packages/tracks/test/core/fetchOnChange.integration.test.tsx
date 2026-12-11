@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-  createBrowserStore,
-  createTrackStore,
-  GenomeBrowser,
-  type TrackMutationResult,
-} from "@weng-lab/genomebrowser";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
+import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
 import { caveModule } from "@weng-lab/genomebrowser-tracks/cave";
-import { methylCModule, type MethylCUrls } from "@weng-lab/genomebrowser-tracks/methylc";
+import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
+import type { MethylCUrls } from "@weng-lab/genomebrowser-tracks/methylc";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -21,7 +19,9 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -74,13 +74,13 @@ describe("first-party fetch-on-change behavior", () => {
       ],
     });
     const useBrowserStore = createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
       region: { chromosome: "chr1", start: 100, end: 200 },
       trackWidth: 100,
     });
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await settle(async () => {
       root?.render(
@@ -180,7 +180,7 @@ function expectOk(result: TrackMutationResult) {
   expect(result).toEqual({ ok: true });
 }
 
-function expectFetchCounts(fetches: Array<ReturnType<typeof vi.fn>>, counts: number[]) {
+function expectFetchCounts(fetches: ReturnType<typeof vi.fn>[], counts: number[]) {
   fetches.forEach((fetch, index) => expect(fetch).toHaveBeenCalledTimes(counts[index]));
 }
 

@@ -39,8 +39,11 @@ function addToRows<T>(rows: MeasuredItem<T>[][], items: MeasuredItem<T>[], gap: 
     const row = rows.find((candidate) =>
       candidate.every((placed) => separated(placed.bounds, measured.bounds, gap)),
     );
-    if (row) row.push(measured);
-    else rows.push([measured]);
+    if (row) {
+      row.push(measured);
+    } else {
+      rows.push([measured]);
+    }
   }
 }
 

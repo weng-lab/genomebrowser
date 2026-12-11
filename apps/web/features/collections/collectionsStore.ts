@@ -1,6 +1,8 @@
 import { createStore } from "zustand/vanilla";
-import { CollectionsRequestError, type CollectionsClient } from "./client";
-import { libraryCollections, readLibraryCollection, type LibraryTrack } from "./library";
+import { CollectionsRequestError } from "./client";
+import type { CollectionsClient } from "./client";
+import { libraryCollections, readLibraryCollection } from "./library";
+import type { LibraryTrack } from "./library";
 import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */
@@ -35,44 +37,44 @@ export type CollectionsState = {
    */
   library: Readonly<Record<string, LibraryLoad>>;
   /** List the user's collections, once. Later calls refresh them. */
-  load(): Promise<void>;
+  load: () => Promise<void>;
   /**
    * Load the tracks of Library collections, or of all the assembly's when none are named. Each
    * loads once; one that failed loads again. Resolves their tracks in order, or undefined when any
    * of them couldn't load.
    */
-  loadLibrary(ids?: readonly string[]): Promise<LibraryTrack[] | undefined>;
+  loadLibrary: (ids?: readonly string[]) => Promise<LibraryTrack[] | undefined>;
   /** Create a collection, with tracks when given, resolving it once saved. */
-  createCollection(name: string, tracks?: NewTrack[]): Promise<Collection | undefined>;
-  renameCollection(id: string, name: string): Promise<boolean>;
+  createCollection: (name: string, tracks?: NewTrack[]) => Promise<Collection | undefined>;
+  renameCollection: (id: string, name: string) => Promise<boolean>;
   /** Take a collection away at once; it is deleted once its notice ends without Undo. */
-  deleteCollection(id: string): Promise<void>;
+  deleteCollection: (id: string) => Promise<void>;
   /**
    * Add tracks to the end of a collection, or of the default collection when none is named,
    * resolving whether they were saved.
    */
-  addTracks(collectionId: string | undefined, tracks: NewTrack[]): Promise<boolean>;
+  addTracks: (collectionId: string | undefined, tracks: NewTrack[]) => Promise<boolean>;
   /** Replace a track's entry, resolving whether it was saved. */
-  editTrack(collectionId: string, trackId: string, entry: TrackEntry): Promise<boolean>;
+  editTrack: (collectionId: string, trackId: string, entry: TrackEntry) => Promise<boolean>;
   /** Take tracks out of a collection at once; they are deleted once the notice ends without Undo. */
-  removeTracks(collectionId: string, trackIds: string[]): Promise<void>;
+  removeTracks: (collectionId: string, trackIds: string[]) => Promise<void>;
   /** Copy tracks to the end of a collection, which may be the same one. */
-  copyTracks(from: string, to: string, trackIds: string[]): Promise<void>;
+  copyTracks: (from: string, to: string, trackIds: string[]) => Promise<void>;
   /** Move tracks to the end of another collection. */
-  moveTracks(from: string, to: string, trackIds: string[]): Promise<void>;
+  moveTracks: (from: string, to: string, trackIds: string[]) => Promise<void>;
   /**
    * Report something done with collection tracks outside the collections, such as adding them
    * to a session, in the same notice, so two messages never stack. Like an operation's report,
    * it replaces the notice and first confirms a deletion the notice offered to undo.
    */
-  announce(message: string, severity?: Notice["severity"]): Promise<void>;
+  announce: (message: string, severity?: Notice["severity"]) => Promise<void>;
   /** Take back what the notice reports. */
-  undo(): Promise<void>;
+  undo: () => Promise<void>;
   /**
    * End the notice, which confirms a deletion it offered to undo. With `keepalive`, the deletion
    * outlives a closing page.
    */
-  dismiss(options?: { keepalive?: boolean }): Promise<void>;
+  dismiss: (options?: { keepalive?: boolean }) => Promise<void>;
 };
 
 export type CollectionsStoreOptions = { client: CollectionsClient; assembly: string };
@@ -82,6 +84,11 @@ type Pending =
   | { kind: "tracks"; collectionId: string; ids: string[] };
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/** "Liver enhancers" for one track, "2 tracks" for more. */
+function tracksLabel(tracks: readonly { entry: TrackEntry }[]) {
+  return tracks.length === 1 ? tracks[0].entry.base.title : count(tracks.length, "track");
+}
 
 /**
  * The user's collections for one assembly, shared by every view in the tab, and the operations
@@ -103,6 +110,16 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   let changes = 0;
   const libraryLoads = new Map<string, Promise<readonly LibraryTrack[] | undefined>>();
 
+  const collection = (id: string) => collections.find((each) => each.id === id);
+
+  const collectionName = (id: string) => collection(id)?.name ?? "the collection";
+
+  const findTrack = (collectionId: string, trackId: string): CollectionTrack | undefined =>
+    collection(collectionId)?.tracks.find(({ id }) => id === trackId);
+
+  const labelOf = (collectionId: string, trackIds: readonly string[]) =>
+    tracksLabel(trackIds.flatMap((id) => findTrack(collectionId, id) ?? []));
+
   return createStore<CollectionsState>()((set) => {
     /** Publish the collections, without what deletions take away. */
     function show(next: readonly Collection[] = collections) {
@@ -113,13 +130,17 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       );
       set({
         collections: collections.flatMap((collection) => {
-          if (deleted.has(collection.id)) return [];
+          if (deleted.has(collection.id)) {
+            return [];
+          }
           const gone = new Set(
             hidden.flatMap((each) =>
               each.kind === "tracks" && each.collectionId === collection.id ? each.ids : [],
             ),
           );
-          if (gone.size === 0) return [collection];
+          if (gone.size === 0) {
+            return [collection];
+          }
           return [{ ...collection, tracks: collection.tracks.filter(({ id }) => !gone.has(id)) }];
         }),
       });
@@ -198,11 +219,15 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
      */
     function confirmPending({ keepalive = false } = {}): Promise<void> {
       const deleting = pending;
-      if (!deleting) return Promise.resolve();
+      if (!deleting) {
+        return Promise.resolve();
+      }
       pending = undefined;
       undoNotice = undefined;
       sending.add(deleting);
-      if (keepalive) return send(deleting, true);
+      if (keepalive) {
+        return send(deleting, true);
+      }
       sent = sent.then(() => send(deleting, false));
       return sent;
     }
@@ -238,7 +263,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
     /** Load one Library collection's tracks, or join the load under way or done. */
     function loadLibraryCollection(id: string) {
       const started = libraryLoads.get(id);
-      if (started) return started;
+      if (started) {
+        return started;
+      }
       const settle = (load: LibraryLoad) =>
         set((state) => ({ library: { ...state.library, [id]: load } }));
       settle({ status: "loading" });
@@ -258,18 +285,6 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       return loading;
     }
 
-    const collection = (id: string) => collections.find((each) => each.id === id);
-    const collectionName = (id: string) => collection(id)?.name ?? "the collection";
-    const findTrack = (collectionId: string, trackId: string): CollectionTrack | undefined =>
-      collection(collectionId)?.tracks.find(({ id }) => id === trackId);
-
-    /** "Liver enhancers" for one track, "2 tracks" for more. */
-    function tracksLabel(tracks: readonly { entry: TrackEntry }[]) {
-      return tracks.length === 1 ? tracks[0].entry.base.title : count(tracks.length, "track");
-    }
-    const labelOf = (collectionId: string, trackIds: readonly string[]) =>
-      tracksLabel(trackIds.flatMap((id) => findTrack(collectionId, id) ?? []));
-
     return {
       status: "idle",
       assembly,
@@ -288,7 +303,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       async loadLibrary(ids) {
         const named = ids ?? libraryCollections(assembly).map(({ id }) => id);
         const loads = await Promise.all(named.map(loadLibraryCollection));
-        if (loads.some((tracks) => tracks === undefined)) return undefined;
+        if (loads.some((tracks) => tracks === undefined)) {
+          return undefined;
+        }
         return loads.flatMap((tracks) => tracks ?? []);
       },
 
@@ -393,7 +410,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         const run = undoNotice;
         undoNotice = undefined;
         set({ notice: undefined });
-        if (!run) return;
+        if (!run) {
+          return;
+        }
         try {
           await run();
           set({

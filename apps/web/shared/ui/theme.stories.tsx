@@ -1,20 +1,22 @@
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { useTheme, type PaletteColor } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
+import type { PaletteColor } from "@mui/material/styles";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { primarySurfaceSx } from "./theme";
 import { tokens } from "./tokens";
 
+const tones = ({ main, dark, light, contrastText }: PaletteColor) => ({
+  main,
+  dark,
+  light,
+  contrastText,
+});
+
 /** Semantic palette, corner radii, surfaces, and typography scale from `tokens.ts` and `theme.ts`. */
 function Foundations() {
   const { palette } = useTheme();
-  const tones = ({ main, dark, light, contrastText }: PaletteColor) => ({
-    main,
-    dark,
-    light,
-    contrastText,
-  });
   const groups: [string, Record<string, string>][] = [
     ["Brand (primary)", tones(palette.primary)],
     ["Accent (secondary)", tones(palette.secondary)],

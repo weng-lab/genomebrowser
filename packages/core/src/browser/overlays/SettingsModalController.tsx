@@ -20,7 +20,7 @@ export function SettingsModalController() {
   const registry = useRegistry();
   const { isInteractionBlocked } = useTrackMutationGate();
 
-  if (trackSetId)
+  if (trackSetId) {
     return (
       <DefaultTrackSetSettings
         key={trackSetId}
@@ -29,33 +29,36 @@ export function SettingsModalController() {
         closeSettings={closeSettings}
       />
     );
-  if (!trackId || !trackType) return null;
+  }
+  if (!trackId || !trackType) {
+    return null;
+  }
 
+  let hasModuleSettings: boolean;
   try {
-    const module = registry.get(trackType);
-    const ModuleSettingsComponent = module.settingsComponent;
-
-    return (
-      <DefaultSettingsModal trackId={trackId} position={position} closeSettings={closeSettings}>
-        <fieldset
-          key={trackId}
-          disabled={isInteractionBlocked}
-          style={{
-            border: 0,
-            display: "grid",
-            gap: "12px",
-            margin: 0,
-            minWidth: 0,
-            padding: 0,
-          }}
-        >
-          {ModuleSettingsComponent ? <TrackSettingsPanel trackId={trackId} /> : null}
-          <TrackMetadataControls trackId={trackId} />
-          <TrackDownloadControls trackId={trackId} />
-        </fieldset>
-      </DefaultSettingsModal>
-    );
+    hasModuleSettings = Boolean(registry.get(trackType).settingsComponent);
   } catch (error) {
     return <div>{error instanceof Error ? error.message : "No settings available"}</div>;
   }
+
+  return (
+    <DefaultSettingsModal trackId={trackId} position={position} closeSettings={closeSettings}>
+      <fieldset
+        key={trackId}
+        disabled={isInteractionBlocked}
+        style={{
+          border: 0,
+          display: "grid",
+          gap: "12px",
+          margin: 0,
+          minWidth: 0,
+          padding: 0,
+        }}
+      >
+        {hasModuleSettings ? <TrackSettingsPanel trackId={trackId} /> : null}
+        <TrackMetadataControls trackId={trackId} />
+        <TrackDownloadControls trackId={trackId} />
+      </fieldset>
+    </DefaultSettingsModal>
+  );
 }

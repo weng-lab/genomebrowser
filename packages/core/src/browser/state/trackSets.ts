@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AnyTrackInstance, TrackMutationResult } from "../../modules/types";
+import { existing } from "../../invariants";
 
 export type TrackSet = Readonly<{
   id: string;
@@ -93,7 +94,9 @@ export function canTransferTrack(source: TrackSet | undefined, target: TrackSet 
 export function indexTrackSets(trackSets: readonly TrackSet[]) {
   const byTrackId = new Map<string, TrackSet>();
   for (const trackSet of trackSets) {
-    for (const id of trackSet.trackIds) byTrackId.set(id, trackSet);
+    for (const id of trackSet.trackIds) {
+      byTrackId.set(id, trackSet);
+    }
   }
   return byTrackId;
 }
@@ -176,7 +179,9 @@ export function retainTrackMembership(
 }
 
 function retainTrackSets(trackSets: readonly TrackSet[], ids: ReadonlySet<string>) {
-  if (trackSets.every((trackSet) => trackSet.trackIds.every((id) => ids.has(id)))) return trackSets;
+  if (trackSets.every((trackSet) => trackSet.trackIds.every((id) => ids.has(id)))) {
+    return trackSets;
+  }
 
   return trackSets.flatMap((trackSet) => {
     const trackIds = trackSet.trackIds.filter((id) => ids.has(id));
@@ -186,13 +191,17 @@ function retainTrackSets(trackSets: readonly TrackSet[], ids: ReadonlySet<string
 
 /** Ungroup parents reduced to one member, showing the survivor and preserving its pin priority. */
 export function ungroupReducedTrackSets(previous: readonly TrackSet[], next: TrackMembership) {
-  if (next.trackSets === previous) return next;
+  if (next.trackSets === previous) {
+    return next;
+  }
   const previousById = new Map(previous.map((trackSet) => [trackSet.id, trackSet]));
   const reduced = next.trackSets.filter(
     (trackSet) =>
       trackSet.trackIds.length === 1 && (previousById.get(trackSet.id)?.trackIds.length ?? 0) > 1,
   );
-  if (!reduced.length) return next;
+  if (!reduced.length) {
+    return next;
+  }
 
   const removed = new Set(reduced.map((trackSet) => trackSet.id));
   const hidden = new Set(next.hiddenTrackIds);
@@ -201,7 +210,7 @@ export function ungroupReducedTrackSets(previous: readonly TrackSet[], next: Tra
   for (const trackSet of reduced) {
     const survivor = trackSet.trackIds[0];
     hidden.delete(survivor);
-    const original = previousById.get(trackSet.id)!;
+    const original = existing(previousById, trackSet.id);
     let firstPin: string | undefined;
     let firstPriority = Infinity;
     for (const id of original.trackIds) {
@@ -211,7 +220,9 @@ export function ungroupReducedTrackSets(previous: readonly TrackSet[], next: Tra
         firstPriority = priority;
       }
     }
-    if (firstPin && firstPin !== survivor) pinTransfers.set(firstPin, survivor);
+    if (firstPin && firstPin !== survivor) {
+      pinTransfers.set(firstPin, survivor);
+    }
   }
 
   // Keep the parent's earliest pin priority, even if that member was deleted.
@@ -249,10 +260,13 @@ export function orderTrackSets(
     ]),
   );
 
-  blocks.sort((a, b) =>
-    priority.get(a) === priority.get(b) ? 0 : priority.get(a)! - priority.get(b)!,
-  );
-  return blocks.flatMap((block) => block.trackIds.map((id) => byId.get(id)!));
+  blocks.sort((a, b) => {
+    const first = existing(priority, a);
+    const second = existing(priority, b);
+    // Infinity - Infinity is NaN, so equal priorities compare as 0 first.
+    return first === second ? 0 : first - second;
+  });
+  return blocks.flatMap((block) => block.trackIds.map((id) => existing(byId, id)));
 }
 
 export function isContiguousOrder(ids: readonly string[], trackSets: readonly TrackSet[]) {
@@ -262,8 +276,12 @@ export function isContiguousOrder(ids: readonly string[], trackSets: readonly Tr
 
   for (const id of ids) {
     const current = byTrackId.get(id)?.id;
-    if (current !== previous && previous !== undefined) completed.add(previous);
-    if (current !== undefined && completed.has(current)) return false;
+    if (current !== previous && previous !== undefined) {
+      completed.add(previous);
+    }
+    if (current !== undefined && completed.has(current)) {
+      return false;
+    }
     previous = current;
   }
   return true;

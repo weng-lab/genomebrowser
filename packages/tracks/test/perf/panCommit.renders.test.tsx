@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
 
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
-import {
-  createBrowserStore,
-  createTrackStore,
-  GenomeBrowser,
-  type AnyTrackModule,
-} from "@weng-lab/genomebrowser";
-import { bigBedModule, type BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
+import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
+import type { AnyTrackModule } from "@weng-lab/genomebrowser";
+import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
+import type { BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
 import { caveModule } from "@weng-lab/genomebrowser-tracks/cave";
-import { geneModule, type GeneTranscript } from "@weng-lab/genomebrowser-tracks/gene";
+import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
+import type { GeneTranscript } from "@weng-lab/genomebrowser-tracks/gene";
 import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
 import type { BigWigRecord } from "@weng-lab/genomic-reader";
@@ -40,7 +39,7 @@ function random(seed: number) {
   };
 }
 
-function signal(seed: number, count = 1_500): BigWigRecord[] {
+function signal(seed: number, count = 1500): BigWigRecord[] {
   const next = random(seed);
   const step = (DATA_END - DATA_START) / count;
   return Array.from({ length: count }, (_, index) => {
@@ -63,11 +62,11 @@ function signal(seed: number, count = 1_500): BigWigRecord[] {
 function beds(seed: number, count = 300): BigBedRow[] {
   const next = random(seed);
   return Array.from({ length: count }, (_, index) => {
-    const start = Math.floor(DATA_START + next() * (DATA_END - DATA_START - 2_000));
+    const start = Math.floor(DATA_START + next() * (DATA_END - DATA_START - 2000));
     return {
       chromosome: "chr1",
       start,
-      end: start + 200 + Math.floor(next() * 1_500),
+      end: start + 200 + Math.floor(next() * 1500),
       name: `feature${index}`,
       score: 0,
       strand: "+",
@@ -82,8 +81,8 @@ function genes(count = 150): GeneTranscript[] {
   return Array.from({ length: count }, (_, index) => {
     const start = Math.floor(DATA_START + next() * (DATA_END - DATA_START - 20_000));
     const exons = Array.from({ length: 8 }, (_, exon) => ({
-      start: start + exon * 2_000,
-      end: start + exon * 2_000 + 400,
+      start: start + exon * 2000,
+      end: start + exon * 2000 + 400,
       frame: 0 as const,
     }));
     const end = exons.at(-1)!.end;
@@ -186,7 +185,7 @@ async function mountBrowser() {
   const browserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000_000 } },
     region: VIEW,
-    trackWidth: 1_000,
+    trackWidth: 1000,
   });
   probe = await renderWithProbe(
     <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
@@ -198,7 +197,9 @@ async function mountBrowser() {
 async function measurePanCommit() {
   const { probe, browserStore } = await mountBrowser();
   const svg = document.querySelector("#browserSVG");
-  if (!svg) throw new Error("Expected the browser SVG");
+  if (!svg) {
+    throw new Error("Expected the browser SVG");
+  }
   let mutations = 0;
   const observer = new MutationObserver((records) => {
     for (const record of records) {

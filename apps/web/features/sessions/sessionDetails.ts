@@ -9,10 +9,15 @@ export function formatSavedAt(date: Date, now: Date, locale?: string) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const weekAgo = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
   let options: Intl.DateTimeFormatOptions;
-  if (date >= today) options = { hour: "numeric", minute: "2-digit" };
-  else if (date >= weekAgo) options = { weekday: "long" };
-  else if (date.getFullYear() === now.getFullYear()) options = { month: "short", day: "numeric" };
-  else options = { month: "short", day: "numeric", year: "numeric" };
+  if (date >= today) {
+    options = { hour: "numeric", minute: "2-digit" };
+  } else if (date >= weekAgo) {
+    options = { weekday: "long" };
+  } else if (date.getFullYear() === now.getFullYear()) {
+    options = { month: "short", day: "numeric" };
+  } else {
+    options = { month: "short", day: "numeric", year: "numeric" };
+  }
   return new Intl.DateTimeFormat(locale, options).format(date);
 }
 
@@ -30,10 +35,18 @@ export function formatSavedPeriod(date: Date, now: Date, locale?: string) {
   const lastWeekStart = new Date(year, month, monday - 7);
   // The same day last month, or that month's last day when it is shorter.
   const monthAgo = new Date(year, month - 1, Math.min(day, new Date(year, month, 0).getDate()));
-  if (date >= new Date(year, month, day)) return "Today";
-  if (date >= weekStart) return new Intl.DateTimeFormat(locale, { weekday: "long" }).format(date);
-  if (date >= lastWeekStart) return "Last week";
-  if (date >= monthAgo) return "Last month";
+  if (date >= new Date(year, month, day)) {
+    return "Today";
+  }
+  if (date >= weekStart) {
+    return new Intl.DateTimeFormat(locale, { weekday: "long" }).format(date);
+  }
+  if (date >= lastWeekStart) {
+    return "Last week";
+  }
+  if (date >= monthAgo) {
+    return "Last month";
+  }
   return "More than a month ago";
 }
 

@@ -9,8 +9,8 @@ import { ClinVarExample } from "./ClinVarExample";
 const url = new URL("/scores.bw", location.href).href;
 const twoBitUrl = new URL("/reference.2bit", location.href).href;
 const useBrowserStore = createBrowserStore({
-  assembly: { id: "test", chromosomes: { chr1: 12000 } },
-  region: { chromosome: "chr1", start: 0, end: 12000 },
+  assembly: { id: "test", chromosomes: { chr1: 12_000 } },
+  region: { chromosome: "chr1", start: 0, end: 12_000 },
   trackWidth: 600,
   marginWidth: 100,
 });
@@ -38,25 +38,41 @@ function App() {
   const setRegion = useBrowserStore((state) => state.setRegion);
   return (
     <>
-      <button onClick={() => setRegion({ chromosome: "chr1", start: 0, end: 12000 })}>Wide</button>
-      <button onClick={() => setRegion({ chromosome: "chr1", start: 190, end: 290 })}>
+      <button
+        type="button"
+        onClick={() => setRegion({ chromosome: "chr1", start: 0, end: 12_000 })}
+      >
+        Wide
+      </button>
+      <button type="button" onClick={() => setRegion({ chromosome: "chr1", start: 190, end: 290 })}>
         Sequence
       </button>
-      <button onClick={() => setRegion({ chromosome: "chr1", start: 450, end: 550 })}>
+      <button type="button" onClick={() => setRegion({ chromosome: "chr1", start: 450, end: 550 })}>
         Negative
       </button>
-      <button onClick={() => setWidth(300)}>Narrow</button>
-      <button onClick={() => setWidth(800)}>Buffer width</button>
-      <button onClick={() => setWidth(1100)}>Expand</button>
-      <button onClick={() => useBrowserStore.getState().setBasePairDetail({ maxVisibleBases: 50 })}>
+      <button type="button" onClick={() => setWidth(300)}>
+        Narrow
+      </button>
+      <button type="button" onClick={() => setWidth(800)}>
+        Buffer width
+      </button>
+      <button type="button" onClick={() => setWidth(1100)}>
+        Expand
+      </button>
+      <button
+        type="button"
+        onClick={() => useBrowserStore.getState().setBasePairDetail({ maxVisibleBases: 50 })}
+      >
         Hide letters
       </button>
       <button
+        type="button"
         onClick={() => useBrowserStore.getState().setBasePairDetail({ maxVisibleBases: 100 })}
       >
         Show letters
       </button>
       <button
+        type="button"
         onClick={() =>
           dynseqStore.getState().updateTrack("signal", {
             config: { twoBitUrl: new URL("/broken.2bit", location.href).href },
@@ -66,32 +82,39 @@ function App() {
         Break reference
       </button>
       <button
+        type="button"
         onClick={() => dynseqStore.getState().updateTrack("signal", { config: { twoBitUrl } })}
       >
         Restore reference
       </button>
       <button
+        type="button"
         onClick={() => {
-          for (const store of [dynseqStore, bigwigStore])
+          for (const store of [dynseqStore, bigwigStore]) {
             store.getState().updateTrack("signal", { base: { display: "dense" } });
+          }
         }}
       >
         Dense
       </button>
       <button
+        type="button"
         onClick={() => {
-          for (const store of [dynseqStore, bigwigStore])
+          for (const store of [dynseqStore, bigwigStore]) {
             store.getState().updateTrack("signal", { base: { display: "full" } });
+          }
         }}
       >
         Full
       </button>
       <button
+        type="button"
         onClick={() => {
-          for (const store of [dynseqStore, bigwigStore])
+          for (const store of [dynseqStore, bigwigStore]) {
             store.getState().updateTrack("signal", {
               config: { yRange: { min: -2, max: 2 }, fillWithZero: true },
             });
+          }
         }}
       >
         Clamp

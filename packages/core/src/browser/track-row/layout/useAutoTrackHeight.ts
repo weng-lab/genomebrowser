@@ -16,7 +16,9 @@ export function useAutoTrackHeight(
 
   useEffect(() => {
     const currentHeight = useTrackStore.getState().getTrack(trackId)?.base.height;
-    if (currentHeight === undefined) return;
+    if (currentHeight === undefined) {
+      return;
+    }
 
     const nextHeight = Math.max(minHeight, Math.max(1, rowCount) * rowHeight);
     if (currentHeight !== nextHeight) {

@@ -1,14 +1,11 @@
-import {
-  createBrowserStore,
-  createTrackStore,
-  hg38,
-  type GenomeBrowserStores,
-} from "@weng-lab/genomebrowser";
+import { createBrowserStore, createTrackStore, hg38 } from "@weng-lab/genomebrowser";
+import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
 import { ccreBigBedModule } from "@weng-lab/genomebrowser-tracks/ccre";
 import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
-import { createRegionGroupStore, type RegionGroupStoreInstance } from "./regions/regionGroups";
+import { createRegionGroupStore } from "./regions/regionGroups";
+import type { RegionGroupStoreInstance } from "./regions/regionGroups";
 
 /** A session's browser and track stores, with the groups of its saved regions. */
 export type SessionStores = GenomeBrowserStores & {
@@ -52,7 +49,9 @@ export const supportedAssemblies = Object.values(starters).map(({ assembly, labe
  */
 export function createStores(assemblyId: string): SessionStores | undefined {
   const starter = Object.values(starters).find(({ assembly }) => assembly.id === assemblyId);
-  if (!starter) return undefined;
+  if (!starter) {
+    return undefined;
+  }
   const useBrowserStore = createBrowserStore({
     assembly: starter.assembly,
     region: starter.region,

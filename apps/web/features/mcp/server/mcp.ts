@@ -2,7 +2,8 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { AnyCommand, CommandAgent, CommandResult } from "../../../platform/commands";
-import { authorizeRemoteControl, type AgentAccount } from "./access";
+import { authorizeRemoteControl } from "./access";
+import type { AgentAccount } from "./access";
 import type { CommandRelay } from "./relay";
 import { runServerStateCommand } from "./stateCommands";
 import { sessionIdSchema } from "../../sessions/schema";
@@ -24,12 +25,12 @@ type Dependencies = {
   /** Agent commands published as MCP tools. */
   commands: readonly AnyCommand<SessionSnapshot>[];
   /** Verified caller of the request, or null when unauthenticated. */
-  authenticate(request: Request): Promise<McpCaller | null>;
+  authenticate: (request: Request) => Promise<McpCaller | null>;
   /** Operations for the verified user `userId`. */
-  account(userId: string): Promise<AgentAccount>;
-  relay(): CommandRelay;
+  account: (userId: string) => Promise<AgentAccount>;
+  relay: () => CommandRelay;
   /** Authoritative session service for state commands (`target: "state"`), acting for `userId`. */
-  sessionService(userId: string): Promise<SessionService>;
+  sessionService: (userId: string) => Promise<SessionService>;
 };
 
 const failed = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });
@@ -57,14 +58,19 @@ function createServer(
         outputSchema: command.result,
       },
       async ({ sessionId, ...params }, context) => {
-        if (!caller) return failed("UNAUTHENTICATED: Sign in to connect to Genomebrowser");
+        if (!caller) {
+          return failed("UNAUTHENTICATED: Sign in to connect to Genomebrowser");
+        }
         const targetSession = sessionId as string;
-        if (caller.sessionId && caller.sessionId !== targetSession)
+        if (caller.sessionId && caller.sessionId !== targetSession) {
           return failed("FORBIDDEN: This credential is scoped to another session");
+        }
         let result: CommandResult;
         try {
           const denied = await authorizeRemoteControl(await account(caller.userId), targetSession);
-          if (denied) return failed(`${denied.code}: ${denied.error}`);
+          if (denied) {
+            return failed(`${denied.code}: ${denied.error}`);
+          }
 
           // The caller cancelling or disconnecting stops either kind of command.
           const signal = AbortSignal.any(
@@ -89,13 +95,19 @@ function createServer(
             );
           }
         } catch (error) {
-          if (error instanceof SessionError) return failed(`${error.code}: ${error.message}`);
+          if (error instanceof SessionError) {
+            return failed(`${error.code}: ${error.message}`);
+          }
           console.error("Could not execute an MCP command", error);
           return failed("UNAVAILABLE: Remote control is unavailable");
         }
-        if (!result.ok) return failed(`${result.code}: ${result.error}`);
+        if (!result.ok) {
+          return failed(`${result.code}: ${result.error}`);
+        }
         const value = command.result.safeParse(result.value);
-        if (!value.success) return failed("INVALID_REPLY: The command returned an invalid result");
+        if (!value.success) {
+          return failed("INVALID_REPLY: The command returned an invalid result");
+        }
         return {
           content: [{ type: "text" as const, text: JSON.stringify(value.data) }],
           structuredContent: value.data,
@@ -125,8 +137,9 @@ export function createMcpEndpoint({ authenticate, ...dependencies }: Dependencie
     async fetch(request: Request) {
       // Browsers send cookies with cross-site requests; only this app's pages may use them.
       const origin = request.headers.get("origin");
-      if (origin && origin !== new URL(request.url).origin)
+      if (origin && origin !== new URL(request.url).origin) {
         return Response.json({ error: "Origin is not allowed" }, { status: 403 });
+      }
       let caller: McpCaller | null;
       try {
         caller = await authenticate(request);
@@ -137,11 +150,12 @@ export function createMcpEndpoint({ authenticate, ...dependencies }: Dependencie
           { status: 503, headers: { "Cache-Control": "no-store" } },
         );
       }
-      if (!caller)
+      if (!caller) {
         return Response.json(
           { error: "Sign in to connect to Genomebrowser" },
           { status: 401, headers: { "Cache-Control": "no-store", "WWW-Authenticate": "Bearer" } },
         );
+      }
       return currentCaller.run(caller, () => handler.fetch(request));
     },
     close: () => handler.close(),

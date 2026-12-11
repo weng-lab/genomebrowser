@@ -5,7 +5,8 @@ import { standardRepeatFile } from "../fixtures/repeatMaskerStandard";
 import { exampleBigRmsk } from "../fixtures/bigRmsk";
 import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
 import { repeatMaskerModule as module } from "@weng-lab/genomebrowser-tracks/repeatmasker";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { requestUrl, serveRepeatMasker, sources } from "../fixtures/repeatMasker";
 // jsdom has no SVG geometry. A tooltip measures itself on the animation frame after a hover.
 Object.defineProperty(SVGElement.prototype, "getBBox", {
@@ -21,7 +22,7 @@ it("budgets visual settings and view switches without losing display, callbacks,
   const fetch = serveRepeatMasker(),
     onClick = vi.fn();
   const browserStore = createBrowserStore({
-    assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+    assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
     region: { chromosome: "chr1", start: 0, end: 3000 },
     trackWidth: 1000,
   });
@@ -160,13 +161,15 @@ it("cancels a pending source switch and ignores its late response", async () => 
   const pending: AbortSignal[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     if (requestUrl(input) === sources.joined) {
-      if (init?.signal) pending.push(init.signal);
+      if (init?.signal) {
+        pending.push(init.signal);
+      }
       await release.promise;
     }
     return network(input, init);
   });
   const browserStore = createBrowserStore({
-    assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+    assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
     region: { chromosome: "chr1", start: 0, end: 3000 },
     trackWidth: 1000,
   });
@@ -200,8 +203,8 @@ it("keeps Joined summary interactions and tooltips distinct across view changes"
   const onClick = vi.fn();
   const onHover = vi.fn();
   const browserStore = createBrowserStore({
-    assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
-    region: { chromosome: "chr1", start: 0, end: 60000 },
+    assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
+    region: { chromosome: "chr1", start: 0, end: 60_000 },
     trackWidth: 1000,
   });
   const track = module.create(

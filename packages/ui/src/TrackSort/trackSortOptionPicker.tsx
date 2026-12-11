@@ -47,7 +47,9 @@ export function TrackSortOptionPicker({
       // Keep only typed text; picking an option would otherwise fill the field with its label.
       onInputChange={(_, value, reason) => setInputValue(reason === "input" ? value : "")}
       onChange={(_, option) => {
-        if (option) onAdd(option.id);
+        if (option) {
+          onAdd(option.id);
+        }
       }}
       disabled={available.length === 0}
       size="small"

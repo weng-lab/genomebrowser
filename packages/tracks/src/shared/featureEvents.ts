@@ -20,8 +20,11 @@ export function useFeatureEvents<Item, Config>(openDetails: (item: Item) => void
   return (item: Item, label: string, focusable: boolean): FeatureEvents => {
     const activate = () => {
       tooltip.hide();
-      if (interaction?.onClick) interaction.onClick(item);
-      else openDetails(item);
+      if (interaction?.onClick) {
+        interaction.onClick(item);
+      } else {
+        openDetails(item);
+      }
     };
 
     return {
@@ -32,7 +35,9 @@ export function useFeatureEvents<Item, Config>(openDetails: (item: Item) => void
       onClick: activate,
       onKeyDown: focusable
         ? (event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
+            if (event.key !== "Enter" && event.key !== " ") {
+              return;
+            }
             event.preventDefault();
             event.stopPropagation();
             activate();

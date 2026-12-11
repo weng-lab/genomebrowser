@@ -2,7 +2,8 @@ import { useBasePairDetail } from "@weng-lab/genomebrowser";
 import { SequenceBase } from "./SequenceBase";
 import { useRulerHoverHighlight } from "./useRulerHoverHighlight";
 import { tickStep } from "./helpers";
-import { useAutoTrackHeight, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useAutoTrackHeight } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import type { RulerConfig } from "./schema";
 import type { RulerData } from "./fetch";
 
@@ -133,10 +134,10 @@ function RulerTicks({
         </text>
       </g>,
     );
-    if (step >= 5)
+    if (step >= 5) {
       for (let i = 1; i < 5; i++) {
         const minor = position + (step * i) / 5;
-        if (Number.isInteger(minor) && minor <= end)
+        if (Number.isInteger(minor) && minor <= end) {
           ticks.push(
             <line
               key={minor}
@@ -148,7 +149,9 @@ function RulerTicks({
               opacity={0.45}
             />,
           );
+        }
       }
+    }
   }
   return <>{ticks}</>;
 }

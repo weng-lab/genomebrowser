@@ -78,8 +78,9 @@ describe.skipIf(!testServerUrl)("account settings route", () => {
       { remoteControl: false, userId: "user_alice" },
       "{not json",
       { remoteControl: false, padding: "x".repeat(1024) },
-    ])
+    ]) {
       expect(await save(body)).toMatchObject({ status: 400, body: { code: "INVALID_INPUT" } });
+    }
 
     // Nothing rejected was saved.
     expect(await read()).toMatchObject({ body: { remoteControl: true } });
@@ -110,7 +111,7 @@ describe.skipIf(!testServerUrl)("account settings route", () => {
 
     await signIn("user_dave");
     expect(await readPreferences()).toMatchObject({ body: { text: "" } });
-    expect(await savePreferences({ text: "x".repeat(1_001) })).toMatchObject({ status: 400 });
+    expect(await savePreferences({ text: "x".repeat(1001) })).toMatchObject({ status: 400 });
     expect(await savePreferences({ text: "ok", userId: "user_carol" })).toMatchObject({
       status: 400,
     });

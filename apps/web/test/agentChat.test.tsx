@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -8,9 +9,11 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { act, StrictMode } from "react";
 import { Client } from "eve/client";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
+import { createRedisConnection } from "../platform/server/redis";
+import type { RedisConnection } from "../platform/server/redis";
 import { createControlCommandRunner } from "../features/mcp/commands";
 import { composeCommandRunners } from "../platform/commands";
 import { AgentChat } from "../features/agent/components/AgentChat";
@@ -41,7 +44,9 @@ async function freePort() {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
-  if (!address || typeof address === "string") throw new Error("No test port");
+  if (!address || typeof address === "string") {
+    throw new Error("No test port");
+  }
   await new Promise<void>((resolveClose) => {
     server.close(() => resolveClose());
   });
@@ -69,7 +74,9 @@ async function ready(url: string) {
     async () => {
       try {
         const response = await nativeFetch(url);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
       } catch {
         throw new Error(`Waiting for ${url}\n${logs.slice(-4000)}`);
       }
@@ -91,7 +98,9 @@ async function send(message: string) {
   const input = await vi.waitFor(
     () => {
       const element = document.querySelector<HTMLTextAreaElement>("textarea:not([aria-hidden])");
-      if (!element || element.disabled) throw new Error("Waiting for the message box");
+      if (!element || element.disabled) {
+        throw new Error("Waiting for the message box");
+      }
       return element;
     },
     { timeout: 15_000 },
@@ -174,7 +183,9 @@ describe.skipIf(!available)("Eve agent chat", () => {
     connection = createRedisConnection({ url: testRedisUrl! });
     relay = createCommandRelay({ connection, namespace: agentRedisNamespace() });
     const attached = await attachTab(relay, sessionId);
-    if (attached === "taken") throw new Error("Expected tab attachment");
+    if (attached === "taken") {
+      throw new Error("Expected tab attachment");
+    }
     tab = attached;
   });
 
@@ -182,7 +193,9 @@ describe.skipIf(!available)("Eve agent chat", () => {
     tab?.close();
     await relay?.close();
     await connection?.close();
-    if (task.result?.state === "fail") console.error(logs.slice(-10_000));
+    if (task.result?.state === "fail") {
+      console.error(logs.slice(-10_000));
+    }
     probe?.unmount();
     probe = undefined;
   });
@@ -197,7 +210,9 @@ describe.skipIf(!available)("Eve agent chat", () => {
         await exited;
       }
     }
-    if (directory) await rm(directory, { recursive: true, force: true });
+    if (directory) {
+      await rm(directory, { recursive: true, force: true });
+    }
     await authorization?.close();
     vi.unstubAllEnvs();
   }, 15_000);
@@ -311,7 +326,9 @@ describe.skipIf(!available)("Eve agent chat", () => {
     });
     const { conversationId } = await vi.waitFor(async () => {
       const current = await thread();
-      if (!current.conversationId) throw new Error("Waiting for the thread");
+      if (!current.conversationId) {
+        throw new Error("Waiting for the thread");
+      }
       return current as { conversationId: string };
     });
     await vi.waitFor(
@@ -338,7 +355,9 @@ describe.skipIf(!available)("Eve agent chat", () => {
       setTimeout(resolve, 300);
     });
     const attached = await attachTab(relay!, sessionId);
-    if (attached === "taken") throw new Error("Expected tab attachment");
+    if (attached === "taken") {
+      throw new Error("Expected tab attachment");
+    }
     tab = attached;
     await vi.waitFor(
       () => expect(document.body.textContent).toContain("Hello from the genome browser agent."),
@@ -375,8 +394,9 @@ describe.skipIf(!available)("Eve agent chat", () => {
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await routed(input, init);
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (url.endsWith("/end") || init?.method === "DELETE")
+      if (url.endsWith("/end") || init?.method === "DELETE") {
         requests.push(`${init?.method} ${url.replace(/\?.*/, "")} ${response.status}`);
+      }
       return response;
     });
     try {
@@ -591,7 +611,9 @@ describe.skipIf(!available)("Eve agent chat", () => {
     expect(deleted.status).toBe(204);
     let ended = false;
     for (let next = await events.next(); !next.done; next = await events.next()) {
-      if (next.value.type !== "session.ended") continue;
+      if (next.value.type !== "session.ended") {
+        continue;
+      }
       ended = true;
       break;
     }
@@ -734,7 +756,7 @@ describe.skipIf(!available)("Eve agent chat", () => {
     const { conversationId } = await thread();
     await act(async () => probe?.unmount());
     await new Promise<void>((resolve) => {
-      setTimeout(resolve, 1_000);
+      setTimeout(resolve, 1000);
     });
     const client = new Client({
       baseUrl: eve,
@@ -761,14 +783,18 @@ describe.skipIf(!available)("Eve agent chat", () => {
     let streamSignal: AbortSignal | null | undefined;
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (url.includes("/stream")) streamSignal = init?.signal;
+      if (url.includes("/stream")) {
+        streamSignal = init?.signal;
+      }
       const response = await routedFetch(input, init);
       if (url.endsWith("/eve/v1/session") && init?.method === "POST") {
         const body = (await response.clone().json()) as { sessionId: string };
         accepted.resolve(body.sessionId);
         await releaseAcceptance.promise;
       }
-      if (url.endsWith("/cancel")) cancelled.resolve(response.clone());
+      if (url.endsWith("/cancel")) {
+        cancelled.resolve(response.clone());
+      }
       return response;
     });
     try {

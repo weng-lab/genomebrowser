@@ -3,8 +3,10 @@ import { openTrackSettings } from "../trackActions";
 
 import { createBrowserContextValue } from "./createBrowserContextValue";
 
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -16,9 +18,8 @@ import {
   GenomeBrowser,
   useGenomeBrowser,
   useTooltip,
-  type GenomeBrowserStores,
-  type TrackFetchContext,
 } from "../../src/lib";
+import type { GenomeBrowserStores, TrackFetchContext } from "../../src/lib";
 import { idleDataSource } from "./idleDataSource";
 import { BrowserContext } from "../../src/browser/state/browserContextState";
 
@@ -29,19 +30,24 @@ let container: HTMLDivElement | undefined;
 const originalGetBBox = Object.getOwnPropertyDescriptor(SVGElement.prototype, "getBBox");
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   root = undefined;
   container = undefined;
   vi.restoreAllMocks();
-  if (originalGetBBox) Object.defineProperty(SVGElement.prototype, "getBBox", originalGetBBox);
-  else Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+  if (originalGetBBox) {
+    Object.defineProperty(SVGElement.prototype, "getBBox", originalGetBBox);
+  } else {
+    Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+  }
 });
 
 function createStores(start = 0): GenomeBrowserStores {
   return {
     useBrowserStore: createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 10000 } },
+      assembly: { id: "test", chromosomes: { chr1: 10_000 } },
       region: { chromosome: "chr1", start, end: start + 100 },
       trackWidth: 500,
     }),
@@ -52,7 +58,7 @@ function createStores(start = 0): GenomeBrowserStores {
 async function render(content: ReactNode) {
   if (!root) {
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
   }
   await act(async () => root?.render(content));
@@ -193,6 +199,7 @@ describe("useGenomeBrowser", () => {
       const { useTrackStore } = useObservedStores("settings");
       return (
         <button
+          type="button"
           data-resize
           onClick={() => useTrackStore.getState().updateTrack("shared", { base: { height: 80 } })}
         >
@@ -387,7 +394,7 @@ describe("useGenomeBrowser", () => {
           replacement === "track"
             ? first.useBrowserStore
             : createBrowserStore({
-                assembly: { id: "replacement", chromosomes: { chr1: 10000 } },
+                assembly: { id: "replacement", chromosomes: { chr1: 10_000 } },
                 region: { chromosome: "chr1", start: 500, end: 600 },
                 trackWidth: 500,
               }),
@@ -499,7 +506,7 @@ describe("useGenomeBrowser", () => {
       expect(oldResources?.get("reader")).toBe("old reader");
 
       const replacementBrowserStore = createBrowserStore({
-        assembly: { id: "replacement", chromosomes: { chr1: 10000 } },
+        assembly: { id: "replacement", chromosomes: { chr1: 10_000 } },
         region: { chromosome: "chr1", start: 0, end: 100 },
         trackWidth: 500,
       });

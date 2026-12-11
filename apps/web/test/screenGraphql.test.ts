@@ -172,8 +172,11 @@ it("stops reading a body sent without its length once it passes the limit", asyn
     {
       pull(controller) {
         pulled += 1;
-        if (pulled > 1024) controller.close();
-        else controller.enqueue(new Uint8Array(1024).fill(32));
+        if (pulled > 1024) {
+          controller.close();
+        } else {
+          controller.enqueue(new Uint8Array(1024).fill(32));
+        }
       },
     },
     { highWaterMark: 0 },

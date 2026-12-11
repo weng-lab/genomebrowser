@@ -1,15 +1,13 @@
 import type { GenomicRegion, TrackResources } from "@weng-lab/genomebrowser";
-import {
-  createBigBedFile,
-  createBigWigFile,
-  createTwoBitFile,
-  type BigBedFileOptions,
-  type BigBedRecord,
-  type BigWigFile,
-  type BigWigRecord,
-  type BigWigValueRecord,
-  type TwoBitFile,
-  type TwoBitRecord,
+import { createBigBedFile, createBigWigFile, createTwoBitFile } from "@weng-lab/genomic-reader";
+import type {
+  BigBedFileOptions,
+  BigBedRecord,
+  BigWigFile,
+  BigWigRecord,
+  BigWigValueRecord,
+  TwoBitFile,
+  TwoBitRecord,
 } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 
@@ -44,7 +42,9 @@ export async function readCachedBigWigRecords(
     region.end - region.start,
     width,
   );
-  if (reductionLevel !== undefined) return file.readZoomLevel(region, reductionLevel, { signal });
+  if (reductionLevel !== undefined) {
+    return file.readZoomLevel(region, reductionLevel, { signal });
+  }
   return file.read(region, { signal });
 }
 
@@ -142,8 +142,9 @@ export async function readCachedTwoBitSequence(
     cached.region.chromosome === region.chromosome &&
     cached.region.start === region.start &&
     cached.region.end === region.end
-  )
+  ) {
     return cached.records;
+  }
   const files = cachedFiles<TwoBitFile>(resources, TWO_BIT_FILES);
   let file = files.get(url);
   if (!file) {
@@ -151,6 +152,8 @@ export async function readCachedTwoBitSequence(
     files.set(url, file);
   }
   const records = await file.read(region, { signal });
-  if (!signal?.aborted) resources.set("twobit-sequence", { url, region, records });
+  if (!signal?.aborted) {
+    resources.set("twobit-sequence", { url, region, records });
+  }
   return records;
 }

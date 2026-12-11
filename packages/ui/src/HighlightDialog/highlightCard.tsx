@@ -6,7 +6,8 @@ import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { formatDisplayRegion, type GenomicRegion, type Highlight } from "@weng-lab/genomebrowser";
+import { formatDisplayRegion } from "@weng-lab/genomebrowser";
+import type { GenomicRegion, Highlight } from "@weng-lab/genomebrowser";
 
 type HighlightCardProps = {
   highlight: Highlight;

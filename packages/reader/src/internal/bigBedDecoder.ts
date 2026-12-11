@@ -2,7 +2,8 @@ import { z } from "zod";
 import { BigBedParseError } from "../bigBedParseError";
 import type { GenomicRecord } from "../genomicFile";
 import { BigBedReadLimitError } from "../bigBedReadLimitError";
-import { BinaryReader, type ByteOrder } from "./binaryReader";
+import { BinaryReader } from "./binaryReader";
+import type { ByteOrder } from "./binaryReader";
 
 type AwaitedSchemaOutput<Schema extends z.ZodObject> = {
   [Key in keyof z.output<Schema>]: Awaited<z.output<Schema>[Key]>;
@@ -50,6 +51,8 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
   const reader = new BinaryReader(bytes, byteOrder);
   const decoder = new TextDecoder();
   const records: ParsedBigBedRecord<Schema>[] = [];
+  // Zod types a generic object's shape as Record<string, any>; its fields are schemas.
+  const shape = schema.shape as Readonly<Record<string, z.ZodType>>;
 
   while (reader.remaining > 0) {
     signal?.throwIfAborted();
@@ -58,18 +61,25 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
     const end = reader.readUint32();
     const payloadStart = reader.position;
     let payloadEnd = payloadStart;
-    while (payloadEnd < bytes.byteLength && bytes[payloadEnd] !== 0) payloadEnd += 1;
+    while (payloadEnd < bytes.byteLength && bytes[payloadEnd] !== 0) {
+      payloadEnd += 1;
+    }
     if (payloadEnd === bytes.byteLength) {
       throw new Error("BigBed record payload is missing its NUL terminator");
     }
     reader.seek(payloadEnd + 1);
 
-    if (recordChromosomeId !== chromosomeId) continue;
+    if (recordChromosomeId !== chromosomeId) {
+      continue;
+    }
     const boundaryInsertion =
       includeBoundaryInsertions && start === end && (start === regionStart || start === regionEnd);
-    if (!boundaryInsertion && (start >= regionEnd || end <= regionStart)) continue;
-    if (remainingRecords !== undefined && records.length >= remainingRecords)
+    if (!boundaryInsertion && (start >= regionEnd || end <= regionStart)) {
+      continue;
+    }
+    if (remainingRecords !== undefined && records.length >= remainingRecords) {
       throw new BigBedReadLimitError("records");
+    }
 
     const payload = decoder.decode(bytes.subarray(payloadStart, payloadEnd));
     const tokens = payload.length === 0 ? [] : payload.split("\t");
@@ -94,7 +104,7 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
     for (let index = 0; index < fieldNames.length; index += 1) {
       const fieldName = fieldNames[index];
       signal?.throwIfAborted();
-      const result = await schema.shape[fieldName]!.safeParseAsync(tokens[index]);
+      const result = await shape[fieldName].safeParseAsync(tokens[index]);
       if (!result.success) {
         throw new BigBedParseError(result.error, {
           region: { chromosome, start, end },

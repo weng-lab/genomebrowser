@@ -1,6 +1,7 @@
 import TextField from "@mui/material/TextField";
 import type { TrackMutationResult } from "@weng-lab/genomebrowser";
-import { parseFiniteNumber, useDraftController, type DraftValidation } from "./draftInput";
+import { parseFiniteNumber, useDraftController } from "./draftInput";
+import type { DraftValidation } from "./draftInput";
 
 export type TrackSettingsNumberFieldProps = {
   disabled?: boolean;
@@ -35,7 +36,9 @@ export function TrackSettingsNumberField({
     toRaw: String,
     validate: (nextValue): DraftValidation<number> => {
       const parsedValue = parseFiniteNumber(nextValue);
-      if (!parsedValue.ok) return parsedValue;
+      if (!parsedValue.ok) {
+        return parsedValue;
+      }
 
       const error = validate(parsedValue.value);
       return error === undefined ? parsedValue : { ok: false, error };

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { RefObject } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
@@ -20,11 +21,8 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
-import {
-  useBrowserDownload,
-  type BrowserStoreInstance,
-  type TrackImageFormat,
-} from "@weng-lab/genomebrowser";
+import { useBrowserDownload } from "@weng-lab/genomebrowser";
+import type { BrowserStoreInstance, TrackImageFormat } from "@weng-lab/genomebrowser";
 
 export type DownloadImageDialogProps = {
   browserStore: BrowserStoreInstance;
@@ -165,14 +163,20 @@ function DownloadImageContent({
     setIsStarting(true);
     // Capturing a large browser blocks the page, so show progress before it starts.
     await nextPaint();
-    if (!isOpen.current) return;
+    if (!isOpen.current) {
+      return;
+    }
     const options = { ...contents, filename };
     // The guard below checks whether the dialog closed during the download.
     // react-doctor-disable-next-line react-doctor/async-defer-await
     const downloaded = await download(format, format === "png" ? { ...options, scale } : options);
-    if (!isOpen.current) return;
+    if (!isOpen.current) {
+      return;
+    }
     setIsStarting(false);
-    if (downloaded) onClose();
+    if (downloaded) {
+      onClose();
+    }
   };
 
   return (
@@ -307,7 +311,10 @@ function OptionLabel({ label, description }: { label: string; description: strin
 function nextPaint() {
   return new Promise<void>((resolve) => {
     const next = () => setTimeout(resolve, 0);
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(next);
-    else next();
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(next);
+    } else {
+      next();
+    }
   });
 }

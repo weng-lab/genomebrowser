@@ -79,7 +79,7 @@ describe("dynseq module", () => {
         base: { id: "a", title: "A" },
         config: { url: "https://example.test/scores.bw" } as never,
       }),
-    ).toThrow();
+    ).toThrow("dynseq input is invalid: config.twoBit");
   });
 });
 
@@ -122,11 +122,11 @@ describe("dynseq fetching", () => {
       const demand = {
         ...context.demand,
         basePairDetail: mode === "dense",
-        region: { chromosome: "chr1", start: 0, end: 10000 },
+        region: { chromosome: "chr1", start: 0, end: 10_000 },
         width: 100,
       };
       const summaries = [
-        { kind: "summary", chromosome: "chr1", start: 0, end: 10000, min: -2, max: 3 },
+        { kind: "summary", chromosome: "chr1", start: 0, end: 10_000, min: -2, max: 3 },
       ];
       const file = {
         read: reader.readBigWig,

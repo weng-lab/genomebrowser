@@ -16,7 +16,9 @@ export function decodeBamRecords(
   const records: BamRecord[] = [];
   while (reader.remaining > 0) {
     const size = reader.readUint32();
-    if (size < 32 || size > reader.remaining) throw new Error("Invalid or truncated BAM record");
+    if (size < 32 || size > reader.remaining) {
+      throw new Error("Invalid or truncated BAM record");
+    }
     const endPosition = reader.position + size;
     const record = new BinaryReader(bytes.subarray(reader.position, endPosition), "little-endian");
     reader.seek(endPosition);
@@ -36,13 +38,16 @@ export function decodeBamRecords(
       nameLength < 1 ||
       nameLength + cigarCount * 4 + Math.ceil(sequenceLength / 2) + sequenceLength >
         record.remaining
-    )
+    ) {
       throw new Error("Invalid BAM record lengths");
+    }
     const nameBytes = bytes.subarray(
       endPosition - size + record.position,
       endPosition - size + record.position + nameLength,
     );
-    if (nameBytes.at(-1) !== 0) throw new Error("Invalid BAM read name");
+    if (nameBytes.at(-1) !== 0) {
+      throw new Error("Invalid BAM read name");
+    }
     const readName = new TextDecoder().decode(nameBytes.subarray(0, -1));
     record.skip(nameLength);
     const { cigar, sequenceOffset, referenceOffset } = readCigar(record, cigarCount);
@@ -53,8 +58,9 @@ export function decodeBamRecords(
       cigar[0].op === "S" &&
       cigar[0].length === sequenceLength &&
       cigar[1].op === "N";
-    if (sequenceLength > 0 && cigarCount > 0 && sequenceOffset !== sequenceLength)
+    if (sequenceLength > 0 && cigarCount > 0 && sequenceOffset !== sequenceLength) {
       throw new Error("BAM CIGAR and sequence lengths differ");
+    }
     const end = start + Math.max(referenceOffset, 1);
     if (
       reference !== refId ||
@@ -62,16 +68,21 @@ export function decodeBamRecords(
       start < 0 ||
       start >= region.end ||
       end <= region.start
-    )
+    ) {
       continue;
+    }
     const sequence: string[] = [];
     for (let i = 0; i < Math.ceil(sequenceLength / 2); i++) {
       const packed = record.readUint8();
       sequence.push(BASES[packed >> 4]);
-      if (sequence.length < sequenceLength) sequence.push(BASES[packed & 15]);
+      if (sequence.length < sequenceLength) {
+        sequence.push(BASES[packed & 15]);
+      }
     }
     const qualities = Array.from({ length: sequenceLength }, () => record.readUint8());
-    if (mateRef < -1 || mateRef >= references.length) throw new Error("Invalid BAM mate reference");
+    if (mateRef < -1 || mateRef >= references.length) {
+      throw new Error("Invalid BAM mate reference");
+    }
     records.push({
       chromosome: region.chromosome,
       start,
@@ -106,10 +117,16 @@ function readCigar(reader: BinaryReader, count: number) {
     const raw = reader.readUint32();
     const op = CIGAR[raw & 15] as BamCigarOperation["op"] | undefined;
     const length = raw >>> 4;
-    if (!op || length === 0) throw new Error("Invalid BAM CIGAR operation");
+    if (!op || length === 0) {
+      throw new Error("Invalid BAM CIGAR operation");
+    }
     cigar.push({ op, length, sequenceOffset, referenceOffset });
-    if ("MIS=X".includes(op)) sequenceOffset += length;
-    if ("MDN=X".includes(op)) referenceOffset += length;
+    if ("MIS=X".includes(op)) {
+      sequenceOffset += length;
+    }
+    if ("MDN=X".includes(op)) {
+      referenceOffset += length;
+    }
   }
   return { cigar, sequenceOffset, referenceOffset };
 }
@@ -135,24 +152,30 @@ function readLongCigar(reader: BinaryReader, sequenceLength: number, referenceLe
       const tag = String.fromCharCode(reader.readUint8(), reader.readUint8());
       const type = String.fromCharCode(reader.readUint8());
       if (type === "Z" || type === "H") {
-        while (reader.readUint8() !== 0);
+        while (reader.readUint8() !== 0) {}
         continue;
       }
       if (type !== "B") {
         const size = TAG_SIZES[type];
-        if (!size) return null;
+        if (!size) {
+          return null;
+        }
         reader.skip(size);
         continue;
       }
       const subtype = String.fromCharCode(reader.readUint8());
       const size = TAG_SIZES[subtype];
       const count = reader.readUint32();
-      if (!size || count * size > reader.remaining) return null;
+      if (!size || count * size > reader.remaining) {
+        return null;
+      }
       if (tag !== "CG") {
         reader.skip(count * size);
         continue;
       }
-      if (subtype !== "I") return null;
+      if (subtype !== "I") {
+        return null;
+      }
       const long = readCigar(reader, count);
       return long.sequenceOffset === sequenceLength && long.referenceOffset === referenceLength
         ? long.cigar

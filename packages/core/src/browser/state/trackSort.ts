@@ -52,7 +52,9 @@ export function getTrackSortValueTypes(
       const types = new Set<TrackSortValueType>();
       for (const track of tracks) {
         const trackValue = value(track);
-        if (hasValue(trackValue)) types.add(typeOf(trackValue));
+        if (hasValue(trackValue)) {
+          types.add(typeOf(trackValue));
+        }
       }
       return [id, [...types].sort((a, b) => typeRank[a] - typeRank[b])];
     }),
@@ -72,7 +74,9 @@ export function sortTrackItems<Item>(
   ordered.sort((a, b) => {
     for (const [level, { direction }] of rules.entries()) {
       const comparison = compareForRule(a.values[level], b.values[level], direction);
-      if (comparison !== 0) return comparison;
+      if (comparison !== 0) {
+        return comparison;
+      }
     }
     return 0;
   });
@@ -81,7 +85,9 @@ export function sortTrackItems<Item>(
 
 function compareForRule(a: TrackSortValue, b: TrackSortValue, direction: TrackSortDirection) {
   // Missing values stay last whichever way the rule orders, as in spreadsheets.
-  if (!hasValue(a) || !hasValue(b)) return Number(hasValue(b)) - Number(hasValue(a));
+  if (!hasValue(a) || !hasValue(b)) {
+    return Number(hasValue(b)) - Number(hasValue(a));
+  }
   const comparison = compareValues(a, b);
   return direction === "descending" ? -comparison : comparison;
 }
@@ -92,8 +98,12 @@ function hasValue(value: TrackSortValue): value is string | number | boolean {
 }
 
 function compareValues(a: string | number | boolean, b: string | number | boolean) {
-  if (typeof a !== typeof b) return typeRank[typeOf(a)] - typeRank[typeOf(b)];
-  if (typeof a === "string") return collator.compare(a, b as string);
+  if (typeof a !== typeof b) {
+    return typeRank[typeOf(a)] - typeRank[typeOf(b)];
+  }
+  if (typeof a === "string") {
+    return collator.compare(a, b as string);
+  }
   // Numbers order numerically, and false comes before true.
   return Number(a) - Number(b);
 }

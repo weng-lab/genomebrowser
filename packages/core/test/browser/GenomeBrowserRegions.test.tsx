@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
@@ -17,7 +18,9 @@ let root: Root | undefined;
 
 afterEach(async () => {
   vi.useRealTimers();
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -47,8 +50,8 @@ describe("GenomeBrowser region windows", () => {
     });
     const browserStore = createBrowserStore({
       marginWidth: 50,
-      assembly: { id: "test", chromosomes: { chr1: 2000000 } },
-      region: { chromosome: "chr1", start: 500000, end: 600000 },
+      assembly: { id: "test", chromosomes: { chr1: 2_000_000 } },
+      region: { chromosome: "chr1", start: 500_000, end: 600_000 },
       trackWidth: 1000,
     });
     const trackStore = createTrackStore({
@@ -56,7 +59,7 @@ describe("GenomeBrowser region windows", () => {
       tracks: [module.create({ base: { id: "track", title: "Track" }, config: {} })],
     });
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await act(async () =>
       root?.render(
@@ -104,14 +107,14 @@ describe("GenomeBrowser region windows", () => {
     const track = module.create({ base: { id: "bounded", title: "Bounded" }, config: {} });
     const browserStore = createBrowserStore({
       marginWidth: 50,
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
       region: { chromosome: "chr1", start: 0, end: 100 },
       trackWidth: 100,
     });
     const trackStore = createTrackStore({ modules: [module], tracks: [track] });
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await act(async () => {
       root?.render(
@@ -193,7 +196,7 @@ describe("GenomeBrowser region windows", () => {
     ).toBe(true);
 
     await act(async () => {
-      browserStore.getState().setRegion({ chromosome: "chr1", start: 900, end: 1_000 });
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 900, end: 1000 });
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -206,7 +209,7 @@ describe("GenomeBrowser region windows", () => {
           basePairDetail: true,
           assembly: browserStore.getState().assembly,
           visibleRegion: browserStore.getState().region,
-          region: { chromosome: "chr1", start: 800, end: 1_000 },
+          region: { chromosome: "chr1", start: 800, end: 1000 },
           width: 400,
         },
       }),
@@ -228,14 +231,14 @@ describe("GenomeBrowser region windows", () => {
     const track = module.create({ base: { id: "unchanged", title: "Unchanged" }, config: {} });
     const browserStore = createBrowserStore({
       marginWidth: 50,
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
-      region: { chromosome: "chr1", start: 0, end: 1_000 },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
+      region: { chromosome: "chr1", start: 0, end: 1000 },
       trackWidth: 100,
     });
     const trackStore = createTrackStore({ modules: [module], tracks: [track] });
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await act(async () => {
       root?.render(
@@ -250,7 +253,9 @@ describe("GenomeBrowser region windows", () => {
     const panTarget = Array.from(svg.querySelectorAll<SVGGElement>("g")).find(
       (group) => group.style.cursor === "grab",
     );
-    if (!panTarget) throw new Error("Expected a pannable track group");
+    if (!panTarget) {
+      throw new Error("Expected a pannable track group");
+    }
     installPointerCapture(panTarget);
 
     await act(async () => {
@@ -265,7 +270,7 @@ describe("GenomeBrowser region windows", () => {
     });
 
     // The whole chromosome is already visible, so the drag cannot move at all.
-    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 1_000 });
+    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 1000 });
     expect(fetch).toHaveBeenCalledOnce();
     expect(container?.querySelector('[role="status"]')).toBeNull();
     expect(container?.querySelector('[data-testid="render-width"]')?.getAttribute("width")).toBe(
@@ -289,14 +294,14 @@ describe("GenomeBrowser region windows", () => {
     const track = module.create({ base: { id: "pending", title: "Pending" }, config: {} });
     const browserStore = createBrowserStore({
       marginWidth: 50,
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
       region: { chromosome: "chr1", start: 100, end: 200 },
       trackWidth: 100,
     });
     const trackStore = createTrackStore({ modules: [module], tracks: [track] });
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await act(async () =>
       root?.render(
@@ -329,7 +334,9 @@ function createDeferred<T>() {
 
 function requiredElement<E extends Element>(selector: string) {
   const element = container?.querySelector<E>(selector);
-  if (!element) throw new Error(`Element not found: ${selector}`);
+  if (!element) {
+    throw new Error(`Element not found: ${selector}`);
+  }
   return element;
 }
 

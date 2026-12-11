@@ -7,17 +7,23 @@ export function useContainerWidth(enabled: boolean) {
 
   useLayoutEffect(() => {
     const element = containerRef.current;
-    if (!enabled || !element) return;
+    if (!enabled || !element) {
+      return;
+    }
 
     let active = true;
     const updateWidth = (nextWidth: number) => {
       // Hidden tabs retain their last usable geometry until they become visible again.
-      if (active && Number.isFinite(nextWidth) && nextWidth > 0) setWidth(nextWidth);
+      if (active && Number.isFinite(nextWidth) && nextWidth > 0) {
+        setWidth(nextWidth);
+      }
     };
     updateWidth(element.clientWidth);
 
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) updateWidth(entry.contentRect.width);
+      if (entry) {
+        updateWidth(entry.contentRect.width);
+      }
     });
     observer.observe(element);
     return () => {

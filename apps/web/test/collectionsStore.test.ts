@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCollectionsClient } from "../features/collections/client";
 import { createCollectionsStore } from "../features/collections/collectionsStore";
-import {
-  defaultCollectionName,
-  type Collection,
-  type CollectionTrack,
-  type NewTrack,
-} from "../features/collections/schema";
+import { defaultCollectionName } from "../features/collections/schema";
+import type { Collection, CollectionTrack, NewTrack } from "../features/collections/schema";
 
 const now = new Date("2026-12-01T00:00:00Z");
 const track = (id: string, title: string): CollectionTrack => ({
@@ -57,7 +53,9 @@ function installCollectionsServer(collections: Collection[]) {
       const answer = json({ collections });
       const waiting = heldList;
       heldList = undefined;
-      if (waiting) await waiting;
+      if (waiting) {
+        await waiting;
+      }
       return answer;
     }
     if (path === "/api/collections/default/tracks") {
@@ -83,7 +81,9 @@ function installCollectionsServer(collections: Collection[]) {
         tracks: each.tracks.filter((each) => !ids.includes(each.id)),
       }));
       const answer = json({ collection, removed: ids });
-      if (held && ids.includes(held.trackId)) await held.answer;
+      if (held && ids.includes(held.trackId)) {
+        await held.answer;
+      }
       return answer;
     }
     if (id && init.method === "DELETE") {

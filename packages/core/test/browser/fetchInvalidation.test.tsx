@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -18,7 +19,9 @@ import {
 let container: HTMLDivElement;
 let root: Root | undefined;
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   root = undefined;
 });
@@ -43,11 +46,11 @@ async function mount<Schema extends z.ZodObject>(
   });
   const useBrowserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
-    trackWidth: 1_000,
+    region: { chromosome: "chr1", start: 1000, end: 2000 },
+    trackWidth: 1000,
   });
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () =>
     root?.render(
@@ -133,7 +136,7 @@ describe("configuration-driven fetching", () => {
   it.each([
     ["JSON content", { items: [1, "a", null] }, { items: [1, "a", null] }, false],
     ["changed JSON content", { items: [1] }, { items: [2] }, true],
-    ["NaN versus null", NaN, null, true],
+    ["NaN versus null", Number.NaN, null, true],
     ["opposite infinities", Infinity, -Infinity, true],
     ["Date identity", new Date(0), new Date(0), true],
     ["Map identity", new Map([["key", 1]]), new Map([["key", 1]]), true],

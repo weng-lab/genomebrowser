@@ -1,31 +1,28 @@
 import { hg38, normalizeRegion } from "@weng-lab/genomebrowser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
+import { createRedisConnection } from "../platform/server/redis";
+import type { RedisConnection } from "../platform/server/redis";
 import { createStores } from "../features/browser/assemblies";
 import { assemblyChromosomes, normalizeAssemblyRegion } from "../features/browser/assemblyRegions";
 import { browserCommands } from "../features/browser/commands";
 import { runServerStateCommand } from "../features/mcp/server/stateCommands";
-import {
-  createMemorySessionBus,
-  createRedisSessionBus,
-  type SessionBus,
-} from "../features/sessions/server/bus";
+import { createMemorySessionBus, createRedisSessionBus } from "../features/sessions/server/bus";
+import type { SessionBus } from "../features/sessions/server/bus";
 import { openSessionEventStream } from "../features/sessions/server/http";
 import { createSessionService } from "../features/sessions/server/service";
-import {
-  maxRecentSaveIds,
-  SessionError,
-  type Sessions,
-} from "../features/sessions/server/sessions";
+import { maxRecentSaveIds, SessionError } from "../features/sessions/server/sessions";
+import type { Sessions } from "../features/sessions/server/sessions";
 import type {
   SavedSession,
   Session,
   SessionInput,
   SessionUpdate,
 } from "../features/sessions/schema";
-import { sessionSnapshotSchema, type SessionSnapshot } from "../features/sessions/snapshot.ts";
+import { sessionSnapshotSchema } from "../features/sessions/snapshot.ts";
+import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { applyRemoteSnapshot, snapshot } from "../features/sessions/storeSnapshot";
-import { diffSessionPatch, syncKey, type SessionEvent } from "../features/sessions/syncSchema";
+import { diffSessionPatch, syncKey } from "../features/sessions/syncSchema";
+import type { SessionEvent } from "../features/sessions/syncSchema";
 import { testNamespace, testRedisUrl } from "./redis";
 
 const runStateCommand = (
@@ -38,7 +35,9 @@ const runStateCommand = (
   const command = browserCommands.find(
     (candidate) => candidate.name === name && candidate.target === "state",
   );
-  if (command?.target !== "state") throw new Error(`Unknown state command: ${name}`);
+  if (command?.target !== "state") {
+    throw new Error(`Unknown state command: ${name}`);
+  }
   return runServerStateCommand(service, sessionId, command, params, signal);
 };
 
@@ -68,12 +67,18 @@ function createMemorySessions(): Sessions & { loadCount: number } {
     { allowInterveningRetry }: { allowInterveningRetry: boolean },
   ): { session: SavedSession; applied: boolean } {
     const row = rows.get(id);
-    if (!row) throw new SessionError("NOT_FOUND", "Session not found");
+    if (!row) {
+      throw new SessionError("NOT_FOUND", "Session not found");
+    }
     const duplicate = allowInterveningRetry
       ? row.recentSaveIds.includes(input.saveId)
       : row.recentSaveIds.at(-1) === input.saveId && row.revision === input.revision + 1;
-    if (duplicate) return { session: strip(row), applied: false };
-    if (row.revision !== input.revision) throw new SessionError("CONFLICT", "Conflict");
+    if (duplicate) {
+      return { session: strip(row), applied: false };
+    }
+    if (row.revision !== input.revision) {
+      throw new SessionError("CONFLICT", "Conflict");
+    }
     const parsed = sessionSnapshotSchema.parse(input.snapshot);
     const next: SavedSession & { recentSaveIds: string[] } = {
       ...row,
@@ -116,7 +121,9 @@ function createMemorySessions(): Sessions & { loadCount: number } {
     async load(id) {
       loadCount += 1;
       const row = rows.get(id);
-      if (!row) throw new SessionError("NOT_FOUND", "Session not found");
+      if (!row) {
+        throw new SessionError("NOT_FOUND", "Session not found");
+      }
       return strip(row);
     },
     async update(id, input: SessionUpdate) {
@@ -127,10 +134,14 @@ function createMemorySessions(): Sessions & { loadCount: number } {
       return writeUpdate(id, input, { allowInterveningRetry: true });
     },
     async remove(id) {
-      if (!rows.delete(id)) throw new SessionError("NOT_FOUND", "Session not found");
+      if (!rows.delete(id)) {
+        throw new SessionError("NOT_FOUND", "Session not found");
+      }
     },
     async authorize(id) {
-      if (!rows.has(id)) throw new SessionError("NOT_FOUND", "Session not found");
+      if (!rows.has(id)) {
+        throw new SessionError("NOT_FOUND", "Session not found");
+      }
     },
   };
 }
@@ -145,12 +156,17 @@ function createEventCollector() {
   return {
     push(event: SessionEvent) {
       const waiter = waiters.shift();
-      if (waiter) waiter(event);
-      else queue.push(event);
+      if (waiter) {
+        waiter(event);
+      } else {
+        queue.push(event);
+      }
     },
     next(): Promise<SessionEvent> {
       const queued = queue.shift();
-      if (queued) return Promise.resolve(queued);
+      if (queued) {
+        return Promise.resolve(queued);
+      }
       return new Promise<SessionEvent>((resolve) => {
         waiters.push(resolve);
       });
@@ -547,10 +563,10 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     expect(syncKey(heightOnlyDoc)).toBe(syncKey(base));
 
     // Region pans produce a browser.region sync patch and update syncKey.
-    stores.useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 9_000, end: 12_000 });
+    stores.useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 9000, end: 12_000 });
     const pannedDoc = { name: "Test", snapshot: snapshot(stores) };
     expect(diffSessionPatch(base, pannedDoc)).toEqual({
-      browser: { region: { chromosome: "chr1", start: 9_000, end: 12_000 } },
+      browser: { region: { chromosome: "chr1", start: 9000, end: 12_000 } },
     });
     expect(syncKey(pannedDoc)).not.toBe(syncKey(base));
 
@@ -634,7 +650,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     const saveB = crypto.randomUUID();
 
     // 1) Tab A saves region A, but its HTTP response is lost.
-    const regionA = { chromosome: "chr1", start: 1_000, end: 2_000 };
+    const regionA = { chromosome: "chr1", start: 1000, end: 2000 };
     const first = await service.patch(created.id, {
       clientId: clientA,
       saveId: saveA,
@@ -643,7 +659,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     expect(first.revision).toBe(2);
 
     // 2) Tab B then saves region B.
-    const regionB = { chromosome: "chr2", start: 3_000, end: 4_000 };
+    const regionB = { chromosome: "chr2", start: 3000, end: 4000 };
     const second = await service.patch(created.id, {
       clientId: clientB,
       saveId: saveB,

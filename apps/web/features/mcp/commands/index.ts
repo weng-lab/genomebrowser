@@ -1,8 +1,5 @@
-import {
-  runBrowserCommands,
-  type CommandAgent,
-  type CommandRunner,
-} from "../../../platform/commands";
+import { runBrowserCommands } from "../../../platform/commands";
+import type { CommandAgent, CommandRunner } from "../../../platform/commands";
 import { releaseControl, takeControl } from "./control";
 import type { ControlCommandApp } from "./define";
 
@@ -14,8 +11,8 @@ export const controlCommands = [takeControl, releaseControl] as const;
  * agent cannot give back control another holds.
  */
 export type ControlTab = {
-  take(agent: CommandAgent): void;
-  release(agent: CommandAgent): void;
+  take: (agent: CommandAgent) => void;
+  release: (agent: CommandAgent) => void;
 };
 
 /**

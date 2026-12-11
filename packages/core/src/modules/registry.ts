@@ -8,7 +8,9 @@ type ModuleForType<Modules extends readonly AnyTrackModule[], Type extends strin
 export type ModuleRegistry<Modules extends readonly AnyTrackModule[] = readonly AnyTrackModule[]> =
   {
     modules: Readonly<Modules>;
+    // oxlint-disable-next-line typescript/method-signature-style -- Overloads are declared as methods; a property would need an intersection of function types.
     get<T extends string>(type: T): ModuleForType<Modules, T>;
+    // oxlint-disable-next-line typescript/method-signature-style -- Second overload of get.
     get(type: string): Modules[number];
   };
 

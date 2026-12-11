@@ -2,8 +2,10 @@
 
 import Button from "@mui/material/Button";
 import Portal from "@mui/material/Portal";
-import Snackbar, { type SnackbarCloseReason } from "@mui/material/Snackbar";
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import Snackbar from "@mui/material/Snackbar";
+import type { SnackbarCloseReason } from "@mui/material/Snackbar";
+import { useEffect, useRef, useState } from "react";
+import type { SyntheticEvent } from "react";
 
 /** How long the offer stays up. It waits while hovered and while Undo has keyboard focus. */
 const offerDuration = 6000;
@@ -46,16 +48,21 @@ export function UndoSnackbar({
 }: UndoSnackbarProps) {
   // The last offer stays while it fades out.
   const [shown, setShown] = useState({ id, message });
-  if (id !== undefined && (id !== shown.id || message !== shown.message)) setShown({ id, message });
+  if (id !== undefined && (id !== shown.id || message !== shown.message)) {
+    setShown({ id, message });
+  }
   const [focused, setFocused] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const close = (event: Event | SyntheticEvent | null, reason?: SnackbarCloseReason) => {
     // Clicks elsewhere, such as on the next row to delete, leave the offer up.
-    if (reason === "clickaway") return;
+    if (reason === "clickaway") {
+      return;
+    }
     // Escape reaches the offer from anywhere, such as when cancelling a form or a rename.
     const target = event?.target;
-    if (reason === "escapeKeyDown" && !(target instanceof Node && root.current?.contains(target)))
+    if (reason === "escapeKeyDown" && !(target instanceof Node && root.current?.contains(target))) {
       return;
+    }
     onClose();
   };
   return (
@@ -100,7 +107,9 @@ function UndoButton({
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const active = document.activeElement;
-    if (!active || active === document.body) button.current?.focus();
+    if (!active || active === document.body) {
+      button.current?.focus();
+    }
     return () => onKeyboardFocus(false);
   }, [onKeyboardFocus]);
   return (
@@ -112,7 +121,9 @@ function UndoButton({
         // Once what Undo brought back has rendered.
         requestAnimationFrame(() => {
           const active = document.activeElement;
-          if (active && active !== document.body && active !== button.current) return;
+          if (active && active !== document.body && active !== button.current) {
+            return;
+          }
           focusAfterUndo?.()?.focus();
         });
       }}

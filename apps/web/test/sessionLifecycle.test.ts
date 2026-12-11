@@ -7,7 +7,8 @@ import { snapshot } from "../features/sessions/storeSnapshot";
 import { maxSessionBytes } from "../features/browser/limits";
 import { createSession } from "../features/sessions/session";
 import { createSessionTransport } from "../features/sessions/transport";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { installSessionServer } from "./sessionServer";
+import type { SessionServer } from "./sessionServer";
 
 // The session owner, its Effect autosave, the HTTP transport, and the stores are real.
 // Only `fetch` is replaced, by the in-memory session routes, and timers are fake.
@@ -344,7 +345,11 @@ it.each([
 ])("never saves defaults over a session that %s", async (_, status, error) => {
   const id = server.add("Session", savedSnapshot());
   await advance(100);
-  if (status === 503) for (let attempt = 0; attempt < 3; attempt++) server.fail("GET");
+  if (status === 503) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      server.fail("GET");
+    }
+  }
   const opening = state().open(status === 404 ? crypto.randomUUID() : id);
   await advance(3000);
   await opening;
@@ -557,7 +562,9 @@ it("deletes a waiting session once the page is hidden, sending the rest as it go
   window.dispatchEvent(new Event("pagehide"));
   await advance(100);
   expect(writes()).toHaveLength(4);
-  for (const id of [b, c, d]) expect(server.stored.has(id)).toBe(false);
+  for (const id of [b, c, d]) {
+    expect(server.stored.has(id)).toBe(false);
+  }
 });
 
 it("sends confirmed deletions not yet sent as the page goes away", async () => {
@@ -870,8 +877,9 @@ it("aborts the active session's signal as it is replaced, removed, closed, or st
   // Record whether each session's signal had aborted when it stopped being active.
   const abortedWhenReplaced: boolean[] = [];
   session.store.subscribe((next, previous) => {
-    if (previous.active && next.active?.signal !== previous.active.signal)
+    if (previous.active && next.active?.signal !== previous.active.signal) {
       abortedWhenReplaced.push(previous.active.signal.aborted);
+    }
   });
 
   await state().open(a);

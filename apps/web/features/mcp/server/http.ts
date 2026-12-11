@@ -3,7 +3,8 @@ import { z } from "zod";
 import { commandReplySchema } from "../../../platform/commands";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
 import { jsonError, noStoreHeaders } from "../../../platform/server/respond";
-import { authorizeRemoteControl, type AgentAccount, type RemoteControlDenial } from "./access";
+import { authorizeRemoteControl } from "./access";
+import type { AgentAccount, RemoteControlDenial } from "./access";
 import type { CommandRelay } from "./relay";
 
 /** Resolved for each request, so missing configuration is reported like any other outage. */
@@ -28,10 +29,12 @@ export async function withAuthorizedAccess(
 ) {
   try {
     const denied = await authorizeRemoteControl(await account(), sessionId);
-    if (denied) return denialResponse(denied);
+    if (denied) {
+      return denialResponse(denied);
+    }
     return await operation();
-  } catch (cause) {
-    console.error("Remote control request failed", cause);
+  } catch (error) {
+    console.error("Remote control request failed", error);
     return jsonError(503, "UNAVAILABLE", "Remote control is unavailable");
   }
 }
@@ -47,11 +50,14 @@ export function openCommandStream(
   { account, relay }: Dependencies,
 ) {
   const tabId = z.uuid().safeParse(new URL(request.url).searchParams.get("tab"));
-  if (!tabId.success) return Promise.resolve(jsonError(400, "INVALID_INPUT", "Invalid tab ID"));
+  if (!tabId.success) {
+    return Promise.resolve(jsonError(400, "INVALID_INPUT", "Invalid tab ID"));
+  }
   return withAuthorizedAccess(sessionId, account, async () => {
     const stream = await relay().attach(sessionId, tabId.data, request.signal);
-    if (stream === "taken")
+    if (stream === "taken") {
       return jsonError(409, "TAKEN", "The session is already connected in another tab");
+    }
     return new Response(stream, {
       headers: {
         "Content-Type": "text/event-stream",
@@ -76,15 +82,19 @@ export function receiveCommandReply(
         tooLarge: () => new RangeError(),
         invalid: () => new SyntaxError(),
       });
-    } catch (cause) {
-      if (cause instanceof RangeError)
+    } catch (error) {
+      if (error instanceof RangeError) {
         return jsonError(413, "INVALID_INPUT", "Replies are limited to 1 MB");
+      }
       return jsonError(400, "INVALID_INPUT", "The request body must be JSON");
     }
     const reply = commandReplySchema.safeParse(body);
-    if (!reply.success) return jsonError(400, "INVALID_INPUT", "Invalid command reply");
-    if (!(await relay().reply(sessionId, reply.data)))
+    if (!reply.success) {
+      return jsonError(400, "INVALID_INPUT", "Invalid command reply");
+    }
+    if (!(await relay().reply(sessionId, reply.data))) {
       return jsonError(409, "NOT_PENDING", "Command is not pending for this session");
+    }
     return Response.json({ ok: true }, { headers: noStoreHeaders });
   });
 }

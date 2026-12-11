@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
@@ -27,9 +21,12 @@ type ChatProps = { sessionId: string; signal: AbortSignal; connected: boolean };
 /** The browser session's agent thread, remounted when the browser session changes. */
 export function AgentChat({ sessionId, signal, connected }: ChatProps) {
   const thread = useAgentThread(sessionId, signal);
-  if (thread.status === "loading") return <StatusMessage message="Loading the conversation…" />;
-  if (thread.status === "failed")
+  if (thread.status === "loading") {
+    return <StatusMessage message="Loading the conversation…" />;
+  }
+  if (thread.status === "failed") {
     return <InlineAlert severity="error">{thread.error.message}</InlineAlert>;
+  }
   return (
     <Conversation
       sessionId={sessionId}
@@ -86,7 +83,9 @@ function Conversation({
     setRestarting(true);
     try {
       await agent.store.end().catch((error: unknown) => {
-        if (!isLostConversation(error)) throw error;
+        if (!isLostConversation(error)) {
+          throw error;
+        }
       });
       await replace(id);
     } finally {
@@ -98,13 +97,17 @@ function Conversation({
   // and a settled or idle conversation gives back any panel lock it took.
   // Active runs that outlive this view keep lock and Stop ownership in `useAgentSession`.
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      return;
+    }
     return control.onStop(() => {
       agent.store.cancel().catch(report);
     });
   }, [running, control, agent.store, report]);
   useEffect(() => {
-    if (!running && agent.status !== "resuming") control.release("panel");
+    if (!running && agent.status !== "resuming") {
+      control.release("panel");
+    }
   }, [running, agent.status, control]);
 
   // Switching sessions or leaving the page stops a run, so ask first.
@@ -112,7 +115,9 @@ function Conversation({
     running ? "Your agent is still working. Switching sessions will stop it." : undefined,
   );
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      return;
+    }
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
@@ -120,12 +125,16 @@ function Conversation({
 
   useEffect(() => {
     const element = transcript.current;
-    if (element) element.scrollTop = element.scrollHeight;
+    if (element) {
+      element.scrollTop = element.scrollHeight;
+    }
   }, [agent.messages]);
 
   async function submitMessage() {
     const message = draft.trim();
-    if (!message || busy || !connected || signal.aborted) return;
+    if (!message || busy || !connected || signal.aborted) {
+      return;
+    }
     setFailure(undefined);
     setDraft("");
     try {

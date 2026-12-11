@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import {
-  bulkBedModule,
-  type BulkBedConfig,
-  type BulkBedData,
-} from "@weng-lab/genomebrowser-tracks/bulkbed";
+import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
+import type { BulkBedConfig, BulkBedData } from "@weng-lab/genomebrowser-tracks/bulkbed";
 import { mountTrack } from "../mountTrack";
 
 const data: BulkBedData = [

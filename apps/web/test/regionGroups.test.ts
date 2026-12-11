@@ -20,7 +20,9 @@ function setup(ids = ["a", "b", "c"]) {
   /** Makes a group around `regionId` and returns its ID. */
   const newGroup = (regionId: string, name: string, color = "#1a73e8") => {
     const result = actions.createGroup({ name, color }, [regionId]);
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) {
+      throw new Error(result.error);
+    }
     return result.id;
   };
   return { ...actions, stores, groups, members, newGroup };
@@ -71,7 +73,9 @@ it("keeps each region in at most one group as regions are added and moved", () =
 it("makes empty groups, with a color or none, that regions join later", () => {
   const { stores, groups, members, createGroup, addToGroup, deleteGroup, deleteAll } = setup();
   const result = createGroup({ name: "Later", color: null });
-  if (!result.ok) throw new Error(result.error);
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
   expect(groups()).toEqual([
     { id: result.id, name: "Later", color: null, collapsed: false, regionIds: [] },
   ]);
@@ -84,7 +88,9 @@ it("makes empty groups, with a color or none, that regions join later", () => {
     ["Later", ["a"]],
     ["Other", []],
   ]);
-  if (!other.ok) throw new Error(other.error);
+  if (!other.ok) {
+    throw new Error(other.error);
+  }
   expect(deleteGroup(other.id)).toEqual({ ok: true });
   expect(members()).toEqual([["Later", ["a"]]]);
 
@@ -136,8 +142,9 @@ it("rejects unknown groups and regions and invalid groups without changing state
     actions.setCollapsed("no-such-group", true),
     actions.ungroup("no-such-group"),
     actions.deleteGroup("no-such-group"),
-  ])
+  ]) {
     expect(result).toMatchObject({ ok: false, code: "GROUP_NOT_FOUND" });
+  }
   expect(groups()).toBe(before);
 });
 

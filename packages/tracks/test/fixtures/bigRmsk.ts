@@ -9,7 +9,9 @@ export const exampleBigRmsk = new Uint8Array(
 export function serveBigRmsk(bytes = exampleBigRmsk) {
   const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
     const match = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get("Range") ?? "");
-    if (!match) throw new Error("Expected an explicit byte range");
+    if (!match) {
+      throw new Error("Expected an explicit byte range");
+    }
     const start = Number(match[1]);
     const end = Math.min(Number(match[2]), bytes.length - 1);
     return new Response(new Uint8Array(bytes.slice(start, end + 1)), {

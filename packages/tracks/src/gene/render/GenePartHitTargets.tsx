@@ -28,9 +28,13 @@ export const GenePartHitTargets = memo(function GenePartHitTargets({
   return [...prepared.geometry.introns, ...prepared.geometry.exonParts].map((part) => {
     const start = Math.max(0, x(part.start));
     const end = Math.min(width, x(part.end));
-    if (end <= 0 || start >= width || end <= start) return null;
+    if (end <= 0 || start >= width || end <= start) {
+      return null;
+    }
     const target = prepared.targets.get(part.id);
-    if (!target) return null;
+    if (!target) {
+      return null;
+    }
     const handlers = interactionProps(target);
     return (
       <rect

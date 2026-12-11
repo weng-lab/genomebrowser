@@ -46,8 +46,8 @@ describe("BED schema selection", () => {
   it.each([
     ["0", "rgb(0,0,0)"],
     ["255,205,0", "rgb(255,205,0)"],
-    ["256,0,0", null],
-    ["61.1871", null],
+    ["256,0,0", { error: "Expected itemRgb channels between 0 and 255" }],
+    ["61.1871", { error: "Expected itemRgb as 0 or R,G,B (channels 0–255)" }],
   ])("uses the shared cCRE schema to parse module colors: %s", async (color, expected) => {
     reader.create.mockReset();
     reader.create.mockImplementation(({ schema }) => ({
@@ -86,8 +86,8 @@ describe("BED schema selection", () => {
         config: { url: "YOUR_URL_HERE", rowHeight: 12 },
       },
     });
-    if (expected === null) {
-      await expect(result).rejects.toThrow();
+    if (typeof expected !== "string") {
+      await expect(result).rejects.toThrow(expected.error);
     } else {
       await expect(result).resolves.toMatchObject([{ color: expected, ccreClass: "dELS" }]);
     }

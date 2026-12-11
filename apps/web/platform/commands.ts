@@ -121,7 +121,7 @@ export type AnyCommand<Snapshot, App = never> = AnyStateCommand<Snapshot> | AnyB
  */
 export type TabCommandContext = {
   signal: AbortSignal;
-  save(): Promise<{ message: string } | undefined>;
+  save: () => Promise<{ message: string } | undefined>;
 };
 
 /**
@@ -167,7 +167,9 @@ export function defineBrowserCommand<App, Params extends z.ZodObject, Result ext
 
 /** `pending`'s value, or `"aborted"` once `signal` aborts first. */
 function unlessAborted<A>(pending: Promise<A>, signal: AbortSignal): Promise<A | "aborted"> {
-  if (signal.aborted) return Promise.resolve("aborted");
+  if (signal.aborted) {
+    return Promise.resolve("aborted");
+  }
   return new Promise((resolve, reject) => {
     const abort = () => resolve("aborted");
     signal.addEventListener("abort", abort, { once: true });
@@ -190,7 +192,9 @@ export async function runBrowserCommands<Snapshot, App>(
     (candidate): candidate is AnyBrowserCommand<App> =>
       candidate.name === message.name && candidate.target === "browser",
   );
-  if (!command) return undefined;
+  if (!command) {
+    return undefined;
+  }
   const params = command.params.safeParse(message.params);
   if (!params.success) {
     return { ok: false, code: "INVALID_PARAMS", error: "Invalid command parameters" };
@@ -202,8 +206,12 @@ export async function runBrowserCommands<Snapshot, App>(
     signal: AbortSignal,
   ) => CommandResult | Promise<CommandResult>;
   const outcome = await run(app, params.data, signal);
-  if (!outcome.ok) return { ok: false, code: outcome.code, error: outcome.error };
-  if (!command.changesSession) return outcome;
+  if (!outcome.ok) {
+    return { ok: false, code: outcome.code, error: outcome.error };
+  }
+  if (!command.changesSession) {
+    return outcome;
+  }
   // State commands read the saved session, so the change must be saved before the agent's next one.
   const failure = await unlessAborted(save(), signal);
   if (failure === "aborted") {
@@ -236,7 +244,9 @@ export function composeCommandRunners(
   return async (message, context) => {
     for (const run of runners) {
       const result = await run(message, context);
-      if (result !== undefined) return result;
+      if (result !== undefined) {
+        return result;
+      }
     }
     return { ok: false, code: "UNKNOWN_COMMAND", error: `No command ${message.name}` };
   };

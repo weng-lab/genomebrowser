@@ -4,6 +4,7 @@ import MenuItem from "@mui/material/MenuItem";
 import MuiTextField from "@mui/material/TextField";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { tokens } from "./tokens";
+import { sxEntries } from "./sx";
 
 export type SelectOption<Value extends string = string> = {
   value: Value;
@@ -71,7 +72,7 @@ export function SelectField<Value extends string = string>({
               MenuProps: { slotProps: { paper: { sx: { borderRadius: tokens.radius.overlay } } } },
             },
       }}
-      sx={[fieldSx, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      sx={[fieldSx, ...sxEntries(sx)]}
     >
       {emptyOption !== undefined &&
         (native ? (

@@ -12,8 +12,12 @@ function read(start: number, cigarText: string, overrides: Partial<BamRecord> = 
   let sequenceOffset = 0;
   for (const [, length, op] of cigarText.matchAll(/(\d+)([MIDNSHP=X])/g)) {
     cigar.push({ op: op as Operation, length: Number(length), referenceOffset, sequenceOffset });
-    if ("MDN=X".includes(op)) referenceOffset += Number(length);
-    if ("MIS=X".includes(op)) sequenceOffset += Number(length);
+    if ("MDN=X".includes(op)) {
+      referenceOffset += Number(length);
+    }
+    if ("MIS=X".includes(op)) {
+      sequenceOffset += Number(length);
+    }
   }
   return {
     chromosome: "chr1",

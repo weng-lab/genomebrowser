@@ -1,9 +1,9 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import { builtinModules, createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
-const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const packageDirectory = resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8"));
 
 assertEqual(manifest.type, "module", "package type");
@@ -261,7 +261,9 @@ function collectModuleSpecifiers(source) {
     /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
   ];
   for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) specifiers.add(match[1]);
+    for (const match of source.matchAll(pattern)) {
+      specifiers.add(match[1]);
+    }
   }
   return specifiers;
 }
@@ -285,7 +287,9 @@ function collectDeclarationExports(source) {
     moduleSpecifiers.add(match[3]);
     for (const rawEntry of match[2].split(",")) {
       const entry = rawEntry.trim();
-      if (entry === "") continue;
+      if (entry === "") {
+        continue;
+      }
       const entryIsTypeOnly = declarationIsTypeOnly || entry.startsWith("type ");
       const exportedName = entry
         .replace(/^type\s+/, "")
@@ -303,7 +307,9 @@ function collectDeclarationExports(source) {
 }
 
 function packageNameFromSpecifier(specifier) {
-  if (!specifier.startsWith("@")) return specifier.split("/")[0];
+  if (!specifier.startsWith("@")) {
+    return specifier.split("/")[0];
+  }
   return specifier.split("/").slice(0, 2).join("/");
 }
 
@@ -311,8 +317,11 @@ async function listFilesRecursively(directory) {
   const files = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...(await listFilesRecursively(path)));
-    else files.push(path);
+    if (entry.isDirectory()) {
+      files.push(...(await listFilesRecursively(path)));
+    } else {
+      files.push(path);
+    }
   }
   return files;
 }
@@ -337,5 +346,7 @@ function assertEqual(actual, expected, label) {
 }
 
 function assert(condition, message) {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }

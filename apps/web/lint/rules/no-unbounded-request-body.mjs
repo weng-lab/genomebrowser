@@ -8,11 +8,17 @@ const UNBOUNDED_BODY_METHODS = new Set([
 ]);
 
 function typeAnnotationNames(typeNode) {
-  if (!typeNode) return [];
-  if (typeNode.type === "TSTypeAnnotation") return typeAnnotationNames(typeNode.typeAnnotation);
+  if (!typeNode) {
+    return [];
+  }
+  if (typeNode.type === "TSTypeAnnotation") {
+    return typeAnnotationNames(typeNode.typeAnnotation);
+  }
   if (typeNode.type === "TSTypeReference") {
     const { typeName } = typeNode;
-    if (typeName?.type === "Identifier") return [typeName.name];
+    if (typeName?.type === "Identifier") {
+      return [typeName.name];
+    }
     if (typeName?.type === "TSQualifiedName" && typeName.right?.type === "Identifier") {
       return [typeName.right.name];
     }
@@ -25,8 +31,12 @@ function typeAnnotationNames(typeNode) {
 
 function bindingKindFromType(typeNode) {
   const names = typeAnnotationNames(typeNode);
-  if (names.some((name) => name === "Request" || name === "NextRequest")) return "request";
-  if (names.some((name) => name === "Response" || name === "NextResponse")) return "response";
+  if (names.some((name) => name === "Request" || name === "NextRequest")) {
+    return "request";
+  }
+  if (names.some((name) => name === "Response" || name === "NextResponse")) {
+    return "response";
+  }
   return null;
 }
 
@@ -58,16 +68,20 @@ export const noUnboundedRequestBody = {
   },
   create(context) {
     const scopes = [new Map()];
-    const currentScope = () => scopes[scopes.length - 1];
+    const currentScope = () => scopes.at(-1);
     const lookup = (name) => {
       for (let i = scopes.length - 1; i >= 0; i -= 1) {
-        if (scopes[i].has(name)) return scopes[i].get(name);
+        if (scopes[i].has(name)) {
+          return scopes[i].get(name);
+        }
       }
       return null;
     };
 
     const recordPattern = (pattern, initKind = null) => {
-      if (!pattern) return;
+      if (!pattern) {
+        return;
+      }
       if (pattern.type === "Identifier") {
         const kind = bindingKindFromType(pattern.typeAnnotation) ?? initKind;
         currentScope().set(pattern.name, kind);
@@ -77,17 +91,24 @@ export const noUnboundedRequestBody = {
         recordPattern(pattern.argument, null);
       } else if (pattern.type === "ObjectPattern") {
         for (const prop of pattern.properties) {
-          if (prop.type === "RestElement") recordPattern(prop.argument, null);
-          else recordPattern(prop.value, null);
+          if (prop.type === "RestElement") {
+            recordPattern(prop.argument, null);
+          } else {
+            recordPattern(prop.value, null);
+          }
         }
       } else if (pattern.type === "ArrayPattern") {
-        for (const elem of pattern.elements) recordPattern(elem, null);
+        for (const elem of pattern.elements) {
+          recordPattern(elem, null);
+        }
       }
     };
 
     const enterFunction = (node) => {
       scopes.push(new Map());
-      for (const param of node.params) recordPattern(param);
+      for (const param of node.params) {
+        recordPattern(param);
+      }
     };
     const exitScope = () => {
       scopes.pop();
@@ -114,7 +135,9 @@ export const noUnboundedRequestBody = {
         }
         if (current.type === "TSAsExpression" || current.type === "TSTypeAssertion") {
           const annotated = bindingKindFromType(current.typeAnnotation);
-          if (annotated) return annotated;
+          if (annotated) {
+            return annotated;
+          }
           current = unwrapTrivialExpression(current.expression);
           continue;
         }
@@ -130,8 +153,12 @@ export const noUnboundedRequestBody = {
         }
         break;
       }
-      if (!current) return null;
-      if (isWrappedRequestBodyResponse(current)) return "request";
+      if (!current) {
+        return null;
+      }
+      if (isWrappedRequestBodyResponse(current)) {
+        return "request";
+      }
       if (current.type === "NewExpression" && current.callee?.type === "Identifier") {
         if (current.callee.name === "Request" || current.callee.name === "NextRequest") {
           return "request";
@@ -154,7 +181,9 @@ export const noUnboundedRequestBody = {
       }
       if (current.type === "Identifier") {
         const kind = lookup(current.name);
-        if (kind) return kind;
+        if (kind) {
+          return kind;
+        }
         return current.name === "request" || current.name === "req" ? "request" : null;
       }
       if (

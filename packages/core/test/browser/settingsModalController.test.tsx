@@ -2,7 +2,8 @@ import { openTrackSettings } from "../trackActions";
 // @vitest-environment jsdom
 
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -10,10 +11,8 @@ import {
   createBrowserStore,
   createTrackStore,
   defineTrackModule,
-  type AnyTrackInstance,
-  type TrackMutationResult,
-  type TrackSettingsProps,
 } from "../../src/lib";
+import type { AnyTrackInstance, TrackMutationResult, TrackSettingsProps } from "../../src/lib";
 
 let holdFetch = false;
 const fetchData = () => (holdFetch ? new Promise<null>(() => {}) : Promise.resolve(null));
@@ -29,7 +28,9 @@ function SignalSettings({ track, updateTrack }: TrackSettingsProps<SignalConfig>
         value={color}
         onChange={(event) => setColor(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") updateTrack({ config: { clampIndicatorColor: color } });
+          if (event.key === "Enter") {
+            updateTrack({ config: { clampIndicatorColor: color } });
+          }
         }}
       />
     </label>
@@ -53,7 +54,9 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -354,8 +357,8 @@ describe("browser settings workflows", () => {
 async function mountBrowser(useTrackStore: ReturnType<typeof createTrackStore>) {
   useBrowserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
-    trackWidth: 1_000,
+    region: { chromosome: "chr1", start: 1000, end: 2000 },
+    trackWidth: 1000,
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -374,7 +377,7 @@ async function openSettings(title: string) {
 async function blockInteractions() {
   holdFetch = true;
   await act(async () =>
-    useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 5_000, end: 6_000 }),
+    useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 5000, end: 6000 }),
   );
   expect(useBrowserStore.getState().isLoading).toBe(true);
 }
@@ -383,7 +386,9 @@ function colorInput() {
   const candidate = Array.from(container?.querySelectorAll("label") ?? [])
     .find((element) => element.textContent?.includes("Clamp indicator color"))
     ?.querySelector("input");
-  if (!(candidate instanceof HTMLInputElement)) throw new Error("Color input not found");
+  if (!(candidate instanceof HTMLInputElement)) {
+    throw new Error("Color input not found");
+  }
   return candidate;
 }
 
@@ -398,18 +403,24 @@ function acceptedColor(track: AnyTrackInstance | undefined) {
 }
 
 function requireValue<T>(value: T | undefined, message: string): T {
-  if (value === undefined) throw new Error(message);
+  if (value === undefined) {
+    throw new Error(message);
+  }
   return value;
 }
 
 function pinButton() {
   const button = container?.querySelector<HTMLButtonElement>("button[aria-pressed]");
-  if (!button) throw new Error("Pin button not found");
+  if (!button) {
+    throw new Error("Pin button not found");
+  }
   return button;
 }
 
 function removeButton() {
   const button = container?.querySelector<HTMLButtonElement>('[aria-label="Remove track"]');
-  if (!button) throw new Error("Remove button not found");
+  if (!button) {
+    throw new Error("Remove button not found");
+  }
   return button;
 }

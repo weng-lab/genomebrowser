@@ -7,7 +7,7 @@ export function renderDenseBigBedData<Row extends BigBedRow>(
 ): RenderedBigBedRect<Row>[] {
   const rendered: RenderedBigBedRect<Row>[] = [];
   for (const row of rows.toSorted((a, b) => a.start - b.start)) {
-    const previous = rendered[rendered.length - 1];
+    const previous = rendered.at(-1);
     if (!previous || row.start > previous.row.end || row.color !== previous.row.color) {
       rendered.push({
         row,

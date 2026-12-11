@@ -96,7 +96,7 @@ describe("track module type contracts", () => {
       "full" | "dense" | undefined
     >();
 
-    void function rejectDisplayOutsideRenderers() {
+    expectTypeOf(function rejectDisplayOutsideRenderers() {
       moduleA.create({
         base: {
           id: "track-a",
@@ -117,7 +117,7 @@ describe("track module type contracts", () => {
         fetch: async () => null,
         render: { full: Renderer },
       });
-    };
+    }).toBeFunction();
   });
 
   it("narrows registry lookups by literal module type", () => {
@@ -147,13 +147,13 @@ describe("track module type contracts", () => {
     expectTypeOf(track).toEqualTypeOf<ModuleInstance<typeof moduleA>>();
     expect(track.config.scale).toBe("auto");
 
-    void function rejectForeignConfig() {
+    expectTypeOf(function rejectForeignConfig() {
       module.create({
         base: { id: "track-a", title: "Track A" },
         // @ts-expect-error Module B's configuration is not accepted by module A.
         config: { endpoint: "YOUR_URL_HERE" },
       });
-    };
+    }).toBeFunction();
   });
 
   it("keeps erased registry lookups as module values", () => {
@@ -217,12 +217,12 @@ describe("track module type contracts", () => {
       Partial<TrackInteraction<ItemA, ConfigA>> | undefined
     >();
 
-    void ({
+    expectTypeOf({
       base: {
         // @ts-expect-error Track identity cannot be updated.
         id: "other-track",
       },
-    } satisfies UpdateA);
+    } satisfies UpdateA).toBeObject();
   });
 
   it("types module settings from parsed config and interaction items", () => {
@@ -237,7 +237,7 @@ describe("track module type contracts", () => {
       TrackSettingsComponent<ConfigA, ItemA>
     >();
 
-    void function rejectMutableTrackProps() {
+    expectTypeOf(function rejectMutableTrackProps() {
       const props = undefined as unknown as SettingsPropsA;
       // @ts-expect-error Complete track props are read-only.
       props.track.type = "other";
@@ -249,11 +249,11 @@ describe("track module type contracts", () => {
       const IncompatibleSettings = (
         _props: TrackSettingsProps<{ url: number; scale: "auto" | "fixed" }, ItemA>,
       ) => null;
-      void ({
+      expectTypeOf({
         ...moduleA,
         // @ts-expect-error TrackModule settings must use its parsed config type.
         settingsComponent: IncompatibleSettings,
-      } satisfies typeof moduleA);
-    };
+      } satisfies typeof moduleA).toBeObject();
+    }).toBeFunction();
   });
 });

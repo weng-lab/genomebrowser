@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useEffectEvent, useId, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef } from "react";
+import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Paper from "@mui/material/Paper";
@@ -33,7 +34,9 @@ export function TrackSetSettingsModal({
     [modalRef],
   );
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === "Escape" && !event.defaultPrevented) closeSettings();
+    if (event.key === "Escape" && !event.defaultPrevented) {
+      closeSettings();
+    }
   });
 
   useEffect(() => {
@@ -45,8 +48,9 @@ export function TrackSetSettingsModal({
       if (
         (previousFocus instanceof HTMLElement || previousFocus instanceof SVGElement) &&
         previousFocus.isConnected
-      )
+      ) {
         previousFocus.focus();
+      }
     };
   }, []);
 

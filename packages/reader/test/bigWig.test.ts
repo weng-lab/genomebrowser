@@ -1,15 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
-import {
-  createBigWigFile,
-  type BigWigFile,
-  type BigWigFileOptions,
-  type BigWigSummaryRecord,
-  type BigWigValueRecord,
-  type GenomicFile,
-  type GenomicRecord,
-  type GenomicRegion,
-  type ReadOptions,
+import { createBigWigFile } from "../src/lib";
+import type {
+  BigWigFile,
+  BigWigFileOptions,
+  BigWigSummaryRecord,
+  BigWigValueRecord,
+  GenomicFile,
+  GenomicRecord,
+  GenomicRegion,
+  ReadOptions,
 } from "../src/lib";
 import { parseBbiHeader } from "../src/internal/bbi/commonHeader";
 import { parseBbiZoomHeaders } from "../src/internal/bbi/zoomHeaders";
@@ -53,7 +53,9 @@ function installFixtureFetch(bytes = fixture): ReturnType<typeof vi.fn<typeof fe
   const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
     const range = new Headers(init?.headers).get("Range");
     const match = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
-    if (match === null) throw new Error(`Unexpected Range header: ${range}`);
+    if (match === null) {
+      throw new Error(`Unexpected Range header: ${range}`);
+    }
     const start = Number(match[1]);
     const end = Number(match[2]);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= bytes.byteLength) {
@@ -134,16 +136,14 @@ describe("createBigWigFile", () => {
       const file = createBigWigFile({ url });
       const observed = [
         ...(await file.read({ chromosome: "chr1", start: 0, end: 12_000 })),
-        ...(await file.read({ chromosome: "chr2", start: 0, end: 9_000 })),
+        ...(await file.read({ chromosome: "chr2", start: 0, end: 9000 })),
       ];
       expect(observed).toEqual(sourceRecords);
 
-      await expect(file.read({ chromosome: "chr1", start: 1_000, end: 2_000 })).resolves.toEqual(
-        recordsForRegion("chr1", 1_000, 2_000),
+      await expect(file.read({ chromosome: "chr1", start: 1000, end: 2000 })).resolves.toEqual(
+        recordsForRegion("chr1", 1000, 2000),
       );
-      await expect(file.read({ chromosome: "chr1", start: 2_425, end: 5_000 })).resolves.toEqual(
-        [],
-      );
+      await expect(file.read({ chromosome: "chr1", start: 2425, end: 5000 })).resolves.toEqual([]);
       await expect(file.read({ chromosome: "missing", start: 0, end: 100 })).resolves.toEqual([]);
     }
   });
@@ -152,7 +152,7 @@ describe("createBigWigFile", () => {
     installFixtureFetch();
     const file = createBigWigFile({ url });
     const region = { chromosome: "chr1", start: 0, end: 12_000 };
-    const levels = [656, 2_624, 10_496, 41_984] as const;
+    const levels = [656, 2624, 10_496, 41_984] as const;
 
     await expect(file.getZoomLevels()).resolves.toEqual(levels);
     for (const reductionLevel of levels) {
@@ -169,7 +169,7 @@ describe("createBigWigFile", () => {
     for (const bytes of [fixture, uncompressedFixture]) {
       installFixtureFetch(bytes);
       const records = await createBigWigFile({ url }).readZoomLevel(
-        { chromosome: "chr1", start: 0, end: 1_969 },
+        { chromosome: "chr1", start: 0, end: 1969 },
         656,
       );
 
@@ -183,31 +183,31 @@ describe("createBigWigFile", () => {
           min: -8,
           max: 7,
           sum: -6.25,
-          sumSquares: 5_180.3125,
+          sumSquares: 5180.3125,
           mean: -6.25 / 281,
         },
         {
           kind: "summary",
           chromosome: "chr1",
           start: 656,
-          end: 1_312,
+          end: 1312,
           validCount: 236,
           min: -8,
           max: 7,
           sum: 316.25,
-          sumSquares: 6_764.0625,
+          sumSquares: 6764.0625,
           mean: 316.25 / 236,
         },
         {
           kind: "summary",
           chromosome: "chr1",
-          start: 1_312,
-          end: 1_968,
+          start: 1312,
+          end: 1968,
           validCount: 283,
           min: -8,
           max: 7,
           sum: 36.25,
-          sumSquares: 7_031.875,
+          sumSquares: 7031.875,
           mean: 36.25 / 283,
         },
       ]);
@@ -219,7 +219,7 @@ describe("createBigWigFile", () => {
     const file = createBigWigFile({ url });
     const validRegion = { chromosome: "chr1", start: 0, end: 100 };
 
-    for (const coordinate of [NaN, Infinity, 0.5, "0"]) {
+    for (const coordinate of [Number.NaN, Infinity, 0.5, "0"]) {
       await expect(file.read({ ...validRegion, start: coordinate as never })).rejects.toThrow(
         TypeError,
       );
@@ -270,7 +270,7 @@ describe("createBigWigFile", () => {
     const unzoomedIndexRange = `bytes=${header.unzoomedIndexOffset}-${header.unzoomedIndexOffset + 2047n}`;
     const zoomIndexOffset = zoomHeaders[0].indexOffset;
     const zoomIndexRange = `bytes=${zoomIndexOffset}-${fixture.byteLength - 1}`;
-    const region = { chromosome: "chr1", start: 0, end: 1_000 };
+    const region = { chromosome: "chr1", start: 0, end: 1000 };
 
     await file.getZoomLevels();
     expect(requestedRanges(fetchMock)).toEqual([prefixRange]);
@@ -338,7 +338,7 @@ describe("createBigWigFile", () => {
     const indexOffset = header.unzoomedIndexOffset;
     const prefixRange = "bytes=0-2047";
     const indexRange = `bytes=${indexOffset}-${indexOffset + 2047n}`;
-    const region = { chromosome: "chr1", start: 0, end: 1_000 };
+    const region = { chromosome: "chr1", start: 0, end: 1000 };
     const truncatedPrefix = () =>
       Promise.resolve(
         new Response(fixture.slice(0, Number(indexOffset)), {
@@ -350,7 +350,9 @@ describe("createBigWigFile", () => {
     const indexFailure = new Error("transient BigWig root bootstrap failure");
     fetchMock.mockImplementation((input, init) => {
       const range = new Headers(init?.headers).get("Range");
-      if (range === prefixRange) return truncatedPrefix();
+      if (range === prefixRange) {
+        return truncatedPrefix();
+      }
       if (range === indexRange && failIndex) {
         failIndex = false;
         return Promise.reject(indexFailure);
@@ -373,8 +375,12 @@ describe("createBigWigFile", () => {
     fetchMock.mockClear();
     fetchMock.mockImplementation((input, init) => {
       const range = new Headers(init?.headers).get("Range");
-      if (range === prefixRange) return truncatedPrefix();
-      if (range === indexRange) controller.abort(reason);
+      if (range === prefixRange) {
+        return truncatedPrefix();
+      }
+      if (range === indexRange) {
+        controller.abort(reason);
+      }
       return implementation(input, init);
     });
     const abortedFile = createBigWigFile({ url });
@@ -397,7 +403,7 @@ describe("createBigWigFile", () => {
     fetchMock.mockRejectedValueOnce(headerFailure);
     const headerRetryFile = createBigWigFile({ url });
     await expect(headerRetryFile.getZoomLevels()).rejects.toBe(headerFailure);
-    await expect(headerRetryFile.getZoomLevels()).resolves.toEqual([656, 2_624, 10_496, 41_984]);
+    await expect(headerRetryFile.getZoomLevels()).resolves.toEqual([656, 2624, 10_496, 41_984]);
     expect(requestedRanges(fetchMock).filter((range) => range === "bytes=0-2047")).toHaveLength(2);
 
     fetchMock.mockClear();
@@ -408,7 +414,9 @@ describe("createBigWigFile", () => {
     const controller = new AbortController();
     const reason = new DOMException("cancelled during zoom metadata", "AbortError");
     fetchMock.mockImplementation((input, init) => {
-      if (new Headers(init?.headers).get("Range") === "bytes=64-159") controller.abort(reason);
+      if (new Headers(init?.headers).get("Range") === "bytes=64-159") {
+        controller.abort(reason);
+      }
       return implementation(input, init);
     });
     await expect(cancellationRetryFile.getZoomLevels({ signal: controller.signal })).rejects.toBe(
@@ -417,7 +425,7 @@ describe("createBigWigFile", () => {
     fetchMock.mockClear();
     fetchMock.mockImplementation(implementation);
     await expect(cancellationRetryFile.getZoomLevels()).resolves.toEqual([
-      656, 2_624, 10_496, 41_984,
+      656, 2624, 10_496, 41_984,
     ]);
     expect(requestedRanges(fetchMock)).toEqual(["bytes=64-159"]);
 
@@ -437,7 +445,7 @@ describe("createBigWigFile", () => {
       activeDiscovery,
     ]);
     expect(cancelledResult).toEqual({ status: "rejected", reason: concurrentReason });
-    expect(activeResult).toEqual({ status: "fulfilled", value: [656, 2_624, 10_496, 41_984] });
+    expect(activeResult).toEqual({ status: "fulfilled", value: [656, 2624, 10_496, 41_984] });
     expect(requestedRanges(fetchMock).filter((range) => range === "bytes=64-159")).toHaveLength(2);
 
     fetchMock.mockClear();

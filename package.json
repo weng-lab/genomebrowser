@@ -14,9 +14,9 @@
     "lint": "pnpm lint:paths && pnpm lint:docs && pnpm lint:doc-exports && pnpm lint:hosts && pnpm lint:deps && pnpm lint:media && turbo run lint lint:policy //#lint:policy",
     "lint:fix": "turbo run lint:fix",
     "format": "turbo run format //#format:root",
-    "format:root": "oxfmt package.json pnpm-workspace.yaml turbo.json AGENTS.md README.md REVIEW.md .github lint",
+    "format:root": "oxfmt package.json pnpm-workspace.yaml turbo.json oxlint.config.mts AGENTS.md README.md REVIEW.md .github lint",
     "format:check": "turbo run format:check //#format:check:root",
-    "format:check:root": "oxfmt package.json pnpm-workspace.yaml turbo.json AGENTS.md README.md REVIEW.md .github lint --check",
+    "format:check:root": "oxfmt package.json pnpm-workspace.yaml turbo.json oxlint.config.mts AGENTS.md README.md REVIEW.md .github lint --check",
     "verify": "pnpm lint:paths && pnpm lint:docs && pnpm lint:doc-exports && pnpm lint:hosts && pnpm lint:deps && pnpm lint:media && turbo run format:check lint lint:policy //#lint:policy build test //#format:check:root",
     "doctor": "pnpm exec react-doctor . --verbose -y",
     "publish:dry-run": "pnpm publish -r --tag latest --dry-run --no-git-checks",
@@ -33,7 +33,7 @@
   "devDependencies": {
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "7.0.2004",
+    "oxlint-tsgolint": "7.0.2009",
     "react-doctor": "^0.9.14",
     "turbo": "2.11.7"
   },

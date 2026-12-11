@@ -7,8 +7,12 @@ import type { WorkspaceNavigation } from "./types";
 
 /** `page` when `href` is the page at `pathname`, `location` when `pathname` is inside it. */
 export function routeMatch(href: string, pathname: string): "page" | "location" | undefined {
-  if (href === pathname) return "page";
-  if (href !== "/" && pathname.startsWith(`${href.replace(/\/$/, "")}/`)) return "location";
+  if (href === pathname) {
+    return "page";
+  }
+  if (href !== "/" && pathname.startsWith(`${href.replace(/\/$/, "")}/`)) {
+    return "location";
+  }
 }
 
 /** The workspace's navigation, for the frame's parts that follow it. */

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 
 import type { TrackMutationResult, TrackSource, TrackUpdate } from "@weng-lab/genomebrowser";
-import { bigWigModule, type BigWigConfig } from "@weng-lab/genomebrowser-tracks/bigwig";
+import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
+import type { BigWigConfig } from "@weng-lab/genomebrowser-tracks/bigwig";
 import type { SignalPoint } from "@weng-lab/genomebrowser-tracks/shared";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BigWigSettings } from "../../src/bigwig/settings";
 
@@ -197,7 +199,9 @@ describe("BigWig settings", () => {
       '[role="group"][aria-label="Clamp indicator color color picker"]',
     );
     const colorSlider = picker?.querySelector<HTMLElement>('[role="slider"]');
-    if (!colorSlider) throw new Error("Could not find the clamp color picker controls");
+    if (!colorSlider) {
+      throw new Error("Could not find the clamp color picker controls");
+    }
     act(() => {
       colorSlider.focus();
       colorSlider.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
@@ -254,21 +258,27 @@ function getInput(label: string) {
         (element) => element.textContent?.replace("*", "").trim() === label,
       ),
   );
-  if (!input) throw new Error(`Could not find input labeled ${label}`);
+  if (!input) {
+    throw new Error(`Could not find input labeled ${label}`);
+  }
   return input;
 }
 
 function getFieldContainer(label: string) {
   const input = getInput(label);
   const field = input.closest<HTMLElement>(".MuiFormControl-root, .MuiFormControlLabel-root");
-  if (!field) throw new Error(`Could not find field container for ${label}`);
+  if (!field) {
+    throw new Error(`Could not find field container for ${label}`);
+  }
   return input.type === "url" ? field.parentElement! : field;
 }
 
 function updateInput(label: string, value: string) {
   const input = getInput(label);
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Input value setter is unavailable");
+  if (!valueSetter) {
+    throw new Error("Input value setter is unavailable");
+  }
   act(() => {
     valueSetter.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -285,13 +295,17 @@ function getAutomaticRangeButton() {
   const button = Array.from(container?.querySelectorAll("button") ?? []).find(
     (candidate) => candidate.textContent === "Use automatic range",
   );
-  if (!button) throw new Error("Could not find the automatic range button");
+  if (!button) {
+    throw new Error("Could not find the automatic range button");
+  }
   return button;
 }
 
 function getButton(name: string) {
   const button = getOptionalButton(name);
-  if (!button) throw new Error(`Could not find button named ${name}`);
+  if (!button) {
+    throw new Error(`Could not find button named ${name}`);
+  }
   return button;
 }
 

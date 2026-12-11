@@ -2,13 +2,15 @@
 
 // Import first: it mocks the Next.js router before the app's modules load.
 import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import { useAgentControl } from "../features/mcp/RemoteControlProvider";
 import { snapshot } from "../features/sessions/storeSnapshot";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { installSessionServer } from "./sessionServer";
+import type { SessionServer } from "./sessionServer";
 
 class Stream extends EventTarget {
   static opened: Stream[] = [];
@@ -19,7 +21,9 @@ class Stream extends EventTarget {
   constructor(url: string) {
     super();
     this.url = new URL(url, "http://localhost").pathname;
-    if (this.url.endsWith("/commands")) Stream.opened.push(this);
+    if (this.url.endsWith("/commands")) {
+      Stream.opened.push(this);
+    }
   }
   close() {
     this.closed = true;
@@ -163,7 +167,9 @@ async function mountWorkspace() {
 async function submitChatMessage(message: string) {
   const input = await vi.waitFor(() => {
     const element = document.querySelector<HTMLTextAreaElement>("textarea:not([aria-hidden])");
-    if (!element || element.disabled) throw new Error("Waiting for enabled chat input");
+    if (!element || element.disabled) {
+      throw new Error("Waiting for enabled chat input");
+    }
     return element;
   });
   await act(async () => {

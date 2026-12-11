@@ -1,8 +1,10 @@
-import { TrackLabel, type GenomicRegion } from "@weng-lab/genomebrowser";
+import { TrackLabel } from "@weng-lab/genomebrowser";
+import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "./coordinates";
 import type { FeatureEvents } from "./featureEvents";
 
-import { axisFontHeight, type BigLollyDisplay } from "./bigLollyLayout";
+import { axisFontHeight } from "./bigLollyLayout";
+import type { BigLollyDisplay } from "./bigLollyLayout";
 
 type Lolly<T> = {
   item: T;
@@ -13,7 +15,7 @@ type Lolly<T> = {
   label: string;
 };
 
-const maxInteractiveItems = 5_000;
+const maxInteractiveItems = 5000;
 
 /** Draws positioned circles from BigBed rows without depending on a data source or category model. */
 export function BigLolly<T>({

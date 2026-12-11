@@ -118,7 +118,7 @@ describe("BigBed schema diagnostics", () => {
 
   it("preserves custom field names, raw values, record coordinates, and Zod compatibility", async () => {
     const error = await decode("peak1\t611\t.\t10.8645\t65.6076\tinvalid\t418").catch(
-      (caught: unknown) => caught,
+      (cause: unknown) => cause,
     );
     expect(error).toBeInstanceOf(z.ZodError);
     expect(error).toBeInstanceOf(BigBedParseError);
@@ -140,7 +140,7 @@ describe("BigBed schema diagnostics", () => {
   });
 
   it("reports the first missing column and total BED column counts", async () => {
-    const error = await decode("peak1\t611\t.").catch((caught: unknown) => caught);
+    const error = await decode("peak1\t611\t.").catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(BigBedParseError);
     if (!(error instanceof BigBedParseError)) {
       throw new Error("Expected BigBedParseError");

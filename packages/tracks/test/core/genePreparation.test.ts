@@ -62,8 +62,12 @@ describe("Gene glyph preparation", () => {
       feature: gene,
       part: { kind: "intron", start: 120, end: 140, source: "merged" },
     });
-    if (target?.kind !== "part" || target.part.source !== "merged") throw new Error("bad target");
-    if (target.part.kind !== "intron") throw new Error("bad part");
+    if (target?.kind !== "part" || target.part.source !== "merged") {
+      throw new Error("bad target");
+    }
+    if (target.part.kind !== "intron") {
+      throw new Error("bad part");
+    }
     expect(target.part.segments.map(({ start, end }) => [start, end])).toEqual([[120, 140]]);
   });
 });

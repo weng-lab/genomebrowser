@@ -17,19 +17,19 @@ type Strand = keyof MethylCConfig["urls"];
 type Channel = keyof MethylCConfig["urls"]["plusStrand"];
 type Color = keyof MethylCConfig["colors"];
 
-const strands: ReadonlyArray<{ key: Strand; title: string; labelPrefix: string }> = [
+const strands: readonly { key: Strand; title: string; labelPrefix: string }[] = [
   { key: "plusStrand", title: "Plus-strand sources", labelPrefix: "Plus-strand" },
   { key: "minusStrand", title: "Minus-strand sources", labelPrefix: "Minus-strand" },
 ];
 
-const channels: ReadonlyArray<{ key: Channel; label: string }> = [
+const channels: readonly { key: Channel; label: string }[] = [
   { key: "cpg", label: "CpG" },
   { key: "chg", label: "CHG" },
   { key: "chh", label: "CHH" },
   { key: "depth", label: "Depth" },
 ];
 
-const colors: ReadonlyArray<{ key: Color; label: string }> = [
+const colors: readonly { key: Color; label: string }[] = [
   { key: "cpg", label: "CpG color" },
   { key: "chg", label: "CHG color" },
   { key: "chh", label: "CHH color" },
@@ -112,7 +112,9 @@ function reconcileConfigEditorState(
   state: ConfigEditorState,
   config: Readonly<MethylCConfig>,
 ): ConfigEditorState {
-  if (state.baseConfig === config) return state;
+  if (state.baseConfig === config) {
+    return state;
+  }
 
   return {
     baselineVersion: state.baselineVersion + 1,
@@ -135,7 +137,9 @@ function applyConfigUpdates(
   updates: Partial<MethylCConfig>[],
 ): MethylCConfig {
   const currentConfig: MethylCConfig = { ...config };
-  for (const update of updates) Object.assign(currentConfig, update);
+  for (const update of updates) {
+    Object.assign(currentConfig, update);
+  }
   return currentConfig;
 }
 

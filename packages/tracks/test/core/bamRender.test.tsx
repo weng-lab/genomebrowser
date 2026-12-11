@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import {
-  bamModule,
-  type BamData,
-  type BamDisplay,
-  type BamRecord,
-} from "@weng-lab/genomebrowser-tracks/bam";
-import { mountTrack, type MountedTrack } from "../mountTrack";
+import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
+import type { BamData, BamDisplay, BamRecord } from "@weng-lab/genomebrowser-tracks/bam";
+import { mountTrack } from "../mountTrack";
+import type { MountedTrack } from "../mountTrack";
 
 function read(overrides: Partial<BamRecord> = {}): BamRecord {
   return {
@@ -102,15 +99,18 @@ function stubJunctionCoordinates(group: SVGGElement) {
 describe("BAM displays", () => {
   it("uses the visible span for the exclusive configurable zoom limit in every display", async () => {
     const data = { records: [read()], reference: [] };
-    const region = { chromosome: "chr1", start: 0, end: 150000 };
+    const region = { chromosome: "chr1", start: 0, end: 150_000 };
     for (const display of bamModule.displays) {
-      const view = await mount(display, data, { region, visibleRegion: { ...region, end: 50000 } });
+      const view = await mount(display, data, {
+        region,
+        visibleRegion: { ...region, end: 50_000 },
+      });
       expect(view.content.querySelectorAll("[data-bam-read]")).toHaveLength(0);
-      await view.setView({ visibleRegion: { ...region, end: 50001 } });
+      await view.setView({ visibleRegion: { ...region, end: 50_001 } });
       expect(view.content.querySelectorAll("[data-bam-read]")).toHaveLength(0);
-      await view.setView({ visibleRegion: { ...region, end: 49999 } });
+      await view.setView({ visibleRegion: { ...region, end: 49_999 } });
       expect(view.content.querySelectorAll("[data-bam-read]")).toHaveLength(1);
-      await view.update({ config: { ...props.config, maxWindow: 40000 } });
+      await view.update({ config: { ...props.config, maxWindow: 40_000 } });
       expect(view.content.querySelectorAll("[data-bam-read]")).toHaveLength(0);
     }
   });
@@ -277,8 +277,9 @@ describe("BAM displays", () => {
     // A consumer tooltip receives the item as given, so every field of it is contract.
     expect(view.tooltipItem).toEqual(record);
     expect(interaction.onHover).toHaveBeenCalledWith(record, bamTrack);
-    for (const text of ["a", "Locationchr1:11–20", "CIGAR10M", "SequenceAAAAAAAAAA"])
+    for (const text of ["a", "Locationchr1:11–20", "CIGAR10M", "SequenceAAAAAAAAAA"]) {
       expect(tip).toContain(text);
+    }
     await view.click(glyph);
     expect(interaction.onClick).toHaveBeenCalledWith(record, bamTrack);
     expect(await view.leave(glyph)).toBe("");
@@ -328,8 +329,9 @@ describe("BAM displays", () => {
       "chr2:124 (-)",
       "-400",
       "AAAAAAAAAA",
-    ])
+    ]) {
       expect(text).toContain(value);
+    }
   });
 });
 
@@ -367,7 +369,7 @@ describe("BAM sections", () => {
   const junctionTip = (strand: "+" | "-", support: number) =>
     expect.stringMatching(
       new RegExp(
-        `^Splice junction.*Strand${strand === "+" ? "\\+ \\(forward\\)" : "- \\(reverse\\)"}.*Support${support} alignments$`,
+        `^Splice junction.*Strand${strand === "+" ? String.raw`\+ \(forward\)` : String.raw`- \(reverse\)`}.*Support${support} alignments$`,
       ),
     );
   const withReverse = {
@@ -751,11 +753,11 @@ describe("BAM sections", () => {
   it("selects visible curves whose peaks are offscreen and prefers forward at the shared endpoint", async () => {
     const long = read({
       start: 0,
-      end: 10010,
+      end: 10_010,
       cigar: [
         { op: "M", length: 5, sequenceOffset: 0, referenceOffset: 0 },
-        { op: "N", length: 10000, sequenceOffset: 5, referenceOffset: 5 },
-        { op: "M", length: 5, sequenceOffset: 5, referenceOffset: 10005 },
+        { op: "N", length: 10_000, sequenceOffset: 5, referenceOffset: 5 },
+        { op: "M", length: 5, sequenceOffset: 5, referenceOffset: 10_005 },
       ],
     });
     const region = { chromosome: "chr1", start: 5, end: 105 };
@@ -924,12 +926,14 @@ describe("BAM sections", () => {
         '[data-bam-section="coverage"] rect[pointer-events="all"]',
       ),
     ];
-    for (const overlay of overlays)
+    for (const overlay of overlays) {
       overlay.getBoundingClientRect = () => ({ left: 0, width: 1500 }) as DOMRect;
+    }
     const [forwardCoverage, reverseCoverage] = await (async () => {
       const texts = [];
-      for (const overlay of overlays)
+      for (const overlay of overlays) {
         texts.push(await view.move(overlay, { clientX: 160, clientY: 0 }));
+      }
       return texts;
     })();
     expect(forwardCoverage).toBe("CoverageLocationchr1:11–11Strand+ (forward)Depth2 alignments");

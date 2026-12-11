@@ -60,7 +60,9 @@ async function openTab(user: string | null, id: string, tabId: string = crypto.r
     }),
     params(id),
   );
-  if (!response.ok) return { status: response.status, body: await response.json() };
+  if (!response.ok) {
+    return { status: response.status, body: await response.json() };
+  }
   const close = () => controller.abort();
   return { status: response.status, ...readCommandStream(response.body!, close) };
 }
@@ -137,14 +139,18 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
     expect(tools.map(({ name }) => name).sort()).toEqual(
       agentCommands.map(({ name }) => name).sort(),
     );
-    for (const tool of tools) expect(tool.inputSchema.required).toContain("sessionId");
+    for (const tool of tools) {
+      expect(tool.inputSchema.required).toContain("sessionId");
+    }
     await client.close();
   });
 
   it("runs browser-only tools in the owner's tab and returns the tab's result", async () => {
     const id = await createSession("user_alice");
     const tab = await openTab("user_alice", id);
-    if (!("command" in tab)) throw new Error(`Tab was refused: ${tab.status}`);
+    if (!("command" in tab)) {
+      throw new Error(`Tab was refused: ${tab.status}`);
+    }
     const client = await agent("user_alice");
 
     const call = client.callTool({
@@ -215,7 +221,9 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
       let buf = "";
       for (;;) {
         const { value, done } = await reader.read();
-        if (done) throw new Error("Stream ended before update");
+        if (done) {
+          throw new Error("Stream ended before update");
+        }
         buf += decoder.decode(value);
         let idx: number;
         while ((idx = buf.indexOf("\n\n")) !== -1) {
@@ -262,7 +270,9 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
   it("gives a tool call its command's time limit, which the MCP route outlasts", async () => {
     const id = await createSession("user_alice");
     const tab = await openTab("user_alice", id);
-    if (!("command" in tab)) throw new Error(`Tab was refused: ${tab.status}`);
+    if (!("command" in tab)) {
+      throw new Error(`Tab was refused: ${tab.status}`);
+    }
     const client = await agent("user_alice");
     const limit = addTracksFromUrls.timeoutMs!;
     const started = Date.now();
@@ -277,8 +287,9 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
     const value = { tracks: [] };
     await reply("user_alice", id, { commandId: command.commandId, result: { ok: true, value } });
     expect(await call).toMatchObject({ structuredContent: value });
-    for (const { timeoutMs = 5_000 } of agentCommands)
-      expect(timeoutMs / 1_000).toBeLessThan(mcp.maxDuration);
+    for (const { timeoutMs = 5000 } of agentCommands) {
+      expect(timeoutMs / 1000).toBeLessThan(mcp.maxDuration);
+    }
 
     tab.close();
     await client.close();
@@ -287,7 +298,9 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
   it("does not reach a tab for another user's session or with remote control off", async () => {
     const id = await createSession("user_alice");
     const tab = await openTab("user_alice", id);
-    if (!("command" in tab)) throw new Error(`Tab was refused: ${tab.status}`);
+    if (!("command" in tab)) {
+      throw new Error(`Tab was refused: ${tab.status}`);
+    }
     let reached = false;
     tab
       .next()
@@ -351,7 +364,9 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
     const first = await openTab("user_alice", id);
     expect(first.status).toBe(200);
     expect(await openTab("user_alice", id)).toMatchObject({ status: 409 });
-    if ("close" in first) first.close();
+    if ("close" in first) {
+      first.close();
+    }
   });
 
   it("accepts replies only from the session's owner", async () => {
@@ -408,7 +423,7 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
     const oversized = await agentThread.POST(
       new Request(thread, {
         method: "POST",
-        body: JSON.stringify({ conversationId: "x".repeat(2_000) }),
+        body: JSON.stringify({ conversationId: "x".repeat(2000) }),
       }),
       params(id),
     );
@@ -662,7 +677,9 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
 
     // A browser tool reaches the tab holding the credential's own session.
     const tab = await openTab("user_alice", id);
-    if (!("command" in tab)) throw new Error(`Tab was refused: ${tab.status}`);
+    if (!("command" in tab)) {
+      throw new Error(`Tab was refused: ${tab.status}`);
+    }
     const call = client.callTool({
       name: "export_image",
       arguments: { sessionId: id, format: "svg" },

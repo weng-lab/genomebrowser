@@ -51,7 +51,7 @@ describe("cCRE BigBed track", () => {
       },
       demand: {
         basePairDetail: false,
-        assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+        assembly: { id: "test", chromosomes: { chr1: 1000 } },
         region,
         visibleRegion: region,
         width: 100,

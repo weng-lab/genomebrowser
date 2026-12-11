@@ -1,11 +1,15 @@
-import { Cause, Effect, Exit, Result, Schedule, Scope, Semaphore, type Fiber } from "effect";
+import { Cause, Effect, Exit, Result, Schedule, Scope, Semaphore } from "effect";
+import type { Fiber } from "effect";
 import { createStore } from "zustand/vanilla";
 import type { SessionStores } from "../browser/assemblies";
 import { restore, snapshot } from "./storeSnapshot";
-import { startAutosave, type Autosave, type SaveStatus } from "./autosave";
-import { sessionInputSchema, type Session } from "./schema";
+import { startAutosave } from "./autosave";
+import type { Autosave, SaveStatus } from "./autosave";
+import { sessionInputSchema } from "./schema";
+import type { Session } from "./schema";
 import type { SessionSnapshot } from "./snapshot";
 import type { SessionRequestError, SessionTransport } from "./transport";
+import { defined } from "../../platform/invariants";
 
 export type SessionState = {
   /** Whether saved sessions can be used. `unavailable` while listing them fails and retries. */
@@ -34,7 +38,7 @@ export type SessionState = {
          * settles while the server stays unreachable or after the session closes, so
          * callers bound it.
          */
-        save(): Promise<SessionRequestError | undefined>;
+        save: () => Promise<SessionRequestError | undefined>;
       }
     | undefined;
   /** Saving of the active session's edits. */
@@ -61,35 +65,35 @@ export type SessionState = {
    * session and the user is asked and declines, nothing changes; the same holds
    * for `create` and `copy`.
    */
-  open(id: string): Promise<void>;
+  open: (id: string) => Promise<void>;
   /** Create a session for a supported assembly, then open it like `open`. */
-  create(input: { name: string; assembly: string }): Promise<void>;
+  create: (input: { name: string; assembly: string }) => Promise<void>;
   /**
    * Save a copy of a session, named “Copy of” its name, then open the copy like `open`.
    * A copy of the active session includes its unsaved edits. When they can no longer
    * be saved to it, such as after a conflict or deletion elsewhere, they move to the copy.
    */
-  copy(id: string): Promise<void>;
+  copy: (id: string) => Promise<void>;
   /** Rename the active session. The name saves with its next autosave. */
-  rename(name: string): void;
-  overwrite(): Promise<void>;
+  rename: (name: string) => void;
+  overwrite: () => Promise<void>;
   /**
    * Take a session away as `deleted`, so the deletion can be undone until `confirmDelete`.
    * The active session closes once its edits are saved. When they cannot be saved, they could
    * not be brought back, so it is deleted at once after an outstanding write finishes, with no
    * undo; if that fails, it stays open and saving. A deletion still waiting is confirmed first.
    */
-  remove(id: string): Promise<void>;
+  remove: (id: string) => Promise<void>;
   /**
    * Take every listed session away as `deleted`, like `remove`, or every one but the active
    * session, which stays open, when `keepActive` is set.
    */
-  removeAll(options?: { keepActive?: boolean }): Promise<void>;
+  removeAll: (options?: { keepActive?: boolean }) => Promise<void>;
   /**
    * Bring back the `deleted` sessions. The one that was open opens again if nothing has opened
    * since.
    */
-  undoDelete(): Promise<void>;
+  undoDelete: () => Promise<void>;
   /**
    * Delete the `deleted` sessions for good, one at a time, ending their undo. They stay left
    * out of `sessions` and cannot be opened until the server answers. Stops at the first the
@@ -97,7 +101,7 @@ export type SessionState = {
    * before `close` runs `next`, and once the tab is hidden or closes. Resolves once every
    * deletion confirmed so far has finished.
    */
-  confirmDelete(): Promise<void>;
+  confirmDelete: () => Promise<void>;
   /**
    * Close the active session after saving every edit, or without saving when
    * `discard` is set, then run `next`, such as signing out. Nothing opens until
@@ -106,7 +110,10 @@ export type SessionState = {
    * `"failed"` when `next` fails, which the error banner reports, or when the
    * store stops before closing finishes.
    */
-  close(options?: { discard?: boolean; next?: () => void | Promise<void> }): Promise<CloseOutcome>;
+  close: (options?: {
+    discard?: boolean;
+    next?: () => void | Promise<void>;
+  }) => Promise<CloseOutcome>;
 };
 
 export type CloseOutcome = "closed" | "unsaved" | "failed";
@@ -161,7 +168,7 @@ export function createSession({
   /** Fresh stores at an assembly's defaults, or undefined when it is not supported. */
   createStores: (assembly: string) => SessionStores | undefined;
   /** Show the active session, or none, once an operation settles. */
-  navigation: { show(id: string | undefined): void };
+  navigation: { show: (id: string | undefined) => void };
   /**
    * Asked whenever `open`, `create`, or `copy` would replace the open session.
    * Returns undefined to replace it at once, or resolves whether to replace it
@@ -206,12 +213,15 @@ export function createSession({
   const { getState: get, setState: set } = store;
 
   function run(effect: Effect.Effect<void>, within = scope) {
-    if (!within) return undefined;
+    if (!within) {
+      return undefined;
+    }
     const fiber = Effect.runSync(Effect.forkIn(effect, within));
     const done = new Promise<void>((resolve) => {
       fiber.addObserver((exit) => {
-        if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause))
+        if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
           console.error(Cause.pretty(exit.cause));
+        }
         resolve();
       });
     });
@@ -224,7 +234,9 @@ export function createSession({
   }
 
   function clearSaveError() {
-    if (errorBanner.tag === "save") setError({ tag: "none" });
+    if (errorBanner.tag === "save") {
+      setError({ tag: "none" });
+    }
   }
 
   function failed(
@@ -287,7 +299,9 @@ export function createSession({
   /** Change the list locally. A read in progress may predate the change, so read again. */
   function changeList(change: (sessions: readonly Session[]) => Session[]) {
     showList(change(get().sessions));
-    if (listing && !listing.pollUnsafe()) list();
+    if (listing && !listing.pollUnsafe()) {
+      list();
+    }
   }
 
   /** Add or update a session the server just returned. */
@@ -316,7 +330,9 @@ export function createSession({
 
   /** After a failed or declined operation, show the session that is still open. */
   function stay() {
-    if (current) navigation.show(current.id);
+    if (current) {
+      navigation.show(current.id);
+    }
   }
 
   /**
@@ -334,7 +350,9 @@ export function createSession({
     const request = {};
     asking = request;
     return asked.then((confirmed) => {
-      if (asking !== request) return;
+      if (asking !== request) {
+        return;
+      }
       asking = undefined;
       return confirmed ? replace() : stay();
     });
@@ -362,7 +380,9 @@ export function createSession({
             return true;
           }),
         );
-        if (finished) return;
+        if (finished) {
+          return;
+        }
       }
     });
 
@@ -382,43 +402,59 @@ export function createSession({
     { takeOver = false } = {},
   ) =>
     Effect.gen(function* () {
-      const sessionScope = yield* Scope.fork(scope!);
+      const sessionScope = yield* Scope.fork(defined(scope));
       const ended = new AbortController();
       const autosave = yield* startAutosave({
         id: next.id,
         revision,
         stores: next.stores,
         transport,
-        name: () => (get().active?.id === next.id ? get().active!.name : next.name),
+        name: () => {
+          const { active } = get();
+          return active?.id === next.id ? active.name : next.name;
+        },
         // Only while this instance is active: the session may be closed and reopened.
         onStatus(saveStatus, failure) {
-          if (current?.scope !== sessionScope) return;
+          if (current?.scope !== sessionScope) {
+            return;
+          }
           set({ saveStatus });
           // Once every edit is saved, a failure to save them no longer applies.
-          if (saveStatus === "saved") clearSaveError();
-          if ((saveStatus !== "failed" && saveStatus !== "conflict") || !failure) return;
+          if (saveStatus === "saved") {
+            clearSaveError();
+          }
+          if ((saveStatus !== "failed" && saveStatus !== "conflict") || !failure) {
+            return;
+          }
           let message: string;
-          if (failure.code === "NOT_FOUND")
+          if (failure.code === "NOT_FOUND") {
             message = "This session was deleted elsewhere. Its changes cannot be saved.";
-          else if (failure.code === "INVALID_INPUT")
+          } else if (failure.code === "INVALID_INPUT") {
             message =
               "The latest changes are too large or invalid to save. Change them to keep saving.";
-          else if (failure.code === "CONFLICT")
+          } else if (failure.code === "CONFLICT") {
             message =
               "Could not merge these changes after concurrent edits. Save them over the latest version, or close without saving.";
-          else message = "Changes to this session can no longer be saved.";
+          } else {
+            message = "Changes to this session can no longer be saved.";
+          }
           // Refused edits can still be saved after a further edit, and edits in
           // conflict after `overwrite`.
-          if (failure.code !== "INVALID_INPUT" && failure.code !== "CONFLICT")
+          if (failure.code !== "INVALID_INPUT" && failure.code !== "CONFLICT") {
             current.ended.abort();
+          }
           failed(failure, message, "save");
         },
         onSaved(saved) {
-          if (current?.scope === sessionScope) remember(saved);
+          if (current?.scope === sessionScope) {
+            remember(saved);
+          }
         },
         onRemoteRename(name) {
           const active = get().active;
-          if (current?.scope !== sessionScope || !active || active.id !== next.id) return;
+          if (current?.scope !== sessionScope || !active || active.id !== next.id) {
+            return;
+          }
           set({ active: { ...active, name } });
           changeList((sessions) =>
             sessions.map((session) => (session.id === active.id ? { ...session, name } : session)),
@@ -437,12 +473,14 @@ export function createSession({
         navigation.show(next.id);
       };
       const previous = current;
-      if (!previous) return replace();
+      if (!previous) {
+        return replace();
+      }
       if (takeOver) {
         // Started saving, so edits made since it was created save to it. Nothing
         // yields until the stores are replaced, so no edit can fall between.
         try {
-          restore(next.stores, snapshot(get().active!.stores));
+          restore(next.stores, snapshot(defined(get().active).stores));
         } catch {
           // Edits that cannot be serialized cannot be saved anywhere, so they stay behind.
         }
@@ -484,10 +522,14 @@ export function createSession({
       const previous = current;
       if (previous && !takeOver) {
         const saved = yield* Effect.result(previous.autosave.flush);
-        if (Result.isFailure(saved)) return unsaved(saved.failure);
+        if (Result.isFailure(saved)) {
+          return unsaved(saved.failure);
+        }
       }
       const created = yield* Effect.result(transport.create({ name, snapshot: snapshot(stores) }));
-      if (Result.isFailure(created)) return failed(created.failure, refused(created.failure));
+      if (Result.isFailure(created)) {
+        return failed(created.failure, refused(created.failure));
+      }
       remember(created.success);
       const { id, name: createdName, revision } = created.success;
       yield* activate({ id, name: createdName, revision, stores }, { takeOver });
@@ -518,15 +560,23 @@ export function createSession({
   }
 
   function openNow(id: string): Promise<void> {
-    if (opening?.pending.id === id) return opening.done;
-    if (!opening && get().active?.id === id) return Promise.resolve();
+    if (opening?.pending.id === id) {
+      return opening.done;
+    }
+    if (!opening && get().active?.id === id) {
+      return Promise.resolve();
+    }
     // The newest request wins. Saving the active session continues regardless.
     opening?.fiber.interruptUnsafe();
     const pending: Pending = { operation: "open", id };
     const operation = Effect.gen(function* () {
       // A deletion that ran while this waited, such as Delete all, may have taken it away.
-      if (isDeleted(id)) return refuseDeleted();
-      if (current?.id === id) return navigation.show(id);
+      if (isDeleted(id)) {
+        return refuseDeleted();
+      }
+      if (current?.id === id) {
+        return navigation.show(id);
+      }
       const loaded = yield* Effect.result(load(id));
       if (Result.isFailure(loaded)) {
         failed(
@@ -541,7 +591,9 @@ export function createSession({
       remember(session);
       const stores = createStores(saved.browser.assembly);
       try {
-        if (!stores) throw new Error(`Unsupported assembly ${saved.browser.assembly}`);
+        if (!stores) {
+          throw new Error(`Unsupported assembly ${saved.browser.assembly}`);
+        }
         restore(stores, saved);
       } catch {
         setError({ tag: "operation", message: "This session's saved state cannot be restored." });
@@ -553,12 +605,16 @@ export function createSession({
       exclusive(pending, operation).pipe(
         Effect.ensuring(
           Effect.sync(() => {
-            if (opening?.pending === pending) opening = undefined;
+            if (opening?.pending === pending) {
+              opening = undefined;
+            }
           }),
         ),
       ),
     );
-    if (!task) return Promise.resolve();
+    if (!task) {
+      return Promise.resolve();
+    }
     opening = { pending, ...task };
     return task.done;
   }
@@ -566,11 +622,12 @@ export function createSession({
   function create({ name, assembly }: { name: string; assembly: string }): Promise<void> {
     const operation = Effect.gen(function* () {
       const stores = createStores(assembly);
-      if (!stores)
+      if (!stores) {
         return setError({
           tag: "operation",
           message: `The ${assembly} assembly is not supported.`,
         });
+      }
       yield* createAndOpen(name, stores, (error) =>
         error.code === "INVALID_INPUT"
           ? "Session names need 1 to 200 characters."
@@ -591,7 +648,9 @@ export function createSession({
       if (active && current?.id === id) {
         const saved = yield* Effect.result(current.autosave.flush);
         // While unreachable, its edits may still save, so it stays open with them.
-        if (Result.isFailure(saved) && unavailable(saved.failure)) return unsaved(saved.failure);
+        if (Result.isFailure(saved) && unavailable(saved.failure)) {
+          return unsaved(saved.failure);
+        }
         takeOver = Result.isFailure(saved);
         try {
           source = { name: active.name, snapshot: snapshot(active.stores) };
@@ -618,7 +677,9 @@ export function createSession({
       }
       const stores = createStores(source.snapshot.browser.assembly);
       try {
-        if (!stores) throw new Error(`Unsupported assembly ${source.snapshot.browser.assembly}`);
+        if (!stores) {
+          throw new Error(`Unsupported assembly ${source.snapshot.browser.assembly}`);
+        }
         restore(stores, source.snapshot);
       } catch {
         return setError({
@@ -643,10 +704,13 @@ export function createSession({
 
   function rename(name: string): void {
     const active = get().active;
-    if (!active || !current) return;
+    if (!active || !current) {
+      return;
+    }
     const parsed = sessionInputSchema.shape.name.safeParse(name);
-    if (!parsed.success)
+    if (!parsed.success) {
       return setError({ tag: "operation", message: "Session names need 1 to 200 characters." });
+    }
     setError({ tag: "none" }, { active: { ...active, name: parsed.data } });
     changeList((sessions) =>
       sessions.map((session) =>
@@ -658,12 +722,16 @@ export function createSession({
 
   function overwrite(): Promise<void> {
     const target = current;
-    if (!target) return Promise.resolve();
+    if (!target) {
+      return Promise.resolve();
+    }
     const operation = target.autosave.overwrite.pipe(
       Effect.catch((error) =>
         Effect.sync(() => {
           // Other failures end saving, which the save status reports.
-          if (current !== target || !unavailable(error)) return;
+          if (current !== target || !unavailable(error)) {
+            return;
+          }
           setError({ tag: "save", message: "Could not reach saved sessions. Try again." });
         }),
       ),
@@ -680,7 +748,9 @@ export function createSession({
     Effect.gen(function* () {
       const target = current?.id === id ? current : undefined;
       // A write the server already accepted finishes first, so no write follows the deletion.
-      if (target) yield* target.autosave.pause;
+      if (target) {
+        yield* target.autosave.pause;
+      }
       // Stop commands before DELETE can commit, including while its response is delayed.
       const renew = target && !target.ended.signal.aborted;
       target?.ended.abort();
@@ -689,14 +759,16 @@ export function createSession({
         if (target) {
           if (renew) {
             target.ended = new AbortController();
-            set({ active: { ...get().active!, signal: target.ended.signal } });
+            set({ active: { ...defined(get().active), signal: target.ended.signal } });
           }
           yield* target.autosave.resume;
         }
         return yield* Effect.fail(removed.failure);
       }
       changeList((sessions) => sessions.filter((session) => session.id !== id));
-      if (!target) return;
+      if (!target) {
+        return;
+      }
       setCurrent(undefined);
       set({ active: undefined, saveStatus: undefined });
       navigation.show(undefined);
@@ -726,7 +798,9 @@ export function createSession({
     sessions: readonly Session[],
     { reopen, keepActive = false }: { reopen: string | undefined; keepActive?: boolean },
   ) {
-    if (sessions.length === 0) return;
+    if (sessions.length === 0) {
+      return;
+    }
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
     void confirmDelete();
     const ids = new Set(sessions.map(({ id }) => id));
@@ -761,9 +835,13 @@ export function createSession({
       const target = keepActive ? undefined : current;
       let reopen: string | undefined;
       if (target) {
-        if (yield* closeSaved(target)) reopen = target.id;
+        if (yield* closeSaved(target)) {
+          reopen = target.id;
+        }
         // Its edits could not be saved, so it is deleted at once, like `remove`, before the rest.
-        else yield* deleteSession(target.id);
+        else {
+          yield* deleteSession(target.id);
+        }
       }
       const kept = keepActive ? current?.id : undefined;
       takeAway(
@@ -778,18 +856,23 @@ export function createSession({
   function takeDeletion() {
     const taken = deleting;
     deleting = undefined;
-    if (taken) set({ deleted: undefined });
+    if (taken) {
+      set({ deleted: undefined });
+    }
     return taken;
   }
 
   function undoDelete(): Promise<void> {
     const taken = takeDeletion();
-    if (!taken) return Promise.resolve();
+    if (!taken) {
+      return Promise.resolve();
+    }
     const ids = new Set(taken.sessions.map(({ id }) => id));
     changeList((listed) => [...listed.filter(({ id }) => !ids.has(id)), ...taken.sessions]);
     // Such as after history led back to one of them.
-    if (errorBanner.tag === "operation" && errorBanner.message === deletedError)
+    if (errorBanner.tag === "operation" && errorBanner.message === deletedError) {
       setError({ tag: "none" });
+    }
     // Never in place of a session opened or opening since, such as one being created, which
     // undoing should not close.
     return taken.reopen && !current && !opening && !get().pending
@@ -804,7 +887,9 @@ export function createSession({
    */
   const send = (id: string) =>
     Effect.suspend(() => {
-      if (confirming.has(id)) confirming.set(id, true);
+      if (confirming.has(id)) {
+        confirming.set(id, true);
+      }
       return transport.remove(id, { keepalive: true });
     }).pipe(
       Effect.catch((error) => (error.code === "NOT_FOUND" ? Effect.void : Effect.fail(error))),
@@ -823,9 +908,13 @@ export function createSession({
    */
   function confirm({ atOnce = false } = {}): Promise<void> {
     const taken = takeDeletion();
-    if (!taken) return confirmed;
+    if (!taken) {
+      return confirmed;
+    }
     const { sessions, keepActive } = taken;
-    for (const { id } of sessions) confirming.set(id, false);
+    for (const { id } of sessions) {
+      confirming.set(id, false);
+    }
     const sendAll = atOnce
       ? Effect.forEach(sessions, ({ id }) => Effect.result(send(id)), {
           concurrency: "unbounded",
@@ -840,7 +929,9 @@ export function createSession({
       // Including ones never sent after the server kept an earlier one.
       Effect.ensuring(
         Effect.sync(() => {
-          for (const { id } of sessions) confirming.delete(id);
+          for (const { id } of sessions) {
+            confirming.delete(id);
+          }
         }),
       ),
       Effect.catch((error) =>
@@ -857,7 +948,9 @@ export function createSession({
       ),
     );
     const task = run(operation);
-    if (task) confirmed = Promise.all([confirmed, task.done]).then(() => undefined);
+    if (task) {
+      confirmed = Promise.all([confirmed, task.done]).then(() => undefined);
+    }
     return confirmed;
   }
 
@@ -872,13 +965,21 @@ export function createSession({
    */
   function sendDeletion() {
     for (const [id, sent] of confirming) {
-      if (sent) continue;
+      if (sent) {
+        continue;
+      }
       confirming.set(id, true);
       Effect.runFork(Effect.ignore(transport.remove(id, { keepalive: true })));
     }
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
     void confirm({ atOnce: true });
   }
+
+  const finish = () => {
+    setCurrent(undefined);
+    set({ active: undefined, saveStatus: undefined });
+    navigation.show(undefined);
+  };
 
   function close({
     discard = false,
@@ -888,11 +989,6 @@ export function createSession({
     opening?.fiber.interruptUnsafe();
     const operation = Effect.gen(function* () {
       const target = current;
-      const finish = () => {
-        setCurrent(undefined);
-        set({ active: undefined, saveStatus: undefined });
-        navigation.show(undefined);
-      };
       if (target && discard) {
         finish();
         yield* Scope.close(target.scope, Exit.void);
@@ -911,13 +1007,21 @@ export function createSession({
       // deletions already being sent.
       yield* Effect.promise(() => confirmDelete());
       const changed = yield* Effect.result(Effect.tryPromise(async () => next()));
-      if (Result.isFailure(changed))
+      if (Result.isFailure(changed)) {
         return setError({ tag: "operation", message: "Could not change accounts. Try again." });
+      }
       outcome = "closed";
     });
     const task = run(exclusive({ operation: "close" }, operation));
     return task ? task.done.then(() => outcome) : Promise.resolve(outcome);
   }
+
+  // Saving cannot reliably finish while the tab closes, so ask the user to wait.
+  const warn = (event: BeforeUnloadEvent) => {
+    if (current?.autosave.dirty()) {
+      event.preventDefault();
+    }
+  };
 
   function start() {
     const lifetime = Scope.makeUnsafe();
@@ -925,12 +1029,10 @@ export function createSession({
     list();
     // Another tab may have changed the list.
     const refresh = () => list();
-    // Saving cannot reliably finish while the tab closes, so ask the user to wait.
-    const warn = (event: BeforeUnloadEvent) => {
-      if (current?.autosave.dirty()) event.preventDefault();
-    };
     const hidden = () => {
-      if (document.visibilityState === "hidden") sendDeletion();
+      if (document.visibilityState === "hidden") {
+        sendDeletion();
+      }
     };
     window.addEventListener("focus", refresh);
     window.addEventListener("beforeunload", warn);

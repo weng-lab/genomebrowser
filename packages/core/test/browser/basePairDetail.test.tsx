@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -9,15 +10,17 @@ import {
   createTrackStore,
   defineTrackModule,
   useBasePairDetail,
-  type TrackFetchContext,
 } from "../../src/lib";
+import type { TrackFetchContext } from "../../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 let root: Root | undefined;
 let container: HTMLDivElement;
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -36,7 +39,7 @@ function fixture(span = 100, width = 1000) {
     render: { full: DetailRenderer },
   });
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 0, end: span },
     trackWidth: width,
   });
@@ -48,7 +51,7 @@ function fixture(span = 100, width = 1000) {
 }
 async function mount() {
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
 }
 function expectDetails(values: string[]) {
@@ -135,7 +138,7 @@ it("buffers width changes and keeps fetching eligibility independent of letter v
   expectDetails(["bases", "bases"]);
 });
 it("keeps responsive widths and scale local to each browser sharing stores", async () => {
-  const observers: Array<(width: number) => void> = [];
+  const observers: ((width: number) => void)[] = [];
   class Observer {
     constructor(callback: ResizeObserverCallback) {
       observers.push((width) =>
@@ -174,7 +177,7 @@ it("ignores an obsolete detail request after the setting changes again", async (
   f.browserStore.getState().setBasePairDetail({ maxVisibleBases: 50 });
   await mount();
   await act(async () => root?.render(<GenomeBrowser sizing="fixed" {...f} />));
-  const resolve: Array<() => void> = [];
+  const resolve: (() => void)[] = [];
   f.fetch.mockImplementation(
     () =>
       new Promise<boolean>((done) => {
@@ -195,7 +198,7 @@ it("ignores an obsolete detail request after the setting changes again", async (
 it("validates initial settings and rejects invalid updates without changing the cutoff", () => {
   const f = fixture();
   expect(f.browserStore.getState().basePairDetail).toEqual({ maxVisibleBases: 100 });
-  for (const maxVisibleBases of [0, -1, 1.5, Infinity, NaN]) {
+  for (const maxVisibleBases of [0, -1, 1.5, Infinity, Number.NaN]) {
     expect(f.browserStore.getState().setBasePairDetail({ maxVisibleBases })).toMatchObject({
       ok: false,
       code: "INVALID_BASE_PAIR_DETAIL",
@@ -207,6 +210,6 @@ it("validates initial settings and rejects invalid updates without changing the 
         region: f.browserStore.getState().region,
         basePairDetail: { maxVisibleBases },
       }),
-    ).toThrow();
+    ).toThrow("Browser store input is invalid: basePairDetail");
   }
 });

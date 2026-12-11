@@ -26,7 +26,9 @@ export function parseCytobands(text: string): readonly Cytoband[] {
   const cytobands: Cytoband[] = [];
 
   for (const [index, sourceLine] of text.split(/\r\n?|\n/).entries()) {
-    if (sourceLine.trim().length === 0) continue;
+    if (sourceLine.trim().length === 0) {
+      continue;
+    }
 
     const fields = sourceLine.split("\t");
     if (fields.length !== 5) {

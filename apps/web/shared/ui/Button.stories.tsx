@@ -4,7 +4,11 @@ import Download from "@mui/icons-material/Download";
 import Stack from "@mui/material/Stack";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
-import { Button, type ButtonVariant } from "./Button";
+import { Button } from "./Button";
+import type { ButtonVariant } from "./Button";
+
+// One spy for every button in the stories, so the Actions panel logs their clicks.
+const onClick = fn();
 
 const meta = {
   title: "Primitives/Button",
@@ -13,7 +17,7 @@ const meta = {
     children: "Save changes",
     variant: "primary",
     size: "medium",
-    onClick: fn(),
+    onClick,
   },
 } satisfies Meta<typeof Button>;
 
@@ -34,18 +38,18 @@ const variants: { variant: ButtonVariant; label: string }[] = [
 
 /** Every semantic variant side by side at medium and small sizes. */
 export const AllVariants: Story = {
-  render: (args) => (
+  render: () => (
     <Stack spacing={2}>
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         {variants.map(({ variant, label }) => (
-          <Button key={variant} variant={variant} onClick={args.onClick}>
+          <Button key={variant} variant={variant} onClick={onClick}>
             {label}
           </Button>
         ))}
       </Stack>
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         {variants.map(({ variant, label }) => (
-          <Button key={variant} variant={variant} size="small" onClick={args.onClick}>
+          <Button key={variant} variant={variant} size="small" onClick={onClick}>
             {label}
           </Button>
         ))}
@@ -55,15 +59,15 @@ export const AllVariants: Story = {
 };
 
 export const WithIcons: Story = {
-  render: (args) => (
+  render: () => (
     <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-      <Button variant="primary" startIcon={<Add />} onClick={args.onClick}>
+      <Button variant="primary" startIcon={<Add />} onClick={onClick}>
         Add tracks
       </Button>
-      <Button variant="secondary" startIcon={<Download />} onClick={args.onClick}>
+      <Button variant="secondary" startIcon={<Download />} onClick={onClick}>
         Download SVG
       </Button>
-      <Button variant="danger-outline" startIcon={<DeleteOutline />} onClick={args.onClick}>
+      <Button variant="danger-outline" startIcon={<DeleteOutline />} onClick={onClick}>
         Delete all
       </Button>
     </Stack>
@@ -71,15 +75,15 @@ export const WithIcons: Story = {
 };
 
 export const States: Story = {
-  render: (args) => (
+  render: () => (
     <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-      <Button variant="primary" loading onClick={args.onClick}>
+      <Button variant="primary" loading onClick={onClick}>
         Saving…
       </Button>
-      <Button variant="primary" disabled onClick={args.onClick}>
+      <Button variant="primary" disabled onClick={onClick}>
         Disabled primary
       </Button>
-      <Button variant="secondary" disabled onClick={args.onClick}>
+      <Button variant="secondary" disabled onClick={onClick}>
         Disabled secondary
       </Button>
     </Stack>

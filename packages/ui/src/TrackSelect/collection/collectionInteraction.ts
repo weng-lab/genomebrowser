@@ -60,7 +60,9 @@ export function adaptTrackSelectInteraction(
 function assertValidTrackSelectInteraction(
   interaction: AnyTrackSelectInteraction,
 ): asserts interaction is AnyTrackSelectInteraction {
-  if (!isRecord(interaction)) throw new Error("TrackSelect interaction must be an object");
+  if (!isRecord(interaction)) {
+    throw new Error("TrackSelect interaction must be an object");
+  }
 
   const callbackNames = new Set(["onClick", "onHover", "onLeave"]);
   for (const [name, callback] of Object.entries(interaction)) {

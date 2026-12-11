@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
-import {
-  bamModule,
-  type BamRecord,
-  type BamConfig,
-  type BamData,
-} from "@weng-lab/genomebrowser-tracks/bam";
+import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
+import type { BamRecord, BamConfig, BamData } from "@weng-lab/genomebrowser-tracks/bam";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -52,7 +49,7 @@ describe("BAM hosted track", () => {
     "fetches overscan below the visible limit and recovers after crossing it (chromosome length %i)",
     async (chromosomeLength) => {
       readers.read.mockResolvedValue(
-        records.map((r) => ({ ...r, start: r.start + 100000, end: r.end + 100000 })),
+        records.map((r) => ({ ...r, start: r.start + 100_000, end: r.end + 100_000 })),
       );
       const trackStore = createTrackStore({
         modules: [bamModule],
@@ -65,11 +62,11 @@ describe("BAM hosted track", () => {
       });
       const browserStore = createBrowserStore({
         assembly: { id: "test", chromosomes: { chr1: chromosomeLength } },
-        region: { chromosome: "chr1", start: 100000, end: 117000 },
+        region: { chromosome: "chr1", start: 100_000, end: 117_000 },
         trackWidth: 1000,
       });
       container = document.createElement("div");
-      document.body.appendChild(container);
+      document.body.append(container);
       root = createRoot(container);
       await settle(() =>
         root?.render(
@@ -77,22 +74,22 @@ describe("BAM hosted track", () => {
         ),
       );
       const demand = readers.read.mock.calls.at(-1)![0];
-      expect(demand.end - demand.start).toBeGreaterThan(50000);
+      expect(demand.end - demand.start).toBeGreaterThan(50_000);
       expect(container.querySelectorAll("[data-bam-read]")).toHaveLength(3);
       const beforePan = readers.read.mock.calls.length;
       await settle(() => {
-        browserStore.getState().setRegion({ chromosome: "chr1", start: 100100, end: 117100 });
+        browserStore.getState().setRegion({ chromosome: "chr1", start: 100_100, end: 117_100 });
       });
       expect(readers.read).toHaveBeenCalledTimes(beforePan);
       expect(container.querySelectorAll("[data-bam-read]")).toHaveLength(3);
-      for (const span of [49999, 50000, 50001, 17000]) {
+      for (const span of [49_999, 50_000, 50_001, 17_000]) {
         const before = readers.read.mock.calls.length;
         await settle(() => {
           browserStore
             .getState()
-            .setRegion({ chromosome: "chr1", start: 100000, end: 100000 + span });
+            .setRegion({ chromosome: "chr1", start: 100_000, end: 100_000 + span });
         });
-        if (span >= 50000) {
+        if (span >= 50_000) {
           expect(readers.read).toHaveBeenCalledTimes(before);
           expect(container.textContent).toContain("Zoom below 50,000 bp to see reads");
           expect(container.querySelectorAll("[data-bam-read]")).toHaveLength(0);
@@ -124,7 +121,7 @@ describe("BAM hosted track", () => {
       trackWidth: 1000,
     });
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await settle(() =>
       root?.render(
@@ -177,7 +174,7 @@ describe("BAM hosted track", () => {
     const updates: Partial<BamConfig>[] = [
       { indexUrl: "SECOND_INDEX" },
       { url: "SECOND_BAM" },
-      { maxWindow: 100000 },
+      { maxWindow: 100_000 },
       { sequenceUrl: "https://example.test/reference.2bit" },
     ];
     for (const config of updates) {
@@ -204,12 +201,12 @@ it.each(bamModule.displays)(
       ],
     });
     const browserStore = createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 1000000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1_000_000 } },
       region: { chromosome: "chr1", start: 100, end: 220 },
       trackWidth: 1000,
     });
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await settle(() =>
       root?.render(
@@ -244,13 +241,13 @@ it.each(bamModule.displays)(
       referenceError: "Reference failed",
     };
     await settle(() => {
-      trackStore.getState().updateTrack("bam", { config: { maxWindow: 100000 } });
+      trackStore.getState().updateTrack("bam", { config: { maxWindow: 100_000 } });
     });
     label("BAM data unavailable");
     expect(container.textContent).not.toContain("Reference unavailable");
     expect(container.querySelector("[data-bam-section]")).toBeNull();
     await settle(() => {
-      browserStore.getState().setRegion({ chromosome: "chr1", start: 100, end: 100100 });
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 100, end: 100_100 });
     });
     label("Zoom below 100,000 bp to see reads");
     expect(container.textContent).not.toContain("BAM data unavailable");

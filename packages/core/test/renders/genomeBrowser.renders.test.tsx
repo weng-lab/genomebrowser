@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { renderWithProbe, type Probe, type RenderReport } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe, RenderReport } from "@weng-lab/render-probe";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
@@ -17,7 +18,9 @@ async function revealTrackActions(probe: Probe, title: string) {
   const opener = document.querySelector<HTMLButtonElement>(
     `button[aria-label="Actions for track ${title}"]`,
   );
-  if (opener) await probe.measure(() => opener.click());
+  if (opener) {
+    await probe.measure(() => opener.click());
+  }
 }
 
 function TestRenderer({ color }: { color: string }) {
@@ -43,8 +46,11 @@ const slowModule = defineTrackModule({
   configSchema: z.object({}),
   fetch: () =>
     new Promise<null>((resolve) => {
-      if (slowRequests) slowRequests.push(() => resolve(null));
-      else resolve(null);
+      if (slowRequests) {
+        slowRequests.push(() => resolve(null));
+      } else {
+        resolve(null);
+      }
     }),
   render: { full: TestRenderer },
 });
@@ -94,9 +100,9 @@ async function mountBrowser({
 }: { slowTrack?: boolean; tooltipTrack?: boolean } = {}) {
   const browserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 0, end: 1_000 },
+    region: { chromosome: "chr1", start: 0, end: 1000 },
     marginWidth: 100,
-    trackWidth: 1_000,
+    trackWidth: 1000,
     titleSize: 10,
   });
   const trackStore = createTrackStore({
@@ -323,7 +329,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const { probe, browserStore } = await mountBrowser();
 
     const report = await probe.measure(() =>
-      browserStore.getState().setRegion({ chromosome: "chr1", start: 500, end: 1_500 }),
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 500, end: 1500 }),
     );
 
     // Necessary: every row renders once for the new region; the pan keeps each track's
@@ -351,7 +357,9 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const panTarget = Array.from(svg?.querySelectorAll<SVGGElement>("g") ?? []).find(
       (group) => group.style.cursor === "grab",
     );
-    if (!svg || !panTarget) throw new Error("Expected a pannable track");
+    if (!svg || !panTarget) {
+      throw new Error("Expected a pannable track");
+    }
     installSvgCoordinates(svg);
     installPointerCapture(panTarget);
 
@@ -368,7 +376,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     expect(browserStore.getState().region).toEqual({
       chromosome: "chr1",
       start: 200,
-      end: 1_200,
+      end: 1200,
     });
     expect(budget(report)).toMatchInlineSnapshot(`
       {
@@ -392,7 +400,9 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const panTarget = Array.from(svg?.querySelectorAll<SVGGElement>("g") ?? []).find(
       (group) => group.style.cursor === "grab",
     );
-    if (!svg || !panTarget) throw new Error("Expected a pannable track");
+    if (!svg || !panTarget) {
+      throw new Error("Expected a pannable track");
+    }
     installSvgCoordinates(svg);
     installPointerCapture(panTarget);
 
@@ -405,7 +415,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
       panTarget.dispatchEvent(pointerEvent("pointermove", 300)),
     );
     const interrupted = await probe.measure(() => window.dispatchEvent(new Event("blur")));
-    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 1_000 });
+    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 1000 });
     expect(panTarget.style.cursor).toBe("grab");
     expect(budget(started)).toMatchInlineSnapshot(`
       {
@@ -460,7 +470,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     // resolve at once and the third track's request stays pending. Necessary: every
     // row renders once for the new region, then each fast row once for its data.
     const commit = await probe.measure(() =>
-      browserStore.getState().setRegion({ chromosome: "chr1", start: 3_000, end: 4_000 }),
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 3000, end: 4000 }),
     );
     expect(requests).toHaveLength(1);
     expect(budget(commit)).toMatchInlineSnapshot(`
@@ -503,7 +513,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     // the width debounce to settle. Necessary: every row renders once for the new
     // width and once for its new data; the view, stack, and Highlights once.
     const report = await probe.measure(async () => {
-      browserStore.getState().setTrackWidth(1_200);
+      browserStore.getState().setTrackWidth(1200);
       await new Promise((resolve) => {
         setTimeout(resolve, 250);
       });
@@ -806,7 +816,9 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const target = Array.from(document.querySelectorAll("#browserSVG text")).find(
       (text) => text.textContent === "second (full)",
     );
-    if (!target) throw new Error("Expected a track title");
+    if (!target) {
+      throw new Error("Expected a track title");
+    }
 
     const opened = await probe.measure(() =>
       target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })),
@@ -856,7 +868,9 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const { probe } = await mountBrowser();
     await revealTrackActions(probe, "second");
     const button = document.querySelector('[aria-label="Settings for second"]');
-    if (!button) throw new Error("Expected a settings button");
+    if (!button) {
+      throw new Error("Expected a settings button");
+    }
 
     const report = await probe.measure(() =>
       button.dispatchEvent(new MouseEvent("click", { bubbles: true })),
@@ -887,7 +901,9 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const { probe, trackStore } = await mountBrowser();
     await revealTrackActions(probe, "second");
     const button = document.querySelector('[aria-label="Settings for second"]');
-    if (!button) throw new Error("Expected a settings button");
+    if (!button) {
+      throw new Error("Expected a settings button");
+    }
     await probe.measure(() => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
     const report = await probe.measure(() => trackStore.getState().setPinnedTrackIds(["second"]));

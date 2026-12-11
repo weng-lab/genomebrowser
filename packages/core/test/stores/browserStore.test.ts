@@ -1,11 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import {
-  createBrowserStore,
-  hg38,
-  type AssemblyDefinition,
-  type BrowserStoreInput,
-  type GenomicRegion,
-} from "../../src/lib";
+import { createBrowserStore, hg38 } from "../../src/lib";
+import type { AssemblyDefinition, BrowserStoreInput, GenomicRegion } from "../../src/lib";
 
 const testAssembly: AssemblyDefinition = {
   id: "test",
@@ -389,7 +384,9 @@ describe("createBrowserStore", () => {
     store.getState().addHighlight(highlight);
     expect(store.getState().highlights).toEqual([highlight]);
     const invalid = { ...highlight, type: "unknown" as "outlined" };
-    expect(() => createBrowserStore({ ...input, highlights: [invalid] })).toThrow();
+    expect(() => createBrowserStore({ ...input, highlights: [invalid] })).toThrow(
+      "Browser store input is invalid: highlights",
+    );
     expect(store.getState().addHighlight(invalid)).toMatchObject({
       ok: false,
       code: "INVALID_HIGHLIGHT",
@@ -441,7 +438,9 @@ describe("createBrowserStore", () => {
     const first = { id: "first", region: { start: 1, end: 2 }, color: "red" };
     const second = { id: "second", region: { start: 3, end: 4 }, color: "blue" };
     const third = { id: "third", region: { start: 5, end: 6 }, color: "green" };
-    for (const highlight of [first, second, third]) store.getState().addHighlight(highlight);
+    for (const highlight of [first, second, third]) {
+      store.getState().addHighlight(highlight);
+    }
     const notify = vi.fn<() => void>();
     store.subscribe(notify);
 

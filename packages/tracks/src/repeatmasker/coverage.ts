@@ -46,7 +46,9 @@ export function coverageCells(data: CoverageData, region: GenomicRegion, width: 
     }
   }
   return bins.flatMap((bin, index) => {
-    if (bin.covered <= 0) return [];
+    if (bin.covered <= 0) {
+      return [];
+    }
     const start = region.start + index * bpPerBin;
     const end = Math.min(region.end, start + bpPerBin);
     const item: CoverageSummary = {

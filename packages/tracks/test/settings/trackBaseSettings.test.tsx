@@ -6,13 +6,16 @@ import {
   defineTrackModule,
   GenomeBrowser,
   hg38,
-  type TrackBase,
-  type TrackMutationResult,
-  type TrackStoreInstance,
-  type TrackUpdate,
+} from "@weng-lab/genomebrowser";
+import type {
+  TrackBase,
+  TrackMutationResult,
+  TrackStoreInstance,
+  TrackUpdate,
 } from "@weng-lab/genomebrowser";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { bigBedModule } from "../../src/bigbed";
@@ -482,7 +485,9 @@ async function mountBigBedBaseSettings(
 
 function getInput(label: string) {
   const input = getOptionalInput(label);
-  if (!input) throw new Error(`Could not find input labeled ${label}`);
+  if (!input) {
+    throw new Error(`Could not find input labeled ${label}`);
+  }
   return input;
 }
 
@@ -498,13 +503,17 @@ function getOptionalInput(label: string) {
 
 function getSelect(label: string) {
   const select = getOptionalSelect(label);
-  if (!select) throw new Error(`Could not find select labeled ${label}`);
+  if (!select) {
+    throw new Error(`Could not find select labeled ${label}`);
+  }
   return select;
 }
 
 function getOptionalSelect(label: string) {
   const select = container?.querySelector<HTMLElement>('[role="combobox"]');
-  if (!select) return undefined;
+  if (!select) {
+    return undefined;
+  }
 
   const labelIds = select.getAttribute("aria-labelledby")?.split(" ") ?? [];
   return labelIds.some((id) => document.getElementById(id)?.textContent?.trim() === label)
@@ -514,7 +523,9 @@ function getOptionalSelect(label: string) {
 
 function getSelectInput() {
   const input = container?.querySelector<HTMLInputElement>(".MuiSelect-nativeInput");
-  if (!input) throw new Error("Could not find native select input");
+  if (!input) {
+    throw new Error("Could not find native select input");
+  }
   return input;
 }
 
@@ -522,7 +533,9 @@ function getButton(label: string) {
   const button = Array.from(container?.querySelectorAll<HTMLButtonElement>("button") ?? []).find(
     (candidate) => candidate.getAttribute("aria-label") === label,
   );
-  if (!button) throw new Error(`Could not find button labeled ${label}`);
+  if (!button) {
+    throw new Error(`Could not find button labeled ${label}`);
+  }
   return button;
 }
 
@@ -533,13 +546,17 @@ function clickButton(label: string) {
 function getFieldRow(control: Element) {
   const item = getFieldItem(control);
   const row = item.parentElement;
-  if (!row) throw new Error("Could not find field row");
+  if (!row) {
+    throw new Error("Could not find field row");
+  }
   return row;
 }
 
 function getFieldItem(control: Element) {
   const field = control.closest(".MuiFormControl-root");
-  if (!field) throw new Error("Could not find field");
+  if (!field) {
+    throw new Error("Could not find field");
+  }
   const parent = field.parentElement;
   const hasDimensionAction = Array.from(parent?.children ?? []).some((child) =>
     child.matches('button[aria-label^="Apply "]'),
@@ -549,7 +566,9 @@ function getFieldItem(control: Element) {
 
 function updateInput(input: HTMLInputElement, value: string) {
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Input value setter is unavailable");
+  if (!valueSetter) {
+    throw new Error("Input value setter is unavailable");
+  }
   act(() => {
     valueSetter.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -564,9 +583,12 @@ function blurInput(label: string) {
 
 async function openTrackSettings(title: string) {
   const opener = container?.querySelector(`button[aria-label="Actions for track ${title}"]`);
-  if (opener)
+  if (opener) {
     await act(async () => opener.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  }
   const button = document.querySelector(`button[aria-label="Settings for ${title}"]`);
-  if (!button) throw new Error(`Missing settings for ${title}`);
+  if (!button) {
+    throw new Error(`Missing settings for ${title}`);
+  }
   await act(async () => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 }

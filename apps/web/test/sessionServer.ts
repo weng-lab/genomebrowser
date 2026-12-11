@@ -2,17 +2,11 @@ import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { vi } from "vitest";
 import { accountSettingsSchema, agentPreferencesSchema } from "../features/account/settings";
 import { maxSessionBytes } from "../features/browser/limits";
-import {
-  defaultCollectionName,
-  type Collection,
-  type NewTrack,
-} from "../features/collections/schema";
+import { defaultCollectionName } from "../features/collections/schema";
+import type { Collection, NewTrack } from "../features/collections/schema";
 import { sessionInputSchema, sessionUpdateSchema } from "../features/sessions/schema";
-import {
-  applySessionPatch,
-  sessionPatchRequestSchema,
-  type SessionPatch,
-} from "../features/sessions/syncSchema";
+import { applySessionPatch, sessionPatchRequestSchema } from "../features/sessions/syncSchema";
+import type { SessionPatch } from "../features/sessions/syncSchema";
 
 type Request = {
   method: string;
@@ -142,11 +136,15 @@ export function installSessionServer() {
 
   // Listing collections, and saving tracks to the default collection. The Library needs no server.
   function collectionsRoute(url: URL, init: RequestInit) {
-    if (!server.user) return rejected("UNAUTHENTICATED", 401);
-    if (url.pathname === "/api/collections" && (init.method ?? "GET") === "GET")
+    if (!server.user) {
+      return rejected("UNAUTHENTICATED", 401);
+    }
+    if (url.pathname === "/api/collections" && (init.method ?? "GET") === "GET") {
       return json({ collections: server.collections });
-    if (url.pathname !== "/api/collections/default/tracks")
+    }
+    if (url.pathname !== "/api/collections/default/tracks") {
       throw new Error(`Unexpected request ${url.pathname}`);
+    }
     const { tracks } = JSON.parse(init.body as string) as { tracks: NewTrack[] };
     const added = tracks.map((track) => ({ ...track, id: crypto.randomUUID() }));
     const now = new Date();
@@ -189,10 +187,14 @@ export function installSessionServer() {
 
   function handleSettings(method: string, body: unknown) {
     const owner = server.user;
-    if (!owner) return rejected("UNAUTHENTICATED", 401);
+    if (!owner) {
+      return rejected("UNAUTHENTICATED", 401);
+    }
     if (method === "PUT") {
       const input = accountSettingsSchema.safeParse(body);
-      if (!input.success) return rejected("INVALID_INPUT", 400);
+      if (!input.success) {
+        return rejected("INVALID_INPUT", 400);
+      }
       server.remoteControl.set(owner, input.data.remoteControl);
     }
     return json({ remoteControl: server.remoteControl.get(owner) ?? true });
@@ -200,8 +202,12 @@ export function installSessionServer() {
 
   function handle({ method, id, body, bytes }: Request) {
     const owner = server.user;
-    if (!owner) return rejected("UNAUTHENTICATED", 401);
-    if (bytes > maxSessionBytes) return rejected("INVALID_INPUT", 400);
+    if (!owner) {
+      return rejected("UNAUTHENTICATED", 401);
+    }
+    if (bytes > maxSessionBytes) {
+      return rejected("INVALID_INPUT", 400);
+    }
     if (!id && method === "GET") {
       return json(
         [...stored]
@@ -212,23 +218,32 @@ export function installSessionServer() {
     }
     if (!id && method === "POST") {
       const input = sessionInputSchema.safeParse(body);
-      if (!input.success) return rejected("INVALID_INPUT", 400);
+      if (!input.success) {
+        return rejected("INVALID_INPUT", 400);
+      }
       const id = server.add(input.data.name, input.data.snapshot, owner);
       return json(metadata(id, stored.get(id)!));
     }
     const session = id ? stored.get(id) : undefined;
-    if (!id || !session || session.owner !== owner) return rejected("NOT_FOUND", 404);
-    if (method === "GET") return json({ ...metadata(id, session), snapshot: session.snapshot });
+    if (!id || !session || session.owner !== owner) {
+      return rejected("NOT_FOUND", 404);
+    }
+    if (method === "GET") {
+      return json({ ...metadata(id, session), snapshot: session.snapshot });
+    }
     if (method === "DELETE") {
       stored.delete(id);
       return new Response(null, { status: 204 });
     }
     if (method === "PATCH") {
       const parsed = sessionPatchRequestSchema.safeParse(body);
-      if (!parsed.success) return rejected("INVALID_INPUT", 400);
+      if (!parsed.success) {
+        return rejected("INVALID_INPUT", 400);
+      }
       const { saveId, patch } = parsed.data;
-      if (session.recentSaveIds.includes(saveId))
+      if (session.recentSaveIds.includes(saveId)) {
         return json({ ...metadata(id, session), snapshot: session.snapshot });
+      }
       let next: { name: string; snapshot: SessionSnapshot };
       try {
         next = applySessionPatch({ name: session.name, snapshot: session.snapshot }, patch);
@@ -247,13 +262,19 @@ export function installSessionServer() {
       return json({ ...metadata(id, session), snapshot: session.snapshot });
     }
     const parsed = sessionUpdateSchema.safeParse(body);
-    if (!parsed.success) return rejected("INVALID_INPUT", 400);
+    if (!parsed.success) {
+      return rejected("INVALID_INPUT", 400);
+    }
     const { revision, saveId, ...input } = parsed.data;
-    if (session.recentSaveIds.at(-1) === saveId && session.revision === revision + 1)
+    if (session.recentSaveIds.at(-1) === saveId && session.revision === revision + 1) {
       return json(metadata(id, session));
-    if (input.snapshot.browser.assembly !== session.snapshot.browser.assembly)
+    }
+    if (input.snapshot.browser.assembly !== session.snapshot.browser.assembly) {
       return rejected("ASSEMBLY_CHANGED", 409);
-    if (session.revision !== revision) return rejected("CONFLICT", 409);
+    }
+    if (session.revision !== revision) {
+      return rejected("CONFLICT", 409);
+    }
     Object.assign(session, {
       ...input,
       revision: revision + 1,
@@ -266,13 +287,18 @@ export function installSessionServer() {
   async function serveFile(file: Uint8Array | number | "silent", init: RequestInit) {
     const signal = init.signal ?? undefined;
     signal?.throwIfAborted();
-    if (file === "silent")
+    if (file === "silent") {
       return new Promise<never>((_, reject) => {
         signal?.addEventListener("abort", () => reject(signal.reason));
       });
-    if (typeof file === "number") return new Response(null, { status: file });
+    }
+    if (typeof file === "number") {
+      return new Response(null, { status: file });
+    }
     const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init.headers).get("Range") ?? "");
-    if (!range) return new Response(file.slice(), { status: 200 });
+    if (!range) {
+      return new Response(file.slice(), { status: 200 });
+    }
     const start = Number(range[1]);
     const end = Math.min(Number(range[2]), file.length - 1);
     return new Response(file.slice(start, end + 1), {
@@ -283,27 +309,43 @@ export function installSessionServer() {
 
   async function fetch(input: string, init: RequestInit = {}) {
     const file = server.files.get(input);
-    if (file !== undefined) return serveFile(file, init);
+    if (file !== undefined) {
+      return serveFile(file, init);
+    }
     const url = new URL(input, "http://localhost");
-    if (/^\/api\/sessions\/[^/]+\/commands$/.test(url.pathname)) return server.replies(input, init);
-    if (url.pathname === "/api/screen-graphql") return server.screenGraphql(input, init);
-    if (/^\/api\/sessions\/[^/]+\/agent-thread$/.test(url.pathname))
+    if (/^\/api\/sessions\/[^/]+\/commands$/.test(url.pathname)) {
+      return server.replies(input, init);
+    }
+    if (url.pathname === "/api/screen-graphql") {
+      return server.screenGraphql(input, init);
+    }
+    if (/^\/api\/sessions\/[^/]+\/agent-thread$/.test(url.pathname)) {
       return server.agentThread(input, init);
+    }
     if (url.pathname === "/api/account/agent-preferences") {
       const owner = server.user;
-      if (!owner) return rejected("UNAUTHENTICATED", 401);
+      if (!owner) {
+        return rejected("UNAUTHENTICATED", 401);
+      }
       if (init.method === "PUT") {
-        if (typeof init.body !== "string") throw new Error("Expected a JSON preferences body");
+        if (typeof init.body !== "string") {
+          throw new Error("Expected a JSON preferences body");
+        }
         const input = agentPreferencesSchema.safeParse(JSON.parse(init.body));
-        if (!input.success) return rejected("INVALID_INPUT", 400);
+        if (!input.success) {
+          return rejected("INVALID_INPUT", 400);
+        }
         server.agentPreferences.set(owner, input.data.text.trim());
       }
       return json({ text: server.agentPreferences.get(owner) ?? "" });
     }
-    if (url.pathname.startsWith("/api/collections")) return collectionsRoute(url, init);
+    if (url.pathname.startsWith("/api/collections")) {
+      return collectionsRoute(url, init);
+    }
     const settings = url.pathname === "/api/account/settings";
-    if (!settings && !url.pathname.startsWith("/api/sessions"))
+    if (!settings && !url.pathname.startsWith("/api/sessions")) {
       throw new Error(`Unexpected request ${input}`);
+    }
     if (init.body !== undefined && init.body !== null && typeof init.body !== "string") {
       throw new Error(`Expected string request body for ${input}`);
     }
@@ -315,14 +357,18 @@ export function installSessionServer() {
       bytes: rawBody ? new TextEncoder().encode(rawBody).byteLength : 0,
       keepalive: init.keepalive,
     };
-    if (settings)
+    if (settings) {
       server.settingsRequests.push(
         (request.body as { remoteControl?: boolean } | undefined)?.remoteControl ?? "GET",
       );
-    else requests.push(request);
+    } else {
+      requests.push(request);
+    }
     const signal = init.signal ?? undefined;
     const aborted = new Promise<never>((_, reject) => {
-      if (signal?.aborted) reject(signal.reason);
+      if (signal?.aborted) {
+        reject(signal.reason);
+      }
       signal?.addEventListener("abort", () => reject(signal.reason));
     });
     const index = gates.findIndex((gate) => gate.method === request.method);
@@ -335,7 +381,9 @@ export function installSessionServer() {
       return response;
     }
     const gated = gate ? await Promise.race([gate.gate, aborted]) : undefined;
-    if (gated !== "lost") return gated ?? respond();
+    if (gated !== "lost") {
+      return gated ?? respond();
+    }
     respond();
     throw new TypeError("Failed to fetch");
   }

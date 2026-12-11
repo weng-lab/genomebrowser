@@ -6,13 +6,17 @@ import Divider from "@mui/material/Divider";
 import { useState } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { useCollections } from "../CollectionsProvider";
-import { defaultCollectionName, type NewTrack } from "../schema";
-import { newTrack, type TrackRow } from "../views";
+import { defaultCollectionName } from "../schema";
+import type { NewTrack } from "../schema";
+import { newTrack } from "../views";
+import type { TrackRow } from "../views";
 
 type Anchor = HTMLElement | null;
 
 /** Where tracks go: one of the user's collections, the default one before it exists, or a new one. */
 export type Target = { kind: "collection"; id: string } | { kind: "default" } | { kind: "new" };
+
+const ids = (rows: readonly TrackRow[]) => rows.map(({ id }) => id);
 
 /**
  * Copying, moving, and removing tracks listed in `sourceId`, the user's collection the page
@@ -27,22 +31,27 @@ export function useTrackActions(
   const copyTracks = useCollections((state) => state.copyTracks);
   const moveTracks = useCollections((state) => state.moveTracks);
   const removeTracks = useCollections((state) => state.removeTracks);
-  const ids = (rows: readonly TrackRow[]) => rows.map(({ id }) => id);
   return {
     copy(rows: readonly TrackRow[], target: Target) {
-      if (target.kind === "new") return onNewCollection(rows.map(newTrack));
+      if (target.kind === "new") {
+        return onNewCollection(rows.map(newTrack));
+      }
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
       void (target.kind === "collection" && sourceId
         ? copyTracks(sourceId, target.id, ids(rows))
         : addTracks(target.kind === "collection" ? target.id : undefined, rows.map(newTrack)));
     },
     move(rows: readonly TrackRow[], targetId: string) {
-      // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-      if (sourceId) void moveTracks(sourceId, targetId, ids(rows));
+      if (sourceId) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+        void moveTracks(sourceId, targetId, ids(rows));
+      }
     },
     remove(rows: readonly TrackRow[]) {
-      // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-      if (sourceId) void removeTracks(sourceId, ids(rows));
+      if (sourceId) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+        void removeTracks(sourceId, ids(rows));
+      }
     },
   };
 }

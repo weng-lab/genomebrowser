@@ -1,7 +1,9 @@
 import type { BrowserStoreInstance, MutationFailure } from "@weng-lab/genomebrowser";
 import { z } from "zod";
-import { create, type StoreApi, type UseBoundStore } from "zustand";
-import { regionGroupSchema, type RegionGroup } from "./regionGroupSchema";
+import { create } from "zustand";
+import type { StoreApi, UseBoundStore } from "zustand";
+import { regionGroupSchema } from "./regionGroupSchema";
+import type { RegionGroup } from "./regionGroupSchema";
 import { colorInTurn } from "./regionColor";
 
 export type RegionGroupErrorCode = "GROUP_NOT_FOUND" | "REGION_NOT_FOUND" | "INVALID_GROUP";
@@ -14,7 +16,9 @@ const groupEditSchema = regionGroupSchema.pick({ name: true, color: true });
 
 function parseEdit(edit: GroupEdit) {
   const result = groupEditSchema.safeParse(edit);
-  if (result.success) return { ok: true, edit: result.data } as const;
+  if (result.success) {
+    return { ok: true, edit: result.data } as const;
+  }
   return {
     ok: false,
     code: "INVALID_GROUP",
@@ -60,7 +64,9 @@ export type RegionGroupStoreInstance = UseBoundStore<StoreApi<RegionGroupState>>
 export function newGroupDefaults(groups: readonly RegionGroup[]) {
   const names = new Set(groups.map((group) => group.name));
   let number = groups.length + 1;
-  while (names.has(`Group ${number}`)) number++;
+  while (names.has(`Group ${number}`)) {
+    number++;
+  }
   return {
     name: `Group ${number}`,
     color: colorInTurn(groups.length),
@@ -80,26 +86,31 @@ export function normalizeGroups(
   let changed = false;
   const normalized = groups.map((group) => {
     const regionIds = group.regionIds.filter((id) => ungrouped.delete(id));
-    if (regionIds.length === group.regionIds.length) return group;
+    if (regionIds.length === group.regionIds.length) {
+      return group;
+    }
     changed = true;
     return { ...group, regionIds };
   });
   return changed ? normalized : groups;
 }
 
+const regionNotFound = (regionId: string) =>
+  ({
+    ok: false,
+    code: "REGION_NOT_FOUND",
+    error: `No saved region has ID ${regionId}.`,
+  }) as const;
+
+const groupNotFound = (groupId: string) =>
+  ({ ok: false, code: "GROUP_NOT_FOUND", error: `No group has ID ${groupId}.` }) as const;
+
 /** Region groups that follow `browserStore`'s highlights for the store's lifetime. */
 export function createRegionGroupStore(browserStore: BrowserStoreInstance) {
+  const hasRegion = (regionId: string) =>
+    browserStore.getState().highlights.some((highlight) => highlight.id === regionId);
+
   const useRegionGroupStore = create<RegionGroupState>()((set, get) => {
-    const hasRegion = (regionId: string) =>
-      browserStore.getState().highlights.some((highlight) => highlight.id === regionId);
-    const regionNotFound = (regionId: string) =>
-      ({
-        ok: false,
-        code: "REGION_NOT_FOUND",
-        error: `No saved region has ID ${regionId}.`,
-      }) as const;
-    const groupNotFound = (groupId: string) =>
-      ({ ok: false, code: "GROUP_NOT_FOUND", error: `No group has ID ${groupId}.` }) as const;
     const findGroup = (groupId: string) => get().groups.find((group) => group.id === groupId);
 
     /** The groups with `regionId` taken out. */
@@ -109,7 +120,9 @@ export function createRegionGroupStore(browserStore: BrowserStoreInstance) {
         regionIds: group.regionIds.filter((id) => id !== regionId),
       }));
     const editOne = (groupId: string, edit: Partial<RegionGroup>): RegionGroupResult => {
-      if (!findGroup(groupId)) return groupNotFound(groupId);
+      if (!findGroup(groupId)) {
+        return groupNotFound(groupId);
+      }
       set({
         groups: get().groups.map((group) => (group.id === groupId ? { ...group, ...edit } : group)),
       });
@@ -119,9 +132,13 @@ export function createRegionGroupStore(browserStore: BrowserStoreInstance) {
       groups: [],
       createGroup: (edit, regionIds = []) => {
         const missing = regionIds.find((regionId) => !hasRegion(regionId));
-        if (missing !== undefined) return regionNotFound(missing);
+        if (missing !== undefined) {
+          return regionNotFound(missing);
+        }
         const parsed = parseEdit(edit);
-        if (!parsed.ok) return parsed;
+        if (!parsed.ok) {
+          return parsed;
+        }
         const id = crypto.randomUUID();
         const { name, color } = parsed.edit;
         const members = [...new Set(regionIds)];
@@ -138,8 +155,12 @@ export function createRegionGroupStore(browserStore: BrowserStoreInstance) {
         return { ok: true, id };
       },
       addToGroup: (regionId, groupId) => {
-        if (!hasRegion(regionId)) return regionNotFound(regionId);
-        if (!findGroup(groupId)) return groupNotFound(groupId);
+        if (!hasRegion(regionId)) {
+          return regionNotFound(regionId);
+        }
+        if (!findGroup(groupId)) {
+          return groupNotFound(groupId);
+        }
         const groups = withoutRegion(regionId).map((group) =>
           group.id === groupId ? { ...group, regionIds: [...group.regionIds, regionId] } : group,
         );
@@ -147,25 +168,35 @@ export function createRegionGroupStore(browserStore: BrowserStoreInstance) {
         return { ok: true };
       },
       removeFromGroup: (regionId) => {
-        if (!hasRegion(regionId)) return regionNotFound(regionId);
+        if (!hasRegion(regionId)) {
+          return regionNotFound(regionId);
+        }
         set({ groups: withoutRegion(regionId) });
         return { ok: true };
       },
       editGroup: (groupId, edit) => {
-        if (!findGroup(groupId)) return groupNotFound(groupId);
+        if (!findGroup(groupId)) {
+          return groupNotFound(groupId);
+        }
         const parsed = parseEdit(edit);
-        if (!parsed.ok) return parsed;
+        if (!parsed.ok) {
+          return parsed;
+        }
         return editOne(groupId, parsed.edit);
       },
       setCollapsed: (groupId, collapsed) => editOne(groupId, { collapsed }),
       ungroup: (groupId) => {
-        if (!findGroup(groupId)) return groupNotFound(groupId);
+        if (!findGroup(groupId)) {
+          return groupNotFound(groupId);
+        }
         set({ groups: get().groups.filter((group) => group.id !== groupId) });
         return { ok: true };
       },
       deleteGroup: (groupId) => {
         const group = findGroup(groupId);
-        if (!group) return groupNotFound(groupId);
+        if (!group) {
+          return groupNotFound(groupId);
+        }
         set({ groups: get().groups.filter(({ id }) => id !== groupId) });
         browserStore.getState().removeHighlights(group.regionIds);
         return { ok: true };
@@ -178,14 +209,18 @@ export function createRegionGroupStore(browserStore: BrowserStoreInstance) {
   });
 
   browserStore.subscribe((state, previous) => {
-    if (state.highlights === previous.highlights) return;
+    if (state.highlights === previous.highlights) {
+      return;
+    }
     const { groups } = useRegionGroupStore.getState();
     const normalized = normalizeGroups(
       groups,
       state.highlights.map((highlight) => highlight.id),
     );
     // Leave the groups alone, and unsaved, when no member changed.
-    if (normalized !== groups) useRegionGroupStore.setState({ groups: normalized });
+    if (normalized !== groups) {
+      useRegionGroupStore.setState({ groups: normalized });
+    }
   });
 
   return useRegionGroupStore;

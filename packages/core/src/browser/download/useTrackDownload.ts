@@ -3,6 +3,7 @@ import { useBrowserSvg } from "../svg/browserSvgState";
 import { useDataController, useGenomeBrowser } from "../state/browserContextState";
 import type { TrackStore } from "../state/trackStore";
 import { createTrackSvg, saveTrackImage, svgToPng } from "./trackImage";
+import { defined } from "../../invariants";
 
 export type TrackImageFormat = "svg" | "png";
 
@@ -19,7 +20,7 @@ export type TrackDownload = {
   /** Selected track if it is a ruler, otherwise the first ruler in display order, or null. */
   rulerTrackId: string | null;
   /** Resolves true when a download is initiated, false on failure or cancellation. */
-  download(format: TrackImageFormat, options?: TrackDownloadOptions): Promise<boolean>;
+  download: (format: TrackImageFormat, options?: TrackDownloadOptions) => Promise<boolean>;
 };
 
 /** Export a rendered track in the nearest GenomeBrowser. */
@@ -36,6 +37,7 @@ export function useTrackDownload(trackId: string): TrackDownload {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Clears the last store's download state as its download is aborted.
     setIsDownloading(false);
     setError(null);
     const unsubscribe = useTrackStore.subscribe((next) => {
@@ -52,21 +54,28 @@ export function useTrackDownload(trackId: string): TrackDownload {
   }, [trackId, svg, useBrowserStore, useTrackStore]);
 
   const download = async (format: TrackImageFormat, options: TrackDownloadOptions = {}) => {
-    if (active.current) return false;
+    if (active.current) {
+      return false;
+    }
     const controller = new AbortController();
     active.current = { controller, tracks: [] };
     setIsDownloading(true);
     setError(null);
     try {
-      if (format !== "svg" && format !== "png") throw new Error("Choose SVG or PNG.");
+      if (format !== "svg" && format !== "png") {
+        throw new Error("Choose SVG or PNG.");
+      }
       const state = useTrackStore.getState();
       const track = state.getTrack(trackId);
-      if (!track || !svg?.isConnected) throw new Error("The track is not currently rendered.");
+      if (!track || !svg?.isConnected) {
+        throw new Error("The track is not currently rendered.");
+      }
       const rulerId = options.includeRuler ? findRulerTrack(state, trackId) : null;
-      if (options.includeRuler && !rulerId)
+      if (options.includeRuler && !rulerId) {
         throw new Error("Add a ruler track before including it in the image.");
+      }
       const ids = rulerId && rulerId !== trackId ? [rulerId, trackId] : [trackId];
-      active.current.tracks = ids.map((id) => state.getTrack(id)!);
+      active.current.tracks = ids.map((id) => defined(state.getTrack(id)));
       if (
         useBrowserStore.getState().isLoading ||
         ids.some((id) => dataController.getTrack(id).status === "loading")
@@ -81,7 +90,7 @@ export function useTrackDownload(trackId: string): TrackDownload {
       const blob = format === "svg" ? snapshot.blob : await svgToPng(snapshot, controller.signal);
       controller.signal.throwIfAborted();
       const name = `${track.base.title || trackId}_${chromosome}_${start + 1}-${end}`
-        .replace(/[^a-zA-Z0-9._-]+/g, "_")
+        .replaceAll(/[^a-zA-Z0-9._-]+/g, "_")
         .slice(0, 180);
       saveTrackImage(blob, `${name}.${format}`);
       return true;
@@ -103,7 +112,9 @@ export function useTrackDownload(trackId: string): TrackDownload {
 
 function findRulerTrack(state: TrackStore, trackId: string): string | null {
   const selected = state.getTrack(trackId);
-  if (selected && state.registry.get(selected.type).isRuler) return trackId;
+  if (selected && state.registry.get(selected.type).isRuler) {
+    return trackId;
+  }
   return (
     state.order.find((id) => {
       const track = state.getTrack(id);

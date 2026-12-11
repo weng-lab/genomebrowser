@@ -19,11 +19,15 @@ export function TrackSettingsPanel({
   const { runTrackMutation } = useTrackMutationGate();
 
   const registry = useRegistry();
-  if (!track) return null;
+  if (!track) {
+    return null;
+  }
   const module = registry.get(track.type);
   const component = module.settingsComponent;
   const displayOptions = Object.keys(module.render);
-  if (!component) return null;
+  if (!component) {
+    return null;
+  }
 
   const ModuleSettingsComponent = component as TrackSettingsComponent<
     Record<string, unknown>,
@@ -40,8 +44,9 @@ export function TrackSettingsPanel({
           const state = useTrackStore.getState();
           return state.setTracks(
             state.tracks.map((candidate) => {
-              if (candidate.type !== track.type || (scope && !scope.has(candidate.base.id)))
+              if (candidate.type !== track.type || (scope && !scope.has(candidate.base.id))) {
                 return candidate;
+              }
               const update = createUpdate(candidate as typeof settingsTrack);
               return {
                 ...candidate,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef } from "react";
-import { useGenomeBrowser, type GenomicRegion } from "@weng-lab/genomebrowser";
+import { useGenomeBrowser } from "@weng-lab/genomebrowser";
+import type { GenomicRegion } from "@weng-lab/genomebrowser";
 
 export function useRulerHoverHighlight(
   visibleRegion: GenomicRegion,
@@ -17,7 +18,9 @@ export function useRulerHoverHighlight(
   const { chromosome, start, end } = visibleRegion;
 
   const clear = useCallback(() => {
-    if (activePosition.current === null) return;
+    if (activePosition.current === null) {
+      return;
+    }
     activePosition.current = null;
     removeHighlight(highlightId);
   }, [highlightId, removeHighlight]);
@@ -35,7 +38,9 @@ export function useRulerHoverHighlight(
       clear();
       return;
     }
-    if (activePosition.current === position) return;
+    if (activePosition.current === position) {
+      return;
+    }
     clear();
     activePosition.current = position;
     addHighlight({

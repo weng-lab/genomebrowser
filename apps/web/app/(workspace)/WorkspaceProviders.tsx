@@ -27,7 +27,9 @@ function BrowserRemoteControl({ children }: { children: ReactNode }) {
  */
 export function WorkspaceProviders({ children }: { children: ReactNode }) {
   const { isLoaded, userId } = useAuth();
-  if (!isLoaded) return <WorkspaceSkeleton />;
+  if (!isLoaded) {
+    return <WorkspaceSkeleton />;
+  }
   // Never let one account's open session, list, or pending saves reach another account.
   return (
     <SessionProvider key={userId ?? "signed-out"}>

@@ -1,10 +1,12 @@
 "use client";
 
-import Alert, { type AlertColor } from "@mui/material/Alert";
+import Alert from "@mui/material/Alert";
+import type { AlertColor } from "@mui/material/Alert";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 import { Button } from "./Button";
 import { tokens } from "./tokens";
+import { sxEntries } from "./sx";
 
 export type InlineAlertProps = {
   /** Semantic severity — reserve error/warning/success for real status, never decoration. */
@@ -32,7 +34,7 @@ export function InlineAlert({ severity, actionLabel, onAction, children, sx }: I
           </Button>
         ) : undefined
       }
-      sx={[{ borderRadius: tokens.radius.button }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      sx={[{ borderRadius: tokens.radius.button }, ...sxEntries(sx)]}
     >
       {children}
     </Alert>

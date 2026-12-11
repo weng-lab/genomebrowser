@@ -1,5 +1,6 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
-import { condenseSignalRecords, type SignalPoint } from "../shared/signal";
+import { condenseSignalRecords } from "../shared/signal";
+import type { SignalPoint } from "../shared/signal";
 import type { BigWigData, YRange } from "./types";
 import type { BigWigConfig, YRangeOverride } from "./schema";
 
@@ -7,12 +8,20 @@ export function getBigWigRange(points: SignalPoint[]): YRange {
   let min = Infinity;
   let max = -Infinity;
   for (const point of points) {
-    if (point.min !== null) min = Math.min(min, point.min);
-    if (point.max !== null) max = Math.max(max, point.max);
+    if (point.min !== null) {
+      min = Math.min(min, point.min);
+    }
+    if (point.max !== null) {
+      max = Math.max(max, point.max);
+    }
   }
-  if (min === Infinity || max === -Infinity) return { min: 0, max: 1 };
+  if (min === Infinity || max === -Infinity) {
+    return { min: 0, max: 1 };
+  }
   if (min === max) {
-    if (min === 0) return { min: 0, max: 1 };
+    if (min === 0) {
+      return { min: 0, max: 1 };
+    }
     return min < 0 ? { min, max: 0 } : { min: 0, max };
   }
   return { min, max };
@@ -28,13 +37,19 @@ export function resolveBigWigRange(automaticRange: YRange, override?: YRangeOver
 
 export function applyFillWithZero(points: SignalPoint[]) {
   for (const point of points) {
-    if (point.min === null) point.min = 0;
-    if (point.max === null) point.max = 0;
+    if (point.min === null) {
+      point.min = 0;
+    }
+    if (point.max === null) {
+      point.max = 0;
+    }
   }
 }
 
 export function getPointAtMouseX(points: SignalPoint[], mouseX: number, width: number) {
-  if (points.length === 0 || width <= 0) return undefined;
+  if (points.length === 0 || width <= 0) {
+    return undefined;
+  }
   return points[
     Math.max(0, Math.min(points.length - 1, Math.floor(mouseX * (points.length / width))))
   ];
@@ -47,13 +62,16 @@ export function createYScale(range: YRange, height: number) {
   return (value: number) => (span === 0 ? height : height - ((value - range.min) * height) / span);
 }
 export function lighten(color: string, amount: number) {
-  let hex = color.replace(/[^0-9a-f]/gi, "");
-  if (hex.length === 3)
+  let hex = color.replaceAll(/[^0-9a-f]/gi, "");
+  if (hex.length === 3) {
     hex = hex
       .split("")
       .map((value) => value + value)
       .join("");
-  if (hex.length < 6) hex = "000000";
+  }
+  if (hex.length < 6) {
+    hex = "000000";
+  }
   let next = "#";
   for (let i = 0; i < 3; i += 1) {
     const value = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
@@ -71,7 +89,9 @@ export function getRenderedPoints(
   width: number,
 ) {
   const points = condenseSignalRecords(data, region, width);
-  if (config.fillWithZero) applyFillWithZero(points);
+  if (config.fillWithZero) {
+    applyFillWithZero(points);
+  }
   return points;
 }
 

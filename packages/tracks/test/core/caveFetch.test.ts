@@ -25,7 +25,7 @@ describe("CAVE track fetching", () => {
       read: reader.read,
       readZoomLevel: reader.readZoomLevel,
     });
-    reader.getZoomLevels.mockResolvedValue([100, 400, 1_600]);
+    reader.getZoomLevels.mockResolvedValue([100, 400, 1600]);
     reader.readZoomLevel.mockResolvedValue([]);
   });
 

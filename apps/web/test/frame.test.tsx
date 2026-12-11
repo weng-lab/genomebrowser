@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 import { setTestPathname } from "./workspaceFixture";
 import { Workspace } from "../shared/workspace/Workspace";
@@ -81,7 +82,7 @@ it("renders page-supplied content without side panels and a sidebar footer", () 
           sections: [[{ href: "/home", label: "Home", icon: "H" }]],
           bottom: [{ href: "/settings", label: "Settings", icon: "S" }],
         }}
-        footer={<button>Account</button>}
+        footer={<button type="button">Account</button>}
       >
         <WorkspacePage title="Settings">
           <p>Settings content</p>

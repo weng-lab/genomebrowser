@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, createContext, use, type ReactNode } from "react";
+import { act, createContext, use } from "react";
+import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import { TrackLabel, TrackOverlay } from "../../src/lib";

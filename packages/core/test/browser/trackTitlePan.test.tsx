@@ -2,7 +2,8 @@ import { openTrackSettings } from "../trackActions";
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
@@ -17,7 +18,9 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -34,7 +37,7 @@ async function renderBrowser(height: number) {
   });
   const browserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
+    region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 500,
     marginWidth: 120,
   });
@@ -45,7 +48,7 @@ async function renderBrowser(height: number) {
     ),
   });
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () =>
     root?.render(
@@ -142,15 +145,18 @@ describe("track title panning", () => {
     expect(group.style.cursor).toBe("grabbing");
     await pointer(title, "pointermove", captured ? 340 : 365);
     expect(transforms()).not.toEqual(before);
-    if (end === "blur") await act(async () => window.dispatchEvent(new Event("blur")));
-    else await pointer(title, end, captured ? 340 : 365);
+    if (end === "blur") {
+      await act(async () => window.dispatchEvent(new Event("blur")));
+    } else {
+      await pointer(title, end, captured ? 340 : 365);
+    }
     expect(group.style.cursor).toBe("grab");
     expect(transforms()).toEqual(before);
-    expect(browserStore.getState().region.start).toBe(1_000);
+    expect(browserStore.getState().region.start).toBe(1000);
     expect(release).toHaveBeenCalledTimes(captured ? 1 : 0);
     await pointer(title, "pointerdown", 370);
     await pointer(title, "pointerup", 320);
-    expect(browserStore.getState().region.start).toBe(1_100);
+    expect(browserStore.getState().region.start).toBe(1100);
   });
 
   it("recovers the cursor when pointer capture acquisition fails", async () => {
@@ -168,7 +174,7 @@ describe("track title panning", () => {
     expect(group.style.cursor).toBe("grabbing");
     await pointer(title, "pointermove", 340);
     expect(group.style.cursor).toBe("grab");
-    expect(browserStore.getState().region.start).toBe(1_000);
+    expect(browserStore.getState().region.start).toBe(1000);
   });
 
   it("keeps the active cursor for unrelated pointers and ignores invalid starts", async () => {
@@ -202,7 +208,7 @@ describe("track title panning", () => {
     expect(group.style.cursor).toBe("grabbing");
     await send("pointerup", 320, 1);
     expect(group.style.cursor).toBe("grab");
-    expect(browserStore.getState().region.start).toBe(1_100);
+    expect(browserStore.getState().region.start).toBe(1100);
   });
 
   it("allows a short click and suppresses the click after a committed pan", async () => {

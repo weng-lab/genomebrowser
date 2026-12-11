@@ -1,4 +1,5 @@
-import { TrackLabel, type GenomicRegion } from "@weng-lab/genomebrowser";
+import { TrackLabel } from "@weng-lab/genomebrowser";
+import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import type { BigBedSummaryRecord } from "@weng-lab/genomic-reader";
 import { bed12Blocks } from "../bigbed/bed12";
 import type { ClinVarVariant } from "./fetch";
@@ -25,7 +26,9 @@ function intervalCoverage(records: ClinVarVariant[], viewport: GenomicRegion): C
   let depth = 0;
   let last = viewport.start;
   for (const { base, delta } of events) {
-    if (base > last && depth > 0) parts.push({ start: last, end: base, mean: depth });
+    if (base > last && depth > 0) {
+      parts.push({ start: last, end: base, mean: depth });
+    }
     depth += delta;
     last = base;
   }
@@ -53,7 +56,9 @@ function pixelMeans(parts: CoveragePart[], viewport: GenomicRegion, bins: number
   for (let index = 0; index < bins; index++) {
     const start = viewport.start + Math.floor((index * span) / bins);
     const end = viewport.start + Math.floor(((index + 1) * span) / bins);
-    while (first < parts.length && parts[first].end <= start) first++;
+    while (first < parts.length && parts[first].end <= start) {
+      first++;
+    }
     let sum = 0;
     for (let part = first; part < parts.length && parts[part].start < end; part++) {
       const segment = parts[part];
@@ -91,7 +96,9 @@ export function ClinVarCoverage({
   const graphHeight = coverageHeight - 18;
   let path = "";
   for (const [index, value] of means.entries()) {
-    if (value <= 0) continue;
+    if (value <= 0) {
+      continue;
+    }
     const height = Math.max(1, (value / maximum) * graphHeight);
     path += `M${start + binWidth * index},${coverageHeight}v-${height}h${binWidth}v${height}Z`;
   }

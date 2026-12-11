@@ -9,7 +9,9 @@ function partialResponse(
   options: { contentEncoding?: string; status?: number } = {},
 ): Response {
   const headers = new Headers();
-  if (contentRange !== null) headers.set("Content-Range", contentRange);
+  if (contentRange !== null) {
+    headers.set("Content-Range", contentRange);
+  }
   if (options.contentEncoding !== undefined) {
     headers.set("Content-Encoding", options.contentEncoding);
   }
@@ -111,7 +113,7 @@ describe("readExactRange", () => {
   });
 
   it("preserves abort reasons and keeps concurrent request signals independent", async () => {
-    const resolutions: Array<(response: Response) => void> = [];
+    const resolutions: ((response: Response) => void)[] = [];
     const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
       return new Promise<Response>((resolve, reject) => {
         resolutions.push(resolve);

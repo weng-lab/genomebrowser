@@ -8,6 +8,7 @@ import { ActionMenu, MenuAction } from "../../../shared/ui/ActionMenu";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
 import { IconButton } from "../../../shared/ui/IconButton";
 import { signInPath } from "../signIn";
+import { defined } from "../../../platform/invariants";
 
 type Change = () => void | Promise<void>;
 
@@ -51,7 +52,9 @@ export function AccountControls({ beforeAccountChange }: AccountControlsProps = 
     } finally {
       setLeaving(false);
     }
-    if (outcome === "unsaved") setUnsaved(() => change);
+    if (outcome === "unsaved") {
+      setUnsaved(() => change);
+    }
   }
 
   return (
@@ -62,10 +65,10 @@ export function AccountControls({ beforeAccountChange }: AccountControlsProps = 
         title="Changes not saved"
         text="The open session's latest changes could not be saved. Stay to keep them, or discard them and continue."
         cancelLabel="Stay"
-        secondaryAction={{ label: "Try again", onClick: () => void leave(unsaved!) }}
+        secondaryAction={{ label: "Try again", onClick: () => void leave(defined(unsaved)) }}
         confirmLabel="Discard changes"
         tone="danger"
-        onConfirm={() => void leave(unsaved!, true)}
+        onConfirm={() => void leave(defined(unsaved), true)}
         onClose={() => setUnsaved(undefined)}
       />
     </>

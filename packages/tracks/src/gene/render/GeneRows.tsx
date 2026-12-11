@@ -1,4 +1,5 @@
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { createGenomicXScale } from "../../shared/coordinates";
 import { useRowLayout } from "../../shared/layout";
@@ -13,6 +14,7 @@ import { GenePartHitTargets } from "./GenePartHitTargets";
 import { GeneGlyph } from "./glyph/GeneGlyph";
 import { prepareGeneTranscriptGlyph, prepareMergedGeneGlyph } from "./glyph/preparation";
 import { createGeneLabelLayout } from "./labels";
+import { existing } from "../../shared/invariants";
 
 const maximumLabelFontSize = 10;
 
@@ -57,7 +59,7 @@ export function GeneRows({
             width,
             labelFontSize,
           );
-          return { feature, label, prepared: preparedFeatures.get(feature)!, start, end };
+          return { feature, label, prepared: existing(preparedFeatures, feature), start, end };
         }),
     [features, labelFontSize, preparedFeatures, region, width, x],
   );
@@ -107,7 +109,9 @@ export function GeneRows({
           overlap, so the drawing order between them doesn't matter. */}
       {items.map((item) => {
         const rowIndex = rowIndexes.get(item);
-        if (rowIndex === undefined) return null;
+        if (rowIndex === undefined) {
+          return null;
+        }
         const { feature, label, prepared, start: featureStart, end: featureEnd } = item;
         const start = Math.max(0, featureStart);
         const end = Math.min(width, featureEnd);
@@ -179,7 +183,9 @@ function featureLabel(feature: GeneFeature): string {
 
 function highlighted(feature: GeneFeature, query: string | undefined): boolean {
   const normalizedQuery = query?.trim().toLowerCase();
-  if (!normalizedQuery) return false;
+  if (!normalizedQuery) {
+    return false;
+  }
   return (
     feature.geneName.toLowerCase().includes(normalizedQuery) ||
     feature.geneId.toLowerCase().includes(normalizedQuery)

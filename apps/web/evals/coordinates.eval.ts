@@ -8,7 +8,7 @@ export default defineEval({
     const turn = await session.send("Go to chr17:7,661,779-7,687,538.");
     t.succeeded();
     turn.calledTool(tool("set_region"), {
-      input: { region: { chromosome: "chr17", start: 7661778, end: 7687538 } },
+      input: { region: { chromosome: "chr17", start: 7_661_778, end: 7_687_538 } },
       count: 1,
     });
     // One action never takes the browser from the user.

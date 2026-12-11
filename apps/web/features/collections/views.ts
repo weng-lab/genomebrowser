@@ -1,13 +1,8 @@
 import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
 import type { LibraryLoad } from "./collectionsStore";
 import type { LibraryTrack } from "./library";
-import {
-  trackEntrySchema,
-  type Collection,
-  type CollectionTrack,
-  type NewTrack,
-  type TrackEntry,
-} from "./schema";
+import { trackEntrySchema } from "./schema";
+import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
 
 /**
  * What the Collections page shows: the user's collections or one of them, or the Library's
@@ -84,7 +79,9 @@ export function viewTracks(
 /** Rows whose title, kind, file type, or metadata contain the search. */
 export function searchTracks(rows: readonly TrackRow[], search: string) {
   const query = search.trim().toLowerCase();
-  if (!query) return [...rows];
+  if (!query) {
+    return [...rows];
+  }
   return rows.filter((row) =>
     [row.title, row.kind, row.fileType, ...Object.values(row.entry.metadata ?? {})].some((value) =>
       String(value).toLowerCase().includes(query),

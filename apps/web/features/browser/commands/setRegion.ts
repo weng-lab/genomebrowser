@@ -12,7 +12,9 @@ export const setRegion = defineStateCommand({
   result: z.strictObject({ region: regionSchema, clamped: z.boolean() }),
   run(snapshot, { region }) {
     const outcome = normalizeAssemblyRegion(snapshot.browser.assembly, region);
-    if (!outcome.ok) return outcome;
+    if (!outcome.ok) {
+      return outcome;
+    }
     return {
       ok: true,
       value: { region: outcome.region, clamped: outcome.clamped },

@@ -144,13 +144,19 @@ function parseExpandedFields(
   fields: string[],
   label: string,
 ): Pick<BigGenePredPlusV1Source, "tags" | "attributes"> | undefined {
-  if (fields.length === 0) return undefined;
+  if (fields.length === 0) {
+    return undefined;
+  }
   if (fields.length !== 2) {
     throw new Error(
       `Invalid BigGenePred record ${label}: expected either the standard fields or the tags and attributes extension.`,
     );
   }
   return { tags: fields[0], attributes: fields[1] };
+}
+
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
 }
 
 function parseAttributes(value: string, label: string): GeneAttributes {
@@ -165,20 +171,23 @@ function parseAttributes(value: string, label: string): GeneAttributes {
   }
 
   const attributes: GeneAttributes = {};
-  for (const [key, attribute] of Object.entries(parsed)) {
-    if (
-      typeof attribute !== "string" &&
-      (!Array.isArray(attribute) || attribute.some((entry) => typeof entry !== "string"))
-    ) {
+  const entries: [string, unknown][] = Object.entries(parsed);
+  for (const [key, attribute] of entries) {
+    if (typeof attribute === "string") {
+      attributes[key] = attribute;
+    } else if (isStringList(attribute)) {
+      attributes[key] = [...attribute];
+    } else {
       throw new Error(
         `Invalid BigGenePred record ${label}: attribute values must be strings or string arrays.`,
       );
     }
-    attributes[key] = Array.isArray(attribute) ? [...attribute] : attribute;
   }
   return attributes;
 }
 
 function assertCoordinate(condition: boolean, label: string, message: string): asserts condition {
-  if (!condition) throw new Error(`Invalid BigGenePred record ${label}: ${message}.`);
+  if (!condition) {
+    throw new Error(`Invalid BigGenePred record ${label}: ${message}.`);
+  }
 }

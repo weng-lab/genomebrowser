@@ -16,18 +16,22 @@ export function AgentPanel() {
   // The session updates its state whenever the signal aborts, so this stays current.
   const ended = useSession((session) => session.active?.signal.aborted);
   let message = "Remote control is off. Turn it on in Settings.";
-  if (preference.status === "loading") message = "Loading remote control settings…";
-  else if (preference.status === "signed-out") message = "Sign in to use remote control.";
-  else if (preference.status === "unavailable")
+  if (preference.status === "loading") {
+    message = "Loading remote control settings…";
+  } else if (preference.status === "signed-out") {
+    message = "Sign in to use remote control.";
+  } else if (preference.status === "unavailable") {
     message = "Remote control settings could not be loaded. Retry in Settings.";
-  else if (enabled && !sessionId) message = "Open a session to connect it to agents.";
-  else if (enabled && ended)
+  } else if (enabled && !sessionId) {
+    message = "Open a session to connect it to agents.";
+  } else if (enabled && ended) {
     message = "This session's changes can no longer be saved, so agents cannot control it.";
-  else if (enabled && state === "connected")
+  } else if (enabled && state === "connected") {
     message = `Connected. MCP tools called with sessionId "${sessionId}" run in this tab.`;
-  else if (enabled)
+  } else if (enabled) {
     message =
       "Connecting… If this session is open in another tab, close that tab to use AI Assist and browser-only tools (image export, adding tracks) here. State tools still work.";
+  }
 
   return (
     <Box

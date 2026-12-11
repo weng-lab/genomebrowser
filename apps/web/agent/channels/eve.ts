@@ -1,6 +1,8 @@
 import type { RouteHandlerArgs } from "eve/channels";
-import { ForbiddenError, localDev, routeAuth, type AuthFn } from "eve/channels/auth";
-import { eveChannel, type EveAuthFn } from "eve/channels/eve";
+import { ForbiddenError, localDev, routeAuth } from "eve/channels/auth";
+import type { AuthFn } from "eve/channels/auth";
+import { eveChannel } from "eve/channels/eve";
+import type { EveAuthFn } from "eve/channels/eve";
 import { z } from "zod";
 import { issueBindProof } from "../../features/agent/server/bindProof";
 import { agentAppOrigin, agentDeploymentHeaders } from "../../platform/server/deployment";
@@ -18,7 +20,9 @@ async function forwardedHeaders(request: Request) {
   const headers = new Headers(await agentDeploymentHeaders());
   for (const name of ["cookie", "authorization"]) {
     const value = request.headers.get(name);
-    if (value) headers.set(name, value);
+    if (value) {
+      headers.set(name, value);
+    }
   }
   return headers;
 }
@@ -28,27 +32,38 @@ const authorize =
   (conversation?: string): AuthFn<Request> =>
   async (request) => {
     const session = sessionIdSchema.safeParse(request.headers.get("x-genomebrowser-session-id"));
-    if (!session.success) return null;
+    if (!session.success) {
+      return null;
+    }
     // Always call back to this deployment's configured origin, never a caller's Host or Origin.
     const url = new URL(`/api/sessions/${session.data}/agent-auth`, agentAppOrigin());
-    if (request.method === "POST" && stopPath.test(new URL(request.url).pathname))
+    if (request.method === "POST" && stopPath.test(new URL(request.url).pathname)) {
       url.searchParams.set("control", "stop");
-    if (conversation) url.searchParams.set("conversation", conversation);
+    }
+    if (conversation) {
+      url.searchParams.set("conversation", conversation);
+    }
     const response = await fetch(url, {
       headers: await forwardedHeaders(request),
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]),
     });
-    if (response.status === 401) return null;
-    if (response.status === 403 || response.status === 404)
+    if (response.status === 401) {
+      return null;
+    }
+    if (response.status === 403 || response.status === 404) {
       throw new ForbiddenError({
         message: "Agent access is disabled, or this session or conversation is not yours",
       });
-    if (!response.ok) throw new Error("The app could not authorize this agent request");
+    }
+    if (!response.ok) {
+      throw new Error("The app could not authorize this agent request");
+    }
     const caller = authResponseSchema.parse(await response.json());
-    if (caller.browserSessionId !== session.data)
+    if (caller.browserSessionId !== session.data) {
       throw new Error("Agent session authorization mismatch");
+    }
     return {
       authenticator: "app-session",
       principalType: "user" as const,
@@ -108,12 +123,22 @@ const notEvaluation = [
  * need a user and evals have no tab.
  */
 const evaluation: EveAuthFn = async (request) => {
-  if (process.env.VERCEL || process.env.NODE_ENV === "production") return null;
-  if (process.env.EVE_EVALUATION !== "1" || process.env.EVE_DEV !== "1") return null;
-  if (notEvaluation.some((name) => request.headers.has(name))) return null;
+  if (process.env.VERCEL || process.env.NODE_ENV === "production") {
+    return null;
+  }
+  if (process.env.EVE_EVALUATION !== "1" || process.env.EVE_DEV !== "1") {
+    return null;
+  }
+  if (notEvaluation.some((name) => request.headers.has(name))) {
+    return null;
+  }
   const developer = await local(request);
-  if (!developer) return null;
-  if (!new URL(request.url).pathname.startsWith("/eve/v1/session")) return developer;
+  if (!developer) {
+    return null;
+  }
+  if (!new URL(request.url).pathname.startsWith("/eve/v1/session")) {
+    return developer;
+  }
   return {
     authenticator: "genomebrowser-eval",
     principalType: "user" as const,
@@ -134,7 +159,9 @@ const channel = eveChannel({
 export default {
   ...channel,
   routes: channel.routes.map((route) => {
-    if (route.transport !== "http" || !route.path.startsWith("/eve/v1/session")) return route;
+    if (route.transport !== "http" || !route.path.startsWith("/eve/v1/session")) {
+      return route;
+    }
     return {
       ...route,
       async handler(request: Request, context: RouteHandlerArgs) {
@@ -144,7 +171,9 @@ export default {
           async (incoming) =>
             (await authorize(conversation)(incoming)) ?? (await evaluation(incoming)),
         );
-        if (caller instanceof Response) return caller;
+        if (caller instanceof Response) {
+          return caller;
+        }
         verified.set(request, caller);
         try {
           const response = await route.handler(request, context);
@@ -166,8 +195,8 @@ export default {
                 await context
                   .attachSession(result.sessionId)
                   .end({ auth: caller, reason: "Not the browser session's thread" })
-                  .catch((cause: unknown) => {
-                    console.error("Could not end an unbound agent conversation", cause);
+                  .catch((error: unknown) => {
+                    console.error("Could not end an unbound agent conversation", error);
                   });
                 return status === 409
                   ? Response.json(

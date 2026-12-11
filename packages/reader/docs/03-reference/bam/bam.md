@@ -35,8 +35,8 @@ Reuse the file object to retain the parsed reference dictionary and BAI index. A
 
 ```ts
 interface BamFile extends GenomicFile<BamRecord> {
-  getHeader(options?: ReadOptions): Promise<BamHeader>;
-  checkIndex(options?: ReadOptions): Promise<void>;
+  getHeader: (options?: ReadOptions) => Promise<BamHeader>;
+  checkIndex: (options?: ReadOptions) => Promise<void>;
 }
 ```
 

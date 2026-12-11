@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
-import {
-  repeatMaskerModule as module,
-  type RepeatMaskerConfig,
-  type RepeatMaskerData,
+import { repeatMaskerModule as module } from "@weng-lab/genomebrowser-tracks/repeatmasker";
+import type {
+  RepeatMaskerConfig,
+  RepeatMaskerData,
 } from "@weng-lab/genomebrowser-tracks/repeatmasker";
 import { sources } from "../fixtures/repeatMasker";
 import { mountTrack } from "../mountTrack";
 import { joinedRepeatColumns, serveBigRmsk, singleRepeatFile } from "../fixtures/bigRmsk";
 
-const region = { chromosome: "chr1", start: 8889, end: 35190 };
+const region = { chromosome: "chr1", start: 8889, end: 35_190 };
 function createTrack() {
   return module.create({
     base: { id: "repeats", title: "RepeatMasker" },
@@ -37,7 +37,7 @@ function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
     demand: {
       region: testRegion,
       visibleRegion: testRegion,
-      assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+      assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
       width: 1000,
       basePairDetail: false,
     },
@@ -47,7 +47,9 @@ function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
 type JoinedData = Extract<RepeatMaskerData, { view: "joined" }>["data"];
 async function fetchView(context: TrackFetchContext<RepeatMaskerConfig>) {
   const result = await module.fetch(context);
-  if (result.view !== "joined") throw new Error("Expected joined data");
+  if (result.view !== "joined") {
+    throw new Error("Expected joined data");
+  }
   return result.data;
 }
 async function mount(
@@ -80,21 +82,21 @@ describe("RepeatMasker joined view", () => {
     const repeat = rows.find((row) => row.name === "L1MC#LINE/L1")!;
     expect(repeat).toMatchObject({
       start: 9267,
-      end: 17123,
+      end: 17_123,
       score: 242,
       repeatName: "L1MC",
       repeatClass: "LINE",
       repeatFamily: "L1",
       blockCount: 3,
       blockStarts: [-1, 2235, -1],
-      alignedBlocks: [{ chromosome: "chr1", start: 11502, end: 11676 }],
+      alignedBlocks: [{ chromosome: "chr1", start: 11_502, end: 11_676 }],
       fields: [],
     });
     const dense = await mount([repeat], "dense");
     const view = dense.content;
     const block = view.querySelector("[data-bigrmsk-block]")!;
-    expect(Number(block.getAttribute("x"))).toBeCloseTo(((11502 - 8889) * 1000) / (35190 - 8889));
-    expect(Number(block.getAttribute("width"))).toBeCloseTo((174 * 1000) / (35190 - 8889));
+    expect(Number(block.getAttribute("x"))).toBeCloseTo(((11_502 - 8889) * 1000) / (35_190 - 8889));
+    expect(Number(block.getAttribute("width"))).toBeCloseTo((174 * 1000) / (35_190 - 8889));
     expect(block.getAttribute("fill")).toBe("#ff7f0e");
     expect(view.querySelector("[data-bigrmsk-context]")).toBeNull();
     expect(view.querySelector("text")).toBeNull();
@@ -104,7 +106,7 @@ describe("RepeatMasker joined view", () => {
     expect(tooltip).toContain("LINE");
     expect(
       (
-        await markup([repeat], "pack", { chromosome: "chr1", start: 12000, end: 12500 })
+        await markup([repeat], "pack", { chromosome: "chr1", start: 12_000, end: 12_500 })
       ).querySelector("[data-bigrmsk-repeat]"),
     ).toBeNull();
   });
@@ -190,7 +192,7 @@ describe("RepeatMasker joined view", () => {
         expect(points[index]).toBeLessThan(1000);
       }
     }
-    const narrow = await markup(rows, "pack", { chromosome: "chr1", start: 0, end: 10000 });
+    const narrow = await markup(rows, "pack", { chromosome: "chr1", start: 0, end: 10_000 });
     expect(narrow.querySelectorAll("[data-bigrmsk-block]")).toHaveLength(2);
     expect(narrow.querySelector("[data-bigrmsk-strand]")).toBeNull();
     expect(

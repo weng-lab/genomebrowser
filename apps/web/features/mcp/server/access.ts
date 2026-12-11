@@ -1,7 +1,8 @@
 import "server-only";
 import { AccountSettingsError } from "../../account/settings";
 import type { AccountSettingsStore } from "../../account/server/settings";
-import { SessionError, type Sessions } from "../../sessions/server/sessions";
+import { SessionError } from "../../sessions/server/sessions";
+import type { Sessions } from "../../sessions/server/sessions";
 
 /** The acting account's saved sessions and settings. */
 export type AgentAccount = { sessions: Sessions; settings: Pick<AccountSettingsStore, "get"> };
@@ -32,10 +33,12 @@ export async function authorizeRemoteControl(
     if (
       (error instanceof AccountSettingsError || error instanceof SessionError) &&
       error.code === "UNAUTHENTICATED"
-    )
+    ) {
       return { code: "UNAUTHENTICATED", error: "Sign in to use remote control" };
-    if (error instanceof SessionError && error.code === "NOT_FOUND")
+    }
+    if (error instanceof SessionError && error.code === "NOT_FOUND") {
       return { code: "NOT_FOUND", error: "Session not found" };
+    }
     throw error;
   }
 }

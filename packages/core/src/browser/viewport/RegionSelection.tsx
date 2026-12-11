@@ -1,12 +1,5 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode, RefObject, PointerEvent as ReactPointerEvent } from "react";
 import type { GenomicRegion } from "../../genome/region";
 import { svgPoint } from "../../modules/utils/svg";
 import type { BrowserSelectionMode, SelectionHighlightStyle } from "../state/browserStore";
@@ -73,8 +66,9 @@ export function RegionSelection({
   const visibleSelection =
     selection && isSelectionCurrent(selection, context, mode, disabled) ? selection : null;
   // Discard obsolete state during render so it cannot return if props change back.
-  if (selection && !visibleSelection) setSelection(null);
-  else if (selection?.requestedModeFrom && selection.mode === mode) {
+  if (selection && !visibleSelection) {
+    setSelection(null);
+  } else if (selection?.requestedModeFrom && selection.mode === mode) {
     // A ruler drag requests Zoom before the store mode update has rendered.
     setSelection({ ...selection, requestedModeFrom: undefined });
   }
@@ -91,29 +85,43 @@ export function RegionSelection({
 
   // Native listeners must be gone before a changed context can receive input.
   useLayoutEffect(() => {
-    if (session.current && !isSelectionCurrent(session.current, context, mode, disabled)) detach();
-    else if (session.current?.requestedModeFrom && session.current.mode === mode)
+    if (session.current && !isSelectionCurrent(session.current, context, mode, disabled)) {
+      detach();
+    } else if (session.current?.requestedModeFrom && session.current.mode === mode) {
       session.current = { ...session.current, requestedModeFrom: undefined };
+    }
   });
   useLayoutEffect(() => detach, [detach]);
 
   const startSelection = (event: ReactPointerEvent<SVGGElement>, selectionMode = mode) => {
-    if (disabled || !hasValidDimensions || !svg || event.button !== 0 || event.isPrimary === false)
+    if (
+      disabled ||
+      !hasValidDimensions ||
+      !svg ||
+      event.button !== 0 ||
+      event.isPrimary === false
+    ) {
       return;
-    if (selectionMode === "pan") return;
+    }
+    if (selectionMode === "pan") {
+      return;
+    }
     const point = svgPoint(svg, event.clientX, event.clientY);
     if (
       !point ||
       !Number.isFinite(point.x) ||
       point.x < marginWidth ||
       point.x > marginWidth + trackWidth
-    )
+    ) {
       return;
+    }
     event.preventDefault();
     event.stopPropagation();
     cancel();
     const start = point.x;
-    if (selectionMode !== mode) setSelectionMode(selectionMode);
+    if (selectionMode !== mode) {
+      setSelectionMode(selectionMode);
+    }
     session.current = {
       start,
       end: start,
@@ -125,22 +133,28 @@ export function RegionSelection({
     setSelection(session.current);
     cleanup.current = listenForSelection(session, setSelection, cancel, (current) => {
       const selectedRegion = getSelectedRegion(current, region, marginWidth, trackWidth);
-      if (current.mode === "zoom") setRegion(selectedRegion);
-      else
+      if (current.mode === "zoom") {
+        setRegion(selectedRegion);
+      } else {
         addHighlight({
           ...highlightStyle,
           id: createHighlightId(selectedRegion, highlights),
           region: selectedRegion,
         });
+      }
     });
   };
 
   return (
     <g
       onPointerDownCapture={(event) => {
-        if (mode !== "pan" || !(event.target instanceof Element)) return;
+        if (mode !== "pan" || !(event.target instanceof Element)) {
+          return;
+        }
         const target = event.target.closest('[data-genomebrowser-selection-mode="zoom"]');
-        if (target && event.currentTarget.contains(target)) startSelection(event, "zoom");
+        if (target && event.currentTarget.contains(target)) {
+          startSelection(event, "zoom");
+        }
       }}
     >
       <rect
@@ -163,18 +177,26 @@ export function RegionSelection({
             style={{ cursor: "crosshair", touchAction: "none", userSelect: "none" }}
             onPointerDown={(event) => startSelection(event)}
             onPointerMove={(event) => {
-              if (!svg || !guide.current) return;
+              if (!svg || !guide.current) {
+                return;
+              }
               const point = svgPoint(svg, event.clientX, event.clientY);
-              if (!point || !Number.isFinite(point.x)) return;
+              if (!point || !Number.isFinite(point.x)) {
+                return;
+              }
               guide.current.setAttribute("x1", String(point.x));
               guide.current.setAttribute("x2", String(point.x));
               guide.current.style.visibility = "visible";
             }}
             onPointerLeave={() => {
-              if (guide.current) guide.current.style.visibility = "hidden";
+              if (guide.current) {
+                guide.current.style.visibility = "hidden";
+              }
             }}
             onPointerCancel={() => {
-              if (guide.current) guide.current.style.visibility = "hidden";
+              if (guide.current) {
+                guide.current.style.visibility = "hidden";
+              }
             }}
             onClick={(event) => {
               event.preventDefault();
@@ -236,11 +258,17 @@ function listenForSelection(
 ) {
   const move = (event: PointerEvent) => {
     const current = session.current;
-    if (!current || current.pointerId !== event.pointerId) return;
+    if (!current || current.pointerId !== event.pointerId) {
+      return;
+    }
     const { svg, marginWidth, trackWidth } = current.context;
-    if (!svg) return;
+    if (!svg) {
+      return;
+    }
     const point = svgPoint(svg, event.clientX, event.clientY);
-    if (!point || !Number.isFinite(point.x)) return;
+    if (!point || !Number.isFinite(point.x)) {
+      return;
+    }
     session.current = {
       ...current,
       end: Math.max(marginWidth, Math.min(marginWidth + trackWidth, point.x)),
@@ -248,17 +276,25 @@ function listenForSelection(
     onChange(session.current);
   };
   const up = (event: PointerEvent) => {
-    if (session.current?.pointerId !== event.pointerId) return;
+    if (session.current?.pointerId !== event.pointerId) {
+      return;
+    }
     move(event);
     const current = session.current;
     cancel();
-    if (current && Math.abs(current.end - current.start) >= 4) onComplete(current);
+    if (current && Math.abs(current.end - current.start) >= 4) {
+      onComplete(current);
+    }
   };
   const pointerCancel = (event: PointerEvent) => {
-    if (session.current?.pointerId === event.pointerId) cancel();
+    if (session.current?.pointerId === event.pointerId) {
+      cancel();
+    }
   };
   const keyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") cancel();
+    if (event.key === "Escape") {
+      cancel();
+    }
   };
   document.addEventListener("pointermove", move);
   document.addEventListener("pointerup", up);

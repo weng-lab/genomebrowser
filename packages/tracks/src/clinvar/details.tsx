@@ -31,10 +31,12 @@ const entities: Record<string, string> = {
 /** UCSC includes formatting tags and entities. Render their text as React content. */
 function sourceText(value: string) {
   return value
-    .replace(/<br\s*\/?\s*>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (entity: string, name: string) => {
-      if (!name.startsWith("#")) return Object.hasOwn(entities, name) ? entities[name] : entity;
+    .replaceAll(/<br\s*\/?\s*>/gi, "\n")
+    .replaceAll(/<[^>]*>/g, "")
+    .replaceAll(/&(#x[\da-f]+|#\d+|\w+);/gi, (entity: string, name: string) => {
+      if (!name.startsWith("#")) {
+        return Object.hasOwn(entities, name) ? entities[name] : entity;
+      }
       const digitStart = name[1]?.toLowerCase() === "x" ? 2 : 1;
       const code = Number.parseInt(name.slice(digitStart), digitStart === 2 ? 16 : 10);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
@@ -43,14 +45,22 @@ function sourceText(value: string) {
 }
 
 function title(item: ClinVarItem) {
-  if (item.kind === "merged") return `Merged ${item.variants.length} ClinVar variants`;
-  if (item.kind === "interpretation") return item.changes || item.name;
+  if (item.kind === "merged") {
+    return `Merged ${item.variants.length} ClinVar variants`;
+  }
+  if (item.kind === "interpretation") {
+    return item.changes || item.name;
+  }
   return sourceText(item.origName.split("|").slice(1).join("|")) || item.name;
 }
 
 function location(item: ClinVarItem) {
-  if (item.start !== item.end) return formatGenomicInterval(item.start, item.end, item.chromosome);
-  if (item.start === 0) return `${item.chromosome}:1 (insertion before this base)`;
+  if (item.start !== item.end) {
+    return formatGenomicInterval(item.start, item.end, item.chromosome);
+  }
+  if (item.start === 0) {
+    return `${item.chromosome}:1 (insertion before this base)`;
+  }
   return `${item.chromosome}:${item.start.toLocaleString("en-US")} (insertion after this base)`;
 }
 
@@ -61,13 +71,15 @@ function category(score: number) {
 export function ClinVarTooltip({ item }: { item: ClinVarItem }) {
   const source = "_mouseOver" in item ? sourceText(item._mouseOver) : "";
   const rows = [{ label: "Location", value: location(item) }];
-  if (item.kind === "merged")
+  if (item.kind === "merged") {
     rows.push({ label: "Variants", value: "Select to inspect the merged annotations." });
-  if (item.kind === "interpretation")
+  }
+  if (item.kind === "interpretation") {
     rows.push(
       { label: "Significance", value: category(item.score) },
       { label: "Submissions", value: item.subIds.length.toLocaleString("en-US") },
     );
+  }
   rows.push(
     ...source
       .split("\n")
@@ -75,7 +87,9 @@ export function ClinVarTooltip({ item }: { item: ClinVarItem }) {
       .filter(Boolean)
       .slice(0, 5)
       .map((line) => {
-        if (item.kind === "interpretation") return { label: abbreviate(line, 110), value: "" };
+        if (item.kind === "interpretation") {
+          return { label: abbreviate(line, 110), value: "" };
+        }
         const colon = line.indexOf(": ");
         return colon > 0
           ? { label: line.slice(0, colon), value: abbreviate(line.slice(colon + 2), 110) }
@@ -206,11 +220,14 @@ function InterpretationDetails({
     const controller = new AbortController();
     void loadSubmissions(url, item, controller.signal).then(
       (rows) => {
-        if (!controller.signal.aborted) setResult({ rows });
+        if (!controller.signal.aborted) {
+          setResult({ rows });
+        }
       },
       (error: unknown) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           setResult({ error: error instanceof Error ? error.message : "Unknown error" });
+        }
       },
     );
     return () => controller.abort();
@@ -298,7 +315,9 @@ function DetailsFields({ rows }: { rows: [string, string][] }) {
 }
 
 function VariationLink({ id }: { id: number }) {
-  if (id <= 0) return null;
+  if (id <= 0) {
+    return null;
+  }
   return (
     <Link
       href={`https://www.ncbi.nlm.nih.gov/clinvar/variation/${id}/`}

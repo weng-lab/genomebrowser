@@ -1,13 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { createCollectionsClient } from "./client";
-import {
-  createCollectionsStore,
-  type CollectionsState,
-  type CollectionsStore,
-} from "./collectionsStore";
+import { createCollectionsStore } from "./collectionsStore";
+import type { CollectionsState, CollectionsStore } from "./collectionsStore";
 
 /** The tab's collections stores, one per assembly, made when a view first asks for one. */
 function createRegistry() {
@@ -23,7 +21,7 @@ function createRegistry() {
       return store;
     },
     /** Confirm every waiting deletion. The requests outlive a closing page. */
-    confirmAll() {
+    confirmAll: () => {
       for (const store of stores.values()) {
         // oxlint-disable-next-line typescript/no-floating-promises -- Operations report failures in `notice` and always resolve.
         void store.getState().dismiss({ keepalive: true });
@@ -43,7 +41,9 @@ export function CollectionsProvider({ children }: { children: ReactNode }) {
   const [registry] = useState(createRegistry);
   useEffect(() => {
     const hidden = () => {
-      if (document.visibilityState === "hidden") registry.confirmAll();
+      if (document.visibilityState === "hidden") {
+        registry.confirmAll();
+      }
     };
     document.addEventListener("visibilitychange", hidden);
     window.addEventListener("pagehide", registry.confirmAll);
@@ -68,13 +68,17 @@ export function CollectionsScope({
   children: ReactNode;
 }) {
   const registry = useContext(RegistryContext);
-  if (!registry) throw new Error("CollectionsScope must be used within CollectionsProvider");
+  if (!registry) {
+    throw new Error("CollectionsScope must be used within CollectionsProvider");
+  }
   return <ScopeContext value={registry.get(assembly)}>{children}</ScopeContext>;
 }
 
 /** Select collections state or operations. Select single values so unrelated changes do not render. */
 export function useCollections<T>(selector: (state: CollectionsState) => T): T {
   const store = useContext(ScopeContext);
-  if (!store) throw new Error("useCollections must be used within CollectionsScope");
+  if (!store) {
+    throw new Error("useCollections must be used within CollectionsScope");
+  }
   return useStore(store, selector);
 }

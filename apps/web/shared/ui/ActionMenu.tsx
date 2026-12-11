@@ -4,16 +4,8 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import {
-  createContext,
-  use,
-  useCallback,
-  useId,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
+import { createContext, use, useCallback, useId, useState } from "react";
+import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { MoreActionsButton } from "./MoreActionsButton";
 import { tokens } from "./tokens";
 
@@ -181,7 +173,9 @@ export function MenuAction({
       autoFocus={autoFocus}
       disabled={disabled}
       onClick={(event) => {
-        if (!keepOpen) close?.();
+        if (!keepOpen) {
+          close?.();
+        }
         onClick(event);
       }}
       sx={danger ? { color: "error.main" } : undefined}

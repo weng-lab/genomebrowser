@@ -4,7 +4,8 @@ import FormHelperText from "@mui/material/FormHelperText";
 import TextField from "@mui/material/TextField";
 import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import { useId } from "react";
-import { parseFiniteNumber, useDraftController, type DraftValidation } from "./draftInput";
+import { parseFiniteNumber, useDraftController } from "./draftInput";
+import type { DraftValidation } from "./draftInput";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";
 
 type CompleteRange = { min: number; max: number };
@@ -40,7 +41,9 @@ export function TrackSettingsRangeFields(props: TrackSettingsRangeFieldsProps) {
     validate: (values) => validateRange(values, props.mode ?? "complete"),
     isEqual: rangesAreEqual,
     onCommit: (range) => {
-      if (props.mode === "independent") return props.onCommit(range);
+      if (props.mode === "independent") {
+        return props.onCommit(range);
+      }
       return props.onCommit(range as CompleteRange | undefined);
     },
   });
@@ -123,16 +126,22 @@ function validateRange(
 ): DraftValidation<RangeOverride | undefined> {
   const minimumIsBlank = values.min.trim() === "";
   const maximumIsBlank = values.max.trim() === "";
-  if (minimumIsBlank && maximumIsBlank) return { ok: true, value: undefined };
+  if (minimumIsBlank && maximumIsBlank) {
+    return { ok: true, value: undefined };
+  }
   if (mode === "complete" && (minimumIsBlank || maximumIsBlank)) {
     return { ok: false, error: "Enter both minimum and maximum." };
   }
 
   const minimum = minimumIsBlank ? undefined : parseFiniteNumber(values.min);
-  if (minimum && !minimum.ok) return { ok: false, error: `Minimum: ${minimum.error}` };
+  if (minimum && !minimum.ok) {
+    return { ok: false, error: `Minimum: ${minimum.error}` };
+  }
 
   const maximum = maximumIsBlank ? undefined : parseFiniteNumber(values.max);
-  if (maximum && !maximum.ok) return { ok: false, error: `Maximum: ${maximum.error}` };
+  if (maximum && !maximum.ok) {
+    return { ok: false, error: `Maximum: ${maximum.error}` };
+  }
 
   if (minimum && maximum && minimum.value >= maximum.value) {
     return { ok: false, error: "Minimum must be less than maximum." };

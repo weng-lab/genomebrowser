@@ -44,7 +44,7 @@ it("owns hover highlights and clears them without removing user or other ruler h
     highlights: [saved],
   });
   const container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   const root = createRoot(container);
   const highlights = () => browserStore.getState().highlights;
   const point = async (ruler: number, position: number, type = "pointerover", buttons = 0) => {
@@ -86,7 +86,7 @@ it("owns hover highlights and clears them without removing user or other ruler h
       document.createElement("div"),
       document.createElementNS("http://www.w3.org/2000/svg", "svg"),
     ]) {
-      document.body.appendChild(target);
+      document.body.append(target);
       try {
         const moveOverOverlay = async () => {
           await act(async () => {

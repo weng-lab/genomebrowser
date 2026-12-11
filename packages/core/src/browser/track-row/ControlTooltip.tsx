@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
-import Tooltip, { type TooltipProps } from "@mui/material/Tooltip";
+import { useEffect, useRef, useState } from "react";
+import type { ReactElement } from "react";
+import Tooltip from "@mui/material/Tooltip";
+import type { TooltipProps } from "@mui/material/Tooltip";
 import { useTooltipDismissal } from "../tooltip/useTooltipDismissal";
 
 /** Control hints stay dismissed after activation until a fresh hover or keyboard focus. */
@@ -23,10 +25,14 @@ export function ControlTooltip({
   };
   useTooltipDismissal(dismiss);
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      return;
+    }
     const document = anchor.current?.ownerDocument;
     const leave = (event: PointerEvent) => {
-      if (event.target instanceof Node && !anchor.current?.contains(event.target)) dismiss();
+      if (event.target instanceof Node && !anchor.current?.contains(event.target)) {
+        dismiss();
+      }
     };
     document?.addEventListener("pointermove", leave, true);
     return () => document?.removeEventListener("pointermove", leave, true);
@@ -39,7 +45,9 @@ export function ControlTooltip({
       placement={placement}
       open={open && !disabled}
       onOpen={() => {
-        if (!disabled && !dismissed.current) setOpen(true);
+        if (!disabled && !dismissed.current) {
+          setOpen(true);
+        }
       }}
       onClose={() => setOpen(false)}
       describeChild
@@ -59,13 +67,16 @@ export function ControlTooltip({
           event.key === " " ||
           event.key === "ContextMenu" ||
           (event.shiftKey && event.key === "F10")
-        )
+        ) {
           dismiss();
+        }
       }}
       onKeyUpCapture={(event) => {
         if (event.key === "Tab") {
           dismissed.current = false;
-          if (!disabled) setOpen(true);
+          if (!disabled) {
+            setOpen(true);
+          }
         }
       }}
     >

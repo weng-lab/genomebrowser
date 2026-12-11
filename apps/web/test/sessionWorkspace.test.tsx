@@ -2,14 +2,16 @@
 
 // Import first: it mocks the Next.js router before the app's modules load.
 import { clerk, route, stubLayout, WorkspaceApp } from "./workspaceApp";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { act, useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import { useRemoteControl } from "../features/mcp/RemoteControlProvider";
 import { useHoldSession } from "../features/sessions/SessionProvider";
 import { snapshot } from "../features/sessions/storeSnapshot";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { installSessionServer } from "./sessionServer";
+import type { SessionServer } from "./sessionServer";
 
 // The workspace composition, session owner, autosave, panels, and browser are real.
 // Next routing, Clerk's hooks, and `fetch` are replaced; see workspaceApp.tsx and sessionServer.ts.
@@ -28,13 +30,16 @@ const sessionNames = () =>
     (name) => name.textContent,
   );
 function click(element: Element | null | undefined) {
-  if (!element) throw new Error("Nothing to click");
+  if (!element) {
+    throw new Error("Nothing to click");
+  }
   return act(async () => (element as HTMLElement).click());
 }
 /** Open the session menu beside the title, unless it is open. */
 async function openSessions() {
-  if (button("Session menu")?.getAttribute("aria-expanded") !== "true")
+  if (button("Session menu")?.getAttribute("aria-expanded") !== "true") {
     await click(button("Session menu"));
+  }
 }
 /** The open actions menu's item named `label`. */
 const actionItem = (label: string) => withText('[role="menu"] [role="menuitem"]', label);
@@ -584,7 +589,9 @@ it("offers to retry a session URL that could not be opened", async () => {
   await visit("/browser");
   await openSessions();
   await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
-  for (let attempt = 0; attempt < 3; attempt++) server.fail("GET");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    server.fail("GET");
+  }
   await act(async () => route.push(`/browser/${id}`));
   await vi.waitFor(() => expect(text()).toContain("Try again"), { timeout: 3000 });
   expect(route.pathname()).toBe(`/browser/${id}`);
@@ -752,7 +759,9 @@ it.each(["saved elsewhere", "deleted elsewhere"])(
       server
         .hold("PATCH")
         .respond(Response.json({ code: "CONFLICT", message: "Conflict" }, { status: 409 }));
-    } else server.stored.delete(alpha);
+    } else {
+      server.stored.delete(alpha);
+    }
     const original = server.stored.get(alpha);
     await click(button("Highlight"));
     await vi.waitFor(() => expect(server.writes().at(-1)?.method).toBe("PATCH"));
@@ -978,7 +987,9 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
     );
 
     await click(withText("button", "Sort tracks"));
-    if (grouped) expect(text()).toContain("Track sets move together");
+    if (grouped) {
+      expect(text()).toContain("Track sets move together");
+    }
     const picker = document.querySelector<HTMLInputElement>(
       '[role="dialog"] input[role="combobox"]',
     )!;

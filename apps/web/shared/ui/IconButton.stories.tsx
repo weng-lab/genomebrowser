@@ -8,13 +8,16 @@ import { fn } from "storybook/test";
 import { IconButton } from "./IconButton";
 import { tokens } from "./tokens";
 
+// One spy for every button in the stories, so the Actions panel logs their clicks.
+const onClick = fn();
+
 const meta = {
   title: "Primitives/IconButton",
   component: IconButton,
   args: {
     label: "Filter rows",
     children: <FilterList />,
-    onClick: fn(),
+    onClick,
   },
 } satisfies Meta<typeof IconButton>;
 
@@ -24,19 +27,19 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 export const TonesAndStates: Story = {
-  render: (args) => (
+  render: () => (
     <Stack direction="row" spacing={2} alignItems="center">
-      <IconButton label="Filter" tooltip onClick={args.onClick}>
+      <IconButton label="Filter" tooltip onClick={onClick}>
         <FilterList />
       </IconButton>
-      <IconButton label="Hide highlights" tone="primary" size="small" onClick={args.onClick}>
+      <IconButton label="Hide highlights" tone="primary" size="small" onClick={onClick}>
         <Visibility fontSize="small" />
       </IconButton>
-      <IconButton label="Disabled filter" disabled onClick={args.onClick}>
+      <IconButton label="Disabled filter" disabled onClick={onClick}>
         <FilterList />
       </IconButton>
       <Box sx={{ bgcolor: "primary.main", p: 0.75, borderRadius: tokens.radius.control }}>
-        <IconButton label="Close panel" tone="onPrimary" size="small" onClick={args.onClick}>
+        <IconButton label="Close panel" tone="onPrimary" size="small" onClick={onClick}>
           <Close fontSize="small" />
         </IconButton>
       </Box>

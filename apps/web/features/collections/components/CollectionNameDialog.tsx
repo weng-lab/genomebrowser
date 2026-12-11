@@ -45,7 +45,9 @@ function NameForm({
     } finally {
       setSaving(false);
     }
-    if (saved) onClose();
+    if (saved) {
+      onClose();
+    }
   };
   return (
     <DialogForm
@@ -55,8 +57,10 @@ function NameForm({
       submitDisabled={!name.trim()}
       submitting={saving}
       onSubmit={() => {
-        // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-        if (name.trim()) void save();
+        if (name.trim()) {
+          // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+          void save();
+        }
       }}
       onCancel={onClose}
     >

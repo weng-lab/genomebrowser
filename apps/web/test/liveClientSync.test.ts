@@ -6,7 +6,8 @@ import { createSession } from "../features/sessions/session";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import type { SessionEvent } from "../features/sessions/syncSchema";
 import { createSessionTransport } from "../features/sessions/transport";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { installSessionServer } from "./sessionServer";
+import type { SessionServer } from "./sessionServer";
 
 /**
  * In-memory EventSource broker wired to `installSessionServer` so two real
@@ -32,7 +33,9 @@ class LiveEventSource extends EventTarget {
 
   static broadcast(sessionId: string, event: SessionEvent) {
     for (const stream of LiveEventSource.streams) {
-      if (stream.sessionId !== sessionId) continue;
+      if (stream.sessionId !== sessionId) {
+        continue;
+      }
       stream.dispatchEvent(new MessageEvent(event.type, { data: JSON.stringify(event) }));
     }
   }
@@ -86,7 +89,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  while (cleanups.length > 0) cleanups.pop()!();
+  while (cleanups.length > 0) {
+    cleanups.pop()!();
+  }
   LiveEventSource.streams.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -276,20 +281,20 @@ it("syncs panning and browser edits across tabs via revision hints without echo,
     ...stored.snapshot,
     browser: {
       ...stored.snapshot.browser,
-      region: { chromosome: "chr7", start: 1_000, end: 2_000 },
+      region: { chromosome: "chr7", start: 1000, end: 2000 },
     },
   };
   LiveEventSource.broadcast(id, { type: "updated", revision: stored.revision });
   await vi.waitFor(() => {
     expect(clientA.stores().useBrowserStore.getState().region).toEqual({
       chromosome: "chr7",
-      start: 1_000,
-      end: 2_000,
+      start: 1000,
+      end: 2000,
     });
     expect(clientB.stores().useBrowserStore.getState().region).toEqual({
       chromosome: "chr7",
-      start: 1_000,
-      end: 2_000,
+      start: 1000,
+      end: 2000,
     });
   });
 

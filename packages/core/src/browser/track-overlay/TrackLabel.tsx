@@ -31,7 +31,9 @@ export function TrackLabel({
   return (
     <TrackOverlay>
       {({ width, height }) => {
-        if (height <= 0 || fontSize <= 0 || !Number.isFinite(fontSize)) return null;
+        if (height <= 0 || fontSize <= 0 || !Number.isFinite(fontSize)) {
+          return null;
+        }
         const naturalHeight = plain ? fontSize : fontSize * 1.4;
         const labelHeight =
           overflow === "truncate" ? Math.min(naturalHeight, height) : naturalHeight;
@@ -39,12 +41,16 @@ export function TrackLabel({
         const characterWidth = textSize * 0.61;
         const capacity = Math.floor((width - (inset + padding) * 2) / characterWidth);
         const truncated = characters.length > capacity;
-        if (height < labelHeight || capacity < 1 || (truncated && overflow === "hide")) return null;
+        if (height < labelHeight || capacity < 1 || (truncated && overflow === "hide")) {
+          return null;
+        }
         const displayed = truncated ? `${characters.slice(0, capacity - 1).join("")}…` : text;
         const labelWidth =
           (truncated ? capacity : characters.length) * characterWidth + padding * 2;
         const centerY = y ?? (center ? height / 2 : anchor.startsWith("top") ? 0 : height);
-        if (!Number.isFinite(centerY)) return null;
+        if (!Number.isFinite(centerY)) {
+          return null;
+        }
         const top = Math.max(0, Math.min(height - labelHeight, centerY - labelHeight / 2));
         const left = center ? (width - labelWidth) / 2 : right ? width - inset - labelWidth : inset;
         const textX = !plain || center ? left + labelWidth / 2 : right ? width - inset : inset;

@@ -13,7 +13,7 @@ export const defaultAccountSettings: AccountSettings = { remoteControl: true };
  * The user's standing instructions for the agent, like an `AGENTS.md` of their
  * own: tone, defaults, habits. Empty when they have none.
  */
-export const agentPreferencesSchema = z.strictObject({ text: z.string().max(1_000) });
+export const agentPreferencesSchema = z.strictObject({ text: z.string().max(1000) });
 export type AgentPreferences = z.infer<typeof agentPreferencesSchema>;
 
 /** Why the settings could not be read or saved. `UNAVAILABLE` may succeed on retry. */
@@ -51,17 +51,22 @@ export async function requestAccountSettings(
     });
     body = await response.json();
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal.aborted) {
+      throw error;
+    }
     throw unavailable();
   }
   if (response.status === 401) {
     throw new AccountSettingsError("UNAUTHENTICATED", "Sign in to save settings");
   }
   const parsed = accountSettingsSchema.safeParse(body);
-  if (response.ok && parsed.success) return parsed.data;
+  if (response.ok && parsed.success) {
+    return parsed.data;
+  }
   const rejected = errorBodySchema.safeParse(body);
-  if (response.status === 400 && rejected.success)
+  if (response.status === 400 && rejected.success) {
     throw new AccountSettingsError("INVALID_INPUT", rejected.data.message);
+  }
   throw unavailable();
 }
 
@@ -89,16 +94,21 @@ export async function requestAgentPreferences(
     });
     body = await response.json();
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal.aborted) {
+      throw error;
+    }
     throw unavailable();
   }
   if (response.status === 401) {
     throw new AccountSettingsError("UNAUTHENTICATED", "Sign in to save settings");
   }
   const parsed = agentPreferencesSchema.safeParse(body);
-  if (response.ok && parsed.success) return parsed.data;
+  if (response.ok && parsed.success) {
+    return parsed.data;
+  }
   const rejected = errorBodySchema.safeParse(body);
-  if (response.status === 400 && rejected.success)
+  if (response.status === 400 && rejected.success) {
     throw new AccountSettingsError("INVALID_INPUT", rejected.data.message);
+  }
   throw unavailable();
 }

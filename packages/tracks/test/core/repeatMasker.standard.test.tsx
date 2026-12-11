@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
-import {
-  repeatMaskerModule as module,
-  type RepeatMaskerConfig,
-  type RepeatMaskerData,
+import { repeatMaskerModule as module } from "@weng-lab/genomebrowser-tracks/repeatmasker";
+import type {
+  RepeatMaskerConfig,
+  RepeatMaskerData,
 } from "@weng-lab/genomebrowser-tracks/repeatmasker";
 import { sources } from "../fixtures/repeatMasker";
 import { mountTrack } from "../mountTrack";
@@ -37,7 +37,7 @@ function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
     demand: {
       region: testRegion,
       visibleRegion: testRegion,
-      assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+      assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
       width: 1000,
       basePairDetail: false,
     },
@@ -47,7 +47,9 @@ function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
 type StandardData = Extract<RepeatMaskerData, { view: "standard" }>["data"];
 async function fetchView(context: TrackFetchContext<RepeatMaskerConfig>) {
   const result = await module.fetch(context);
-  if (result.view !== "standard") throw new Error("Expected standard data");
+  if (result.view !== "standard") {
+    throw new Error("Expected standard data");
+  }
   return result.data;
 }
 async function mount(
@@ -63,7 +65,7 @@ async function mount(
     interaction,
     data: data && { view: "standard", url: track.config.sources.standard, data },
     region: testRegion,
-    assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+    assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
   });
 }
 async function markup(data: StandardData, display: "dense" | "pack" | "full", testRegion = region) {
@@ -79,7 +81,9 @@ describe("standard RepeatMasker BED6+11", () => {
     serveRepeats(standardRepeatFile);
     const data = await fetchView(context());
     expect(data.kind).toBe("repeats");
-    if (data.kind !== "repeats") throw Error("expected details");
+    if (data.kind !== "repeats") {
+      throw Error("expected details");
+    }
     expect(data.repeats).toHaveLength(11);
     expect(data.repeats[2]).toMatchObject({
       chromosome: "chr1",
@@ -137,8 +141,9 @@ describe("standard RepeatMasker BED6+11", () => {
       "2500",
       "-999",
       "start -5; end 180; left -12",
-    ])
+    ]) {
       expect(tip).toContain(text);
+    }
     const pack = await markup(data, "pack");
     expect(pack.querySelectorAll("[data-repeatmasker-block]")).toHaveLength(11);
     expect(pack.querySelector("[data-repeatmasker-label]")).not.toBeNull();
@@ -162,9 +167,11 @@ describe("standard RepeatMasker BED6+11", () => {
   });
   it("uses indexed zoom coverage for large regions and bounds summary DOM by viewport width", async () => {
     const fetch = serveRepeats(standardRepeatFile);
-    const data = await fetchView(context({ chromosome: "chr1", start: 0, end: 248956422 }));
+    const data = await fetchView(context({ chromosome: "chr1", start: 0, end: 248_956_422 }));
     expect(data.kind).toBe("summary");
-    if (data.kind !== "summary") throw Error("expected summary");
+    if (data.kind !== "summary") {
+      throw Error("expected summary");
+    }
     expect(data.summaries[0]).toMatchObject({ validCount: 1800, mean: 1.1 });
     expect(
       fetch.mock.calls.every(
@@ -172,7 +179,7 @@ describe("standard RepeatMasker BED6+11", () => {
           !/^bytes=(8192|8200|12000)-/.test(new Headers(init?.headers).get("Range") ?? ""),
       ),
     ).toBe(true);
-    const view = await markup(data, "dense", { chromosome: "chr1", start: 0, end: 248956422 });
+    const view = await markup(data, "dense", { chromosome: "chr1", start: 0, end: 248_956_422 });
     expect(view.querySelectorAll("[data-repeatmasker-summary]").length).toBeLessThanOrEqual(1000);
     expect(view.textContent).toContain("Zoom in");
   });
@@ -184,14 +191,16 @@ describe("standard RepeatMasker BED6+11", () => {
     serveRepeats(bytes);
     const local = await fetchView(context());
     expect(local.kind).toBe("repeats");
-    expect(await fetchView(context({ chromosome: "chr1", start: 0, end: 248956422 }))).toEqual({
+    expect(await fetchView(context({ chromosome: "chr1", start: 0, end: 248_956_422 }))).toEqual({
       kind: "detail-required",
     });
   });
   it("aggregates small overlapping Dense queries without record-order-dependent shading", async () => {
     serveRepeats(standardRepeatFile);
     const data = await fetchView(context());
-    if (data.kind !== "repeats") throw Error("expected details");
+    if (data.kind !== "repeats") {
+      throw Error("expected details");
+    }
     // Two identical regions with different divergence shades must describe coverage,
     // rather than exposing the color of whichever individual rectangle paints last.
     const repeats = data.repeats.slice(0, 2).map((repeat, index) => ({
@@ -225,7 +234,7 @@ describe("standard RepeatMasker BED6+11", () => {
       const view = await markup({ kind: "repeats", repeats: records }, "dense", {
         chromosome: "chr1",
         start: 0,
-        end: 360000,
+        end: 360_000,
       });
       expect(view.querySelector("[data-repeatmasker-summary] rect")!.getAttribute("fill")).toBe(
         "rgb(115,115,115)",
@@ -235,7 +244,9 @@ describe("standard RepeatMasker BED6+11", () => {
   it("bounds Dense coverage DOM by plot width for crowded repeats", async () => {
     serveRepeats(standardRepeatFile);
     const data = await fetchView(context());
-    if (data.kind !== "repeats") throw Error("expected details");
+    if (data.kind !== "repeats") {
+      throw Error("expected details");
+    }
     const crowded: StandardData = {
       kind: "repeats",
       repeats: Array.from({ length: 1500 }, (_, index) => ({
@@ -256,7 +267,7 @@ describe("standard RepeatMasker BED6+11", () => {
     const view = await mount(
       undefined,
       "dense",
-      { chromosome: "chr1", start: 0, end: 360000 },
+      { chromosome: "chr1", start: 0, end: 360_000 },
       {
         onClick,
       },

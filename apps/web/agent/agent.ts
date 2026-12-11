@@ -12,8 +12,12 @@ export default defineAgent({
     ) {
       return "openai/gpt-6-luna";
     }
-    if (process.env.OPENAI_API_KEY?.trim()) return openai("gpt-6-luna-fast");
-    if (process.env.ANTHROPIC_API_KEY?.trim()) return anthropic();
+    if (process.env.OPENAI_API_KEY?.trim()) {
+      return openai("gpt-6-luna-fast");
+    }
+    if (process.env.ANTHROPIC_API_KEY?.trim()) {
+      return anthropic();
+    }
     return {
       model: chatgpt("gpt-6-luna-fast"),
       // Codex's local context budget; this provider ID is absent from Gateway's catalog.

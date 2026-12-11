@@ -3,15 +3,13 @@ import { sessionSnapshotSchema } from "../snapshot.ts";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
-import {
-  sessionIdSchema,
-  sessionInputSchema,
-  sessionUpdateSchema,
-  type SavedSession,
-  type Session,
-  type SessionErrorCode,
-  type SessionInput,
-  type SessionUpdate,
+import { sessionIdSchema, sessionInputSchema, sessionUpdateSchema } from "../schema";
+import type {
+  SavedSession,
+  Session,
+  SessionErrorCode,
+  SessionInput,
+  SessionUpdate,
 } from "../schema";
 import type { Identity } from "../../account/server/identity";
 import { sessionsTable } from "./table";
@@ -28,7 +26,9 @@ export class SessionError extends Error {
 
 function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   const result = schema.safeParse(input);
-  if (!result.success) throw new SessionError("INVALID_INPUT", z.prettifyError(result.error));
+  if (!result.success) {
+    throw new SessionError("INVALID_INPUT", z.prettifyError(result.error));
+  }
   return result.data;
 }
 
@@ -41,24 +41,27 @@ export const parseSessionUpdate = (input: unknown) => parse(sessionUpdateSchema,
  * the injected identity; another user's session is reported as `NOT_FOUND`.
  */
 export type Sessions = {
-  create(input: SessionInput): Promise<Session>;
+  create: (input: SessionInput) => Promise<Session>;
   /** Metadata only, alphabetically by name. */
-  list(): Promise<Session[]>;
-  load(id: string): Promise<SavedSession>;
+  list: () => Promise<Session[]>;
+  load: (id: string) => Promise<SavedSession>;
   /**
    * Replace the name and snapshot at an exact revision (`PUT`). Recognizes a
    * retry of the immediately preceding save ID, and never recreates a deleted session.
    */
-  update(id: string, input: SessionUpdate): Promise<Session>;
+  update: (id: string, input: SessionUpdate) => Promise<Session>;
   /**
    * Commit a conditional update (`PATCH` / domain mutation), recognizing any
    * `saveId` still in the session's recent save-ID history even after intervening
    * writes. Returns `applied: false` when `saveId` was already applied.
    */
-  commit(id: string, input: SessionUpdate): Promise<{ session: SavedSession; applied: boolean }>;
-  remove(id: string): Promise<void>;
+  commit: (
+    id: string,
+    input: SessionUpdate,
+  ) => Promise<{ session: SavedSession; applied: boolean }>;
+  remove: (id: string) => Promise<void>;
   /** Succeeds when the acting user owns the session, without loading it. */
-  authorize(id: string): Promise<void>;
+  authorize: (id: string) => Promise<void>;
 };
 
 export const maxRecentSaveIds = 128;
@@ -74,6 +77,14 @@ const metadata = {
   trackCount: sql<number>`jsonb_array_length(${sessionsTable.snapshot}->'tracks')`.mapWith(Number),
 };
 
+function owned(owner: string, id: string) {
+  // Only database-generated UUIDs name sessions; any other ID matches nothing.
+  if (!sessionIdSchema.safeParse(id).success) {
+    throw notFound();
+  }
+  return and(eq(sessionsTable.id, id), eq(sessionsTable.owner, owner));
+}
+
 export function createSessions({
   db,
   identity,
@@ -83,14 +94,10 @@ export function createSessions({
 }): Sessions {
   async function actingUser() {
     const userId = await identity.userId();
-    if (!userId) throw new SessionError("UNAUTHENTICATED", "Sign in to use saved sessions");
+    if (!userId) {
+      throw new SessionError("UNAUTHENTICATED", "Sign in to use saved sessions");
+    }
     return userId;
-  }
-
-  function owned(owner: string, id: string) {
-    // Only database-generated UUIDs name sessions; any other ID matches nothing.
-    if (!sessionIdSchema.safeParse(id).success) throw notFound();
-    return and(eq(sessionsTable.id, id), eq(sessionsTable.owner, owner));
   }
 
   async function writeUpdate(
@@ -122,7 +129,9 @@ export function createSessions({
         ),
       )
       .returning(metadata);
-    if (updated) return { session: { ...updated, snapshot }, applied: true };
+    if (updated) {
+      return { session: { ...updated, snapshot }, applied: true };
+    }
 
     // Nothing was written. Any state read now is one the update could have met.
     const [existing] = await db
@@ -133,7 +142,9 @@ export function createSessions({
       })
       .from(sessionsTable)
       .where(owned(owner, id));
-    if (!existing) throw notFound();
+    if (!existing) {
+      throw notFound();
+    }
     const { recentSaveIds, snapshot: existingSnapshot, ...meta } = existing;
     const isDuplicate = allowInterveningRetry
       ? recentSaveIds.includes(saveId)
@@ -182,7 +193,9 @@ export function createSessions({
         .select({ ...metadata, snapshot: sessionsTable.snapshot })
         .from(sessionsTable)
         .where(owned(owner, id));
-      if (!saved) throw notFound();
+      if (!saved) {
+        throw notFound();
+      }
       return { ...saved, snapshot: sessionSnapshotSchema.parse(saved.snapshot) };
     },
 
@@ -202,7 +215,9 @@ export function createSessions({
         .delete(sessionsTable)
         .where(owned(owner, id))
         .returning({ id: sessionsTable.id });
-      if (removed.length === 0) throw notFound();
+      if (removed.length === 0) {
+        throw notFound();
+      }
     },
 
     async authorize(id) {
@@ -211,7 +226,9 @@ export function createSessions({
         .select({ id: sessionsTable.id })
         .from(sessionsTable)
         .where(owned(owner, id));
-      if (!session) throw notFound();
+      if (!session) {
+        throw notFound();
+      }
     },
   };
 }

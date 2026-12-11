@@ -135,7 +135,9 @@ function TreeSection({
         selectedItems={all.some((item) => itemId(item.view) === selected) ? selected : null}
         onSelectedItemsChange={(_, id) => {
           const item = all.find((each) => itemId(each.view) === id);
-          if (item) onSelect(item.view);
+          if (item) {
+            onSelect(item.view);
+          }
         }}
         defaultExpandedItems={items
           .filter(({ children }) => children)

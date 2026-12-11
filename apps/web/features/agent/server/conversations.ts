@@ -12,7 +12,9 @@ export async function endConversation(request: Request, sessionId: string, conve
   const headers = new Headers(await agentDeploymentHeaders());
   for (const name of ["cookie", "authorization"]) {
     const value = request.headers.get(name);
-    if (value) headers.set(name, value);
+    if (value) {
+      headers.set(name, value);
+    }
   }
   headers.set("x-genomebrowser-session-id", sessionId);
   headers.set("content-type", "application/json");
@@ -29,11 +31,15 @@ export async function endConversation(request: Request, sessionId: string, conve
     redirect: "error",
     signal: AbortSignal.timeout(10_000),
   });
-  if (response.ok) return;
+  if (response.ok) {
+    return;
+  }
   if (response.status === 409) {
     const failure = (await response.json().catch(() => null)) as { code?: unknown } | null;
     // Already ended, or never known to Eve: nothing is left to end.
-    if (failure?.code === "session_not_active") return;
+    if (failure?.code === "session_not_active") {
+      return;
+    }
   }
   throw new Error(`Eve could not end the agent conversation (${response.status})`);
 }

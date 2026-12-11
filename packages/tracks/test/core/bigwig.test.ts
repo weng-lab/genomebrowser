@@ -60,7 +60,7 @@ function createContext(
     },
     demand: {
       basePairDetail: true,
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
       region,
       visibleRegion: region,
       width: 100,
@@ -85,7 +85,7 @@ describe("BigWig track fetching", () => {
 
   it("passes the abort signal to every reader call", async () => {
     const controller = new AbortController();
-    const region = { chromosome: "chr1", start: 0, end: 1_000 };
+    const region = { chromosome: "chr1", start: 0, end: 1000 };
     reader.getZoomLevels.mockResolvedValue([2]);
     reader.readZoomLevel.mockResolvedValue([]);
 
@@ -121,15 +121,15 @@ describe("BigWig track fetching", () => {
       validCount: 400,
       min: 1,
       max: 5,
-      sum: 1_000,
-      sumSquares: 3_000,
+      sum: 1000,
+      sumSquares: 3000,
       mean: 2.5,
     };
-    reader.getZoomLevels.mockResolvedValue([100, 400, 1_600]);
+    reader.getZoomLevels.mockResolvedValue([100, 400, 1600]);
     reader.readZoomLevel.mockResolvedValue([summary]);
 
     await expect(
-      readCachedBigWigRecords(createResources(), "https://example.org/data.bw", region, 1_000),
+      readCachedBigWigRecords(createResources(), "https://example.org/data.bw", region, 1000),
     ).resolves.toEqual([summary]);
 
     expect(reader.readZoomLevel).toHaveBeenCalledWith(region, 400, { signal: undefined });

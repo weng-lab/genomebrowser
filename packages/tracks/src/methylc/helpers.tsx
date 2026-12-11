@@ -1,6 +1,7 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { lighten } from "../bigwig/helpers";
-import { condenseSignalRecords, type SignalPoint } from "../shared/signal";
+import { condenseSignalRecords } from "../shared/signal";
+import type { SignalPoint } from "../shared/signal";
 import type { YRange } from "../bigwig/types";
 import type { MethylCData } from "./types";
 export function condenseMethylCChannels(data: MethylCData, region: GenomicRegion, width: number) {
@@ -11,13 +12,22 @@ export function condenseMethylCChannels(data: MethylCData, region: GenomicRegion
 export function getMethylCRange(channels: SignalPoint[][]): YRange {
   let min = Infinity;
   let max = -Infinity;
-  for (const channel of channels)
+  for (const channel of channels) {
     for (const point of channel) {
-      if (point.min !== null) min = Math.min(min, point.min);
-      if (point.max !== null) max = Math.max(max, point.max);
+      if (point.min !== null) {
+        min = Math.min(min, point.min);
+      }
+      if (point.max !== null) {
+        max = Math.max(max, point.max);
+      }
     }
-  if (min === Infinity || max === -Infinity) return { min: 0, max: 1 };
-  if (min === max) return { min: Math.min(0, min), max: max === 0 ? 1 : max };
+  }
+  if (min === Infinity || max === -Infinity) {
+    return { min: 0, max: 1 };
+  }
+  if (min === max) {
+    return { min: Math.min(0, min), max: max === 0 ? 1 : max };
+  }
   return { min, max };
 }
 function normalize(point: SignalPoint, range: YRange, height: number, inverted: boolean) {
@@ -35,9 +45,13 @@ export function generateSignal2(
   coverageData?: SignalPoint[],
   requireCoverage = false,
 ) {
-  if (!data.length) return null;
+  if (!data.length) {
+    return null;
+  }
   const range = customRange || getMethylCRange([data]);
-  if (range.max - range.min <= 0) return null;
+  if (range.max - range.min <= 0) {
+    return null;
+  }
   const startY = inverted ? 0 : height;
   let path = `M 0 ${startY}`;
   let indicator = `M 0 ${startY}`;
@@ -48,8 +62,9 @@ export function generateSignal2(
       point.max === null ||
       (requireCoverage &&
         (coverage?.max === null || coverage?.max === undefined || coverage.max <= 0))
-    )
+    ) {
       return;
+    }
     const n = normalize(point, range, height, inverted);
     indicator += ` L ${point.x} ${startY} L ${n.x} ${inverted ? height : 0} L ${n.x + 1} ${inverted ? height : 0} L ${point.x + 1} ${startY}`;
     path += ` L ${point.x} ${startY} L ${n.x} ${n.y} L ${n.x + 1} ${n.y} L ${point.x + 1} ${startY}`;
@@ -66,12 +81,18 @@ export function generateLineGraph(
   inverted = false,
   customRange?: YRange,
 ) {
-  if (!data.length) return null;
+  if (!data.length) {
+    return null;
+  }
   const range = customRange || getMethylCRange([data]);
-  if (range.max - range.min <= 0) return null;
+  if (range.max - range.min <= 0) {
+    return null;
+  }
   let path = "";
   for (const point of data) {
-    if (point.min === null || point.max === null) continue;
+    if (point.min === null || point.max === null) {
+      continue;
+    }
     const n = normalize(point, range, height, inverted);
     path += path ? ` L ${n.x} ${n.y}` : `M ${n.x} ${n.y}`;
   }

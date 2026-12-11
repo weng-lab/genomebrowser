@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import {
-  createBrowserStore,
-  createTrackStore,
-  GenomeBrowser,
-  type GenomicRegion,
-} from "@weng-lab/genomebrowser";
-import { bigBedModule, type BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
+import type { GenomicRegion } from "@weng-lab/genomebrowser";
+import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
+import type { BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -19,7 +17,9 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -51,7 +51,7 @@ describe("visible row-derived track height", () => {
       trackWidth: 1000,
     });
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await settle(() =>
       root?.render(
@@ -103,13 +103,13 @@ describe("visible row-derived track height", () => {
     });
     const trackStore = createTrackStore({ modules: [module], tracks: [track] });
     const browserStore = createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
       region: { chromosome: "chr1", start: 325, end: 375 },
       trackWidth: 100,
     });
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await settle(() =>
       root?.render(

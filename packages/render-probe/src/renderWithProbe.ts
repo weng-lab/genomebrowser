@@ -1,9 +1,13 @@
-import { traverseRenderedFibers, type Fiber, type FiberRoot } from "bippy";
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { traverseRenderedFibers } from "bippy";
+import type { Fiber, FiberRoot } from "bippy";
+import { act } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { componentName, instanceName, isCountedFiber, renderReasons } from "./internal/fibers";
 import { getRegistry } from "./internal/registry";
-import { createReport, type InstanceRenders, type RenderReport } from "./report";
+import { createReport } from "./report";
+import type { InstanceRenders, RenderReport } from "./report";
 
 /** A mounted React tree whose committed renders can be measured. */
 export interface Probe {
@@ -13,11 +17,11 @@ export interface Probe {
    * Runs `action` inside `act`, lets effects and immediately resolving promises settle,
    * and reports every commit in between. Fake timers must be advanced inside `action`.
    */
-  measure(action: () => unknown): Promise<RenderReport>;
+  measure: (action: () => unknown) => Promise<RenderReport>;
   /** Renders new props into the root. Call it inside `measure`. */
-  rerender(ui: ReactNode): void;
+  rerender: (ui: ReactNode) => void;
   /** Unmounts the tree and removes its container. */
-  unmount(): void;
+  unmount: () => void;
 }
 
 const SETTLE_ROUNDS = 50;
@@ -59,12 +63,16 @@ export async function renderWithProbe(ui: ReactNode): Promise<Probe> {
   let committedRoot: FiberRoot | null = null;
 
   registry.onCommit = (fiberRoot: FiberRoot) => {
-    if ((fiberRoot as { containerInfo?: unknown }).containerInfo !== container) return;
+    if ((fiberRoot as { containerInfo?: unknown }).containerInfo !== container) {
+      return;
+    }
     commits += 1;
     committedRoot = fiberRoot;
     const boundary = fiberRoot.current;
     traverseRenderedFibers(fiberRoot, (fiber, phase) => {
-      if (phase === "unmount" || !isCountedFiber(fiber)) return;
+      if (phase === "unmount" || !isCountedFiber(fiber)) {
+        return;
+      }
       const instance = instanceName(fiber, boundary);
       const entry = instances.get(instance) ?? {
         name: componentName(fiber),
@@ -72,13 +80,17 @@ export async function renderWithProbe(ui: ReactNode): Promise<Probe> {
         because: new Set(),
       };
       entry.renders += 1;
-      for (const reason of renderReasons(fiber)) entry.because.add(reason);
+      for (const reason of renderReasons(fiber)) {
+        entry.because.add(reason);
+      }
       instances.set(instance, entry);
     });
   };
 
   const record = async (action: () => unknown): Promise<RenderReport> => {
-    if (unmounted) throw new Error("render-probe: this probe has been unmounted.");
+    if (unmounted) {
+      throw new Error("render-probe: this probe has been unmounted.");
+    }
     instances = new Map();
     await act(async () => {
       await action();
@@ -98,10 +110,14 @@ export async function renderWithProbe(ui: ReactNode): Promise<Probe> {
       // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await act(async () => {
         // Yield sequentially so chained promise continuations can settle before act flushes.
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop
-        for (let i = 0; i < MICROTASKS_PER_ROUND; i++) await Promise.resolve();
+        for (let i = 0; i < MICROTASKS_PER_ROUND; i++) {
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
+          await Promise.resolve();
+        }
       });
-      if (commits === before) return;
+      if (commits === before) {
+        return;
+      }
     }
   };
 
@@ -112,7 +128,9 @@ export async function renderWithProbe(ui: ReactNode): Promise<Probe> {
       root.render(nextUi);
     },
     unmount() {
-      if (unmounted) return;
+      if (unmounted) {
+        return;
+      }
       unmounted = true;
       act(() => root.unmount());
       container.remove();
@@ -135,7 +153,9 @@ function mountedComponents(fiberRoot: FiberRoot | null): string[] {
   const names: string[] = [];
   const visit = (fiber: Fiber | null) => {
     for (let node = fiber; node; node = node.sibling) {
-      if (isCountedFiber(node)) names.push(componentName(node));
+      if (isCountedFiber(node)) {
+        names.push(componentName(node));
+      }
       visit(node.child);
     }
   };

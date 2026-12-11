@@ -4,7 +4,8 @@ import { fetchStandardRepeatMasker } from "./standard/fetch";
 import { fetchBigRmsk } from "./joined/fetch";
 import { bigRmskSchema } from "./joined/schema";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
-import { standardConfig, joinedConfig, type RepeatMaskerConfig } from "./schema";
+import { standardConfig, joinedConfig } from "./schema";
+import type { RepeatMaskerConfig } from "./schema";
 import type { RepeatMaskerData } from "./types";
 
 export async function fetchRepeatMasker(
@@ -31,8 +32,9 @@ export async function fetchRepeatMasker(
   const metadata = await file.getMetadata({ signal });
   validateRepeatMaskerLayout(metadata, "joined");
   if (region.end - region.start > track.config.maxDetailBases) {
-    if (!metadata.zoomLevels.length)
+    if (!metadata.zoomLevels.length) {
       return { view: "joined-summary", url, data: { kind: "detail-required" } };
+    }
     const target = (region.end - region.start) / Math.max(1, width) / 2;
     const reduction =
       metadata.zoomLevels.filter((level) => level <= target).at(-1) ?? metadata.zoomLevels[0];

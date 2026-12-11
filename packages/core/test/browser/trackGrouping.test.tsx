@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import {
   GenomeBrowser,
   createBrowserStore,
   createTrackStore,
   defineTrackModule,
-  type TrackSetInput,
 } from "../../src/lib";
+import type { TrackSetInput } from "../../src/lib";
 import { chooseTrackSetAction } from "../trackSetActions";
 
 function GroupingSignal({ data }: { data: number }) {
@@ -136,7 +137,7 @@ it("chooses a group ID distinct from existing track and track-set IDs", () => {
 async function mount(trackSets: TrackSetInput[] = []) {
   const store = createStore(trackSets);
   const browser = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 600,
   });
@@ -233,12 +234,15 @@ it.each(["escape", "pointercancel", "blur", "layout change"])(
     await probe!.measure(() => pointer("pointermove", center));
     expect(document.querySelector("[data-track-group-preview]")).not.toBeNull();
     await probe!.measure(() => {
-      if (reason === "escape")
+      if (reason === "escape") {
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      else if (reason === "blur") window.dispatchEvent(new Event("blur"));
-      else if (reason === "layout change")
+      } else if (reason === "blur") {
+        window.dispatchEvent(new Event("blur"));
+      } else if (reason === "layout change") {
         store.getState().updateTrack("gap", { base: { height: 100 } });
-      else pointer("pointercancel", center);
+      } else {
+        pointer("pointercancel", center);
+      }
     });
     await probe!.measure(() => pointer("pointerup", center));
     expect(document.querySelector("[data-track-drop-preview]")).toBeNull();

@@ -13,16 +13,18 @@ import {
   TrackSettingsSection,
   TrackSettingsTextField,
   TrackSettingsUrlField,
-  type TrackSettingsColorFieldProps,
-  type TrackSettingsFieldGridProps,
-  type TrackSettingsFieldRowProps,
-  type TrackSettingsFullRowProps,
-  type TrackSettingsLayoutProps,
-  type TrackSettingsNumberFieldProps,
-  type TrackSettingsRangeFieldsProps,
-  type TrackSettingsSectionProps,
-  type TrackSettingsTextFieldProps,
-  type TrackSettingsUrlFieldProps,
+} from "@weng-lab/genomebrowser-tracks/shared";
+import type {
+  TrackSettingsColorFieldProps,
+  TrackSettingsFieldGridProps,
+  TrackSettingsFieldRowProps,
+  TrackSettingsFullRowProps,
+  TrackSettingsLayoutProps,
+  TrackSettingsNumberFieldProps,
+  TrackSettingsRangeFieldsProps,
+  TrackSettingsSectionProps,
+  TrackSettingsTextFieldProps,
+  TrackSettingsUrlFieldProps,
 } from "@weng-lab/genomebrowser-tracks/shared";
 
 describe("public track settings authoring API", () => {
@@ -43,7 +45,9 @@ describe("public track settings authoring API", () => {
       TrackSettingsUrlField,
     ];
 
-    for (const component of components) expect(component).toBeTypeOf("function");
+    for (const component of components) {
+      expect(component).toBeTypeOf("function");
+    }
   });
 
   it("exports each component's package-owned props", () => {

@@ -1,7 +1,8 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { intersectsVisibleRegion } from "../shared/viewport";
 import type { ClinVarVariant } from "./fetch";
-import { variantLengthLimits, type ClinVarConfig, type ClinVarDisplay } from "./schema";
+import { variantLengthLimits } from "./schema";
+import type { ClinVarConfig, ClinVarDisplay } from "./schema";
 
 export function overlapsClinVar(
   item: { chromosome: string; start: number; end: number },

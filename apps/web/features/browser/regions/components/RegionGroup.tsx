@@ -16,7 +16,8 @@ import MenuList from "@mui/material/MenuList";
 import Divider from "@mui/material/Divider";
 import { alpha, useTheme } from "@mui/material/styles";
 import type { BrowserStoreInstance } from "@weng-lab/genomebrowser";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import type { RegionGroup } from "../regionGroupSchema";
 import type { RegionGroupStoreInstance } from "../regionGroups";
 import { setRegionsColor, setRegionsHidden } from "../regions";
@@ -280,7 +281,9 @@ function GroupActions({
                 disabled={color === null || group.regionIds.length === 0}
                 onClick={() => {
                   close();
-                  if (color) setRegionsColor(browserStore, group.regionIds, color);
+                  if (color) {
+                    setRegionsColor(browserStore, group.regionIds, color);
+                  }
                 }}
               >
                 <ListItemIcon>

@@ -94,7 +94,9 @@ export function defineTrackModule(
     unknown
   >,
 ): unknown {
-  if (definition === undefined) return createTrackModule;
+  if (definition === undefined) {
+    return createTrackModule;
+  }
   return createTrackModule(definition);
 }
 
@@ -116,9 +118,7 @@ function createTrackModule<
     );
   }
 
-  const displaySchema = z.enum(
-    displays as [DisplayKey<Renderers>, ...Array<DisplayKey<Renderers>>],
-  );
+  const displaySchema = z.enum(displays as [DisplayKey<Renderers>, ...DisplayKey<Renderers>[]]);
   const fullBaseSchema = trackBaseSchema.extend({ display: displaySchema }).strict();
   const createInputSchema = z.strictObject({
     base: fullBaseSchema.extend({

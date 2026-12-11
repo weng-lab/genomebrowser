@@ -2,7 +2,7 @@ import "server-only";
 import { auth } from "@clerk/nextjs/server";
 
 /** The acting user of the current request, or null when signed out. Resolve it for every operation. */
-export type Identity = { userId(): Promise<string | null> };
+export type Identity = { userId: () => Promise<string | null> };
 
 /** The signed-in Clerk user. `auth()` requires the request to pass through the proxy. */
 export const clerkIdentity: Identity = {
@@ -21,8 +21,9 @@ export function requireClerkKeys(env: NodeJS.ProcessEnv) {
   const missing = ["NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"].filter(
     (name) => !env[name],
   );
-  if (missing.length)
+  if (missing.length) {
     throw new Error(`${missing.join(" and ")} must be set to the project's Clerk instance keys`);
+  }
 }
 
 /**
@@ -32,7 +33,9 @@ export function requireClerkKeys(env: NodeJS.ProcessEnv) {
 export const clerkAgentIdentity: Identity = {
   async userId() {
     const caller = await auth({ acceptsToken: ["session_token", "oauth_token"] });
-    if (!caller.isAuthenticated) return null;
+    if (!caller.isAuthenticated) {
+      return null;
+    }
     return caller.tokenType === "oauth_token" ? caller.subject : caller.userId;
   },
 };

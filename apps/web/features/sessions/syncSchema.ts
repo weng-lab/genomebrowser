@@ -3,7 +3,8 @@ import { retainTrackMembership } from "@weng-lab/genomebrowser/track-order";
 import { regionGroupSchema } from "../browser/regions/regionGroupSchema";
 import { normalizeGroups } from "../browser/regions/regionGroups";
 import { sessionIdSchema, sessionInputSchema } from "./schema";
-import { sessionSnapshotSchema, type SessionSnapshot } from "./snapshot.ts";
+import { sessionSnapshotSchema } from "./snapshot.ts";
+import type { SessionSnapshot } from "./snapshot.ts";
 
 /** Normalized session state (`name` + parsed `SessionSnapshot`). */
 export type SessionDocument = {
@@ -104,12 +105,20 @@ export function isDerivedHeightTrack(track: Pick<SyncComparableTrack, "type" | "
  * false mismatches on multi-key track configs and metadata.
  */
 export function deepEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Object.is(a, b)) {
+    return true;
+  }
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) {
+    return false;
+  }
   if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false;
+    }
     for (let i = 0; i < a.length; i++) {
-      if (!deepEqual(a[i], b[i])) return false;
+      if (!deepEqual(a[i], b[i])) {
+        return false;
+      }
     }
     return true;
   }
@@ -117,9 +126,13 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   const right = b as Record<string, unknown>;
   const leftKeys = Object.keys(left).filter((key) => left[key] !== undefined);
   const rightKeys = Object.keys(right).filter((key) => right[key] !== undefined);
-  if (leftKeys.length !== rightKeys.length) return false;
+  if (leftKeys.length !== rightKeys.length) {
+    return false;
+  }
   for (const key of leftKeys) {
-    if (!Object.hasOwn(right, key) || !deepEqual(left[key], right[key])) return false;
+    if (!Object.hasOwn(right, key) || !deepEqual(left[key], right[key])) {
+      return false;
+    }
   }
   return true;
 }
@@ -136,8 +149,12 @@ export function sameTrackForSync(a: SyncComparableTrack, b: SyncComparableTrack)
   ) {
     return false;
   }
-  if (!isDerivedHeightTrack(b) && a.base.height !== b.base.height) return false;
-  if (!deepEqual(a.config, b.config)) return false;
+  if (!isDerivedHeightTrack(b) && a.base.height !== b.base.height) {
+    return false;
+  }
+  if (!deepEqual(a.config, b.config)) {
+    return false;
+  }
   return deepEqual(a.metadata ?? null, b.metadata ?? null);
 }
 
@@ -260,15 +277,21 @@ export function applySessionPatch(
 }
 
 function tracksEqualForSync(a: SessionSnapshot["tracks"], b: SessionSnapshot["tracks"]): boolean {
-  if (a.length !== b.length) return false;
+  if (a.length !== b.length) {
+    return false;
+  }
   for (let i = 0; i < a.length; i++) {
-    if (!sameTrackForSync(a[i], b[i])) return false;
+    if (!sameTrackForSync(a[i], b[i])) {
+      return false;
+    }
   }
   return true;
 }
 
 function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
   if (Array.isArray(value)) {
     return `[${value.map((item) => (item === undefined ? "null" : canonicalJson(item))).join(",")}]`;
   }

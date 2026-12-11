@@ -26,7 +26,7 @@ export function CytobandSvg({
   const bandY = height * 0.1;
   const bandHeight = height * 0.8;
   const renderedBands = getRenderedBands(bands, chromosome, chromosomeLength);
-  let centromereIndex = 0;
+  const openingCentromere = renderedBands.findIndex(({ band }) => band.stain === "acen");
 
   return (
     <>
@@ -40,7 +40,7 @@ export function CytobandSvg({
           const x = (start / chromosomeLength) * width;
           const bandWidth = ((end - start) / chromosomeLength) * width;
           if (band.stain === "acen") {
-            const opening = centromereIndex++ === 0;
+            const opening = index === openingCentromere;
             const d = opening
               ? `M ${x} ${bandY} L ${x + bandWidth} ${height / 2} L ${x} ${bandY + bandHeight} Z`
               : `M ${x + bandWidth} ${bandY} L ${x} ${height / 2} L ${x + bandWidth} ${bandY + bandHeight} Z`;
@@ -75,9 +75,15 @@ export function CytobandSvg({
 }
 
 function getBandAppearance(stain: string, colors: CytobandColors) {
-  if (stain === "gneg") return { fill: colors.negative, opacity: 1 };
-  if (stain === "gvar") return { fill: colors.variable, opacity: 1 };
-  if (stain === "stalk") return { fill: colors.stalk, opacity: 1 };
+  if (stain === "gneg") {
+    return { fill: colors.negative, opacity: 1 };
+  }
+  if (stain === "gvar") {
+    return { fill: colors.variable, opacity: 1 };
+  }
+  if (stain === "stalk") {
+    return { fill: colors.stalk, opacity: 1 };
+  }
   const positive = /^gpos(\d+)$/.exec(stain);
   if (positive) {
     const intensity = Math.max(0, Math.min(100, Number(positive[1]))) / 100;
@@ -91,7 +97,9 @@ function getRenderedBands(
   chromosome: string,
   chromosomeLength: number,
 ) {
-  if (chromosomeLength <= 0) return [];
+  if (chromosomeLength <= 0) {
+    return [];
+  }
 
   return bands
     .flatMap((band) => {

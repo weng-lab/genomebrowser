@@ -1,6 +1,7 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 
-import { bed12Blocks, type Bed12Interval } from "./bed12";
+import { bed12Blocks } from "./bed12";
+import type { Bed12Interval } from "./bed12";
 
 /** Draws BED12 blocks and the thin connector in logical SVG coordinates. */
 export function Bed12Glyph({
@@ -33,7 +34,9 @@ export function Bed12Glyph({
       {blocks.map(({ start, end }) => {
         const left = Math.max(region.start, start);
         const right = Math.min(region.end, end);
-        if (left >= right) return null;
+        if (left >= right) {
+          return null;
+        }
         const total = Math.max(1, x(right) - x(left));
         const thickLeft = Math.max(left, item.thickStart);
         const thickRight = Math.min(right, item.thickEnd);

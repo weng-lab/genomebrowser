@@ -1,10 +1,6 @@
 import { Deferred, Effect, Exit, Scope } from "effect";
-import {
-  commandCancelSchema,
-  commandMessageSchema,
-  type CommandMessage,
-  type CommandResult,
-} from "../../platform/commands";
+import { commandCancelSchema, commandMessageSchema } from "../../platform/commands";
+import type { CommandMessage, CommandResult } from "../../platform/commands";
 import { parseJson } from "../../platform/parseJson";
 
 export type RemoteControlState = "off" | "connecting" | "connected";
@@ -47,8 +43,11 @@ export function connectRemoteControl(
 
   const stopped = Effect.callback<void>((resume) => {
     const stop = () => resume(Effect.void);
-    if (signal.aborted) stop();
-    else signal.addEventListener("abort", stop, { once: true });
+    if (signal.aborted) {
+      stop();
+    } else {
+      signal.addEventListener("abort", stop, { once: true });
+    }
     return Effect.sync(() => signal.removeEventListener("abort", stop));
   });
 
@@ -81,11 +80,15 @@ export function connectRemoteControl(
         ).pipe(
           Effect.match({
             onFailure: () => {
-              if (!closed) restart();
+              if (!closed) {
+                restart();
+              }
             },
             onSuccess: (response) => {
               // A failed reply only reconnects; executing a command again could duplicate edits.
-              if (!closed && !response.ok && response.status !== 409) restart();
+              if (!closed && !response.ok && response.status !== 409) {
+                restart();
+              }
             },
           }),
         );
@@ -96,13 +99,19 @@ export function connectRemoteControl(
       }
 
       source.onopen = () => {
-        if (attached && receiving && !signal.aborted) onState("connected");
+        if (attached && receiving && !signal.aborted) {
+          onState("connected");
+        }
       };
       source.addEventListener("command", (event: MessageEvent<string>) => {
-        if (!attached || (!receiving && !signal.aborted)) return;
+        if (!attached || (!receiving && !signal.aborted)) {
+          return;
+        }
         try {
           const command = commandMessageSchema.parse(JSON.parse(event.data));
-          if (Date.now() >= command.expiresAt) return;
+          if (Date.now() >= command.expiresAt) {
+            return;
+          }
           // This check, and any edit, must run synchronously, before React's effect cleanup.
           if (signal.aborted) {
             const error = "The session is no longer open";
@@ -114,7 +123,9 @@ export function connectRemoteControl(
           // The connection may have closed while the command ran.
           const finish = (result: CommandResult) => {
             running.delete(command.commandId);
-            if (attached) reply(command.commandId, result, signal.aborted || !receiving);
+            if (attached) {
+              reply(command.commandId, result, signal.aborted || !receiving);
+            }
           };
           execute(command, commandSignal(command.expiresAt, cancel.signal)).then(finish, () =>
             finish({
@@ -124,12 +135,16 @@ export function connectRemoteControl(
             }),
           );
         } catch {
-          if (receiving && !signal.aborted) restart();
+          if (receiving && !signal.aborted) {
+            restart();
+          }
         }
       });
       source.addEventListener("cancel", (event: MessageEvent<string>) => {
         const cancel = commandCancelSchema.safeParse(parseJson(event.data));
-        if (cancel.success) running.get(cancel.data.commandId)?.abort();
+        if (cancel.success) {
+          running.get(cancel.data.commandId)?.abort();
+        }
       });
       // HTTP errors include the 409 for a session open in another tab.
       source.onerror = restart;

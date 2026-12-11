@@ -69,6 +69,7 @@ export default function TrackSelect({
     }
     if (!initializationKey || !initializationTrackIds) {
       initializedDefaultsRef.current = undefined;
+      // oxlint-disable-next-line react/set-state-in-effect -- Records that no defaults were written to the track store, so the dialog opens without waiting.
       setInitializedDefaults(undefined);
       return;
     }
@@ -88,7 +89,9 @@ export default function TrackSelect({
       resolveTrackInteraction,
     });
     const result = setTracks(nextTracks);
-    if (!result.ok) throw new Error(result.error);
+    if (!result.ok) {
+      throw new Error(result.error);
+    }
 
     const nextInitializedDefaults = { useTrackStore, key: initializationKey };
     initializedDefaultsRef.current = nextInitializedDefaults;

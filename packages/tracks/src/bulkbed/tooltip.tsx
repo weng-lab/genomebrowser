@@ -1,5 +1,6 @@
 import type { TrackTooltipComponent } from "@weng-lab/genomebrowser";
-import { TrackTooltip, type TrackTooltipRow } from "../shared/tooltips/trackTooltip";
+import { TrackTooltip } from "../shared/tooltips/trackTooltip";
+import type { TrackTooltipRow } from "../shared/tooltips/trackTooltip";
 import {
   formatGenomicInterval,
   formatOptionalBedValue,
@@ -19,12 +20,18 @@ export const BulkBedTooltip: TrackTooltipComponent<BulkBedRect, BulkBedConfig> =
   const strand = formatOptionalBedValue(item.strand);
   const score = formatOptionalBedValue(item.score);
   const rows: TrackTooltipRow[] = [];
-  if (featureName) rows.push({ label: "Feature", value: featureName });
+  if (featureName) {
+    rows.push({ label: "Feature", value: featureName });
+  }
   rows.push({
     label: "Location",
     value: formatGenomicInterval(item.start, item.end, formatOptionalBedValue(item.chromosome)),
   });
-  if (strand) rows.push({ label: "Strand", value: strand });
-  if (score) rows.push({ label: "Score", value: score });
+  if (strand) {
+    rows.push({ label: "Strand", value: strand });
+  }
+  if (score) {
+    rows.push({ label: "Score", value: score });
+  }
   return <TrackTooltip title={title} rows={rows} />;
 };

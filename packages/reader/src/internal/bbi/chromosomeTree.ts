@@ -1,5 +1,6 @@
 import { addUint64Offset, checkedByteLength } from "../bigint";
-import { BinaryReader, type ByteOrder } from "../binaryReader";
+import { BinaryReader } from "../binaryReader";
+import type { ByteOrder } from "../binaryReader";
 import type { ExactRangeOptions } from "../httpRange";
 import { RequestRangeReader } from "../requestRangeReader";
 import type { BbiHeader } from "./commonHeader";
@@ -59,7 +60,9 @@ function parseTreeHeader(
 function comparePaddedKey(target: Uint8Array, key: Uint8Array): number {
   for (let index = 0; index < key.byteLength; index += 1) {
     const difference = (target[index] ?? 0) - key[index];
-    if (difference !== 0) return difference;
+    if (difference !== 0) {
+      return difference;
+    }
   }
   return 0;
 }
@@ -83,7 +86,9 @@ export async function lookupChromosome(
   const treeBytes = await reader.readExact(header.chromosomeTreeOffset, B_PLUS_TREE_HEADER_SIZE);
   const tree = parseTreeHeader(treeBytes, header.byteOrder, header.chromosomeTreeOffset);
   const target = new TextEncoder().encode(chromosome);
-  if (target.byteLength > tree.keySize || tree.itemCount === 0n) return undefined;
+  if (target.byteLength > tree.keySize || tree.itemCount === 0n) {
+    return undefined;
+  }
 
   const maximumNodeLength = maximumNodeReadAheadLength(tree);
   let nodeOffset = tree.rootOffset;
@@ -108,7 +113,9 @@ export async function lookupChromosome(
       throw new Error("Chromosome B+ tree node exceeds its block size");
     }
     if (count === 0) {
-      if (nodeType === 1) return undefined;
+      if (nodeType === 1) {
+        return undefined;
+      }
       throw new Error("Chromosome B+ tree internal node has no children");
     }
 
@@ -161,14 +168,20 @@ export async function lookupChromosome(
       if (nodeType === 1) {
         const id = body.readUint32();
         const size = body.readUint32();
-        if (comparison === 0) return { id, size };
+        if (comparison === 0) {
+          return { id, size };
+        }
       } else {
         const childOffset = body.readUint64();
-        if (index === 0 || comparison >= 0) selectedChild = childOffset;
+        if (index === 0 || comparison >= 0) {
+          selectedChild = childOffset;
+        }
       }
     }
 
-    if (nodeType === 1) return undefined;
+    if (nodeType === 1) {
+      return undefined;
+    }
     if (selectedChild === undefined) {
       throw new Error("Chromosome B+ tree node has no routable child");
     }

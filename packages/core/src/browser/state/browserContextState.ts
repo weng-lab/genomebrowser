@@ -29,7 +29,9 @@ export const BrowserContext = createContext<BrowserContextValue | null>(null);
 
 function useBrowserContext(hook: string) {
   const context = use(BrowserContext);
-  if (!context) throw new Error(`${hook} must be used within a GenomeBrowser`);
+  if (!context) {
+    throw new Error(`${hook} must be used within a GenomeBrowser`);
+  }
   return context;
 }
 

@@ -29,7 +29,9 @@ describe("CLI", () => {
       await cp(path.resolve(import.meta.dirname, "../src/create.ts"), source);
       await cp(fixtureTemplate(), path.join(root, "template"), { recursive: true });
       const executable = linked ? path.join(root, "create-genomebrowser") : source;
-      if (linked) await symlink(source, executable);
+      if (linked) {
+        await symlink(source, executable);
+      }
 
       const { stdout, stderr } = await execute(process.execPath, [executable, "my-browser"], {
         cwd: root,

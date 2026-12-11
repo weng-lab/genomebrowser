@@ -4,9 +4,8 @@ import {
   validateTrackCollection,
   createTrackStore,
   defineTrackModule,
-  type TrackInteraction,
-  type TrackRuntimeContext,
 } from "@weng-lab/genomebrowser";
+import type { TrackInteraction, TrackRuntimeContext } from "@weng-lab/genomebrowser";
 import type {
   AnyTrackSelectInteraction,
   TrackSelectInteraction,

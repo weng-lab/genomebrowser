@@ -1,5 +1,6 @@
 import type { TrackMetadata } from "@weng-lab/genomebrowser";
-import { parseUrl, type TrackRequest } from "./urlTracks";
+import { parseUrl } from "./urlTracks";
+import type { TrackRequest } from "./urlTracks";
 import type { BigBedPreset, TrackVisibility } from "./urlTrackTypes";
 
 /** A track request read from one line of pasted text. */
@@ -34,13 +35,20 @@ export function parseCustomTracks(text: string): { tracks: ParsedTrack[]; errors
   const errors: LineError[] = [];
   for (const [index, raw] of text.split(/\r?\n/).entries()) {
     const content = raw.trim();
-    if (content === "" || content.startsWith("#")) continue;
+    if (content === "" || content.startsWith("#")) {
+      continue;
+    }
     const line = index + 1;
     const keyword = content.split(/\s/, 1)[0];
-    if (keyword === "browser") continue;
+    if (keyword === "browser") {
+      continue;
+    }
     const parsed = keyword === "track" ? parseTrackLine(content.slice(5)) : parseUrlLine(content);
-    if (typeof parsed === "string") errors.push({ line, message: parsed });
-    else tracks.push({ line, ...parsed });
+    if (typeof parsed === "string") {
+      errors.push({ line, message: parsed });
+    } else {
+      tracks.push({ line, ...parsed });
+    }
   }
   return { tracks, errors };
 }
@@ -58,57 +66,83 @@ export function sortByPriority(tracks: readonly ParsedTrack[]): ParsedTrack[] {
 type ParsedLine = Omit<ParsedTrack, "line"> | string;
 
 function parseUrlLine(content: string): ParsedLine {
-  if (/\s/.test(content) || !parseUrl(content))
+  if (/\s/.test(content) || !parseUrl(content)) {
     return "Expected a file URL or a UCSC track line. Inline data, such as BED rows, isn't supported; host the file and paste its URL.";
+  }
   return { request: { url: content } };
 }
 
 function parseTrackLine(text: string): ParsedLine {
   const settings = readSettings(text);
-  if (typeof settings === "string") return settings;
+  if (typeof settings === "string") {
+    return settings;
+  }
   const url = settings.get("bigdataurl");
-  if (!url)
+  if (!url) {
     return "A track line needs bigDataUrl, the URL of an indexed file such as BigWig or BigBed. Inline data isn't supported.";
-  if (!parseUrl(url)) return `bigDataUrl "${url}" is not an absolute HTTP or HTTPS URL.`;
+  }
+  if (!parseUrl(url)) {
+    return `bigDataUrl "${url}" is not an absolute HTTP or HTTPS URL.`;
+  }
   const request: TrackRequest = { url };
 
   const type = settings.get("type");
   if (type !== undefined) {
     const parsed = parseType(type);
-    if (typeof parsed === "string") return parsed;
+    if (typeof parsed === "string") {
+      return parsed;
+    }
     Object.assign(request, parsed);
   }
   const title = settings.get("name")?.trim();
-  if (title) request.title = title;
+  if (title) {
+    request.title = title;
+  }
   const indexUrl = settings.get("bigdataindex");
-  if (indexUrl) request.indexUrl = indexUrl;
+  if (indexUrl) {
+    request.indexUrl = indexUrl;
+  }
 
   const color = settings.get("color");
   if (color !== undefined) {
     const hex = hexColor(color);
-    if (!hex) return `color "${color}" is not R,G,B with each channel from 0 to 255.`;
+    if (!hex) {
+      return `color "${color}" is not R,G,B with each channel from 0 to 255.`;
+    }
     request.color = hex;
   }
   const visibility = settings.get("visibility");
   if (visibility !== undefined) {
     const value = visibilities[visibility.toLowerCase()];
-    if (value === undefined)
+    if (value === undefined) {
       return `visibility "${visibility}" is not one of hide, dense, squish, pack, or full.`;
-    if (value !== "hide") request.visibility = value;
+    }
+    if (value !== "hide") {
+      request.visibility = value;
+    }
   }
 
   const metadata: TrackMetadata = {};
   const description = settings.get("description")?.trim();
-  if (description) metadata.Description = description;
+  if (description) {
+    metadata.Description = description;
+  }
   const group = settings.get("group")?.trim();
-  if (group) metadata.Group = group;
-  if (Object.keys(metadata).length > 0) request.metadata = metadata;
+  if (group) {
+    metadata.Group = group;
+  }
+  if (Object.keys(metadata).length > 0) {
+    request.metadata = metadata;
+  }
 
   const priority = settings.get("priority");
-  if (priority === undefined) return { request };
+  if (priority === undefined) {
+    return { request };
+  }
   const rank = Number(priority);
-  if (priority.trim() === "" || !Number.isFinite(rank))
+  if (priority.trim() === "" || !Number.isFinite(rank)) {
     return `priority "${priority}" is not a number.`;
+  }
   return { request, priority: rank };
 }
 
@@ -122,12 +156,15 @@ function readSettings(text: string): Map<string, string> | string {
   let previous: string | undefined;
   for (const [, name, doubleQuoted, singleQuoted, bare, word] of text.matchAll(settingPattern)) {
     if (word !== undefined) {
-      if (previous === undefined) return `Expected name=value settings, but found "${word}".`;
+      if (previous === undefined) {
+        return `Expected name=value settings, but found "${word}".`;
+      }
       settings.set(previous, `${settings.get(previous)} ${word}`);
       continue;
     }
-    if (bare !== undefined && /^["']/.test(bare))
+    if (bare !== undefined && /^["']/.test(bare)) {
       return `The value of ${name} opens a quote that doesn't close.`;
+    }
     previous = name.toLowerCase();
     settings.set(previous, doubleQuoted ?? singleQuoted ?? bare);
   }
@@ -167,10 +204,14 @@ function parseType(value: string): Pick<TrackRequest, "type" | "bedSchema"> | st
     case "bam":
       return { type: "bam" };
     case "bigbed": {
-      if (columns === undefined || columns === "+") return { type: "bigbed" };
+      if (columns === undefined || columns === "+") {
+        return { type: "bigbed" };
+      }
       const count = Number(columns);
       const preset = Number.isInteger(count) && presets.find(([fields]) => fields <= count);
-      if (!preset) return `type "${value}" needs a BED column count of 3 or more, as in bigBed 6.`;
+      if (!preset) {
+        return `type "${value}" needs a BED column count of 3 or more, as in bigBed 6.`;
+      }
       return { type: "bigbed", bedSchema: preset[1] };
     }
     default:
@@ -181,9 +222,12 @@ function parseType(value: string): Pick<TrackRequest, "type" | "bedSchema"> | st
 /** UCSC's `R,G,B` as `#rrggbb`, or undefined when the value isn't one. */
 export function hexColor(value: string) {
   const channels = value.split(",").map((channel) => channel.trim());
-  if (channels.length !== 3 || !channels.every((channel) => /^\d{1,3}$/.test(channel)))
+  if (channels.length !== 3 || !channels.every((channel) => /^\d{1,3}$/.test(channel))) {
     return undefined;
+  }
   const numbers = channels.map(Number);
-  if (numbers.some((channel) => channel > 255)) return undefined;
+  if (numbers.some((channel) => channel > 255)) {
+    return undefined;
+  }
   return `#${numbers.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }

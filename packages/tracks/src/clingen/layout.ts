@@ -39,7 +39,9 @@ export function layoutClinGen(
       return { item, start, end, visible, label };
     });
 
-  if (display === "dense") return { rows: [features], visibleRowCount: 1, hiddenCount: 0 };
+  if (display === "dense") {
+    return { rows: [features], visibleRowCount: 1, hiddenCount: 0 };
+  }
   if (display === "full") {
     const visible = features.filter((feature) => feature.visible);
     const shown = visible.slice(0, maxRows);

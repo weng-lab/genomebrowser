@@ -1,4 +1,5 @@
-import { useRef, useState, type ComponentProps } from "react";
+import { useRef, useState } from "react";
+import type { ComponentProps } from "react";
 import {
   Box,
   ButtonBase,
@@ -12,8 +13,10 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import CloseIcon from "@mui/icons-material/Close";
-import { formatDisplayRegion, type BrowserStoreInstance } from "@weng-lab/genomebrowser";
-import { type Result, GenomeSearch } from "@weng-lab/ui-components";
+import { formatDisplayRegion } from "@weng-lab/genomebrowser";
+import type { BrowserStoreInstance } from "@weng-lab/genomebrowser";
+import { GenomeSearch } from "@weng-lab/ui-components";
+import type { Result } from "@weng-lab/ui-components";
 import { LabeledGroup } from "../LabeledGroup/labeledGroup";
 
 export type RegionControlsProps = {
@@ -30,10 +33,14 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
   const span = `${(region.end - region.start).toLocaleString("en-US")} bp`;
   function closeEditor(restoreFocus: boolean) {
     setEditing(false);
-    if (restoreFocus) requestAnimationFrame(() => displayRef.current?.focus());
+    if (restoreFocus) {
+      requestAnimationFrame(() => displayRef.current?.focus());
+    }
   }
   function submit(result: Result) {
-    if (!result.domain) return;
+    if (!result.domain) {
+      return;
+    }
     const domain =
       result.type === "Coordinate"
         ? { ...result.domain, start: result.domain.start - 1 }

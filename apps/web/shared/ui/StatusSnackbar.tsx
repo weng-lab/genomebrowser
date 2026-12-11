@@ -39,8 +39,9 @@ export function StatusSnackbar({
   if (
     id !== undefined &&
     (id !== shown.id || message !== shown.message || severity !== shown.severity)
-  )
+  ) {
     setShown({ id, message, severity });
+  }
   const error = shown.severity === "error";
   return (
     // At the end of the page, so a modal already open, such as a menu, does not hide it from
@@ -53,7 +54,9 @@ export function StatusSnackbar({
         autoHideDuration={error ? 8000 : 4000}
         onClose={(_, reason) => {
           // Clicks elsewhere leave the notice up.
-          if (reason !== "clickaway") onClose();
+          if (reason !== "clickaway") {
+            onClose();
+          }
         }}
         anchorOrigin={{ vertical: "bottom", horizontal }}
         slotProps={{

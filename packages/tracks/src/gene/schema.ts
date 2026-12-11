@@ -16,7 +16,9 @@ export const configSchema = z.object({
     .transform((tagColors) => {
       const seen = new Set<string>();
       return tagColors.filter(({ tag }) => {
-        if (seen.has(tag)) return false;
+        if (seen.has(tag)) {
+          return false;
+        }
         seen.add(tag);
         return true;
       });

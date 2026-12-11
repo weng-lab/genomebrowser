@@ -1,10 +1,8 @@
-import {
-  defineTrackModule,
-  type ModuleCreateInput,
-  type TrackSetInput,
-} from "@weng-lab/genomebrowser";
+import { defineTrackModule } from "@weng-lab/genomebrowser";
+import type { ModuleCreateInput, TrackSetInput } from "@weng-lab/genomebrowser";
 import { ClinVarTooltip } from "./details";
-import { fetchClinVar, type ClinVarItem } from "./fetch";
+import { fetchClinVar } from "./fetch";
+import type { ClinVarItem } from "./fetch";
 import { DenseClinVar, FullClinVar, PackedClinVar, SquishClinVar } from "./render";
 import { clinVarConfigSchema, clinVarDatasetSchema, clinVarDatasets } from "./schema";
 import { ClinVarSettings } from "./settings";

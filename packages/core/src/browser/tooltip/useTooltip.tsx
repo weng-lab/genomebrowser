@@ -34,16 +34,22 @@ export function useTooltip<Item, Config>() {
     const Tooltip = registry.get(context.type).tooltipComponent as
       | TrackTooltipComponent<Item, Config>
       | undefined;
-    if (!Tooltip) return;
+    if (!Tooltip) {
+      return;
+    }
 
     const content = createElement(Tooltip, { item, context });
     const point = getSvgPoint(position.clientX, position.clientY);
     const anchor = point ?? { x: position.clientX, y: position.clientY };
 
-    if (frameRef.current !== undefined) cancelAnimationFrame(frameRef.current);
+    if (frameRef.current !== undefined) {
+      cancelAnimationFrame(frameRef.current);
+    }
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = undefined;
-      if (panDragStatus()) return hide();
+      if (panDragStatus()) {
+        return hide();
+      }
       showTooltip(owner, content, anchor);
     });
   };

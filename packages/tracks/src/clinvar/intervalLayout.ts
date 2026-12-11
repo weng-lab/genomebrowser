@@ -38,7 +38,9 @@ export function layoutClinVarIntervals(
   const viewLeft = x(viewport.start);
   const viewRight = x(viewport.end);
   const glyphs = source.flatMap(({ item, color }): Glyph[] => {
-    if (!overlapsClinVar(item, region)) return [];
+    if (!overlapsClinVar(item, region)) {
+      return [];
+    }
     const visible = overlapsClinVar(item, viewport);
     const start =
       item.start === viewport.end && item.start === item.end
@@ -79,7 +81,9 @@ export function layoutClinVarIntervals(
     return [glyph];
   });
 
-  if (display === "dense") return { rows: [glyphs], visibleRowCount: 1, rowHeight, fontSize, x };
+  if (display === "dense") {
+    return { rows: [glyphs], visibleRowCount: 1, rowHeight, fontSize, x };
+  }
   if (display === "full") {
     const shown = glyphs.filter((glyph) => glyph.visible);
     const outside = glyphs.filter((glyph) => !glyph.visible);
@@ -105,7 +109,9 @@ export function layoutClinVarIntervals(
 }
 
 export function variantLabel(item: Variant, dataset: ClinVarConfig["dataset"]) {
-  if (item.kind === "merged") return `Merged ${item.variants.length} items`;
+  if (item.kind === "merged") {
+    return `Merged ${item.variants.length} items`;
+  }
   return dataset === "clinvarMain" ? item._label || item.name : item.name;
 }
 

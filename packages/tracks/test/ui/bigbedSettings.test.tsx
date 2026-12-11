@@ -2,7 +2,8 @@
 
 import { act } from "react";
 import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BigBedSettings } from "../../src/bigbed/settings";
 
@@ -26,7 +27,7 @@ describe("BigBed settings", () => {
     const updateTrack = vi.fn((): { ok: true } => ({ ok: true }));
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     const track = bigBedModule.create({
       base: {
@@ -50,7 +51,9 @@ describe("BigBed settings", () => {
     });
 
     const input = container.querySelector<HTMLInputElement>('input[type="url"]');
-    if (!input) throw new Error("Could not find the BigBed URL input");
+    if (!input) {
+      throw new Error("Could not find the BigBed URL input");
+    }
 
     expect(container.textContent).toContain("BigBed");
     expect(container.textContent).toContain("URL");
@@ -58,11 +61,15 @@ describe("BigBed settings", () => {
     expect(input.autocomplete).toBe("url");
     expect(input.inputMode).toBe("url");
     const field = input.closest<HTMLElement>(".MuiFormControl-root");
-    if (!field?.parentElement) throw new Error("Could not find the BigBed URL field row");
+    if (!field?.parentElement) {
+      throw new Error("Could not find the BigBed URL field row");
+    }
     expect(getComputedStyle(field.parentElement.parentElement!).gridColumn).toBe("1/-1");
 
     const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    if (!valueSetter) throw new Error("Could not set the BigBed URL input value");
+    if (!valueSetter) {
+      throw new Error("Could not set the BigBed URL input value");
+    }
     act(() => {
       valueSetter.call(input, "UPDATED_URL");
       input.dispatchEvent(new Event("input", { bubbles: true }));

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { SessionStore, type SessionSnapshot, type SessionStoreSnapshot } from "eve/client";
+import { SessionStore } from "eve/client";
+import type { SessionSnapshot, SessionStoreSnapshot } from "eve/client";
 import { activeTurn } from "eve/events";
 import type { AgentControl } from "../mcp/agentControl";
 import { isLostConversation } from "./useAgentThread";
@@ -10,7 +11,9 @@ import { isLostConversation } from "./useAgentThread";
 const stopWaitMs = 10_000;
 
 function isRunActive(snapshot: SessionStoreSnapshot) {
-  if (snapshot.error && isLostConversation(snapshot.error)) return false;
+  if (snapshot.error && isLostConversation(snapshot.error)) {
+    return false;
+  }
   return snapshot.status === "busy" || activeTurn(snapshot.view) !== undefined;
 }
 
@@ -55,7 +58,9 @@ export function useAgentSession(
     store.setCallbacks({
       onError(error) {
         const conversationId = store.snapshot.session?.sessionId;
-        if (conversationId && isLostConversation(error)) onLost(conversationId);
+        if (conversationId && isLostConversation(error)) {
+          onLost(conversationId);
+        }
       },
     });
     return () => store.setCallbacks({});
@@ -69,17 +74,23 @@ export function useAgentSession(
     handoff.current = undefined;
     // Follow the saved conversation from where its snapshot ended; failures surface
     // through the store's `error`. Catching up again after a remount is safe.
-    if (saved) store.resume().then(caughtUp, caughtUp);
+    if (saved) {
+      store.resume().then(caughtUp, caughtUp);
+    }
     let stopping: Promise<unknown> | undefined;
     const stop = () => {
       // Only a turn that is running or being submitted is work to cancel.
-      if (!isRunActive(store.snapshot)) return;
+      if (!isRunActive(store.snapshot)) {
+        return;
+      }
       stopping ??= store.cancel().catch((error: unknown) => {
         console.error("Could not cancel the browser agent session.", error);
       });
     };
     signal.addEventListener("abort", stop, { once: true });
-    if (signal.aborted) stop();
+    if (signal.aborted) {
+      stop();
+    }
     return () => {
       const detachAfterCancel = (pending: Promise<unknown>) => {
         // cancel() may await a pending send's acceptance and turn.started event.
@@ -109,21 +120,30 @@ export function useAgentSession(
         });
         let finished = false;
         const finish = (releaseControl: boolean) => {
-          if (finished) return;
+          if (finished) {
+            return;
+          }
           finished = true;
           unsubscribe();
           signal.removeEventListener("abort", onAbort);
           unregisterStop?.();
-          if (releaseControl) control?.release("panel");
-          if (stopping) detachAfterCancel(stopping);
-          else release();
+          if (releaseControl) {
+            control?.release("panel");
+          }
+          if (stopping) {
+            detachAfterCancel(stopping);
+          } else {
+            release();
+          }
         };
         const onAbort = () => {
           stop();
           finish(true);
         };
         const unsubscribe = store.subscribe(() => {
-          if (!isRunActive(store.snapshot)) finish(true);
+          if (!isRunActive(store.snapshot)) {
+            finish(true);
+          }
         });
         signal.removeEventListener("abort", stop);
         signal.addEventListener("abort", onAbort, { once: true });

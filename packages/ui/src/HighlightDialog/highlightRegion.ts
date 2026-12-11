@@ -1,10 +1,5 @@
-import {
-  normalizeRegion,
-  parseDisplayRegion,
-  type AssemblyDefinition,
-  type GenomicRegion,
-  type Highlight,
-} from "@weng-lab/genomebrowser";
+import { normalizeRegion, parseDisplayRegion } from "@weng-lab/genomebrowser";
+import type { AssemblyDefinition, GenomicRegion, Highlight } from "@weng-lab/genomebrowser";
 
 type ParseHighlightRegionResult =
   | { ok: true; region: GenomicRegion }
@@ -22,7 +17,9 @@ export function parseHighlightRegion(
   }
 
   const result = normalizeRegion(parsedRegion, assembly);
-  if (!result.ok) return result;
+  if (!result.ok) {
+    return result;
+  }
   if (result.clamped) {
     return { ok: false, error: "Region must fit within the chromosome bounds." };
   }

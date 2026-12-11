@@ -1,4 +1,5 @@
-import { use, useEffect, useLayoutEffect, useRef, useState, type ErrorInfo } from "react";
+import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ErrorInfo } from "react";
 import { createPortal } from "react-dom";
 import { BrowserSvgContext } from "../svg/browserSvgState";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
@@ -21,7 +22,9 @@ export function TooltipOverlay({ width, height }: { width: number; height: numbe
   // Read content bounds and the hosting SVG transform together. Placement is
   // derived from this DOM measurement rather than synchronized through another effect.
   useLayoutEffect(() => {
-    if (!isVisible || !content || !ref.current) return;
+    if (!isVisible || !content || !ref.current) {
+      return;
+    }
     const next = measureTooltip(ref.current, svg);
     setBox((previous) =>
       (Object.keys(next) as (keyof typeof next)[]).every((key) => previous[key] === next[key])
@@ -32,9 +35,13 @@ export function TooltipOverlay({ width, height }: { width: number; height: numbe
 
   // The fixed overlay does not follow the browser, so moving the page dismisses it.
   useEffect(() => {
-    if (!owner) return;
+    if (!owner) {
+      return;
+    }
     const view = svg?.ownerDocument.defaultView;
-    if (!view) return;
+    if (!view) {
+      return;
+    }
     const dismiss = () => hide(owner);
     view.addEventListener("scroll", dismiss, true);
     view.addEventListener("resize", dismiss);
@@ -44,7 +51,9 @@ export function TooltipOverlay({ width, height }: { width: number; height: numbe
     };
   }, [owner, svg, hide]);
 
-  if (!isVisible || !content || !svg) return null;
+  if (!isVisible || !content || !svg) {
+    return null;
+  }
 
   // Always render in the same portal so content keeps its state and styling
   // whether it fits inside the browser or extends past it.
@@ -122,7 +131,9 @@ function getTooltipPlacement(
   const x = anchor.x + (useRightCorner ? -TOOLTIP_OFFSET - box.width : TOOLTIP_OFFSET);
   const y = anchor.y + (useBottomCorner ? -TOOLTIP_OFFSET - box.height : TOOLTIP_OFFSET);
   const fits = x >= 0 && y >= 0 && x + box.width <= width && y + box.height <= height;
-  if (fits) return { left: box.originX + x * box.scale, top: box.originY + y * box.scale };
+  if (fits) {
+    return { left: box.originX + x * box.scale, top: box.originY + y * box.scale };
+  }
 
   // Outside the browser, place against the window instead. Content larger than
   // the window keeps its size and starts at the top-left margin.

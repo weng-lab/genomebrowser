@@ -75,7 +75,9 @@ export function useTrackSelectState({
   }
 
   function setGrouping(grouping: string[]) {
-    if (!activeCollection) return;
+    if (!activeCollection) {
+      return;
+    }
 
     setGroupingByCollection((current) => new Map(current).set(activeCollection.id, grouping));
   }
@@ -93,7 +95,9 @@ export function useTrackSelectState({
   }
 
   function selectActiveCollectionTracks(selectedIds: Set<string>) {
-    if (!activeCollection) return;
+    if (!activeCollection) {
+      return;
+    }
     setDraftSelection(
       setOrderedCollectionSelection({
         selectedTrackIds,
@@ -184,8 +188,12 @@ export function useTrackSelectState({
 }
 
 function getCurrentScreen(screen: TrackSelectScreen, collectionCount: number) {
-  if (collectionCount === 0) return "collection-list";
-  if (collectionCount === 1) return "collection-detail";
+  if (collectionCount === 0) {
+    return "collection-list";
+  }
+  if (collectionCount === 1) {
+    return "collection-detail";
+  }
   return screen;
 }
 

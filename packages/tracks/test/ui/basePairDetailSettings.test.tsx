@@ -22,7 +22,7 @@ async function setup({
   display = "pack",
 }: { width?: number; span?: number; sequence?: boolean; display?: "pack" | "squish" } = {}) {
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 1000 + span },
     trackWidth: width,
   });
@@ -47,7 +47,7 @@ async function setup({
       }),
     ],
   });
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () =>
     root?.render(
@@ -60,8 +60,9 @@ async function click(label: string) {
   if (label.startsWith("Settings for ")) {
     const title = label.slice("Settings for ".length);
     const opener = container.querySelector(`button[aria-label="Actions for track ${title}"]`);
-    if (opener)
+    if (opener) {
       await act(async () => opener.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    }
   }
   const target = [...document.querySelectorAll<HTMLElement>('button, [role="button"]')].find(
     (button) => button.getAttribute("aria-label") === label || button.textContent === label,

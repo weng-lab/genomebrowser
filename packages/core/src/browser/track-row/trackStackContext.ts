@@ -21,6 +21,8 @@ export const TrackStackContext = createContext<TrackStackContextValue | null>(nu
 
 export function useTrackStack() {
   const context = use(TrackStackContext);
-  if (!context) throw new Error("useTrackStack must be used within a TrackStack");
+  if (!context) {
+    throw new Error("useTrackStack must be used within a TrackStack");
+  }
   return context;
 }

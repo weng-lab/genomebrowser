@@ -37,12 +37,16 @@ export async function exportBrowserImage(
   signal?: AbortSignal,
 ): Promise<BrowserImage> {
   signal?.throwIfAborted();
-  if (format !== "svg" && format !== "png") throw new Error("Choose SVG or PNG.");
+  if (format !== "svg" && format !== "png") {
+    throw new Error("Choose SVG or PNG.");
+  }
   const scale = format === "png" ? (options.scale ?? 1) : 1;
   if (!Number.isFinite(scale) || scale <= 0) {
     throw new Error("The PNG scale must be a positive number.");
   }
-  if (!svg?.isConnected) throw new Error("The genome browser is not currently rendered.");
+  if (!svg?.isConnected) {
+    throw new Error("The genome browser is not currently rendered.");
+  }
   // Tracks with data errors are exported as rendered, with their error message.
   const snapshot = createBrowserSvg(svg, {
     includeRuler: options.includeRuler ?? true,
@@ -55,7 +59,9 @@ export async function exportBrowserImage(
     width: Math.ceil(snapshot.width * scale),
     height: Math.ceil(snapshot.height * scale),
   };
-  if (format === "svg") return { ...image, blob: snapshot.blob };
+  if (format === "svg") {
+    return { ...image, blob: snapshot.blob };
+  }
   return {
     ...image,
     blob: await svgToPng(snapshot, signal ?? new AbortController().signal, scale),
@@ -70,14 +76,14 @@ export function saveBrowserImage(image: BrowserImage) {
 /** The file name, without extension, used for `region` when none is given. */
 export function getDefaultImageFilename(region: GenomicRegion) {
   return `genome-browser_${region.chromosome}_${region.start + 1}-${region.end}`
-    .replace(/[^a-zA-Z0-9._-]+/g, "_")
+    .replaceAll(/[^a-zA-Z0-9._-]+/g, "_")
     .slice(0, 180);
 }
 
 // Keep a typed name readable, but drop its extension and characters file systems reject.
 function cleanFilename(filename: string, format: TrackImageFormat) {
   const name = Array.from(filename.trim().replace(new RegExp(`\\.${format}$`, "i"), ""), (char) =>
-    char < " " || char === "\u007f" || '<>:"/\\|?*'.includes(char) ? "_" : char,
+    char < " " || char === "\u007f" || String.raw`<>:"/\|?*`.includes(char) ? "_" : char,
   ).join("");
-  return name.replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 180);
+  return name.replaceAll(/^[\s.]+|[\s.]+$/g, "").slice(0, 180);
 }

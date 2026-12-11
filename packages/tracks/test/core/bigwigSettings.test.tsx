@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import type { TrackMutationResult, TrackUpdate } from "@weng-lab/genomebrowser";
 import { bigWigModule } from "../../src/bigwig";
@@ -24,7 +25,9 @@ let acceptedTrack = bigWigModule.create({
 });
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -129,7 +132,7 @@ async function renderHarness() {
     return { ok: true };
   };
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () =>
     root?.render(
@@ -149,7 +152,9 @@ function input(label: string) {
     (input) =>
       Array.from(input.labels ?? []).some((element) => element.textContent?.includes(label)),
   );
-  if (!candidate) throw new Error(`Input not found: ${label}`);
+  if (!candidate) {
+    throw new Error(`Input not found: ${label}`);
+  }
   return candidate;
 }
 

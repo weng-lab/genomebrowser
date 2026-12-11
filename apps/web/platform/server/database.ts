@@ -3,13 +3,16 @@ import { Connector, IpAddressTypes } from "@google-cloud/cloud-sql-connector";
 import { attachDatabasePool } from "@vercel/functions";
 import { getVercelOidcToken } from "@vercel/oidc";
 import { IdentityPoolClient } from "google-auth-library";
-import { Pool, type PoolConfig } from "pg";
+import { Pool } from "pg";
+import type { PoolConfig } from "pg";
 
 type Env = Record<string, string | undefined>;
 
 function required(env: Env, name: string) {
   const value = env[name];
-  if (!value) throw new Error(`${name} is required for Cloud SQL`);
+  if (!value) {
+    throw new Error(`${name} is required for Cloud SQL`);
+  }
   return value;
 }
 
@@ -62,8 +65,9 @@ export async function connectDatabase(env: Env): Promise<Pool> {
     config = { ...options, ...login };
   } else {
     const url = env.DATABASE_URL;
-    if (!url)
+    if (!url) {
       throw new Error("DATABASE_URL or INSTANCE_CONNECTION_NAME is required for saved sessions");
+    }
     config = { connectionString: url };
   }
 
@@ -71,12 +75,14 @@ export async function connectDatabase(env: Env): Promise<Pool> {
   const pool = new Pool({
     ...config,
     max: 5,
-    idleTimeoutMillis: 5_000,
+    idleTimeoutMillis: 5000,
     connectionTimeoutMillis: 10_000,
   });
   // The pool discards idle connections that the database closes. Unhandled, the error would end the process.
   pool.on("error", (error) => console.error("Idle PostgreSQL connection failed", error));
   // Vercel then closes idle connections before suspending the function.
-  if (onVercel) attachDatabasePool(pool);
+  if (onVercel) {
+    attachDatabasePool(pool);
+  }
   return pool;
 }

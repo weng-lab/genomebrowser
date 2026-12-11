@@ -18,7 +18,9 @@ import { useSession } from "../SessionProvider";
 export function CurrentSessionCard() {
   const id = useSession((session) => session.active?.id);
   const name = useSession((session) => session.active?.name);
-  if (id === undefined) return null;
+  if (id === undefined) {
+    return null;
+  }
   return (
     <Box
       sx={{
@@ -56,7 +58,9 @@ function SessionDetailsButton({ id }: { id: string }) {
   const trackCount = useSession((session) => find(session)?.trackCount);
   // When the details opened, which the save time is relative to. Closed while unset.
   const [openedAt, setOpenedAt] = useState<Date>();
-  if (savedAt === undefined || assembly === undefined || trackCount === undefined) return null;
+  if (savedAt === undefined || assembly === undefined || trackCount === undefined) {
+    return null;
+  }
 
   const details = [
     ["Assembly", assembly],

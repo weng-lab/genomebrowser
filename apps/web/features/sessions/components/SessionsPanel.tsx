@@ -151,8 +151,11 @@ function groupBy(ids: readonly string[], periods: readonly string[]) {
   ids.forEach((id, index) => {
     const period = periods[index];
     const last = groups.at(-1);
-    if (last?.period === period) last.ids.push(id);
-    else groups.push({ period, ids: [id] });
+    if (last?.period === period) {
+      last.ids.push(id);
+    } else {
+      groups.push({ period, ids: [id] });
+    }
   });
   return groups;
 }

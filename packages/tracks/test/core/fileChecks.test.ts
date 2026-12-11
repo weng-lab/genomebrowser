@@ -5,10 +5,10 @@ import { checkBigBedFiles } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { checkBigWigFiles } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { checkCcreBigBedFiles } from "@weng-lab/genomebrowser-tracks/ccre";
 import { checkGeneFiles } from "@weng-lab/genomebrowser-tracks/gene";
-import {
-  TrackFileError,
-  type TrackFileCheckOptions,
-  type TrackFileErrorCode,
+import { TrackFileError } from "@weng-lab/genomebrowser-tracks/shared";
+import type {
+  TrackFileCheckOptions,
+  TrackFileErrorCode,
 } from "@weng-lab/genomebrowser-tracks/shared";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -48,12 +48,20 @@ function host(files: HostedFiles) {
     vi.fn<typeof fetch>(async (input, init) => {
       init?.signal?.throwIfAborted();
       const file = files[requestUrl(input)];
-      if (file === undefined) throw new TypeError("Failed to fetch");
-      if (typeof file === "number") return new Response(null, { status: file });
+      if (file === undefined) {
+        throw new TypeError("Failed to fetch");
+      }
+      if (typeof file === "number") {
+        return new Response(null, { status: file });
+      }
       const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get("Range") ?? "");
-      if (!range) return new Response(file.slice(), { status: 200 });
+      if (!range) {
+        return new Response(file.slice(), { status: 200 });
+      }
       const start = Number(range[1]);
-      if (start >= file.length) return new Response(null, { status: 416 });
+      if (start >= file.length) {
+        return new Response(null, { status: 416 });
+      }
       const end = Math.min(Number(range[2]), file.length - 1);
       return new Response(file.slice(start, end + 1), {
         status: 206,
@@ -243,7 +251,7 @@ it.each(unreadableUrls.flatMap((row) => checks.map((check) => ({ ...row, ...chec
   async ({ url, files, check, code, status }) => {
     host(files);
 
-    const error = await check(url, {}).catch((caught: unknown) => caught);
+    const error = await check(url, {}).catch((cause: unknown) => cause);
 
     expect(error).toBeInstanceOf(TrackFileError);
     expect(error).toMatchObject({ code, field: "url", status });

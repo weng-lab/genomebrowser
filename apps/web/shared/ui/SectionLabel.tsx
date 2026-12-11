@@ -2,6 +2,7 @@ import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ElementType, ReactNode } from "react";
 import { tokens } from "./tokens";
+import { sxEntries } from "./sx";
 
 export type SectionLabelProps = {
   /** Set so a list can name itself with `aria-labelledby`. */
@@ -34,7 +35,7 @@ export function SectionLabel({ id, component = "span", sx, children }: SectionLa
       variant="caption"
       display="block"
       color="text.secondary"
-      sx={[labelSx, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      sx={[labelSx, ...sxEntries(sx)]}
     >
       {children}
     </Typography>

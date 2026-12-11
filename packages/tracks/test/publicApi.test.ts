@@ -1,59 +1,48 @@
 import { repeatMaskerModule } from "@weng-lab/genomebrowser-tracks/repeatmasker";
 import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { validateTrackCollection, type TrackInteraction } from "@weng-lab/genomebrowser";
+import { validateTrackCollection } from "@weng-lab/genomebrowser";
+import type { TrackInteraction } from "@weng-lab/genomebrowser";
 import type {
   BigWigRecord,
   BigWigSummaryRecord,
   BigWigValueRecord,
 } from "@weng-lab/genomic-reader";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
-import {
-  dynseqModule,
-  type DynseqConfig,
-  type DynseqCreateInput,
-} from "@weng-lab/genomebrowser-tracks/dynseq";
+import { dynseqModule } from "@weng-lab/genomebrowser-tracks/dynseq";
+import type { DynseqConfig, DynseqCreateInput } from "@weng-lab/genomebrowser-tracks/dynseq";
 import { clinGenModule } from "@weng-lab/genomebrowser-tracks/clingen";
 import { clinVarModule } from "@weng-lab/genomebrowser-tracks/clinvar";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
-import {
-  bigBedModule,
-  type BigBedConfig,
-  type BigBedCreateInput,
-} from "@weng-lab/genomebrowser-tracks/bigbed";
-import {
-  bigWigModule,
-  type BigWigConfig,
-  type BigWigCreateInput,
-  type BigWigData,
+import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
+import type { BigBedConfig, BigBedCreateInput } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
+import type {
+  BigWigConfig,
+  BigWigCreateInput,
+  BigWigData,
 } from "@weng-lab/genomebrowser-tracks/bigwig";
-import {
-  bulkBedModule,
-  type BulkBedConfig,
-  type BulkBedCreateInput,
-} from "@weng-lab/genomebrowser-tracks/bulkbed";
-import {
-  caveModule,
-  type CaveConfig,
-  type CaveCreateInput,
-  type CaveData,
-} from "@weng-lab/genomebrowser-tracks/cave";
+import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
+import type { BulkBedConfig, BulkBedCreateInput } from "@weng-lab/genomebrowser-tracks/bulkbed";
+import { caveModule } from "@weng-lab/genomebrowser-tracks/cave";
+import type { CaveConfig, CaveCreateInput, CaveData } from "@weng-lab/genomebrowser-tracks/cave";
 import { ccreBigBedModule } from "@weng-lab/genomebrowser-tracks/ccre";
-import {
-  geneModule,
-  type GeneConfig,
-  type GeneCreateInput,
-  type GeneInteraction,
-  type GeneInteractionTarget,
-  type GeneTranscript,
+import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
+import type {
+  GeneConfig,
+  GeneCreateInput,
+  GeneInteraction,
+  GeneInteractionTarget,
+  GeneTranscript,
 } from "@weng-lab/genomebrowser-tracks/gene";
-import {
-  methylCModule,
-  type MethylCConfig,
-  type MethylCCreateInput,
-  type MethylCData,
+import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
+import type {
+  MethylCConfig,
+  MethylCCreateInput,
+  MethylCData,
 } from "@weng-lab/genomebrowser-tracks/methylc";
-import { condenseSignalRecords, type SignalPoint } from "@weng-lab/genomebrowser-tracks/shared";
+import { condenseSignalRecords } from "@weng-lab/genomebrowser-tracks/shared";
+import type { SignalPoint } from "@weng-lab/genomebrowser-tracks/shared";
 
 describe("first-party track package", () => {
   it("exports all pre-bound modules as a ready-made collection", () => {
@@ -91,7 +80,9 @@ describe("first-party track package", () => {
       expect(module.configSchema).toBeDefined();
       expect(module.createInputSchema).toBeDefined();
       expect(module.settingsComponent).toBeTypeOf("function");
-      if (module !== rulerModule) expect(module.tooltipComponent).toBeTypeOf("function");
+      if (module !== rulerModule) {
+        expect(module.tooltipComponent).toBeTypeOf("function");
+      }
     }
   });
 

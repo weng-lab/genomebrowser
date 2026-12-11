@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { createTrackDataController } from "../data/trackDataController";
 import { createTooltipStore } from "../tooltip/tooltipStore";
 import { connectTooltipDismissal } from "../tooltip/useTooltipDismissal";

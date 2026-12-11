@@ -1,4 +1,5 @@
-import { isValidElement, type ReactNode } from "react";
+import { isValidElement } from "react";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { DataGridCellValue, ValueMarkerCell } from "../src/TrackSelect/collection/CollectionCells";
 import {
@@ -144,11 +145,15 @@ describe("withValueMarkers", () => {
 });
 
 function getElementProps<Props>(node: ReactNode) {
-  if (!isValidElement<Props>(node)) throw new Error("Expected a React element");
+  if (!isValidElement<Props>(node)) {
+    throw new Error("Expected a React element");
+  }
   return node.props;
 }
 
 function getElementType(node: ReactNode) {
-  if (!isValidElement(node)) throw new Error("Expected a React element");
+  if (!isValidElement(node)) {
+    throw new Error("Expected a React element");
+  }
   return node.type;
 }

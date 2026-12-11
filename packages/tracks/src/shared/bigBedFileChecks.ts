@@ -1,6 +1,9 @@
-import { bed3Schema, createBigBedFile, type BigBedHeader } from "@weng-lab/genomic-reader";
-import { bedSchemas, type BedSchemaKey } from "./bedSchemas";
-import { TrackFileError, openTrackFile, readTrackFile, type TrackFile } from "./fileChecks";
+import { bed3Schema, createBigBedFile } from "@weng-lab/genomic-reader";
+import type { BigBedHeader } from "@weng-lab/genomic-reader";
+import { bedSchemas } from "./bedSchemas";
+import type { BedSchemaKey } from "./bedSchemas";
+import { TrackFileError, openTrackFile, readTrackFile } from "./fileChecks";
+import type { TrackFile } from "./fileChecks";
 
 /** Reads a BigBed file's header, which holds its column counts. */
 export async function readBigBedHeader(
@@ -27,10 +30,11 @@ export function checkBedSchemaColumns(
   key: BedSchemaKey,
 ): void {
   const columns = bedSchemaColumns(key);
-  if (header.fieldCount < columns)
+  if (header.fieldCount < columns) {
     throw new TrackFileError(
       "UNREADABLE",
       file.field,
       `The ${file.name} has ${header.fieldCount} columns; ${key} needs ${columns}.`,
     );
+  }
 }

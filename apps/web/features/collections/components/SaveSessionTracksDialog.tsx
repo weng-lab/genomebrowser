@@ -11,7 +11,8 @@ import { ModalDialog } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { useCollections } from "../CollectionsProvider";
-import { defaultCollectionName, type NewTrack } from "../schema";
+import { defaultCollectionName } from "../schema";
+import type { NewTrack } from "../schema";
 import { entryFromTrack, trackFile } from "../views";
 
 type SaveSessionTracksDialogProps = {
@@ -38,7 +39,9 @@ export function SaveSessionTracksDialog({
   };
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
-    if (!open) pending.current?.abort();
+    if (!open) {
+      pending.current?.abort();
+    }
   }, [open]);
   const startSave = () => {
     pending.current = new AbortController();
@@ -89,7 +92,9 @@ function SaveForm({ trackStore, startSave, onClose }: SaveFormProps) {
       // A track loaded from the Library records it, as a copy made on the Collections page does,
       // so saving waits for every Library collection and stops if any can't load.
       const libraryTracks = await loadLibrary();
-      if (signal.aborted) return;
+      if (signal.aborted) {
+        return;
+      }
       if (!libraryTracks) {
         setError("Couldn’t check which tracks came from the Library. Try again.");
         return;
@@ -105,7 +110,9 @@ function SaveForm({ trackStore, startSave, onClose }: SaveFormProps) {
     } finally {
       setSaving(false);
     }
-    if (saved) onClose();
+    if (saved) {
+      onClose();
+    }
   };
 
   const options = [
@@ -148,8 +155,11 @@ function SaveForm({ trackStore, startSave, onClose }: SaveFormProps) {
             checked={!unchecked.has(base.id)}
             onChange={(checked) => {
               const next = new Set(unchecked);
-              if (checked) next.delete(base.id);
-              else next.add(base.id);
+              if (checked) {
+                next.delete(base.id);
+              } else {
+                next.add(base.id);
+              }
               setUnchecked(next);
             }}
           />

@@ -29,16 +29,25 @@ function run(args, env = {}) {
   children.push(child);
   // When either stops, stop the other, so the pair never outlives one half.
   child.on("exit", (code) => {
-    for (const other of children) if (other !== child && other.exitCode === null) other.kill();
+    for (const other of children) {
+      if (other !== child && other.exitCode === null) {
+        other.kill();
+      }
+    }
     process.exitCode = code ?? 1;
   });
   return child;
 }
 
-for (const signal of ["SIGINT", "SIGTERM"])
+for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
-    for (const child of children) if (child.exitCode === null) child.kill(signal);
+    for (const child of children) {
+      if (child.exitCode === null) {
+        child.kill(signal);
+      }
+    }
   });
+}
 
 // Only `eve eval` may admit its own stand-in caller, never this server.
 run(
@@ -58,11 +67,15 @@ run(
 // Next.js proxies `/eve/v1/*` to the agent once it answers.
 for (let attempt = 0; ; attempt++) {
   try {
-    if ((await fetch(`${agent}/eve/v1/health`)).ok) break;
+    if ((await fetch(`${agent}/eve/v1/health`)).ok) {
+      break;
+    }
   } catch {
     // Not listening yet.
   }
-  if (attempt > 360) throw new Error(`The Eve agent did not start at ${agent}`);
+  if (attempt > 360) {
+    throw new Error(`The Eve agent did not start at ${agent}`);
+  }
   await new Promise((resolve) => {
     setTimeout(resolve, 500);
   });

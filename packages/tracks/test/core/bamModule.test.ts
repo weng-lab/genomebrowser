@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  createTrackStore,
-  type TrackResources,
-  type TrackFetchContext,
-} from "@weng-lab/genomebrowser";
-import { bamModule, type BamConfig } from "@weng-lab/genomebrowser-tracks/bam";
+import { createTrackStore } from "@weng-lab/genomebrowser";
+import type { TrackResources, TrackFetchContext } from "@weng-lab/genomebrowser";
+import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
+import type { BamConfig } from "@weng-lab/genomebrowser-tracks/bam";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
 
 const mocks = vi.hoisted(() => ({ createBamFile: vi.fn(), createTwoBitFile: vi.fn() }));
@@ -43,7 +41,7 @@ function context(
       region,
       visibleRegion: region,
       width,
-      assembly: { id: "test", chromosomes: { chr1: 1000000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1_000_000 } },
     },
     resources: cache,
     signal,
@@ -75,7 +73,7 @@ describe("BAM module public contract", () => {
     ]) {
       expect(() =>
         bamModule.create({ ...input, config: { ...input.config, coverage: { scale } } }),
-      ).toThrow();
+      ).toThrow("bam input is invalid: config.coverage");
     }
   });
   it("defaults omitted and partial groups and replaces nested groups in updates", () => {
@@ -129,22 +127,23 @@ describe("BAM module public contract", () => {
         },
         strandColors: { forward: "#3366cc", reverse: "#cc3333" },
         filters: { minimumMappingQuality: 0, includeDuplicates: true },
-        maxWindow: 50000,
+        maxWindow: 50_000,
       },
     });
     expect(
-      bamModule.create({ ...input, config: { ...input.config, maxWindow: 100000 } }).config
+      bamModule.create({ ...input, config: { ...input.config, maxWindow: 100_000 } }).config
         .maxWindow,
-    ).toBe(100000);
-    for (const maxWindow of [0, 1.5, 100001]) {
-      expect(() =>
-        bamModule.create({ ...input, config: { ...input.config, maxWindow } }),
-      ).toThrow();
+    ).toBe(100_000);
+    for (const maxWindow of [0, 1.5, 100_001]) {
+      expect(() => bamModule.create({ ...input, config: { ...input.config, maxWindow } })).toThrow(
+        "bam input is invalid: config.maxWindow",
+      );
     }
     expect(track.config).not.toHaveProperty("maxVisibleWindow");
     const useTracks = createTrackStore({ modules: [bamModule], tracks: [track] });
-    for (const display of bamModule.displays)
+    for (const display of bamModule.displays) {
       expect(useTracks.getState().updateTrack("bam", { base: { display } }).ok).toBe(true);
+    }
     expect(useTracks.getState().updateTrack("bam", { base: { display: "invalid" } }).ok).toBe(
       false,
     );
@@ -155,13 +154,13 @@ describe("BAM module public contract", () => {
     ).toBe(false);
     expect(() =>
       bamModule.create({ ...input, config: { ...input.config, alignments: { rowHeight: 0 } } }),
-    ).toThrow();
-    expect(() =>
-      bamModule.create({ ...input, config: { ...input.config, indexUrl: "" } }),
-    ).toThrow();
+    ).toThrow("bam input is invalid: config.alignments.rowHeight");
+    expect(() => bamModule.create({ ...input, config: { ...input.config, indexUrl: "" } })).toThrow(
+      "bam input is invalid: config.indexUrl",
+    );
     expect(() =>
       bamModule.create({ ...input, config: { ...input.config, sequenceUrl: "file:///ref.2bit" } }),
-    ).toThrow();
+    ).toThrow("bam input is invalid: config.sequenceUrl");
   });
   it("reuses readers by both BAM and BAI URL and isolates track resources", async () => {
     const records = [{ readName: "read" }];

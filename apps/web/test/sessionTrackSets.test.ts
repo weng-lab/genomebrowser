@@ -19,7 +19,7 @@ it("round-trips track sets alongside metadata and saved-region groups, clearing 
   stores.useBrowserStore.getState().addHighlight({
     id: "promoter",
     name: "Promoter",
-    region: { chromosome: "chr12", start: 53372922, end: 53373922 },
+    region: { chromosome: "chr12", start: 53_372_922, end: 53_373_922 },
     color: "#123456",
     hidden: true,
   });
@@ -73,8 +73,9 @@ it("rejects invalid saved group membership before altering live browser stores",
     [{ ...group, trackIds: ["genes", "genes"] }],
     [group, { ...group, id: "other" }],
     [group, { ...group, trackIds: ["ccres"] }],
-  ])
+  ]) {
     expect(sessionSnapshotSchema.safeParse({ ...original, trackSets }).success).toBe(false);
+  }
   expect(
     sessionSnapshotSchema.safeParse({ ...original, hiddenTrackIds: ["missing"] }).success,
   ).toBe(false);
@@ -83,7 +84,9 @@ it("rejects invalid saved group membership before altering live browser stores",
     browser: { ...original.browser, region: { chromosome: "chr1", start: 1, end: 100 } },
     trackSets: [{ ...group, trackIds: ["missing"] }],
   };
-  expect(() => restore(stores, bad)).toThrow();
+  expect(() => restore(stores, bad)).toThrow(
+    "Each track set member must be an existing track belonging to only one track set",
+  );
   expect(snapshot(stores)).toEqual(original);
 });
 

@@ -1,7 +1,8 @@
 "use client";
 
 import Popover from "@mui/material/Popover";
-import { useId, useState, type ReactNode, type Ref } from "react";
+import { useId, useState } from "react";
+import type { ReactNode, Ref } from "react";
 import { MoreActionsButton } from "./MoreActionsButton";
 import { tokens } from "./tokens";
 

@@ -13,13 +13,19 @@ export const clinGenFiles = Object.fromEntries(
 export function serveClinGen(files = clinGenFiles) {
   const fetch = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
     async (input, init) => {
-      if (init?.signal?.aborted) throw init.signal.reason;
+      if (init?.signal?.aborted) {
+        throw init.signal.reason;
+      }
       const url = typeof input === "string" ? input : "url" in input ? input.url : input.href;
       const name = /([^/]+)\.bb(?:\?.*)?$/.exec(url)?.[1];
       const bytes = name && files[name];
-      if (!bytes) return new Response(null, { status: 404 });
+      if (!bytes) {
+        return new Response(null, { status: 404 });
+      }
       const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get("Range") ?? "");
-      if (!range) throw new Error("ClinGen must use an explicit byte range");
+      if (!range) {
+        throw new Error("ClinGen must use an explicit byte range");
+      }
       const start = Number(range[1]);
       const end = Math.min(Number(range[2]), bytes.length - 1);
       return new Response(new Uint8Array(bytes.slice(start, end + 1)), {

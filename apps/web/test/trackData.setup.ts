@@ -30,10 +30,12 @@ vi.mock("@weng-lab/genomebrowser-tracks", async (importOriginal) => {
   return {
     ...actual,
     firstPartyTrackModules: actual.firstPartyTrackModules.map((module) => {
-      if (module.type === "cave")
+      if (module.type === "cave") {
         return { ...module, fetch: async () => ({ top: [], bottom: [] }) };
-      if (["gene", "ccre-bigbed", "bigbed", "bigwig"].includes(module.type))
+      }
+      if (["gene", "ccre-bigbed", "bigbed", "bigwig"].includes(module.type)) {
         return { ...module, fetch: async () => [] };
+      }
       return module;
     }),
   };

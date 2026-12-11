@@ -5,7 +5,8 @@ import ButtonBase from "@mui/material/ButtonBase";
 import InputBase from "@mui/material/InputBase";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 import { sessionInputSchema } from "../schema";
 import { useSession } from "../SessionProvider";
 
@@ -22,7 +23,7 @@ export function SessionTitle() {
         session.pending?.operation === "copy"),
   );
 
-  if (id === undefined || name === undefined)
+  if (id === undefined || name === undefined) {
     return (
       <Typography variant="body1" component="h1" color="text.secondary" noWrap sx={{ minWidth: 0 }}>
         <Box component="span" sx={statusBoxSx}>
@@ -30,6 +31,7 @@ export function SessionTitle() {
         </Box>
       </Typography>
     );
+  }
   // Keyed by session, so opening another session ends an edit.
   return <SessionName key={id} name={name} />;
 }
@@ -37,12 +39,13 @@ export function SessionTitle() {
 /** The open session's name, or the field editing it after the name is clicked. */
 function SessionName({ name }: { name: string }) {
   const [editing, setEditing] = useState(false);
-  if (editing)
+  if (editing) {
     return (
       <Typography variant="body1" component="h1" sx={{ minWidth: 0 }}>
         <RenameField initialName={name} onDone={() => setEditing(false)} />
       </Typography>
     );
+  }
   return (
     <Typography variant="body1" component="h1" noWrap sx={{ minWidth: 0 }}>
       <ButtonBase title="Rename session" onClick={() => setEditing(true)} sx={nameButtonSx}>
@@ -68,15 +71,24 @@ function RenameField({ initialName, onDone }: { initialName: string; onDone: () 
   const valid = sessionInputSchema.shape.name.safeParse(draft).success;
 
   function finish(save: boolean) {
-    if (finished.current) return;
-    if (save && !valid) return setRejected(true);
+    if (finished.current) {
+      return;
+    }
+    if (save && !valid) {
+      return setRejected(true);
+    }
     finished.current = true;
-    if (save && draft !== initialName) rename(draft);
+    if (save && draft !== initialName) {
+      rename(draft);
+    }
     onDone();
   }
   function handleKeyDown(event: KeyboardEvent) {
-    if (event.key === "Enter") finish(true);
-    else if (event.key === "Escape") finish(false);
+    if (event.key === "Enter") {
+      finish(true);
+    } else if (event.key === "Escape") {
+      finish(false);
+    }
   }
 
   return (

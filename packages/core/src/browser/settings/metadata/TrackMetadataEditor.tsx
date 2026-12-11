@@ -8,12 +8,11 @@ import Stack from "@mui/material/Stack";
 import SvgIcon from "@mui/material/SvgIcon";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import {
-  metadataFromRows,
-  newMetadataRow,
-  type TrackMetadataRow,
-  type TrackMetadataRowProblem,
-  type TrackMetadataValueType,
+import { metadataFromRows, newMetadataRow } from "./metadataRows";
+import type {
+  TrackMetadataRow,
+  TrackMetadataRowProblem,
+  TrackMetadataValueType,
 } from "./metadataRows";
 
 export type TrackMetadataEditorProps = {

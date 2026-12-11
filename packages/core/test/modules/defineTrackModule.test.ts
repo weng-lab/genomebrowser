@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import { defineTrackModule } from "../../src/modules/defineTrackModule";
 import type { TrackRendererProps, TrackSettingsProps } from "../../src/modules/types";
@@ -125,7 +125,7 @@ describe("defineTrackModule", () => {
       config: { url: "YOUR_URL_HERE" },
     });
 
-    void function requireUrl() {
+    expectTypeOf(function requireUrl() {
       module.create({
         base: {
           id: "signal",
@@ -134,7 +134,7 @@ describe("defineTrackModule", () => {
         // @ts-expect-error url is required by the config schema.
         config: {},
       });
-    };
+    }).toBeFunction();
   });
 
   it("validates full nested runtime instances", () => {
@@ -220,7 +220,7 @@ describe("defineTrackModule", () => {
       return null;
     }
 
-    void function rejectIncompatibleSettings() {
+    expectTypeOf(function rejectIncompatibleSettings() {
       defineTrackModule({
         type: "incompatible-settings",
         configSchema: z.object({ url: z.string() }),
@@ -229,7 +229,7 @@ describe("defineTrackModule", () => {
         // @ts-expect-error Settings props must match the config schema output.
         settingsComponent: IncompatibleSettings,
       });
-    };
+    }).toBeFunction();
   });
 
   it("rejects invalid display modes", () => {
@@ -483,8 +483,8 @@ describe("defineTrackModule", () => {
   it("types renderer props with module config only", () => {
     type ExampleConfig = { url: string; enabled: boolean };
     const Renderer = (props: TrackRendererProps<ExampleConfig, null>) => {
-      props.config.url satisfies string;
-      props.id satisfies string;
+      expectTypeOf(props.config.url).toEqualTypeOf<string>();
+      expectTypeOf(props.id).toEqualTypeOf<string>();
       return null;
     };
 
@@ -509,8 +509,8 @@ describe("defineTrackModule", () => {
         dense: DenseRenderer,
       },
       tooltipComponent: ({ item, context }) => {
-        item.signalValue.toFixed(2);
-        context.config.url.toUpperCase();
+        expectTypeOf(item.signalValue).toEqualTypeOf<number>();
+        expectTypeOf(context.config.url).toEqualTypeOf<string>();
         return null;
       },
     });
@@ -525,8 +525,8 @@ describe("defineTrackModule", () => {
       },
       {
         onClick: (item, context) => {
-          item.signalValue.toFixed(2);
-          context.config.url.toUpperCase();
+          expectTypeOf(item.signalValue).toEqualTypeOf<number>();
+          expectTypeOf(context.config.url).toEqualTypeOf<string>();
         },
       },
     );

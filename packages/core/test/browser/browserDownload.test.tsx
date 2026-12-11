@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
-import { act, createRef, type RefObject } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act, createRef } from "react";
+import type { RefObject } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -12,10 +14,8 @@ import {
   exportBrowserImage,
   saveBrowserImage,
   useBrowserDownload,
-  type BrowserDownload,
-  type BrowserStoreInstance,
-  type TrackRendererProps,
 } from "../../src/lib";
+import type { BrowserDownload, BrowserStoreInstance, TrackRendererProps } from "../../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -94,6 +94,7 @@ beforeEach(() => {
       onerror: (() => void) | null = null;
       src = "";
       constructor() {
+        // oxlint-disable-next-line typescript/no-this-alias -- The test reads the image the code under test constructs.
         image = this;
       }
     },
@@ -121,7 +122,7 @@ afterEach(async () => {
 async function mount({ withBrowser = true, withRuler = false } = {}) {
   const svgRef = createRef<SVGSVGElement>();
   const useBrowserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     marginWidth: 100,
     trackWidth: 800,
@@ -175,8 +176,11 @@ function text(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("Expected FileReader text result"));
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Expected FileReader text result"));
+      }
     };
     reader.onerror = () => reject(reader.error);
     reader.readAsText(blob);

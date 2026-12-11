@@ -1,21 +1,16 @@
 import type { GenomicRegion, TrackFetchContext } from "@weng-lab/genomebrowser";
-import {
-  BigBedReadLimitError,
-  type BigBedFile,
-  type BigBedMetadata,
-  type BigBedRecord,
-  type BigBedSummaryRecord,
+import { BigBedReadLimitError } from "@weng-lab/genomic-reader";
+import type {
+  BigBedFile,
+  BigBedMetadata,
+  BigBedRecord,
+  BigBedSummaryRecord,
 } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
 import { bigBedLayoutMismatch } from "../shared/autoSql";
-import {
-  interpretationSchema,
-  snvWindowCoverage,
-  submissionSchema,
-  variantSchema,
-  type ClinVarConfig,
-} from "./schema";
+import { interpretationSchema, snvWindowCoverage, submissionSchema, variantSchema } from "./schema";
+import type { ClinVarConfig } from "./schema";
 
 export type ClinVarVariant = BigBedRecord<typeof variantSchema>;
 export type ClinVarInterpretation = BigBedRecord<typeof interpretationSchema>;
@@ -59,7 +54,9 @@ export async function fetchClinVar({
   signal,
   resources,
 }: TrackFetchContext<ClinVarConfig>): Promise<ClinVarData> {
-  if (assembly.id !== "hg38") throw new Error("UCSC ClinVar tracks require the hg38 assembly.");
+  if (assembly.id !== "hg38") {
+    throw new Error("UCSC ClinVar tracks require the hg38 assembly.");
+  }
   if (config.dataset === "clinvarSubLolly") {
     const file = getCachedBigBedFile(resources, config.url, interpretationSchema);
     validateClinVarLayout(
@@ -81,7 +78,9 @@ export async function fetchClinVar({
           ),
       };
     } catch (error) {
-      if (!(error instanceof BigBedReadLimitError)) throw error;
+      if (!(error instanceof BigBedReadLimitError)) {
+        throw error;
+      }
       return { kind: "zoom-in", reason: "items" };
     }
   }
@@ -92,18 +91,21 @@ export async function fetchClinVar({
   if (
     config.dataset === "clinvarMain" &&
     visibleRegion.end - visibleRegion.start > snvWindowCoverage
-  )
+  ) {
     return readCoverage("window");
+  }
   try {
     const records = await file.read(region, {
       signal,
       ...regionalLimit,
-      maxRecords: 6_000,
+      maxRecords: 6000,
       maxDataBytes: 4 * 1024 * 1024,
     });
     return { kind: "variants", records };
   } catch (error) {
-    if (!(error instanceof BigBedReadLimitError)) throw error;
+    if (!(error instanceof BigBedReadLimitError)) {
+      throw error;
+    }
     return readCoverage("items");
   }
 
@@ -112,7 +114,9 @@ export async function fetchClinVar({
     const target = (region.end - region.start) / Math.max(1, width) / 2;
     const reduction =
       metadata.zoomLevels.filter((level) => level <= target).at(-1) ?? metadata.zoomLevels[0];
-    if (reduction === undefined) return { kind: "zoom-in", reason };
+    if (reduction === undefined) {
+      return { kind: "zoom-in", reason };
+    }
     return {
       kind: "coverage",
       reason,

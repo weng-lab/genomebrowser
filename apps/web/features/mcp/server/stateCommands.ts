@@ -33,11 +33,15 @@ export async function runServerStateCommand(
   ) => StateCommandOutcome<SessionSnapshot, unknown>;
 
   const cancelled = { ok: false, code: "CANCELLED", error: "The command was cancelled" } as const;
-  if (signal?.aborted) return cancelled;
+  if (signal?.aborted) {
+    return cancelled;
+  }
 
   if (command.access === "read") {
     const saved = await service.load(sessionId);
-    if (signal?.aborted) return cancelled;
+    if (signal?.aborted) {
+      return cancelled;
+    }
     const outcome = execute(saved.snapshot, parsed.data);
     return outcome.ok ? ({ ok: true, value: outcome.value } as CommandResult) : outcome;
   }
@@ -48,7 +52,9 @@ export async function runServerStateCommand(
       sessionId,
       (current) => {
         const result = execute(current.snapshot, parsed.data);
-        if (!result.ok) return result;
+        if (!result.ok) {
+          return result;
+        }
         return {
           ok: true,
           name: current.name,
@@ -59,7 +65,9 @@ export async function runServerStateCommand(
       { signal },
     );
   } catch (error) {
-    if (signal?.aborted && error === signal.reason) return cancelled;
+    if (signal?.aborted && error === signal.reason) {
+      return cancelled;
+    }
     throw error;
   }
   return outcome.ok ? ({ ok: true, value: outcome.value } as CommandResult) : outcome;

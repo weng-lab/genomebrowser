@@ -1,7 +1,8 @@
 import { zlibSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { lookupChromosome } from "../src/internal/bbi/chromosomeTree";
-import { parseBbiHeader, readBbiHeader, type BbiHeader } from "../src/internal/bbi/commonHeader";
+import { parseBbiHeader, readBbiHeader } from "../src/internal/bbi/commonHeader";
+import type { BbiHeader } from "../src/internal/bbi/commonHeader";
 import { readBbiDataBlocks } from "../src/internal/bbi/dataBlocks";
 import {
   bootstrapPrimaryRTree,
@@ -79,7 +80,7 @@ function makeBigBedHeader(
 
 function makeZoomHeaders(
   byteOrder: ByteOrder,
-  zoomHeaders: Array<{ reductionLevel: number; dataOffset: bigint; indexOffset: bigint }>,
+  zoomHeaders: { reductionLevel: number; dataOffset: bigint; indexOffset: bigint }[],
 ): Uint8Array {
   const bytes = new Uint8Array(zoomHeaders.length * 24);
   const view = new DataView(bytes.buffer);
@@ -153,7 +154,9 @@ function makeCirTreeNode(byteOrder: ByteOrder, isLeaf: boolean, items: IndexedIt
     view.setUint32(offset + 8, item.endChromosomeId, little);
     view.setUint32(offset + 12, item.endBase, little);
     view.setBigUint64(offset + 16, item.offset, little);
-    if (isLeaf) view.setBigUint64(offset + 24, item.size ?? 0n, little);
+    if (isLeaf) {
+      view.setBigUint64(offset + 24, item.size ?? 0n, little);
+    }
     offset += itemSize;
   }
   return bytes;
@@ -168,7 +171,7 @@ function writeKey(bytes: Uint8Array, offset: number, keySize: number, key: strin
 function makeInternalNode(
   byteOrder: ByteOrder,
   keySize: number,
-  items: Array<[key: string, childOffset: bigint]>,
+  items: [key: string, childOffset: bigint][],
 ): Uint8Array {
   const bytes = new Uint8Array(4 + items.length * (keySize + 8));
   const view = new DataView(bytes.buffer);
@@ -187,7 +190,7 @@ function makeInternalNode(
 function makeLeafNode(
   byteOrder: ByteOrder,
   keySize: number,
-  items: Array<[key: string, id: number, size: number]>,
+  items: [key: string, id: number, size: number][],
 ): Uint8Array {
   const bytes = new Uint8Array(4 + items.length * (keySize + 8));
   const view = new DataView(bytes.buffer);
@@ -211,7 +214,9 @@ function installRangeSource(
   const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
     const range = new Headers(init?.headers).get("Range");
     const match = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
-    if (match === null) throw new Error(`Unexpected range header: ${range}`);
+    if (match === null) {
+      throw new Error(`Unexpected range header: ${range}`);
+    }
     const start = BigInt(match[1]);
     const end = BigInt(match[2]);
     const chunk = chunks.get(start);
@@ -237,7 +242,9 @@ function installContiguousRangeSource(bytes: Uint8Array): ReturnType<typeof vi.f
   const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
     const range = new Headers(init?.headers).get("Range");
     const match = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
-    if (match === null) throw new Error(`Unexpected range header: ${range}`);
+    if (match === null) {
+      throw new Error(`Unexpected range header: ${range}`);
+    }
     const start = Number(match[1]);
     const end = Number(match[2]);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= bytes.byteLength) {
@@ -480,11 +487,11 @@ describe("request-local BBI prefix", () => {
     const byteOrder = "little-endian";
     const treeOffset = 1952n;
     const rootOffset = treeOffset + 32n;
-    const items = Array.from({ length: 8 }, (_, index) => [
+    const items = Array.from({ length: 8 }, (_, index): [string, number, number] => [
       `chr${index}`,
       index,
       1000 + index,
-    ]) as Array<[string, number, number]>;
+    ]);
     const leaf = makeLeafNode(byteOrder, 8, items);
     const prefix = new Uint8Array(2048);
     prefix.set(makeBigBedHeader(byteOrder, { chromosomeTreeOffset: treeOffset }));
@@ -560,7 +567,7 @@ describe("lazy chromosome B+ tree lookup", () => {
       const keySize = 8;
       const headerBytes = makeBigBedHeader(byteOrder, { chromosomeTreeOffset: treeOffset });
       const root = makeInternalNode(byteOrder, keySize, [
-        ["chr1", 9_000n],
+        ["chr1", 9000n],
         ["chrM", middleOffset],
         ["chrZ", 15_000n],
       ]);
@@ -607,7 +614,7 @@ describe("lazy chromosome B+ tree lookup", () => {
     const keySize = 8;
     const headerBytes = makeBigBedHeader(byteOrder, { chromosomeTreeOffset: treeOffset });
     const root = makeInternalNode(byteOrder, keySize, [
-      ["chr1", 9_000n],
+      ["chr1", 9000n],
       ["chrN", leafOffset],
       ["chrZ", 15_000n],
     ]);
@@ -643,7 +650,9 @@ describe("lazy chromosome B+ tree lookup", () => {
     const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
       const range = new Headers(init?.headers).get("Range") ?? "";
       const match = /^bytes=(\d+)-(\d+)$/.exec(range);
-      if (match === null) throw new Error(`Unexpected range header: ${range}`);
+      if (match === null) {
+        throw new Error(`Unexpected range header: ${range}`);
+      }
       const start = Number(match[1]);
       const end = Number(match[2]);
       return Promise.resolve(
@@ -1262,9 +1271,9 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
     const fixture = makeDataBlockFixture(
       [compressedBlocks[1], compressedBlocks[0], compressedBlocks[2]],
       [
-        2_000n + BigInt(compressedBlocks[0].byteLength),
-        2_000n,
-        2_000n + BigInt(compressedBlocks[1].byteLength + compressedBlocks[0].byteLength),
+        2000n + BigInt(compressedBlocks[0].byteLength),
+        2000n,
+        2000n + BigInt(compressedBlocks[1].byteLength + compressedBlocks[0].byteLength),
       ],
       "little-endian",
       8,
@@ -1300,7 +1309,7 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
 
   it("does not merge noncontiguous data blocks", async () => {
     const blockBytes = [Uint8Array.of(1, 2), Uint8Array.of(3, 4), Uint8Array.of(5)];
-    const fixture = makeDataBlockFixture(blockBytes, [1_000n, 1_003n, 1_006n]);
+    const fixture = makeDataBlockFixture(blockBytes, [1000n, 1003n, 1006n]);
     const fetchMock = installContiguousRangeSource(fixture.resource);
 
     await readUncachedBbiDataBlocks(url, fixture.header, fixture.query);
@@ -1318,7 +1327,7 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
       new Uint8Array(100_000).fill(2),
       new Uint8Array(100_000).fill(3),
     ];
-    const fixture = makeDataBlockFixture(blockBytes, [1_000n, 101_000n, 201_000n]);
+    const fixture = makeDataBlockFixture(blockBytes, [1000n, 101_000n, 201_000n]);
     const fetchMock = installContiguousRangeSource(fixture.resource);
 
     const blocks = await readUncachedBbiDataBlocks(url, fixture.header, fixture.query);
@@ -1332,12 +1341,12 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
 
   it("limits merged-range fetch concurrency to four", async () => {
     const blockBytes = Array.from({ length: 5 }, (_, index) => Uint8Array.of(index + 1));
-    const blockOffsets = [1_000n, 1_002n, 1_004n, 1_006n, 1_008n];
+    const blockOffsets = [1000n, 1002n, 1004n, 1006n, 1008n];
     const fixture = makeDataBlockFixture(blockBytes, blockOffsets);
     const fetchMock = installContiguousRangeSource(fixture.resource);
     const dataOffsetSet = new Set(blockOffsets.map(Number));
     const originalImplementation = fetchMock.getMockImplementation()!;
-    const pending: Array<() => void> = [];
+    const pending: (() => void)[] = [];
     let activeDataFetches = 0;
     let maximumActiveDataFetches = 0;
     let startedDataFetches = 0;
@@ -1355,13 +1364,19 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
       const range = new Headers(init?.headers).get("Range") ?? "";
       const match = /^bytes=(\d+)-(\d+)$/.exec(range);
       const start = match === null ? -1 : Number(match[1]);
-      if (!dataOffsetSet.has(start)) return originalImplementation(input, init);
+      if (!dataOffsetSet.has(start)) {
+        return originalImplementation(input, init);
+      }
 
       activeDataFetches += 1;
       maximumActiveDataFetches = Math.max(maximumActiveDataFetches, activeDataFetches);
       startedDataFetches += 1;
-      if (startedDataFetches === 4) resolveFourStarted?.();
-      if (startedDataFetches === 5) resolveFiveStarted?.();
+      if (startedDataFetches === 4) {
+        resolveFourStarted?.();
+      }
+      if (startedDataFetches === 5) {
+        resolveFiveStarted?.();
+      }
       return new Promise<Response>((resolve) => {
         pending.push(() => {
           activeDataFetches -= 1;
@@ -1478,7 +1493,9 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
     const originalImplementation = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation((input, init) => {
       const range = new Headers(init?.headers).get("Range");
-      if (range === `bytes=${blockOffset}-${blockOffset}`) controller.abort(reason);
+      if (range === `bytes=${blockOffset}-${blockOffset}`) {
+        controller.abort(reason);
+      }
       return originalImplementation(input, init);
     });
     const header = parseBbiHeader(makeBigBedHeader(byteOrder, { uncompressBufferSize: 0 }));

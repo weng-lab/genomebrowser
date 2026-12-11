@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { DefaultSettingsModal } from "../../src/browser/settings/DefaultSettingsModal";
@@ -56,7 +57,9 @@ describe("DefaultSettingsModal", () => {
     });
 
     const modal = container.querySelector("dialog");
-    if (!modal) throw new Error("Could not find settings modal");
+    if (!modal) {
+      throw new Error("Could not find settings modal");
+    }
 
     expect(modal.style.boxSizing).toBe("border-box");
     expect(modal.style.width).toBe("550px");
@@ -152,7 +155,9 @@ function renderModal(position: { x: number; y: number }) {
   });
 
   const modal = container.querySelector("dialog");
-  if (!modal) throw new Error("Could not find settings modal");
+  if (!modal) {
+    throw new Error("Could not find settings modal");
+  }
   return modal;
 }
 

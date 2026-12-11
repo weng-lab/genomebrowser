@@ -16,7 +16,9 @@ export function withKnownFields<Grouping extends readonly string[]>(
   fields: readonly string[],
 ): Grouping {
   const known = new Set(fields);
-  if (grouping.every((field) => known.has(field))) return grouping;
+  if (grouping.every((field) => known.has(field))) {
+    return grouping;
+  }
   return grouping.filter((field) => known.has(field)) as readonly string[] as Grouping;
 }
 
@@ -54,7 +56,9 @@ export function groupRows<Row extends Record<string, unknown>>(
 }
 
 export function formatCollectionValue(value: unknown, fallback: string): string {
-  if (value === null || value === undefined || value === "") return fallback;
+  if (value === null || value === undefined || value === "") {
+    return fallback;
+  }
   if (
     typeof value === "string" ||
     typeof value === "number" ||

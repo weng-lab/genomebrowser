@@ -4,8 +4,8 @@ import { createTrackStore, defineTrackModule } from "@weng-lab/genomebrowser";
 import {
   validateTrackCollection,
   generateTrackCollectionJsonSchema,
-  type TrackCollection,
 } from "@weng-lab/genomebrowser";
+import type { TrackCollection } from "@weng-lab/genomebrowser";
 import { compileTrackCollections } from "../src/TrackSelect/collection/collectionCompilation";
 import { getReconciledTracks } from "../src/TrackSelect/collection/collectionStore";
 

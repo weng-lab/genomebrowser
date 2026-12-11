@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { GenomeBrowser, createBrowserStore, createTrackStore } from "@weng-lab/genomebrowser";
-import { bamModule, type BamRecord } from "@weng-lab/genomebrowser-tracks/bam";
+import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
+import type { BamRecord } from "@weng-lab/genomebrowser-tracks/bam";
 
 const records: BamRecord[] = [1100, 1120].map((start, index) => ({
   chromosome: "chr1",
@@ -33,7 +35,7 @@ afterEach(() => probe?.unmount());
 
 it("budgets BAM viewport, display, and section changes through the stores", async () => {
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 1500 },
     trackWidth: 600,
   });
@@ -233,7 +235,7 @@ it("budgets clearing a hovered strand removed by minimumSupport while its group 
     Reflect.deleteProperty(SVGElement.prototype, "getBBox");
   });
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 1500 },
     trackWidth: 600,
   });

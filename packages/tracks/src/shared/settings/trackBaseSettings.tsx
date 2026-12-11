@@ -5,7 +5,8 @@ import type {
   TrackMutationResult,
   TrackSettingsProps,
 } from "@weng-lab/genomebrowser";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+import type { ReactNode } from "react";
 import { TrackSettingsColorField } from "./trackSettingsColorField";
 import { TrackSettingsTextField } from "./trackSettingsTextField";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";

@@ -1,9 +1,12 @@
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
-import { useRef, useState, type MouseEvent } from "react";
+import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import { getPointAtMouseX, hasBigWigData } from "../bigwig/helpers";
 import { ValueLabels } from "../shared/ValueLabels";
 import { clientXToTrackX } from "../shared/coordinates";
-import { condenseSignalRecords, type SignalPoint } from "../shared/signal";
+import { condenseSignalRecords } from "../shared/signal";
+import type { SignalPoint } from "../shared/signal";
 import type { YRange } from "../bigwig/types";
 import type { CaveData, CaveTooltipItem } from "./types";
 import type { CaveConfig } from "./schema";
@@ -54,7 +57,9 @@ function createCavePath(points: SignalPoint[], height: number, side: "top" | "bo
   const baseline = side === "top" ? 0 : height;
   let path = `M 0 ${baseline}`;
   for (const point of points) {
-    if (point.max === null) continue;
+    if (point.max === null) {
+      continue;
+    }
     const normalized = Math.max(range.min, Math.min(range.max, point.max));
     const y = side === "top" ? normalized * height : height - normalized * height;
     path += ` L ${point.x} ${baseline} L ${point.x} ${y} L ${point.x + 1} ${y} L ${point.x + 1} ${baseline}`;
@@ -83,9 +88,13 @@ function CaveHoverOverlay({
     const topPixel = getPointAtMouseX(topPoints, mouseX, width);
     const bottomPixel = getPointAtMouseX(bottomPoints, mouseX, width);
     if (!topPixel && !bottomPixel) {
-      if (interactionItemRef.current) interaction?.onLeave?.(interactionItemRef.current);
+      if (interactionItemRef.current) {
+        interaction?.onLeave?.(interactionItemRef.current);
+      }
       interactionItemRef.current = undefined;
-      if (hoveredX !== undefined) setHoveredX(undefined);
+      if (hoveredX !== undefined) {
+        setHoveredX(undefined);
+      }
       tooltip.hide();
       return;
     }
@@ -93,14 +102,22 @@ function CaveHoverOverlay({
     const top = hasBigWigData(topPixel) ? topPixel : undefined;
     const bottom = hasBigWigData(bottomPixel) ? bottomPixel : undefined;
     const item = top || bottom ? { x, top, bottom } : undefined;
-    if (!item && interactionItemRef.current) interaction?.onLeave?.(interactionItemRef.current);
+    if (!item && interactionItemRef.current) {
+      interaction?.onLeave?.(interactionItemRef.current);
+    }
     interactionItemRef.current = item;
-    if (hoveredX !== x) setHoveredX(x);
-    if (item) interaction?.onHover?.(item);
+    if (hoveredX !== x) {
+      setHoveredX(x);
+    }
+    if (item) {
+      interaction?.onHover?.(item);
+    }
     tooltip.show({ x, top: topPixel, bottom: bottomPixel }, event);
   };
   const handleMouseOut = () => {
-    if (interactionItemRef.current) interaction?.onLeave?.(interactionItemRef.current);
+    if (interactionItemRef.current) {
+      interaction?.onLeave?.(interactionItemRef.current);
+    }
     interactionItemRef.current = undefined;
     setHoveredX(undefined);
     tooltip.hide();

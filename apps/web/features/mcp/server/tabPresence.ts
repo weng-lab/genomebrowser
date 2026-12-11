@@ -8,7 +8,7 @@ export function tabLeaseKey(namespace: string, sessionId: string) {
   return `${namespace}:lease:${sessionId}`;
 }
 
-const pollMs = 1_000;
+const pollMs = 1000;
 
 function sleep(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
@@ -32,25 +32,35 @@ export async function tabPresence(
   graceMs: number,
   signal: AbortSignal,
 ): Promise<"attached" | "absent" | "unknown"> {
-  if (signal.aborted) return "unknown";
+  if (signal.aborted) {
+    return "unknown";
+  }
   const key = tabLeaseKey(agentRedisNamespace(), sessionId);
   const deadline = Date.now() + graceMs;
   try {
     return await withAgentRedis(
       async (redis) => {
         for (;;) {
-          if ((await redis.exists(key)) > 0) return "attached";
+          if ((await redis.exists(key)) > 0) {
+            return "attached";
+          }
           const wait = Math.min(pollMs, deadline - Date.now());
-          if (wait <= 0) return "absent";
+          if (wait <= 0) {
+            return "absent";
+          }
           await sleep(wait, signal);
-          if (signal.aborted) return "unknown";
+          if (signal.aborted) {
+            return "unknown";
+          }
         }
       },
-      { timeoutMs: graceMs + 5_000, signal },
+      { timeoutMs: graceMs + 5000, signal },
     );
   } catch (error) {
     // A check cut short by `signal` is not a Redis failure.
-    if (signal.aborted) return "unknown";
+    if (signal.aborted) {
+      return "unknown";
+    }
     console.error("Could not check whether the session's tab is open", error);
     return "unknown";
   }

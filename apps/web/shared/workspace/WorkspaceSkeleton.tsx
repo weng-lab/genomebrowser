@@ -3,7 +3,8 @@
 import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
 import Skeleton from "@mui/material/Skeleton";
-import { alpha, ThemeProvider, type Theme } from "@mui/material/styles";
+import { alpha, ThemeProvider } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
 import { railSx } from "../ui/NavRail";
 import { titleRowSx } from "./frame/layout";
 import { theme } from "../ui/theme";

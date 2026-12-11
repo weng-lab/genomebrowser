@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -11,8 +12,8 @@ import {
   defineTrackModule,
   useInteraction,
   useTooltip,
-  type TrackRuntimeContext,
 } from "../../src/lib";
+import type { TrackRuntimeContext } from "../../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -28,12 +29,17 @@ beforeEach(() => {
   });
 });
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   root = undefined;
   vi.useRealTimers();
-  if (originalBBox) Object.defineProperty(SVGElement.prototype, "getBBox", originalBBox);
-  else Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+  if (originalBBox) {
+    Object.defineProperty(SVGElement.prototype, "getBBox", originalBBox);
+  } else {
+    Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+  }
 });
 
 type Config = { label: string };
@@ -74,8 +80,8 @@ async function mount() {
   });
   const useBrowserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
-    trackWidth: 1_000,
+    region: { chromosome: "chr1", start: 1000, end: 2000 },
+    trackWidth: 1000,
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -94,7 +100,9 @@ async function mount() {
 }
 async function event(id: string, type: string) {
   const target = container.querySelector(`[data-testid="${id}"]`);
-  if (!target) throw new Error(`Missing ${id}`);
+  if (!target) {
+    throw new Error(`Missing ${id}`);
+  }
   await act(async () =>
     target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 10, clientY: 20 })),
   );

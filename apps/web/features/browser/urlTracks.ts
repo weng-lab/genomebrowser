@@ -7,13 +7,8 @@ import { checkGeneFiles, geneModule } from "@weng-lab/genomebrowser-tracks/gene"
 import { TrackFileError } from "@weng-lab/genomebrowser-tracks/shared";
 import { maxSessionTracks } from "./limits";
 import { maxTrackMetadataBytes, metadataBytes } from "./trackMetadata";
-import {
-  bigBedPresetSchema,
-  urlTrackTypeSchema,
-  type BigBedPreset,
-  type TrackVisibility,
-  type UrlTrackType,
-} from "./urlTrackTypes";
+import { bigBedPresetSchema, urlTrackTypeSchema } from "./urlTrackTypes";
+import type { BigBedPreset, TrackVisibility, UrlTrackType } from "./urlTrackTypes";
 
 /** A file URL to add as a track, and the choices that the URL alone cannot make. */
 export type TrackRequest = {
@@ -150,16 +145,24 @@ export async function addTracksFromUrls(
   signal: AbortSignal,
 ): Promise<UrlTracksOutcome> {
   const refused = limitFailure(trackStore, requests.length);
-  if (refused) return refused;
+  if (refused) {
+    return refused;
+  }
   const checked = await checkTracksFromUrls(requests, signal);
-  if (!checked.ok) return checked;
+  if (!checked.ok) {
+    return checked;
+  }
   // Commands run concurrently, so another add may have filled the session during the checks.
   const filled = limitFailure(trackStore, requests.length);
-  if (filled) return filled;
+  if (filled) {
+    return filled;
+  }
   const applied = trackStore
     .getState()
     .applyTrackChanges({ add: checked.tracks.map(({ track }) => track) });
-  if (!applied.ok) return applied;
+  if (!applied.ok) {
+    return applied;
+  }
   return { ok: true, tracks: checked.tracks.map(({ added }) => added) };
 }
 
@@ -175,16 +178,23 @@ export async function checkTracksFromUrls(
   try {
     results = await Promise.all(requests.map((request) => resolveTrack(request, signal)));
   } catch (error) {
-    if (signal.aborted) return cancelled();
+    if (signal.aborted) {
+      return cancelled();
+    }
     throw error;
   }
   // A check can finish just after its command is cancelled or expires.
-  if (signal.aborted) return cancelled();
+  if (signal.aborted) {
+    return cancelled();
+  }
   const resolved: ResolvedTrack[] = [];
   const failures: RequestFailure[] = [];
   for (const [index, result] of results.entries()) {
-    if (result.ok) resolved.push(result);
-    else failures.push({ index, code: result.code, error: result.error });
+    if (result.ok) {
+      resolved.push(result);
+    } else {
+      failures.push({ index, code: result.code, error: result.error });
+    }
   }
   if (failures.length > 0) {
     const reasons = failures.map(
@@ -204,12 +214,15 @@ async function resolveTrack(
   signal: AbortSignal,
 ): Promise<ResolvedTrack | Failure> {
   const url = parseUrl(request.url);
-  if (!url) return failure("INVALID_URL", "The URL is not an absolute HTTP or HTTPS URL.");
-  if (request.metadata && metadataBytes(request.metadata) > maxTrackMetadataBytes)
+  if (!url) {
+    return failure("INVALID_URL", "The URL is not an absolute HTTP or HTTPS URL.");
+  }
+  if (request.metadata && metadataBytes(request.metadata) > maxTrackMetadataBytes) {
     return failure(
       "METADATA_TOO_LARGE",
       `The metadata is more than ${maxTrackMetadataBytes.toLocaleString("en-US")} bytes as JSON. Remove fields or shorten values.`,
     );
+  }
   const extension = typeExtension(url);
   const type = request.type ?? extension?.[1];
   if (!type) {
@@ -228,11 +241,12 @@ async function resolveTrack(
       `The track type cannot be inferred from the URL. Choose one of: ${types}.`,
     );
   }
-  if (request.color && !colorSchema(type).safeParse(request.color).success)
+  if (request.color && !colorSchema(type).safeParse(request.color).success) {
     return failure(
       "INVALID_COLOR",
       `The color "${request.color}" is not #RRGGBB, such as #3366cc.`,
     );
+  }
   const base = {
     id: crypto.randomUUID(),
     title: request.title?.trim() || fileTitle(url, extension?.[0]),
@@ -241,8 +255,9 @@ async function resolveTrack(
     const track = await createTrack[type](request, url, base, signal);
     return { ok: true, track, added: { ...base, type } };
   } catch (error) {
-    if (!signal.aborted && error instanceof TrackFileError)
+    if (!signal.aborted && error instanceof TrackFileError) {
       return failure(error.code, error.message);
+    }
     throw error;
   }
 }
@@ -271,12 +286,16 @@ export async function headerBedPreset(
   url: string,
   signal: AbortSignal,
 ): Promise<BigBedPreset | undefined> {
-  if (!parseUrl(url)) return undefined;
+  if (!parseUrl(url)) {
+    return undefined;
+  }
   try {
     const { bedSchema } = await checkBigBedFiles({ url }, { signal });
     return bigBedPresetSchema.safeParse(bedSchema).data;
   } catch (error) {
-    if (!signal.aborted && error instanceof TrackFileError) return undefined;
+    if (!signal.aborted && error instanceof TrackFileError) {
+      return undefined;
+    }
     throw error;
   }
 }
@@ -303,7 +322,9 @@ function cancelled() {
 /** Refuses a batch the session has no room for. */
 export function limitFailure(trackStore: TrackStoreInstance, adding: number) {
   const count = trackStore.getState().tracks.length;
-  if (count + adding <= maxSessionTracks) return undefined;
+  if (count + adding <= maxSessionTracks) {
+    return undefined;
+  }
   const room = Math.max(0, maxSessionTracks - count);
   return failure(
     "TRACK_LIMIT",

@@ -20,8 +20,8 @@ import { allowedFeatureDeps } from "./rules/import-boundaries.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const oxlint = join(root, "node_modules/.bin/oxlint");
-const rootConfig = readFileSync(join(root, ".oxlintrc.json"), "utf8");
-const webConfig = readFileSync(join(root, "apps/web/.oxlintrc.json"), "utf8");
+const rootConfig = readFileSync(join(root, "oxlint.config.mts"), "utf8");
+const webConfig = readFileSync(join(root, "apps/web/oxlint.config.mts"), "utf8");
 
 function toPosix(filePath) {
   return filePath.replaceAll("\\", "/");
@@ -52,12 +52,16 @@ function stripComments(source) {
     }
     if (ch === "/" && next === "/") {
       i += 2;
-      while (i < source.length && source[i] !== "\n") i += 1;
+      while (i < source.length && source[i] !== "\n") {
+        i += 1;
+      }
       continue;
     }
     if (ch === "/" && next === "*") {
       i += 2;
-      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) i += 1;
+      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) {
+        i += 1;
+      }
       i += 2;
       out += " ";
       continue;
@@ -84,14 +88,18 @@ function extractImports(source, { runtimeOnly = false } = {}) {
     const isTypeKeyword = Boolean(match[2]);
     const clause = match[3] ?? "";
     const spec = match[4];
-    if (runtimeOnly && isTypeKeyword) continue;
+    if (runtimeOnly && isTypeKeyword) {
+      continue;
+    }
     if (runtimeOnly && clause.startsWith("{")) {
       const inside = clause.slice(1, clause.indexOf("}"));
       const items = inside
         .split(",")
         .map((item) => item.trim())
         .filter(Boolean);
-      if (items.length > 0 && items.every((item) => /^type\s+/.test(item))) continue;
+      if (items.length > 0 && items.every((item) => /^type\s+/.test(item))) {
+        continue;
+      }
     }
     specifiers.push(spec);
   }
@@ -106,11 +114,16 @@ function extractImports(source, { runtimeOnly = false } = {}) {
 }
 
 function walkSourceFiles(dir, out = []) {
-  if (!existsSync(dir)) return out;
+  if (!existsSync(dir)) {
+    return out;
+  }
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) walkSourceFiles(full, out);
-    else if (/\.(?:[cm]?[jt]sx?)$/.test(entry.name)) out.push(full);
+    if (entry.isDirectory()) {
+      walkSourceFiles(full, out);
+    } else if (/\.(?:[cm]?[jt]sx?)$/.test(entry.name)) {
+      out.push(full);
+    }
   }
   return out;
 }
@@ -138,7 +151,9 @@ function resolveOnDisk(repoRoot, fromRel, spec) {
   );
   for (const candidate of candidates) {
     const full = join(repoRoot, candidate);
-    if (existsSync(full) && statSync(full).isFile()) return candidate;
+    if (existsSync(full) && statSync(full).isFile()) {
+      return candidate;
+    }
   }
   return null;
 }
@@ -157,7 +172,9 @@ function findFeatureDepCycle(deps) {
       }
       if (!visited.has(next)) {
         const cycle = dfs(next);
-        if (cycle) return cycle;
+        if (cycle) {
+          return cycle;
+        }
       }
     }
     stack.pop();
@@ -169,7 +186,9 @@ function findFeatureDepCycle(deps) {
   for (const node of Object.keys(deps)) {
     if (!visited.has(node)) {
       const cycle = dfs(node);
-      if (cycle) return cycle;
+      if (cycle) {
+        return cycle;
+      }
     }
   }
   return null;
@@ -188,7 +207,9 @@ function listEntryFiles(repoRoot, entryRelDirs) {
   for (const dir of entryRelDirs) {
     for (const abs of walkSourceFiles(join(repoRoot, dir))) {
       const rel = toPosix(abs.slice(repoRoot.length).replace(/^[/\\]/, ""));
-      if (!/\.(?:test|spec)\.[^/]+$/.test(rel)) entries.push(rel);
+      if (!/\.(?:test|spec)\.[^/]+$/.test(rel)) {
+        entries.push(rel);
+      }
     }
   }
   return entries.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -211,17 +232,21 @@ function findTransitiveForbiddenImports(
     const queue = [[entry]];
     while (queue.length > 0) {
       const chain = queue.shift();
-      const current = chain[chain.length - 1];
+      const current = chain.at(-1);
       const source = readFileSync(join(repoRoot, current), "utf8");
       const imports = extractImports(source, { runtimeOnly: true });
       for (const spec of imports) {
         if (!spec.startsWith(".")) {
-          if (isForbiddenPackage(spec)) violations.push([...chain, spec]);
+          if (isForbiddenPackage(spec)) {
+            violations.push([...chain, spec]);
+          }
           continue;
         }
         const next = resolveOnDisk(repoRoot, current, spec);
         if (!next) {
-          if (isForbiddenFile?.(spec)) violations.push([...chain, spec]);
+          if (isForbiddenFile?.(spec)) {
+            violations.push([...chain, spec]);
+          }
           continue;
         }
         if (isForbiddenFile?.(next)) {
@@ -258,17 +283,23 @@ const isCommandForbiddenPackage = (spec) =>
 
 function findFeatureCommandDirs(repoRoot) {
   const featuresDir = join(repoRoot, "apps/web/features");
-  if (!existsSync(featuresDir)) return [];
+  if (!existsSync(featuresDir)) {
+    return [];
+  }
   const dirs = [];
   for (const entry of readdirSync(featuresDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
+    if (!entry.isDirectory()) {
+      continue;
+    }
     const cmdRel = `apps/web/features/${entry.name}/commands`;
-    if (existsSync(join(repoRoot, cmdRel))) dirs.push(cmdRel);
+    if (existsSync(join(repoRoot, cmdRel))) {
+      dirs.push(cmdRel);
+    }
   }
   return dirs.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-// Exercise the actual CLI/config seam, including nested apps/web/.oxlintrc.json discovery.
+// Exercise the actual CLI/config seam, including nested apps/web/oxlint.config.mts discovery.
 // Generated fixtures stay outside the workspace so forbidden examples cannot leak into lint/build.
 await test("web lint policy rejects forbidden imports and enforces web rules", () => {
   const fixture = mkdtempSync(join(tmpdir(), "genomebrowser-web-lint-"));
@@ -277,11 +308,11 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
     writeFileSync(join(fixture, path), source);
   };
   try {
-    write(".oxlintrc.json", rootConfig);
+    write("oxlint.config.mts", rootConfig);
     write("lint/oxlint-plugin.mjs", readFileSync(join(root, "lint/oxlint-plugin.mjs"), "utf8"));
     cpSync(join(root, "lint/rules"), join(fixture, "lint/rules"), { recursive: true });
 
-    write("apps/web/.oxlintrc.json", webConfig);
+    write("apps/web/oxlint.config.mts", webConfig);
     write(
       "apps/web/lint/oxlint-plugin.mjs",
       readFileSync(join(root, "apps/web/lint/oxlint-plugin.mjs"), "utf8"),
@@ -290,11 +321,11 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
       recursive: true,
     });
 
-    mkdirSync(join(fixture, "node_modules"));
+    // Oxlint finds the type-aware linter through node_modules/.bin.
+    mkdirSync(join(fixture, "node_modules/.bin"), { recursive: true });
     symlinkSync(
-      join(root, "node_modules/oxlint-tsgolint"),
-      join(fixture, "node_modules/oxlint-tsgolint"),
-      "dir",
+      join(root, "node_modules/.bin/tsgolint"),
+      join(fixture, "node_modules/.bin/tsgolint"),
     );
     write(
       "tsconfig.json",
@@ -522,7 +553,9 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
       const report = runOxlint(cwd);
       const diagnosticsByKey = new Map();
       for (const diagnostic of report.diagnostics) {
-        if (!isBoundaryDiagnostic(diagnostic)) continue;
+        if (!isBoundaryDiagnostic(diagnostic)) {
+          continue;
+        }
         const relFile = prefix
           ? `${prefix}/${toPosix(diagnostic.filename)}`
           : toPosix(diagnostic.filename);
@@ -588,7 +621,7 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
       rmSync(join(fixture, path));
     }
 
-    // Confirm apps/web/.oxlintrc.json inherits root options, built-in rules, and genomebrowser rules.
+    // Confirm apps/web/oxlint.config.mts inherits root options, built-in rules, and genomebrowser rules.
     write(
       "apps/web/features/probe.ts",
       "export const value = 1; // oxlint-disable-line no-debugger -- intentional test\n",

@@ -23,14 +23,22 @@ export function loadTracks(
   const shown = new Set(trackStore.getState().tracks.map(trackFile));
   const fresh = tracks.filter(({ entry }) => {
     const file = trackFile(entry);
-    if (file === undefined) return true;
-    if (shown.has(file)) return false;
+    if (file === undefined) {
+      return true;
+    }
+    if (shown.has(file)) {
+      return false;
+    }
     shown.add(file);
     return true;
   });
-  if (fresh.length === 0) return { ok: true, added: [], skipped: tracks.length };
+  if (fresh.length === 0) {
+    return { ok: true, added: [], skipped: tracks.length };
+  }
   const refused = limitFailure(trackStore, fresh.length);
-  if (refused) return refused;
+  if (refused) {
+    return refused;
+  }
   const added = fresh.map(
     ({ entry: { type, base, config, metadata }, library }): AnyTrackInstance => ({
       type,
@@ -42,7 +50,9 @@ export function loadTracks(
     }),
   );
   const applied = trackStore.getState().applyTrackChanges({ add: added });
-  if (!applied.ok) return applied;
+  if (!applied.ok) {
+    return applied;
+  }
   return {
     ok: true,
     added: added.map(({ base }) => base.title),
@@ -52,10 +62,13 @@ export function loadTracks(
 
 /** What loading did, as the panel reports it. */
 export function loadMessage(outcome: LoadOutcome) {
-  if (!outcome.ok) return outcome.error;
+  if (!outcome.ok) {
+    return outcome.error;
+  }
   const { added, skipped } = outcome;
-  if (added.length === 0)
+  if (added.length === 0) {
     return skipped === 1 ? "That track is already loaded." : "Those tracks are already loaded.";
+  }
   const what = added.length === 1 ? added[0] : `${added.length} tracks`;
   const already =
     skipped === 0 ? "" : ` ${skipped} ${skipped === 1 ? "was" : "were"} already loaded.`;

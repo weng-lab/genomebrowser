@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
-import { act, StrictMode, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { act, StrictMode } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -37,7 +39,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", Observer);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
 });
 
@@ -87,7 +89,9 @@ function svg(index = 0) {
   const element = container.querySelectorAll<SVGSVGElement>('svg[aria-label="Genome browser"]')[
     index
   ];
-  if (!element) throw new Error("Expected browser SVG");
+  if (!element) {
+    throw new Error("Expected browser SVG");
+  }
   return element;
 }
 
@@ -255,7 +259,7 @@ describe("browser sizing", () => {
     expect(activeObserver.disconnect).toHaveBeenCalledOnce();
   });
 
-  it.each([0, -1, NaN, Infinity])("rejects invalid scale %s", (scale) => {
+  it.each([0, -1, Number.NaN, Infinity])("rejects invalid scale %s", (scale) => {
     const { props } = fixture();
     expect(() => renderToStaticMarkup(<GenomeBrowser {...props} scale={scale} />)).toThrow(
       /scale must be a finite positive number/,

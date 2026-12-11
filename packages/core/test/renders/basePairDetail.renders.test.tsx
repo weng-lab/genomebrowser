@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { afterEach, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -33,7 +34,7 @@ it("budgets central setting and width changes", async () => {
     render: { full: UnrelatedConsumer },
   });
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 0, end: 100 },
     trackWidth: 1000,
   });

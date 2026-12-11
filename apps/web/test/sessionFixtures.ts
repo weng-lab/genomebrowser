@@ -1,12 +1,15 @@
 import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { resolve } from "node:path";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, DatabaseError, Pool } from "pg";
 
 /** PostgreSQL server for the database tests. They are skipped without it, except in CI. */
 export const testServerUrl = process.env.GB_TEST_DATABASE_URL;
-if (process.env.CI && !testServerUrl) throw new Error("CI must set GB_TEST_DATABASE_URL");
+if (process.env.CI && !testServerUrl) {
+  throw new Error("CI must set GB_TEST_DATABASE_URL");
+}
 
 async function admin(statement: string) {
   const client = new Client({ connectionString: testServerUrl });
@@ -27,7 +30,9 @@ function droppablePool(url: string) {
   const pool = new Pool({ connectionString: url });
   pool.on("error", (error) => {
     const terminated = error instanceof DatabaseError && error.code === "57P01";
-    if (!terminated) throw error;
+    if (!terminated) {
+      throw error;
+    }
   });
   return pool;
 }

@@ -14,7 +14,7 @@ const FINAL_BLOCK_SLACK = 32n * 1024n;
  * many chunks a range chains together.
  */
 const MAX_MERGED_CHUNK_GAP = FINAL_BLOCK_SLACK;
-const MAX_BGZF_BLOCK_SIZE = 65536n;
+const MAX_BGZF_BLOCK_SIZE = 65_536n;
 /** Dense regions resolve to many ranges; overlapping their round trips stays within browser connection limits. */
 const MAX_CONCURRENT_RANGES = 8;
 
@@ -37,7 +37,9 @@ export async function readBamChunks<T>(
     if (range && (chunk.start >> 16n) - range.end <= MAX_MERGED_CHUNK_GAP) {
       range.end = chunk.end >> 16n;
       range.chunks.push(chunk);
-    } else ranges.push({ start: chunk.start >> 16n, end: chunk.end >> 16n, chunks: [chunk] });
+    } else {
+      ranges.push({ start: chunk.start >> 16n, end: chunk.end >> 16n, chunks: [chunk] });
+    }
   }
   options.signal?.throwIfAborted();
   const controller = new AbortController();
@@ -69,11 +71,16 @@ export async function readBamChunks<T>(
 
 async function readRange(reader: RequestRangeReader, range: BamRange): Promise<Uint8Array> {
   const span = range.end - range.start;
-  if ((range.chunks.at(-1)!.end & 65535n) === 0n) return reader.readExact(range.start, span);
+  const last = range.chunks.at(-1);
+  if (last && (last.end & 65_535n) === 0n) {
+    return reader.readExact(range.start, span);
+  }
   const bytes = await reader.readBounded(range.start, span + 1n, span + FINAL_BLOCK_SLACK);
   const final = bytes.subarray(Number(span));
   const size = bgzfBlockSize(final);
-  if (size !== undefined && size <= final.length) return bytes;
+  if (size !== undefined && size <= final.length) {
+    return bytes;
+  }
   const fetched = BigInt(final.length);
   const tail =
     size === undefined
@@ -86,19 +93,23 @@ function chunkBytes(bytes: Uint8Array, rangeStart: bigint, chunk: BamChunk): Uin
   const parts: Uint8Array[] = [];
   let offset = chunk.start >> 16n;
   const lastBlock = chunk.end >> 16n;
-  while (offset < lastBlock || (offset === lastBlock && (chunk.end & 65535n) !== 0n)) {
+  while (offset < lastBlock || (offset === lastBlock && (chunk.end & 65_535n) !== 0n)) {
     const compressed = bytes.subarray(Number(offset - rangeStart));
     const size = bgzfBlockSize(compressed);
-    if (size === undefined || size > compressed.length) throw new Error("Truncated BGZF block");
+    if (size === undefined || size > compressed.length) {
+      throw new Error("Truncated BGZF block");
+    }
     const block = inflateBgzfBlock(compressed.subarray(0, size));
-    const start = offset === chunk.start >> 16n ? Number(chunk.start & 65535n) : 0;
-    const end = offset === lastBlock ? Number(chunk.end & 65535n) : block.length;
-    if (start > end || end > block.length || block.length === 0)
+    const start = offset === chunk.start >> 16n ? Number(chunk.start & 65_535n) : 0;
+    const end = offset === lastBlock ? Number(chunk.end & 65_535n) : block.length;
+    if (start > end || end > block.length || block.length === 0) {
       throw new Error("Invalid BAM chunk virtual offset");
+    }
     parts.push(block.subarray(start, end));
     const next = offset + BigInt(size);
-    if (offset < lastBlock && next > lastBlock)
+    if (offset < lastBlock && next > lastBlock) {
       throw new Error("BAI chunk does not end at a BGZF boundary");
+    }
     offset = next;
   }
   return joinBamBytes(parts);

@@ -84,8 +84,8 @@ const entities: Record<string, string> = {
 
 function sourceText(html: string) {
   return html
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (entity) => entities[entity] ?? entity)
+    .replaceAll(/<[^>]*>/g, "")
+    .replaceAll(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (entity) => entities[entity] ?? entity)
     .trim();
 }
 
@@ -105,7 +105,8 @@ function safeLink(label: string, url: string): Link[] {
     !["https:", "http:"].includes(parsed.protocol) ||
     parsed.username ||
     parsed.password
-  )
+  ) {
     return [];
+  }
   return [{ label, url: parsed.href }];
 }

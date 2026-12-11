@@ -40,7 +40,9 @@ async function assertEmptyTarget(targetDirectory: string): Promise<void> {
       throw new Error(`Target directory is not empty: ${targetDirectory}`);
     }
   } catch (error) {
-    if (isMissingFileError(error)) return;
+    if (isMissingFileError(error)) {
+      return;
+    }
     throw error;
   }
 }
@@ -50,7 +52,9 @@ async function renameTemplateGitignore(targetDirectory: string): Promise<void> {
   try {
     await rename(source, path.join(targetDirectory, ".gitignore"));
   } catch (error) {
-    if (!isMissingFileError(error)) throw error;
+    if (!isMissingFileError(error)) {
+      throw error;
+    }
   }
 }
 
@@ -69,7 +73,9 @@ async function preparePackageManifest(targetDirectory: string): Promise<void> {
 }
 
 function stripWorkspaceProtocols(dependencies?: Record<string, string>): void {
-  if (!dependencies) return;
+  if (!dependencies) {
+    return;
+  }
   for (const [name, version] of Object.entries(dependencies)) {
     dependencies[name] = version.replace(/^workspace:/, "");
   }
@@ -80,9 +86,9 @@ function packageNameFromDirectory(targetDirectory: string): string {
     .basename(targetDirectory)
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, "-")
+    .replaceAll(/\s+/g, "-")
     .replace(/^[._]/, "")
-    .replace(/[^a-z0-9~!$&'()*+,;=:@._-]+/g, "-");
+    .replaceAll(/[^a-z0-9~!$&'()*+,;=:@._-]+/g, "-");
   return name || "genomebrowser-app";
 }
 
@@ -113,8 +119,10 @@ async function main(args: string[]): Promise<void> {
 
 const invokedPath = process.argv[1];
 if (invokedPath && import.meta.url === pathToFileURL(realpathSync(invokedPath)).href) {
-  main(process.argv.slice(2)).catch((error: unknown) => {
+  try {
+    await main(process.argv.slice(2));
+  } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
-  });
+  }
 }

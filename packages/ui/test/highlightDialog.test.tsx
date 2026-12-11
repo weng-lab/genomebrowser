@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 
-import { createBrowserStore, type BrowserStoreInstance } from "@weng-lab/genomebrowser";
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createBrowserStore } from "@weng-lab/genomebrowser";
+import type { BrowserStoreInstance } from "@weng-lab/genomebrowser";
+import { act } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HighlightDialog } from "../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-const assembly = { id: "test", chromosomes: { chr1: 1_000, chr2: 2_000 } };
+const assembly = { id: "test", chromosomes: { chr1: 1000, chr2: 2000 } };
 
 let container: HTMLDivElement | undefined;
 let root: Root | undefined;
@@ -136,10 +139,11 @@ describe("HighlightDialog", () => {
 
   it("retains invalid edits and cancels without modifying the highlight", () => {
     const browserStore = createTestStore();
-    for (const id of ["Original", "Other"])
+    for (const id of ["Original", "Other"]) {
       browserStore
         .getState()
         .addHighlight({ id, region: { start: 100, end: 200 }, color: "#3366cc", type: "outlined" });
+    }
     const original = browserStore.getState().highlights;
     mount(<HighlightDialog browserStore={browserStore} open onClose={vi.fn()} />);
     clickButton("Edit Original");
@@ -174,7 +178,7 @@ describe("HighlightDialog", () => {
       {
         id: "chr2:1,201-1,500",
         name: "Focus region",
-        region: { chromosome: "chr2", start: 1_200, end: 1_500 },
+        region: { chromosome: "chr2", start: 1200, end: 1500 },
         color: "#3366cc",
         opacity: 0.65,
         type: "filled",
@@ -313,7 +317,9 @@ function getInput(label: string) {
   const input = Array.from(document.body.querySelectorAll<HTMLInputElement>("input")).find(
     (candidate) => candidate.labels?.[0]?.textContent?.startsWith(label),
   );
-  if (!input) throw new Error(`Could not find input labeled ${label}`);
+  if (!input) {
+    throw new Error(`Could not find input labeled ${label}`);
+  }
   return input;
 }
 
@@ -330,7 +336,9 @@ function getDialog(title: string) {
   const dialog = Array.from(document.body.querySelectorAll<HTMLElement>('[role="dialog"]')).find(
     (candidate) => candidate.textContent?.includes(title),
   );
-  if (!dialog) throw new Error(`Could not find dialog titled ${title}`);
+  if (!dialog) {
+    throw new Error(`Could not find dialog titled ${title}`);
+  }
   return dialog;
 }
 
@@ -339,6 +347,8 @@ function clickButton(name: string, scope: ParentNode = document.body) {
     (candidate) =>
       candidate.textContent?.trim() === name || candidate.getAttribute("aria-label") === name,
   );
-  if (!button) throw new Error(`Could not find button named ${name}`);
+  if (!button) {
+    throw new Error(`Could not find button named ${name}`);
+  }
   act(() => button.click());
 }

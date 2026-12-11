@@ -22,7 +22,7 @@ import { findWorkspaceDepViolations } from "./workspace-deps.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const oxlint = join(root, "node_modules/.bin/oxlint");
-const config = readFileSync(join(root, ".oxlintrc.json"), "utf8");
+const config = readFileSync(join(root, "oxlint.config.mts"), "utf8");
 
 function toPosix(filePath) {
   return filePath.replaceAll("\\", "/");
@@ -37,14 +37,14 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
     writeFileSync(join(fixture, path), source);
   };
   try {
-    write(".oxlintrc.json", config);
+    write("oxlint.config.mts", config);
     write("lint/oxlint-plugin.mjs", readFileSync(join(root, "lint/oxlint-plugin.mjs"), "utf8"));
     cpSync(join(root, "lint/rules"), join(fixture, "lint/rules"), { recursive: true });
-    mkdirSync(join(fixture, "node_modules"));
+    // Oxlint finds the type-aware linter through node_modules/.bin.
+    mkdirSync(join(fixture, "node_modules/.bin"), { recursive: true });
     symlinkSync(
-      join(root, "node_modules/oxlint-tsgolint"),
-      join(fixture, "node_modules/oxlint-tsgolint"),
-      "dir",
+      join(root, "node_modules/.bin/tsgolint"),
+      join(fixture, "node_modules/.bin/tsgolint"),
     );
     write(
       "tsconfig.json",
@@ -405,7 +405,7 @@ listen(async () => {});
 
     write(
       "packages/core/src/handled.ts",
-      'Promise.reject(new Error("handled")).catch(() => {});\n',
+      'export function handled() {\n  Promise.reject(new Error("handled")).catch(() => {});\n}\n',
     );
     result = spawnSync(oxlint, [".", "--format", "json"], {
       cwd: join(fixture, "packages/core"),
@@ -499,6 +499,25 @@ export const quoted = (item: object) => \`kind\` in item;
     rmSync(join(fixture, "packages/core/src/dynamicIn.ts"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+// Warnings never fail CI, and category defaults change with Oxlint releases.
+test("lint config turns every rule on as an error or off, without category defaults", () => {
+  for (const cwd of [root, join(root, "apps/web")]) {
+    const result = spawnSync(oxlint, ["--print-config"], { cwd, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const printed = JSON.parse(result.stdout);
+    const severity = (setting) => (Array.isArray(setting) ? setting[0] : setting);
+    const categoriesOn = Object.entries(printed.categories ?? {}).filter(
+      ([, setting]) => setting !== "allow",
+    );
+    assert.deepEqual(categoriesOn, [], `categories left on (cwd ${cwd})`);
+    const warned = [printed.rules, ...printed.overrides.map((override) => override.rules)]
+      .flatMap((rules) => Object.entries(rules ?? {}))
+      .filter(([, setting]) => severity(setting) === "warn")
+      .map(([rule]) => rule);
+    assert.deepEqual(warned, [], `rules set to warn (cwd ${cwd})`);
   }
 });
 

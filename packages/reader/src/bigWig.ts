@@ -4,16 +4,15 @@ import {
   decodeBigWigZoomBlock,
   stableSortBigWigRecords,
 } from "./internal/bigWigDecoder";
-import { lookupChromosome, type Chromosome } from "./internal/bbi/chromosomeTree";
-import { readBbiHeader, type BbiHeader } from "./internal/bbi/commonHeader";
+import { lookupChromosome } from "./internal/bbi/chromosomeTree";
+import type { Chromosome } from "./internal/bbi/chromosomeTree";
+import { readBbiHeader } from "./internal/bbi/commonHeader";
+import type { BbiHeader } from "./internal/bbi/commonHeader";
 import { readBbiDataBlocks } from "./internal/bbi/dataBlocks";
-import {
-  bootstrapPrimaryRTree,
-  readPrimaryRTreeRoot,
-  type ParsedPrimaryRTreeNode,
-  type PrimaryRTreeHeader,
-} from "./internal/bbi/regionalIndex";
-import { readBbiZoomHeaders, type BbiZoomHeader } from "./internal/bbi/zoomHeaders";
+import { bootstrapPrimaryRTree, readPrimaryRTreeRoot } from "./internal/bbi/regionalIndex";
+import type { ParsedPrimaryRTreeNode, PrimaryRTreeHeader } from "./internal/bbi/regionalIndex";
+import { readBbiZoomHeaders } from "./internal/bbi/zoomHeaders";
+import type { BbiZoomHeader } from "./internal/bbi/zoomHeaders";
 import type { ExactRangeMetadata } from "./internal/httpRange";
 import { validateHttpUrl, validateRegion } from "./internal/inputValidation";
 import { RequestRangeReader } from "./internal/requestRangeReader";
@@ -41,13 +40,13 @@ export type BigWigSummaryRecord = GenomicRecord & {
 export type BigWigRecord = BigWigValueRecord | BigWigSummaryRecord;
 
 export interface BigWigFile extends GenomicFile<BigWigValueRecord> {
-  read(region: GenomicRegion, options?: ReadOptions): Promise<BigWigValueRecord[]>;
-  readZoomLevel(
+  read: (region: GenomicRegion, options?: ReadOptions) => Promise<BigWigValueRecord[]>;
+  readZoomLevel: (
     region: GenomicRegion,
     reductionLevel: number,
     options?: ReadOptions,
-  ): Promise<BigWigSummaryRecord[]>;
-  getZoomLevels(options?: ReadOptions): Promise<readonly number[]>;
+  ) => Promise<BigWigSummaryRecord[]>;
+  getZoomLevels: (options?: ReadOptions) => Promise<readonly number[]>;
 }
 
 type BigWigMetadataCache = {
@@ -183,7 +182,9 @@ async function readRecords<RecordType extends BigWigRecord>(
     signal?.throwIfAborted();
     cache.chromosomes.set(region.chromosome, chromosome);
   }
-  if (chromosome === undefined) return [];
+  if (chromosome === undefined) {
+    return [];
+  }
 
   let rTreeHeader = cache.rTreeHeaders.get(indexOffset);
   let rTreeRoot = cache.rTreeRoots.get(indexOffset);
@@ -199,7 +200,9 @@ async function readRecords<RecordType extends BigWigRecord>(
     rTreeHeader = bootstrap.tree;
     rTreeRoot = bootstrap.root;
     cache.rTreeHeaders.set(indexOffset, rTreeHeader);
-    if (rTreeRoot !== undefined) cache.rTreeRoots.set(indexOffset, rTreeRoot);
+    if (rTreeRoot !== undefined) {
+      cache.rTreeRoots.set(indexOffset, rTreeRoot);
+    }
   } else {
     signal?.throwIfAborted();
   }

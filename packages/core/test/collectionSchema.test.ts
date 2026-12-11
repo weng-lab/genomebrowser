@@ -1,11 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
-import {
-  createTrackStore,
-  defineTrackModule,
-  trackMetadataFields,
-  type TrackCollection,
-} from "../src/lib";
+import { createTrackStore, defineTrackModule, trackMetadataFields } from "../src/lib";
+import type { TrackCollection } from "../src/lib";
 import { generateTrackCollectionJsonSchema } from "../src/lib";
 import { validateTrackCollection } from "../src/lib";
 
@@ -158,7 +154,9 @@ describe("TrackSelect collection schemas", () => {
     expectTypeOf(validated.grouping).toEqualTypeOf<string[] | undefined>();
     expect(validated.tracks).toBe(authored.tracks);
     const entry = validated.tracks[0];
-    if (entry.type !== "transformed") throw new Error("Unexpected module");
+    if (entry.type !== "transformed") {
+      throw new Error("Unexpected module");
+    }
     const track = transformedModule.create({ base: entry.base, config: entry.config });
     expect(track.config).toEqual({ value: 5, offset: 2, enabled: true });
     expect(entry.config).toEqual({ value: "hello", offset: 1 });
@@ -196,7 +194,7 @@ describe("TrackSelect collection schemas", () => {
     const resolved: TransformedEntry["config"] = { value: 5, offset: 1 };
     // @ts-expect-error Unknown modules cannot be authored with this module tuple.
     const unknownType: Entry["type"] = "missing";
-    void [mismatched, resolved, unknownType];
+    expectTypeOf([mismatched, resolved, unknownType]).toBeArray();
   });
 
   it("requires the collection format version", () => {
@@ -248,7 +246,7 @@ describe("TrackSelect collection schemas", () => {
 
     const schema = generateTrackCollectionJsonSchema(registry.modules) as {
       properties?: {
-        tracks?: { items?: { oneOf?: Array<{ properties?: Record<string, unknown> }> } };
+        tracks?: { items?: { oneOf?: { properties?: Record<string, unknown> }[] } };
       };
     };
     expect(schema.properties?.tracks?.items?.oneOf?.[0]?.properties).not.toHaveProperty("source");
@@ -324,11 +322,11 @@ describe("TrackSelect collection schemas", () => {
       properties?: {
         tracks?: {
           items?: {
-            oneOf?: Array<{
+            oneOf?: {
               properties?: {
                 config?: { required?: string[] };
               };
-            }>;
+            }[];
           };
         };
       };

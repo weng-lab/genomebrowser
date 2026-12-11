@@ -7,7 +7,8 @@ import { TrackSettingsNumberField } from "../shared/settings/trackSettingsNumber
 import { TrackSettingsSection } from "../shared/settings/trackSettingsSection";
 import { TrackSettingsUrlField } from "../shared/settings/trackSettingsUrlField";
 import type { ClinGenItem } from "./fetch";
-import { clinGenMaxRowsSchema, type ClinGenConfig } from "./schema";
+import { clinGenMaxRowsSchema } from "./schema";
+import type { ClinGenConfig } from "./schema";
 
 export function ClinGenSettings(settings: TrackSettingsProps<ClinGenConfig, ClinGenItem>) {
   const { track, updateTrack, displayOptions } = settings;

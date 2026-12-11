@@ -1,7 +1,8 @@
 "use client";
 
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+import type { ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
 import { supportedAssemblies } from "../../../features/browser/assemblies";
 import { browserPanels } from "../../../features/browser/panels";

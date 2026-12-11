@@ -19,11 +19,12 @@ it("reads one-based coordinates pasted whole, with or without commas", () => {
 });
 
 it("refuses text that is not coordinates instead of reading other ones", () => {
-  for (const typed of ["", "5,225,001-5,305,000", "chr11:5,2,250,001-5,305,000", "chr11:0-10"])
+  for (const typed of ["", "5,225,001-5,305,000", "chr11:5,2,250,001-5,305,000", "chr11:0-10"]) {
     expect(read(typed)).toEqual({
       ok: false,
       error: "Enter coordinates like chr11:5,225,001-5,305,000",
     });
+  }
   expect(read("chr11:10-9")).toMatchObject({ ok: false });
   // Positions too large to count exactly.
   expect(read("chr11\t1\t99999999999999999999")).toEqual({

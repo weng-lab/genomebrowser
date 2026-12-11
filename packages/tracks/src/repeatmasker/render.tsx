@@ -6,7 +6,8 @@ import {
   DenseStandardRepeatMasker,
 } from "./standard/render";
 import { FullBigRmsk, PackedBigRmsk, DenseBigRmsk } from "./joined/render";
-import { standardConfig, joinedConfig, type RepeatMaskerConfig } from "./schema";
+import { standardConfig, joinedConfig } from "./schema";
+import type { RepeatMaskerConfig } from "./schema";
 import type { RepeatMaskerData } from "./types";
 
 type Props = TrackRendererProps<RepeatMaskerConfig, RepeatMaskerData>;
@@ -31,7 +32,9 @@ function RepeatMaskerRows({ mode, ...props }: Props & { mode: Mode }) {
   const view = data.view === "standard" ? "standard" : "joined";
   // Core may retain a ready result while the next configuration starts loading.
   // Never interpret that result using a different source's layout.
-  if (view !== config.view || data.url !== config.sources[view]) return null;
+  if (view !== config.view || data.url !== config.sources[view]) {
+    return null;
+  }
   const Standard = standardRenderers[mode];
   const Joined = joinedRenderers[mode];
   return (

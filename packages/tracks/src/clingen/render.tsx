@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
-import { TrackLabel, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { TrackLabel } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { useFeatureEvents } from "../shared/featureEvents";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
 import { ClinGenDetails } from "./details";

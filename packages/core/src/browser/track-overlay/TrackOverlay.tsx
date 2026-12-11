@@ -1,4 +1,5 @@
-import { use, type ReactNode } from "react";
+import { use } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { trackOverlayContext } from "./context";
 
@@ -9,7 +10,9 @@ export type TrackOverlayProps = {
 /** Places renderer-owned SVG content in the stationary plot overlay. */
 export function TrackOverlay({ children }: TrackOverlayProps) {
   const context = use(trackOverlayContext);
-  if (!context?.target) return null;
+  if (!context?.target) {
+    return null;
+  }
   return createPortal(
     <g pointerEvents="none">
       {typeof children === "function"

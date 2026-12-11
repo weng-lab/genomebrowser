@@ -2,11 +2,14 @@ import {
   getTrackBlocks,
   getTrackSortFields,
   sortTrackItems,
-  type TrackSet,
-  type TrackSortDirection,
-  type TrackSortRule,
+} from "@weng-lab/genomebrowser/track-order";
+import type {
+  TrackSet,
+  TrackSortDirection,
+  TrackSortRule,
 } from "@weng-lab/genomebrowser/track-order";
 import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
+import { existing } from "../../platform/invariants";
 
 export type SortRequest = { field: string; direction?: TrackSortDirection };
 
@@ -29,8 +32,11 @@ export function sortTrackList<T extends AnyTrackInstance>(
   const unknown: string[] = [];
   for (const { field, direction = "ascending" } of by) {
     const option = available.get(field);
-    if (option) rules.push({ option, direction });
-    else unknown.push(`"${field}"`);
+    if (option) {
+      rules.push({ option, direction });
+    } else {
+      unknown.push(`"${field}"`);
+    }
   }
   if (unknown.length) {
     const ids = fields.map(({ id }) => `"${id}"`).join(", ");
@@ -47,10 +53,12 @@ export function sortTrackList<T extends AnyTrackInstance>(
   const ordered = sortTrackItems(
     blocks.filter((block) => !block.pinned),
     rules,
-    ({ trackIds }) => byId.get(trackIds[0])!,
+    ({ trackIds }) => existing(byId, trackIds[0]),
   );
   return {
     ok: true,
-    tracks: [...pinned, ...ordered].flatMap(({ trackIds }) => trackIds.map((id) => byId.get(id)!)),
+    tracks: [...pinned, ...ordered].flatMap(({ trackIds }) =>
+      trackIds.map((id) => existing(byId, id)),
+    ),
   };
 }

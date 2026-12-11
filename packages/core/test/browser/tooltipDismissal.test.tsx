@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -52,7 +53,7 @@ beforeEach(async () => {
     tracks: [module.create({ base: { id: "one", title: "One", height: 16 }, config: {} })],
   });
   const browser = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 600,
   });
@@ -74,8 +75,11 @@ afterEach(async () => {
   container.remove();
   vi.restoreAllMocks();
   vi.useRealTimers();
-  if (originalBBox) Object.defineProperty(SVGElement.prototype, "getBBox", originalBBox);
-  else Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+  if (originalBBox) {
+    Object.defineProperty(SVGElement.prototype, "getBBox", originalBBox);
+  } else {
+    Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+  }
 });
 
 async function hoverData() {
@@ -89,10 +93,13 @@ async function advance(ms = 20) {
   await act(async () => vi.advanceTimersByTimeAsync(ms));
 }
 function dismiss(reason: string) {
-  if (reason === "blur") window.dispatchEvent(new Event("blur"));
-  else if (reason === "Escape")
+  if (reason === "blur") {
+    window.dispatchEvent(new Event("blur"));
+  } else if (reason === "Escape") {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  else document.dispatchEvent(new MouseEvent(reason, { bubbles: true }));
+  } else {
+    document.dispatchEvent(new MouseEvent(reason, { bubbles: true }));
+  }
 }
 
 it.each(["pointerdown", "contextmenu", "blur", "Escape"])(

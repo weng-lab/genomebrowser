@@ -18,7 +18,7 @@ async function readNames(file: GenomicFile<NamedRecord>, region: GenomicRegion) 
 
 ```ts
 interface GenomicFile<T extends GenomicRecord> {
-  read(region: GenomicRegion, options?: ReadOptions): Promise<T[]>;
+  read: (region: GenomicRegion, options?: ReadOptions) => Promise<T[]>;
 }
 ```
 

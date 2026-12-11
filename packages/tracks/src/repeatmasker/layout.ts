@@ -11,12 +11,14 @@ export function validateRepeatMaskerLayout(metadata: BigBedMetadata, view: "stan
   const layout = standard ? "UCSC BED6+11" : "bigRmsk BED9+5";
 
   const mismatch = bigBedLayoutMismatch(metadata, definedFieldCount, names, true);
-  if (mismatch === "field-count")
+  if (mismatch === "field-count") {
     throw new Error(
       `RepeatMasker requires the ${layout} layout (${names.length} fields, ${definedFieldCount} standard BED fields).`,
     );
-  if (mismatch === "autosql")
+  }
+  if (mismatch === "autosql") {
     throw new Error(
       `RepeatMasker AutoSQL columns do not match the expected ${standard ? "UCSC rmsk" : "bigRmsk"} schema.`,
     );
+  }
 }

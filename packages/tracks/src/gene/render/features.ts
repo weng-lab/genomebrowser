@@ -18,7 +18,9 @@ export function groupTranscriptsByGene(transcripts: readonly GeneTranscript[]): 
       group.start = Math.min(group.start, transcript.start);
       group.end = Math.max(group.end, transcript.end);
       group.transcripts.push(transcript);
-      if (!group.geneName && transcript.geneName) group.geneName = transcript.geneName;
+      if (!group.geneName && transcript.geneName) {
+        group.geneName = transcript.geneName;
+      }
     } else {
       groups.set(key, {
         kind: "gene",

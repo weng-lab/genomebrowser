@@ -12,7 +12,9 @@ export type Bed12Interval = {
 export function bed12Blocks(item: Bed12Interval) {
   const blocks = item.chromStarts.slice(0, item.blockCount).flatMap((offset, index) => {
     const size = item.blockSizes[index];
-    if (size === undefined || size <= 0) return [];
+    if (size === undefined || size <= 0) {
+      return [];
+    }
     const start = item.start + offset;
     const end = Math.min(item.end, start + size);
     return start < end ? [{ start, end }] : [];

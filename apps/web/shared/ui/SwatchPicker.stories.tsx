@@ -2,7 +2,8 @@ import Box from "@mui/material/Box";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { swatchColors } from "./color";
-import { SwatchPicker, type SwatchPickerProps } from "./SwatchPicker";
+import { SwatchPicker } from "./SwatchPicker";
+import type { SwatchPickerProps } from "./SwatchPicker";
 
 function ControlledSwatchPicker({
   initial,

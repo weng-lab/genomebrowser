@@ -2,14 +2,16 @@
 
 // Import first: it mocks the Next.js router before the app's modules load.
 import { clerk, route, stubLayout, WorkspaceApp } from "./workspaceApp";
-import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { renderWithProbe } from "@weng-lab/render-probe";
+import type { Probe } from "@weng-lab/render-probe";
 import { act, useLayoutEffect } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import { maxSessionTracks } from "../features/browser/limits";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { useSession } from "../features/sessions/SessionProvider";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { installSessionServer } from "./sessionServer";
+import type { SessionServer } from "./sessionServer";
 import { bigBedWithColumns, trackFiles as files } from "./trackFiles";
 
 // EventSource and fetch are the external boundaries. The session owner, remote
@@ -41,7 +43,9 @@ class Stream extends EventTarget {
   }
   close() {
     this.closed = true;
-    if (this.isCommandStream) Stream.log.push(`close ${this.url}`);
+    if (this.isCommandStream) {
+      Stream.log.push(`close ${this.url}`);
+    }
   }
   send(command: object) {
     this.dispatchEvent(new MessageEvent("command", { data: JSON.stringify(command) }));
@@ -93,7 +97,9 @@ beforeEach(async () => {
   route.reset(`/browser/${alpha}`);
   probe = await renderWithProbe(<WorkspaceApp />);
   await vi.waitFor(() => {
-    if (heading() !== "Alpha") throw new Error("Alpha is not open yet");
+    if (heading() !== "Alpha") {
+      throw new Error("Alpha is not open yet");
+    }
   });
 });
 
@@ -475,8 +481,11 @@ const additions: {
 ];
 
 it("adds a batch of tracks for the agent in order, and saves them", async () => {
-  for (const { hosted } of additions)
-    for (const [url, file] of Object.entries(hosted)) server.files.set(url, file);
+  for (const { hosted } of additions) {
+    for (const [url, file] of Object.entries(hosted)) {
+      server.files.set(url, file);
+    }
+  }
   await enableRemoteControl();
 
   await addTracks(additions.map(({ url, params }) => ({ url, ...params })));
@@ -651,7 +660,9 @@ it("adds nothing from a batch whose checks outlast its command", async () => {
 });
 
 it("refuses a batch the session has no room for, including batches that finish checking together", async () => {
-  for (const name of ["a", "b", "c", "d"]) server.files.set(`${dataHost}/${name}.bw`, files.bigWig);
+  for (const name of ["a", "b", "c", "d"]) {
+    server.files.set(`${dataHost}/${name}.bw`, files.bigWig);
+  }
   const { tracks } = server.stored.get(alpha)!.snapshot;
   const [ruler] = tracks;
   // Leave room for two more tracks.
@@ -738,8 +749,11 @@ function stubDownloads() {
   const click = HTMLAnchorElement.prototype.click;
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
     function (this: HTMLAnchorElement) {
-      if (this.download) saved.push(this.download);
-      else click.call(this);
+      if (this.download) {
+        saved.push(this.download);
+      } else {
+        click.call(this);
+      }
     },
   );
   return saved;
@@ -821,8 +835,11 @@ function holdReply() {
     (_url, { signal }) =>
       new Promise<Response>((resolve, reject) => {
         release = resolve;
-        if (signal?.aborted) reject(signal.reason);
-        else signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+        if (signal?.aborted) {
+          reject(signal.reason);
+        } else {
+          signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+        }
       }),
   );
   return (status: number) => release(new Response(null, { status }));
@@ -905,7 +922,9 @@ let closedOnOpen: boolean | undefined;
 function CommandOnOpen({ id }: { id: string }) {
   const active = useSession((session) => session.active?.id);
   useLayoutEffect(() => {
-    if (active !== id) return;
+    if (active !== id) {
+      return;
+    }
     closedOnOpen = latest().closed;
     latest().send(addTracksCommand([{ url: `${dataHost}/signal.bw` }]));
   }, [active, id]);

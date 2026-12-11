@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useRef, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useRef } from "react";
+import type { ReactNode, RefObject } from "react";
 
 const BrowserSvgContext = createContext<RefObject<SVGSVGElement | null> | null>(null);
 
@@ -16,6 +17,8 @@ export function BrowserSvgProvider({ children }: { children: ReactNode }) {
 /** The ref to pass to the GenomeBrowser's `svgRef`; `current` is null while no browser renders. */
 export function useBrowserSvgRef() {
   const svgRef = useContext(BrowserSvgContext);
-  if (!svgRef) throw new Error("useBrowserSvgRef must be used inside BrowserSvgProvider.");
+  if (!svgRef) {
+    throw new Error("useBrowserSvgRef must be used inside BrowserSvgProvider.");
+  }
   return svgRef;
 }

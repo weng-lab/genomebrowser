@@ -1,14 +1,11 @@
 import Box from "@mui/material/Box";
 import Paper from "@mui/material/Paper";
-import {
-  DataGridPremium,
-  type GridColumnVisibilityModel,
-  type GridRowSelectionModel,
-  useGridApiRef,
-} from "@mui/x-data-grid-premium";
+import { DataGridPremium, useGridApiRef } from "@mui/x-data-grid-premium";
+import type { GridColumnVisibilityModel, GridRowSelectionModel } from "@mui/x-data-grid-premium";
 import { useEffect, useMemo, useState } from "react";
 import type { CollectionGridRow, TrackSelectCollectionRecord } from "./collectionCompilation";
-import { getCollectionColumns, type TrackSelectColumnOverrides } from "./collectionColumns";
+import { getCollectionColumns } from "./collectionColumns";
+import type { TrackSelectColumnOverrides } from "./collectionColumns";
 import { trackSelectPanelHeight } from "../trackSelectConstants";
 import { TrackSelectEmptyPanel } from "../trackSelectEmptyPanel";
 
@@ -68,7 +65,9 @@ function CollectionDataGrid({
       type: "include",
       ids: selectedIds,
     });
-    if (!nextGridSelectionModel) return;
+    if (!nextGridSelectionModel) {
+      return;
+    }
 
     // MUI's propagated model includes synthetic group IDs that cannot be derived until its grid API
     // is initialized. This state intentionally adapts the external leaf-only controlled selection.
@@ -143,17 +142,25 @@ function getRowId(row: CollectionGridRow) {
 }
 
 function setsAreEqual(left: Set<string>, right: Set<string>) {
-  if (left.size !== right.size) return false;
+  if (left.size !== right.size) {
+    return false;
+  }
   for (const value of left) {
-    if (!right.has(value)) return false;
+    if (!right.has(value)) {
+      return false;
+    }
   }
   return true;
 }
 
 function selectionModelsAreEqual(left: GridRowSelectionModel, right: GridRowSelectionModel) {
-  if (left.type !== right.type || left.ids.size !== right.ids.size) return false;
+  if (left.type !== right.type || left.ids.size !== right.ids.size) {
+    return false;
+  }
   for (const id of left.ids) {
-    if (!right.ids.has(id)) return false;
+    if (!right.ids.has(id)) {
+      return false;
+    }
   }
   return true;
 }
@@ -164,9 +171,13 @@ function selectionModelsAreEqual(left: GridRowSelectionModel, right: GridRowSele
  */
 function getGroupingVisibility(grouping: readonly string[]): GridColumnVisibilityModel {
   const visibility: GridColumnVisibilityModel = { id: false };
-  if (grouping.length === 0) return visibility;
+  if (grouping.length === 0) {
+    return visibility;
+  }
 
   visibility.title = false;
-  for (const field of grouping) visibility[field] = false;
+  for (const field of grouping) {
+    visibility[field] = false;
+  }
   return visibility;
 }

@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
-import { TrackLabel, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { TrackLabel } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { bigLollyHeight } from "../shared/bigLollyLayout";
 import { createGenomicXScale } from "../shared/coordinates";
-import { useFeatureEvents, type FeatureEvents } from "../shared/featureEvents";
+import { useFeatureEvents } from "../shared/featureEvents";
+import type { FeatureEvents } from "../shared/featureEvents";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout/rowLayout";
 import { ClinVarCoverage, coverageHeight } from "./coverage";
-import { ClinVarDialog, type ClinVarSelection } from "./details";
+import { ClinVarDialog } from "./details";
+import type { ClinVarSelection } from "./details";
 import type { ClinVarData, ClinVarItem } from "./fetch";
 import { filterVariants, hasVariantFilters, mergesSpanningCnvs, spansViewport } from "./filters";
 import { ClinVarInterpretations } from "./interpretations";
@@ -40,7 +43,9 @@ function ClinVarTrack(props: Props & { display: ClinVarDisplay }) {
   const { id, width, config, display, data, region, visibleRegion } = props;
   const { url, dataset, filters } = config;
   const [selection, setSelection] = useState<{ url: string; selected?: ClinVarSelection }>({ url });
-  if (selection.url !== url) setSelection({ url });
+  if (selection.url !== url) {
+    setSelection({ url });
+  }
 
   const events = useFeatureEvents<ClinVarItem, ClinVarConfig>((item) => {
     if (item.kind === "interpretation") {
@@ -96,8 +101,10 @@ function variantViewport(
     ? visible.filter((record) => spansViewport(record, viewport)).length
     : 0;
   const count = visible.length - Math.max(0, spanning - 1);
-  const detailLimit = display === "dense" ? 5_000 : 1_000;
-  if (count > detailLimit) return { kind: "coverage" as const, source: { records: visible } };
+  const detailLimit = display === "dense" ? 5000 : 1000;
+  if (count > detailLimit) {
+    return { kind: "coverage" as const, source: { records: visible } };
+  }
 
   // Keep the nearest off-screen annotations so a pan can expose them without a new fetch.
   const nearby = nearestClinVarOverscan(index, outside, viewport);
@@ -171,8 +178,9 @@ function clinVarPlot(
     };
   }
 
-  if (variants?.kind !== "intervals")
+  if (variants?.kind !== "intervals") {
     throw new Error("ClinVar variants require an interval layout");
+  }
   const { layout, empty } = variants;
   return {
     height: empty

@@ -3,7 +3,7 @@ import type { BigBedMetadata } from "@weng-lab/genomic-reader";
 /** Returns ordered field names from the BED AutoSQL types supported by our typed readers. */
 export function getAutoSqlFieldNames(autoSql: string) {
   // An unterminated field description must not swallow declarations on the next line.
-  const declarations = autoSql.replace(/"(?:\\[^\r\n]|[^"\\\r\n])*(?:"|(?=[\r\n]|$))/g, "");
+  const declarations = autoSql.replaceAll(/"(?:\\[^\r\n]|[^"\\\r\n])*(?:"|(?=[\r\n]|$))/g, "");
   return [
     ...declarations.matchAll(
       /\b(?:uint|int|string|lstring|char)(?:\s*\[\s*\w+\s*\])?\s+(\w+)\s*;/g,
@@ -23,7 +23,9 @@ export function bigBedLayoutMismatch(
   ) {
     return "field-count";
   }
-  if (metadata.autoSql === undefined) return allowMissingAutoSql ? undefined : "autosql";
+  if (metadata.autoSql === undefined) {
+    return allowMissingAutoSql ? undefined : "autosql";
+  }
 
   const names = getAutoSqlFieldNames(metadata.autoSql);
   if (

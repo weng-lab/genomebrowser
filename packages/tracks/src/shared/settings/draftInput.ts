@@ -1,5 +1,6 @@
 import type { MutationFailure } from "@weng-lab/genomebrowser";
-import { useEffect, useEffectEvent, useState, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import type { KeyboardEvent } from "react";
 
 type DraftCommitResult = { ok: true } | MutationFailure<string>;
 
@@ -137,13 +138,17 @@ export function useDraftController<Raw, Value>(
   };
 
   const commitAfterDelay = useEffectEvent((revision: number) => {
-    if (draft?.dirty && draft.pendingRevision === revision) attemptCommit(draft);
+    if (draft?.dirty && draft.pendingRevision === revision) {
+      attemptCommit(draft);
+    }
   });
 
   const pendingRevision = draft?.pendingRevision;
   const debounceMs = options.debounceMs ?? defaultDebounceMs;
   useEffect(() => {
-    if (pendingRevision === undefined || debounceMs === false) return;
+    if (pendingRevision === undefined || debounceMs === false) {
+      return;
+    }
 
     const timer = setTimeout(() => commitAfterDelay(pendingRevision), debounceMs);
     return () => clearTimeout(timer);
@@ -152,7 +157,9 @@ export function useDraftController<Raw, Value>(
   const change = (raw: Raw) => setDraft(makeDraft(raw));
 
   const flush = () => {
-    if (draft?.dirty) attemptCommit(draft);
+    if (draft?.dirty) {
+      attemptCommit(draft);
+    }
   };
 
   const submit = (
@@ -169,7 +176,9 @@ export function useDraftController<Raw, Value>(
   };
 
   const cancel = () => {
-    if (draft === undefined) return;
+    if (draft === undefined) {
+      return;
+    }
 
     const baseline = currentBaseline(draft);
     if (options.isEqual(baseline, options.value)) {
@@ -216,7 +225,9 @@ export function useDraftController<Raw, Value>(
 
 export function parseFiniteNumber(value: string): DraftValidation<number> {
   const trimmedValue = value.trim();
-  if (trimmedValue === "") return { ok: false, error: "Enter a number." };
+  if (trimmedValue === "") {
+    return { ok: false, error: "Enter a number." };
+  }
   if (!completeNumberPattern.test(trimmedValue)) {
     return { ok: false, error: "Enter a complete number." };
   }

@@ -23,13 +23,16 @@ export function computeJunctions(records: readonly BamRecord[]): BamJunction[] {
   const junctions = new Map<string, BamJunction>();
   for (const record of records) {
     for (const operation of record.cigar) {
-      if (operation.op !== "N" || operation.length === 0) continue;
+      if (operation.op !== "N" || operation.length === 0) {
+        continue;
+      }
       const start = record.start + operation.referenceOffset;
       const end = start + operation.length;
       const key = `${record.chromosome}:${start}:${end}:${record.strand}`;
       const junction = junctions.get(key);
-      if (junction) junction.support++;
-      else
+      if (junction) {
+        junction.support++;
+      } else {
         junctions.set(key, {
           kind: "junction",
           strand: record.strand,
@@ -38,6 +41,7 @@ export function computeJunctions(records: readonly BamRecord[]): BamJunction[] {
           end,
           support: 1,
         });
+      }
     }
   }
   return [...junctions.values()].sort(
@@ -113,7 +117,9 @@ export function layoutJunctionArcs(
   const seen = new Set<string>();
   for (const junction of junctions) {
     const key = `${junction.chromosome}:${junction.start}:${junction.end}`;
-    if (seen.has(key)) coincident.add(key);
+    if (seen.has(key)) {
+      coincident.add(key);
+    }
     seen.add(key);
   }
   const arcs = junctions.map((junction): JunctionArc => {
@@ -135,7 +141,9 @@ export function layoutJunctionArcs(
       strokeWidth,
     };
   });
-  if (!showCounts) return arcs;
+  if (!showCounts) {
+    return arcs;
+  }
 
   const placed: { left: number; right: number; top: number; bottom: number }[] = [];
   for (const arc of [...arcs].sort(
@@ -150,7 +158,9 @@ export function layoutJunctionArcs(
       top: bottom - LABEL_HEIGHT,
       bottom,
     };
-    if (box.top < 0 || box.right < 0 || box.left > width) continue;
+    if (box.top < 0 || box.right < 0 || box.left > width) {
+      continue;
+    }
     if (
       placed.some(
         (other) =>
@@ -159,8 +169,9 @@ export function layoutJunctionArcs(
           box.top < other.bottom &&
           box.bottom > other.top,
       )
-    )
+    ) {
       continue;
+    }
     placed.push(box);
     arc.label = { x: middle, y: bottom - 2 };
   }

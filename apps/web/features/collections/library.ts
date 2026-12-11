@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { trackEntrySchema, type TrackEntry } from "./schema";
+import { trackEntrySchema } from "./schema";
+import type { TrackEntry } from "./schema";
 
 /**
  * A curated collection in the track collection format, with every entry complete as a saved
@@ -123,7 +124,9 @@ export async function loadLibraryFile(id: string): Promise<unknown> {
   const entry = libraryIndex
     .flatMap(({ collections }) => collections)
     .find((each) => each.id === id);
-  if (!entry) throw new Error(`No Library collection has the ID ${id}`);
+  if (!entry) {
+    throw new Error(`No Library collection has the ID ${id}`);
+  }
   return (await entry.load()).default;
 }
 
@@ -165,7 +168,9 @@ export async function findLibraryTracks(
   const found = new Map<string, LibraryTrack & { assembly: string }>();
   for (const { id, assembly } of collections) {
     for (const track of await readOnce(id)) {
-      if (wanted.has(track.id)) found.set(track.id, { ...track, assembly });
+      if (wanted.has(track.id)) {
+        found.set(track.id, { ...track, assembly });
+      }
     }
   }
   return found;

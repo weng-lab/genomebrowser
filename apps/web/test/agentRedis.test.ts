@@ -1,4 +1,5 @@
-import { connect, createServer, type Socket } from "node:net";
+import { connect, createServer } from "node:net";
+import type { Socket } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { issueCommandCredential, readCommandCredential } from "../features/mcp/server/credential";
 import { testRedisUrl } from "./redis";
@@ -27,11 +28,15 @@ async function countingProxy(target: string) {
     connections: () => connections,
     /** Cut every connection, as a network failure would. */
     cut: () => {
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
     },
     close: () =>
       new Promise<void>((resolve) => {
-        for (const socket of sockets) socket.destroy();
+        for (const socket of sockets) {
+          socket.destroy();
+        }
         server.close(() => resolve());
       }),
   };

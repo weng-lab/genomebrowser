@@ -2,7 +2,8 @@ import { openTrackSettings } from "../trackActions";
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -12,10 +13,12 @@ import {
   defineTrackModule,
   useTrackDownload,
   TrackOverlay,
-  type AnyTrackModule,
-  type TrackDownload,
-  type TrackRendererProps,
-  type TrackSettingsProps,
+} from "../../src/lib";
+import type {
+  AnyTrackModule,
+  TrackDownload,
+  TrackRendererProps,
+  TrackSettingsProps,
 } from "../../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -112,7 +115,7 @@ async function mount(
   selectedModule: AnyTrackModule = module,
 ) {
   const useBrowserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     marginWidth: 100,
     trackWidth: 800,
@@ -148,8 +151,11 @@ function text(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("Expected FileReader text result"));
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Expected FileReader text result"));
+      }
     };
     reader.onerror = () => reject(reader.error);
     reader.readAsText(blob);
@@ -511,7 +517,9 @@ describe("track image downloads through the public hook and settings", () => {
     expect(api.isDownloading).toBe(true);
     await act(async () => closeSettings());
     expect(cleanups.length).toBeGreaterThan(0);
-    for (const cleanup of cleanups) expect(cleanup).toHaveBeenCalledOnce();
+    for (const cleanup of cleanups) {
+      expect(cleanup).toHaveBeenCalledOnce();
+    }
     await act(async () => {
       finishEncoding(new Blob(["png"], { type: "image/png" }));
       expect(await result).toBe(false);

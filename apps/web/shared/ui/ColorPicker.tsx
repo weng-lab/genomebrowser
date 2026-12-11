@@ -3,7 +3,8 @@
 import Box from "@mui/material/Box";
 import Popover from "@mui/material/Popover";
 import Slider from "@mui/material/Slider";
-import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useState } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
 import { Button } from "./Button";
 import { defaultPickerColor, readHex } from "./color";
 import { TextField } from "./TextField";
@@ -49,11 +50,16 @@ export function ColorPicker({ initialColor, label, onApply, onCancel }: ColorPic
         event.preventDefault();
         // The picker sits in a portal, but React would still pass its submit to a form it opened from.
         event.stopPropagation();
-        if (typed) onApply(typed);
-        else setInvalid(true);
+        if (typed) {
+          onApply(typed);
+        } else {
+          setInvalid(true);
+        }
       }}
       onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
+        if (event.key !== "Escape") {
+          return;
+        }
         event.stopPropagation();
         onCancel();
       }}
@@ -103,10 +109,14 @@ export function ColorPicker({ initialColor, label, onApply, onCancel }: ColorPic
             setHex(event.target.value);
             setInvalid(false);
             const next = readHex(event.target.value);
-            if (next) setHsv(hexToHsv(next));
+            if (next) {
+              setHsv(hexToHsv(next));
+            }
           }}
           onBlur={() => {
-            if (typed) setHex(typed.toUpperCase());
+            if (typed) {
+              setHex(typed.toUpperCase());
+            }
           }}
           error={invalid}
           helperText={
@@ -168,6 +178,8 @@ export function ColorPickerPopover({
   );
 }
 
+const percent = (value: number) => Math.round(value * 100);
+
 /**
  * Saturation across and brightness up, in the current hue. Dragging or clicking picks both;
  * arrow keys step them, and Shift steps further.
@@ -189,15 +201,15 @@ function SaturationArea({ hsv, onChange }: { hsv: Hsv; onChange: (hsv: Hsv) => v
       ArrowDown: [0, -step],
       ArrowUp: [0, step],
     }[event.key] ?? [0, 0];
-    if (ds === 0 && dv === 0) return;
+    if (ds === 0 && dv === 0) {
+      return;
+    }
     event.preventDefault();
     onChange({ ...hsv, s: clamp(hsv.s + ds), v: clamp(hsv.v + dv) });
   };
-  const percent = (value: number) => Math.round(value * 100);
 
   return (
     <Box
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- One range input cannot hold two values.
       role="slider"
       tabIndex={0}
       aria-label="Saturation and brightness"
@@ -210,7 +222,9 @@ function SaturationArea({ hsv, onChange }: { hsv: Hsv; onChange: (hsv: Hsv) => v
         pickAt(event);
       }}
       onPointerMove={(event) => {
-        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) pickAt(event);
+        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+          pickAt(event);
+        }
       }}
       onKeyDown={handleKeyDown}
       sx={{
@@ -251,9 +265,13 @@ function hexToHsv(hex: string): Hsv {
   const range = max - Math.min(r, g, b);
   let h = 0;
   if (range > 0) {
-    if (max === r) h = ((g - b) / range) % 6;
-    else if (max === g) h = (b - r) / range + 2;
-    else h = (r - g) / range + 4;
+    if (max === r) {
+      h = ((g - b) / range) % 6;
+    } else if (max === g) {
+      h = (b - r) / range + 2;
+    } else {
+      h = (r - g) / range + 4;
+    }
   }
   return { h: (h * 60 + 360) % 360, s: max === 0 ? 0 : range / max, v: max };
 }

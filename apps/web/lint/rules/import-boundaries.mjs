@@ -51,13 +51,17 @@ function normalizeRelativeImport(fromRel, spec) {
 
 function getWebPaths(context) {
   const filename = context.filename ?? context.getFilename?.();
-  if (!filename || filename === "<input>") return null;
+  if (!filename || filename === "<input>") {
+    return null;
+  }
   const cwd = context.cwd ?? context.getCwd?.() ?? process.cwd();
   const abs = isAbsolute(filename) ? filename : resolve(cwd, filename);
   const absPosix = toPosix(abs);
   const marker = "/apps/web/";
   const index = absPosix.lastIndexOf(marker);
-  if (index === -1) return null;
+  if (index === -1) {
+    return null;
+  }
   return { abs, rel: absPosix.slice(index + 1) };
 }
 
@@ -87,15 +91,21 @@ function webLayer(rel, { isTarget = false } = {}) {
   if (top === "shared") {
     return { layer: "shared", sub: parts[1] };
   }
-  if (top === "agent") return { layer: "agent" };
-  if (top === "app") return { layer: "app", isApi: parts[1] === "api" };
+  if (top === "agent") {
+    return { layer: "agent" };
+  }
+  if (top === "app") {
+    return { layer: "app", isApi: parts[1] === "api" };
+  }
   if (rest === "server.ts" || (isTarget && rest === "server")) {
     return { layer: "server-entry" };
   }
   if (rest === "proxy.ts" || (isTarget && rest === "proxy")) {
     return { layer: "proxy" };
   }
-  if (rest === "drizzle.config.ts") return { layer: "drizzle-config" };
+  if (rest === "drizzle.config.ts") {
+    return { layer: "drizzle-config" };
+  }
   return { layer: "other" };
 }
 
@@ -137,7 +147,9 @@ function canUseFeatureServer(info) {
 }
 
 function isTypeOnlyImport(node) {
-  if (node.importKind === "type") return true;
+  if (node.importKind === "type") {
+    return true;
+  }
   return (
     Array.isArray(node.specifiers) &&
     node.specifiers.length > 0 &&
@@ -146,7 +158,9 @@ function isTypeOnlyImport(node) {
 }
 
 function isTypeOnlyExport(node) {
-  if (node.exportKind === "type") return true;
+  if (node.exportKind === "type") {
+    return true;
+  }
   return (
     Array.isArray(node.specifiers) &&
     node.specifiers.length > 0 &&
@@ -155,8 +169,12 @@ function isTypeOnlyExport(node) {
 }
 
 function resolvesToTsxModule(fromAbs, spec) {
-  if (/\.[cm]?[jt]sx$/i.test(spec)) return true;
-  if (!fromAbs || !spec.startsWith(".")) return false;
+  if (/\.[cm]?[jt]sx$/i.test(spec)) {
+    return true;
+  }
+  if (!fromAbs || !spec.startsWith(".")) {
+    return false;
+  }
   const absTarget = resolve(dirname(fromAbs), spec);
   if (/\.[cm]?js$/i.test(spec)) {
     const stem = absTarget.replace(/\.[cm]?js$/i, "");
@@ -183,7 +201,9 @@ export const importBoundaries = {
   },
   create(context) {
     const paths = getWebPaths(context);
-    if (!paths || isTestFile(paths.rel)) return {};
+    if (!paths || isTestFile(paths.rel)) {
+      return {};
+    }
 
     const { abs: fromAbs, rel: fromRel } = paths;
     const from = webLayer(fromRel);
@@ -193,7 +213,9 @@ export const importBoundaries = {
     }
 
     function checkSpecifier(node, spec, { isTypeOnly = false } = {}) {
-      if (typeof spec !== "string") return;
+      if (typeof spec !== "string") {
+        return;
+      }
 
       // 1. Database and Redis driver placement across apps/web
       if (matchesAnyPackage(spec, DB_PACKAGES) && !canUseDatabase(from)) {

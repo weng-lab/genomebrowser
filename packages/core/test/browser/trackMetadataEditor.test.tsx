@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -9,8 +10,8 @@ import {
   createBrowserStore,
   createTrackStore,
   defineTrackModule,
-  type TrackMetadata,
 } from "../../src/lib";
+import type { TrackMetadata } from "../../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -27,7 +28,9 @@ let root: Root | undefined;
 let trackStore: ReturnType<typeof createTrackStore>;
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -143,8 +146,8 @@ async function openSettings(metadata: TrackMetadata) {
   });
   const browserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
-    trackWidth: 1_000,
+    region: { chromosome: "chr1", start: 1000, end: 2000 },
+    trackWidth: 1000,
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -165,7 +168,9 @@ function row(index: number) {
   const element = document.querySelector<HTMLElement>(
     `[aria-label="Metadata"] [aria-label="Field ${index}"]`,
   );
-  if (!element) throw new Error(`No metadata field ${index}`);
+  if (!element) {
+    throw new Error(`No metadata field ${index}`);
+  }
   return element;
 }
 
@@ -197,7 +202,9 @@ function rowSummaries() {
 
 function problem(element: HTMLElement) {
   const text = element.querySelector(".MuiFormHelperText-root");
-  if (!text) return undefined;
+  if (!text) {
+    return undefined;
+  }
   // The message describes the row's name input, so screen readers read it there.
   expect(textInputs(element)[0].getAttribute("aria-describedby")).toBe(text.id);
   return { message: text.textContent, error: text.classList.contains("Mui-error") };
@@ -211,7 +218,9 @@ function button(label: string) {
 }
 
 async function click(element: Element | null | undefined) {
-  if (!element) throw new Error("Nothing to click");
+  if (!element) {
+    throw new Error("Nothing to click");
+  }
   await act(async () => element.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 }
 

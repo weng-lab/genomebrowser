@@ -39,9 +39,13 @@ export function AddRegionForm({
   const refocus = useRef(false);
 
   const submit = () => {
-    if (!isSearchOpen(search)) return onAdd(name, browserStore.getState().region);
+    if (!isSearchOpen(search)) {
+      return onAdd(name, browserStore.getState().region);
+    }
     const found = search.read();
-    if (found) onAdd(name.trim() || (found.gene ?? ""), found.region);
+    if (found) {
+      onAdd(name.trim() || (found.gene ?? ""), found.region);
+    }
   };
   const closeSearch = () => {
     refocus.current = true;

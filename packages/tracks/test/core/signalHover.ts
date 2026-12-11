@@ -6,7 +6,9 @@ import type { MountedTrack } from "../mountTrack";
  */
 export function hoverSignal(view: MountedTrack, clientX: number, width: number) {
   const overlay = view.content.querySelector<SVGRectElement>('rect[pointer-events="all"]');
-  if (!overlay) throw new Error("Could not find the hover overlay");
+  if (!overlay) {
+    throw new Error("Could not find the hover overlay");
+  }
   overlay.getBoundingClientRect = () => new DOMRect(0, 0, width, 40);
   return view.move(overlay, { clientX });
 }
@@ -17,6 +19,8 @@ export function hoverSignal(view: MountedTrack, clientX: number, width: number) 
  */
 export function hoverLine(view: MountedTrack) {
   const lines = view.content.querySelectorAll('line[stroke="#000000"]');
-  if (lines.length > 1) throw new Error(`Expected one hover line, found ${lines.length}`);
+  if (lines.length > 1) {
+    throw new Error(`Expected one hover line, found ${lines.length}`);
+  }
   return lines[0]?.getAttribute("x1");
 }

@@ -4,14 +4,11 @@ import { z } from "zod";
 import { maxSessionBytes } from "../../browser/limits";
 import type { SavedSession, Session, SessionInput, SessionUpdate } from "../schema";
 import type { SessionSnapshot } from "../snapshot.ts";
-import {
-  applySessionPatch,
-  deepEqual,
-  sessionPatchRequestSchema,
-  type SessionEvent,
-} from "../syncSchema";
+import { applySessionPatch, deepEqual, sessionPatchRequestSchema } from "../syncSchema";
+import type { SessionEvent } from "../syncSchema";
 import type { SessionBus } from "./bus";
-import { SessionError, type Sessions } from "./sessions";
+import { SessionError } from "./sessions";
+import type { Sessions } from "./sessions";
 
 export type SessionMutationOutcome<T> =
   | { ok: true; session: SavedSession; value: T }
@@ -29,14 +26,18 @@ export type SessionServiceOptions = {
  * and deletion notices to subscribed web clients.
  */
 export type SessionService = {
-  list(): Promise<Session[]>;
-  create(input: SessionInput): Promise<Session>;
+  list: () => Promise<Session[]>;
+  create: (input: SessionInput) => Promise<Session>;
   /** Read the authorized session directly from PostgreSQL. */
-  load(id: string): Promise<SavedSession>;
+  load: (id: string) => Promise<SavedSession>;
   /** Full conditional replacement (`PUT`), persisting to DB and publishing a revision hint. */
-  update(id: string, input: SessionUpdate, options?: { sourceClientId?: string }): Promise<Session>;
+  update: (
+    id: string,
+    input: SessionUpdate,
+    options?: { sourceClientId?: string },
+  ) => Promise<Session>;
   /** Partial merge (`PATCH`) from a browser tab, retrying cleanly on concurrent edits. */
-  patch(id: string, request: unknown): Promise<SavedSession>;
+  patch: (id: string, request: unknown) => Promise<SavedSession>;
   /**
    * Apply a domain mutation atomically against the latest persisted state,
    * persist to PostgreSQL, and publish a revision hint to subscribed clients.
@@ -45,7 +46,7 @@ export type SessionService = {
    * aborts, no further load or commit starts; a commit already sent to
    * PostgreSQL still finishes.
    */
-  mutate<T>(
+  mutate: <T>(
     id: string,
     apply: (
       current: SavedSession,
@@ -53,24 +54,48 @@ export type SessionService = {
       | { ok: true; name: string; snapshot: SessionSnapshot; value: T }
       | { ok: false; code: string; error: string },
     options?: { sourceClientId?: string; signal?: AbortSignal },
-  ): Promise<SessionMutationOutcome<T>>;
+  ) => Promise<SessionMutationOutcome<T>>;
   /** Delete from PostgreSQL and notify all open clients immediately. */
-  remove(id: string): Promise<void>;
-  authorize(id: string): Promise<void>;
+  remove: (id: string) => Promise<void>;
+  authorize: (id: string) => Promise<void>;
   /**
    * Subscribe to live `updated` hints and `deleted` notices for `id`, checking
    * PostgreSQL for catch-up updates after subscribing so no concurrent event is
    * missed. Delivers events to `onEvent` until `signal` aborts or deletion fires.
    */
-  subscribe(
+  subscribe: (
     id: string,
     onEvent: (event: SessionEvent) => void,
     signal: AbortSignal,
     options?: { sinceRevision?: number; onDisconnect?: () => void },
-  ): Promise<void>;
+  ) => Promise<void>;
 };
 
 const maxMergeAttempts = 4;
+
+function assertWithinSizeLimit(name: string, snapshot: SessionSnapshot) {
+  const bytes = new TextEncoder().encode(JSON.stringify({ name, snapshot })).byteLength;
+  if (bytes > maxSessionBytes) {
+    throw new SessionError("INVALID_INPUT", "Sessions are limited to 1 MB");
+  }
+}
+
+async function retryOnConflict<R>(operation: () => Promise<R>): Promise<R> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (
+        error instanceof SessionError &&
+        error.code === "CONFLICT" &&
+        attempt < maxMergeAttempts - 1
+      ) {
+        continue;
+      }
+      throw error;
+    }
+  }
+}
 
 export function createSessionService({ sessions, bus }: SessionServiceOptions): SessionService {
   async function publishUpdated(id: string, revision: number, sourceClientId?: string) {
@@ -79,30 +104,6 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
       revision,
       ...(sourceClientId ? { sourceClientId } : {}),
     });
-  }
-
-  function assertWithinSizeLimit(name: string, snapshot: SessionSnapshot) {
-    const bytes = new TextEncoder().encode(JSON.stringify({ name, snapshot })).byteLength;
-    if (bytes > maxSessionBytes) {
-      throw new SessionError("INVALID_INPUT", "Sessions are limited to 1 MB");
-    }
-  }
-
-  async function retryOnConflict<R>(operation: () => Promise<R>): Promise<R> {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        return await operation();
-      } catch (error) {
-        if (
-          error instanceof SessionError &&
-          error.code === "CONFLICT" &&
-          attempt < maxMergeAttempts - 1
-        ) {
-          continue;
-        }
-        throw error;
-      }
-    }
   }
 
   return {
@@ -127,10 +128,10 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
         let next: { name: string; snapshot: SessionSnapshot };
         try {
           next = applySessionPatch(current, patch);
-        } catch (cause) {
+        } catch (error) {
           throw new SessionError(
             "INVALID_INPUT",
-            cause instanceof Error ? cause.message : "Invalid session patch",
+            error instanceof Error ? error.message : "Invalid session patch",
           );
         }
         assertWithinSizeLimit(next.name, next.snapshot);
@@ -140,7 +141,9 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
           revision: current.revision,
           saveId,
         });
-        if (applied) await publishUpdated(session.id, session.revision, clientId);
+        if (applied) {
+          await publishUpdated(session.id, session.revision, clientId);
+        }
         return session;
       });
     },
@@ -159,7 +162,9 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
         options.signal?.throwIfAborted();
         const current = await sessions.load(id);
         const result = apply(current);
-        if (!result.ok) return result;
+        if (!result.ok) {
+          return result;
+        }
         options.signal?.throwIfAborted();
         if (result.name === current.name && deepEqual(result.snapshot, current.snapshot)) {
           return { ok: true, session: current, value: result.value };
@@ -171,7 +176,9 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
           revision: current.revision,
           saveId,
         });
-        if (applied) await publishUpdated(session.id, session.revision, options.sourceClientId);
+        if (applied) {
+          await publishUpdated(session.id, session.revision, options.sourceClientId);
+        }
         return { ok: true, session, value: result.value };
       });
     },
@@ -185,7 +192,9 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
 
     async subscribe(id, onEvent, signal, { sinceRevision, onDisconnect } = {}) {
       await sessions.authorize(id);
-      if (signal.aborted) return;
+      if (signal.aborted) {
+        return;
+      }
 
       let sentRevision = sinceRevision ?? 0;
       let ready = false;
@@ -198,9 +207,13 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
       signal.addEventListener("abort", stop, { once: true });
 
       const deliver = (event: SessionEvent) => {
-        if (stopped || signal.aborted) return;
+        if (stopped || signal.aborted) {
+          return;
+        }
         if (event.type === "updated") {
-          if (event.revision <= sentRevision) return;
+          if (event.revision <= sentRevision) {
+            return;
+          }
           sentRevision = event.revision;
         } else {
           stopped = true;
@@ -213,9 +226,14 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
         await bus.subscribe(
           id,
           (event) => {
-            if (stopped || signal.aborted) return;
-            if (!ready) buffered.push(event);
-            else deliver(event);
+            if (stopped || signal.aborted) {
+              return;
+            }
+            if (!ready) {
+              buffered.push(event);
+            } else {
+              deliver(event);
+            }
           },
           signal,
           onDisconnect,
@@ -236,7 +254,9 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
 
         ready = true;
         for (const event of buffered) {
-          if (stopped || signal.aborted) break;
+          if (stopped || signal.aborted) {
+            break;
+          }
           deliver(event);
         }
         buffered.length = 0;

@@ -1,5 +1,6 @@
 import { createBamFile } from "@weng-lab/genomic-reader";
-import { openTrackFile, readTrackFile, type TrackFileCheckOptions } from "../shared/fileChecks";
+import { openTrackFile, readTrackFile } from "../shared/fileChecks";
+import type { TrackFileCheckOptions } from "../shared/fileChecks";
 
 const bamFile = { field: "url", name: "BAM file" };
 const indexFile = { field: "indexUrl", name: "BAI index" };

@@ -4,12 +4,13 @@ import {
   geneModule,
   getGeneDatasetsForAssembly,
   getGeneDatasetTitle,
-  type GeneCreateInput,
 } from "@weng-lab/genomebrowser-tracks/gene";
+import type { GeneCreateInput } from "@weng-lab/genomebrowser-tracks/gene";
 import { describe, expect, it } from "vitest";
 import { reorderTagColors } from "../../src/gene/settings/reorderTagColors";
 import { publishObservedGeneTags } from "../../src/gene/data/tagCatalog";
-import { mountTrack, type MountedTrack } from "../mountTrack";
+import { mountTrack } from "../mountTrack";
+import type { MountedTrack } from "../mountTrack";
 
 let view: MountedTrack;
 let container: HTMLDialogElement;
@@ -42,7 +43,9 @@ describe("Gene settings", () => {
     const input = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
       (candidate) => candidate.labels?.[0]?.textContent === "Highlight gene",
     );
-    if (!input) throw new Error("Could not find the Highlight gene input");
+    if (!input) {
+      throw new Error("Could not find the Highlight gene input");
+    }
     expect(input.value).toBe("TP53");
     expect(container.textContent).toContain("Transcript tag");
     expect(container.textContent).toContain("MANE_Select");
@@ -51,7 +54,9 @@ describe("Gene settings", () => {
     expect(container.textContent).not.toContain("Annotation dataset");
 
     const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    if (!valueSetter) throw new Error("Could not set the Highlight gene input value");
+    if (!valueSetter) {
+      throw new Error("Could not set the Highlight gene input value");
+    }
     await settle(() => {
       valueSetter.call(input, "BRCA1");
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -76,7 +81,9 @@ describe("Gene settings", () => {
     const urlInput = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
       (candidate) => candidate.labels?.[0]?.textContent?.startsWith("URL"),
     );
-    if (!datasetInput || !urlInput) throw new Error("Could not find host dataset controls");
+    if (!datasetInput || !urlInput) {
+      throw new Error("Could not find host dataset controls");
+    }
     expect(urlInput.disabled).toBe(true);
 
     await settle(() =>
@@ -85,7 +92,9 @@ describe("Gene settings", () => {
     const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
       (candidate) => candidate.textContent === "GENCODE comprehensive",
     );
-    if (!option) throw new Error("Could not find the GENCODE comprehensive option");
+    if (!option) {
+      throw new Error("Could not find the GENCODE comprehensive option");
+    }
     await settle(() => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
     expect(stored().config.url).toBe(
@@ -108,7 +117,9 @@ describe("Gene settings", () => {
     const versionInput = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
       (candidate) => candidate.labels?.[0]?.textContent === "Version",
     );
-    if (!versionInput) throw new Error("Could not find the GENCODE version control");
+    if (!versionInput) {
+      throw new Error("Could not find the GENCODE version control");
+    }
     expect(versionInput.value).toBe("40");
 
     await settle(() =>
@@ -117,7 +128,9 @@ describe("Gene settings", () => {
     const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
       (candidate) => candidate.textContent === "46",
     );
-    if (!option) throw new Error("Could not find GENCODE version 46");
+    if (!option) {
+      throw new Error("Could not find GENCODE version 46");
+    }
     await settle(() => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
     expect(stored().config.url).toBe(
@@ -215,13 +228,17 @@ describe("Gene settings", () => {
     const addButton = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent === "Add tag",
     );
-    if (!addButton) throw new Error("Could not find the add tag button");
+    if (!addButton) {
+      throw new Error("Could not find the add tag button");
+    }
     await settle(() => addButton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
     const selectorInput = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
       (candidate) => candidate.labels?.[0]?.textContent === "Transcript tag" && !candidate.value,
     );
-    if (!selectorInput) throw new Error("Could not find the new tag selector input");
+    if (!selectorInput) {
+      throw new Error("Could not find the new tag selector input");
+    }
     await settle(() =>
       selectorInput.dispatchEvent(
         new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
@@ -231,7 +248,9 @@ describe("Gene settings", () => {
     const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
       (candidate) => candidate.textContent === "Ensembl_canonical",
     );
-    if (!option) throw new Error("Could not find the observed Ensembl_canonical option");
+    if (!option) {
+      throw new Error("Could not find the observed Ensembl_canonical option");
+    }
     await settle(() => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
     expect(stored().config.tagColors).toEqual([
@@ -256,7 +275,9 @@ describe("Gene settings", () => {
     });
     const firstHandle = container.querySelector('[data-tag-drag-handle="MANE_Select"]');
     const secondHandle = container.querySelector('[data-tag-drag-handle="basic"]');
-    if (!firstHandle || !secondHandle) throw new Error("Could not find tag drag handles");
+    if (!firstHandle || !secondHandle) {
+      throw new Error("Could not find tag drag handles");
+    }
     expect(firstHandle.hasAttribute("draggable")).toBe(false);
     expect(reorderTagColors(stored().config.tagColors, "MANE_Select", "basic")).toEqual([
       { tag: "basic", color: "#445566" },

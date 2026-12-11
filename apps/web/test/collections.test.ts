@@ -11,8 +11,8 @@ import {
   maxCollectionTrackBytes,
   maxCollectionTracks,
   maxTracksPerRequest,
-  type TrackEntry,
 } from "../features/collections/schema";
+import type { TrackEntry } from "../features/collections/schema";
 import { createTestDatabase, testServerUrl } from "./sessionFixtures";
 
 // Real PostgreSQL with the committed migrations; see sessionFixtures.ts.
@@ -289,11 +289,11 @@ describe.skipIf(!testServerUrl)("collections", () => {
     // 499 of the largest tracks, a 1 KB one, and a 5 KB one leave 14 KB of room.
     expect(maxAccountTrackBytes).toBe(500 * maxCollectionTrackBytes);
     const first = await alice().create({ assembly: "hg38", name: "First", tracks: many("A", 200) });
-    await alice().addTracks(first.id, { tracks: [...many("B", 199), sized("Small", 1_000)] });
+    await alice().addTracks(first.id, { tracks: [...many("B", 199), sized("Small", 1000)] });
     const second = await alice().create({
       assembly: "hg38",
       name: "Second",
-      tracks: [...many("C", 100), sized("Filler", 5_000)],
+      tracks: [...many("C", 100), sized("Filler", 5000)],
     });
     const [held] = (await alice().list("hg38")).collections;
     const small = held.tracks.find(({ entry }) => entry.base.title === "Small")!;

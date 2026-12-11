@@ -3,8 +3,8 @@ import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextS
 import {
   SETTINGS_MODAL_VIEWPORT_INSET,
   useDraggableSettingsModal,
-  type DraggableSettingsModalResult,
 } from "./useDraggableSettingsModal";
+import type { DraggableSettingsModalResult } from "./useDraggableSettingsModal";
 import { findTrackSet, isTrackPinned, getToggledTrackPins } from "../state/trackSets";
 import { getReadableTextColor } from "./settingsColor";
 import type { SettingsModalProps } from "./types";
@@ -20,7 +20,9 @@ export function DefaultSettingsModal({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeSettings();
+      if (event.key === "Escape") {
+        closeSettings();
+      }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
@@ -65,10 +67,14 @@ function SettingsModalHeader({
   const setPinnedTrackIds = useTrackStore((state) => state.setPinnedTrackIds);
   const removeTrack = useTrackStore((state) => state.removeTrack);
   const { isInteractionBlocked, runTrackMutation } = useTrackMutationGate();
-  if (!title || !color) return null;
+  if (!title || !color) {
+    return null;
+  }
 
   const handleRemove = () => {
-    if (runTrackMutation(() => removeTrack(trackId)).ok) closeSettings();
+    if (runTrackMutation(() => removeTrack(trackId)).ok) {
+      closeSettings();
+    }
   };
 
   const togglePin = () =>

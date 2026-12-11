@@ -1,20 +1,18 @@
 // @vitest-environment jsdom
 
-import {
-  createTrackStore,
-  type TrackInstance,
-  type TrackMutationResult,
-  type TrackSource,
-  type TrackStoreInstance,
-  type TrackUpdate,
+import { createTrackStore } from "@weng-lab/genomebrowser";
+import type {
+  TrackInstance,
+  TrackMutationResult,
+  TrackSource,
+  TrackStoreInstance,
+  TrackUpdate,
 } from "@weng-lab/genomebrowser";
-import {
-  methylCModule,
-  type MethylCConfig,
-  type MethylCTooltipItem,
-} from "@weng-lab/genomebrowser-tracks/methylc";
+import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
+import type { MethylCConfig, MethylCTooltipItem } from "@weng-lab/genomebrowser-tracks/methylc";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MethylCSettings } from "../../src/methylc/settings";
 
@@ -303,7 +301,9 @@ function renderSettings(initialConfig = config, source: TrackSource = "user") {
         trackStore={trackStore}
         updateTrack={(update) => {
           const result = updateTrack(update);
-          if (result.ok) applyUpdate("methylc", update);
+          if (result.ok) {
+            applyUpdate("methylc", update);
+          }
           return result;
         }}
       />,
@@ -360,7 +360,9 @@ function MethylCSettingsHarness({
   const track = useTrackStore((state) => state.getTrack("methylc")) as
     | TrackInstance<MethylCConfig, MethylCTooltipItem>
     | undefined;
-  if (!track) throw new Error("MethylC track not found");
+  if (!track) {
+    throw new Error("MethylC track not found");
+  }
   return (
     <MethylCSettings
       displayOptions={["full"]}
@@ -378,21 +380,27 @@ function getInput(label: string) {
         (element) => element.textContent?.replace("*", "").trim() === label,
       ),
   );
-  if (!input) throw new Error(`Could not find input labeled ${label}`);
+  if (!input) {
+    throw new Error(`Could not find input labeled ${label}`);
+  }
   return input;
 }
 
 function getFieldContainer(label: string) {
   const input = getInput(label);
   const field = input.closest<HTMLElement>(".MuiFormControl-root, .MuiFormControlLabel-root");
-  if (!field) throw new Error(`Could not find field container for ${label}`);
+  if (!field) {
+    throw new Error(`Could not find field container for ${label}`);
+  }
   return input.type === "url" ? field.parentElement! : field;
 }
 
 function updateInput(label: string, value: string) {
   const input = getInput(label);
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Input value setter is unavailable");
+  if (!valueSetter) {
+    throw new Error("Input value setter is unavailable");
+  }
   act(() => {
     valueSetter.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -423,6 +431,8 @@ function getAutomaticRangeButton() {
   const button = Array.from(container?.querySelectorAll("button") ?? []).find(
     (candidate) => candidate.textContent === "Use automatic range",
   );
-  if (!button) throw new Error("Could not find the automatic range button");
+  if (!button) {
+    throw new Error("Could not find the automatic range button");
+  }
   return button;
 }
