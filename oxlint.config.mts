@@ -142,6 +142,7 @@ export default {
     "react/rules-of-hooks": "error",
     "react/jsx-key": "error",
     "react/jsx-no-duplicate-props": "error",
+    "react/no-did-mount-set-state": "error",
     "no-debugger": "error",
     "no-constant-condition": "error",
     "no-useless-escape": "error",
