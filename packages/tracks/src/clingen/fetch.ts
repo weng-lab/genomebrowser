@@ -2,7 +2,7 @@ import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import type { BigBedFileOptions, BigBedRecord } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
-import { getAutoSqlFieldNames } from "../shared/autoSql";
+import { bigBedLayoutMismatch } from "../shared/autoSql";
 import {
   haploSchema,
   triploSchema,
@@ -27,15 +27,9 @@ export async function fetchClinGen({
 
   async function read<Schema extends z.ZodObject>(schema: BigBedFileOptions<Schema>["schema"]) {
     const file = getCachedBigBedFile(resources, config.url, schema);
-    const { definedFieldCount, fieldCount, autoSql } = await file.getMetadata({ signal });
+    const metadata = await file.getMetadata({ signal });
     const expected = ["chrom", "chromStart", "chromEnd", ...Object.keys(schema.shape)];
-    const names = autoSql === undefined ? [] : getAutoSqlFieldNames(autoSql);
-    if (
-      definedFieldCount !== 9 ||
-      fieldCount !== expected.length ||
-      names.length !== expected.length ||
-      names.some((name, index) => name !== expected[index])
-    ) {
+    if (bigBedLayoutMismatch(metadata, 9, expected)) {
       throw new Error(
         `The BigBed AutoSQL layout does not match UCSC ${config.dataset} (BED9+${expected.length - 9}).`,
       );
