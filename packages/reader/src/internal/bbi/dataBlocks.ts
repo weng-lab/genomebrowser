@@ -114,7 +114,7 @@ export async function readBbiDataBlocks(
   const reader = requestReader ?? new RequestRangeReader(url, options);
   const references = await findPrimaryDataBlocks(url, header, tree, query, options, reader, root);
   const ranges = planMergedRanges(references);
-  const blocks: Array<BbiDataBlock | undefined> = Array.from({ length: references.length });
+  const blocks: (BbiDataBlock | undefined)[] = Array.from({ length: references.length });
   let nextRangeIndex = 0;
   let failed = false;
   let failure: unknown;

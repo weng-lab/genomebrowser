@@ -256,6 +256,9 @@ export default {
         binary: { onlyIfContainsSeparator: true },
       },
     ],
+    // Arrays are written T[] and readonly T[], the form the code already uses almost everywhere,
+    // including for unions and object types.
+    "typescript/array-type": ["error", { default: "array" }],
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

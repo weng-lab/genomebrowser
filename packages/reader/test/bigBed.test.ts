@@ -8,7 +8,7 @@ import { parseBbiHeader } from "../src/internal/bbi/commonHeader";
 const url = "https://example.test/basic.bb";
 let fixture: Uint8Array;
 let uncompressedFixture: Uint8Array;
-let sourceRecords: Array<GenomicRecord & { fields: string[] }>;
+let sourceRecords: (GenomicRecord & { fields: string[] })[];
 
 beforeAll(async () => {
   const [compressedBytes, uncompressedBytes, bedSource] = await Promise.all([
@@ -64,7 +64,7 @@ describe("createBigBedFile", () => {
     expect(parseBbiHeader(fixture).uncompressBufferSize).toBeGreaterThan(0);
     expect(parseBbiHeader(uncompressedFixture).uncompressBufferSize).toBe(0);
 
-    const observed: Array<Array<GenomicRecord & { fields: string[] }>> = [];
+    const observed: (GenomicRecord & { fields: string[] })[][] = [];
 
     for (const bytes of [fixture, uncompressedFixture]) {
       installFixtureFetch(bytes);
@@ -477,7 +477,7 @@ describe("createBigBedFile", () => {
     const file = createBigBedFile({ url, schema: ccreStyleSchema });
     const records = await file.read({ chromosome: "chr1", start: 10, end: 11 });
     expectTypeOf(records).toEqualTypeOf<
-      Array<GenomicRecord & z.output<typeof ccreStyleSchema> & { fields: string[] }>
+      (GenomicRecord & z.output<typeof ccreStyleSchema> & { fields: string[] })[]
     >();
     expect(records).toEqual([
       {
@@ -533,13 +533,11 @@ describe("createBigBedFile", () => {
     const records = await file.read({ chromosome: "chr1", start: 10, end: 11 });
 
     expectTypeOf(records).toEqualTypeOf<
-      Array<
-        GenomicRecord & {
-          [Key in keyof z.output<typeof asynchronousSchema>]: Awaited<
-            z.output<typeof asynchronousSchema>[Key]
-          >;
-        } & { fields: string[] }
-      >
+      (GenomicRecord & {
+        [Key in keyof z.output<typeof asynchronousSchema>]: Awaited<
+          z.output<typeof asynchronousSchema>[Key]
+        >;
+      } & { fields: string[] })[]
     >();
     expect(records).toEqual([
       {

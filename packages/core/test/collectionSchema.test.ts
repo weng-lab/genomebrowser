@@ -246,7 +246,7 @@ describe("TrackSelect collection schemas", () => {
 
     const schema = generateTrackCollectionJsonSchema(registry.modules) as {
       properties?: {
-        tracks?: { items?: { oneOf?: Array<{ properties?: Record<string, unknown> }> } };
+        tracks?: { items?: { oneOf?: { properties?: Record<string, unknown> }[] } };
       };
     };
     expect(schema.properties?.tracks?.items?.oneOf?.[0]?.properties).not.toHaveProperty("source");
@@ -322,11 +322,11 @@ describe("TrackSelect collection schemas", () => {
       properties?: {
         tracks?: {
           items?: {
-            oneOf?: Array<{
+            oneOf?: {
               properties?: {
                 config?: { required?: string[] };
               };
-            }>;
+            }[];
           };
         };
       };

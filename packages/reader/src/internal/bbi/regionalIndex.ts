@@ -226,7 +226,7 @@ async function readPrimaryRTreeNode(
   const body = new BinaryReader(bodyBytes, header.byteOrder);
 
   if (nodeType === 1) {
-    const items: Array<{ range: IndexedRange; offset: bigint; size: bigint }> = [];
+    const items: { range: IndexedRange; offset: bigint; size: bigint }[] = [];
     for (let index = 0; index < count; index += 1) {
       const range = parseIndexedRange(body);
       const offset = body.readUint64();
@@ -236,7 +236,7 @@ async function readPrimaryRTreeNode(
     return Object.freeze({ type: "leaf", items: Object.freeze(items) });
   }
 
-  const children: Array<{ range: IndexedRange; offset: bigint }> = [];
+  const children: { range: IndexedRange; offset: bigint }[] = [];
   for (let index = 0; index < count; index += 1) {
     children.push(Object.freeze({ range: parseIndexedRange(body), offset: body.readUint64() }));
   }

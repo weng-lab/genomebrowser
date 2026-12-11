@@ -12,7 +12,7 @@ it.each([
   { start: 53_370_000, end: 53_380_000 },
   { start: 40_000_000, end: 60_000_000 },
 ])("bounds ruler ticks during a delayed zoom from $start–$end to 50 bases", async (previous) => {
-  const pending: Array<(reason: Error) => void> = [];
+  const pending: ((reason: Error) => void)[] = [];
   const fetch = vi.fn(
     () =>
       new Promise<Response>((_resolve, reject) => {

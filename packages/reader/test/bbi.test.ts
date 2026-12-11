@@ -80,7 +80,7 @@ function makeBigBedHeader(
 
 function makeZoomHeaders(
   byteOrder: ByteOrder,
-  zoomHeaders: Array<{ reductionLevel: number; dataOffset: bigint; indexOffset: bigint }>,
+  zoomHeaders: { reductionLevel: number; dataOffset: bigint; indexOffset: bigint }[],
 ): Uint8Array {
   const bytes = new Uint8Array(zoomHeaders.length * 24);
   const view = new DataView(bytes.buffer);
@@ -171,7 +171,7 @@ function writeKey(bytes: Uint8Array, offset: number, keySize: number, key: strin
 function makeInternalNode(
   byteOrder: ByteOrder,
   keySize: number,
-  items: Array<[key: string, childOffset: bigint]>,
+  items: [key: string, childOffset: bigint][],
 ): Uint8Array {
   const bytes = new Uint8Array(4 + items.length * (keySize + 8));
   const view = new DataView(bytes.buffer);
@@ -190,7 +190,7 @@ function makeInternalNode(
 function makeLeafNode(
   byteOrder: ByteOrder,
   keySize: number,
-  items: Array<[key: string, id: number, size: number]>,
+  items: [key: string, id: number, size: number][],
 ): Uint8Array {
   const bytes = new Uint8Array(4 + items.length * (keySize + 8));
   const view = new DataView(bytes.buffer);
@@ -1346,7 +1346,7 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
     const fetchMock = installContiguousRangeSource(fixture.resource);
     const dataOffsetSet = new Set(blockOffsets.map(Number));
     const originalImplementation = fetchMock.getMockImplementation()!;
-    const pending: Array<() => void> = [];
+    const pending: (() => void)[] = [];
     let activeDataFetches = 0;
     let maximumActiveDataFetches = 0;
     let startedDataFetches = 0;

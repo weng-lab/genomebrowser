@@ -36,7 +36,7 @@ function writeSectionHeader(bytes: Uint8Array, byteOrder: ByteOrder, header: Sec
 function bedGraphSection(
   byteOrder: ByteOrder,
   chromosomeId: number,
-  records: Array<{ start: number; end: number; value: number }>,
+  records: { start: number; end: number; value: number }[],
 ): Uint8Array {
   const bytes = new Uint8Array(24 + records.length * 12);
   const view = new DataView(bytes.buffer);
@@ -63,7 +63,7 @@ function variableStepSection(
   byteOrder: ByteOrder,
   chromosomeId: number,
   itemSpan: number,
-  records: Array<{ start: number; value: number }>,
+  records: { start: number; value: number }[],
 ): Uint8Array {
   const bytes = new Uint8Array(24 + records.length * 8);
   const view = new DataView(bytes.buffer);

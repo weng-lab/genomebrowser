@@ -138,7 +138,7 @@ it("buffers width changes and keeps fetching eligibility independent of letter v
   expectDetails(["bases", "bases"]);
 });
 it("keeps responsive widths and scale local to each browser sharing stores", async () => {
-  const observers: Array<(width: number) => void> = [];
+  const observers: ((width: number) => void)[] = [];
   class Observer {
     constructor(callback: ResizeObserverCallback) {
       observers.push((width) =>
@@ -177,7 +177,7 @@ it("ignores an obsolete detail request after the setting changes again", async (
   f.browserStore.getState().setBasePairDetail({ maxVisibleBases: 50 });
   await mount();
   await act(async () => root?.render(<GenomeBrowser sizing="fixed" {...f} />));
-  const resolve: Array<() => void> = [];
+  const resolve: (() => void)[] = [];
   f.fetch.mockImplementation(
     () =>
       new Promise<boolean>((done) => {
