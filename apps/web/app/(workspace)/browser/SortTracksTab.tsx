@@ -37,10 +37,10 @@ function SortTracksForm({ trackStore }: { trackStore: TrackStoreInstance }) {
   );
   // Built again only when the ids change. An option reads its value from the track it's given,
   // so options built from an earlier state with the same ids sort the current tracks correctly.
-  const options = useMemo(
-    () => getTrackSortOptions(trackStore.getState()).filter(({ id }) => optionIds.includes(id)),
-    [trackStore, optionIds],
-  );
+  const options = useMemo(() => {
+    const offered = new Set(optionIds);
+    return getTrackSortOptions(trackStore.getState()).filter(({ id }) => offered.has(id));
+  }, [trackStore, optionIds]);
   const [lastSort, setLastSort] = useTabMemory<readonly TrackSortLevel[]>([], lastSortSchema);
   return (
     <TrackSortForm
