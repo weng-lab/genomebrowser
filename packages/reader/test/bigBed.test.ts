@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
-import { bed3Schema, createBigBedFile } from "../src/lib";
+import { BigBedReadLimitError, bed3Schema, createBigBedFile } from "../src/lib";
 import type { GenomicFile, GenomicRecord } from "../src/lib";
 import { parseBbiHeader } from "../src/internal/bbi/commonHeader";
 
@@ -60,6 +60,32 @@ function requestedRanges(fetchMock: ReturnType<typeof vi.fn<typeof fetch>>): str
 }
 
 describe("createBigBedFile", () => {
+  it("rejects oversized reads without poisoning subsequent regional reads", async () => {
+    installFixtureFetch();
+    const file = createBigBedFile({ url, schema: bed3Schema });
+    const region = { chromosome: "chr1", start: 0, end: 100 };
+    await expect(file.read(region, { maxDataBytes: 0 })).rejects.toMatchObject({
+      resource: "data bytes",
+    });
+    await expect(file.read(region, { maxRecords: 1 })).rejects.toBeInstanceOf(BigBedReadLimitError);
+    await expect(file.read(region, { maxRecords: 6 })).resolves.toHaveLength(6);
+  });
+
+  it("includes boundary insertions when requested without including adjacent intervals", async () => {
+    const bytes = await readFile(new URL("./fixtures/bigbed/insertions.bb", import.meta.url));
+    installFixtureFetch(new Uint8Array(bytes));
+    const file = createBigBedFile({ url, schema: bed3Schema });
+    const region = { chromosome: "chr1", start: 0, end: 10 };
+    const records = await file.read(region, { includeBoundaryInsertions: true });
+    expect(records.map(({ start, end }) => [start, end])).toEqual([
+      [0, 0],
+      [9, 10],
+      [10, 10],
+    ]);
+    const regular = await file.read(region);
+    expect(regular.map(({ start, end }) => [start, end])).toEqual([[9, 10]]);
+  });
+
   it("returns the committed BED source records from compressed and uncompressed fixtures", async () => {
     expect(parseBbiHeader(fixture).uncompressBufferSize).toBeGreaterThan(0);
     expect(parseBbiHeader(uncompressedFixture).uncompressBufferSize).toBe(0);

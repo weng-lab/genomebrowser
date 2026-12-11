@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
-import { TrackLabel, useInteraction, useTooltip } from "@weng-lab/genomebrowser";
+import { TrackLabel } from "@weng-lab/genomebrowser";
 import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useFeatureEvents } from "../shared/featureEvents";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
 import { ClinGenDetails } from "./details";
 import type { ClinGenItem } from "./fetch";
@@ -47,18 +48,8 @@ function ClinGenTrack({
   const featureHeight = trackHeightFromRowCount(visibleRowCount, rowHeight);
   const trackHeight = featureHeight + (hiddenCount > 0 ? statusRowHeight : 0);
   useTrackHeight(id, trackHeight);
-  const interaction = useInteraction<ClinGenItem>();
-  const tooltip = useTooltip<ClinGenItem, ClinGenConfig>();
   const [selected, setSelected] = useState<ClinGenItem>();
-
-  function select(item: ClinGenItem) {
-    tooltip.hide();
-    if (interaction?.onClick) {
-      interaction.onClick(item);
-    } else {
-      setSelected(item);
-    }
-  }
+  const events = useFeatureEvents<ClinGenItem, ClinGenConfig>(setSelected);
 
   const occurrences = new Map<string, number>();
   const shapes = rows.map((row) =>
@@ -73,6 +64,7 @@ function ClinGenTrack({
       ]);
       const occurrence = occurrences.get(identity) ?? 0;
       occurrences.set(identity, occurrence + 1);
+      const { style, ...featureEvents } = events(item, item.name, visible);
       return (
         <Fragment key={`${identity}:${occurrence}`}>
           <rect
@@ -81,31 +73,8 @@ function ClinGenTrack({
             width={Math.max(1, end - start)}
             height={rowHeight * 0.6}
             fill={item.color ?? color}
-            style={{ cursor: "pointer" }}
-            role={visible ? "button" : undefined}
-            aria-label={visible ? item.name : undefined}
-            tabIndex={visible ? 0 : undefined}
-            onClick={() => select(item)}
-            onKeyDown={
-              visible
-                ? (event) => {
-                    if (event.key !== "Enter" && event.key !== " ") {
-                      return;
-                    }
-                    event.preventDefault();
-                    event.stopPropagation();
-                    select(item);
-                  }
-                : undefined
-            }
-            onMouseEnter={(event) => {
-              interaction?.onHover?.(item);
-              tooltip.show(item, event);
-            }}
-            onMouseLeave={() => {
-              interaction?.onLeave?.(item);
-              tooltip.hide();
-            }}
+            style={style}
+            {...featureEvents}
           />
           {label && (
             <text

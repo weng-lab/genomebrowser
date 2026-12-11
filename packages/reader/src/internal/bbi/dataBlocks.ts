@@ -1,4 +1,5 @@
 import { unzlibSync } from "fflate";
+import { BigBedReadLimitError } from "../../bigBedReadLimitError";
 import type { ExactRangeOptions } from "../httpRange";
 import { RequestRangeReader } from "../requestRangeReader";
 import type { BbiHeader } from "./commonHeader";
@@ -110,9 +111,16 @@ export async function readBbiDataBlocks(
   options?: ExactRangeOptions,
   requestReader?: RequestRangeReader,
   root?: ParsedPrimaryRTreeNode,
+  maxDataBytes?: number,
 ): Promise<BbiDataBlock[]> {
   const reader = requestReader ?? new RequestRangeReader(url, options);
   const references = await findPrimaryDataBlocks(url, header, tree, query, options, reader, root);
+  if (
+    maxDataBytes !== undefined &&
+    references.reduce((bytes, reference) => bytes + reference.size, 0n) > BigInt(maxDataBytes)
+  ) {
+    throw new BigBedReadLimitError("data bytes");
+  }
   const ranges = planMergedRanges(references);
   const blocks: (BbiDataBlock | undefined)[] = Array.from({ length: references.length });
   let nextRangeIndex = 0;

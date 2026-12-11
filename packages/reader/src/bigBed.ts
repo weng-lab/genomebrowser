@@ -66,7 +66,17 @@ export type BigBedMetadata = Readonly<{
   zoomLevels: readonly number[];
 }>;
 
+export type BigBedReadOptions = ReadOptions & {
+  /** Reject a read that would return more overlapping records than this limit. */
+  maxRecords?: number;
+  /** Reject before fetching primary data blocks if their combined compressed size exceeds this limit. */
+  maxDataBytes?: number;
+  /** Include zero-length insertions at either query boundary, as UCSC does. */
+  includeBoundaryInsertions?: boolean;
+};
+
 export interface BigBedFile<Schema extends z.ZodObject> extends GenomicFile<BigBedRecord<Schema>> {
+  read: (region: GenomicRegion, options?: BigBedReadOptions) => Promise<BigBedRecord<Schema>[]>;
   getHeader: (options?: ReadOptions) => Promise<BigBedHeader>;
   getMetadata: (options?: ReadOptions) => Promise<BigBedMetadata>;
   readZoomLevel: (
@@ -321,10 +331,15 @@ async function readBigBed<Schema extends z.ZodObject>(
   fieldNames: readonly string[],
   metadataCache: BigBedMetadataCache,
   region: GenomicRegion,
-  options?: ReadOptions,
+  options?: BigBedReadOptions,
 ): Promise<BigBedRecord<Schema>[]> {
   validateRegion(region);
-  const signal = options?.signal;
+  const { includeBoundaryInsertions, maxRecords, maxDataBytes, signal } = options ?? {};
+  for (const [key, value] of Object.entries({ maxRecords, maxDataBytes })) {
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
+      throw new RangeError(`${key} must be a nonnegative safe integer`);
+    }
+  }
   const rangeOptions = { signal, metadata: metadataCache.rangeMetadata };
   signal?.throwIfAborted();
 
@@ -388,14 +403,17 @@ async function readBigBed<Schema extends z.ZodObject>(
     metadataCache.primaryRTreeRoot = primaryRTreeRoot;
   }
 
+  const start = includeBoundaryInsertions ? Math.max(0, region.start - 1) : region.start;
+  const end = includeBoundaryInsertions ? Math.min(0xffff_ffff, region.end + 1) : region.end;
   const blocks = await readBbiDataBlocks(
     url,
     header,
     primaryRTreeHeader,
-    { chromosomeId: chromosome.id, start: region.start, end: region.end },
+    { chromosomeId: chromosome.id, start, end, includeBoundaryInsertions },
     rangeOptions,
     requestReader,
     primaryRTreeRoot,
+    maxDataBytes,
   );
   signal?.throwIfAborted();
 
@@ -412,7 +430,11 @@ async function readBigBed<Schema extends z.ZodObject>(
         region.end,
         schema,
         fieldNames,
-        signal,
+        {
+          signal,
+          includeBoundaryInsertions,
+          remainingRecords: maxRecords === undefined ? undefined : maxRecords - records.length,
+        },
       )),
     );
     signal?.throwIfAborted();

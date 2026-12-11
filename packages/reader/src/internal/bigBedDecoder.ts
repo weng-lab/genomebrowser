@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BigBedParseError } from "../bigBedParseError";
 import type { GenomicRecord } from "../genomicFile";
+import { BigBedReadLimitError } from "../bigBedReadLimitError";
 import { BinaryReader } from "./binaryReader";
 import type { ByteOrder } from "./binaryReader";
 
@@ -36,7 +37,15 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
   regionEnd: number,
   schema: Schema,
   fieldNames: readonly string[],
-  signal?: AbortSignal,
+  {
+    signal,
+    includeBoundaryInsertions,
+    remainingRecords,
+  }: {
+    signal?: AbortSignal;
+    includeBoundaryInsertions?: boolean;
+    remainingRecords?: number;
+  } = {},
 ): Promise<ParsedBigBedRecord<Schema>[]> {
   signal?.throwIfAborted();
   const reader = new BinaryReader(bytes, byteOrder);
@@ -60,8 +69,16 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
     }
     reader.seek(payloadEnd + 1);
 
-    if (recordChromosomeId !== chromosomeId || start >= regionEnd || end <= regionStart) {
+    if (recordChromosomeId !== chromosomeId) {
       continue;
+    }
+    const boundaryInsertion =
+      includeBoundaryInsertions && start === end && (start === regionStart || start === regionEnd);
+    if (!boundaryInsertion && (start >= regionEnd || end <= regionStart)) {
+      continue;
+    }
+    if (remainingRecords !== undefined && records.length >= remainingRecords) {
+      throw new BigBedReadLimitError("records");
     }
 
     const payload = decoder.decode(bytes.subarray(payloadStart, payloadEnd));

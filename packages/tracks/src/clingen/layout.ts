@@ -1,11 +1,10 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
+import { intervalLabelGap, placeIntervalLabel } from "../shared/layout/intervalLabel";
 import { packViewportRows } from "../shared/layout/viewportRows";
 import { intersectsVisibleRegion } from "../shared/viewport";
 import type { ClinGenItem } from "./fetch";
 import type { ClinGenDisplay } from "./schema";
-
-const labelGap = 4;
 
 type Label = { x: number; anchor: "start" | "end"; width: number };
 type Feature = {
@@ -35,7 +34,7 @@ export function layoutClinGen(
       const visible = intersectsVisibleRegion(item, visibleRegion);
       const label =
         visible && display !== "dense" && fontSize >= 7 && item.name
-          ? placeLabel(item.name, fontSize, start, end, viewport)
+          ? placeIntervalLabel(item.name, fontSize, { start, end }, viewport, "right")
           : undefined;
       return { item, start, end, visible, label };
     });
@@ -63,23 +62,7 @@ export function layoutClinGen(
       end: label?.anchor === "start" ? label.x + label.width : end,
     }),
     (feature) => feature.visible,
-    { gap: labelGap },
+    { gap: intervalLabelGap },
   );
   return { ...packed, hiddenCount: 0 };
-}
-
-function placeLabel(
-  text: string,
-  fontSize: number,
-  start: number,
-  end: number,
-  viewport: { start: number; end: number },
-): Label | undefined {
-  const width = text.length * fontSize * 0.65;
-  if (end + labelGap + width <= viewport.end) {
-    return { x: end + labelGap, anchor: "start", width };
-  }
-  if (start - labelGap - width >= viewport.start) {
-    return { x: start - labelGap, anchor: "end", width };
-  }
 }
