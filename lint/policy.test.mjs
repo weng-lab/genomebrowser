@@ -502,6 +502,25 @@ export const quoted = (item: object) => \`kind\` in item;
   }
 });
 
+// Warnings never fail CI, and category defaults change with Oxlint releases.
+test("lint config turns every rule on as an error or off, without category defaults", () => {
+  for (const cwd of [root, join(root, "apps/web")]) {
+    const result = spawnSync(oxlint, ["--print-config"], { cwd, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const printed = JSON.parse(result.stdout);
+    const severity = (setting) => (Array.isArray(setting) ? setting[0] : setting);
+    const categoriesOn = Object.entries(printed.categories ?? {}).filter(
+      ([, setting]) => setting !== "allow",
+    );
+    assert.deepEqual(categoriesOn, [], `categories left on (cwd ${cwd})`);
+    const warned = [printed.rules, ...printed.overrides.map((override) => override.rules)]
+      .flatMap((rules) => Object.entries(rules ?? {}))
+      .filter(([, setting]) => severity(setting) === "warn")
+      .map(([rule]) => rule);
+    assert.deepEqual(warned, [], `rules set to warn (cwd ${cwd})`);
+  }
+});
+
 test("path policy reports names that differ only in letter case", () => {
   assert.deepEqual(
     findCaseCollisions([
