@@ -280,6 +280,9 @@ export default {
     "unicorn/prefer-import-meta-properties": "error",
     // Pass String, Number, or Boolean directly instead of wrapping them in an arrow.
     "unicorn/prefer-native-coercion-functions": "error",
+    // Off: every JSON.parse(JSON.stringify(x)) here models what storage sees, dropping keys cleared
+    // to undefined, rather than cloning; structuredClone would keep them.
+    "unicorn/prefer-structured-clone": "off",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
