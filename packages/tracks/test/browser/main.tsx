@@ -4,6 +4,7 @@ import { GenomeBrowser, createBrowserStore, createTrackStore } from "@weng-lab/g
 import { dynseqModule } from "../../src/dynseq";
 import { bigWigModule } from "../../src/bigwig";
 import { ClinGenExample } from "./ClinGenExample";
+import { ClinVarExample } from "./ClinVarExample";
 
 const url = new URL("/scores.bw", location.href).href;
 const twoBitUrl = new URL("/reference.2bit", location.href).href;
@@ -107,5 +108,10 @@ function App() {
     </>
   );
 }
-const showClinGen = new URLSearchParams(location.search).has("clingen");
-createRoot(document.getElementById("root")!).render(showClinGen ? <ClinGenExample /> : <App />);
+const preview = new URLSearchParams(location.search);
+const Example = preview.has("clinvar")
+  ? ClinVarExample
+  : preview.has("clingen")
+    ? ClinGenExample
+    : App;
+createRoot(document.getElementById("root")!).render(<Example />);
