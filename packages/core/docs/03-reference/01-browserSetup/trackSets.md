@@ -77,6 +77,8 @@ The settings window applies changes live. When the parent is hidden, child check
 
 `Display all children` lists only the intersection of supported display modes. A disabled `Mixed` value appears only when the current child modes differ. With no common mode, the control is disabled. `Remove track set` makes its children visible as standalone tracks and closes the window. Removing the open parent through another control or the store API also closes its settings. Creating a new set later does not reopen that window, even if the generated ID is reused.
 
+With [`trackSetSettings`](GenomeBrowser.md#track-set-settings), the browser opens no window, so closing the settings is the host's job. Remove the set's container when the set is removed, and don't let a new set that reuses the generated ID render into an old container: one store update can remove a set and create another with its ID, so watch the track store rather than waiting for a render to see the ID missing.
+
 The window uses a compact, viewport-constrained layout with a draggable Configure header, close icon, and scrollable body. Escape closes it and restores focus to its connected opener. The browser remains accessible while it is open. Gutter colors, menus, and settings inherit the host's MUI theme; scientific colors come from track configuration. Core installs no theme provider or global reset.
 
 Hidden sets retain a compact marker whose arrow shows them again. A visible set with all children independently hidden retains its menu so settings can enable a child. Reordering, pinning, removing a set, and changing its transfer lock are disabled while interactions are blocked. Parent and child visibility controls remain available so you can pause pending requests.
