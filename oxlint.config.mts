@@ -136,7 +136,7 @@ function libraryOverride(library: Library): OxlintOverride {
 
 export default {
   ignorePatterns: ["**/dist/**", "**/node_modules/**"],
-  plugins: ["unicorn", "typescript", "oxc", "react", "jsx-a11y", "vitest", "import"],
+  plugins: ["unicorn", "typescript", "oxc", "react", "jsx-a11y", "vitest", "import", "promise"],
   jsPlugins: [import.meta.resolve("./lint/oxlint-plugin.mjs")],
   // Category defaults are off and every rule is listed as an error or turned off, so an
   // Oxlint upgrade cannot turn on rules or report warnings that never fail CI.
@@ -234,6 +234,7 @@ export default {
     "array-callback-return": "error",
     "no-self-compare": "error",
     "prefer-promise-reject-errors": "error",
+    "promise/no-multiple-resolved": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
