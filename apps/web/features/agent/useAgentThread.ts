@@ -85,6 +85,7 @@ export function useAgentThread(sessionId: string, signal: AbortSignal): AgentThr
   useEffect(() => {
     const controller = new AbortController();
     const aborted = AbortSignal.any([signal, controller.signal]);
+    // oxlint-disable-next-line react/set-state-in-effect -- Shows loading as the load for a new session starts; the load itself is the external system.
     setThread({ status: "loading" });
     loadThread(sessionId, aborted)
       .then((saved) => {

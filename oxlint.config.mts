@@ -146,6 +146,7 @@ export default {
     "react/globals": "error",
     "react/immutability": "error",
     "react/refs": "error",
+    "react/set-state-in-effect": "error",
     "no-debugger": "error",
     "no-constant-condition": "error",
     "no-useless-escape": "error",

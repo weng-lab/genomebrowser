@@ -36,6 +36,7 @@ export function useTrackDownload(trackId: string): TrackDownload {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Clears the last store's download state as its download is aborted.
     setIsDownloading(false);
     setError(null);
     const unsubscribe = useTrackStore.subscribe((next) => {
