@@ -19,6 +19,7 @@ import { CSS } from "@dnd-kit/utilities";
 import CloseIcon from "@mui/icons-material/Close";
 import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
 import {
+  Box,
   IconButton,
   List,
   ListItem,
@@ -58,8 +59,8 @@ export function TrackSortPriorityList({
   onReorder: (ids: string[]) => void;
   onDirectionChange: (id: string, direction: TrackSortDirection) => void;
   onRemove: (id: string) => void;
-  /** Reports whether a row is being moved, so the dialog can leave Escape to cancel the move. */
-  onMovingChange: (moving: boolean) => void;
+  /** Reports whether a row is being moved, so a dialog can leave Escape to cancel the move. */
+  onMovingChange?: (moving: boolean) => void;
 }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -68,7 +69,7 @@ export function TrackSortPriorityList({
   const ids = options.map(({ id }) => id);
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    onMovingChange(false);
+    onMovingChange?.(false);
     if (!over || active.id === over.id) return;
     onReorder(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
   };
@@ -86,9 +87,9 @@ export function TrackSortPriorityList({
       collisionDetection={closestCenter}
       sensors={sensors}
       modifiers={dragModifiers}
-      onDragStart={() => onMovingChange(true)}
+      onDragStart={() => onMovingChange?.(true)}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => onMovingChange(false)}
+      onDragCancel={() => onMovingChange?.(false)}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <List disablePadding aria-label="Sort priority">
@@ -137,8 +138,6 @@ function PriorityRow({
       {...listeners}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       sx={{
-        // On narrow screens the direction and remove controls wrap below the label.
-        flexWrap: "wrap",
         columnGap: 1,
         border: 1,
         borderColor: "divider",
@@ -161,30 +160,44 @@ function PriorityRow({
       <ListItemIcon sx={{ minWidth: 32 }}>
         <DragIndicatorIcon fontSize="small" color="disabled" />
       </ListItemIcon>
-      <ListItemText
-        primary={option.label}
-        secondary={valueType ? `${valueType} · ${priority}` : priority}
-        sx={{ flex: "1 1 8rem" }}
-      />
-      <ToggleButtonGroup
-        exclusive
-        size="small"
-        value={option.direction}
-        aria-label={`${option.label} sort direction`}
-        onPointerDown={stopDragActivation}
-        onKeyDown={stopDragActivation}
-        // Choosing the selected direction again reports null; keep the direction.
-        onChange={(_, direction: TrackSortDirection | null) => {
-          if (direction) onDirectionChange(option.id, direction);
+      {/* The handle and remove button stay put; on narrow screens the direction wraps below the label. */}
+      <Box
+        sx={{
+          display: "flex",
+          flex: 1,
+          minWidth: 0,
+          flexWrap: "wrap",
+          alignItems: "center",
+          columnGap: 1,
+          rowGap: 0.5,
         }}
       >
-        <ToggleButton value="ascending">{directions.ascending}</ToggleButton>
-        <ToggleButton value="descending">{directions.descending}</ToggleButton>
-      </ToggleButtonGroup>
+        <ListItemText
+          primary={option.label}
+          secondary={valueType ? `${valueType} · ${priority}` : priority}
+          sx={{ flex: "1 1 8rem" }}
+        />
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={option.direction}
+          aria-label={`${option.label} sort direction`}
+          onPointerDown={stopDragActivation}
+          onKeyDown={stopDragActivation}
+          // Choosing the selected direction again reports null; keep the direction.
+          onChange={(_, direction: TrackSortDirection | null) => {
+            if (direction) onDirectionChange(option.id, direction);
+          }}
+        >
+          <ToggleButton value="ascending">{directions.ascending}</ToggleButton>
+          <ToggleButton value="descending">{directions.descending}</ToggleButton>
+        </ToggleButtonGroup>
+      </Box>
       <IconButton
         edge="end"
         size="small"
         aria-label={`Remove ${option.label}`}
+        data-sort-remove={option.id}
         onPointerDown={stopDragActivation}
         onKeyDown={stopDragActivation}
         onClick={() => onRemove(option.id)}

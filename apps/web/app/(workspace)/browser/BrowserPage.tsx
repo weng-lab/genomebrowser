@@ -2,6 +2,7 @@
 
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import Download from "@mui/icons-material/Download";
+import Sort from "@mui/icons-material/Sort";
 import { useState, type ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
 import { supportedAssemblies } from "../../../features/browser/assemblies";
@@ -18,6 +19,7 @@ import type { WorkspaceTab } from "../../../shared/workspace/types";
 import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspace/WorkspacePage";
 import { BrowserTools } from "./BrowserTools";
 import { DownloadImageTab } from "./DownloadImageTab";
+import { SortTracksTab } from "./SortTracksTab";
 
 /**
  * The browser's frame around `children`, the browser route's page. The browser layout
@@ -77,6 +79,12 @@ export function BrowserPage({ children }: { children: ReactNode }) {
             icon: <Download />,
             children: <DownloadImageTab />,
           },
+          {
+            id: browserTabs.sortTracks,
+            title: "Sort tracks",
+            icon: <Sort />,
+            children: <SortTracksTab />,
+          },
         ]}
       >
         {children}
@@ -88,8 +96,9 @@ export function BrowserPage({ children }: { children: ReactNode }) {
 
 /**
  * The page's frame, with right panel tabs that belong to the open session: switching sessions
- * closes every tab but AI Assist. Reading the session here, not in `BrowserPage`, keeps the
- * page's heading and panels from rendering again when the session changes.
+ * closes every tab but AI Assist and forgets what the tool tabs remembered. Reading the session
+ * here, not in `BrowserPage`, keeps the page's heading and panels from rendering again when the
+ * session changes.
  */
 function SessionWorkspacePage({
   right = [],

@@ -6,7 +6,7 @@ import {
 } from "@weng-lab/genomebrowser";
 import type { TrackSortOption, TrackSortValue } from "@weng-lab/genomebrowser-ui";
 
-/** Title plus fields with different values among the blocks the dialog can move. */
+/** Title plus fields with different values among the blocks the Sort tracks tab can move. */
 export function getTrackSortOptions(
   state: Pick<TrackStore, "tracks" | "order" | "trackSets" | "pinnedTrackIds">,
 ): TrackSortOption[] {
