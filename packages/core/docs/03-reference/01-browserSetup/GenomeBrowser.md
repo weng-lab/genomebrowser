@@ -230,7 +230,7 @@ Pass `trackSetSettings` to show them in your own layout instead, as [`trackSetti
 
 - The track set's settings control calls `onOpen` with its ID and opens no window.
 - Add an element for that ID to `containers`, and the browser renders the track set's settings into it through a React portal. Track set IDs and track IDs are separate, so keep the two hosts' containers apart.
-- An entry whose track set no longer exists, such as after **Remove track set**, renders nothing; remove it when the set is removed. Generated track set IDs are reused, and one store update can remove a set and create another with its ID, so close the old container from a track store subscription rather than from a render that finds the ID missing. See [track sets](trackSets.md#settings-ui).
+- An entry whose track set no longer exists, such as after **Remove track set**, renders nothing; remove it when the set is removed. Grouping gives each new set a random ID, never a removed set's, so a container keyed by ID never shows a different set. See [track sets](trackSets.md#settings-ui).
 - By default, each container shows **Pin track set** and **Remove track set** buttons over the settings. Pass `renderPane` to show your own pane instead. The browser calls it with the track set's ID only while the set exists, as a component of its own.
 
 Build your own pane from these, which must render within the browser, as `renderPane`'s result does:

@@ -75,9 +75,9 @@ The `TrackSetOrder` input contains `order`, `trackSets`, and `pinnedTrackIds`. T
 
 The settings window applies changes live. When the parent is hidden, child checkboxes specify which tracks will appear when you turn on **Show track set**. It offers `Show track set`, `Allow moving tracks into or out of this set`, independent child checkboxes, and expandable regular child settings. Same-type batch updates through [TrackSettingsPanel](../03-trackDefinition/trackSettings.md#tracksettingspanel) are scoped to the set. Rename the parent through `updateTrackSet`; the built-in form has no title field.
 
-`Display all children` lists only the intersection of supported display modes. A disabled `Mixed` value appears only when the current child modes differ. With no common mode, the control is disabled. `Remove track set` makes its children visible as standalone tracks and closes the window. Removing the open parent through another control or the store API also closes its settings. Creating a new set later does not reopen that window, even if the generated ID is reused.
+`Display all children` lists only the intersection of supported display modes. A disabled `Mixed` value appears only when the current child modes differ. With no common mode, the control is disabled. `Remove track set` makes its children visible as standalone tracks and closes the window. Removing the open parent through another control or the store API also closes its settings. Creating a new set later does not reopen that window, even if `createTrackSet` reuses the removed set's ID.
 
-With [`trackSetSettings`](GenomeBrowser.md#track-set-settings), the browser opens no window, so closing the settings is the host's job. Remove the set's container when the set is removed, and don't let a new set that reuses the generated ID render into an old container: one store update can remove a set and create another with its ID, so watch the track store rather than waiting for a render to see the ID missing.
+With [`trackSetSettings`](GenomeBrowser.md#track-set-settings), the browser opens no window, so closing the settings is the host's job: remove the set's container when the set is removed. A set that grouping creates gets a random ID that is never one in use, so it never takes the ID of a set removed before it, even when another window syncing the same tracks removes one set and creates another in one update. If the host creates sets with its own IDs through `createTrackSet` and reuses one, watch the track store, since one update can remove a set and create another with its ID.
 
 The window uses a compact, viewport-constrained layout with a draggable Configure header, close icon, and scrollable body. Escape closes it and restores focus to its connected opener. The browser remains accessible while it is open. Gutter colors, menus, and settings inherit the host's MUI theme; scientific colors come from track configuration. Core installs no theme provider or global reset.
 
@@ -125,6 +125,8 @@ Import `TrackMoveSource` and `TrackMoveDestination` from `@weng-lab/genomebrowse
 | `{ beforeTrackId }`             | Standalone before that track; an anchor in a set means before its entire set.                                            |
 | `{}`                            | Append as a standalone track or whole set at the end.                                                                    |
 | `{ groupWithTrackId }`          | Create a pair at a standalone target, or append to its existing set without nesting. Source must be an individual track. |
+
+A pair's new set is titled `Track set N`, numbered from the lowest number no set's title has, and gets a random ID such as `track-set-3f9a1c2b7d0e` that no track or set uses. The ID is never one a removed set had, so code that follows a set by ID never mistakes a new set for it.
 
 The following imperative examples are independent operations against a store containing these IDs:
 

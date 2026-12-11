@@ -98,11 +98,11 @@ function groupWithTrack(
   const existing = findTrackSet(targetId, state.trackSets);
   if (existing) return getTrackPlacement(state, source, { trackSetId: existing.id });
 
-  const used = new Set([...state.order, ...state.trackSets.map((trackSet) => trackSet.id)]);
+  const titles = new Set(state.trackSets.map((trackSet) => trackSet.title));
   let number = 1;
-  while (used.has(`track-set-${number}`)) number++;
+  while (titles.has(`Track set ${number}`)) number++;
   const parent: TrackSet = {
-    id: `track-set-${number}`,
+    id: newTrackSetId(state),
     title: `Track set ${number}`,
     trackIds: [targetId],
     visible: true,
@@ -254,4 +254,18 @@ export function getAdjacentTrackSetPlacement(
       ? neighbor.trackIds[0]
       : state.order[state.order.indexOf(neighbor.trackIds.at(-1)!) + 1];
   return getTrackPlacement(state, { kind: "set", id }, { beforeTrackId });
+}
+
+/**
+ * A random ID for a new track set, never one in use, so a removed set's ID is not given to the
+ * next set. A host that follows a set by ID, such as a settings pane, or another window
+ * syncing the same tracks, then never mistakes a new set for the one it removed.
+ */
+function newTrackSetId(state: PlacementState): string {
+  const used = new Set([...state.order, ...state.trackSets.map((trackSet) => trackSet.id)]);
+  for (;;) {
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    const id = `track-set-${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+    if (!used.has(id)) return id;
+  }
 }

@@ -48,10 +48,11 @@ it.each(["API ungroup", "menu extraction", "delete child", "batched ID reuse"])(
     );
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Renamed set");
 
+    // Generated IDs never repeat, but a host creating sets itself can reuse one.
     const createReplacement = () =>
       trackStore
         .getState()
-        .moveTrackItem({ kind: "track", id: "three" }, { groupWithTrackId: "four" });
+        .createTrackSet({ id: "track-set-1", title: "Track set 1", trackIds: ["three", "four"] });
     if (removal === "menu extraction") {
       await probe.measure(() =>
         document
@@ -93,7 +94,7 @@ it.each(["API ungroup", "menu extraction", "delete child", "batched ID reuse"])(
       await probe.measure(() => expect(createReplacement()).toEqual({ ok: true }));
     }
     expect(trackStore.getState().trackSets).toEqual([
-      { id: "track-set-1", title: "Track set 1", trackIds: ["four", "three"], visible: true },
+      { id: "track-set-1", title: "Track set 1", trackIds: ["three", "four"], visible: true },
     ]);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
 

@@ -10,12 +10,7 @@ import { useShownLeftPanel } from "./navigation";
 import { PageTitleRow } from "./frame/PageTitleRow";
 import { PanelButton } from "./panels/PanelButton";
 import { PanelToggleButton } from "./panels/PanelToggleButton";
-import {
-  CloseTabProvider,
-  OpenTabProvider,
-  ShownTabProvider,
-  useRightTabs,
-} from "./panels/rightTabs";
+import { OpenTabProvider, ShownTabProvider, useRightTabs } from "./panels/rightTabs";
 import { SidePanel } from "./panels/SidePanel";
 import { TabbedPanel } from "./panels/TabbedPanel";
 import { TabMemoryProvider } from "./panels/tabMemory";
@@ -127,97 +122,87 @@ export function WorkspacePage({
 
   return (
     <OpenTabProvider value={tabs.openTabAndFocus}>
-      <CloseTabProvider value={tabs.closeGoneTab}>
-        <Box
-          sx={{
-            position: "relative",
-            display: "flex",
-            flexGrow: 1,
-            minWidth: 0,
-            overflow: "hidden",
-          }}
-        >
-          <Header
-            leftToggle={
-              shownLeft && (
-                <PanelToggleButton
-                  side="left"
-                  open={leftOpen}
-                  onToggle={toggleLeft}
-                  tooltipPlacement="bottom"
-                />
+      <Box
+        sx={{ position: "relative", display: "flex", flexGrow: 1, minWidth: 0, overflow: "hidden" }}
+      >
+        <Header
+          leftToggle={
+            shownLeft && (
+              <PanelToggleButton
+                side="left"
+                open={leftOpen}
+                onToggle={toggleLeft}
+                tooltipPlacement="bottom"
+              />
+            )
+          }
+          rightToggle={
+            main && (
+              <PanelToggleButton
+                side="right"
+                open={tabs.visible}
+                onToggle={tabs.toggle}
+                tooltipPlacement="bottom"
+              />
+            )
+          }
+        />
+        <SidePanel side="left" panel={shownLeft} open={leftOpen} animate={transitionEnabled} />
+        <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
+          <PageTitleRow
+            label={title}
+            title={subtitle}
+            heading={heading}
+            actions={
+              (actions || main) && (
+                <>
+                  {actions}
+                  {actions && main && <Divider orientation="vertical" sx={{ height: 32, mx: 1 }} />}
+                  {main && (
+                    <PanelButton
+                      ref={mainButton}
+                      title={main.title}
+                      icon={main.icon}
+                      open={mainShown}
+                      onToggle={() => (mainShown ? tabs.hide() : tabs.openTab(main.id))}
+                    />
+                  )}
+                </>
               )
             }
-            rightToggle={
-              main && (
-                <PanelToggleButton
-                  side="right"
-                  open={tabs.visible}
-                  onToggle={tabs.toggle}
-                  tooltipPlacement="bottom"
-                />
-              )
-            }
+            clearLeftToggle={shownLeft !== undefined && !leftOpen}
+            clearRightToggle={main !== undefined && !tabs.visible}
+            animate={transitionEnabled}
           />
-          <SidePanel side="left" panel={shownLeft} open={leftOpen} animate={transitionEnabled} />
-          <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
-            <PageTitleRow
-              label={title}
-              title={subtitle}
-              heading={heading}
-              actions={
-                (actions || main) && (
-                  <>
-                    {actions}
-                    {actions && main && (
-                      <Divider orientation="vertical" sx={{ height: 32, mx: 1 }} />
-                    )}
-                    {main && (
-                      <PanelButton
-                        ref={mainButton}
-                        title={main.title}
-                        icon={main.icon}
-                        open={mainShown}
-                        onToggle={() => (mainShown ? tabs.hide() : tabs.openTab(main.id))}
-                      />
-                    )}
-                  </>
-                )
-              }
-              clearLeftToggle={shownLeft !== undefined && !leftOpen}
-              clearRightToggle={main !== undefined && !tabs.visible}
-              animate={transitionEnabled}
-            />
-            <Box
-              component="main"
-              sx={{
-                flexGrow: 1,
-                minHeight: 0,
-                overflow: "auto",
-                p: 1,
-                bgcolor: surface === "plain" ? "background.default" : "background.subtle",
-              }}
-            >
-              <ShownTabProvider value={tabs.shownId}>{children}</ShownTabProvider>
-            </Box>
+          <Box
+            component="main"
+            sx={{
+              flexGrow: 1,
+              minHeight: 0,
+              overflow: "auto",
+              p: 1,
+              bgcolor: surface === "plain" ? "background.default" : "background.subtle",
+            }}
+          >
+            <ShownTabProvider value={tabs.shownId}>{children}</ShownTabProvider>
           </Box>
-          <TabMemoryProvider scope={scope}>
-            <TabbedPanel
-              main={main}
-              scope={scope}
-              shown={tabs.shown}
-              active={tabs.active}
-              open={tabs.visible}
-              animate={transitionEnabled}
-              onSelect={tabs.selectTab}
-              onClose={tabs.closeTab}
-              onNewTab={tabs.openLauncher}
-              movable={tabs.movable}
-              onMove={tabs.moveTab}
-            />
-          </TabMemoryProvider>
         </Box>
-      </CloseTabProvider>
+        <TabMemoryProvider scope={scope}>
+          <TabbedPanel
+            main={main}
+            scope={scope}
+            shown={tabs.shown}
+            active={tabs.active}
+            open={tabs.visible}
+            animate={transitionEnabled}
+            onSelect={tabs.selectTab}
+            onClose={tabs.closeTab}
+            onNewTab={tabs.openLauncher}
+            movable={tabs.movable}
+            onMove={tabs.moveTab}
+          />
+        </TabMemoryProvider>
+      </Box>
     </OpenTabProvider>
   );
 }

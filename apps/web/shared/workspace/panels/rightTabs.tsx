@@ -16,7 +16,6 @@ import { flushSync } from "react-dom";
 import { usePanelState } from "./panelState";
 import { readSavedTabs, saveTabs, type SavedTabs } from "./savedPanels";
 import { TabLauncher } from "./TabLauncher";
-import { useTabId } from "./tabMemory";
 import type { WorkspaceTab } from "../types";
 
 /**
@@ -133,21 +132,6 @@ function reduce(state: TabState, action: TabAction): TabState {
 
 const OpenTabContext = createContext<((id: string) => void) | null>(null);
 export const OpenTabProvider = OpenTabContext;
-
-const CloseTabContext = createContext<((id: string) => void) | null>(null);
-export const CloseTabProvider = CloseTabContext;
-
-/**
- * Closes the right panel tab this content belongs to, for a tab whose content goes away in a
- * way the page cannot see by listing or building tabs, such as a track set replaced by a new
- * one with the same id in one update. Focus inside it moves to the tab that shows next.
- */
-export function useCloseTab(): () => void {
-  const close = useContext(CloseTabContext);
-  const id = useTabId();
-  if (!close || id === null) throw new Error("useCloseTab must be called inside a right panel tab");
-  return useCallback(() => close(id), [close, id]);
-}
 
 const ShownTabContext = createContext<string | undefined>(undefined);
 export const ShownTabProvider = ShownTabContext;
@@ -315,11 +299,6 @@ export function useRightTabs(
     // Any other last tab leaves the launcher in its place.
     if (id === LAUNCHER && shown.length === 1) hide();
   };
-  /** Closes a tab whose content went away, moving focus that went with it, as a drop-out does. */
-  const closeGoneTab = (id: string) => {
-    dispatch({ type: "close", id, available });
-    setDropped((count) => count + 1);
-  };
   const selectTab = (id: string) => dispatch({ type: "select", id });
   /** Moves an open tab to the place of another, in any order but the launcher's, which stays last. */
   const moveTab = (id: string, over: string) => dispatch({ type: "move", id, over, available });
@@ -345,7 +324,6 @@ export function useRightTabs(
     openTabAndFocus,
     openLauncher,
     closeTab,
-    closeGoneTab,
     selectTab,
     moveTab,
     movable,

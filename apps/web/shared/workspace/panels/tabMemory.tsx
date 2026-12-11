@@ -31,11 +31,6 @@ export function TabIdProvider({ value, children }: { value: string; children: Re
   return <TabIdContext value={value}>{children}</TabIdContext>;
 }
 
-/** The id of the right panel tab this content belongs to, or nothing outside one. */
-export function useTabId(): string | null {
-  return useContext(TabIdContext);
-}
-
 /** What the tabs remembered for `scope` in this browser, or nothing for no scope. */
 function savedMemory(scope: string | undefined): Memory {
   const saved = scope === undefined ? undefined : readSavedTabs(scope)?.memory;

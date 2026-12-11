@@ -1384,7 +1384,7 @@ it.each(["Remove track set", "Remove from track set"] as const)(
   },
 );
 
-it("closes a track set's tab when a change from another browser tab gives its id to a new set", async () => {
+it("closes a track set's tab when a change from another browser tab removes the set and groups others", async () => {
   // The session's update stream, so the test can announce a save from another browser tab.
   const streams: EventTarget[] = [];
   vi.stubGlobal(
@@ -1413,7 +1413,7 @@ it("closes a track set's tab when a change from another browser tab gives its id
   await openTrackSetSettings("Annotations");
   expect(tabTitles()).toContain("Annotations");
 
-  // The other tab removed the set, then grouped two other tracks, which took its generated id.
+  // The other tab removed the set, then grouped two other tracks, which got an id of their own.
   const stored = server.stored.get(id)!;
   const copies = initial.tracks
     .filter(({ base }) => base.id === "genes" || base.id === "ccres")
@@ -1426,7 +1426,7 @@ it("closes a track set's tab when a change from another browser tab gives its id
     tracks: [...stored.snapshot.tracks, ...copies],
     trackSets: [
       {
-        id: "annotations",
+        id: "track-set-0a1b2c3d4e5f",
         title: "Copies",
         trackIds: copies.map(({ base }) => base.id),
         visible: true,
