@@ -153,6 +153,7 @@ export default {
     "jsx-a11y/aria-role": "error",
     "jsx-a11y/role-has-required-aria-props": "error",
     "jsx-a11y/tabindex-no-positive": "error",
+    "jsx-a11y/no-autofocus": "error",
     "vitest/no-focused-tests": "error",
     "no-unused-vars": "error",
     eqeqeq: "error",

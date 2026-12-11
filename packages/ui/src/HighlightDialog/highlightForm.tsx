@@ -176,6 +176,7 @@ export function HighlightForm({
         {errors.submit ? <Alert severity="error">{errors.submit}</Alert> : null}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems="flex-start">
           <TextField
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- Editing starts at the region of the highlight the user chose to edit.
             autoFocus={Boolean(initialHighlight)}
             autoComplete="off"
             error={Boolean(errors.region)}
