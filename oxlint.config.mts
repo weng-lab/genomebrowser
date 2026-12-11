@@ -172,6 +172,7 @@ export default {
     "typescript/consistent-type-imports": ["error", { disallowTypeAnnotations: false }],
     "typescript/no-array-delete": "error",
     "typescript/no-confusing-non-null-assertion": "error",
+    "typescript/no-this-alias": "error",
     "typescript/no-duplicate-type-constituents": "error",
     "typescript/no-for-in-array": "error",
     "typescript/no-implied-eval": "error",
