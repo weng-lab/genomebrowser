@@ -230,6 +230,7 @@ export default {
     "typescript/ban-ts-comment": "error",
     "typescript/no-unsafe-function-type": "error",
     "typescript/no-non-null-asserted-nullish-coalescing": "error",
+    "no-fallthrough": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
