@@ -25,6 +25,7 @@ vi.mock("@weng-lab/ui-components", () => ({
     searchProps.current = props;
     return (
       <button
+        type="button"
         onClick={() =>
           props.onSearchSubmit({
             type: "Gene",
@@ -228,8 +229,16 @@ it("places host actions inside navigation and management groups", () => {
   const recenter = vi.fn();
   const selectBlock = vi.fn();
   mount({
-    navigationActions: <button onClick={recenter}>Recenter</button>,
-    managementActions: <button onClick={selectBlock}>Select LD Block</button>,
+    navigationActions: (
+      <button type="button" onClick={recenter}>
+        Recenter
+      </button>
+    ),
+    managementActions: (
+      <button type="button" onClick={selectBlock}>
+        Select LD Block
+      </button>
+    ),
   });
   const group = (title: string) =>
     [...container.querySelectorAll("fieldset")].find(

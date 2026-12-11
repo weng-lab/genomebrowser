@@ -223,7 +223,9 @@ function DialogHost({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)}>Open sort</button>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open sort
+      </button>
       <TrackSortDialog
         trackStore={trackStore}
         open={open}

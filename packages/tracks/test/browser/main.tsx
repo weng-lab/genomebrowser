@@ -37,25 +37,41 @@ function App() {
   const setRegion = useBrowserStore((state) => state.setRegion);
   return (
     <>
-      <button onClick={() => setRegion({ chromosome: "chr1", start: 0, end: 12_000 })}>Wide</button>
-      <button onClick={() => setRegion({ chromosome: "chr1", start: 190, end: 290 })}>
+      <button
+        type="button"
+        onClick={() => setRegion({ chromosome: "chr1", start: 0, end: 12_000 })}
+      >
+        Wide
+      </button>
+      <button type="button" onClick={() => setRegion({ chromosome: "chr1", start: 190, end: 290 })}>
         Sequence
       </button>
-      <button onClick={() => setRegion({ chromosome: "chr1", start: 450, end: 550 })}>
+      <button type="button" onClick={() => setRegion({ chromosome: "chr1", start: 450, end: 550 })}>
         Negative
       </button>
-      <button onClick={() => setWidth(300)}>Narrow</button>
-      <button onClick={() => setWidth(800)}>Buffer width</button>
-      <button onClick={() => setWidth(1100)}>Expand</button>
-      <button onClick={() => useBrowserStore.getState().setBasePairDetail({ maxVisibleBases: 50 })}>
+      <button type="button" onClick={() => setWidth(300)}>
+        Narrow
+      </button>
+      <button type="button" onClick={() => setWidth(800)}>
+        Buffer width
+      </button>
+      <button type="button" onClick={() => setWidth(1100)}>
+        Expand
+      </button>
+      <button
+        type="button"
+        onClick={() => useBrowserStore.getState().setBasePairDetail({ maxVisibleBases: 50 })}
+      >
         Hide letters
       </button>
       <button
+        type="button"
         onClick={() => useBrowserStore.getState().setBasePairDetail({ maxVisibleBases: 100 })}
       >
         Show letters
       </button>
       <button
+        type="button"
         onClick={() =>
           dynseqStore.getState().updateTrack("signal", {
             config: { twoBitUrl: new URL("/broken.2bit", location.href).href },
@@ -65,11 +81,13 @@ function App() {
         Break reference
       </button>
       <button
+        type="button"
         onClick={() => dynseqStore.getState().updateTrack("signal", { config: { twoBitUrl } })}
       >
         Restore reference
       </button>
       <button
+        type="button"
         onClick={() => {
           for (const store of [dynseqStore, bigwigStore]) {
             store.getState().updateTrack("signal", { base: { display: "dense" } });
@@ -79,6 +97,7 @@ function App() {
         Dense
       </button>
       <button
+        type="button"
         onClick={() => {
           for (const store of [dynseqStore, bigwigStore]) {
             store.getState().updateTrack("signal", { base: { display: "full" } });
@@ -88,6 +107,7 @@ function App() {
         Full
       </button>
       <button
+        type="button"
         onClick={() => {
           for (const store of [dynseqStore, bigwigStore]) {
             store.getState().updateTrack("signal", {

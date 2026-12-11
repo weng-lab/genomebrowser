@@ -32,6 +32,7 @@ export function ClinGenExample() {
       <nav aria-label="Test regions">
         {regions.map((region) => (
           <button
+            type="button"
             key={region.title}
             onClick={() => stores.browserStore.getState().setRegion(region)}
           >

@@ -82,7 +82,7 @@ it("renders page-supplied content without side panels and a sidebar footer", () 
           sections: [[{ href: "/home", label: "Home", icon: "H" }]],
           bottom: [{ href: "/settings", label: "Settings", icon: "S" }],
         }}
-        footer={<button>Account</button>}
+        footer={<button type="button">Account</button>}
       >
         <WorkspacePage title="Settings">
           <p>Settings content</p>

@@ -285,6 +285,8 @@ export default {
     "unicorn/prefer-structured-clone": "off",
     // Use append, which takes several nodes and strings, instead of appendChild.
     "unicorn/prefer-dom-node-append": "error",
+    // A button without a type submits its form; every button states its type.
+    "react/button-has-type": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

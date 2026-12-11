@@ -199,6 +199,7 @@ describe("useGenomeBrowser", () => {
       const { useTrackStore } = useObservedStores("settings");
       return (
         <button
+          type="button"
           data-resize
           onClick={() => useTrackStore.getState().updateTrack("shared", { base: { height: 80 } })}
         >
