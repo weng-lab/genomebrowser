@@ -369,7 +369,7 @@ describe("BAM sections", () => {
   const junctionTip = (strand: "+" | "-", support: number) =>
     expect.stringMatching(
       new RegExp(
-        `^Splice junction.*Strand${strand === "+" ? "\\+ \\(forward\\)" : "- \\(reverse\\)"}.*Support${support} alignments$`,
+        `^Splice junction.*Strand${strand === "+" ? String.raw`\+ \(forward\)` : String.raw`- \(reverse\)`}.*Support${support} alignments$`,
       ),
     );
   const withReverse = {

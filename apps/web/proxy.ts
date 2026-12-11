@@ -15,6 +15,7 @@ export const proxy: NextProxy = (request, event) => {
 export const config = {
   // Clerk's recommended matcher: every route except Next internals and static files.
   matcher: [
+    // oxlint-disable-next-line unicorn/prefer-string-raw -- Next reads the matcher statically and accepts only string literals.
     "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     "/api(.*)",
   ],

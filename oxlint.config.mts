@@ -274,6 +274,8 @@ export default {
     "unicorn/prefer-at": "error",
     // Use Number.isNaN and friends; the global versions coerce their argument first.
     "unicorn/prefer-number-properties": "error",
+    // Strings full of backslashes are written String.raw so they read as they match.
+    "unicorn/prefer-string-raw": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

@@ -83,7 +83,7 @@ export function getDefaultImageFilename(region: GenomicRegion) {
 // Keep a typed name readable, but drop its extension and characters file systems reject.
 function cleanFilename(filename: string, format: TrackImageFormat) {
   const name = Array.from(filename.trim().replace(new RegExp(`\\.${format}$`, "i"), ""), (char) =>
-    char < " " || char === "\u007f" || '<>:"/\\|?*'.includes(char) ? "_" : char,
+    char < " " || char === "\u007f" || String.raw`<>:"/\|?*`.includes(char) ? "_" : char,
   ).join("");
   return name.replaceAll(/^[\s.]+|[\s.]+$/g, "").slice(0, 180);
 }
