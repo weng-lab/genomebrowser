@@ -144,10 +144,12 @@ describe("DownloadImageDialog opened from the Manage group", () => {
     const browserStore = mountControls();
     act(() => browserStore.setState({ isLoading: true }));
     act(() => getButton("Download image").click());
-    expect(getButton("Download SVG").disabled).toBe(true);
+    expect(getButton("Download SVG").getAttribute("aria-disabled")).toBe("true");
     expect(dialog()?.textContent).toContain("Waiting for tracks to finish loading");
+    act(() => getButton("Download SVG").click());
+    expect(hook.download).not.toHaveBeenCalled();
     act(() => browserStore.setState({ isLoading: false }));
-    expect(getButton("Download SVG").disabled).toBe(false);
+    expect(getButton("Download SVG").getAttribute("aria-disabled")).toBe("false");
   });
 
   it("does not start a download when closed before preparation begins", async () => {
@@ -222,6 +224,25 @@ describe("DownloadImageForm in a host's own panel", () => {
     expect(hook.download).toHaveBeenCalledOnce();
     expect(container?.textContent).not.toContain("Downloaded");
     expect(getFilenameField().value).toBe("");
+  });
+
+  it("keeps focus on the download button and announces the result in one status", async () => {
+    mount(<PanelHost browserStore={createTestBrowserStore()} />);
+    const status = container!.querySelector("output")!;
+    expect(status.textContent).toBe("");
+
+    const button = getButton("Download SVG");
+    button.focus();
+    act(() => button.click());
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(button);
+    expect(container!.querySelector("output")).toBe(status);
+    expect(status.textContent).toBe("Preparing image…");
+
+    await settle();
+    expect(document.activeElement).toBe(button);
+    expect(container!.querySelector("output")).toBe(status);
+    expect(status.textContent).toBe("Downloaded SVG image.");
   });
 
   it("does not confirm a download that fails", async () => {

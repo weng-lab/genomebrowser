@@ -258,7 +258,8 @@ export function TabbedPanel({
                         // Backspace too: a Mac keyboard's delete key sends it.
                         if (event.key === "Delete" || event.key === "Backspace") {
                           event.preventDefault();
-                          closeAndFocusNext(tab.id);
+                          // Holding the key closes one tab, not each tab that takes focus after it.
+                          if (!event.repeat) closeAndFocusNext(tab.id);
                           return;
                         }
                         const step = moveStep(event);
@@ -268,11 +269,16 @@ export function TabbedPanel({
                         moveFromKeyboard(tab.id, step);
                       }}
                       // A middle click closes a tab, as in an editor. Focus moves to the next
-                      // tab only when the closed one held it, so a middle click from elsewhere
-                      // on the page leaves focus where it was.
+                      // tab only when the closed tab or its panel held it, so a middle click
+                      // from elsewhere on the page leaves focus where it was.
                       onAuxClick={(event: MouseEvent<HTMLElement>) => {
                         if (event.button !== 1) return;
-                        if (event.currentTarget.contains(document.activeElement)) {
+                        const holdsFocus = (element: Element | null) =>
+                          element?.contains(document.activeElement) ?? false;
+                        if (
+                          holdsFocus(event.currentTarget) ||
+                          holdsFocus(document.getElementById(panelId(tab.id)))
+                        ) {
                           closeAndFocusNext(tab.id);
                         } else {
                           onClose(tab.id);
