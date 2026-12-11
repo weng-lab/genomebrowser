@@ -236,6 +236,7 @@ export default {
     "prefer-promise-reject-errors": "error",
     "promise/no-multiple-resolved": "error",
     "promise/no-return-in-finally": "error",
+    "oxc/no-accumulating-spread": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
