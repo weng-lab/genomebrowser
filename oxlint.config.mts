@@ -170,6 +170,8 @@ export default {
     "vitest/valid-expect": ["error", { maxArgs: 2 }],
     "vitest/no-standalone-expect": "error",
     "vitest/require-to-throw-message": "error",
+    // Off: table-driven tests branch per case on purpose, and every branch runs for some case.
+    "vitest/no-conditional-expect": "off",
     // Tests also assert through expect-named helpers such as expectResult.
     "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*", "**.expect*"] }],
     "no-unused-vars": "error",
