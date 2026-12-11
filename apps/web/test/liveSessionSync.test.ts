@@ -563,10 +563,10 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     expect(syncKey(heightOnlyDoc)).toBe(syncKey(base));
 
     // Region pans produce a browser.region sync patch and update syncKey.
-    stores.useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 9_000, end: 12_000 });
+    stores.useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 9000, end: 12_000 });
     const pannedDoc = { name: "Test", snapshot: snapshot(stores) };
     expect(diffSessionPatch(base, pannedDoc)).toEqual({
-      browser: { region: { chromosome: "chr1", start: 9_000, end: 12_000 } },
+      browser: { region: { chromosome: "chr1", start: 9000, end: 12_000 } },
     });
     expect(syncKey(pannedDoc)).not.toBe(syncKey(base));
 
@@ -650,7 +650,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     const saveB = crypto.randomUUID();
 
     // 1) Tab A saves region A, but its HTTP response is lost.
-    const regionA = { chromosome: "chr1", start: 1_000, end: 2_000 };
+    const regionA = { chromosome: "chr1", start: 1000, end: 2000 };
     const first = await service.patch(created.id, {
       clientId: clientA,
       saveId: saveA,
@@ -659,7 +659,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     expect(first.revision).toBe(2);
 
     // 2) Tab B then saves region B.
-    const regionB = { chromosome: "chr2", start: 3_000, end: 4_000 };
+    const regionB = { chromosome: "chr2", start: 3000, end: 4000 };
     const second = await service.patch(created.id, {
       clientId: clientB,
       saveId: saveB,

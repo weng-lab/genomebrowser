@@ -79,7 +79,7 @@ function context(
     },
     demand: {
       basePairDetail: true,
-      assembly: { id: "test", chromosomes: { chr17: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr17: 1000 } },
       region,
       visibleRegion: region,
       width: 100,

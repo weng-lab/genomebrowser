@@ -2,7 +2,7 @@ import { createClient } from "redis";
 
 // Imported by both Next.js and Eve's Nitro runtime, so this file cannot import `server-only`.
 
-const timeoutMs = 5_000;
+const timeoutMs = 5000;
 
 function createAccessClient(url: string) {
   return createClient({

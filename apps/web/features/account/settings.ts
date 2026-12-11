@@ -13,7 +13,7 @@ export const defaultAccountSettings: AccountSettings = { remoteControl: true };
  * The user's standing instructions for the agent, like an `AGENTS.md` of their
  * own: tone, defaults, habits. Empty when they have none.
  */
-export const agentPreferencesSchema = z.strictObject({ text: z.string().max(1_000) });
+export const agentPreferencesSchema = z.strictObject({ text: z.string().max(1000) });
 export type AgentPreferences = z.infer<typeof agentPreferencesSchema>;
 
 /** Why the settings could not be read or saved. `UNAVAILABLE` may succeed on retry. */

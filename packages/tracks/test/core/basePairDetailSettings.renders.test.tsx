@@ -29,7 +29,7 @@ it("updates both settings controls without rendering track content for an unchan
     render: { full: SettingsRenderer },
   });
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 0, end: 240 },
     trackWidth: 1000,
   });
@@ -59,7 +59,7 @@ it("updates both settings controls without rendering track content for an unchan
 
 it("updates the open dynseq letter control without rendering its settings or track", async () => {
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 0, end: 240 },
     trackWidth: 1000,
   });

@@ -103,7 +103,7 @@ describe("visible row-derived track height", () => {
     });
     const trackStore = createTrackStore({ modules: [module], tracks: [track] });
     const browserStore = createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
       region: { chromosome: "chr1", start: 325, end: 375 },
       trackWidth: 100,
     });

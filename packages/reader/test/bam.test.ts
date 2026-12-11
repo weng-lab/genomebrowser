@@ -103,10 +103,10 @@ function fixture(
     int(2),
     int(5),
     new TextEncoder().encode("chr1\0"),
-    int(10000),
+    int(10_000),
     int(options.secondReference?.length ?? 5),
     new TextEncoder().encode(options.secondReference ?? "chr2\0"),
-    int(10000),
+    int(10_000),
   );
   const ops = options.longCigar
     ? [
@@ -312,7 +312,7 @@ describe("BAM regional reader", () => {
     expect(await file.read({ ...region, start: 0, end: 100 })).toEqual([]);
     expect(await file.read({ ...region, start: 126, end: 200 })).toEqual([]);
     expect(await file.read({ ...region, chromosome: "missing" })).toEqual([]);
-    expect(await file.read({ ...region, start: 10000, end: 10001 })).toEqual([]);
+    expect(await file.read({ ...region, start: 10_000, end: 10_001 })).toEqual([]);
     const unmapped = fixture({ flags: 4 });
     mockFiles(unmapped.bam, unmapped.bai);
     expect(await createBamFile({ url, indexUrl }).read(region)).toEqual([]);
@@ -396,21 +396,23 @@ describe("BAM regional reader", () => {
     );
     mockFiles(bam, bai);
     const file = createBamFile({ url, indexUrl });
-    const records = await file.read({ chromosome: "21", start: 33019935, end: 33021000 });
+    const records = await file.read({ chromosome: "21", start: 33_019_935, end: 33_021_000 });
     // Independently counted by sequentially scanning the decompressed UCSC BAM.
     expect(records).toHaveLength(916);
     expect(records[0]).toMatchObject({
       chromosome: "21",
-      start: 33019935,
-      end: 33020011,
+      start: 33_019_935,
+      end: 33_020_011,
       readName: "SRR010939.15011799",
       flags: 35,
       mappingQuality: 99,
-      mate: { chromosome: "21", start: 33019946, strand: "-", unmapped: false },
+      mate: { chromosome: "21", start: 33_019_946, strand: "-", unmapped: false },
     });
     expect(records[0].sequence).toHaveLength(76);
-    expect(records.every((record) => record.start < 33021000 && record.end > 33019935)).toBe(true);
-    const prefixed = await file.read({ chromosome: "chr21", start: 33019935, end: 33021000 });
+    expect(records.every((record) => record.start < 33_021_000 && record.end > 33_019_935)).toBe(
+      true,
+    );
+    const prefixed = await file.read({ chromosome: "chr21", start: 33_019_935, end: 33_021_000 });
     expect(prefixed).toHaveLength(916);
     expect(prefixed[0]).toMatchObject({
       chromosome: "chr21",
@@ -428,7 +430,7 @@ function noise(length: number) {
   const bytes = new Uint8Array(length);
   let state = 1;
   for (let i = 0; i < length; i++) {
-    state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+    state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
     bytes[i] = state >>> 24;
   }
   return bytes;
@@ -442,7 +444,7 @@ function spacedFixture(count: number, options: { fillerBlocks?: number; padding?
     int(1),
     int(5),
     new TextEncoder().encode("chr1\0"),
-    int(10000),
+    int(10_000),
   );
   const blocks = [bgzf(header)];
   let offset = BigInt(blocks[0].length);
@@ -462,7 +464,7 @@ function spacedFixture(count: number, options: { fillerBlocks?: number; padding?
     blocks.push(block);
     offset += BigInt(block.length);
     for (let j = 0; j < (options.fillerBlocks ?? 0); j++) {
-      const filler = bgzf(noise(60000));
+      const filler = bgzf(noise(60_000));
       blocks.push(filler);
       offset += BigInt(filler.length);
     }
@@ -481,7 +483,7 @@ function holdRanges() {
     });
   return { pending, hold };
 }
-const spacedRegion = { chromosome: "chr1", start: 0, end: 10000 };
+const spacedRegion = { chromosome: "chr1", start: 0, end: 10_000 };
 
 describe("BAM chunk requests", () => {
   it("reads nearby chunks in one request", async () => {
@@ -522,7 +524,7 @@ describe("BAM chunk requests", () => {
   it.each([0, 1])(
     "fetches only the missing suffix of a large final block (filler blocks=%s)",
     async (fillerBlocks) => {
-      const { bam, bai } = spacedFixture(1, { padding: 50000, fillerBlocks });
+      const { bam, bai } = spacedFixture(1, { padding: 50_000, fillerBlocks });
       const mock = mockFiles(bam, bai);
       const file = createBamFile({ url, indexUrl });
       await file.getHeader();
@@ -536,8 +538,8 @@ describe("BAM chunk requests", () => {
         .filter(([input]) => input === url)
         .map(([, init]) => new Headers(init?.headers).get("range"));
       expect(ranges).toEqual([
-        `bytes=${blockStart}-${blockStart + 32768 - 1}`,
-        `bytes=${blockStart + 32768}-${blockStart + blockSize - 1}`,
+        `bytes=${blockStart}-${blockStart + 32_768 - 1}`,
+        `bytes=${blockStart + 32_768}-${blockStart + blockSize - 1}`,
       ]);
     },
   );
@@ -672,8 +674,8 @@ describe("BAM header access", () => {
     expect(header).toEqual({
       text: "@HD\tVN:1.6\n",
       references: [
-        { name: "chr1", length: 10000 },
-        { name: "chr2", length: 10000 },
+        { name: "chr1", length: 10_000 },
+        { name: "chr2", length: 10_000 },
       ],
     });
     expect(fetch.mock.calls.some(([url]) => url === indexUrl)).toBe(false);

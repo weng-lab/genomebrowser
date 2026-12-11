@@ -36,7 +36,7 @@ afterEach(() => {
 it("shares automatic height without competing when browser row counts differ", async () => {
   const createView = () =>
     createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 10000 } },
+      assembly: { id: "test", chromosomes: { chr1: 10_000 } },
       region: { chromosome: "chr1", start: 0, end: 1000 },
       trackWidth: 1000,
     });

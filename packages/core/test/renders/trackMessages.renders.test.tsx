@@ -32,7 +32,7 @@ afterEach(() => probe?.unmount());
 
 it("centers messages, restores full text after resizing, and permits panning from truncated text", async () => {
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 200,
   });

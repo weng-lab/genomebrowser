@@ -124,7 +124,7 @@ describe("browser panning", () => {
       root?.render(
         <Harness
           svg={svg}
-          region={{ chromosome: "chr1", start: 1_000, end: 1_400 }}
+          region={{ chromosome: "chr1", start: 1000, end: 1400 }}
           trackWidth={200}
           getContentOffset={getContentOffset}
           setContentOffset={setContentOffset}
@@ -138,7 +138,7 @@ describe("browser panning", () => {
     expect(setRegion).toHaveBeenCalledWith({
       chromosome: "chr1",
       start: 960,
-      end: 1_360,
+      end: 1360,
     });
     // The content transform resets the offset when the new region renders.
     expect(contentOffset).toBe(20);
@@ -221,7 +221,7 @@ describe("browser panning", () => {
       await renderPan({
         svg: interaction.svg,
         region: { chromosome: "chr1", start: 20, end: 21 },
-        trackWidth: 1_000,
+        trackWidth: 1000,
         getContentOffset: interaction.getContentOffset,
         setContentOffset: interaction.setContentOffset,
         setRegion,

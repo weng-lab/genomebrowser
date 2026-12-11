@@ -357,8 +357,8 @@ describe("browser settings workflows", () => {
 async function mountBrowser(useTrackStore: ReturnType<typeof createTrackStore>) {
   useBrowserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
-    trackWidth: 1_000,
+    region: { chromosome: "chr1", start: 1000, end: 2000 },
+    trackWidth: 1000,
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -377,7 +377,7 @@ async function openSettings(title: string) {
 async function blockInteractions() {
   holdFetch = true;
   await act(async () =>
-    useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 5_000, end: 6_000 }),
+    useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 5000, end: 6000 }),
   );
   expect(useBrowserStore.getState().isLoading).toBe(true);
 }

@@ -246,6 +246,16 @@ export default {
     curly: "error",
     // Type imports are whole `import type` statements, never inline `type` specifiers.
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
+    // Genomic coordinates read as 248_956_422, not 248956422. Hex constants such as file-format
+    // magic numbers stay whole so they match their specs and stay searchable; hex that already
+    // has separators groups 16-bit words.
+    "unicorn/numeric-separators-style": [
+      "error",
+      {
+        hexadecimal: { onlyIfContainsSeparator: true, groupLength: 4 },
+        binary: { onlyIfContainsSeparator: true },
+      },
+    ],
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

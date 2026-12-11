@@ -75,7 +75,7 @@ export async function connectDatabase(env: Env): Promise<Pool> {
   const pool = new Pool({
     ...config,
     max: 5,
-    idleTimeoutMillis: 5_000,
+    idleTimeoutMillis: 5000,
     connectionTimeoutMillis: 10_000,
   });
   // The pool discards idle connections that the database closes. Unhandled, the error would end the process.

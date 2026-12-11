@@ -122,7 +122,7 @@ afterEach(async () => {
 async function mount({ withBrowser = true, withRuler = false } = {}) {
   const svgRef = createRef<SVGSVGElement>();
   const useBrowserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     marginWidth: 100,
     trackWidth: 800,

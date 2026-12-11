@@ -50,8 +50,8 @@ describe("GenomeBrowser region windows", () => {
     });
     const browserStore = createBrowserStore({
       marginWidth: 50,
-      assembly: { id: "test", chromosomes: { chr1: 2000000 } },
-      region: { chromosome: "chr1", start: 500000, end: 600000 },
+      assembly: { id: "test", chromosomes: { chr1: 2_000_000 } },
+      region: { chromosome: "chr1", start: 500_000, end: 600_000 },
       trackWidth: 1000,
     });
     const trackStore = createTrackStore({
@@ -107,7 +107,7 @@ describe("GenomeBrowser region windows", () => {
     const track = module.create({ base: { id: "bounded", title: "Bounded" }, config: {} });
     const browserStore = createBrowserStore({
       marginWidth: 50,
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
       region: { chromosome: "chr1", start: 0, end: 100 },
       trackWidth: 100,
     });
@@ -196,7 +196,7 @@ describe("GenomeBrowser region windows", () => {
     ).toBe(true);
 
     await act(async () => {
-      browserStore.getState().setRegion({ chromosome: "chr1", start: 900, end: 1_000 });
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 900, end: 1000 });
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -209,7 +209,7 @@ describe("GenomeBrowser region windows", () => {
           basePairDetail: true,
           assembly: browserStore.getState().assembly,
           visibleRegion: browserStore.getState().region,
-          region: { chromosome: "chr1", start: 800, end: 1_000 },
+          region: { chromosome: "chr1", start: 800, end: 1000 },
           width: 400,
         },
       }),
@@ -231,8 +231,8 @@ describe("GenomeBrowser region windows", () => {
     const track = module.create({ base: { id: "unchanged", title: "Unchanged" }, config: {} });
     const browserStore = createBrowserStore({
       marginWidth: 50,
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
-      region: { chromosome: "chr1", start: 0, end: 1_000 },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
+      region: { chromosome: "chr1", start: 0, end: 1000 },
       trackWidth: 100,
     });
     const trackStore = createTrackStore({ modules: [module], tracks: [track] });
@@ -270,7 +270,7 @@ describe("GenomeBrowser region windows", () => {
     });
 
     // The whole chromosome is already visible, so the drag cannot move at all.
-    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 1_000 });
+    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 1000 });
     expect(fetch).toHaveBeenCalledOnce();
     expect(container?.querySelector('[role="status"]')).toBeNull();
     expect(container?.querySelector('[data-testid="render-width"]')?.getAttribute("width")).toBe(
@@ -294,7 +294,7 @@ describe("GenomeBrowser region windows", () => {
     const track = module.create({ base: { id: "pending", title: "Pending" }, config: {} });
     const browserStore = createBrowserStore({
       marginWidth: 50,
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
       region: { chromosome: "chr1", start: 100, end: 200 },
       trackWidth: 100,
     });

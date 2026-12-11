@@ -35,7 +35,7 @@ it.each(["API ungroup", "menu extraction", "delete child", "batched ID reuse"])(
       trackSets: [{ id: "track-set-1", title: "Original set", trackIds: ["one", "two"] }],
     });
     const browserStore = createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 10000 } },
+      assembly: { id: "test", chromosomes: { chr1: 10_000 } },
       region: { chromosome: "chr1", start: 1000, end: 2000 },
       trackWidth: 600,
     });
@@ -109,7 +109,7 @@ it.each(["API ungroup", "menu extraction", "delete child", "batched ID reuse"])(
 
 it("sorts only the selected set by child metadata and respects pinning", async () => {
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 600,
   });

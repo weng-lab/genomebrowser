@@ -8,7 +8,7 @@ export function tabLeaseKey(namespace: string, sessionId: string) {
   return `${namespace}:lease:${sessionId}`;
 }
 
-const pollMs = 1_000;
+const pollMs = 1000;
 
 function sleep(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
@@ -54,7 +54,7 @@ export async function tabPresence(
           }
         }
       },
-      { timeoutMs: graceMs + 5_000, signal },
+      { timeoutMs: graceMs + 5000, signal },
     );
   } catch (error) {
     // A check cut short by `signal` is not a Redis failure.

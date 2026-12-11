@@ -12,7 +12,7 @@ import { exportTrackSvg } from "../exportTrackSvg";
 
 const region = { chromosome: "chr17", start: 43_000_000, end: 43_100_000 };
 const zoomed = { ...region, start: 43_050_000, end: 43_051_000 };
-const empty = { ...region, start: 0, end: 1_000 };
+const empty = { ...region, start: 0, end: 1000 };
 const wide = { ...region, start: 41_000_000, end: 46_000_000 };
 const { tracks } = createClinGenTrackSet();
 
@@ -49,8 +49,8 @@ it("decodes each hg38 schema, preserving source colors, coordinates and case-sen
   expect(decoded[0][0]).toMatchObject({
     dataset: "clinGenHaplo",
     name: "BRCA1",
-    start: 43044294,
-    end: 43170327,
+    start: 43_044_294,
+    end: 43_170_327,
     haploScore: "3",
     mondoID: "MONDO:0700268",
     color: "rgb(255,0,0)",
@@ -72,7 +72,7 @@ it("decodes each hg38 schema, preserving source colors, coordinates and case-sen
   ]);
   expect(decoded[3][0]).toMatchObject({
     dataset: "clinGenCspec",
-    end: 43170245,
+    end: 43_170_245,
     status: "Released",
     color: "rgb(0,0,0)",
   });

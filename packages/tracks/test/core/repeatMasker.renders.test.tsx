@@ -22,7 +22,7 @@ it("budgets visual settings and view switches without losing display, callbacks,
   const fetch = serveRepeatMasker(),
     onClick = vi.fn();
   const browserStore = createBrowserStore({
-    assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+    assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
     region: { chromosome: "chr1", start: 0, end: 3000 },
     trackWidth: 1000,
   });
@@ -169,7 +169,7 @@ it("cancels a pending source switch and ignores its late response", async () => 
     return network(input, init);
   });
   const browserStore = createBrowserStore({
-    assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+    assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
     region: { chromosome: "chr1", start: 0, end: 3000 },
     trackWidth: 1000,
   });
@@ -203,8 +203,8 @@ it("keeps Joined summary interactions and tooltips distinct across view changes"
   const onClick = vi.fn();
   const onHover = vi.fn();
   const browserStore = createBrowserStore({
-    assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
-    region: { chromosome: "chr1", start: 0, end: 60000 },
+    assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
+    region: { chromosome: "chr1", start: 0, end: 60_000 },
     trackWidth: 1000,
   });
   const track = module.create(

@@ -42,7 +42,7 @@ it("switches ruler, BAM and dynseq together and reuses sequence through width-on
     { ...region, sequence: "A".repeat(region.end - region.start) },
   ]);
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 0, end: 101 },
     trackWidth: 1000,
   });

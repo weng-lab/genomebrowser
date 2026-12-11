@@ -18,11 +18,11 @@ describe("parseRegion", () => {
   });
 
   it.each([
-    ["colon-and-dash", "chr12:53372922-53423700", "chr12", 53372922, 53423700],
-    ["colon-and-dash with commas", "chr12:53,372,922-53,423,700", "chr12", 53372922, 53423700],
-    ["tab-delimited", "chr12\t53372922\t53423700", "chr12", 53372922, 53423700],
-    ["space-delimited", "chr12 53372922 53423700", "chr12", 53372922, 53423700],
-    ["varied whitespace", "chr12 \t 53,372,922   53,423,700", "chr12", 53372922, 53423700],
+    ["colon-and-dash", "chr12:53372922-53423700", "chr12", 53_372_922, 53_423_700],
+    ["colon-and-dash with commas", "chr12:53,372,922-53,423,700", "chr12", 53_372_922, 53_423_700],
+    ["tab-delimited", "chr12\t53372922\t53423700", "chr12", 53_372_922, 53_423_700],
+    ["space-delimited", "chr12 53372922 53423700", "chr12", 53_372_922, 53_423_700],
+    ["varied whitespace", "chr12 \t 53,372,922   53,423,700", "chr12", 53_372_922, 53_423_700],
     ["surrounding whitespace", " \n\tchr12 100 200\t ", "chr12", 100, 200],
     ["punctuation whitespace", " chr12 \t:  1,000 \n-\t2,000 ", "chr12", 1000, 2000],
     ["chromosome case", "ChrX:10-20", "ChrX", 10, 20],
@@ -71,7 +71,7 @@ describe("display regions", () => {
     ["one hundred bases", { chromosome: "chr1", start: 100, end: 200 }, "chr1:101-200"],
     [
       "grouped digits",
-      { chromosome: "chr12", start: 53372921, end: 53423700 },
+      { chromosome: "chr12", start: 53_372_921, end: 53_423_700 },
       "chr12:53,372,922-53,423,700",
     ],
   ])("round-trips %s through one-based text", (_name, region, text) => {
@@ -82,7 +82,7 @@ describe("display regions", () => {
   it("formats without digit grouping on request", () => {
     expect(
       formatDisplayRegion(
-        { chromosome: "chr12", start: 53372921, end: 53423700 },
+        { chromosome: "chr12", start: 53_372_921, end: 53_423_700 },
         { grouping: false },
       ),
     ).toBe("chr12:53372922-53423700");
@@ -98,8 +98,8 @@ describe("display regions", () => {
   it("reads three whitespace-delimited fields as zero-based BED coordinates", () => {
     expect(parseDisplayRegion("chr12\t53372922\t53423700")).toEqual({
       chromosome: "chr12",
-      start: 53372922,
-      end: 53423700,
+      start: 53_372_922,
+      end: 53_423_700,
     });
   });
 

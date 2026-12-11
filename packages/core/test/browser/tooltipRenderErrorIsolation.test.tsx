@@ -66,8 +66,8 @@ beforeEach(async () => {
   });
   useBrowserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
-    trackWidth: 1_000,
+    region: { chromosome: "chr1", start: 1000, end: 2000 },
+    trackWidth: 1000,
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -134,9 +134,9 @@ describe("tooltip failures through a registered module", () => {
     const reportCount = reports.mock.calls.length;
     await event("broken", "mousemove", 120);
     await act(async () =>
-      useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 1_100, end: 2_100 }),
+      useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 1100, end: 2100 }),
     );
-    expect(useBrowserStore.getState().region.start).toBe(1_100);
+    expect(useBrowserStore.getState().region.start).toBe(1100);
     expect(document.body.textContent).not.toContain("Tooltip unavailable");
     expect(reports.mock.calls).toHaveLength(reportCount);
   });

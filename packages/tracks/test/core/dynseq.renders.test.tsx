@@ -25,7 +25,7 @@ afterEach(() => probe?.unmount());
 
 it("budgets a zoom from signal to sequence through the browser store", async () => {
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 0, end: 1000 },
     trackWidth: 600,
   });

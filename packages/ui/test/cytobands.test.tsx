@@ -73,12 +73,12 @@ describe("Cytobands rendering", () => {
       band(chromosome, 350, 400, "p12", "stalk"),
       band(chromosome, 500, 600, "q11", "acen"),
       band(chromosome, -100, 50, "clipped-left", "gneg"),
-      band(chromosome, 900, 1_100, "clipped-right", "gneg"),
+      band(chromosome, 900, 1100, "clipped-right", "gneg"),
       band(chromosome, 800, 700, "reversed", "gneg"),
       band("chrOther", 0, 100, "mismatch", "gneg"),
     ] satisfies readonly Cytoband[];
 
-    render({ chromosome, chromosomeLength: 1_000, bands, width: 1_000, height: 30 });
+    render({ chromosome, chromosomeLength: 1000, bands, width: 1000, height: 30 });
 
     const renderedBands = [...(container?.querySelectorAll("[data-stain]") ?? [])];
     expect(renderedBands.map((item) => item.getAttribute("data-stain"))).toEqual([

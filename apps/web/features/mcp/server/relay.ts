@@ -135,7 +135,7 @@ function aborted<A>(signal: AbortSignal, value: A) {
 }
 
 export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
-  const timeoutMs = options.commandTimeoutMs ?? 5_000;
+  const timeoutMs = options.commandTimeoutMs ?? 5000;
   const maxPending = options.maxPendingPerSession ?? 32;
   const heartbeatMs = options.heartbeatIntervalMs ?? 15_000;
   const lifetimeMs = options.streamLifetimeMs ?? 240_000;

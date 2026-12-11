@@ -42,7 +42,7 @@ function context(
       region: testRegion,
       visibleRegion: testRegion,
       width: 1000,
-      assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+      assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
       basePairDetail: false,
     },
   };
@@ -194,7 +194,7 @@ describe("RepeatMasker public module", () => {
   });
 
   it("uses bounded summaries for either source and avoids raw reads when joined zooms are absent", async () => {
-    const wide = { chromosome: "chr1", start: 0, end: 248956422 };
+    const wide = { chromosome: "chr1", start: 0, end: 248_956_422 };
     serveRepeatMasker();
     const standard = await module.fetch(context({}, wide));
     expect(standard).toMatchObject({ view: "standard", data: { kind: "summary" } });

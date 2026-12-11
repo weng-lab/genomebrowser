@@ -136,7 +136,7 @@ describe("built-in assembly definitions", () => {
         "chrM",
       ],
       "chr1",
-      248956422,
+      248_956_422,
     ],
     [
       "mm10",
@@ -166,17 +166,29 @@ describe("built-in assembly definitions", () => {
         "chrM",
       ],
       "chr19",
-      61431566,
+      61_431_566,
     ],
-    ["ce11", ce11, ["chrI", "chrII", "chrIII", "chrIV", "chrV", "chrX", "chrM"], "chrV", 20924180],
+    [
+      "ce11",
+      ce11,
+      ["chrI", "chrII", "chrIII", "chrIV", "chrV", "chrX", "chrM"],
+      "chrV",
+      20_924_180,
+    ],
     [
       "dm6",
       dm6,
       ["chr2L", "chr2R", "chr3L", "chr3R", "chr4", "chrX", "chrY", "chrM"],
       "chr3R",
-      32079331,
+      32_079_331,
     ],
-    ["tair10", tair10, ["Chr1", "Chr2", "Chr3", "Chr4", "Chr5", "ChrM", "ChrC"], "Chr5", 26975502],
+    [
+      "tair10",
+      tair10,
+      ["Chr1", "Chr2", "Chr3", "Chr4", "Chr5", "ChrM", "ChrC"],
+      "Chr5",
+      26_975_502,
+    ],
   ] as const)(
     "exports the complete canonical key set and a representative bound for %s",
     (id, assembly, expectedKeys, chromosome, length) => {
@@ -189,9 +201,9 @@ describe("built-in assembly definitions", () => {
   );
 
   it("keeps preset chromosome names case-sensitive", () => {
-    expect(ce11.chromosomes.chrI).toBe(15072434);
+    expect(ce11.chromosomes.chrI).toBe(15_072_434);
     expect(ce11.chromosomes.chri).toBeUndefined();
-    expect(tair10.chromosomes.Chr1).toBe(30427671);
+    expect(tair10.chromosomes.Chr1).toBe(30_427_671);
     expect(tair10.chromosomes.chr1).toBeUndefined();
   });
 });

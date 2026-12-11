@@ -171,7 +171,7 @@ function Host({ browserStore }: { browserStore: BrowserStoreInstance }) {
 
 function mountControls(): BrowserStoreInstance {
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+    assembly: { id: "test", chromosomes: { chr1: 1000 } },
     region: { chromosome: "chr1", start: 100, end: 200 },
   });
   container = document.createElement("div");

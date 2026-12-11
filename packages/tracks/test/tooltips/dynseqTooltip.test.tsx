@@ -7,7 +7,7 @@ describe("dynseq tooltip", () => {
   it("shows a nucleotide's one-based position", () => {
     const markup = renderToStaticMarkup(
       <DynseqTooltip
-        item={{ position: 1_233, score: 0.5, base: "A" }}
+        item={{ position: 1233, score: 0.5, base: "A" }}
         context={{
           type: "dynseq",
           base: { id: "dynseq", title: "Dynseq", display: "full", height: 50, color: "#000000" },

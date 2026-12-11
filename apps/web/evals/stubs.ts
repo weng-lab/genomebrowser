@@ -15,7 +15,10 @@ export const browser: ToolStub[] = [
     id: "set-region",
     tool: tool("set_region"),
     outcome: {
-      response: { region: { chromosome: "chr17", start: 7661778, end: 7687538 }, clamped: false },
+      response: {
+        region: { chromosome: "chr17", start: 7_661_778, end: 7_687_538 },
+        clamped: false,
+      },
     },
   },
   { id: "list-tracks", tool: tool("list_tracks"), outcome: { response: { tracks } } },

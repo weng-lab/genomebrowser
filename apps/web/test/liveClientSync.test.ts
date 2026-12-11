@@ -281,20 +281,20 @@ it("syncs panning and browser edits across tabs via revision hints without echo,
     ...stored.snapshot,
     browser: {
       ...stored.snapshot.browser,
-      region: { chromosome: "chr7", start: 1_000, end: 2_000 },
+      region: { chromosome: "chr7", start: 1000, end: 2000 },
     },
   };
   LiveEventSource.broadcast(id, { type: "updated", revision: stored.revision });
   await vi.waitFor(() => {
     expect(clientA.stores().useBrowserStore.getState().region).toEqual({
       chromosome: "chr7",
-      start: 1_000,
-      end: 2_000,
+      start: 1000,
+      end: 2000,
     });
     expect(clientB.stores().useBrowserStore.getState().region).toEqual({
       chromosome: "chr7",
-      start: 1_000,
-      end: 2_000,
+      start: 1000,
+      end: 2000,
     });
   });
 

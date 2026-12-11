@@ -46,8 +46,8 @@ async function mount<Schema extends z.ZodObject>(
   });
   const useBrowserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
-    trackWidth: 1_000,
+    region: { chromosome: "chr1", start: 1000, end: 2000 },
+    trackWidth: 1000,
   });
   container = document.createElement("div");
   document.body.appendChild(container);

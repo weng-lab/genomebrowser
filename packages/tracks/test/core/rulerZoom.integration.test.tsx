@@ -83,7 +83,7 @@ it.each(["pointerup", "pointercancel", "Escape", "blur"])(
   async (finishEvent) => {
     const region = { chromosome: "chr1", start: 100, end: 1100 };
     const browserStore = createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 10000 } },
+      assembly: { id: "test", chromosomes: { chr1: 10_000 } },
       region,
       marginWidth: 100,
       trackWidth: 1000,

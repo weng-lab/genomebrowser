@@ -208,10 +208,10 @@ function createTrack(id: string, height: number) {
 
 function createBrowser() {
   return createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+    assembly: { id: "test", chromosomes: { chr1: 1000 } },
     region: { chromosome: "chr1", start: 0, end: 100 },
     marginWidth: 100,
-    trackWidth: 1_000,
+    trackWidth: 1000,
     titleSize: 10,
   });
 }

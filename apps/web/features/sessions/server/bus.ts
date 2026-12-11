@@ -107,7 +107,7 @@ export type RedisSessionBusOptions = {
  * reconnect and catch up from PostgreSQL.
  */
 export function createRedisSessionBus(options: RedisSessionBusOptions): SessionBus {
-  const timeoutMs = options.timeoutMs ?? 5_000;
+  const timeoutMs = options.timeoutMs ?? 5000;
   const eventChannel = (id: string) => `${options.namespace}:session-events:${id}`;
 
   let closed = false;

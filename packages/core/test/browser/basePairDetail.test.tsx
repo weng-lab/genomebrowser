@@ -39,7 +39,7 @@ function fixture(span = 100, width = 1000) {
     render: { full: DetailRenderer },
   });
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 0, end: span },
     trackWidth: width,
   });

@@ -20,7 +20,7 @@ reference.writeUInt32LE(1, 8);
 reference[16] = 4;
 reference.write("chr1", 17);
 reference.writeUInt32LE(25, 21);
-reference.writeUInt32LE(12000, 25);
+reference.writeUInt32LE(12_000, 25);
 reference.writeUInt32LE(1, 33);
 reference.writeUInt32LE(200, 37);
 reference.writeUInt32LE(60, 41);

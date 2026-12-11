@@ -287,8 +287,8 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
     const value = { tracks: [] };
     await reply("user_alice", id, { commandId: command.commandId, result: { ok: true, value } });
     expect(await call).toMatchObject({ structuredContent: value });
-    for (const { timeoutMs = 5_000 } of agentCommands) {
-      expect(timeoutMs / 1_000).toBeLessThan(mcp.maxDuration);
+    for (const { timeoutMs = 5000 } of agentCommands) {
+      expect(timeoutMs / 1000).toBeLessThan(mcp.maxDuration);
     }
 
     tab.close();
@@ -423,7 +423,7 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
     const oversized = await agentThread.POST(
       new Request(thread, {
         method: "POST",
-        body: JSON.stringify({ conversationId: "x".repeat(2_000) }),
+        body: JSON.stringify({ conversationId: "x".repeat(2000) }),
       }),
       params(id),
     );

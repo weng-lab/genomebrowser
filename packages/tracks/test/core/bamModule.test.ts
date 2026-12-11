@@ -41,7 +41,7 @@ function context(
       region,
       visibleRegion: region,
       width,
-      assembly: { id: "test", chromosomes: { chr1: 1000000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1_000_000 } },
     },
     resources: cache,
     signal,
@@ -127,14 +127,14 @@ describe("BAM module public contract", () => {
         },
         strandColors: { forward: "#3366cc", reverse: "#cc3333" },
         filters: { minimumMappingQuality: 0, includeDuplicates: true },
-        maxWindow: 50000,
+        maxWindow: 50_000,
       },
     });
     expect(
-      bamModule.create({ ...input, config: { ...input.config, maxWindow: 100000 } }).config
+      bamModule.create({ ...input, config: { ...input.config, maxWindow: 100_000 } }).config
         .maxWindow,
-    ).toBe(100000);
-    for (const maxWindow of [0, 1.5, 100001]) {
+    ).toBe(100_000);
+    for (const maxWindow of [0, 1.5, 100_001]) {
       expect(() => bamModule.create({ ...input, config: { ...input.config, maxWindow } })).toThrow(
         "bam input is invalid: config.maxWindow",
       );

@@ -13,16 +13,16 @@ describe("shared coordinate helpers", () => {
   });
 
   it("scales client coordinates into track coordinates", () => {
-    expect(clientXToTrackX(150, { left: 100, width: 200 }, 1_000)).toBe(250);
+    expect(clientXToTrackX(150, { left: 100, width: 200 }, 1000)).toBe(250);
   });
 
   it("returns zero for non-positive rendered width", () => {
-    expect(clientXToTrackX(150, { left: 100, width: 0 }, 1_000)).toBe(0);
-    expect(clientXToTrackX(150, { left: 100, width: -10 }, 1_000)).toBe(0);
+    expect(clientXToTrackX(150, { left: 100, width: 0 }, 1000)).toBe(0);
+    expect(clientXToTrackX(150, { left: 100, width: -10 }, 1000)).toBe(0);
   });
 
   it("does not clamp coordinates outside the rendered bounds", () => {
-    expect(clientXToTrackX(50, { left: 100, width: 200 }, 1_000)).toBe(-250);
-    expect(clientXToTrackX(350, { left: 100, width: 200 }, 1_000)).toBe(1_250);
+    expect(clientXToTrackX(50, { left: 100, width: 200 }, 1000)).toBe(-250);
+    expect(clientXToTrackX(350, { left: 100, width: 200 }, 1000)).toBe(1250);
   });
 });

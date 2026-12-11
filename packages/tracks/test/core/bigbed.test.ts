@@ -44,7 +44,7 @@ function createContext(
     },
     demand: {
       basePairDetail: true,
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
       region,
       visibleRegion: region,
       width: 100,
@@ -125,7 +125,7 @@ describe("BigBed parse guidance", () => {
       throw new Error("Expected an invalid color");
     }
     const error = new BigBedParseError(result.error, {
-      region: { chromosome: "chr12", start: 53379407, end: 53380249 },
+      region: { chromosome: "chr12", start: 53_379_407, end: 53_380_249 },
       column: 9,
       field: "color",
       value: "61.1871",

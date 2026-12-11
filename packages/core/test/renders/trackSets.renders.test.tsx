@@ -94,7 +94,7 @@ it("hides set children from layout and fetch demand without destroying their set
     trackSets: [{ id: "set", title: "Signals", trackIds: ["one", "two", "three"], visible: false }],
   });
   const useBrowserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 800,
   });
@@ -164,7 +164,7 @@ it("cancels hidden children and ignores a late response while preserving healthy
     trackSets: [{ id: "set", title: "Signals", trackIds: ["one", "two", "three"] }],
   });
   const useBrowserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 800,
   });
@@ -189,7 +189,7 @@ it("previews and commits membership drags without refetching, and cancels stale 
     trackSets: [{ id: "set", title: "Signals", trackIds: ["one", "two", "three"] }],
   });
   const useBrowserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 800,
   });
@@ -359,7 +359,7 @@ it("moves and pins the whole set from its keyboard menu while respecting pinned 
     ],
   });
   const useBrowserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 800,
   });
@@ -412,7 +412,7 @@ it("keeps expanded track sets flush with the plot and aligns standalone data", a
     trackSets: [{ id: "set", title: "Signals", trackIds: ["one", "two", "three"] }],
   });
   const useBrowserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 800,
   });

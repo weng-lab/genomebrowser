@@ -476,7 +476,7 @@ function serializeImage(image: SVGSVGElement, width: number, height: number) {
 export type SvgImage = ReturnType<typeof serializeImage>;
 
 // Common browser canvas limits; larger canvases fail or encode blank images.
-const MAX_CANVAS_SIDE = 32767;
+const MAX_CANVAS_SIDE = 32_767;
 const MAX_CANVAS_AREA = 268_435_456;
 
 export async function svgToPng(svg: SvgImage, signal: AbortSignal, scale = 1): Promise<Blob> {

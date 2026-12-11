@@ -28,8 +28,8 @@ describe("track tooltip formatters", () => {
   });
 
   it("shows zero-based, half-open intervals as one-based positions", () => {
-    expect(formatGenomicInterval(1233, 56789, "chr2")).toBe("chr2:1,234–56,789");
-    expect(formatGenomicInterval(1233, 56789)).toBe("1,234–56,789");
+    expect(formatGenomicInterval(1233, 56_789, "chr2")).toBe("chr2:1,234–56,789");
+    expect(formatGenomicInterval(1233, 56_789)).toBe("1,234–56,789");
     expect(formatGenomicInterval(0, 1, "chr1")).toBe("chr1:1–1");
   });
 });

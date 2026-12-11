@@ -51,7 +51,7 @@ describe("TrackSettingsColorField", () => {
     expect(input.value).toBe("#abc");
     expect(document.body.textContent).toContain("Enter a six-digit hexadecimal color");
     act(() => {
-      vi.advanceTimersByTime(1_000);
+      vi.advanceTimersByTime(1000);
     });
     expect(onCommit).not.toHaveBeenCalled();
 

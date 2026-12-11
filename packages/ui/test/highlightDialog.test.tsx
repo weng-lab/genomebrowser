@@ -12,7 +12,7 @@ import { HighlightDialog } from "../src/lib";
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-const assembly = { id: "test", chromosomes: { chr1: 1_000, chr2: 2_000 } };
+const assembly = { id: "test", chromosomes: { chr1: 1000, chr2: 2000 } };
 
 let container: HTMLDivElement | undefined;
 let root: Root | undefined;
@@ -178,7 +178,7 @@ describe("HighlightDialog", () => {
       {
         id: "chr2:1,201-1,500",
         name: "Focus region",
-        region: { chromosome: "chr2", start: 1_200, end: 1_500 },
+        region: { chromosome: "chr2", start: 1200, end: 1500 },
         color: "#3366cc",
         opacity: 0.65,
         type: "filled",

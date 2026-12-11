@@ -22,7 +22,7 @@ async function setup({
   display = "pack",
 }: { width?: number; span?: number; sequence?: boolean; display?: "pack" | "squish" } = {}) {
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 1000 + span },
     trackWidth: width,
   });

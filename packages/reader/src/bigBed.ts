@@ -191,11 +191,11 @@ async function readAutoSql(
     return undefined;
   }
   const chunks: number[] = [];
-  while (chunks.length < 65536) {
+  while (chunks.length < 65_536) {
     const bytes = await reader.readBounded(
       offset + BigInt(chunks.length),
       1n,
-      BigInt(Math.min(4096, 65536 - chunks.length)),
+      BigInt(Math.min(4096, 65_536 - chunks.length)),
     );
     reader.signal?.throwIfAborted();
     const end = bytes.indexOf(0);

@@ -111,7 +111,7 @@ describe.skipIf(!testServerUrl)("account settings route", () => {
 
     await signIn("user_dave");
     expect(await readPreferences()).toMatchObject({ body: { text: "" } });
-    expect(await savePreferences({ text: "x".repeat(1_001) })).toMatchObject({ status: 400 });
+    expect(await savePreferences({ text: "x".repeat(1001) })).toMatchObject({ status: 400 });
     expect(await savePreferences({ text: "ok", userId: "user_carol" })).toMatchObject({
       status: 400,
     });

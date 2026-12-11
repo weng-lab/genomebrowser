@@ -19,7 +19,7 @@ it("round-trips track sets alongside metadata and saved-region groups, clearing 
   stores.useBrowserStore.getState().addHighlight({
     id: "promoter",
     name: "Promoter",
-    region: { chromosome: "chr12", start: 53372922, end: 53373922 },
+    region: { chromosome: "chr12", start: 53_372_922, end: 53_373_922 },
     color: "#123456",
     hidden: true,
   });

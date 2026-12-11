@@ -17,7 +17,7 @@ it("budgets presentation changes and label-only updates without re-reading the f
   const fetch = serveRepeats(standardRepeatFile);
   const onClick = vi.fn();
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 248956422 } },
+    assembly: { id: "test", chromosomes: { chr1: 248_956_422 } },
     region: { chromosome: "chr1", start: 0, end: 3000 },
     trackWidth: 1000,
   });

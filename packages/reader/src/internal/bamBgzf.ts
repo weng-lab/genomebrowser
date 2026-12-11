@@ -16,9 +16,9 @@ export class BamBgzfReader {
     if (
       relative < 0 ||
       relative + 18 > this.#window.length ||
-      (relative + 65536 > this.#window.length && !reachesEnd)
+      (relative + 65_536 > this.#window.length && !reachesEnd)
     ) {
-      this.#window = await this.reader.readBounded(offset, 18n, 1048576n);
+      this.#window = await this.reader.readBounded(offset, 18n, 1_048_576n);
       this.#windowStart = offset;
     }
     const bytes = this.#window.subarray(Number(offset - this.#windowStart));
@@ -67,7 +67,7 @@ export function inflateBgzfBlock(block: Uint8Array): Uint8Array {
     block.length - 4,
     true,
   );
-  if (expected > 65536) {
+  if (expected > 65_536) {
     throw new Error("Invalid BGZF uncompressed size");
   }
   const decoded = gunzipSync(block);

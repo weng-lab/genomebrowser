@@ -37,7 +37,7 @@ function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
     demand: {
       region: testRegion,
       visibleRegion: testRegion,
-      assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+      assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
       width: 1000,
       basePairDetail: false,
     },
@@ -65,7 +65,7 @@ async function mount(
     interaction,
     data: data && { view: "standard", url: track.config.sources.standard, data },
     region: testRegion,
-    assembly: { id: "hg38", chromosomes: { chr1: 248956422 } },
+    assembly: { id: "hg38", chromosomes: { chr1: 248_956_422 } },
   });
 }
 async function markup(data: StandardData, display: "dense" | "pack" | "full", testRegion = region) {
@@ -167,7 +167,7 @@ describe("standard RepeatMasker BED6+11", () => {
   });
   it("uses indexed zoom coverage for large regions and bounds summary DOM by viewport width", async () => {
     const fetch = serveRepeats(standardRepeatFile);
-    const data = await fetchView(context({ chromosome: "chr1", start: 0, end: 248956422 }));
+    const data = await fetchView(context({ chromosome: "chr1", start: 0, end: 248_956_422 }));
     expect(data.kind).toBe("summary");
     if (data.kind !== "summary") {
       throw Error("expected summary");
@@ -179,7 +179,7 @@ describe("standard RepeatMasker BED6+11", () => {
           !/^bytes=(8192|8200|12000)-/.test(new Headers(init?.headers).get("Range") ?? ""),
       ),
     ).toBe(true);
-    const view = await markup(data, "dense", { chromosome: "chr1", start: 0, end: 248956422 });
+    const view = await markup(data, "dense", { chromosome: "chr1", start: 0, end: 248_956_422 });
     expect(view.querySelectorAll("[data-repeatmasker-summary]").length).toBeLessThanOrEqual(1000);
     expect(view.textContent).toContain("Zoom in");
   });
@@ -191,7 +191,7 @@ describe("standard RepeatMasker BED6+11", () => {
     serveRepeats(bytes);
     const local = await fetchView(context());
     expect(local.kind).toBe("repeats");
-    expect(await fetchView(context({ chromosome: "chr1", start: 0, end: 248956422 }))).toEqual({
+    expect(await fetchView(context({ chromosome: "chr1", start: 0, end: 248_956_422 }))).toEqual({
       kind: "detail-required",
     });
   });
@@ -234,7 +234,7 @@ describe("standard RepeatMasker BED6+11", () => {
       const view = await markup({ kind: "repeats", repeats: records }, "dense", {
         chromosome: "chr1",
         start: 0,
-        end: 360000,
+        end: 360_000,
       });
       expect(view.querySelector("[data-repeatmasker-summary] rect")!.getAttribute("fill")).toBe(
         "rgb(115,115,115)",
@@ -267,7 +267,7 @@ describe("standard RepeatMasker BED6+11", () => {
     const view = await mount(
       undefined,
       "dense",
-      { chromosome: "chr1", start: 0, end: 360000 },
+      { chromosome: "chr1", start: 0, end: 360_000 },
       {
         onClick,
       },

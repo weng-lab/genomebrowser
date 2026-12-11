@@ -26,7 +26,7 @@ export type RedisConnection = {
 
 export function createRedisConnection({
   url,
-  timeoutMs = 5_000,
+  timeoutMs = 5000,
 }: {
   url: string;
   timeoutMs?: number;

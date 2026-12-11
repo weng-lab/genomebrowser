@@ -106,7 +106,7 @@ export function bindAgentThread(
     let body: unknown;
     try {
       body = await readJsonBody(request, {
-        maxBytes: 1_024,
+        maxBytes: 1024,
         tooLarge: () => new RangeError(),
         invalid: () => new SyntaxError(),
       });

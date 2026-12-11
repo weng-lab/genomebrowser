@@ -23,7 +23,7 @@ export async function issueCommandCredential(userId: string, sessionId: string) 
   await withAgentRedis(async (redis) => {
     await redis.set(credentialKey(token), JSON.stringify(value), { EX: credentialTtlSeconds });
   });
-  return { token, expiresAt: Date.now() + credentialTtlSeconds * 1_000 };
+  return { token, expiresAt: Date.now() + credentialTtlSeconds * 1000 };
 }
 
 /** Look up a scoped credential issued in this deployment's namespace, or null when missing/expired. */

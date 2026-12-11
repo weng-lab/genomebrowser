@@ -12,7 +12,7 @@ it("keeps URL drafts out of the active source and fetcher until Set is clicked",
   vi.useFakeTimers();
   const fetch = vi.fn(async () => ({ records: [] }));
   const useBrowserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 0, end: 1000 },
     trackWidth: 800,
   });

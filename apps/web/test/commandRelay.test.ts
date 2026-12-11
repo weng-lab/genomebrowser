@@ -10,7 +10,7 @@ import { attachTab, closedPort, stalledServer, testNamespace, testRedisUrl } fro
 const relays: CommandRelay[] = [];
 const connections: RedisConnection[] = [];
 function relay(options: Partial<Omit<CommandRelayOptions, "connection">> & { url?: string } = {}) {
-  const { url = testRedisUrl!, commandTimeoutMs = 1_000, ...rest } = options;
+  const { url = testRedisUrl!, commandTimeoutMs = 1000, ...rest } = options;
   const connection = createRedisConnection({ url, timeoutMs: commandTimeoutMs });
   connections.push(connection);
   const created = createCommandRelay({
@@ -93,7 +93,7 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
   it("refuses commands past the per-session limit on every instance, until one finishes", async () => {
     const options = {
       namespace: testNamespace(),
-      commandTimeoutMs: 5_000,
+      commandTimeoutMs: 5000,
       maxPendingPerSession: 2,
     };
     const commands = relay(options);
@@ -190,7 +190,7 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const redis = createClient({ url: testRedisUrl });
     await redis.connect();
     try {
-      expect(await redis.pTTL(`${namespace}:pending:${id}`)).toBeGreaterThan(5_000);
+      expect(await redis.pTTL(`${namespace}:pending:${id}`)).toBeGreaterThan(5000);
     } finally {
       redis.destroy();
     }
@@ -266,7 +266,7 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
   });
 
   it("fails a pending command as soon as its tab disconnects", async () => {
-    const commands = relay({ commandTimeoutMs: 5_000 });
+    const commands = relay({ commandTimeoutMs: 5000 });
     const id = session();
     const tab = await attachTab(commands, id);
     if (tab === "taken") {
@@ -277,11 +277,11 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     await tab.command();
     tab.close();
     expect(await result).toMatchObject({ ok: false, code: "NOT_CONNECTED" });
-    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 
   it("asks the tab to stop a command its caller cancels", async () => {
-    const commands = relay({ commandTimeoutMs: 5_000 });
+    const commands = relay({ commandTimeoutMs: 5000 });
     const id = session();
     const tab = await attachTab(commands, id);
     if (tab === "taken") {
@@ -320,10 +320,10 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
       throw new Error("Tab was refused");
     }
     const started = Date.now();
-    const result = commands.dispatch(id, setRegion, never(), { timeoutMs: 2_000 });
+    const result = commands.dispatch(id, setRegion, never(), { timeoutMs: 2000 });
     const { commandId, expiresAt } = await tab.command();
     expect(expiresAt).toBeGreaterThan(started + 300);
-    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 2_000);
+    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 2000);
     // The tab replies after the relay's own timeout has passed.
     await new Promise((resolve) => {
       setTimeout(resolve, 600);
@@ -364,7 +364,7 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     await expect(commands.attach(session(), crypto.randomUUID(), never())).rejects.toThrow(
       "Could not attach the browser tab",
     );
-    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 
   it("fails within the command timeout when Redis stalls, and cancels without waiting for it", async () => {
@@ -376,7 +376,7 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
         ok: false,
         code: "RELAY_UNAVAILABLE",
       });
-      expect(Date.now() - started).toBeLessThan(1_000);
+      expect(Date.now() - started).toBeLessThan(1000);
 
       const caller = new AbortController();
       started = Date.now();
@@ -389,7 +389,7 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
       await expect(commands.attach(session(), crypto.randomUUID(), never())).rejects.toThrow(
         "Could not attach the browser tab",
       );
-      expect(Date.now() - started).toBeLessThan(1_000);
+      expect(Date.now() - started).toBeLessThan(1000);
     } finally {
       await stalled.close();
     }

@@ -756,7 +756,7 @@ describe.skipIf(!available)("Eve agent chat", () => {
     const { conversationId } = await thread();
     await act(async () => probe?.unmount());
     await new Promise<void>((resolve) => {
-      setTimeout(resolve, 1_000);
+      setTimeout(resolve, 1000);
     });
     const client = new Client({
       baseUrl: eve,

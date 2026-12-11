@@ -215,14 +215,14 @@ describe("BigWig value decoding", () => {
         kind: "value",
         chromosome: "chrUnsigned",
         start: 0x80000000,
-        end: 0x1_00000002,
+        end: 0x1_0000_0002,
         value: 1,
       },
       {
         kind: "value",
         chromosome: "chrUnsigned",
-        start: 0x1_00000001,
-        end: 0x1_80000003,
+        start: 0x1_0000_0001,
+        end: 0x1_8000_0003,
         value: 2,
       },
     ]);

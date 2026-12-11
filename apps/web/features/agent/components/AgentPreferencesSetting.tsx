@@ -11,7 +11,7 @@ import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { TextField } from "../../../shared/ui/TextField";
 import { AccountSettingsError, requestAgentPreferences } from "../../account/settings";
 
-const maxLength = 1_000;
+const maxLength = 1000;
 
 type State =
   | { status: "loading" | "signed-out" }

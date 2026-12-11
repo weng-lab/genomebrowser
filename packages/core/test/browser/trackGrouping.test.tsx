@@ -137,7 +137,7 @@ it("chooses a group ID distinct from existing track and track-set IDs", () => {
 async function mount(trackSets: TrackSetInput[] = []) {
   const store = createStore(trackSets);
   const browser = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 600,
   });

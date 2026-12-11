@@ -567,7 +567,7 @@ describe("lazy chromosome B+ tree lookup", () => {
       const keySize = 8;
       const headerBytes = makeBigBedHeader(byteOrder, { chromosomeTreeOffset: treeOffset });
       const root = makeInternalNode(byteOrder, keySize, [
-        ["chr1", 9_000n],
+        ["chr1", 9000n],
         ["chrM", middleOffset],
         ["chrZ", 15_000n],
       ]);
@@ -614,7 +614,7 @@ describe("lazy chromosome B+ tree lookup", () => {
     const keySize = 8;
     const headerBytes = makeBigBedHeader(byteOrder, { chromosomeTreeOffset: treeOffset });
     const root = makeInternalNode(byteOrder, keySize, [
-      ["chr1", 9_000n],
+      ["chr1", 9000n],
       ["chrN", leafOffset],
       ["chrZ", 15_000n],
     ]);
@@ -1271,9 +1271,9 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
     const fixture = makeDataBlockFixture(
       [compressedBlocks[1], compressedBlocks[0], compressedBlocks[2]],
       [
-        2_000n + BigInt(compressedBlocks[0].byteLength),
-        2_000n,
-        2_000n + BigInt(compressedBlocks[1].byteLength + compressedBlocks[0].byteLength),
+        2000n + BigInt(compressedBlocks[0].byteLength),
+        2000n,
+        2000n + BigInt(compressedBlocks[1].byteLength + compressedBlocks[0].byteLength),
       ],
       "little-endian",
       8,
@@ -1309,7 +1309,7 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
 
   it("does not merge noncontiguous data blocks", async () => {
     const blockBytes = [Uint8Array.of(1, 2), Uint8Array.of(3, 4), Uint8Array.of(5)];
-    const fixture = makeDataBlockFixture(blockBytes, [1_000n, 1_003n, 1_006n]);
+    const fixture = makeDataBlockFixture(blockBytes, [1000n, 1003n, 1006n]);
     const fetchMock = installContiguousRangeSource(fixture.resource);
 
     await readUncachedBbiDataBlocks(url, fixture.header, fixture.query);
@@ -1327,7 +1327,7 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
       new Uint8Array(100_000).fill(2),
       new Uint8Array(100_000).fill(3),
     ];
-    const fixture = makeDataBlockFixture(blockBytes, [1_000n, 101_000n, 201_000n]);
+    const fixture = makeDataBlockFixture(blockBytes, [1000n, 101_000n, 201_000n]);
     const fetchMock = installContiguousRangeSource(fixture.resource);
 
     const blocks = await readUncachedBbiDataBlocks(url, fixture.header, fixture.query);
@@ -1341,7 +1341,7 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
 
   it("limits merged-range fetch concurrency to four", async () => {
     const blockBytes = Array.from({ length: 5 }, (_, index) => Uint8Array.of(index + 1));
-    const blockOffsets = [1_000n, 1_002n, 1_004n, 1_006n, 1_008n];
+    const blockOffsets = [1000n, 1002n, 1004n, 1006n, 1008n];
     const fixture = makeDataBlockFixture(blockBytes, blockOffsets);
     const fetchMock = installContiguousRangeSource(fixture.resource);
     const dataOffsetSet = new Set(blockOffsets.map(Number));

@@ -35,7 +35,7 @@ type Geometry = {
 
 async function mount(input: Partial<BrowserStoreInput> = {}, geometry: Partial<Geometry> = {}) {
   store = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 1_000, chr2: 1_000 } },
+    assembly: { id: "test", chromosomes: { chr1: 1000, chr2: 1000 } },
     region: initialRegion,
     selectionMode: "zoom",
     ...input,

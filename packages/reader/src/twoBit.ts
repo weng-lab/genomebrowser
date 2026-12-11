@@ -105,7 +105,7 @@ async function readIndex(reader: RequestRangeReader): Promise<Index> {
   for (let i = 0; i < count; i++) {
     reader.signal?.throwIfAborted();
     if (cursor >= chunk.length || chunk.length - cursor < 1 + chunk[cursor] + 4) {
-      chunk = await reader.readBounded(offset, 5n, 65536n);
+      chunk = await reader.readBounded(offset, 5n, 65_536n);
       cursor = 0;
     }
     const length = chunk[cursor];

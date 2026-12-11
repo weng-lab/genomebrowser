@@ -47,7 +47,7 @@ afterEach(async () => {
 function createStores(start = 0): GenomeBrowserStores {
   return {
     useBrowserStore: createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 10000 } },
+      assembly: { id: "test", chromosomes: { chr1: 10_000 } },
       region: { chromosome: "chr1", start, end: start + 100 },
       trackWidth: 500,
     }),
@@ -393,7 +393,7 @@ describe("useGenomeBrowser", () => {
           replacement === "track"
             ? first.useBrowserStore
             : createBrowserStore({
-                assembly: { id: "replacement", chromosomes: { chr1: 10000 } },
+                assembly: { id: "replacement", chromosomes: { chr1: 10_000 } },
                 region: { chromosome: "chr1", start: 500, end: 600 },
                 trackWidth: 500,
               }),
@@ -505,7 +505,7 @@ describe("useGenomeBrowser", () => {
       expect(oldResources?.get("reader")).toBe("old reader");
 
       const replacementBrowserStore = createBrowserStore({
-        assembly: { id: "replacement", chromosomes: { chr1: 10000 } },
+        assembly: { id: "replacement", chromosomes: { chr1: 10_000 } },
         region: { chromosome: "chr1", start: 0, end: 100 },
         trackWidth: 500,
       });

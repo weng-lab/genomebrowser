@@ -40,17 +40,17 @@ export function parseBamIndex(bytes: Uint8Array): BamIndex {
     for (let i = 0; i < binCount; i++) {
       const bin = reader.readUint32();
       const chunkCount = reader.readUint32();
-      if (bin > 37450 || bins.has(bin) || chunkCount > reader.remaining / 16) {
+      if (bin > 37_450 || bins.has(bin) || chunkCount > reader.remaining / 16) {
         throw new Error("Invalid BAI bin");
       }
       const chunks: BamChunk[] = [];
       for (let j = 0; j < chunkCount; j++) {
         const start = reader.readUint64();
         const end = reader.readUint64();
-        if (bin !== 37450 && start > end) {
+        if (bin !== 37_450 && start > end) {
           throw new Error("Invalid BAI chunk");
         }
-        if (bin !== 37450 && start < end) {
+        if (bin !== 37_450 && start < end) {
           chunks.push({ start, end });
         }
       }

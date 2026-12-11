@@ -35,7 +35,7 @@ afterEach(() => probe?.unmount());
 
 it("budgets BAM viewport, display, and section changes through the stores", async () => {
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 1500 },
     trackWidth: 600,
   });
@@ -235,7 +235,7 @@ it("budgets clearing a hovered strand removed by minimumSupport while its group 
     Reflect.deleteProperty(SVGElement.prototype, "getBBox");
   });
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
     region: { chromosome: "chr1", start: 1000, end: 1500 },
     trackWidth: 600,
   });

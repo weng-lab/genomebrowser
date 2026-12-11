@@ -33,7 +33,7 @@ describe("parseCytobands", () => {
       {
         chromosome: "chr10_GL383545v1_alt",
         start: 0,
-        end: 179254,
+        end: 179_254,
         name: "",
         stain: "gneg",
       },

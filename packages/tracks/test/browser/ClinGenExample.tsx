@@ -6,7 +6,7 @@ import { rulerModule } from "../../src/ruler";
 const regions = [
   { title: "BRCA1 overview", chromosome: "chr17", start: 42_999_999, end: 43_100_000 },
   { title: "BRCA1 detail", chromosome: "chr17", start: 43_049_999, end: 43_051_000 },
-  { title: "Empty interval", chromosome: "chr17", start: 0, end: 1_000 },
+  { title: "Empty interval", chromosome: "chr17", start: 0, end: 1000 },
   { title: "Wide interval", chromosome: "chr17", start: 41_000_000, end: 46_000_000 },
 ] as const;
 
