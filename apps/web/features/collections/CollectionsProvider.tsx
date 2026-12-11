@@ -21,7 +21,7 @@ function createRegistry() {
       return store;
     },
     /** Confirm every waiting deletion. The requests outlive a closing page. */
-    confirmAll() {
+    confirmAll: () => {
       for (const store of stores.values()) {
         // oxlint-disable-next-line typescript/no-floating-promises -- Operations report failures in `notice` and always resolve.
         void store.getState().dismiss({ keepalive: true });

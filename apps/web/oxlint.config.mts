@@ -35,6 +35,8 @@ export default {
     {
       files: ["test/**"],
       rules: {
+        // As in the root config's test override: test doubles hand their members to hooks.
+        "typescript/unbound-method": "off",
         "genomebrowser/no-arbitrary-snapshots": "error",
         "no-restricted-imports": ["error", { patterns: [testImportRestriction] }],
       },

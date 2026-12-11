@@ -216,7 +216,9 @@ export default {
     "unicorn/prefer-set-has": "error",
     "typescript/no-base-to-string": "error",
     "typescript/no-floating-promises": ["error", { ignoreVoid: false }],
-    "typescript/unbound-method": "off",
+    // Function members are properties (see method-signature-style), so a method passed as a
+    // callback is one that really depends on `this`.
+    "typescript/unbound-method": "error",
     "genomebrowser/no-own-source-mock": "error",
     "genomebrowser/store-hook-name": "error",
     "genomebrowser/no-dynamic-in": "error",
@@ -422,6 +424,9 @@ export default {
         "react/globals": "off",
         // Tests cast module components to render them with hand-built props.
         "typescript/no-explicit-any": "off",
+        // Tests take DOM prototype members, such as the input value setter, and call them
+        // with an explicit receiver to drive controlled inputs.
+        "typescript/unbound-method": "off",
         "genomebrowser/no-arbitrary-snapshots": "error",
         "no-restricted-imports": ["error", { patterns: [testImportRestriction] }],
       },

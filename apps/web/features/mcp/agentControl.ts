@@ -39,7 +39,7 @@ export function createAgentControl() {
 
   return {
     held: () => holder !== undefined,
-    subscribe(listener: () => void) {
+    subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
