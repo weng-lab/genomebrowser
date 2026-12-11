@@ -271,6 +271,7 @@ The option type excludes protected property names, symbol keys, and incompatible
 
 ```ts
 interface BigBedFile<Schema extends z.ZodObject> extends GenomicFile<BigBedRecord<Schema>> {
+  read(region: GenomicRegion, options?: BigBedReadOptions): Promise<BigBedRecord<Schema>[]>;
   getHeader(options?: ReadOptions): Promise<BigBedHeader>;
   getMetadata(options?: ReadOptions): Promise<BigBedMetadata>;
   readZoomLevel(
@@ -284,6 +285,20 @@ interface BigBedFile<Schema extends z.ZodObject> extends GenomicFile<BigBedRecor
 Its `read(region, options?)` returns `Promise<BigBedRecord<Schema>[]>`. Use `BigBedFile<typeof schema>` to name a configured reader in application APIs.
 
 `getHeader({ signal }?)` returns the file's [column counts](#bigbedheader), a new object on each call. Its first successful call requests only the 64-byte file header; later calls, and calls after a `read()`, use the cached header without a request. Pre-aborted and in-flight calls reject, including calls served from the cache. Aborting one call does not cancel other callers or prevent retrying.
+
+### BigBedReadOptions
+
+All options are optional. Pass `signal` to cancel the read. Pass `maxRecords` or
+`maxDataBytes` to reject oversized queries with a `BigBedReadLimitError`. The
+record limit counts overlapping rows, while the byte limit counts compressed
+primary data blocks before they are fetched. The error's `resource` is
+`"records"` or `"data bytes"`. A rejected read returns no partial data. Call
+`readZoomLevel` if the file has an indexed summary suitable for displaying the
+region.
+
+Set `includeBoundaryInsertions` to include zero-length records at both boundary
+coordinates, as UCSC does for BigBed. Other records use half-open overlap in
+either case.
 
 ### BigBedHeader
 
