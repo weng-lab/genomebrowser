@@ -85,7 +85,7 @@ function useRowFocus(list: RefObject<HTMLElement | null>, fallback: RefObject<HT
       return;
     }
     pending.current = null;
-    const row = regionIds.map((id) => buttons.current.get(id)).find((button) => button);
+    const row = regionIds.map((id) => buttons.current.get(id)).find(Boolean);
     (row ?? list.current ?? fallback.current)?.focus();
   });
   return {

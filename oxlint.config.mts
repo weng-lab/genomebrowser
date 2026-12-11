@@ -278,6 +278,8 @@ export default {
     "unicorn/prefer-string-raw": "error",
     // Use import.meta.dirname and import.meta.filename instead of rebuilding them from the URL.
     "unicorn/prefer-import-meta-properties": "error",
+    // Pass String, Number, or Boolean directly instead of wrapping them in an arrow.
+    "unicorn/prefer-native-coercion-functions": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
