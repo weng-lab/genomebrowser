@@ -292,6 +292,9 @@ export default {
     // console.error and console.warn report failures; console.log, info, and debug are leftovers,
     // except in CLIs and scripts, which print their output (see overrides).
     "no-console": ["error", { allow: ["error", "warn"] }],
+    // Functions that use nothing from their enclosing function move to module scope, where they are
+    // created once and can be tested alone.
+    "unicorn/consistent-function-scoping": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
@@ -461,6 +464,8 @@ export default {
         "react/globals": "off",
         // Tests cast module components to render them with hand-built props.
         "typescript/no-explicit-any": "off",
+        // A helper defined inside a test stays next to the only test that uses it.
+        "unicorn/consistent-function-scoping": "off",
         // Tests take DOM prototype members, such as the input value setter, and call them
         // with an explicit receiver to drive controlled inputs.
         "typescript/unbound-method": "off",

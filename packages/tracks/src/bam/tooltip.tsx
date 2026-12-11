@@ -71,13 +71,14 @@ function JunctionTooltip({ item }: { item: BamJunction }) {
   );
 }
 
+const short = (value: string) => (value.length > 80 ? value.slice(0, 77) + "…" : value);
+
 function AlignmentTooltip({ item }: { item: BamRecord }) {
   const knownQualities = item.phredQualities?.filter((quality) => quality !== 255);
   const meanQuality = knownQualities?.length
     ? (knownQualities.reduce((sum, value) => sum + value, 0) / knownQualities.length).toFixed(1)
     : "Unavailable";
   const cigar = item.cigar.map(({ op, length }) => `${length}${op}`).join("") || "Unavailable";
-  const short = (value: string) => (value.length > 80 ? value.slice(0, 77) + "…" : value);
   return (
     <TrackTooltip
       title={item.readName}

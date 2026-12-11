@@ -178,6 +178,8 @@ export function ColorPickerPopover({
   );
 }
 
+const percent = (value: number) => Math.round(value * 100);
+
 /**
  * Saturation across and brightness up, in the current hue. Dragging or clicking picks both;
  * arrow keys step them, and Shift steps further.
@@ -205,7 +207,6 @@ function SaturationArea({ hsv, onChange }: { hsv: Hsv; onChange: (hsv: Hsv) => v
     event.preventDefault();
     onChange({ ...hsv, s: clamp(hsv.s + ds), v: clamp(hsv.v + dv) });
   };
-  const percent = (value: number) => Math.round(value * 100);
 
   return (
     <Box

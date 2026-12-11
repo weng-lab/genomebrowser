@@ -971,6 +971,12 @@ export function createSession({
     void confirm({ atOnce: true });
   }
 
+  const finish = () => {
+    setCurrent(undefined);
+    set({ active: undefined, saveStatus: undefined });
+    navigation.show(undefined);
+  };
+
   function close({
     discard = false,
     next,
@@ -979,11 +985,6 @@ export function createSession({
     opening?.fiber.interruptUnsafe();
     const operation = Effect.gen(function* () {
       const target = current;
-      const finish = () => {
-        setCurrent(undefined);
-        set({ active: undefined, saveStatus: undefined });
-        navigation.show(undefined);
-      };
       if (target && discard) {
         finish();
         yield* Scope.close(target.scope, Exit.void);
@@ -1011,18 +1012,19 @@ export function createSession({
     return task ? task.done.then(() => outcome) : Promise.resolve(outcome);
   }
 
+  // Saving cannot reliably finish while the tab closes, so ask the user to wait.
+  const warn = (event: BeforeUnloadEvent) => {
+    if (current?.autosave.dirty()) {
+      event.preventDefault();
+    }
+  };
+
   function start() {
     const lifetime = Scope.makeUnsafe();
     scope = lifetime;
     list();
     // Another tab may have changed the list.
     const refresh = () => list();
-    // Saving cannot reliably finish while the tab closes, so ask the user to wait.
-    const warn = (event: BeforeUnloadEvent) => {
-      if (current?.autosave.dirty()) {
-        event.preventDefault();
-      }
-    };
     const hidden = () => {
       if (document.visibilityState === "hidden") {
         sendDeletion();

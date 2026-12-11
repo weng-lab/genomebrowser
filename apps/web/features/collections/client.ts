@@ -26,6 +26,8 @@ export class CollectionsRequestError extends Error {
 const unavailable = () =>
   new CollectionsRequestError("UNAVAILABLE", "Collections are unavailable. Try again.");
 
+const collection = (id: string) => `/collections/${encodeURIComponent(id)}`;
+
 /**
  * The collections routes of this app. Each request rejects with `CollectionsRequestError`;
  * aborting `signal` aborts it. With `keepalive`, a deletion outlives the page.
@@ -67,7 +69,6 @@ export function createCollectionsClient(base = "/api") {
     return result.data;
   }
 
-  const collection = (id: string) => `/collections/${encodeURIComponent(id)}`;
   return {
     /** The user's collections for an assembly, with their tracks. */
     list: (assembly: string, signal?: AbortSignal) =>

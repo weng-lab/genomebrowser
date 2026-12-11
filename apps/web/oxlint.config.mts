@@ -37,6 +37,8 @@ export default {
       rules: {
         // As in the root config's test override: test doubles hand their members to hooks.
         "typescript/unbound-method": "off",
+        // As in the root config's test override: helpers stay next to the test that uses them.
+        "unicorn/consistent-function-scoping": "off",
         "genomebrowser/no-arbitrary-snapshots": "error",
         "no-restricted-imports": ["error", { patterns: [testImportRestriction] }],
       },

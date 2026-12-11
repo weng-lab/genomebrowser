@@ -16,6 +16,8 @@ type Anchor = HTMLElement | null;
 /** Where tracks go: one of the user's collections, the default one before it exists, or a new one. */
 export type Target = { kind: "collection"; id: string } | { kind: "default" } | { kind: "new" };
 
+const ids = (rows: readonly TrackRow[]) => rows.map(({ id }) => id);
+
 /**
  * Copying, moving, and removing tracks listed in `sourceId`, the user's collection the page
  * shows, or in the Library when there is none. A new collection is named first, so
@@ -29,7 +31,6 @@ export function useTrackActions(
   const copyTracks = useCollections((state) => state.copyTracks);
   const moveTracks = useCollections((state) => state.moveTracks);
   const removeTracks = useCollections((state) => state.removeTracks);
-  const ids = (rows: readonly TrackRow[]) => rows.map(({ id }) => id);
   return {
     copy(rows: readonly TrackRow[], target: Target) {
       if (target.kind === "new") {

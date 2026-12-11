@@ -73,6 +73,30 @@ export type SessionService = {
 
 const maxMergeAttempts = 4;
 
+function assertWithinSizeLimit(name: string, snapshot: SessionSnapshot) {
+  const bytes = new TextEncoder().encode(JSON.stringify({ name, snapshot })).byteLength;
+  if (bytes > maxSessionBytes) {
+    throw new SessionError("INVALID_INPUT", "Sessions are limited to 1 MB");
+  }
+}
+
+async function retryOnConflict<R>(operation: () => Promise<R>): Promise<R> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (
+        error instanceof SessionError &&
+        error.code === "CONFLICT" &&
+        attempt < maxMergeAttempts - 1
+      ) {
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
 export function createSessionService({ sessions, bus }: SessionServiceOptions): SessionService {
   async function publishUpdated(id: string, revision: number, sourceClientId?: string) {
     await bus.publish(id, {
@@ -80,30 +104,6 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
       revision,
       ...(sourceClientId ? { sourceClientId } : {}),
     });
-  }
-
-  function assertWithinSizeLimit(name: string, snapshot: SessionSnapshot) {
-    const bytes = new TextEncoder().encode(JSON.stringify({ name, snapshot })).byteLength;
-    if (bytes > maxSessionBytes) {
-      throw new SessionError("INVALID_INPUT", "Sessions are limited to 1 MB");
-    }
-  }
-
-  async function retryOnConflict<R>(operation: () => Promise<R>): Promise<R> {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        return await operation();
-      } catch (error) {
-        if (
-          error instanceof SessionError &&
-          error.code === "CONFLICT" &&
-          attempt < maxMergeAttempts - 1
-        ) {
-          continue;
-        }
-        throw error;
-      }
-    }
   }
 
   return {

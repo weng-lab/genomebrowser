@@ -65,6 +65,8 @@ const presets = new Map<string, BigBedPreset>(
 const disjunction = new Intl.ListFormat("en-US", { type: "disjunction" });
 const choices = (values: readonly string[]) => disjunction.format(values);
 
+const blank = (row: readonly string[]) => row.every((cell) => cell.trim() === "");
+
 /**
  * Reads a table of tracks, as a spreadsheet lays it out. The first row that isn't blank names
  * the columns: `URL`, which every row needs, then any of `Title`, `Type`, `Visibility`, `Color`,
@@ -83,7 +85,6 @@ const choices = (values: readonly string[]) => disjunction.format(values);
  * header the table can't use fails the whole table.
  */
 export function readTrackTable(rows: readonly (readonly string[])[]): TrackTable {
-  const blank = (row: readonly string[]) => row.every((cell) => cell.trim() === "");
   const headerIndex = rows.findIndex((row) => !blank(row));
   if (headerIndex === -1) {
     return { ok: true, tracks: [], errors: [] };
@@ -325,9 +326,10 @@ function closingQuote(text: string, from: number) {
   return undefined;
 }
 
+const quoted = (cell: string) =>
+  /[\t\n\r]|^"/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
+
 /** Rows as tab-separated text that `parseDelimited` reads back, quoting cells that need it. */
 export function toTabSeparated(rows: readonly (readonly string[])[]) {
-  const quoted = (cell: string) =>
-    /[\t\n\r]|^"/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
   return rows.map((row) => row.map(quoted).join("\t")).join("\n");
 }

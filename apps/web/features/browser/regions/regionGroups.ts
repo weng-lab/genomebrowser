@@ -95,19 +95,22 @@ export function normalizeGroups(
   return changed ? normalized : groups;
 }
 
+const regionNotFound = (regionId: string) =>
+  ({
+    ok: false,
+    code: "REGION_NOT_FOUND",
+    error: `No saved region has ID ${regionId}.`,
+  }) as const;
+
+const groupNotFound = (groupId: string) =>
+  ({ ok: false, code: "GROUP_NOT_FOUND", error: `No group has ID ${groupId}.` }) as const;
+
 /** Region groups that follow `browserStore`'s highlights for the store's lifetime. */
 export function createRegionGroupStore(browserStore: BrowserStoreInstance) {
+  const hasRegion = (regionId: string) =>
+    browserStore.getState().highlights.some((highlight) => highlight.id === regionId);
+
   const useRegionGroupStore = create<RegionGroupState>()((set, get) => {
-    const hasRegion = (regionId: string) =>
-      browserStore.getState().highlights.some((highlight) => highlight.id === regionId);
-    const regionNotFound = (regionId: string) =>
-      ({
-        ok: false,
-        code: "REGION_NOT_FOUND",
-        error: `No saved region has ID ${regionId}.`,
-      }) as const;
-    const groupNotFound = (groupId: string) =>
-      ({ ok: false, code: "GROUP_NOT_FOUND", error: `No group has ID ${groupId}.` }) as const;
     const findGroup = (groupId: string) => get().groups.find((group) => group.id === groupId);
 
     /** The groups with `regionId` taken out. */

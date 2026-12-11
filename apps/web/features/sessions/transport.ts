@@ -16,6 +16,11 @@ export class SessionRequestError extends Data.TaggedError("SessionRequestError")
 const unavailable = () =>
   new SessionRequestError({ code: "UNAVAILABLE", message: "Saved sessions are unavailable" });
 
+const json = (method: string, input: SessionInput | SessionUpdate | SessionPatchRequest) => ({
+  method,
+  body: JSON.stringify(input),
+});
+
 /**
  * The saved-session routes of this app, as Effects. Interrupting a request
  * aborts it, including reading its response body.
@@ -50,10 +55,6 @@ export function createSessionTransport(base = "/api/sessions") {
     );
   }
 
-  const json = (method: string, input: SessionInput | SessionUpdate | SessionPatchRequest) => ({
-    method,
-    body: JSON.stringify(input),
-  });
   return {
     /** The acting user's sessions, sorted by name. */
     list: () => request("", z.array(sessionSchema)),
