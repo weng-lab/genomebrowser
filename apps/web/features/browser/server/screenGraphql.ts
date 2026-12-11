@@ -96,8 +96,8 @@ export function createScreenGraphql({
         tooLarge: () => new RangeError(),
         invalid: () => new SyntaxError(),
       });
-    } catch (cause) {
-      if (cause instanceof RangeError) {
+    } catch (error) {
+      if (error instanceof RangeError) {
         return refuse(413, "Search queries are limited to 16 KB");
       }
       return refuse(400, "Only gene search is available");

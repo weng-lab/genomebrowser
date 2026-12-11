@@ -210,8 +210,8 @@ function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormPro
       } else {
         setError(outcome.error);
       }
-    } catch (caught) {
-      setError(`The tracks could not be added: ${String(caught)}`);
+    } catch (cause) {
+      setError(`The tracks could not be added: ${String(cause)}`);
     } finally {
       setAdding(false);
     }

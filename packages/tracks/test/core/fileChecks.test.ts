@@ -251,7 +251,7 @@ it.each(unreadableUrls.flatMap((row) => checks.map((check) => ({ ...row, ...chec
   async ({ url, files, check, code, status }) => {
     host(files);
 
-    const error = await check(url, {}).catch((caught: unknown) => caught);
+    const error = await check(url, {}).catch((cause: unknown) => cause);
 
     expect(error).toBeInstanceOf(TrackFileError);
     expect(error).toMatchObject({ code, field: "url", status });

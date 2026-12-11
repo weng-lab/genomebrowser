@@ -265,6 +265,9 @@ export default {
     // Their parameters are then checked strictly instead of bivariantly, and zustand actions,
     // which are closures, are not mistaken for methods that need `this`.
     "typescript/method-signature-style": ["error", "property"],
+    // Caught errors are named error, so catch blocks read the same everywhere, or cause where
+    // error already names something in scope, such as a component's error state.
+    "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

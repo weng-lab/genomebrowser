@@ -33,8 +33,8 @@ export async function withAuthorizedAccess(
       return denialResponse(denied);
     }
     return await operation();
-  } catch (cause) {
-    console.error("Remote control request failed", cause);
+  } catch (error) {
+    console.error("Remote control request failed", error);
     return jsonError(503, "UNAVAILABLE", "Remote control is unavailable");
   }
 }
@@ -82,8 +82,8 @@ export function receiveCommandReply(
         tooLarge: () => new RangeError(),
         invalid: () => new SyntaxError(),
       });
-    } catch (cause) {
-      if (cause instanceof RangeError) {
+    } catch (error) {
+      if (error instanceof RangeError) {
         return jsonError(413, "INVALID_INPUT", "Replies are limited to 1 MB");
       }
       return jsonError(400, "INVALID_INPUT", "The request body must be JSON");

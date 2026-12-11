@@ -90,11 +90,11 @@ export function useRemoteControlPreference(): RemoteControlPreference {
       save === undefined ? undefined : { remoteControl: save },
     ).then(
       (settings) => settle({ type: "loaded", enabled: settings.remoteControl }),
-      (failure: unknown) =>
+      (error: unknown) =>
         settle({
           type: "failed",
           unauthenticated:
-            failure instanceof AccountSettingsError && failure.code === "UNAUTHENTICATED",
+            error instanceof AccountSettingsError && error.code === "UNAUTHENTICATED",
         }),
     );
   }, []);

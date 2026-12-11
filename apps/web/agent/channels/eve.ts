@@ -195,8 +195,8 @@ export default {
                 await context
                   .attachSession(result.sessionId)
                   .end({ auth: caller, reason: "Not the browser session's thread" })
-                  .catch((cause: unknown) => {
-                    console.error("Could not end an unbound agent conversation", cause);
+                  .catch((error: unknown) => {
+                    console.error("Could not end an unbound agent conversation", error);
                   });
                 return status === 409
                   ? Response.json(

@@ -73,8 +73,8 @@ export async function authorizeAgentSession(
       { userId: actingUser, browserSessionId: sessionId },
       { headers: noStoreHeaders },
     );
-  } catch (cause) {
-    console.error("Agent session authorization failed", cause);
+  } catch (error) {
+    console.error("Agent session authorization failed", error);
     return jsonError(503, "UNAVAILABLE", "Remote control is unavailable");
   }
 }
@@ -110,8 +110,8 @@ export function bindAgentThread(
         tooLarge: () => new RangeError(),
         invalid: () => new SyntaxError(),
       });
-    } catch (cause) {
-      if (cause instanceof RangeError) {
+    } catch (error) {
+      if (error instanceof RangeError) {
         return jsonError(413, "INVALID_INPUT", "The request body is limited to 1 KB");
       }
       return jsonError(400, "INVALID_INPUT", "The request body must be JSON");
@@ -194,11 +194,11 @@ export async function readAgentContext(
       },
       { headers: noStoreHeaders },
     );
-  } catch (cause) {
-    if (cause instanceof SessionError && cause.code === "NOT_FOUND") {
+  } catch (error) {
+    if (error instanceof SessionError && error.code === "NOT_FOUND") {
       return jsonError(404, "NOT_FOUND", "Session not found");
     }
-    console.error("Agent context request failed", cause);
+    console.error("Agent context request failed", error);
     return jsonError(503, "UNAVAILABLE", "The agent's session context is unavailable");
   }
 }
@@ -224,12 +224,12 @@ export async function endAgentThread(
       await end(request, sessionId, conversationId);
     }
     await remove();
-  } catch (cause) {
+  } catch (error) {
     if (conversationId) {
       await agentThreads.reopen(sessionId, conversationId).catch((error: unknown) => {
         console.error("Could not reopen an agent thread after a failed deletion", error);
       });
     }
-    throw cause;
+    throw error;
   }
 }

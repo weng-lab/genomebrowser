@@ -137,7 +137,7 @@ describe("BigBed parse guidance", () => {
     const failure = await fetchBigBed({
       ...context,
       track: { ...context.track, config: { ...context.track.config, bedSchema: preset } },
-    }).catch((caught: unknown) => caught);
+    }).catch((cause: unknown) => cause);
     expect(failure).toBeInstanceOf(Error);
     if (!(failure instanceof Error)) {
       throw new Error("Expected fetchBigBed to reject with an Error");

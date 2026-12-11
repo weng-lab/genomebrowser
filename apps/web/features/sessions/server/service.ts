@@ -128,10 +128,10 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
         let next: { name: string; snapshot: SessionSnapshot };
         try {
           next = applySessionPatch(current, patch);
-        } catch (cause) {
+        } catch (error) {
           throw new SessionError(
             "INVALID_INPUT",
-            cause instanceof Error ? cause.message : "Invalid session patch",
+            error instanceof Error ? error.message : "Invalid session patch",
           );
         }
         assertWithinSizeLimit(next.name, next.snapshot);
