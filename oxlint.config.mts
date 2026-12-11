@@ -276,6 +276,8 @@ export default {
     "unicorn/prefer-number-properties": "error",
     // Strings full of backslashes are written String.raw so they read as they match.
     "unicorn/prefer-string-raw": "error",
+    // Use import.meta.dirname and import.meta.filename instead of rebuilding them from the URL.
+    "unicorn/prefer-import-meta-properties": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

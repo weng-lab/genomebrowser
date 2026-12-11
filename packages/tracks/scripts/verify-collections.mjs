@@ -1,11 +1,10 @@
 import { deepStrictEqual } from "node:assert";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
 
-const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const packageDirectory = resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(
   await readFile(resolve(packageDirectory, "../core/package.json"), "utf8"),
 );

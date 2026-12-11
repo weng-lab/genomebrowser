@@ -1,8 +1,8 @@
 import { access, readFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
-const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const packageDirectory = resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(await readFile(resolve(packageDirectory, "package.json"), "utf8"));
 assertEqual(manifest.sideEffects, false, "package sideEffects declaration");
 const trackNames = [

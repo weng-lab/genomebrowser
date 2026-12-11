@@ -1,9 +1,9 @@
 import { access, readFile, readdir } from "node:fs/promises";
 import { builtinModules, createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
-const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const packageDirectory = resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(await readFile(join(packageDirectory, "package.json"), "utf8"));
 
 assertEqual(manifest.type, "module", "package type");
