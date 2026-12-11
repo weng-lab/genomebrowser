@@ -292,7 +292,7 @@ async function renderHarness(props: HarnessProps = {}) {
   }
   if (!container) {
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
   }
   await act(async () => root?.render(<Harness {...props} />));
@@ -304,7 +304,7 @@ async function renderControlledSettings(
 ) {
   if (!container) {
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
   }
   await act(async () =>

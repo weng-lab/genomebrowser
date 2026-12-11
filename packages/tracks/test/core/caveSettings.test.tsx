@@ -57,7 +57,7 @@ async function renderSettings() {
     (update: TrackUpdate<CaveConfig, CaveTooltipItem>) => TrackMutationResult
   >(() => ({ ok: true }));
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () =>
     root?.render(

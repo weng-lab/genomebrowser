@@ -66,7 +66,7 @@ describe("BAM hosted track", () => {
         trackWidth: 1000,
       });
       container = document.createElement("div");
-      document.body.appendChild(container);
+      document.body.append(container);
       root = createRoot(container);
       await settle(() =>
         root?.render(
@@ -121,7 +121,7 @@ describe("BAM hosted track", () => {
       trackWidth: 1000,
     });
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await settle(() =>
       root?.render(
@@ -206,7 +206,7 @@ it.each(bamModule.displays)(
       trackWidth: 1000,
     });
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await settle(() =>
       root?.render(

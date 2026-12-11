@@ -50,7 +50,7 @@ async function mount<Schema extends z.ZodObject>(
     trackWidth: 1000,
   });
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () =>
     root?.render(

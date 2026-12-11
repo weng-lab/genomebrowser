@@ -116,7 +116,7 @@ export async function mountTrack<M extends HostedModule>({
   const instance = hosted.create(track, interaction);
   const trackStore = createTrackStore({ modules: [hosted], tracks: [instance] });
   const container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   const root = createRoot(container);
 
   /**

@@ -51,7 +51,7 @@ describe("visible row-derived track height", () => {
       trackWidth: 1000,
     });
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await settle(() =>
       root?.render(
@@ -109,7 +109,7 @@ describe("visible row-derived track height", () => {
     });
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await settle(() =>
       root?.render(

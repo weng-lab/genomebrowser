@@ -27,7 +27,7 @@ describe("BigBed settings", () => {
     const updateTrack = vi.fn((): { ok: true } => ({ ok: true }));
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     const track = bigBedModule.create({
       base: {

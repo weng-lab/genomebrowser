@@ -52,7 +52,7 @@ async function mount({ end = 10_000, start = 1000, ids = ["a", "b"] } = {}) {
     trackWidth: 1000,
   });
   const container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   const root = createRoot(container);
   mounted.push({ root, container });
   await act(async () =>

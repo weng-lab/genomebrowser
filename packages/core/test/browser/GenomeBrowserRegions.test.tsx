@@ -59,7 +59,7 @@ describe("GenomeBrowser region windows", () => {
       tracks: [module.create({ base: { id: "track", title: "Track" }, config: {} })],
     });
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await act(async () =>
       root?.render(
@@ -114,7 +114,7 @@ describe("GenomeBrowser region windows", () => {
     const trackStore = createTrackStore({ modules: [module], tracks: [track] });
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await act(async () => {
       root?.render(
@@ -238,7 +238,7 @@ describe("GenomeBrowser region windows", () => {
     const trackStore = createTrackStore({ modules: [module], tracks: [track] });
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await act(async () => {
       root?.render(
@@ -301,7 +301,7 @@ describe("GenomeBrowser region windows", () => {
     const trackStore = createTrackStore({ modules: [module], tracks: [track] });
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await act(async () =>
       root?.render(

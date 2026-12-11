@@ -51,7 +51,7 @@ function fixture(span = 100, width = 1000) {
 }
 async function mount() {
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
 }
 function expectDetails(values: string[]) {

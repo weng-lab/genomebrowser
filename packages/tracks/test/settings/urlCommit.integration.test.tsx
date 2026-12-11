@@ -27,7 +27,7 @@ it("keeps URL drafts out of the active source and fetcher until Set is clicked",
   });
   const settingsTrackId = "signal";
   const container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   const root = createRoot(container);
   try {
     await act(async () =>

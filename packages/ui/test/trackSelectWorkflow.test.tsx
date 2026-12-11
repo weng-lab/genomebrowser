@@ -120,7 +120,7 @@ function createStore(trackIds: string[] = [], tracks?: TrackStore["tracks"]) {
 
 async function renderUi(ui: ReactNode) {
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () => root?.render(ui));
 }

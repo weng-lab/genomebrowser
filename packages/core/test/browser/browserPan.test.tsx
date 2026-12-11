@@ -99,7 +99,7 @@ describe("browser panning", () => {
     const setContentOffset = (deltaPx: number) => (contentOffset = deltaPx);
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
 
     await act(async () =>
@@ -539,7 +539,7 @@ function createPanInteraction() {
 
 async function renderPan(props: HarnessProps) {
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () => root?.render(<Harness {...props} />));
 }

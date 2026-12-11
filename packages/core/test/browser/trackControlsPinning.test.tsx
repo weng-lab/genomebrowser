@@ -46,7 +46,7 @@ it("disables pinned move controls and moves other tracks only within the unpinne
     region: { chromosome: "chr1", start: 0, end: 100 },
   });
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () => {
     root?.render(

@@ -38,7 +38,7 @@ it.each([
     ],
   });
   const container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   const root = createRoot(container);
   const tickPositions = () =>
     Array.from(container.querySelectorAll('[aria-label="Genomic ruler"] text'), (node) =>
@@ -97,7 +97,7 @@ it.each(["pointerup", "pointercancel", "Escape", "blur"])(
       tracks: [rulerModule.create({ base: { id: "ruler", title: "Ruler" }, config: {} })],
     });
     const container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     const root = createRoot(container);
     try {
       await act(async () => {

@@ -283,6 +283,8 @@ export default {
     // Off: every JSON.parse(JSON.stringify(x)) here models what storage sees, dropping keys cleared
     // to undefined, rather than cloning; structuredClone would keep them.
     "unicorn/prefer-structured-clone": "off",
+    // Use append, which takes several nodes and strings, instead of appendChild.
+    "unicorn/prefer-dom-node-append": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

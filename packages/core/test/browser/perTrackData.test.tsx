@@ -69,7 +69,7 @@ async function mountBrowser() {
     tracks: ["fast", "slow"].map((id) => module.create({ base: { id, title: id }, config: {} })),
   });
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () =>
     root?.render(

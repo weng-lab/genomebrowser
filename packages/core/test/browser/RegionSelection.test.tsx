@@ -51,7 +51,7 @@ async function mount(input: Partial<BrowserStoreInput> = {}, geometry: Partial<G
     createSVGPoint: () => point,
     getScreenCTM: () => ({ inverse: () => ({}) }),
   });
-  document.body.appendChild(svg);
+  document.body.append(svg);
   root = createRoot(svg);
   await render({ region: store.getState().region, ...geometry });
   return store;
