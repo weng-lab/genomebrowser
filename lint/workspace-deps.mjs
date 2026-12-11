@@ -126,23 +126,10 @@ export function findWorkspaceDepViolations({ workspaceYaml, manifests }) {
     }
 
     if (!isTemplate) {
-      const usesViteDts =
-        Object.hasOwn(devDeps, "vite-plugin-dts") || Object.hasOwn(deps, "vite-plugin-dts");
       const tsSpec = devDeps.typescript ?? deps.typescript;
-      if (usesViteDts) {
-        if (tsSpec !== "catalog:") {
-          violations.push(
-            `${path}: packages using vite-plugin-dts must keep "typescript": "catalog:" (TypeScript 6 compiler API).`,
-          );
-        }
-        if (devDeps["@typescript/native"] !== "catalog:") {
-          violations.push(
-            `${path}: packages using vite-plugin-dts must also declare "@typescript/native": "catalog:" in devDependencies.`,
-          );
-        }
-      } else if (tsSpec !== undefined && tsSpec !== "catalog:native") {
+      if (tsSpec !== undefined && tsSpec !== "catalog:native") {
         violations.push(
-          `${path}: packages that only run tsc must use "typescript": "catalog:native" instead of "${tsSpec}".`,
+          `${path}: packages must use "typescript": "catalog:native" (TypeScript 7) instead of "${tsSpec}".`,
         );
       }
     }
