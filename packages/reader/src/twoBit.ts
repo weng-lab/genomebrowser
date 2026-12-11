@@ -45,6 +45,7 @@ export function createTwoBitFile(options: TwoBitFileOptions): TwoBitFile {
         BigInt(Math.ceil(end / 4) - firstByte),
       );
       signal?.throwIfAborted();
+      // oxlint-disable-next-line unicorn/no-new-array -- Preallocates one slot per base; the loop below fills every slot.
       const bases = new Array<string>(end - region.start);
       for (let position = region.start; position < end; position++) {
         bases[position - region.start] = "TCAG"[
