@@ -405,7 +405,7 @@ listen(async () => {});
 
     write(
       "packages/core/src/handled.ts",
-      'Promise.reject(new Error("handled")).catch(() => {});\n',
+      'export function handled() {\n  Promise.reject(new Error("handled")).catch(() => {});\n}\n',
     );
     result = spawnSync(oxlint, [".", "--format", "json"], {
       cwd: join(fixture, "packages/core"),

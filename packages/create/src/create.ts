@@ -119,8 +119,10 @@ async function main(args: string[]): Promise<void> {
 
 const invokedPath = process.argv[1];
 if (invokedPath && import.meta.url === pathToFileURL(realpathSync(invokedPath)).href) {
-  main(process.argv.slice(2)).catch((error: unknown) => {
+  try {
+    await main(process.argv.slice(2));
+  } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
-  });
+  }
 }

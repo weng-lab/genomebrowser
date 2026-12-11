@@ -226,7 +226,9 @@ Options:
   -h, --help       Show this help`);
 }
 
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error) {
   console.error(`genomebrowser: ${errorMessage(error)}`);
   process.exitCode = 1;
-});
+}

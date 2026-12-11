@@ -287,6 +287,8 @@ export default {
     "unicorn/prefer-dom-node-append": "error",
     // A button without a type submits its form; every button states its type.
     "react/button-has-type": "error",
+    // ES modules await at the top level instead of wrapping the entry point in a promise chain.
+    "unicorn/prefer-top-level-await": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
