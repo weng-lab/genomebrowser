@@ -1,0 +1,469 @@
+// @vitest-environment jsdom
+import { act, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, expect, it } from "vitest";
+import { setTestPathname } from "./workspaceFixture";
+import { useOpenTab } from "../shared/workspace/panels/rightTabs";
+import { useTabMemory } from "../shared/workspace/panels/tabMemory";
+import { Workspace } from "../shared/workspace/Workspace";
+import { WorkspacePage } from "../shared/workspace/WorkspacePage";
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+
+let root: Root | undefined;
+let container: HTMLDivElement;
+afterEach(() => {
+  act(() => root?.unmount());
+  root = undefined;
+  container?.remove();
+});
+
+function Counter({ name }: { name: string }) {
+  const [count, setCount] = useState(0);
+  return <button onClick={() => setCount((value) => value + 1)}>{`${name} ${count}`}</button>;
+}
+
+/** A counter its tab keeps after closing, as a tool keeps the choices made in it. */
+function RememberedCounter({ name }: { name: string }) {
+  const [count, setCount] = useTabMemory(0);
+  return <button onClick={() => setCount(count + 1)}>{`${name} ${count}`}</button>;
+}
+
+const TITLES: Record<string, string> = {
+  assist: "Assist",
+  settings: "Settings",
+  download: "Download",
+  sort: "Sort",
+};
+const REMEMBERING = new Set(["download", "sort"]);
+
+function Opener() {
+  const openTab = useOpenTab();
+  return (
+    <>
+      {["settings", "download", "sort"].map((id) => (
+        <button key={id} onClick={() => openTab(id)}>{`Open ${id}`}</button>
+      ))}
+    </>
+  );
+}
+
+/** Renders the page listing the tabs with `ids`; rendering again keeps the page mounted. */
+function render(ids = Object.keys(TITLES), scope?: string) {
+  if (!root) {
+    setTestPathname("/browser");
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+  }
+  act(() =>
+    root!.render(
+      <Workspace navigation={{ sections: [] }}>
+        <WorkspacePage
+          title="Browser"
+          rightScope={scope}
+          right={ids.map((id) => ({
+            id,
+            title: TITLES[id],
+            icon: <span />,
+            children: REMEMBERING.has(id) ? (
+              <RememberedCounter name={TITLES[id]} />
+            ) : (
+              <Counter name={TITLES[id]} />
+            ),
+          }))}
+        >
+          <Opener />
+        </WorkspacePage>
+      </Workspace>,
+    ),
+  );
+}
+const tabs = () =>
+  [...container.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
+const selected = () =>
+  container.querySelector('#right-panel [role="tab"][aria-selected="true"]')?.textContent;
+const shownContent = () =>
+  container.querySelector<HTMLElement>('#right-panel [role="tabpanel"]:not([inert])')?.textContent;
+const panelHidden = () => container.querySelector("#right-panel")!.hasAttribute("inert");
+const click = (selector: string) =>
+  act(() => container.querySelector<HTMLElement>(selector)!.click());
+const clickText = (text: string) =>
+  act(() =>
+    [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent === text)!
+      .click(),
+  );
+const close = (title: string) => click(`#right-panel [title="Close ${title}"]`);
+const mainButton = "header button[aria-pressed]";
+const panelToggle = 'button[aria-keyshortcuts="Control+Alt+b"]';
+const newTab = '#right-panel button[aria-label="New tab"]';
+const entries = () =>
+  [...container.querySelectorAll('#right-panel [role="menuitem"]')].map((item) => item.textContent);
+const launch = (title: string) =>
+  act(() =>
+    [...container.querySelectorAll<HTMLElement>('#right-panel [role="menuitem"]')]
+      .find((item) => item.textContent === title)!
+      .click(),
+  );
+const pressDelete = (target: HTMLElement) =>
+  act(() => {
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+  });
+const toggleRightPanel = () =>
+  act(() => {
+    for (const type of ["keydown", "keyup"]) {
+      document.dispatchEvent(
+        new KeyboardEvent(type, {
+          key: "b",
+          code: "KeyB",
+          ctrlKey: true,
+          altKey: true,
+          bubbles: true,
+        }),
+      );
+    }
+  });
+/** Renders the page and opens its main tab, which most tests start from. */
+const setup = () => {
+  render();
+  click(mainButton);
+};
+
+it("starts hidden on the launcher, with the main tab's content already mounted", () => {
+  render();
+  expect(panelHidden()).toBe(true);
+  // The main tab works while closed, as AI Assist keeps its connection and runs.
+  expect(container.querySelector("#right-panel")!.textContent).toContain("Assist 0");
+
+  click(panelToggle);
+  expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["New tab"]);
+  expect(entries()).toEqual(["Assist", "Settings", "Download", "Sort"]);
+  launch("Assist");
+  expect(tabs()).toEqual(["Assist"]);
+});
+
+it("opens a tab in the hidden panel's launcher place and shows the panel", () => {
+  render();
+  clickText("Open settings");
+  expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["Settings"]);
+});
+
+it("opens another tab once however often it is asked", () => {
+  setup();
+  expect(tabs()).toEqual(["Assist"]);
+  expect(shownContent()).toBe("Assist 0");
+
+  clickText("Open settings");
+  clickText("Open settings");
+  expect(tabs()).toEqual(["Assist", "Settings"]);
+  expect(selected()).toBe("Settings");
+  expect(shownContent()).toBe("Settings 0");
+});
+
+it("opens a tab and shows the panel after the panel was hidden", () => {
+  setup();
+  click(panelToggle);
+  expect(panelHidden()).toBe(true);
+  clickText("Open settings");
+  expect(panelHidden()).toBe(false);
+  expect(selected()).toBe("Settings");
+});
+
+it("keeps open tabs' state while another shows, and discards it when a tab closes", () => {
+  setup();
+  clickText("Open settings");
+  clickText("Settings 0");
+  click('#right-panel [role="tab"]');
+  expect(shownContent()).toBe("Assist 0");
+  clickText("Open settings");
+  expect(shownContent()).toBe("Settings 1");
+
+  close("Settings");
+  clickText("Open settings");
+  expect(shownContent()).toBe("Settings 0");
+});
+
+it("reopens a closed main tab as it was from the title row's button", () => {
+  setup();
+  clickText("Assist 0");
+  clickText("Open settings");
+  click('#right-panel [role="tab"]');
+  close("Assist");
+  expect(tabs()).toEqual(["Settings"]);
+
+  click(mainButton);
+  expect(tabs()).toEqual(["Settings", "Assist"]);
+  expect(shownContent()).toBe("Assist 1");
+});
+
+it("shows the next tab when the shown one closes, then the launcher, and hides the panel when it closes", () => {
+  setup();
+  clickText("Open settings");
+  clickText("Open download");
+  click('#right-panel [role="tab"]:nth-child(2)');
+  expect(selected()).toBe("Settings");
+
+  close("Settings");
+  expect(selected()).toBe("Download");
+  close("Download");
+  expect(selected()).toBe("Assist");
+  close("Assist");
+  expect(tabs()).toEqual(["New tab"]);
+  expect(panelHidden()).toBe(false);
+  close("New tab");
+  expect(panelHidden()).toBe(true);
+  expect(container.querySelector(mainButton)!.getAttribute("aria-pressed")).toBe("false");
+
+  // With no tab open, showing the panel shows the launcher; its main tab's button shows that tab.
+  toggleRightPanel();
+  expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["New tab"]);
+  click(mainButton);
+  expect(tabs()).toEqual(["Assist"]);
+});
+
+it("closes the focused tab with Delete and focuses the tab that shows next", () => {
+  setup();
+  clickText("Open settings");
+  const settings = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
+  settings.focus();
+  act(() => {
+    settings.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+  });
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement?.textContent).toBe("Assist");
+});
+
+it("shows the closed tab's visible neighbor after another open tab drops out of the page", () => {
+  setup();
+  clickText("Open download");
+  clickText("Open settings");
+  clickText("Open sort");
+  clickText("Open download");
+  expect(tabs()).toEqual(["Assist", "Download", "Settings", "Sort"]);
+
+  // The settings tab's track is removed, so the page stops listing it.
+  render(["assist", "download", "sort"]);
+  expect(tabs()).toEqual(["Assist", "Download", "Sort"]);
+  const download = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
+  download.focus();
+  act(() => {
+    download.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+  });
+  expect(selected()).toBe("Sort");
+  expect(shownContent()).toBe("Sort 0");
+  expect(document.activeElement?.textContent).toBe("Sort");
+});
+
+it("keeps a tab closed whose id the page stopped offering, when it offers it again", () => {
+  setup();
+  clickText("Open settings");
+  expect(tabs()).toEqual(["Assist", "Settings"]);
+  // The settings tab's track is removed, then added back with the same id.
+  render(["assist", "download", "sort"]);
+  render();
+  expect(tabs()).toEqual(["Assist"]);
+});
+
+it("closes one tab while Delete is held, not each tab that takes focus after it", () => {
+  setup();
+  clickText("Open settings");
+  const settings = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
+  settings.focus();
+  pressDelete(settings);
+  act(() => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Delete", repeat: true, bubbles: true }),
+    );
+  });
+  expect(tabs()).toEqual(["Assist"]);
+});
+
+it("closes a tab with Backspace, as a Mac keyboard's delete key sends", () => {
+  setup();
+  clickText("Open settings");
+  const settings = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
+  settings.focus();
+  act(() => {
+    settings.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+  });
+  expect(tabs()).toEqual(["Assist"]);
+});
+
+/** Middle-clicks the tab titled `title`. */
+function middleClick(title: string) {
+  const tab = [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
+    (element) => element.textContent?.startsWith(title),
+  )!;
+  act(() => {
+    tab.dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true }));
+  });
+  return tab;
+}
+
+it("focuses the tab that shows next when the focused tab closes from a middle click", () => {
+  setup();
+  clickText("Open settings");
+  container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1].focus();
+  middleClick("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement?.textContent).toBe("Assist");
+});
+
+it("focuses the tab that shows next when a middle click closes the tab whose panel holds focus", () => {
+  setup();
+  clickText("Open settings");
+  const button = [...container.querySelectorAll("button")].find(
+    (element) => element.textContent === "Settings 0",
+  )!;
+  button.focus();
+  middleClick("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement?.textContent).toBe("Assist");
+});
+
+it("leaves focus in place when a middle click closes a tab that did not hold it", () => {
+  setup();
+  clickText("Open settings");
+  const opener = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent === "Open download",
+  )!;
+  opener.focus();
+  middleClick("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement).toBe(opener);
+});
+
+it("focuses the tab that shows next when a tab closes from its close button", () => {
+  setup();
+  clickText("Open settings");
+  close("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement?.textContent).toBe("Assist");
+});
+
+it("keeps the main tab's content in place in the page when it closes, so it reopens as it was", () => {
+  setup();
+  clickText("Open settings");
+  const assist = [
+    ...container.querySelectorAll<HTMLElement>('#right-panel [role="tabpanel"]'),
+  ].find((panel) => panel.textContent === "Assist 0")!;
+  const removed: Node[] = [];
+  const observer = new MutationObserver((records) =>
+    records.forEach((record) => removed.push(...record.removedNodes)),
+  );
+  observer.observe(container, { childList: true, subtree: true });
+  click('#right-panel [role="tab"]');
+  close("Assist");
+  // Records arrive asynchronously; take the pending ones before disconnecting drops them.
+  observer.takeRecords().forEach((record) => removed.push(...record.removedNodes));
+  observer.disconnect();
+  expect(tabs()).toEqual(["Settings"]);
+  // Moving a node removes and inserts it, which would lose its scroll position.
+  expect(removed.some((node) => node.contains(assist))).toBe(false);
+  expect(assist.isConnected).toBe(true);
+});
+
+it("focuses the launcher when the last tab closes from the keyboard, and the title row's button when it closes", () => {
+  setup();
+  const assist = container.querySelector<HTMLElement>('#right-panel [role="tab"]')!;
+  assist.focus();
+  pressDelete(assist);
+  expect(tabs()).toEqual(["New tab"]);
+  expect(document.activeElement?.textContent).toBe("New tab");
+
+  pressDelete(document.activeElement as HTMLElement);
+  expect(panelHidden()).toBe(true);
+  expect(document.activeElement).toBe(container.querySelector(mainButton));
+});
+
+it("opens one launcher from the new tab button, listing every tab, with focus on the first", () => {
+  setup();
+  click(newTab);
+  expect(tabs()).toEqual(["Assist", "New tab"]);
+  expect(selected()).toBe("New tab");
+  expect(entries()).toEqual(["Assist", "Settings", "Download", "Sort"]);
+  expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
+  expect(document.activeElement?.textContent).toBe("Assist");
+
+  click('#right-panel [role="tab"]');
+  click(newTab);
+  expect(tabs()).toEqual(["Assist", "New tab"]);
+  expect(selected()).toBe("New tab");
+});
+
+it("opens the tab chosen in the launcher in its place and moves focus to it", () => {
+  setup();
+  clickText("Open settings");
+  click(newTab);
+  launch("Download");
+  expect(tabs()).toEqual(["Assist", "Settings", "Download"]);
+  expect(selected()).toBe("Download");
+  expect(document.activeElement?.getAttribute("role")).toBe("tab");
+  expect(document.activeElement?.textContent).toBe("Download");
+
+  // A tab that is already open shows, and the launcher closes.
+  click(newTab);
+  launch("Settings");
+  expect(tabs()).toEqual(["Assist", "Settings", "Download"]);
+  expect(selected()).toBe("Settings");
+
+  // A tab opened from elsewhere on the page takes the launcher's place too.
+  click(newTab);
+  clickText("Open sort");
+  expect(tabs()).toEqual(["Assist", "Settings", "Download", "Sort"]);
+});
+
+it("closes every tab but the main one when the page's scope changes, keeping the main tab's state", () => {
+  render(undefined, "alpha");
+  click(mainButton);
+  clickText("Assist 0");
+  clickText("Open settings");
+  clickText("Open download");
+  expect(tabs()).toEqual(["Assist", "Settings", "Download"]);
+
+  render(undefined, "beta");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(shownContent()).toBe("Assist 1");
+
+  // With the main tab closed too, the launcher takes the closed tabs' place.
+  clickText("Open settings");
+  click('#right-panel [role="tab"]');
+  close("Assist");
+  expect(tabs()).toEqual(["Settings"]);
+  render(undefined, "gamma");
+  expect(tabs()).toEqual(["New tab"]);
+});
+
+it("moves focus to a tab opened from elsewhere on the page, but not when its own toggle opens it", () => {
+  setup();
+  clickText("Open settings");
+  expect(document.activeElement?.getAttribute("role")).toBe("tab");
+  expect(document.activeElement?.textContent).toBe("Settings");
+
+  const toggle = container.querySelector<HTMLButtonElement>(mainButton)!;
+  toggle.focus();
+  act(() => toggle.click());
+  expect(selected()).toBe("Assist");
+  expect(document.activeElement).toBe(toggle);
+});
+
+it("keeps what each tab remembers after it closes, until the page's scope changes", () => {
+  render(undefined, "alpha");
+  clickText("Open sort");
+  clickText("Sort 0");
+  close("Sort");
+  clickText("Open sort");
+  expect(shownContent()).toBe("Sort 1");
+  // Each tab remembers its own value.
+  clickText("Open download");
+  expect(shownContent()).toBe("Download 0");
+
+  render(undefined, "beta");
+  clickText("Open sort");
+  expect(shownContent()).toBe("Sort 0");
+});

@@ -3,7 +3,7 @@ import type { Theme } from "@mui/material/styles";
 /** Height of the floating header and of every column's title row beneath it. */
 export const TITLE_ROW_HEIGHT = 48;
 
-/** Padding that keeps a title row's content clear of the header's left panel toggle. */
+/** Padding that keeps a title row's content clear of one of the header's panel toggles. */
 export const TOGGLE_CLEARANCE = 6.5;
 
 /**
@@ -14,10 +14,11 @@ export const narrowTitleRow = "@container title-row (max-width: 480px)";
 
 /**
  * The top row of each column. The rows line up so their bottom borders form one line.
+ * Set `clearLeft` or `clearRight` while the header's toggle on that side sits over the row.
  * Set `animate` while a panel toggle animates, so content slides clear of the header's
  * toggle with the panel; otherwise the padding changes instantly, as on page changes.
  */
-export function titleRowSx({ clearLeft = false, animate = false } = {}) {
+export function titleRowSx({ clearLeft = false, clearRight = false, animate = false } = {}) {
   return {
     display: "flex",
     alignItems: "center",
@@ -29,7 +30,7 @@ export function titleRowSx({ clearLeft = false, animate = false } = {}) {
     boxSizing: "content-box",
     height: TITLE_ROW_HEIGHT,
     pl: clearLeft ? TOGGLE_CLEARANCE : 1.5,
-    pr: 1.5,
+    pr: clearRight ? TOGGLE_CLEARANCE : 1.5,
     borderBottom: 1,
     borderColor: "divider",
     // Give every title the same line box, including in browsers without text-box support.

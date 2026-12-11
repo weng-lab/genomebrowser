@@ -1,8 +1,6 @@
-import Close from "@mui/icons-material/Close";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { useId } from "react";
-import { IconButton } from "../../ui/IconButton";
 import { titleRowSx } from "../frame/layout";
 import { primarySurfaceSx } from "../../ui/theme";
 import { sidePanelSizes, usePanelState } from "./panelState";
@@ -15,12 +13,13 @@ type SidePanelProps = {
   panel: WorkspacePanel | undefined;
   open: boolean;
   animate: boolean;
-  /** Adds a close button to the title row. */
-  onClose?: () => void;
 };
 
-/** A workspace panel with persistent sizing, a title, and page-supplied content. */
-export function SidePanel({ side, panel, open, animate, onClose }: SidePanelProps) {
+/**
+ * A workspace panel with persistent sizing, a title, and page-supplied content. The right
+ * side shows tabs instead, in `TabbedPanel`.
+ */
+export function SidePanel({ side, panel, open, animate }: SidePanelProps) {
   const titleId = useId();
   const width = usePanelState((state) => (side === "left" ? state.leftWidth : state.rightWidth));
   const setWidth = usePanelState((state) => state.setWidth);
@@ -51,7 +50,6 @@ export function SidePanel({ side, panel, open, animate, onClose }: SidePanelProp
             sx={{
               ...titleRowSx({ clearLeft: side === "left" }),
               ...primarySurfaceSx,
-              pr: onClose ? 0.5 : 1.5,
             }}
           >
             {panel.icon && (
@@ -65,16 +63,6 @@ export function SidePanel({ side, panel, open, animate, onClose }: SidePanelProp
             <Typography id={titleId} variant="h6" component="h2" noWrap>
               {panel.title}
             </Typography>
-            {onClose && (
-              <IconButton
-                size="small"
-                label={`Close ${panel.title} panel`}
-                onClick={onClose}
-                sx={{ ml: "auto" }}
-              >
-                <Close fontSize="small" />
-              </IconButton>
-            )}
           </Box>
           <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
             {panel.children}

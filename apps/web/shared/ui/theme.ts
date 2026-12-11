@@ -36,7 +36,7 @@ export const visuallyHidden = {
 } as const;
 
 /** The hover and keyboard-focus tint for a control on a navy surface. */
-const onPrimaryStateSx = {
+export const onPrimaryStateSx = {
   bgcolor: (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.12),
 } as const;
 

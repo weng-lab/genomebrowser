@@ -4,7 +4,7 @@ import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import { useState, type ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
 import { supportedAssemblies } from "../../../features/browser/assemblies";
-import { browserPanels } from "../../../features/browser/panels";
+import { browserPanels, browserTabs } from "../../../features/browser/panels";
 import { CollectionsNotice } from "../../../features/collections/components/CollectionsNotice";
 import { CollectionTracksPanel } from "../../../features/collections/components/CollectionTracksPanel";
 import { CollectionsScope } from "../../../features/collections/CollectionsProvider";
@@ -59,7 +59,14 @@ export function BrowserPage({ children }: { children: ReactNode }) {
             children: <SessionTracksPanel />,
           },
         ]}
-        right={{ title: "AI Assist", icon: <AutoAwesome />, children: <AgentPanel /> }}
+        right={[
+          {
+            id: browserTabs.assist,
+            title: "AI Assist",
+            icon: <AutoAwesome />,
+            children: <AgentPanel />,
+          },
+        ]}
       >
         {children}
       </WorkspacePage>

@@ -22,7 +22,17 @@ export type WorkspacePanel = {
   /** Which of a page's left panels this is, for navigation entries that show it. */
   id?: string;
   title: string;
-  /** Shown beside the title in the panel's title row and on the right panel's button. */
+  /** Shown beside the title in the panel's title row, or on its tab and title-row button. */
   icon?: ReactNode;
   children: ReactNode;
+};
+/**
+ * A tab the page can show in the right panel. Its content mounts when the tab opens and
+ * unmounts when it closes, except the page's main tab, which stays mounted while closed.
+ */
+export type WorkspaceTab = WorkspacePanel & {
+  /** Names what the tab shows, so opening it again shows the open tab instead of a second one. */
+  id: string;
+  /** Required: a tab that is not shown is only its icon, with the title in a tooltip. */
+  icon: ReactNode;
 };
