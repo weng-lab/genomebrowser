@@ -269,6 +269,20 @@ it("keeps a tab closed whose id the page stopped offering, when it offers it aga
   expect(tabs()).toEqual(["Assist"]);
 });
 
+it("closes one tab while Delete is held, not each tab that takes focus after it", () => {
+  setup();
+  clickText("Open settings");
+  const settings = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
+  settings.focus();
+  pressDelete(settings);
+  act(() => {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Delete", repeat: true, bubbles: true }),
+    );
+  });
+  expect(tabs()).toEqual(["Assist"]);
+});
+
 it("closes a tab with Backspace, as a Mac keyboard's delete key sends", () => {
   setup();
   clickText("Open settings");
@@ -295,6 +309,18 @@ it("focuses the tab that shows next when the focused tab closes from a middle cl
   setup();
   clickText("Open settings");
   container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1].focus();
+  middleClick("Settings");
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement?.textContent).toBe("Assist");
+});
+
+it("focuses the tab that shows next when a middle click closes the tab whose panel holds focus", () => {
+  setup();
+  clickText("Open settings");
+  const button = [...container.querySelectorAll("button")].find(
+    (element) => element.textContent === "Settings 0",
+  )!;
+  button.focus();
   middleClick("Settings");
   expect(tabs()).toEqual(["Assist"]);
   expect(document.activeElement?.textContent).toBe("Assist");
