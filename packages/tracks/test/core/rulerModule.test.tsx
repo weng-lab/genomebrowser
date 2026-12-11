@@ -52,12 +52,12 @@ describe("ruler module", () => {
     expect(track.config.sequenceHighlightColor).toBe("#64748b");
     expect(() =>
       rulerModule.create({ ...input, config: { sequenceHighlightColor: "invalid" } }),
-    ).toThrow();
+    ).toThrow("ruler input is invalid: config.sequenceHighlightColor");
     expect(track.base.height).toBe(22);
     expect(track.config.distinguishMaskedBases).toBe(false);
     expect(() =>
       rulerModule.create({ ...input, config: { sequenceUrl: "file:///ref.2bit" } }),
-    ).toThrow();
+    ).toThrow("ruler input is invalid: config.sequenceUrl");
     const useTracks = createTrackStore({ modules: [rulerModule], tracks: [track] });
     expect(useTracks.getState().updateTrack("ruler", { config: { sequenceUrl: url } }).ok).toBe(
       true,

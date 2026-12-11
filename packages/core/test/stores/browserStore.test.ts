@@ -389,7 +389,9 @@ describe("createBrowserStore", () => {
     store.getState().addHighlight(highlight);
     expect(store.getState().highlights).toEqual([highlight]);
     const invalid = { ...highlight, type: "unknown" as "outlined" };
-    expect(() => createBrowserStore({ ...input, highlights: [invalid] })).toThrow();
+    expect(() => createBrowserStore({ ...input, highlights: [invalid] })).toThrow(
+      "Browser store input is invalid: highlights",
+    );
     expect(store.getState().addHighlight(invalid)).toMatchObject({
       ok: false,
       code: "INVALID_HIGHLIGHT",

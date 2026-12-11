@@ -75,7 +75,7 @@ describe("BAM module public contract", () => {
     ]) {
       expect(() =>
         bamModule.create({ ...input, config: { ...input.config, coverage: { scale } } }),
-      ).toThrow();
+      ).toThrow("bam input is invalid: config.coverage");
     }
   });
   it("defaults omitted and partial groups and replaces nested groups in updates", () => {
@@ -137,9 +137,9 @@ describe("BAM module public contract", () => {
         .maxWindow,
     ).toBe(100000);
     for (const maxWindow of [0, 1.5, 100001]) {
-      expect(() =>
-        bamModule.create({ ...input, config: { ...input.config, maxWindow } }),
-      ).toThrow();
+      expect(() => bamModule.create({ ...input, config: { ...input.config, maxWindow } })).toThrow(
+        "bam input is invalid: config.maxWindow",
+      );
     }
     expect(track.config).not.toHaveProperty("maxVisibleWindow");
     const useTracks = createTrackStore({ modules: [bamModule], tracks: [track] });
@@ -155,13 +155,13 @@ describe("BAM module public contract", () => {
     ).toBe(false);
     expect(() =>
       bamModule.create({ ...input, config: { ...input.config, alignments: { rowHeight: 0 } } }),
-    ).toThrow();
-    expect(() =>
-      bamModule.create({ ...input, config: { ...input.config, indexUrl: "" } }),
-    ).toThrow();
+    ).toThrow("bam input is invalid: config.alignments.rowHeight");
+    expect(() => bamModule.create({ ...input, config: { ...input.config, indexUrl: "" } })).toThrow(
+      "bam input is invalid: config.indexUrl",
+    );
     expect(() =>
       bamModule.create({ ...input, config: { ...input.config, sequenceUrl: "file:///ref.2bit" } }),
-    ).toThrow();
+    ).toThrow("bam input is invalid: config.sequenceUrl");
   });
   it("reuses readers by both BAM and BAI URL and isolates track resources", async () => {
     const records = [{ readName: "read" }];

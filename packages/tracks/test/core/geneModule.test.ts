@@ -286,6 +286,6 @@ describe("Gene module", () => {
         },
         config: { url: "YOUR_URL_HERE", tagColors: [tagColor] },
       }),
-    ).toThrow();
+    ).toThrow("gene input is invalid: config.tagColors");
   });
 });

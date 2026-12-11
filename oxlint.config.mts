@@ -169,6 +169,7 @@ export default {
     // Vitest takes a failure message as the second argument.
     "vitest/valid-expect": ["error", { maxArgs: 2 }],
     "vitest/no-standalone-expect": "error",
+    "vitest/require-to-throw-message": "error",
     // Tests also assert through expect-named helpers such as expectResult.
     "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*", "**.expect*"] }],
     "no-unused-vars": "error",

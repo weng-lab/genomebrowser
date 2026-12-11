@@ -207,6 +207,6 @@ it("validates initial settings and rejects invalid updates without changing the 
         region: f.browserStore.getState().region,
         basePairDetail: { maxVisibleBases },
       }),
-    ).toThrow();
+    ).toThrow("Browser store input is invalid: basePairDetail");
   }
 });

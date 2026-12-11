@@ -79,7 +79,7 @@ describe("dynseq module", () => {
         base: { id: "a", title: "A" },
         config: { url: "https://example.test/scores.bw" } as never,
       }),
-    ).toThrow();
+    ).toThrow("dynseq input is invalid: config.twoBit");
   });
 });
 
