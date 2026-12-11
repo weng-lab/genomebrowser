@@ -70,6 +70,7 @@ export function useDraggableSettingsModal(
     initialPosition.y !== previousInitialPosition.y
   ) {
     setPreviousInitialPosition(initialPosition);
+    // oxlint-disable-next-line react/refs -- A new anchor is clamped against the dialog already on screen, so it never paints off-screen.
     setPosition(clampPosition(initialPosition));
   }
 

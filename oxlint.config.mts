@@ -143,6 +143,7 @@ export default {
     "react/jsx-key": "error",
     "react/jsx-no-duplicate-props": "error",
     "react/no-did-mount-set-state": "error",
+    "react/refs": "error",
     "no-debugger": "error",
     "no-constant-condition": "error",
     "no-useless-escape": "error",
