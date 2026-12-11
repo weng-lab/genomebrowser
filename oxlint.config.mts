@@ -232,6 +232,7 @@ export default {
     "typescript/no-non-null-asserted-nullish-coalescing": "error",
     "no-fallthrough": "error",
     "array-callback-return": "error",
+    "no-self-compare": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
