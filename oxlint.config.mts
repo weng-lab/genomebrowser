@@ -241,6 +241,7 @@ export default {
     "oxc/misrefactored-assign-op": "error",
     "unicorn/no-array-fill-with-reference-type": "error",
     "react/jsx-no-target-blank": "error",
+    "react/jsx-no-script-url": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
