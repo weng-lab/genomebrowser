@@ -172,6 +172,9 @@ export default {
     "vitest/require-to-throw-message": "error",
     // Off: table-driven tests branch per case on purpose, and every branch runs for some case.
     "vitest/no-conditional-expect": "off",
+    // Off for now: 251 untyped vi.fn() calls and no autofix. Typing them would let
+    // toHaveBeenCalledWith check arguments; that belongs in its own change.
+    "vitest/require-mock-type-parameters": "off",
     // Tests also assert through expect-named helpers such as expectResult.
     "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*", "**.expect*"] }],
     "no-unused-vars": "error",
