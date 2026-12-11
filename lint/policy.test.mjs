@@ -22,7 +22,7 @@ import { findWorkspaceDepViolations } from "./workspace-deps.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const oxlint = join(root, "node_modules/.bin/oxlint");
-const config = readFileSync(join(root, ".oxlintrc.json"), "utf8");
+const config = readFileSync(join(root, "oxlint.config.mts"), "utf8");
 
 function toPosix(filePath) {
   return filePath.replaceAll("\\", "/");
@@ -37,7 +37,7 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
     writeFileSync(join(fixture, path), source);
   };
   try {
-    write(".oxlintrc.json", config);
+    write("oxlint.config.mts", config);
     write("lint/oxlint-plugin.mjs", readFileSync(join(root, "lint/oxlint-plugin.mjs"), "utf8"));
     cpSync(join(root, "lint/rules"), join(fixture, "lint/rules"), { recursive: true });
     // Oxlint finds the type-aware linter through node_modules/.bin.

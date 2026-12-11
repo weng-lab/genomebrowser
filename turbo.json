@@ -46,7 +46,7 @@
       "dependsOn": ["transit", "^build"],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/.oxlintrc.json",
+        "$TURBO_ROOT$/oxlint.config.mts",
         "$TURBO_ROOT$/lint/oxlint-plugin.mjs",
         "$TURBO_ROOT$/lint/rules/**"
       ]
@@ -58,7 +58,7 @@
     "lint:policy": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/.oxlintrc.json",
+        "$TURBO_ROOT$/oxlint.config.mts",
         "$TURBO_ROOT$/lint/oxlint-plugin.mjs",
         "$TURBO_ROOT$/lint/rules/**"
       ]
@@ -76,7 +76,7 @@
     "//#lint:policy": {
       "inputs": [
         "lint/**",
-        ".oxlintrc.json",
+        "oxlint.config.mts",
         "package.json",
         "pnpm-workspace.yaml",
         "pnpm-lock.yaml"
