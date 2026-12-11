@@ -270,6 +270,8 @@ export default {
     "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
     // replaceAll says it replaces every match; a global regex hides that in a flag.
     "unicorn/prefer-string-replace-all": "error",
+    // Index from the end with .at(-1) instead of length arithmetic.
+    "unicorn/prefer-at": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

@@ -68,7 +68,7 @@ export const noUnboundedRequestBody = {
   },
   create(context) {
     const scopes = [new Map()];
-    const currentScope = () => scopes[scopes.length - 1];
+    const currentScope = () => scopes.at(-1);
     const lookup = (name) => {
       for (let i = scopes.length - 1; i >= 0; i -= 1) {
         if (scopes[i].has(name)) {

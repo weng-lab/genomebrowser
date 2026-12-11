@@ -52,7 +52,8 @@ function prepareRepeat(row: BigBedRecord<typeof bigRmskSchema>): BigRmskRepeat {
     if (start < row.thickStart || end > row.thickEnd) {
       fail("aligned blocks must lie within thickStart/thickEnd.");
     }
-    if (alignedBlocks.length && start < alignedBlocks[alignedBlocks.length - 1].start) {
+    const previous = alignedBlocks.at(-1);
+    if (previous && start < previous.start) {
       fail("aligned blocks must be in genomic order.");
     }
     alignedBlocks.push({ chromosome: row.chromosome, start, end });

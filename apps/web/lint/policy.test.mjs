@@ -232,7 +232,7 @@ function findTransitiveForbiddenImports(
     const queue = [[entry]];
     while (queue.length > 0) {
       const chain = queue.shift();
-      const current = chain[chain.length - 1];
+      const current = chain.at(-1);
       const source = readFileSync(join(repoRoot, current), "utf8");
       const imports = extractImports(source, { runtimeOnly: true });
       for (const spec of imports) {
