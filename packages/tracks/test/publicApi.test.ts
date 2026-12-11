@@ -97,6 +97,7 @@ describe("first-party track package", () => {
 
   it("requires a BigBed source when migrating GraphQL collections to Gene", () => {
     const collection = {
+      version: 1,
       id: "genes",
       assembly: "GRCh38",
       tracks: [
@@ -107,9 +108,9 @@ describe("first-party track package", () => {
         },
       ],
     };
-    expect(() => validateTrackCollection(collection, firstPartyTrackModules)).toThrow();
+    expect(() => validateTrackCollection(collection, firstPartyTrackModules)).toThrow(/tracks\.0/);
     collection.tracks[0].type = "gene";
-    expect(() => validateTrackCollection(collection, firstPartyTrackModules)).toThrow();
+    expect(() => validateTrackCollection(collection, firstPartyTrackModules)).toThrow(/tracks\.0/);
     expect(
       validateTrackCollection(
         {

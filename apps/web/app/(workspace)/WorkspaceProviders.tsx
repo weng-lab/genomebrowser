@@ -4,6 +4,7 @@ import { useAuth } from "@clerk/nextjs";
 import type { ReactNode } from "react";
 import { RemoteControlProvider } from "../../features/mcp/RemoteControlProvider";
 import { BrowserSvgProvider } from "../../features/browser/BrowserSvg";
+import { CollectionsProvider } from "../../features/collections/CollectionsProvider";
 import { useBrowserCommandRunner } from "../../features/browser/useBrowserCommandRunner";
 import { SessionProvider } from "../../features/sessions/SessionProvider";
 import { WorkspaceSkeleton } from "../../shared/workspace/WorkspaceSkeleton";
@@ -30,9 +31,11 @@ export function WorkspaceProviders({ children }: { children: ReactNode }) {
   // Never let one account's open session, list, or pending saves reach another account.
   return (
     <SessionProvider key={userId ?? "signed-out"}>
-      <BrowserSvgProvider>
-        <BrowserRemoteControl>{children}</BrowserRemoteControl>
-      </BrowserSvgProvider>
+      <CollectionsProvider>
+        <BrowserSvgProvider>
+          <BrowserRemoteControl>{children}</BrowserRemoteControl>
+        </BrowserSvgProvider>
+      </CollectionsProvider>
     </SessionProvider>
   );
 }

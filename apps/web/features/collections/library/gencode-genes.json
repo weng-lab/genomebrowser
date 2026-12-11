@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "gencode-genes",
+  "label": "Gene annotations",
+  "description": "GENCODE gene annotations: release 50's basic set and release 40's comprehensive set.",
+  "tracks": [
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-50-basic",
+        "title": "GENCODE 50 basic",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.basic.annotation.bb"
+      },
+      "metadata": { "Source": "GENCODE" }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-40-comprehensive",
+        "title": "GENCODE 40 comprehensive",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v40.comprehensive.annotation.bb"
+      },
+      "metadata": { "Source": "GENCODE" }
+    }
+  ]
+}

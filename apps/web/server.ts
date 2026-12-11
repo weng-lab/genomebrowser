@@ -11,6 +11,7 @@ import {
 } from "./features/account/server/settings";
 import { browserCommands } from "./features/browser/commands";
 import { createScreenGraphql } from "./features/browser/server/screenGraphql";
+import { createCollections, type Collections } from "./features/collections/server/collections";
 import { controlCommands } from "./features/mcp/commands";
 import type { AgentAccount } from "./features/mcp/server/access";
 import { readCommandCredential } from "./features/mcp/server/credential";
@@ -32,6 +33,7 @@ import { createRedisConnection, type RedisConnection } from "./platform/server/r
 type Services = {
   db: NodePgDatabase;
   sessions: Sessions;
+  collections: Collections;
   accountSettings: AccountSettingsStore;
   agentThreads: AgentThreads;
 };
@@ -53,6 +55,11 @@ function getServices(): Promise<Services> {
 
 export async function getSessions(): Promise<Sessions> {
   return (await getServices()).sessions;
+}
+
+/** The signed-in user's collections. */
+export async function getCollections(): Promise<Collections> {
+  return (await getServices()).collections;
 }
 
 export async function getAccountSettings(): Promise<AccountSettingsStore> {
@@ -100,6 +107,7 @@ async function composeServices(): Promise<Services> {
   return {
     db,
     sessions: createSessions({ db, identity: clerkIdentity }),
+    collections: createCollections({ db, identity: clerkIdentity }),
     accountSettings: createAccountSettings({ db, identity: clerkIdentity }),
     agentThreads: createAgentThreads({ db, identity: clerkIdentity }),
   };

@@ -1,7 +1,7 @@
-import type {
-  validateTrackCollection,
-  TrackCollectionView,
-  TrackCollection,
+import {
+  trackMetadataFields,
+  type TrackCollection,
+  type validateTrackCollection,
 } from "@weng-lab/genomebrowser";
 
 export type CollectionGridRow = {
@@ -20,9 +20,12 @@ export type CollectionTrackEntry = Readonly<{
 }>;
 
 export type TrackSelectCollectionRecord = Readonly<
-  Omit<TrackCollection, "label" | "views"> & {
+  Omit<TrackCollection, "label" | "grouping"> & {
     label: string;
-    views: TrackCollectionView[];
+    /** The grouping the collection opens with. */
+    grouping: readonly string[];
+    /** Metadata fields the tracks use, in the order they first appear: the grid's columns. */
+    fields: readonly string[];
     rows: CollectionGridRow[];
     trackIds: ReadonlySet<string>;
   }
@@ -74,25 +77,18 @@ export function compileTrackCollections(
       });
     }
 
-    const views: TrackCollectionView[] = collection.views ?? [
-      {
-        id: "default",
-        label: "Tracks",
-        columns: [{ field: "title", label: "Track" }],
-        grouping: [],
-        leaf: "title",
-      },
-    ];
+    const grouping = collection.grouping ?? [];
     const record = {
       ...collection,
       label: collection.label ?? collection.id,
-      views,
+      grouping,
+      fields: trackMetadataFields(collection.tracks),
       rows,
       trackIds,
     };
     records.push(record);
     recordsById.set(record.id, record);
-    keyParts.push(JSON.stringify([collection.id, views.map((view) => view.id), authoredTrackIds]));
+    keyParts.push(JSON.stringify([collection.id, authoredTrackIds]));
   }
 
   return {
