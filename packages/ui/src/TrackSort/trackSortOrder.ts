@@ -8,6 +8,7 @@ import type {
   TrackStore,
   TrackStoreInstance,
 } from "@weng-lab/genomebrowser";
+import { existing } from "../invariants";
 
 export type {
   TrackSortDirection,
@@ -52,7 +53,7 @@ function getSortBlocks(state: TrackStore) {
     if (pinned) {
       pinnedIds.push(...trackIds);
     } else {
-      sortable.push({ trackIds, firstTrack: byId.get(trackIds[0])! });
+      sortable.push({ trackIds, firstTrack: existing(byId, trackIds[0]) });
     }
   }
   return { pinnedIds, sortable };

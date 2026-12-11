@@ -301,6 +301,9 @@ export default {
     "typescript/no-unsafe-call": "error",
     "typescript/no-unsafe-member-access": "error",
     "typescript/no-unsafe-return": "error",
+    // Values the state guarantees go through existing(map, key) or defined(value), which throw
+    // if the guarantee breaks, instead of a ! that lets undefined through.
+    "typescript/no-non-null-assertion": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
@@ -488,6 +491,7 @@ export default {
         "typescript/no-unsafe-call": "off",
         "typescript/no-unsafe-member-access": "off",
         "typescript/no-unsafe-return": "off",
+        "typescript/no-non-null-assertion": "off",
         // A helper defined inside a test stays next to the only test that uses it.
         "unicorn/consistent-function-scoping": "off",
         // Tests take DOM prototype members, such as the input value setter, and call them

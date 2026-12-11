@@ -1,5 +1,6 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import type { BamRecord } from "@weng-lab/genomic-reader";
+import { existing } from "../shared/invariants";
 
 /** A half-open span of constant, nonzero depth. */
 export type BamCoverageRun = { start: number; end: number; depth: number };
@@ -54,7 +55,7 @@ export function computeCoverageRuns(
   for (let index = 0; index < boundaries.length - 1; index++) {
     const start = boundaries[index];
     const end = boundaries[index + 1];
-    depth += deltas.get(start)!;
+    depth += existing(deltas, start);
     if (depth === 0) {
       continue;
     }

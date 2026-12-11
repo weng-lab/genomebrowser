@@ -3,6 +3,7 @@ import { useBrowserSvg } from "../svg/browserSvgState";
 import { useDataController, useGenomeBrowser } from "../state/browserContextState";
 import type { TrackStore } from "../state/trackStore";
 import { createTrackSvg, saveTrackImage, svgToPng } from "./trackImage";
+import { defined } from "../../invariants";
 
 export type TrackImageFormat = "svg" | "png";
 
@@ -74,7 +75,7 @@ export function useTrackDownload(trackId: string): TrackDownload {
         throw new Error("Add a ruler track before including it in the image.");
       }
       const ids = rulerId && rulerId !== trackId ? [rulerId, trackId] : [trackId];
-      active.current.tracks = ids.map((id) => state.getTrack(id)!);
+      active.current.tracks = ids.map((id) => defined(state.getTrack(id)));
       if (
         useBrowserStore.getState().isLoading ||
         ids.some((id) => dataController.getTrack(id).status === "loading")

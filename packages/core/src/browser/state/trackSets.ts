@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AnyTrackInstance, TrackMutationResult } from "../../modules/types";
+import { existing } from "../../invariants";
 
 export type TrackSet = Readonly<{
   id: string;
@@ -209,7 +210,7 @@ export function ungroupReducedTrackSets(previous: readonly TrackSet[], next: Tra
   for (const trackSet of reduced) {
     const survivor = trackSet.trackIds[0];
     hidden.delete(survivor);
-    const original = previousById.get(trackSet.id)!;
+    const original = existing(previousById, trackSet.id);
     let firstPin: string | undefined;
     let firstPriority = Infinity;
     for (const id of original.trackIds) {
@@ -259,10 +260,13 @@ export function orderTrackSets(
     ]),
   );
 
-  blocks.sort((a, b) =>
-    priority.get(a) === priority.get(b) ? 0 : priority.get(a)! - priority.get(b)!,
-  );
-  return blocks.flatMap((block) => block.trackIds.map((id) => byId.get(id)!));
+  blocks.sort((a, b) => {
+    const first = existing(priority, a);
+    const second = existing(priority, b);
+    // Infinity - Infinity is NaN, so equal priorities compare as 0 first.
+    return first === second ? 0 : first - second;
+  });
+  return blocks.flatMap((block) => block.trackIds.map((id) => existing(byId, id)));
 }
 
 export function isContiguousOrder(ids: readonly string[], trackSets: readonly TrackSet[]) {

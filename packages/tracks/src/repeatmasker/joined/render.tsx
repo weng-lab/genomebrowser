@@ -6,6 +6,7 @@ import { packViewportRows } from "../../shared/layout/viewportRows";
 import { repeatColor } from "./presentation";
 import type { BigRmskConfig } from "./schema";
 import type { BigRmskData, BigRmskRepeat } from "./types";
+import { existing } from "../../shared/invariants";
 
 type Props = TrackRendererProps<BigRmskConfig, BigRmskData>;
 type Mode = "dense" | "pack" | "full";
@@ -105,7 +106,7 @@ function RepeatRows({
         const color = repeatColor(repeat);
         const start = Math.max(0, item.start);
         const end = Math.min(width, item.end);
-        const rowIndex = rowIndexes.get(item)!;
+        const rowIndex = existing(rowIndexes, item);
         const shade = Math.round(40 + 190 * Math.min(1, repeat.score / 1000));
         return (
           <g

@@ -14,6 +14,7 @@ import { GenePartHitTargets } from "./GenePartHitTargets";
 import { GeneGlyph } from "./glyph/GeneGlyph";
 import { prepareGeneTranscriptGlyph, prepareMergedGeneGlyph } from "./glyph/preparation";
 import { createGeneLabelLayout } from "./labels";
+import { existing } from "../../shared/invariants";
 
 const maximumLabelFontSize = 10;
 
@@ -58,7 +59,7 @@ export function GeneRows({
             width,
             labelFontSize,
           );
-          return { feature, label, prepared: preparedFeatures.get(feature)!, start, end };
+          return { feature, label, prepared: existing(preparedFeatures, feature), start, end };
         }),
     [features, labelFontSize, preparedFeatures, region, width, x],
   );

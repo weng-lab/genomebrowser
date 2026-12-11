@@ -4,6 +4,7 @@ import type { TrackBlock } from "../../state/trackSets";
 import type { TrackStore } from "../../state/trackStore";
 import type { TrackLayout } from "../layout/trackLayout";
 import { getTrackLayoutSnapshot } from "../layout/useTrackLayout";
+import { existing } from "../../../invariants";
 
 // The top and bottom edge bands select a standalone destination instead of membership.
 const TRACK_SET_EDGE_DROP_ZONE = 6;
@@ -32,18 +33,20 @@ export function getDragBlocks(state: TrackStore, titleSize: number): DragBlock[]
   return getTrackBlocks(state).flatMap((block) => {
     const header = block.trackSet ? headers.get(block.id) : undefined;
     const row = rows.get(block.id);
-    const y = header?.y ?? row?.y;
-    if (y === undefined) {
+    const span = header
+      ? { y: header.y, end: header.y + header.height }
+      : row && { y: row.y, end: row.y + row.wrapperHeight };
+    if (!span) {
       return [];
     }
 
     return [
       {
         ...block,
-        y,
-        title: block.trackSet?.title ?? tracks.get(block.id)!.base.title,
-        rows: block.trackIds.flatMap((id) => (rows.has(id) ? [rows.get(id)!] : [])),
-        end: header ? header.y + header.height : row!.y + row!.wrapperHeight,
+        y: span.y,
+        title: block.trackSet?.title ?? existing(tracks, block.id).base.title,
+        rows: block.trackIds.flatMap((id) => rows.get(id) ?? []),
+        end: span.end,
       },
     ];
   });

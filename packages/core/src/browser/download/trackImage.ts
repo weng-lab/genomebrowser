@@ -210,9 +210,9 @@ function createCopier(
       }
       const inline = element.style.getPropertyValue(property);
       const attribute = inline ? null : source.getAttribute(property);
-      if (inline || attribute !== null) {
+      const specified = inline || (attribute === null ? null : normalize(property, attribute));
+      if (specified !== null) {
         // The copy keeps this declaration; override it only when the page changed the result.
-        const specified = inline || normalize(property, attribute!);
         if (specified !== value) {
           element.style.setProperty(property, value);
         }
@@ -323,7 +323,10 @@ export function createTrackSvg(browser: SVGSVGElement, trackIds: readonly string
   // Keep shared definitions; each selected frame carries its own definitions.
   for (const definitions of browser.querySelectorAll("defs")) {
     if (!frames.some(({ frame }) => frame.contains(definitions))) {
-      image.insertBefore(copyElement(definitions)!, background);
+      const copied = copyElement(definitions);
+      if (copied) {
+        image.insertBefore(copied, background);
+      }
     }
   }
 

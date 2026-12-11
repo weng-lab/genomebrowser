@@ -2,6 +2,7 @@ import type { TrackStore } from "@weng-lab/genomebrowser";
 import { adaptTrackSelectInteraction } from "./collectionInteraction";
 import type { TrackSelectInteractionResolver } from "./collectionInteraction";
 import type { CompiledTrackCollections } from "./collectionCompilation";
+import { existing } from "../../invariants";
 
 export function getReconciledTracks({
   compiledCollections,
@@ -25,7 +26,7 @@ export function getReconciledTracks({
   const nonCollectionTracks = tracks.filter((track) => !collectionTracksById.has(track.base.id));
   const selectedTracks = selectedTrackIds.map((id) => {
     const existingTrack = existingTracksById.get(id);
-    const entry = collectionTracksById.get(id)!;
+    const entry = existing(collectionTracksById, id);
     const track = {
       ...(existingTrack ??
         registry.get(entry.track.type).create({

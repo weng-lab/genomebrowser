@@ -12,6 +12,7 @@ import {
   urlTrackTypeSchema,
 } from "./urlTrackTypes";
 import type { BigBedPreset, UrlTrackType } from "./urlTrackTypes";
+import { existing } from "../../platform/invariants";
 
 /** Tracks read from a table, with the rows that can't be tracks; or why the table can't be read. */
 export type TrackTable =
@@ -139,7 +140,8 @@ function readHeader(
     if (column.field === "metadata" && reservedNames.has(column.name)) {
       return `Column ${letter} can't be named "${column.name}", which is reserved. Rename it.`;
     }
-    const label = column.field === "metadata" ? column.name : headersByField.get(column.field)!;
+    const label =
+      column.field === "metadata" ? column.name : existing(headersByField, column.field);
     const first = named.get(label);
     if (first) {
       return `Columns ${first} and ${letter} are both named "${label}". Rename one.`;

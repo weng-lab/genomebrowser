@@ -1,4 +1,5 @@
 import { maxSessionBytes, maxSessionTracks } from "./limits";
+import { existing } from "../../platform/invariants";
 
 export type MetadataValue = string | number | boolean | null;
 export type MetadataRecord = Record<string, MetadataValue>;
@@ -43,7 +44,7 @@ export function planTrackMetadataChange<
   }
   const planned = trackIds.map((id) => ({
     id,
-    metadata: applyChange(byId.get(id)!.metadata, change),
+    metadata: applyChange(existing(byId, id).metadata, change),
   }));
   const tooLarge = planned.filter(
     ({ metadata }) => metadataBytes(metadata) > maxTrackMetadataBytes,

@@ -71,7 +71,8 @@ export async function readBamChunks<T>(
 
 async function readRange(reader: RequestRangeReader, range: BamRange): Promise<Uint8Array> {
   const span = range.end - range.start;
-  if ((range.chunks.at(-1)!.end & 65_535n) === 0n) {
+  const last = range.chunks.at(-1);
+  if (last && (last.end & 65_535n) === 0n) {
     return reader.readExact(range.start, span);
   }
   const bytes = await reader.readBounded(range.start, span + 1n, span + FINAL_BLOCK_SLACK);

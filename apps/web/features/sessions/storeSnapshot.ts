@@ -5,6 +5,7 @@ import { normalizeGroups } from "../browser/regions/regionGroups";
 import { sessionSnapshotSchema } from "./snapshot.ts";
 import type { SessionSnapshot } from "./snapshot.ts";
 import { deepEqual, isDerivedHeightTrack, sameTrackForSync, syncedBrowserKeys } from "./syncSchema";
+import { existing } from "../../platform/invariants";
 
 /** Serializable browser, track, and region-group state, as saved and as returned to agents. */
 export function snapshot(session: SessionStores): SessionSnapshot {
@@ -208,5 +209,5 @@ function orderTracksWithPins(
     ordered.add(block);
   }
   const order = [...ordered].flatMap(({ trackIds }) => trackIds);
-  return { tracks: order.map((id) => byId.get(id)!), order };
+  return { tracks: order.map((id) => existing(byId, id)), order };
 }
