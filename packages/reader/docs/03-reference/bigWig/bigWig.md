@@ -204,13 +204,13 @@ All imports come from `@weng-lab/genomic-reader`; internal package paths are not
 function createBigWigFile(options: BigWigFileOptions): BigWigFile;
 
 interface BigWigFile extends GenomicFile<BigWigValueRecord> {
-  read(region: GenomicRegion, options?: ReadOptions): Promise<BigWigValueRecord[]>;
-  readZoomLevel(
+  read: (region: GenomicRegion, options?: ReadOptions) => Promise<BigWigValueRecord[]>;
+  readZoomLevel: (
     region: GenomicRegion,
     reductionLevel: number,
     options?: ReadOptions,
-  ): Promise<BigWigSummaryRecord[]>;
-  getZoomLevels(options?: ReadOptions): Promise<readonly number[]>;
+  ) => Promise<BigWigSummaryRecord[]>;
+  getZoomLevels: (options?: ReadOptions) => Promise<readonly number[]>;
 }
 ```
 

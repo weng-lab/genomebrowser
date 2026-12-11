@@ -13,7 +13,7 @@ export type BrowserDownload = {
   /** Name, without extension, used when no `filename` is given. Follows the current region. */
   defaultFilename: string;
   /** Resolves true when a download is initiated, false on failure or cancellation. */
-  download(format: TrackImageFormat, options?: BrowserDownloadOptions): Promise<boolean>;
+  download: (format: TrackImageFormat, options?: BrowserDownloadOptions) => Promise<boolean>;
 };
 
 /**

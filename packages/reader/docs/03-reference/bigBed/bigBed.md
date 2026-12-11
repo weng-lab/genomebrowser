@@ -271,13 +271,13 @@ The option type excludes protected property names, symbol keys, and incompatible
 
 ```ts
 interface BigBedFile<Schema extends z.ZodObject> extends GenomicFile<BigBedRecord<Schema>> {
-  getHeader(options?: ReadOptions): Promise<BigBedHeader>;
-  getMetadata(options?: ReadOptions): Promise<BigBedMetadata>;
-  readZoomLevel(
+  getHeader: (options?: ReadOptions) => Promise<BigBedHeader>;
+  getMetadata: (options?: ReadOptions) => Promise<BigBedMetadata>;
+  readZoomLevel: (
     region: GenomicRegion,
     reductionLevel: number,
     options?: ReadOptions,
-  ): Promise<BigBedSummaryRecord[]>;
+  ) => Promise<BigBedSummaryRecord[]>;
 }
 ```
 

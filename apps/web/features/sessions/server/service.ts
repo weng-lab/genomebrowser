@@ -26,14 +26,18 @@ export type SessionServiceOptions = {
  * and deletion notices to subscribed web clients.
  */
 export type SessionService = {
-  list(): Promise<Session[]>;
-  create(input: SessionInput): Promise<Session>;
+  list: () => Promise<Session[]>;
+  create: (input: SessionInput) => Promise<Session>;
   /** Read the authorized session directly from PostgreSQL. */
-  load(id: string): Promise<SavedSession>;
+  load: (id: string) => Promise<SavedSession>;
   /** Full conditional replacement (`PUT`), persisting to DB and publishing a revision hint. */
-  update(id: string, input: SessionUpdate, options?: { sourceClientId?: string }): Promise<Session>;
+  update: (
+    id: string,
+    input: SessionUpdate,
+    options?: { sourceClientId?: string },
+  ) => Promise<Session>;
   /** Partial merge (`PATCH`) from a browser tab, retrying cleanly on concurrent edits. */
-  patch(id: string, request: unknown): Promise<SavedSession>;
+  patch: (id: string, request: unknown) => Promise<SavedSession>;
   /**
    * Apply a domain mutation atomically against the latest persisted state,
    * persist to PostgreSQL, and publish a revision hint to subscribed clients.
@@ -42,7 +46,7 @@ export type SessionService = {
    * aborts, no further load or commit starts; a commit already sent to
    * PostgreSQL still finishes.
    */
-  mutate<T>(
+  mutate: <T>(
     id: string,
     apply: (
       current: SavedSession,
@@ -50,21 +54,21 @@ export type SessionService = {
       | { ok: true; name: string; snapshot: SessionSnapshot; value: T }
       | { ok: false; code: string; error: string },
     options?: { sourceClientId?: string; signal?: AbortSignal },
-  ): Promise<SessionMutationOutcome<T>>;
+  ) => Promise<SessionMutationOutcome<T>>;
   /** Delete from PostgreSQL and notify all open clients immediately. */
-  remove(id: string): Promise<void>;
-  authorize(id: string): Promise<void>;
+  remove: (id: string) => Promise<void>;
+  authorize: (id: string) => Promise<void>;
   /**
    * Subscribe to live `updated` hints and `deleted` notices for `id`, checking
    * PostgreSQL for catch-up updates after subscribing so no concurrent event is
    * missed. Delivers events to `onEvent` until `signal` aborts or deletion fires.
    */
-  subscribe(
+  subscribe: (
     id: string,
     onEvent: (event: SessionEvent) => void,
     signal: AbortSignal,
     options?: { sinceRevision?: number; onDisconnect?: () => void },
-  ): Promise<void>;
+  ) => Promise<void>;
 };
 
 const maxMergeAttempts = 4;

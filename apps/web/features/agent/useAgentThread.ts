@@ -12,7 +12,7 @@ export type AgentThread =
       /** The thread's conversation so far, or null when the next message starts it. */
       saved: SessionSnapshot | null;
       /** Give up a conversation Eve can no longer continue, and start the thread afresh. */
-      replace(conversationId: string): Promise<void>;
+      replace: (conversationId: string) => Promise<void>;
     };
 
 /**

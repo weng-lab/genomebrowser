@@ -11,8 +11,8 @@ export const controlCommands = [takeControl, releaseControl] as const;
  * agent cannot give back control another holds.
  */
 export type ControlTab = {
-  take(agent: CommandAgent): void;
-  release(agent: CommandAgent): void;
+  take: (agent: CommandAgent) => void;
+  release: (agent: CommandAgent) => void;
 };
 
 /**

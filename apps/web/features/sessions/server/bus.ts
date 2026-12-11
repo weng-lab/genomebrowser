@@ -4,21 +4,21 @@ import { sessionEventSchema } from "../syncSchema";
 import type { SessionEvent } from "../syncSchema";
 
 type BusRedisPublisher = {
-  withCommandOptions(options: { abortSignal: AbortSignal }): {
-    publish(channel: string, message: string): Promise<unknown>;
+  withCommandOptions: (options: { abortSignal: AbortSignal }) => {
+    publish: (channel: string, message: string) => Promise<unknown>;
   };
 };
 type BusRedisSubscriber = {
-  subscribe(channel: string, listener: (message: string) => void): Promise<unknown>;
-  unsubscribe(channel: string, listener: (message: string) => void): Promise<unknown>;
+  subscribe: (channel: string, listener: (message: string) => void) => Promise<unknown>;
+  unsubscribe: (channel: string, listener: (message: string) => void) => Promise<unknown>;
 };
 
 export type RedisClientPair = { publisher: BusRedisPublisher; subscriber: BusRedisSubscriber };
 
 /** Shared Redis connection injected by apps/web/server.ts so bus and relay share sockets. */
 export type SharedRedisConnection = {
-  connect(): Promise<RedisClientPair>;
-  onDisconnect(listener: () => void): () => void;
+  connect: () => Promise<RedisClientPair>;
+  onDisconnect: (listener: () => void) => () => void;
 };
 
 /**
@@ -28,20 +28,20 @@ export type SharedRedisConnection = {
  */
 export type SessionBus = {
   /** Broadcast a lightweight session event (revision hint or deletion) to subscribed streams. */
-  publish(id: string, event: SessionEvent): Promise<void>;
+  publish: (id: string, event: SessionEvent) => Promise<void>;
   /**
    * Listen for events on `id` until `signal` aborts. Resolves once the
    * subscription is active so callers can check catch-up state without races.
    * `onDisconnect` fires if the underlying pub/sub connection drops.
    */
-  subscribe(
+  subscribe: (
     id: string,
     onEvent: (event: SessionEvent) => void,
     signal: AbortSignal,
     onDisconnect?: () => void,
-  ): Promise<void>;
+  ) => Promise<void>;
   /** Disconnect and release any held resources. */
-  close(): Promise<void>;
+  close: () => Promise<void>;
 };
 
 /**

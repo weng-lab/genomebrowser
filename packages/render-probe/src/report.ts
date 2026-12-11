@@ -14,11 +14,11 @@ export interface RenderReport {
   /** Renders per component name, sorted by name, including mounted components that did not render. */
   readonly counts: Record<string, number>;
   /** The same shape as `counts`, limited to the named components. */
-  pick(...names: string[]): Record<string, number>;
+  pick: (...names: string[]) => Record<string, number>;
   /** One entry per rendered instance of the named component. */
-  why(name: string): RenderCause[];
+  why: (name: string) => RenderCause[];
   /** A readable table of counts and reasons, for debugging. */
-  toString(): string;
+  toString: () => string;
 }
 
 export interface InstanceRenders {

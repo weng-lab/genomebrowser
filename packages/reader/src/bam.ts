@@ -35,8 +35,8 @@ export type BamRecord = GenomicRecord & {
   templateLength: number;
 };
 export interface BamFile extends GenomicFile<BamRecord> {
-  getHeader(options?: ReadOptions): Promise<BamHeader>;
-  checkIndex(options?: ReadOptions): Promise<void>;
+  getHeader: (options?: ReadOptions) => Promise<BamHeader>;
+  checkIndex: (options?: ReadOptions) => Promise<void>;
 }
 export type BamReference = { name: string; length: number };
 export type BamHeader = { text: string; references: BamReference[] };

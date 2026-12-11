@@ -121,7 +121,7 @@ export type AnyCommand<Snapshot, App = never> = AnyStateCommand<Snapshot> | AnyB
  */
 export type TabCommandContext = {
   signal: AbortSignal;
-  save(): Promise<{ message: string } | undefined>;
+  save: () => Promise<{ message: string } | undefined>;
 };
 
 /**

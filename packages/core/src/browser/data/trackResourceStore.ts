@@ -10,14 +10,14 @@ export type TrackResourceScope = Readonly<{ type: string; id: string }>;
  * only ever supply local string keys.
  */
 export type TrackResourceStoreInstance = {
-  resourcesFor(scope: TrackResourceScope): TrackResources;
+  resourcesFor: (scope: TrackResourceScope) => TrackResources;
   /**
    * Drops every scope whose (type, ID) pair is not in `scopes`. Called with
    * the current track list so removing a track releases its stored values.
    */
-  retain(scopes: Iterable<TrackResourceScope>): void;
+  retain: (scopes: Iterable<TrackResourceScope>) => void;
   /** Releases all remaining values. Called when the browser unmounts. */
-  clear(): void;
+  clear: () => void;
 };
 
 export function createTrackResourceStore(): TrackResourceStoreInstance {

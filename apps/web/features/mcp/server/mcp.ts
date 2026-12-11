@@ -25,12 +25,12 @@ type Dependencies = {
   /** Agent commands published as MCP tools. */
   commands: readonly AnyCommand<SessionSnapshot>[];
   /** Verified caller of the request, or null when unauthenticated. */
-  authenticate(request: Request): Promise<McpCaller | null>;
+  authenticate: (request: Request) => Promise<McpCaller | null>;
   /** Operations for the verified user `userId`. */
-  account(userId: string): Promise<AgentAccount>;
-  relay(): CommandRelay;
+  account: (userId: string) => Promise<AgentAccount>;
+  relay: () => CommandRelay;
   /** Authoritative session service for state commands (`target: "state"`), acting for `userId`. */
-  sessionService(userId: string): Promise<SessionService>;
+  sessionService: (userId: string) => Promise<SessionService>;
 };
 
 const failed = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });

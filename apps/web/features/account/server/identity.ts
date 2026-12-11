@@ -2,7 +2,7 @@ import "server-only";
 import { auth } from "@clerk/nextjs/server";
 
 /** The acting user of the current request, or null when signed out. Resolve it for every operation. */
-export type Identity = { userId(): Promise<string | null> };
+export type Identity = { userId: () => Promise<string | null> };
 
 /** The signed-in Clerk user. `auth()` requires the request to pass through the proxy. */
 export const clerkIdentity: Identity = {

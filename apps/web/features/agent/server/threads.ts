@@ -15,12 +15,12 @@ import { agentThreadsTable } from "./table";
  */
 export type AgentThreads = {
   /** The session's current conversation ID, or null when it has none yet. */
-  current(sessionId: string): Promise<string | null>;
+  current: (sessionId: string) => Promise<string | null>;
   /**
    * Make `conversationId` the session's thread unless it already has one.
    * Returns whether `conversationId` is now the session's thread.
    */
-  bind(sessionId: string, conversationId: string): Promise<boolean>;
+  bind: (sessionId: string, conversationId: string) => Promise<boolean>;
   /**
    * Stop the session from gaining a thread, as before it is deleted, and return
    * the conversation it has, or null when it had none. A conversation created
@@ -30,17 +30,17 @@ export type AgentThreads = {
    * A session without one then names a conversation no one has, which
    * `release` clears.
    */
-  close(sessionId: string): Promise<string | null>;
+  close: (sessionId: string) => Promise<string | null>;
   /** After a deletion fails, let `release` free `conversationId`, which `close` returned, again. */
-  reopen(sessionId: string, conversationId: string): Promise<void>;
+  reopen: (sessionId: string, conversationId: string) => Promise<void>;
   /** Whether `conversationId` is the thread of a session the acting user owns. */
-  owns(sessionId: string, conversationId: string): Promise<boolean>;
+  owns: (sessionId: string, conversationId: string) => Promise<boolean>;
   /**
    * Stop treating `conversationId` as the session's thread, so the next message
    * starts a new one. Does nothing when the session has a different thread, or
    * while it is closed for deletion.
    */
-  release(sessionId: string, conversationId: string): Promise<void>;
+  release: (sessionId: string, conversationId: string) => Promise<void>;
 };
 
 // Eve names no conversation with either prefix.

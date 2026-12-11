@@ -17,11 +17,11 @@ export interface Probe {
    * Runs `action` inside `act`, lets effects and immediately resolving promises settle,
    * and reports every commit in between. Fake timers must be advanced inside `action`.
    */
-  measure(action: () => unknown): Promise<RenderReport>;
+  measure: (action: () => unknown) => Promise<RenderReport>;
   /** Renders new props into the root. Call it inside `measure`. */
-  rerender(ui: ReactNode): void;
+  rerender: (ui: ReactNode) => void;
   /** Unmounts the tree and removes its container. */
-  unmount(): void;
+  unmount: () => void;
 }
 
 const SETTLE_ROUNDS = 50;

@@ -37,44 +37,44 @@ export type CollectionsState = {
    */
   library: Readonly<Record<string, LibraryLoad>>;
   /** List the user's collections, once. Later calls refresh them. */
-  load(): Promise<void>;
+  load: () => Promise<void>;
   /**
    * Load the tracks of Library collections, or of all the assembly's when none are named. Each
    * loads once; one that failed loads again. Resolves their tracks in order, or undefined when any
    * of them couldn't load.
    */
-  loadLibrary(ids?: readonly string[]): Promise<LibraryTrack[] | undefined>;
+  loadLibrary: (ids?: readonly string[]) => Promise<LibraryTrack[] | undefined>;
   /** Create a collection, with tracks when given, resolving it once saved. */
-  createCollection(name: string, tracks?: NewTrack[]): Promise<Collection | undefined>;
-  renameCollection(id: string, name: string): Promise<boolean>;
+  createCollection: (name: string, tracks?: NewTrack[]) => Promise<Collection | undefined>;
+  renameCollection: (id: string, name: string) => Promise<boolean>;
   /** Take a collection away at once; it is deleted once its notice ends without Undo. */
-  deleteCollection(id: string): Promise<void>;
+  deleteCollection: (id: string) => Promise<void>;
   /**
    * Add tracks to the end of a collection, or of the default collection when none is named,
    * resolving whether they were saved.
    */
-  addTracks(collectionId: string | undefined, tracks: NewTrack[]): Promise<boolean>;
+  addTracks: (collectionId: string | undefined, tracks: NewTrack[]) => Promise<boolean>;
   /** Replace a track's entry, resolving whether it was saved. */
-  editTrack(collectionId: string, trackId: string, entry: TrackEntry): Promise<boolean>;
+  editTrack: (collectionId: string, trackId: string, entry: TrackEntry) => Promise<boolean>;
   /** Take tracks out of a collection at once; they are deleted once the notice ends without Undo. */
-  removeTracks(collectionId: string, trackIds: string[]): Promise<void>;
+  removeTracks: (collectionId: string, trackIds: string[]) => Promise<void>;
   /** Copy tracks to the end of a collection, which may be the same one. */
-  copyTracks(from: string, to: string, trackIds: string[]): Promise<void>;
+  copyTracks: (from: string, to: string, trackIds: string[]) => Promise<void>;
   /** Move tracks to the end of another collection. */
-  moveTracks(from: string, to: string, trackIds: string[]): Promise<void>;
+  moveTracks: (from: string, to: string, trackIds: string[]) => Promise<void>;
   /**
    * Report something done with collection tracks outside the collections, such as adding them
    * to a session, in the same notice, so two messages never stack. Like an operation's report,
    * it replaces the notice and first confirms a deletion the notice offered to undo.
    */
-  announce(message: string, severity?: Notice["severity"]): Promise<void>;
+  announce: (message: string, severity?: Notice["severity"]) => Promise<void>;
   /** Take back what the notice reports. */
-  undo(): Promise<void>;
+  undo: () => Promise<void>;
   /**
    * End the notice, which confirms a deletion it offered to undo. With `keepalive`, the deletion
    * outlives a closing page.
    */
-  dismiss(options?: { keepalive?: boolean }): Promise<void>;
+  dismiss: (options?: { keepalive?: boolean }) => Promise<void>;
 };
 
 export type CollectionsStoreOptions = { client: CollectionsClient; assembly: string };

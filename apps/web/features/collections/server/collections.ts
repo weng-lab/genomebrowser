@@ -44,30 +44,30 @@ import { collectionTracksTable, collectionsTable } from "./table";
  */
 export type Collections = {
   /** The user's collections for one assembly, with their tracks, oldest first. */
-  list(assembly: string): Promise<CollectionsOverview>;
+  list: (assembly: string) => Promise<CollectionsOverview>;
   /** Create a collection, with tracks when given. */
-  create(input: CreateCollectionInput): Promise<Collection>;
-  rename(id: string, input: { name: string }): Promise<Collection>;
+  create: (input: CreateCollectionInput) => Promise<Collection>;
+  rename: (id: string, input: { name: string }) => Promise<Collection>;
   /** Delete a collection and its tracks. */
-  remove(id: string): Promise<void>;
+  remove: (id: string) => Promise<void>;
   /** Add tracks to the end of a collection. */
-  addTracks(id: string, input: AddTracksInput): Promise<AddedTracks>;
+  addTracks: (id: string, input: AddTracksInput) => Promise<AddedTracks>;
   /** Add tracks to the assembly's default collection, created on first use. */
-  saveTracks(input: SaveTracksInput): Promise<AddedTracks>;
+  saveTracks: (input: SaveTracksInput) => Promise<AddedTracks>;
   /** Replace one track's entry. Its ID, place, and origin stay. */
-  editTrack(id: string, trackId: string, input: { entry: TrackEntry }): Promise<Collection>;
+  editTrack: (id: string, trackId: string, input: { entry: TrackEntry }) => Promise<Collection>;
   /** Delete tracks from a collection. Tracks it lacks are ignored. */
-  removeTracks(id: string, input: { trackIds: string[] }): Promise<RemovedTracks>;
+  removeTracks: (id: string, input: { trackIds: string[] }) => Promise<RemovedTracks>;
   /**
    * Copy tracks to the end of a collection of the same assembly, which may be the same one. The
    * copies get new IDs. Every track must be in the first collection.
    */
-  copyTracks(id: string, input: { to: string; trackIds: string[] }): Promise<AddedTracks>;
+  copyTracks: (id: string, input: { to: string; trackIds: string[] }) => Promise<AddedTracks>;
   /**
    * Move tracks to the end of another collection of the same assembly, in one transaction. They
    * keep their IDs. Every track must be in the first collection.
    */
-  moveTracks(id: string, input: { to: string; trackIds: string[] }): Promise<MovedTracks>;
+  moveTracks: (id: string, input: { to: string; trackIds: string[] }) => Promise<MovedTracks>;
 };
 
 type Transaction = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];

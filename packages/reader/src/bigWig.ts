@@ -40,13 +40,13 @@ export type BigWigSummaryRecord = GenomicRecord & {
 export type BigWigRecord = BigWigValueRecord | BigWigSummaryRecord;
 
 export interface BigWigFile extends GenomicFile<BigWigValueRecord> {
-  read(region: GenomicRegion, options?: ReadOptions): Promise<BigWigValueRecord[]>;
-  readZoomLevel(
+  read: (region: GenomicRegion, options?: ReadOptions) => Promise<BigWigValueRecord[]>;
+  readZoomLevel: (
     region: GenomicRegion,
     reductionLevel: number,
     options?: ReadOptions,
-  ): Promise<BigWigSummaryRecord[]>;
-  getZoomLevels(options?: ReadOptions): Promise<readonly number[]>;
+  ) => Promise<BigWigSummaryRecord[]>;
+  getZoomLevels: (options?: ReadOptions) => Promise<readonly number[]>;
 }
 
 type BigWigMetadataCache = {

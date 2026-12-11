@@ -259,6 +259,10 @@ export default {
     // Arrays are written T[] and readonly T[], the form the code already uses almost everywhere,
     // including for unions and object types.
     "typescript/array-type": ["error", { default: "array" }],
+    // Interface members that are functions are written as properties, `load: () => void`.
+    // Their parameters are then checked strictly instead of bivariantly, and zustand actions,
+    // which are closures, are not mistaken for methods that need `this`.
+    "typescript/method-signature-style": ["error", "property"],
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

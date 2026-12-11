@@ -19,7 +19,7 @@ export type TrackDownload = {
   /** Selected track if it is a ruler, otherwise the first ruler in display order, or null. */
   rulerTrackId: string | null;
   /** Resolves true when a download is initiated, false on failure or cancellation. */
-  download(format: TrackImageFormat, options?: TrackDownloadOptions): Promise<boolean>;
+  download: (format: TrackImageFormat, options?: TrackDownloadOptions) => Promise<boolean>;
 };
 
 /** Export a rendered track in the nearest GenomeBrowser. */

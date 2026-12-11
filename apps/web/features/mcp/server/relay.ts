@@ -7,15 +7,15 @@ import type { CommandMessage, CommandReply, CommandResult } from "../../../platf
 import { tabLeaseKey } from "./tabPresence";
 
 type RelayRedisPublisher = {
-  withCommandOptions(options: { abortSignal: AbortSignal }): {
-    eval(script: string, options: { keys: string[]; arguments: string[] }): Promise<unknown>;
-    zRem(key: string, member: string): Promise<unknown>;
-    publish(channel: string, message: string): Promise<number>;
+  withCommandOptions: (options: { abortSignal: AbortSignal }) => {
+    eval: (script: string, options: { keys: string[]; arguments: string[] }) => Promise<unknown>;
+    zRem: (key: string, member: string) => Promise<unknown>;
+    publish: (channel: string, message: string) => Promise<number>;
   };
 };
 type RelayRedisSubscriber = {
-  subscribe(channel: string, listener: (message: string) => void): Promise<unknown>;
-  unsubscribe(channel: string, listener: (message: string) => void): Promise<unknown>;
+  subscribe: (channel: string, listener: (message: string) => void) => Promise<unknown>;
+  unsubscribe: (channel: string, listener: (message: string) => void) => Promise<unknown>;
 };
 export type RelayRedisClients = {
   publisher: RelayRedisPublisher;
@@ -24,7 +24,7 @@ export type RelayRedisClients = {
 
 export type CommandRelayOptions = {
   /** Shared Redis connection pair managed by the caller so the relay and session bus share sockets. */
-  connection: { connect(): Promise<RelayRedisClients> };
+  connection: { connect: () => Promise<RelayRedisClients> };
   /** Prefix for every Redis key and channel. Deployments that must not reach each other's tabs use different ones. */
   namespace: string;
   /** Bounds a whole dispatch that gives no limit of its own, from reaching Redis to the tab's reply, and every other Redis wait. */
@@ -54,32 +54,32 @@ export type CommandRelay = {
    * `signal` aborts or time runs out after delivery, the tab is asked to stop
    * the command without waiting for Redis; a change already applied stays.
    */
-  dispatch(
+  dispatch: (
     sessionId: string,
     command: Pick<CommandMessage, "name" | "params" | "agent">,
     signal: AbortSignal,
     options?: { timeoutMs?: number },
-  ): Promise<CommandResult>;
+  ) => Promise<CommandResult>;
   /**
    * An SSE stream of commands, and cancellations of them, for one connection of
    * tab `tabId`, open until `signal` aborts, the stream is cancelled, or its
    * lifetime ends. `"taken"` while another tab holds the session. Rejects when
    * Redis is unavailable.
    */
-  attach(
+  attach: (
     sessionId: string,
     tabId: string,
     signal: AbortSignal,
-  ): Promise<ReadableStream<Uint8Array> | "taken">;
+  ) => Promise<ReadableStream<Uint8Array> | "taken">;
   /**
    * Hand a tab's reply to the dispatch waiting for it. False when none is.
    * Shortly after a dispatch finishes, a repeated reply can still return true:
    * the relay stops listening in the background, and the dispatch ignores it.
    * Rejects when Redis is unavailable.
    */
-  reply(sessionId: string, reply: CommandReply): Promise<boolean>;
+  reply: (sessionId: string, reply: CommandReply) => Promise<boolean>;
   /** End every stream and dispatch, finish connection cleanup, and disconnect from Redis. */
-  close(): Promise<void>;
+  close: () => Promise<void>;
 };
 
 // A session's lease names the connection that receives its commands, as

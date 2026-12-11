@@ -14,12 +14,12 @@ import { accountSettingsTable } from "./table";
 
 /** The acting user's settings. Every operation resolves the user from the injected identity. */
 export type AccountSettingsStore = {
-  get(): Promise<AccountSettings>;
+  get: () => Promise<AccountSettings>;
   /** Replace the settings with `input`, validated, and return what was saved. */
-  update(input: unknown): Promise<AccountSettings>;
-  agentPreferences(): Promise<AgentPreferences>;
+  update: (input: unknown) => Promise<AccountSettings>;
+  agentPreferences: () => Promise<AgentPreferences>;
   /** Replace the agent preferences with `input`, validated, and return what was saved. */
-  updateAgentPreferences(input: unknown): Promise<AgentPreferences>;
+  updateAgentPreferences: (input: unknown) => Promise<AgentPreferences>;
 };
 
 export function createAccountSettings({

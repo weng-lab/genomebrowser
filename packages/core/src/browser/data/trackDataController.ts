@@ -51,14 +51,14 @@ type Demand = {
 
 export type TrackDataController = {
   /** Mirrors the measured track width. Changes are debounced before they refetch. */
-  setTrackWidth(width: number): void;
-  getBasePairDetail(): boolean;
-  getBasePairDetailStatus(): BasePairDetailStatus;
-  subscribe(listener: () => void): () => void;
+  setTrackWidth: (width: number) => void;
+  getBasePairDetail: () => boolean;
+  getBasePairDetailStatus: () => BasePairDetailStatus;
+  subscribe: (listener: () => void) => () => void;
   /** Stable until that track's displayed state changes. */
-  getTrack(trackId: string): TrackDataState;
+  getTrack: (trackId: string) => TrackDataState;
   /** Starts following the stores and fetching. Returns a function that stops and releases everything. */
-  connect(): () => void;
+  connect: () => () => void;
 };
 
 const loadingState: TrackDataState = { status: "loading" };

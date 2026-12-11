@@ -88,10 +88,10 @@ export type TrackFetchDemand = Readonly<{
  * unmounting the browser releases every stored value.
  */
 export type TrackResources = Readonly<{
-  get<T>(key: string): T | undefined;
-  set(key: string, value: unknown): void;
-  delete(key: string): void;
-  clear(): void;
+  get: <T>(key: string) => T | undefined;
+  set: (key: string, value: unknown) => void;
+  delete: (key: string) => void;
+  clear: () => void;
 }>;
 
 export type TrackFetchContext<Config> = Readonly<{
@@ -207,11 +207,11 @@ export type TrackModule<
   displays: Display[];
   configSchema: ConfigSchema;
   createInputSchema: TrackCreateInputSchema<ConfigSchema, Display>;
-  create(
+  create: (
     input: TrackCreateInput<z.input<ConfigSchema>, Display>,
     interaction?: TrackInteraction<Item, z.output<ConfigSchema>>,
-  ): TrackInstance<z.output<ConfigSchema>, Item> & { type: Type };
-  validate(instance: unknown): TrackInstance<z.output<ConfigSchema>, Item> & { type: Type };
+  ) => TrackInstance<z.output<ConfigSchema>, Item> & { type: Type };
+  validate: (instance: unknown) => TrackInstance<z.output<ConfigSchema>, Item> & { type: Type };
   fetch: TrackFetch<z.output<ConfigSchema>, Data>;
   render: Record<string, TrackRenderer<z.output<ConfigSchema>, Data>>;
   settingsComponent?: TrackSettingsComponent<z.output<ConfigSchema>, Item>;
@@ -224,8 +224,9 @@ export type AnyTrackModule = {
   displays: string[];
   configSchema: z.ZodObject;
   createInputSchema: TrackCreateInputSchema<z.ZodObject, string>;
+  // oxlint-disable-next-line typescript/method-signature-style -- Method syntax checks parameters bivariantly, which lets every TrackModule, whose create takes its own input type, be an AnyTrackModule.
   create(input: unknown, interaction?: AnyTrackInteraction): AnyTrackInstance;
-  validate(instance: unknown): AnyTrackInstance;
+  validate: (instance: unknown) => AnyTrackInstance;
   fetch: unknown;
   render: Record<string, unknown>;
   settingsComponent?: unknown;
