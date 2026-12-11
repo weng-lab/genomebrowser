@@ -89,7 +89,7 @@ export function useTrackDownload(trackId: string): TrackDownload {
       const blob = format === "svg" ? snapshot.blob : await svgToPng(snapshot, controller.signal);
       controller.signal.throwIfAborted();
       const name = `${track.base.title || trackId}_${chromosome}_${start + 1}-${end}`
-        .replace(/[^a-zA-Z0-9._-]+/g, "_")
+        .replaceAll(/[^a-zA-Z0-9._-]+/g, "_")
         .slice(0, 180);
       saveTrackImage(blob, `${name}.${format}`);
       return true;

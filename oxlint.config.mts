@@ -268,6 +268,8 @@ export default {
     // Caught errors are named error, so catch blocks read the same everywhere, or cause where
     // error already names something in scope, such as a component's error state.
     "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
+    // replaceAll says it replaces every match; a global regex hides that in a flag.
+    "unicorn/prefer-string-replace-all": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

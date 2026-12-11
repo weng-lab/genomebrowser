@@ -26,7 +26,7 @@ export function readHex(text: string) {
     return undefined;
   }
   // Three digits double each one: #abc is #aabbcc.
-  const digits = match[1].length === 3 ? match[1].replace(/./g, "$&$&") : match[1];
+  const digits = match[1].length === 3 ? match[1].replaceAll(/./g, "$&$&") : match[1];
   return `#${digits.toLowerCase()}`;
 }
 

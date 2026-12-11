@@ -76,7 +76,7 @@ export function saveBrowserImage(image: BrowserImage) {
 /** The file name, without extension, used for `region` when none is given. */
 export function getDefaultImageFilename(region: GenomicRegion) {
   return `genome-browser_${region.chromosome}_${region.start + 1}-${region.end}`
-    .replace(/[^a-zA-Z0-9._-]+/g, "_")
+    .replaceAll(/[^a-zA-Z0-9._-]+/g, "_")
     .slice(0, 180);
 }
 
@@ -85,5 +85,5 @@ function cleanFilename(filename: string, format: TrackImageFormat) {
   const name = Array.from(filename.trim().replace(new RegExp(`\\.${format}$`, "i"), ""), (char) =>
     char < " " || char === "\u007f" || '<>:"/\\|?*'.includes(char) ? "_" : char,
   ).join("");
-  return name.replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 180);
+  return name.replaceAll(/^[\s.]+|[\s.]+$/g, "").slice(0, 180);
 }
