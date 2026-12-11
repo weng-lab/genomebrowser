@@ -20,6 +20,7 @@
       "@weng-lab/genomebrowser-tracks/cave": ["./src/cave/index.ts"],
       "@weng-lab/genomebrowser-tracks/ccre": ["./src/ccre/index.ts"],
       "@weng-lab/genomebrowser-tracks/clingen": ["./src/clingen/index.ts"],
+      "@weng-lab/genomebrowser-tracks/clinvar": ["./src/clinvar/index.ts"],
       "@weng-lab/genomebrowser-tracks/gene": ["./src/gene/index.ts"],
       "@weng-lab/genomebrowser-tracks/methylc": ["./src/methylc/index.ts"],
       "@weng-lab/genomebrowser-tracks/shared": ["./src/shared/index.ts"]
