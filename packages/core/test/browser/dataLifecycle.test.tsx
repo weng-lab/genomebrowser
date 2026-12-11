@@ -191,7 +191,7 @@ describe("browser data lifecycle", () => {
       expect(label.textContent).toMatch(/…$/);
       expect(label.parentElement?.querySelector("title")?.textContent).toContain(message);
       expect(label.getAttribute("x")).toBe("500");
-      const background = label.parentElement?.querySelector("rect")!;
+      const background = label.parentElement!.querySelector("rect")!;
       expect(Number(background.getAttribute("height"))).toBeLessThanOrEqual(height);
       expect(Number(background.getAttribute("y"))).toBe(
         (height - Number(background.getAttribute("height"))) / 2,
