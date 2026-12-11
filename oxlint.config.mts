@@ -144,6 +144,7 @@ export default {
     "react/jsx-no-duplicate-props": "error",
     "no-debugger": "error",
     "no-constant-condition": "error",
+    "no-useless-escape": "error",
     "no-async-promise-executor": "error",
     "no-promise-executor-return": "error",
     "no-unsafe-finally": "error",

@@ -109,7 +109,7 @@ it("hides set children from layout and fetch demand without destroying their set
       document
         .querySelector('[data-track-id="outside"]')!
         .getAttribute("transform")!
-        .match(/translate\(0,([^\)]+)\)/)![1],
+        .match(/translate\(0,([^)]+)\)/)![1],
     );
   expect(bracket()).not.toBeNull();
   expect(groupBottom()).toBe(24);
@@ -223,7 +223,7 @@ it("previews and commits membership drags without refetching, and cancels stale 
       document
         .querySelector(`[data-track-id="${id}"]`)!
         .getAttribute("transform")!
-        .match(/translate\(0,([^\)]+)\)/)![1],
+        .match(/translate\(0,([^)]+)\)/)![1],
     );
   const start = () =>
     pointer(
