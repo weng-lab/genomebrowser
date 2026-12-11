@@ -69,7 +69,9 @@ export function TrackSortPriorityList({
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     onMovingChange(false);
-    if (!over || active.id === over.id) return;
+    if (!over || active.id === over.id) {
+      return;
+    }
     onReorder(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
   };
 
@@ -109,7 +111,9 @@ export function TrackSortPriorityList({
 
 // The whole row is the drag handle, so keep presses on the row's buttons from starting a move.
 function stopDragActivation(event: PointerEvent | KeyboardEvent) {
-  if (!("key" in event) || event.key === " " || event.key === "Enter") event.stopPropagation();
+  if (!("key" in event) || event.key === " " || event.key === "Enter") {
+    event.stopPropagation();
+  }
 }
 
 function PriorityRow({
@@ -175,7 +179,9 @@ function PriorityRow({
         onKeyDown={stopDragActivation}
         // Choosing the selected direction again reports null; keep the direction.
         onChange={(_, direction: TrackSortDirection | null) => {
-          if (direction) onDirectionChange(option.id, direction);
+          if (direction) {
+            onDirectionChange(option.id, direction);
+          }
         }}
       >
         <ToggleButton value="ascending">{directions.ascending}</ToggleButton>

@@ -34,19 +34,27 @@ export function buildCigarPaths(
   for (const operation of record.cigar) {
     const position = record.start + operation.referenceOffset;
     if (operation.op === "I" || operation.op === "S") {
-      if (position >= regionStart && position < regionEnd)
+      if (position >= regionStart && position < regionEnd) {
         ticks[operation.op].add(Math.round(x(position)));
+      }
       continue;
     }
     const kind = spanKinds[operation.op];
-    if (!kind || position >= regionEnd || position + operation.length <= regionStart) continue;
+    if (!kind || position >= regionEnd || position + operation.length <= regionStart) {
+      continue;
+    }
     const aligned = kind === "M" || kind === "X";
     const left = clip(position);
     const right = Math.max(left + (aligned ? 1 : 0), clip(position + operation.length));
     const previous = spans[kind].at(-1);
-    if (previous && left - previous[1] < 1) previous[1] = Math.max(previous[1], right);
-    else spans[kind].push([left, right]);
-    if (aligned) blocks.push({ operation, position });
+    if (previous && left - previous[1] < 1) {
+      previous[1] = Math.max(previous[1], right);
+    } else {
+      spans[kind].push([left, right]);
+    }
+    if (aligned) {
+      blocks.push({ operation, position });
+    }
   }
   const lines = (kind: "D" | "N") =>
     spans[kind]

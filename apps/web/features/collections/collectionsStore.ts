@@ -113,13 +113,17 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       );
       set({
         collections: collections.flatMap((collection) => {
-          if (deleted.has(collection.id)) return [];
+          if (deleted.has(collection.id)) {
+            return [];
+          }
           const gone = new Set(
             hidden.flatMap((each) =>
               each.kind === "tracks" && each.collectionId === collection.id ? each.ids : [],
             ),
           );
-          if (gone.size === 0) return [collection];
+          if (gone.size === 0) {
+            return [collection];
+          }
           return [{ ...collection, tracks: collection.tracks.filter(({ id }) => !gone.has(id)) }];
         }),
       });
@@ -198,11 +202,15 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
      */
     function confirmPending({ keepalive = false } = {}): Promise<void> {
       const deleting = pending;
-      if (!deleting) return Promise.resolve();
+      if (!deleting) {
+        return Promise.resolve();
+      }
       pending = undefined;
       undoNotice = undefined;
       sending.add(deleting);
-      if (keepalive) return send(deleting, true);
+      if (keepalive) {
+        return send(deleting, true);
+      }
       sent = sent.then(() => send(deleting, false));
       return sent;
     }
@@ -238,7 +246,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
     /** Load one Library collection's tracks, or join the load under way or done. */
     function loadLibraryCollection(id: string) {
       const started = libraryLoads.get(id);
-      if (started) return started;
+      if (started) {
+        return started;
+      }
       const settle = (load: LibraryLoad) =>
         set((state) => ({ library: { ...state.library, [id]: load } }));
       settle({ status: "loading" });
@@ -288,7 +298,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       async loadLibrary(ids) {
         const named = ids ?? libraryCollections(assembly).map(({ id }) => id);
         const loads = await Promise.all(named.map(loadLibraryCollection));
-        if (loads.some((tracks) => tracks === undefined)) return undefined;
+        if (loads.some((tracks) => tracks === undefined)) {
+          return undefined;
+        }
         return loads.flatMap((tracks) => tracks ?? []);
       },
 
@@ -393,7 +405,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         const run = undoNotice;
         undoNotice = undefined;
         set({ notice: undefined });
-        if (!run) return;
+        if (!run) {
+          return;
+        }
         try {
           await run();
           set({

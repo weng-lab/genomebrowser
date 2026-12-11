@@ -136,7 +136,9 @@ export async function mountTrack<M extends HostedModule>({
           setTimeout(resolve, 20);
         });
       });
-      if (pending === 0 && started >= fetches) return;
+      if (pending === 0 && started >= fetches) {
+        return;
+      }
     }
     throw new Error("Track fetch did not settle");
   }
@@ -158,7 +160,9 @@ export async function mountTrack<M extends HostedModule>({
 
   let unmounted = false;
   async function unmount() {
-    if (unmounted) return;
+    if (unmounted) {
+      return;
+    }
     unmounted = true;
     await act(async () => root.unmount());
     container.remove();
@@ -171,7 +175,9 @@ export async function mountTrack<M extends HostedModule>({
     /** What the track's renderer drew, without browser chrome such as the title. */
     get content() {
       const content = container.querySelector("[data-mounted-track]");
-      if (!content) throw new Error(`Track did not render: ${container.textContent}`);
+      if (!content) {
+        throw new Error(`Track did not render: ${container.textContent}`);
+      }
       return content;
     },
     browserStore,
@@ -218,7 +224,9 @@ export async function mountTrack<M extends HostedModule>({
           };
           browserStore.getState().setRegion(view.visibleRegion);
           browserStore.getState().setTrackWidth(view.width);
-          for (const listener of listeners) listener();
+          for (const listener of listeners) {
+            listener();
+          }
         },
         started + Number(resized),
       );
@@ -226,16 +234,22 @@ export async function mountTrack<M extends HostedModule>({
     /** Opens the track's settings from its settings button and returns the dialog. */
     async openSettings() {
       const opener = container.querySelector('button[aria-label^="Actions for track"]');
-      if (opener) await pointer("click", opener);
+      if (opener) {
+        await pointer("click", opener);
+      }
       const button =
         container.querySelector('button[aria-label^="Settings for"]') ??
         document.querySelector(
           '[role="dialog"][aria-label^="Actions for track"] button[aria-label^="Settings for"]',
         );
-      if (!button) throw new Error("Track has no settings button");
+      if (!button) {
+        throw new Error("Track has no settings button");
+      }
       await pointer("click", button);
       const dialog = container.querySelector("dialog");
-      if (!dialog) throw new Error("Settings did not open");
+      if (!dialog) {
+        throw new Error("Settings did not open");
+      }
       return dialog;
     },
     unmount,

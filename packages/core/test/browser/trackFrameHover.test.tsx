@@ -35,7 +35,9 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -55,7 +57,9 @@ describe("track frame hover highlight", () => {
       '[aria-label="Settings for Test track"]',
       margin.parentElement,
     );
-    if (!settingsControl) throw new Error("Settings control not found");
+    if (!settingsControl) {
+      throw new Error("Settings control not found");
+    }
 
     expect(title.textContent).toBe("Test track (full)");
     expect(highlight()).toBeNull();
@@ -167,7 +171,9 @@ function requiredElement<E extends Element = SVGElement>(
   parent: ParentNode | null | undefined = container,
 ) {
   const element = parent?.querySelector<E>(selector);
-  if (!element) throw new Error(`Element not found: ${selector}`);
+  if (!element) {
+    throw new Error(`Element not found: ${selector}`);
+  }
   return element;
 }
 

@@ -17,7 +17,9 @@ async function revealTrackActions(probe: Probe, title: string) {
   const opener = document.querySelector<HTMLButtonElement>(
     `button[aria-label="Actions for track ${title}"]`,
   );
-  if (opener) await probe.measure(() => opener.click());
+  if (opener) {
+    await probe.measure(() => opener.click());
+  }
 }
 
 function TestRenderer({ color }: { color: string }) {
@@ -43,8 +45,11 @@ const slowModule = defineTrackModule({
   configSchema: z.object({}),
   fetch: () =>
     new Promise<null>((resolve) => {
-      if (slowRequests) slowRequests.push(() => resolve(null));
-      else resolve(null);
+      if (slowRequests) {
+        slowRequests.push(() => resolve(null));
+      } else {
+        resolve(null);
+      }
     }),
   render: { full: TestRenderer },
 });
@@ -351,7 +356,9 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const panTarget = Array.from(svg?.querySelectorAll<SVGGElement>("g") ?? []).find(
       (group) => group.style.cursor === "grab",
     );
-    if (!svg || !panTarget) throw new Error("Expected a pannable track");
+    if (!svg || !panTarget) {
+      throw new Error("Expected a pannable track");
+    }
     installSvgCoordinates(svg);
     installPointerCapture(panTarget);
 
@@ -392,7 +399,9 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const panTarget = Array.from(svg?.querySelectorAll<SVGGElement>("g") ?? []).find(
       (group) => group.style.cursor === "grab",
     );
-    if (!svg || !panTarget) throw new Error("Expected a pannable track");
+    if (!svg || !panTarget) {
+      throw new Error("Expected a pannable track");
+    }
     installSvgCoordinates(svg);
     installPointerCapture(panTarget);
 
@@ -806,7 +815,9 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const target = Array.from(document.querySelectorAll("#browserSVG text")).find(
       (text) => text.textContent === "second (full)",
     );
-    if (!target) throw new Error("Expected a track title");
+    if (!target) {
+      throw new Error("Expected a track title");
+    }
 
     const opened = await probe.measure(() =>
       target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })),
@@ -856,7 +867,9 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const { probe } = await mountBrowser();
     await revealTrackActions(probe, "second");
     const button = document.querySelector('[aria-label="Settings for second"]');
-    if (!button) throw new Error("Expected a settings button");
+    if (!button) {
+      throw new Error("Expected a settings button");
+    }
 
     const report = await probe.measure(() =>
       button.dispatchEvent(new MouseEvent("click", { bubbles: true })),
@@ -887,7 +900,9 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     const { probe, trackStore } = await mountBrowser();
     await revealTrackActions(probe, "second");
     const button = document.querySelector('[aria-label="Settings for second"]');
-    if (!button) throw new Error("Expected a settings button");
+    if (!button) {
+      throw new Error("Expected a settings button");
+    }
     await probe.measure(() => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
     const report = await probe.measure(() => trackStore.getState().setPinnedTrackIds(["second"]));

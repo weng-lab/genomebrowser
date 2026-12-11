@@ -170,7 +170,9 @@ function RepeatRows(props: Props & { mode: Mode }) {
 }
 
 function strandArrows(item: LayoutItem, top: number, height: number, mode: Mode) {
-  if (mode === "dense" || height < 4 || item.repeat.strand === ".") return "";
+  if (mode === "dense" || height < 4 || item.repeat.strand === ".") {
+    return "";
+  }
   const count = Math.floor((item.end - item.start) / 12);
   const direction = item.repeat.strand === "-" ? -1 : 1;
   return Array.from({ length: count }, (_, index) => {

@@ -57,7 +57,9 @@ function installCollectionsServer(collections: Collection[]) {
       const answer = json({ collections });
       const waiting = heldList;
       heldList = undefined;
-      if (waiting) await waiting;
+      if (waiting) {
+        await waiting;
+      }
       return answer;
     }
     if (path === "/api/collections/default/tracks") {
@@ -83,7 +85,9 @@ function installCollectionsServer(collections: Collection[]) {
         tracks: each.tracks.filter((each) => !ids.includes(each.id)),
       }));
       const answer = json({ collection, removed: ids });
-      if (held && ids.includes(held.trackId)) await held.answer;
+      if (held && ids.includes(held.trackId)) {
+        await held.answer;
+      }
       return answer;
     }
     if (id && init.method === "DELETE") {

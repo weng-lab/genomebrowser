@@ -105,7 +105,9 @@ export const TrackControls = memo(function TrackControls({
         height={Math.max(1, wrapperHeight - 4)}
         style={{ touchAction: canMove ? "none" : "auto" }}
         onPointerDown={(event) => {
-          if (!canMove) return;
+          if (!canMove) {
+            return;
+          }
           const button = event.target instanceof Element ? event.target.closest("button") : null;
           // The bar captures the pointer, so activate an inline button only on a short click.
           const activateButton =
@@ -144,7 +146,9 @@ export const TrackControls = memo(function TrackControls({
                 aria-haspopup="dialog"
                 aria-expanded={Boolean(anchor)}
                 onClick={(event) => {
-                  if (event.detail === 0 || !canMove) showActions();
+                  if (event.detail === 0 || !canMove) {
+                    showActions();
+                  }
                 }}
                 sx={{ width: "100%", height: "100%", p: 0, borderRadius: 0.5 }}
               >

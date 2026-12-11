@@ -27,11 +27,15 @@ async function countingProxy(target: string) {
     connections: () => connections,
     /** Cut every connection, as a network failure would. */
     cut: () => {
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
     },
     close: () =>
       new Promise<void>((resolve) => {
-        for (const socket of sockets) socket.destroy();
+        for (const socket of sockets) {
+          socket.destroy();
+        }
         server.close(() => resolve());
       }),
   };

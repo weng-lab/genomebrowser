@@ -28,12 +28,18 @@ let nextIdentity = 1;
 function getIdentity(value: unknown) {
   if (typeof value === "symbol") {
     let identity = symbolIdentities.get(value);
-    if (identity === undefined) symbolIdentities.set(value, (identity = nextIdentity++));
+    if (identity === undefined) {
+      symbolIdentities.set(value, (identity = nextIdentity++));
+    }
     return identity;
   }
-  if ((typeof value !== "object" && typeof value !== "function") || value === null) return null;
+  if ((typeof value !== "object" && typeof value !== "function") || value === null) {
+    return null;
+  }
   let identity = identities.get(value);
-  if (identity === undefined) identities.set(value, (identity = nextIdentity++));
+  if (identity === undefined) {
+    identities.set(value, (identity = nextIdentity++));
+  }
   return identity;
 }
 
@@ -52,9 +58,13 @@ function replaceNonJsonValue(this: unknown, key: string, value: unknown) {
     case "bigint":
       return { $bigint: original.toString() };
     case "object": {
-      if (original === null || Array.isArray(original)) return original;
+      if (original === null || Array.isArray(original)) {
+        return original;
+      }
       const prototype = Object.getPrototypeOf(original);
-      if (prototype === Object.prototype || prototype === null) return original;
+      if (prototype === Object.prototype || prototype === null) {
+        return original;
+      }
       return { $identity: getIdentity(original) };
     }
     default:
@@ -63,22 +73,30 @@ function replaceNonJsonValue(this: unknown, key: string, value: unknown) {
 }
 
 function createSchemaSignature(schema: z.core.$ZodType, value: unknown): unknown {
-  if (fetchOnChangeRegistry.has(schema)) return value;
+  if (fetchOnChangeRegistry.has(schema)) {
+    return value;
+  }
 
   if (schema instanceof z.ZodObject) {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      return undefined;
+    }
 
     const signature: Record<string, unknown> = {};
     for (const [field, fieldSchema] of Object.entries(schema.shape)) {
       const fieldSignature = createSchemaSignature(fieldSchema, Reflect.get(value, field));
-      if (fieldSignature !== undefined) signature[field] = fieldSignature;
+      if (fieldSignature !== undefined) {
+        signature[field] = fieldSignature;
+      }
     }
 
     return Object.keys(signature).length === 0 ? undefined : signature;
   }
 
   if (schema instanceof z.ZodArray) {
-    if (!Array.isArray(value)) return undefined;
+    if (!Array.isArray(value)) {
+      return undefined;
+    }
 
     const signatures = value.map((item) => createSchemaSignature(schema.element, item));
     return signatures.some((signature) => signature !== undefined) ? signatures : undefined;

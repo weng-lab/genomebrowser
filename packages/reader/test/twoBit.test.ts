@@ -72,11 +72,21 @@ describe("2bit regional reader", () => {
   ])("rejects malformed %s", async (kind, message) => {
     let bytes = fixture(true);
     const view = new DataView(bytes.buffer);
-    if (kind === "signature") bytes[0] = 0;
-    if (kind === "version") view.setUint32(4, 1, true);
-    if (kind === "reserved") view.setUint32(53, 1, true);
-    if (kind === "block") view.setUint32(37, 100, true);
-    if (kind === "truncated") bytes = bytes.slice(0, 59);
+    if (kind === "signature") {
+      bytes[0] = 0;
+    }
+    if (kind === "version") {
+      view.setUint32(4, 1, true);
+    }
+    if (kind === "reserved") {
+      view.setUint32(53, 1, true);
+    }
+    if (kind === "block") {
+      view.setUint32(37, 100, true);
+    }
+    if (kind === "truncated") {
+      bytes = bytes.slice(0, 59);
+    }
     mockFile(bytes);
     await expect(createTwoBitFile({ url }).read(region)).rejects.toThrow(message);
   });

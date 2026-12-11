@@ -23,7 +23,9 @@ export function TrackDimensionField({
 }: TrackDimensionFieldProps) {
   const validateDraft = (nextValue: string): DraftValidation<number> => {
     const parsedValue = parseFiniteNumber(nextValue);
-    if (!parsedValue.ok) return parsedValue;
+    if (!parsedValue.ok) {
+      return parsedValue;
+    }
 
     const error = validate(parsedValue.value);
     return error === undefined ? parsedValue : { ok: false, error };
@@ -40,7 +42,9 @@ export function TrackDimensionField({
   return (
     <Box
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) controller.blur();
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          controller.blur();
+        }
       }}
       sx={{ alignItems: "start", display: "flex", gap: 1, minWidth: 0 }}
     >

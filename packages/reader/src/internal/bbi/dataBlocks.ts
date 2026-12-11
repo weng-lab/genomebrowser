@@ -121,11 +121,15 @@ export async function readBbiDataBlocks(
 
   async function readRange(): Promise<void> {
     for (;;) {
-      if (failed) return;
+      if (failed) {
+        return;
+      }
       const rangeIndex = nextRangeIndex;
       nextRangeIndex += 1;
       const range = ranges[rangeIndex];
-      if (range === undefined) return;
+      if (range === undefined) {
+        return;
+      }
 
       try {
         options?.signal?.throwIfAborted();
@@ -161,10 +165,14 @@ export async function readBbiDataBlocks(
 
   const workerCount = Math.min(MAX_CONCURRENT_MERGED_RANGES, ranges.length);
   await Promise.all(Array.from({ length: workerCount }, () => readRange()));
-  if (failed) throw failure;
+  if (failed) {
+    throw failure;
+  }
   options?.signal?.throwIfAborted();
   return blocks.map((block) => {
-    if (block === undefined) throw new Error("BBI data block was not loaded");
+    if (block === undefined) {
+      throw new Error("BBI data block was not loaded");
+    }
     return block;
   });
 }

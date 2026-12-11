@@ -87,7 +87,9 @@ function svg(index = 0) {
   const element = container.querySelectorAll<SVGSVGElement>('svg[aria-label="Genome browser"]')[
     index
   ];
-  if (!element) throw new Error("Expected browser SVG");
+  if (!element) {
+    throw new Error("Expected browser SVG");
+  }
   return element;
 }
 

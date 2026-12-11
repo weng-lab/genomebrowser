@@ -33,8 +33,12 @@ function detectBbiContainer(bytes: Uint8Array): { format: BbiFormat; byteOrder: 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (const byteOrder of ["little-endian", "big-endian"] as const) {
     const magic = view.getUint32(0, byteOrder === "little-endian");
-    if (magic === BIG_BED_MAGIC) return { format: "bigBed", byteOrder };
-    if (magic === BIG_WIG_MAGIC) return { format: "bigWig", byteOrder };
+    if (magic === BIG_BED_MAGIC) {
+      return { format: "bigBed", byteOrder };
+    }
+    if (magic === BIG_WIG_MAGIC) {
+      return { format: "bigWig", byteOrder };
+    }
   }
   throw new Error("Unsupported BBI container magic");
 }

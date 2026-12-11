@@ -49,7 +49,9 @@ function Harness(props: HarnessProps) {
 }
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   vi.useRealTimers();
   vi.restoreAllMocks();
   container?.remove();
@@ -269,10 +271,15 @@ describe("browser panning", () => {
       pan?.onPointerMove(interaction.pointerEvent(40));
       expect(interaction.getContentOffset()).toBe(25);
       await act(async () => {
-        if (interruption === "pointercancel") pan?.onPointerCancel(event);
-        else if (interruption === "lostcapture") pan?.onLostPointerCapture(event);
-        else if (interruption === "blur") window.dispatchEvent(new Event("blur"));
-        else pan?.onPointerUp(interaction.pointerEvent(22));
+        if (interruption === "pointercancel") {
+          pan?.onPointerCancel(event);
+        } else if (interruption === "lostcapture") {
+          pan?.onLostPointerCapture(event);
+        } else if (interruption === "blur") {
+          window.dispatchEvent(new Event("blur"));
+        } else {
+          pan?.onPointerUp(interaction.pointerEvent(22));
+        }
       });
       expect(interaction.getContentOffset()).toBe(0);
       expect(pan?.isDragging()).toBe(false);
@@ -380,8 +387,11 @@ describe("browser panning", () => {
         },
       });
       const cancel = () => pan!.onPointerCancel(interaction.pointerEvent(40));
-      if (failure === "NotFoundError") expect(cancel).not.toThrow();
-      else expect(cancel).toThrow(error);
+      if (failure === "NotFoundError") {
+        expect(cancel).not.toThrow();
+      } else {
+        expect(cancel).toThrow(error);
+      }
       expect(pan!.isDragging()).toBe(false);
       expect(interaction.getContentOffset()).toBe(0);
       expect(setRegion).not.toHaveBeenCalled();
@@ -572,8 +582,11 @@ describe("horizontal wheel panning", () => {
     interaction.svg.dispatchEvent(new WheelEvent("wheel", { deltaX: 25 }));
     expect(interaction.getContentOffset()).toBe(-25);
     await act(async () => {
-      if (reason === "blur") window.dispatchEvent(new Event("blur"));
-      else root!.render(<Harness {...props} isLoading />);
+      if (reason === "blur") {
+        window.dispatchEvent(new Event("blur"));
+      } else {
+        root!.render(<Harness {...props} isLoading />);
+      }
     });
     expect(interaction.getContentOffset()).toBe(0);
     await act(async () => {

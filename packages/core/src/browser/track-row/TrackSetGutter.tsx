@@ -38,7 +38,9 @@ export function TrackSetGutter({ layout }: { layout: TrackSetLayout }) {
   const { isInteractionBlocked: busy } = useTrackMutationGate();
   const [anchor, setAnchor] = useState<MenuPosition | null>(null);
   const [quickAnchor, setQuickAnchor] = useState<SVGElement | null>(null);
-  if (!trackSet) return null;
+  if (!trackSet) {
+    return null;
+  }
 
   const showMenu = (element: SVGElement) => {
     element.focus();
@@ -207,15 +209,19 @@ function TrackSetControl({
           aria-haspopup={trackSet.visible ? "dialog" : undefined}
           aria-expanded={trackSet.visible ? menuOpen : false}
           onClick={(event) => {
-            if (!trackSet.visible) toggle();
-            else if ((event.detail === 0 || busy || pinned) && control.current)
+            if (!trackSet.visible) {
+              toggle();
+            } else if ((event.detail === 0 || busy || pinned) && control.current) {
               showActions(control.current);
+            }
           }}
           onKeyDown={(event) => {
             if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
               event.preventDefault();
               event.stopPropagation();
-              if (control.current) showMenu(control.current);
+              if (control.current) {
+                showMenu(control.current);
+              }
             }
           }}
           sx={{ width: "100%", height: "100%", p: 0, borderRadius: 0.5, color: "inherit" }}
@@ -257,7 +263,9 @@ function TrackSetQuickActions({
   const move = useTrackStore((state) => state.moveTrackSet);
   const open = useSettingsStore((state) => state.openTrackSetSettings);
   const complete = (direction: "up" | "down") => {
-    if (runTrackMutation(() => move(trackSet.id, direction)).ok) onClose();
+    if (runTrackMutation(() => move(trackSet.id, direction)).ok) {
+      onClose();
+    }
   };
   const actions: ControlAction[] = [
     {
@@ -321,7 +329,9 @@ export function TrackSetActionsMenu({
   // Visibility stays available during loading so hiding the set can pause its requests.
   const toggle = () => update(trackSet.id, { visible: !trackSet.visible });
   const complete = (action: () => TrackMutationResult) => {
-    if (action().ok) onClose();
+    if (action().ok) {
+      onClose();
+    }
   };
   const pinLabel = `${pinned ? "Unpin" : "Pin"} track set ${trackSet.title}`;
   return (
@@ -393,8 +403,9 @@ function handleMenuKey(event: KeyboardEvent<SVGElement>, showMenu: (element: SVG
     event.key !== " " &&
     event.key !== "ContextMenu" &&
     !(event.shiftKey && event.key === "F10")
-  )
+  ) {
     return;
+  }
   event.preventDefault();
   event.stopPropagation();
   showMenu(event.currentTarget);

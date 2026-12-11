@@ -35,7 +35,9 @@ export function TrackSettingsNumberField({
     toRaw: String,
     validate: (nextValue): DraftValidation<number> => {
       const parsedValue = parseFiniteNumber(nextValue);
-      if (!parsedValue.ok) return parsedValue;
+      if (!parsedValue.ok) {
+        return parsedValue;
+      }
 
       const error = validate(parsedValue.value);
       return error === undefined ? parsedValue : { ok: false, error };

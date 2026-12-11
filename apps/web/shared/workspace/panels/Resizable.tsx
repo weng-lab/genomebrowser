@@ -43,16 +43,23 @@ const KEYBOARD_STEP = 16;
 
 function endDrag(drag: RefObject<Drag | null>) {
   const active = drag.current;
-  if (!active) return;
+  if (!active) {
+    return;
+  }
   // Clear first: releasing capture can synchronously dispatch lostpointercapture.
   drag.current = null;
-  if (active.frame !== null) cancelAnimationFrame(active.frame);
+  if (active.frame !== null) {
+    cancelAnimationFrame(active.frame);
+  }
   if (active.target.hasPointerCapture(active.pointerId)) {
     active.target.releasePointerCapture(active.pointerId);
   }
   for (const { property, value, priority } of active.bodyStyles) {
-    if (value) document.body.style.setProperty(property, value, priority);
-    else document.body.style.removeProperty(property);
+    if (value) {
+      document.body.style.setProperty(property, value, priority);
+    } else {
+      document.body.style.removeProperty(property);
+    }
   }
 }
 
@@ -84,7 +91,9 @@ export function Resizable({
 
   const applyPendingWidth = () => {
     const active = drag.current;
-    if (!active) return;
+    if (!active) {
+      return;
+    }
     setWidth(active.startWidth + (active.pendingX - active.startX) * direction);
   };
 
@@ -107,7 +116,9 @@ export function Resizable({
   };
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || drag.current) return;
+    if (event.button !== 0 || drag.current) {
+      return;
+    }
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
@@ -131,10 +142,14 @@ export function Resizable({
 
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const active = drag.current;
-    if (!active || active.pointerId !== event.pointerId) return;
+    if (!active || active.pointerId !== event.pointerId) {
+      return;
+    }
     active.pendingX = event.clientX;
     // Resize at most once per frame; the browser re-renders on every width change.
-    if (active.frame !== null) return;
+    if (active.frame !== null) {
+      return;
+    }
     active.frame = requestAnimationFrame(() => {
       active.frame = null;
       applyPendingWidth();
@@ -143,14 +158,18 @@ export function Resizable({
 
   const onPointerUp = (event: PointerEvent<HTMLElement>) => {
     const active = drag.current;
-    if (!active || active.pointerId !== event.pointerId) return;
+    if (!active || active.pointerId !== event.pointerId) {
+      return;
+    }
     active.pendingX = event.clientX;
     applyPendingWidth();
     stopDrag();
   };
 
   const onPointerInterrupted = (event: PointerEvent<HTMLElement>) => {
-    if (drag.current?.pointerId === event.pointerId) stopDrag();
+    if (drag.current?.pointerId === event.pointerId) {
+      stopDrag();
+    }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {

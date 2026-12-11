@@ -63,7 +63,9 @@ export function createTrackResourceStore(): TrackResourceStoreInstance {
       }
     },
     clear() {
-      for (const values of scopes.values()) values.clear();
+      for (const values of scopes.values()) {
+        values.clear();
+      }
       scopes.clear();
     },
   };

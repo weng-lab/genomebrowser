@@ -158,7 +158,9 @@ export function createBrowserStore(input: BrowserStoreInput): BrowserStoreInstan
   return create<BrowserStore>((set, get) => {
     function commitRegion(region: GenomicRegion): BrowserRegionMutationResult {
       const result = normalizeRegion(region, assembly);
-      if (!result.ok) return result;
+      if (!result.ok) {
+        return result;
+      }
       set({ region: result.region });
       return result;
     }
@@ -167,12 +169,13 @@ export function createBrowserStore(input: BrowserStoreInput): BrowserStoreInstan
       basePairDetail: parsedInput.basePairDetail ?? { maxVisibleBases: 100 },
       setBasePairDetail: (settings) => {
         const result = basePairDetailSchema.safeParse(settings);
-        if (!result.success)
+        if (!result.success) {
           return {
             ok: false,
             code: "INVALID_BASE_PAIR_DETAIL",
             error: `Base-pair detail settings are invalid: ${formatZodError(result.error)}`,
           };
+        }
         set({ basePairDetail: result.data });
         return { ok: true };
       },
@@ -193,23 +196,25 @@ export function createBrowserStore(input: BrowserStoreInput): BrowserStoreInstan
       isLoading: false,
       setSelectionMode: (mode) => {
         const result = selectionModeSchema.safeParse(mode);
-        if (!result.success)
+        if (!result.success) {
           return {
             ok: false,
             code: "INVALID_SELECTION_MODE",
             error: `Selection mode is invalid: ${formatZodError(result.error)}`,
           };
+        }
         set({ selectionMode: result.data });
         return { ok: true };
       },
       setSelectionHighlight: (style) => {
         const result = selectionHighlightSchema.safeParse(style);
-        if (!result.success)
+        if (!result.success) {
           return {
             ok: false,
             code: "INVALID_SELECTION_HIGHLIGHT",
             error: `Selection highlight is invalid: ${formatZodError(result.error)}`,
           };
+        }
         set({ selectionHighlight: result.data });
         return { ok: true };
       },
@@ -259,45 +264,50 @@ export function createBrowserStore(input: BrowserStoreInput): BrowserStoreInstan
       },
       addHighlight: (highlight) => {
         const result = highlightSchema.safeParse(highlight);
-        if (!result.success)
+        if (!result.success) {
           return {
             ok: false,
             code: "INVALID_HIGHLIGHT",
             error: `Highlight is invalid: ${formatZodError(result.error)}`,
           };
+        }
         const parsedHighlight = result.data;
-        if (get().highlights.some((existing) => existing.id === parsedHighlight.id))
+        if (get().highlights.some((existing) => existing.id === parsedHighlight.id)) {
           return { ok: true };
+        }
         set((state) => ({ highlights: [...state.highlights, parsedHighlight] }));
         return { ok: true };
       },
       updateHighlight: (id, highlight) => {
         const result = highlightSchema.safeParse(highlight);
-        if (!result.success)
+        if (!result.success) {
           return {
             ok: false,
             code: "INVALID_HIGHLIGHT",
             error: `Highlight is invalid: ${formatZodError(result.error)}`,
           };
+        }
         const parsedHighlight = result.data;
         const { highlights } = get();
         // Initial highlights are not deduplicated, so replace only the first with this ID.
         const index = highlights.findIndex((existing) => existing.id === id);
-        if (index === -1)
+        if (index === -1) {
           return {
             ok: false,
             code: "HIGHLIGHT_NOT_FOUND",
             error: `No highlight found for id: ${id}`,
           };
+        }
         if (
           parsedHighlight.id !== id &&
           highlights.some((existing) => existing.id === parsedHighlight.id)
-        )
+        ) {
           return {
             ok: false,
             code: "DUPLICATE_HIGHLIGHT_ID",
             error: `Duplicate highlight id: ${parsedHighlight.id}`,
           };
+        }
         set({ highlights: highlights.with(index, parsedHighlight) });
         return { ok: true };
       },
@@ -305,35 +315,43 @@ export function createBrowserStore(input: BrowserStoreInput): BrowserStoreInstan
         const byId = new Map<string, Highlight>();
         for (const highlight of replacements) {
           const result = highlightSchema.safeParse(highlight);
-          if (!result.success)
+          if (!result.success) {
             return {
               ok: false,
               code: "INVALID_HIGHLIGHT",
               error: `Highlight is invalid: ${formatZodError(result.error)}`,
             };
-          if (byId.has(result.data.id))
+          }
+          if (byId.has(result.data.id)) {
             return {
               ok: false,
               code: "DUPLICATE_HIGHLIGHT_ID",
               error: `Highlight id appears more than once: ${result.data.id}`,
             };
+          }
           byId.set(result.data.id, result.data);
         }
         const { highlights } = get();
         const present = new Set(highlights.map((existing) => existing.id));
-        for (const id of byId.keys())
-          if (!present.has(id))
+        for (const id of byId.keys()) {
+          if (!present.has(id)) {
             return {
               ok: false,
               code: "HIGHLIGHT_NOT_FOUND",
               error: `No highlight found for id: ${id}`,
             };
-        if (byId.size === 0) return { ok: true };
+          }
+        }
+        if (byId.size === 0) {
+          return { ok: true };
+        }
         // Initial highlights are not deduplicated, so replace only the first with each ID.
         set({
           highlights: highlights.map((existing) => {
             const replacement = byId.get(existing.id);
-            if (!replacement) return existing;
+            if (!replacement) {
+              return existing;
+            }
             byId.delete(existing.id);
             return replacement;
           }),
@@ -348,11 +366,15 @@ export function createBrowserStore(input: BrowserStoreInput): BrowserStoreInstan
       removeHighlights: (ids) => {
         const removed = new Set(ids);
         const { highlights } = get();
-        if (!highlights.some((highlight) => removed.has(highlight.id))) return;
+        if (!highlights.some((highlight) => removed.has(highlight.id))) {
+          return;
+        }
         set({ highlights: highlights.filter((highlight) => !removed.has(highlight.id)) });
       },
       clearHighlights: () => {
-        if (get().highlights.length > 0) set({ highlights: [] });
+        if (get().highlights.length > 0) {
+          set({ highlights: [] });
+        }
       },
     };
   });

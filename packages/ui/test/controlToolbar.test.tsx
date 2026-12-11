@@ -255,7 +255,9 @@ it("keeps rejected searches open and reports the validation error", () => {
   );
   expect(container.querySelector("[aria-label='Cancel region search']")).toBe(editor);
   expect(store.getState().region).toEqual({ chromosome: "chr1", start: 20, end: 40 });
-  if (!rejected.ok) expect(container.textContent).toContain(rejected.error);
+  if (!rejected.ok) {
+    expect(container.textContent).toContain(rejected.error);
+  }
   click("Submit test result");
   expect(store.getState().region).toEqual({ chromosome: "chr1", start: 40, end: 60 });
   expect(container.querySelector("[aria-label='Cancel region search']")).toBeNull();

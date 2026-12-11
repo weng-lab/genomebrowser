@@ -37,12 +37,16 @@ export async function exportBrowserImage(
   signal?: AbortSignal,
 ): Promise<BrowserImage> {
   signal?.throwIfAborted();
-  if (format !== "svg" && format !== "png") throw new Error("Choose SVG or PNG.");
+  if (format !== "svg" && format !== "png") {
+    throw new Error("Choose SVG or PNG.");
+  }
   const scale = format === "png" ? (options.scale ?? 1) : 1;
   if (!Number.isFinite(scale) || scale <= 0) {
     throw new Error("The PNG scale must be a positive number.");
   }
-  if (!svg?.isConnected) throw new Error("The genome browser is not currently rendered.");
+  if (!svg?.isConnected) {
+    throw new Error("The genome browser is not currently rendered.");
+  }
   // Tracks with data errors are exported as rendered, with their error message.
   const snapshot = createBrowserSvg(svg, {
     includeRuler: options.includeRuler ?? true,
@@ -55,7 +59,9 @@ export async function exportBrowserImage(
     width: Math.ceil(snapshot.width * scale),
     height: Math.ceil(snapshot.height * scale),
   };
-  if (format === "svg") return { ...image, blob: snapshot.blob };
+  if (format === "svg") {
+    return { ...image, blob: snapshot.blob };
+  }
   return {
     ...image,
     blob: await svgToPng(snapshot, signal ?? new AbortController().signal, scale),

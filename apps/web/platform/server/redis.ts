@@ -49,7 +49,9 @@ export function createRedisConnection({
     const client = instantiateClient(url, timeoutMs);
     client.on("error", (error: unknown) => {
       console.error(`Redis ${role} error`, error);
-      if (role === "subscriber") notifyDisconnect();
+      if (role === "subscriber") {
+        notifyDisconnect();
+      }
     });
     if (role === "subscriber") {
       client.on("end", notifyDisconnect);
@@ -59,7 +61,9 @@ export function createRedisConnection({
 
   function connect(): Promise<RedisClients> {
     // Once closing starts, the clients are being destroyed, so none are handed out.
-    if (closed) return Promise.reject(new Error("Redis connection is closed"));
+    if (closed) {
+      return Promise.reject(new Error("Redis connection is closed"));
+    }
     connecting ??= (async () => {
       const clients = {
         publisher: makeClient("publisher"),
@@ -74,7 +78,11 @@ export function createRedisConnection({
         await Promise.race([Promise.all(all.map((client) => client.connect())), stalled]);
         return clients;
       } catch (error) {
-        for (const client of all) if (client.isOpen) client.destroy();
+        for (const client of all) {
+          if (client.isOpen) {
+            client.destroy();
+          }
+        }
         throw error;
       } finally {
         clearTimeout(timer);
@@ -98,7 +106,11 @@ export function createRedisConnection({
       closed = true;
       const clients = await connecting?.catch(() => undefined);
       connecting = undefined;
-      for (const client of Object.values(clients ?? {})) if (client.isOpen) client.destroy();
+      for (const client of Object.values(clients ?? {})) {
+        if (client.isOpen) {
+          client.destroy();
+        }
+      }
     },
   };
 }

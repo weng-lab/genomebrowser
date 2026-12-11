@@ -75,9 +75,15 @@ export function CytobandSvg({
 }
 
 function getBandAppearance(stain: string, colors: CytobandColors) {
-  if (stain === "gneg") return { fill: colors.negative, opacity: 1 };
-  if (stain === "gvar") return { fill: colors.variable, opacity: 1 };
-  if (stain === "stalk") return { fill: colors.stalk, opacity: 1 };
+  if (stain === "gneg") {
+    return { fill: colors.negative, opacity: 1 };
+  }
+  if (stain === "gvar") {
+    return { fill: colors.variable, opacity: 1 };
+  }
+  if (stain === "stalk") {
+    return { fill: colors.stalk, opacity: 1 };
+  }
   const positive = /^gpos(\d+)$/.exec(stain);
   if (positive) {
     const intensity = Math.max(0, Math.min(100, Number(positive[1]))) / 100;
@@ -91,7 +97,9 @@ function getRenderedBands(
   chromosome: string,
   chromosomeLength: number,
 ) {
-  if (chromosomeLength <= 0) return [];
+  if (chromosomeLength <= 0) {
+    return [];
+  }
 
   return bands
     .flatMap((band) => {

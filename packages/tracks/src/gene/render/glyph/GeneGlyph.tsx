@@ -54,7 +54,9 @@ export const GeneGlyph = memo(function GeneGlyph({
     <>
       {geometry.introns.map((part) => {
         const interval = visiblePixelInterval(part.start, part.end, x, width);
-        if (!interval) return null;
+        if (!interval) {
+          return null;
+        }
         return (
           <g key={part.id}>
             <line
@@ -96,7 +98,9 @@ export const GeneGlyph = memo(function GeneGlyph({
       })}
       {geometry.exonParts.map((part) => {
         const interval = visiblePixelInterval(part.start, part.end, x, width);
-        if (!interval) return null;
+        if (!interval) {
+          return null;
+        }
         const height = exonHeights[part.kind];
         return (
           <rect
@@ -134,7 +138,9 @@ function visiblePixelInterval(
 ) {
   const pixelStart = x(start);
   const pixelEnd = x(end);
-  if (pixelEnd <= 0 || pixelStart >= width) return null;
+  if (pixelEnd <= 0 || pixelStart >= width) {
+    return null;
+  }
   return { start: Math.max(0, pixelStart), end: Math.min(width, pixelEnd) };
 }
 
@@ -145,7 +151,9 @@ function directionMarkCenters(
   minimumWidth: number,
 ): number[] {
   const width = end - start;
-  if (width < minimumWidth) return [];
+  if (width < minimumWidth) {
+    return [];
+  }
   const count = Math.max(1, Math.floor(width / spacing));
   const actualSpacing = width / (count + 1);
   return Array.from({ length: count }, (_, index) => start + actualSpacing * (index + 1));

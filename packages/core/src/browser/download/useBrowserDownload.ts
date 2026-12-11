@@ -44,14 +44,18 @@ export function useBrowserDownload(
   }, [browserStore]);
 
   const download = async (format: TrackImageFormat, options: BrowserDownloadOptions = {}) => {
-    if (active.current) return false;
+    if (active.current) {
+      return false;
+    }
     const controller = new AbortController();
     active.current = controller;
     setIsDownloading(true);
     setError(null);
     try {
       const { isLoading, region } = browserStore.getState();
-      if (isLoading) throw new Error("Wait for the tracks to finish loading before downloading.");
+      if (isLoading) {
+        throw new Error("Wait for the tracks to finish loading before downloading.");
+      }
       const filename = options.filename?.trim() || getDefaultImageFilename(region);
       const image = await exportBrowserImage(
         svgRef.current,
@@ -68,7 +72,9 @@ export function useBrowserDownload(
       }
       return false;
     } finally {
-      if (active.current === controller) active.current = null;
+      if (active.current === controller) {
+        active.current = null;
+      }
       setIsDownloading(active.current !== null);
     }
   };

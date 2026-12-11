@@ -161,14 +161,20 @@ function createCopier(
     let result = normalized.get(key);
     if (result === undefined) {
       const candidates = [value];
-      if (/^\s*-?(\d+\.?\d*|\.\d+)(e-?\d+)?\s*$/i.test(value)) candidates.push(`${value.trim()}px`);
-      if (property === "d") candidates.push(`path("${value}")`);
+      if (/^\s*-?(\d+\.?\d*|\.\d+)(e-?\d+)?\s*$/i.test(value)) {
+        candidates.push(`${value.trim()}px`);
+      }
+      if (property === "d") {
+        candidates.push(`path("${value}")`);
+      }
       result = "";
       for (const candidate of candidates) {
         probe.style.setProperty(property, candidate);
         result = probe.style.getPropertyValue(property);
         probe.style.removeProperty(property);
-        if (result) break;
+        if (result) {
+          break;
+        }
       }
       normalized.set(key, result);
     }
@@ -183,7 +189,9 @@ function createCopier(
     const tag = source.localName;
     if (bounds && !referenced && cullableTags.has(tag)) {
       const box = source.getBoundingClientRect();
-      if (box.right < bounds.left || box.left > bounds.right) return null;
+      if (box.right < bounds.left || box.left > bounds.right) {
+        return null;
+      }
     }
     const element = source.cloneNode(false) as SVGElement;
     const computed = getComputedStyle(source);
@@ -191,23 +199,31 @@ function createCopier(
     const inherited = new Map<string, string>();
     for (const property of presentationProperties) {
       const raw = computed.getPropertyValue(property);
-      if (!raw) continue;
+      if (!raw) {
+        continue;
+      }
       // Browsers can resolve local SVG references against the page URL.
       const value = raw.replace(/url\(["']?[^)"']*#([^)"']+)["']?\)/g, "url(#$1)");
       const isInherited = inheritedProperties.has(property);
-      if (isInherited) inherited.set(property, value);
+      if (isInherited) {
+        inherited.set(property, value);
+      }
       const inline = element.style.getPropertyValue(property);
       const attribute = inline ? null : source.getAttribute(property);
       if (inline || attribute !== null) {
         // The copy keeps this declaration; override it only when the page changed the result.
         const specified = inline || normalize(property, attribute!);
-        if (specified !== value) element.style.setProperty(property, value);
+        if (specified !== value) {
+          element.style.setProperty(property, value);
+        }
         continue;
       }
       const reproduced = isInherited
         ? parent?.get(property) === value
         : ownDefaults?.get(property) === value;
-      if (!reproduced) element.style.setProperty(property, value);
+      if (!reproduced) {
+        element.style.setProperty(property, value);
+      }
     }
     const childReferenced = referenced || referencedContainers.has(tag);
     for (const child of source.childNodes) {
@@ -219,7 +235,9 @@ function createCopier(
           continue;
         }
         const childCopy = copy(child, inherited, childReferenced);
-        if (childCopy) element.append(childCopy);
+        if (childCopy) {
+          element.append(childCopy);
+        }
       } else {
         element.append(child.cloneNode(true));
       }
@@ -267,7 +285,9 @@ function getClientBounds(browser: SVGSVGElement, visible: { x: number; width: nu
   const viewBoxWidth = Number((browser.getAttribute("viewBox") ?? "").split(/[\s,]+/)[2]);
   const box = browser.getBoundingClientRect();
   // Without layout (or a usable viewBox) nothing can be culled safely.
-  if (!(box.width > 0 && viewBoxWidth > 0)) return null;
+  if (!(box.width > 0 && viewBoxWidth > 0)) {
+    return null;
+  }
   const scale = box.width / viewBoxWidth;
   return {
     left: box.left + visible.x * scale - CULL_TOLERANCE,
@@ -280,7 +300,9 @@ export function createTrackSvg(browser: SVGSVGElement, trackIds: readonly string
   const frames = [...new Set(trackIds)].map((id) => {
     // Compare IDs directly: track IDs can contain quotes and CSS metacharacters.
     const frame = rendered.find((element) => element.getAttribute("data-track-id") === id);
-    if (!frame) throw new Error("The track is not currently rendered.");
+    if (!frame) {
+      throw new Error("The track is not currently rendered.");
+    }
     const width = Number(frame.getAttribute("data-track-width"));
     const height = Number(frame.getAttribute("data-track-height"));
     const margin = Number(frame.getAttribute("data-track-margin"));
@@ -289,7 +311,9 @@ export function createTrackSvg(browser: SVGSVGElement, trackIds: readonly string
     }
     return { frame, width, height, margin };
   });
-  if (!frames.length) throw new Error("Choose a track to download.");
+  if (!frames.length) {
+    throw new Error("Choose a track to download.");
+  }
   const { width, margin } = frames[0];
   const height = frames.reduce((sum, frame) => sum + frame.height, 0);
 
@@ -310,7 +334,9 @@ export function createTrackSvg(browser: SVGSVGElement, trackIds: readonly string
     track.removeAttribute("transform");
     // Computed CSS transforms override the attribute used for export placement.
     track.style.removeProperty("transform");
-    if (y) track.setAttribute("transform", `translate(0,${y})`);
+    if (y) {
+      track.setAttribute("transform", `translate(0,${y})`);
+    }
     image.append(track);
     y += frameHeight;
   }
@@ -330,7 +356,9 @@ export function createBrowserSvg(
   { includeRuler = true, includeTitles = true }: BrowserImageOptions = {},
 ) {
   const rendered = Array.from(browser.querySelectorAll<SVGGElement>("[data-track-id]"));
-  if (!rendered.length) throw new Error("Add a track before downloading.");
+  if (!rendered.length) {
+    throw new Error("Add a track before downloading.");
+  }
   const [, , browserWidth, browserHeight] = (browser.getAttribute("viewBox") ?? "")
     .split(/[\s,]+/)
     .map(Number);
@@ -352,7 +380,9 @@ export function createBrowserSvg(
       return { frame, title, height: height - title };
     })
     .filter(({ height }) => height > 0);
-  if (!frames.length) throw new Error("Choose at least one track to include in the image.");
+  if (!frames.length) {
+    throw new Error("Choose at least one track to include in the image.");
+  }
 
   const height = frames.reduce((sum, frame) => sum + frame.height, 0);
   const image = createImage(trackWidth, height, marginWidth);
@@ -362,7 +392,9 @@ export function createBrowserSvg(
   const appendHighlights = (type: "filled" | "outlined") => {
     const source = browser.querySelector(`[data-export-highlights="${type}"]`);
     const copy = source && copyElement(source);
-    if (!copy) return;
+    if (!copy) {
+      return;
+    }
     if (height === browserHeight) {
       image.append(copy);
       return;
@@ -394,11 +426,15 @@ export function createBrowserSvg(
       definitions.append(clip);
       track.setAttribute("clip-path", `url(#${clipId})`);
     }
-    if (y - title) track.setAttribute("transform", `translate(0,${y - title})`);
+    if (y - title) {
+      track.setAttribute("transform", `translate(0,${y - title})`);
+    }
     image.append(track);
     y += frameHeight;
   });
-  if (definitions.hasChildNodes()) image.insertBefore(definitions, image.firstChild);
+  if (definitions.hasChildNodes()) {
+    image.insertBefore(definitions, image.firstChild);
+  }
   appendHighlights("outlined");
   return serializeImage(image, trackWidth, height);
 }
@@ -485,18 +521,25 @@ export async function svgToPng(svg: SvgImage, signal: AbortSignal, scale = 1): P
     canvas.width = canvasWidth;
     canvas.height = canvasHeight;
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("PNG export requires browser canvas support.");
+    if (!context) {
+      throw new Error("PNG export requires browser canvas support.");
+    }
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((result) => {
-        if (result) resolve(result);
-        else reject(new Error("The browser could not encode the track as PNG."));
+        if (result) {
+          resolve(result);
+        } else {
+          reject(new Error("The browser could not encode the track as PNG."));
+        }
       }, "image/png");
     });
     signal.throwIfAborted();
     return blob;
   } finally {
-    if (url) URL.revokeObjectURL(url);
+    if (url) {
+      URL.revokeObjectURL(url);
+    }
   }
 }
 

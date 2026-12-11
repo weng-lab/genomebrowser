@@ -38,7 +38,9 @@ const runStateCommand = (
   const command = browserCommands.find(
     (candidate) => candidate.name === name && candidate.target === "state",
   );
-  if (command?.target !== "state") throw new Error(`Unknown state command: ${name}`);
+  if (command?.target !== "state") {
+    throw new Error(`Unknown state command: ${name}`);
+  }
   return runServerStateCommand(service, sessionId, command, params, signal);
 };
 
@@ -68,12 +70,18 @@ function createMemorySessions(): Sessions & { loadCount: number } {
     { allowInterveningRetry }: { allowInterveningRetry: boolean },
   ): { session: SavedSession; applied: boolean } {
     const row = rows.get(id);
-    if (!row) throw new SessionError("NOT_FOUND", "Session not found");
+    if (!row) {
+      throw new SessionError("NOT_FOUND", "Session not found");
+    }
     const duplicate = allowInterveningRetry
       ? row.recentSaveIds.includes(input.saveId)
       : row.recentSaveIds.at(-1) === input.saveId && row.revision === input.revision + 1;
-    if (duplicate) return { session: strip(row), applied: false };
-    if (row.revision !== input.revision) throw new SessionError("CONFLICT", "Conflict");
+    if (duplicate) {
+      return { session: strip(row), applied: false };
+    }
+    if (row.revision !== input.revision) {
+      throw new SessionError("CONFLICT", "Conflict");
+    }
     const parsed = sessionSnapshotSchema.parse(input.snapshot);
     const next: SavedSession & { recentSaveIds: string[] } = {
       ...row,
@@ -116,7 +124,9 @@ function createMemorySessions(): Sessions & { loadCount: number } {
     async load(id) {
       loadCount += 1;
       const row = rows.get(id);
-      if (!row) throw new SessionError("NOT_FOUND", "Session not found");
+      if (!row) {
+        throw new SessionError("NOT_FOUND", "Session not found");
+      }
       return strip(row);
     },
     async update(id, input: SessionUpdate) {
@@ -127,10 +137,14 @@ function createMemorySessions(): Sessions & { loadCount: number } {
       return writeUpdate(id, input, { allowInterveningRetry: true });
     },
     async remove(id) {
-      if (!rows.delete(id)) throw new SessionError("NOT_FOUND", "Session not found");
+      if (!rows.delete(id)) {
+        throw new SessionError("NOT_FOUND", "Session not found");
+      }
     },
     async authorize(id) {
-      if (!rows.has(id)) throw new SessionError("NOT_FOUND", "Session not found");
+      if (!rows.has(id)) {
+        throw new SessionError("NOT_FOUND", "Session not found");
+      }
     },
   };
 }
@@ -145,12 +159,17 @@ function createEventCollector() {
   return {
     push(event: SessionEvent) {
       const waiter = waiters.shift();
-      if (waiter) waiter(event);
-      else queue.push(event);
+      if (waiter) {
+        waiter(event);
+      } else {
+        queue.push(event);
+      }
     },
     next(): Promise<SessionEvent> {
       const queued = queue.shift();
-      if (queued) return Promise.resolve(queued);
+      if (queued) {
+        return Promise.resolve(queued);
+      }
       return new Promise<SessionEvent>((resolve) => {
         waiters.push(resolve);
       });

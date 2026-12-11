@@ -32,7 +32,9 @@ class LiveEventSource extends EventTarget {
 
   static broadcast(sessionId: string, event: SessionEvent) {
     for (const stream of LiveEventSource.streams) {
-      if (stream.sessionId !== sessionId) continue;
+      if (stream.sessionId !== sessionId) {
+        continue;
+      }
       stream.dispatchEvent(new MessageEvent(event.type, { data: JSON.stringify(event) }));
     }
   }
@@ -86,7 +88,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  while (cleanups.length > 0) cleanups.pop()!();
+  while (cleanups.length > 0) {
+    cleanups.pop()!();
+  }
   LiveEventSource.streams.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();

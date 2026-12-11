@@ -52,7 +52,9 @@ export function createCollectionsClient(base = "/api") {
       });
       parsed = response.status === 204 ? null : await response.json();
     } catch (error) {
-      if (signal?.aborted) throw error;
+      if (signal?.aborted) {
+        throw error;
+      }
       throw unavailable();
     }
     if (!response.ok) {
@@ -62,7 +64,9 @@ export function createCollectionsClient(base = "/api") {
         : unavailable();
     }
     const result = schema.safeParse(parsed);
-    if (!result.success) throw unavailable();
+    if (!result.success) {
+      throw unavailable();
+    }
     return result.data;
   }
 

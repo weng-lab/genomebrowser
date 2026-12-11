@@ -105,7 +105,8 @@ function safeLink(label: string, url: string): Link[] {
     !["https:", "http:"].includes(parsed.protocol) ||
     parsed.username ||
     parsed.password
-  )
+  ) {
     return [];
+  }
   return [{ label, url: parsed.href }];
 }

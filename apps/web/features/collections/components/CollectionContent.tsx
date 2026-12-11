@@ -60,8 +60,10 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
   // A Library collection's tracks load when it is first shown.
   const libraryId = view.kind === "libraryCollection" ? view.id : undefined;
   useEffect(() => {
-    // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
-    if (libraryId) void loadLibrary([libraryId]);
+    if (libraryId) {
+      // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
+      void loadLibrary([libraryId]);
+    }
   }, [libraryId, loadLibrary]);
 
   const { own, name, group, libraryLoad, rows, collections, shelf } = useViewContents(view, search);
@@ -236,7 +238,9 @@ function libraryLoadMessage(load: LibraryLoad | undefined, retry: () => void): R
 
 /** What the view's grid says when it lists nothing. */
 function emptyText(view: CollectionsView, search: string) {
-  if (search) return "Nothing matches that search.";
+  if (search) {
+    return "Nothing matches that search.";
+  }
   switch (view.kind) {
     case "mine":
       return "No collections yet. Use Add collection, or Add tracks to start your default collection.";
@@ -290,7 +294,9 @@ function ViewActions({
   onOpen: (kind: "newCollection" | "addTracks") => void;
 }) {
   const signedIn = useCollections((state) => state.status !== "signed-out");
-  if (!signedIn || isLibraryView(view)) return null;
+  if (!signedIn || isLibraryView(view)) {
+    return null;
+  }
   return (
     <>
       {view.kind === "mine" && (
@@ -390,7 +396,9 @@ function FilterButton({
         wasOpen.current = apiRef.current ? gridPreferencePanelStateSelector(apiRef).open : false;
       }}
       onClick={() => {
-        if (!wasOpen.current) apiRef.current?.showFilterPanel();
+        if (!wasOpen.current) {
+          apiRef.current?.showFilterPanel();
+        }
         wasOpen.current = false;
       }}
     >
@@ -478,8 +486,11 @@ function SelectionBar({
         sourceId={sourceId}
         placement="below"
         onPick={(target) => {
-          if (menu?.mode === "move" && target.kind === "collection") actions.move(rows, target.id);
-          else actions.copy(rows, target);
+          if (menu?.mode === "move" && target.kind === "collection") {
+            actions.move(rows, target.id);
+          } else {
+            actions.copy(rows, target);
+          }
           onDone();
         }}
         onClose={() => setMenu(undefined)}
@@ -493,10 +504,13 @@ function useSaveFromUrls(collectionId: string | undefined): AddTracks {
   const addTracks = useCollections((state) => state.addTracks);
   return async (requests, signal) => {
     const checked = await checkTracksFromUrls(requests, signal);
-    if (!checked.ok) return checked;
+    if (!checked.ok) {
+      return checked;
+    }
     // Closing the dialog while the files were checked stops the save before it starts.
-    if (signal.aborted)
+    if (signal.aborted) {
       return { ok: false, code: "CANCELLED", error: "Adding the tracks was cancelled." };
+    }
     const tracks = checked.tracks.map(({ track }) => ({ entry: entryFromTrack(track) }));
     return (await addTracks(collectionId, tracks))
       ? { ok: true, tracks: checked.tracks.map(({ added }) => added) }
@@ -534,7 +548,9 @@ function ContentDialogs({
         confirmLabel="Create collection"
         onConfirm={async (name) => {
           const created = await createCollection(name, starting);
-          if (created) onDone();
+          if (created) {
+            onDone();
+          }
           return created !== undefined;
         }}
         onClose={onClose}
@@ -557,8 +573,10 @@ function ContentDialogs({
         confirmLabel="Delete collection"
         tone="danger"
         onConfirm={() => {
-          // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-          if (dialog?.kind === "deleteCollection") void deleteCollection(dialog.id);
+          if (dialog?.kind === "deleteCollection") {
+            // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+            void deleteCollection(dialog.id);
+          }
           onDone();
         }}
         onClose={onClose}

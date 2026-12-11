@@ -81,7 +81,9 @@ function useRowFocus(list: RefObject<HTMLElement | null>, fallback: RefObject<HT
   // opened it.
   useEffect(() => {
     const regionIds = pending.current;
-    if (regionIds === null) return;
+    if (regionIds === null) {
+      return;
+    }
     pending.current = null;
     const row = regionIds.map((id) => buttons.current.get(id)).find((button) => button);
     (row ?? list.current ?? fallback.current)?.focus();
@@ -91,8 +93,11 @@ function useRowFocus(list: RefObject<HTMLElement | null>, fallback: RefObject<HT
       pending.current = regionIds;
     },
     actionsRef: (regionId: string) => (button: HTMLButtonElement | null) => {
-      if (button) buttons.current.set(regionId, button);
-      else buttons.current.delete(regionId);
+      if (button) {
+        buttons.current.set(regionId, button);
+      } else {
+        buttons.current.delete(regionId);
+      }
     },
   };
 }
@@ -104,7 +109,9 @@ function useRowFocus(list: RefObject<HTMLElement | null>, fallback: RefObject<HT
 function neighbors(order: readonly string[], leaving: readonly string[]) {
   const gone = new Set(leaving);
   const last = order.findLastIndex((id) => gone.has(id));
-  if (last === -1) return [];
+  if (last === -1) {
+    return [];
+  }
   const staying = (ids: readonly string[]) => ids.filter((id) => !gone.has(id));
   return [...staying(order.slice(last + 1)), ...staying(order.slice(0, last)).reverse()];
 }
@@ -217,14 +224,19 @@ export function RegionsPanel({ browserStore, regionGroupStore }: RegionsPanelPro
               onCreate={({ applyColor, regionIds, ...group }) => {
                 const created = regionGroupStore.getState().createGroup(group, regionIds);
                 // Nothing changed, so the form stays open to show why.
-                if (!created.ok) return created.error;
-                if (applyColor && group.color)
+                if (!created.ok) {
+                  return created.error;
+                }
+                if (applyColor && group.color) {
                   setRegionsColor(browserStore, regionIds, group.color);
+                }
                 // The region whose menu opened the form moves into the group, and focus with it.
                 if (form.regionId !== undefined && regionIds.includes(form.regionId)) {
                   rowFocus.focusNext([form.regionId]);
                   setForm(null);
-                } else closeForm();
+                } else {
+                  closeForm();
+                }
               }}
               onCancel={closeForm}
             />

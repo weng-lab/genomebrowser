@@ -8,7 +8,9 @@ function handleBlockedEvent(event: SyntheticEvent<SVGGElement>) {
 
 export function InteractionShield({ width, height }: { width: number; height: number }) {
   const isInteractionBlocked = useIsInteractionBlocked();
-  if (!isInteractionBlocked) return null;
+  if (!isInteractionBlocked) {
+    return null;
+  }
 
   return (
     <g

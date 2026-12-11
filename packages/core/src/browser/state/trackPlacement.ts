@@ -40,12 +40,13 @@ export function getTrackPlacement(
   destination: TrackMoveDestination,
 ): PlacementResult {
   if (destination.groupWithTrackId !== undefined) {
-    if (destination.trackSetId !== undefined || destination.beforeTrackId !== undefined)
+    if (destination.trackSetId !== undefined || destination.beforeTrackId !== undefined) {
       return {
         ok: false,
         code: "INVALID_TRACK_SET",
         error: "Choose either a grouping target or a move destination.",
       };
+    }
     return groupWithTrack(state, source, destination.groupWithTrackId);
   }
 
@@ -66,13 +67,16 @@ export function getTrackPlacement(
         : getTrackSet(destination.trackSetId, state.trackSets),
   };
   const failure = validatePlacement(placement);
-  if (failure) return failure;
+  if (failure) {
+    return failure;
+  }
 
   const moving = new Set(source.kind === "set" ? placement.sourceSet!.trackIds : [source.id]);
   const order = placeTrackIds(placement, moving);
   const trackSets = moveMembership(placement);
-  if (trackSets === state.trackSets && order.every((id, index) => id === state.order[index]))
+  if (trackSets === state.trackSets && order.every((id, index) => id === state.order[index])) {
     return { ok: true };
+  }
 
   return {
     ok: true,
@@ -86,21 +90,27 @@ function groupWithTrack(
   source: TrackMoveSource,
   targetId: string,
 ): PlacementResult {
-  if (source.kind !== "track" || source.id === targetId)
+  if (source.kind !== "track" || source.id === targetId) {
     return {
       ok: false,
       code: "INVALID_TRACK_SET",
       error: "A new track set needs two different tracks.",
     };
-  if (!state.tracks.some((track) => track.base.id === targetId))
+  }
+  if (!state.tracks.some((track) => track.base.id === targetId)) {
     return { ok: false, code: "TRACK_NOT_FOUND", error: "The target track no longer exists." };
+  }
 
   const existing = findTrackSet(targetId, state.trackSets);
-  if (existing) return getTrackPlacement(state, source, { trackSetId: existing.id });
+  if (existing) {
+    return getTrackPlacement(state, source, { trackSetId: existing.id });
+  }
 
   const used = new Set([...state.order, ...state.trackSets.map((trackSet) => trackSet.id)]);
   let number = 1;
-  while (used.has(`track-set-${number}`)) number++;
+  while (used.has(`track-set-${number}`)) {
+    number++;
+  }
   const parent: TrackSet = {
     id: `track-set-${number}`,
     title: `Track set ${number}`,
@@ -160,7 +170,9 @@ function validateAnchor(
   pinned: ReadonlySet<string>,
 ): PlacementFailure | undefined {
   const before = destination.beforeTrackId;
-  if (before === undefined) return;
+  if (before === undefined) {
+    return;
+  }
   if (!tracksById.has(before)) {
     return { ok: false, code: "TRACK_NOT_FOUND", error: "The destination track no longer exists." };
   }
@@ -189,7 +201,9 @@ function insertionIndex({ state, destination, targetSet, setsByTrackId }: Placem
       ? state.order.findIndex((id) => setsByTrackId.get(id) === anchorSet)
       : state.order.indexOf(before);
   }
-  if (targetSet) return state.order.findLastIndex((id) => setsByTrackId.get(id) === targetSet) + 1;
+  if (targetSet) {
+    return state.order.findLastIndex((id) => setsByTrackId.get(id) === targetSet) + 1;
+  }
   return state.order.length;
 }
 
@@ -204,12 +218,17 @@ function placeTrackIds(placement: Placement, moving: ReadonlySet<string>) {
 }
 
 function moveMembership({ state, source, sourceSet, targetSet }: Placement) {
-  if (source.kind === "set" || sourceSet?.id === targetSet?.id) return state.trackSets;
+  if (source.kind === "set" || sourceSet?.id === targetSet?.id) {
+    return state.trackSets;
+  }
 
   return state.trackSets.flatMap((trackSet) => {
-    if (trackSet === targetSet)
+    if (trackSet === targetSet) {
       return [{ ...trackSet, trackIds: [...trackSet.trackIds, source.id] }];
-    if (trackSet !== sourceSet) return [trackSet];
+    }
+    if (trackSet !== sourceSet) {
+      return [trackSet];
+    }
     const trackIds = trackSet.trackIds.filter((id) => id !== source.id);
     return trackIds.length ? [{ ...trackSet, trackIds }] : [];
   });
@@ -218,7 +237,9 @@ function moveMembership({ state, source, sourceSet, targetSet }: Placement) {
 export function getTrackSetMovement(state: TrackSetOrder, id: string) {
   const blocks = getTrackBlocks(state);
   const index = blocks.findIndex((block) => block.trackSet?.id === id);
-  if (index < 0) return;
+  if (index < 0) {
+    return;
+  }
 
   const block = blocks[index];
   const previous = blocks[index - 1];
@@ -238,15 +259,19 @@ export function getAdjacentTrackSetPlacement(
   direction: "up" | "down",
 ): PlacementResult {
   const movement = getTrackSetMovement(state, id);
-  if (!movement)
+  if (!movement) {
     return { ok: false, code: "TRACK_SET_NOT_FOUND", error: `No track set found for id: ${id}` };
-  if (movement.pinned)
+  }
+  if (movement.pinned) {
     return {
       ok: false,
       code: "INTERACTION_BLOCKED",
       error: "Unpin the track set before moving it.",
     };
-  if (direction === "up" ? !movement.canMoveUp : !movement.canMoveDown) return { ok: true };
+  }
+  if (direction === "up" ? !movement.canMoveUp : !movement.canMoveDown) {
+    return { ok: true };
+  }
 
   const neighbor = direction === "up" ? movement.previous : movement.next;
   const beforeTrackId =

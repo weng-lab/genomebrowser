@@ -21,7 +21,9 @@ let held = new Set<string>();
 let pending: { id: string; resolve: () => void }[] = [];
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -37,8 +39,11 @@ const fetch = vi.fn(
   ({ track }: { track: { base: { id: string } } }) =>
     new Promise<string>((resolve) => {
       const id = track.base.id;
-      if (held.has(id)) pending.push({ id, resolve: () => resolve(id) });
-      else resolve(id);
+      if (held.has(id)) {
+        pending.push({ id, resolve: () => resolve(id) });
+      } else {
+        resolve(id);
+      }
     }),
 );
 
@@ -71,7 +76,9 @@ async function mountBrowser() {
     ),
   );
   const svg = container.querySelector<SVGSVGElement>("#browserSVG");
-  if (!svg) throw new Error("Expected the browser SVG");
+  if (!svg) {
+    throw new Error("Expected the browser SVG");
+  }
   installSvgCoordinates(svg);
   return { browserStore, svg };
 }
@@ -79,9 +86,13 @@ async function mountBrowser() {
 /** The x translation of a track's content group. */
 function contentX(trackId: string) {
   let node = container?.querySelector(`[data-testid="render-${trackId}"]`)?.parentElement;
-  while (node && !node.parentElement?.hasAttribute("clip-path")) node = node.parentElement;
+  while (node && !node.parentElement?.hasAttribute("clip-path")) {
+    node = node.parentElement;
+  }
   const match = node?.getAttribute("transform")?.match(/translate\(([-\d.e]+),/);
-  if (!match) throw new Error(`No content transform for ${trackId}`);
+  if (!match) {
+    throw new Error(`No content transform for ${trackId}`);
+  }
   return Number(match[1]);
 }
 
@@ -93,7 +104,9 @@ function panTarget(svg: SVGSVGElement) {
   const target = Array.from(svg.querySelectorAll<SVGGElement>("g")).find(
     (group) => group.style.cursor === "grab",
   );
-  if (!target) throw new Error("Expected a pannable track");
+  if (!target) {
+    throw new Error("Expected a pannable track");
+  }
   installPointerCapture(target);
   return target;
 }
@@ -113,7 +126,9 @@ async function drag(target: SVGGElement, fromX: number, toX: number) {
 
 async function release(trackId: string) {
   await act(async () => {
-    for (const request of pending.filter((entry) => entry.id === trackId)) request.resolve();
+    for (const request of pending.filter((entry) => entry.id === trackId)) {
+      request.resolve();
+    }
   });
 }
 

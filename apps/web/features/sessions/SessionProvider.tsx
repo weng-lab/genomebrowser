@@ -47,9 +47,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         show(id) {
           // Pages without a session, such as Settings, keep their URL.
           const { pathname } = window.location;
-          if (pathname !== "/browser" && !pathname.startsWith("/browser/")) return;
+          if (pathname !== "/browser" && !pathname.startsWith("/browser/")) {
+            return;
+          }
           const href = id ? `/browser/${id}` : "/browser";
-          if (pathname !== href) router.replace(href);
+          if (pathname !== href) {
+            router.replace(href);
+          }
         },
       },
       confirmReplace() {
@@ -82,10 +86,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const stay = () => answer(false);
 
   useEffect(() => {
-    if (!requested) return;
+    if (!requested) {
+      return;
+    }
     // Returning to the open session's URL, as with Back, answers a question still open.
-    // oxlint-disable-next-line react/set-state-in-effect -- Navigating back to the open session answers its pending question and settles the caller's promise.
-    if (requested === session.store.getState().active?.id) answer(false);
+    if (requested === session.store.getState().active?.id) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Navigating back to the open session answers its pending question and settles the caller's promise.
+      answer(false);
+    }
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
     void session.store.getState().open(requested);
   }, [session, requested, answer]);
@@ -142,7 +150,9 @@ function SessionDeleted() {
 export function useHoldSession(reason: string | undefined) {
   const setHold = useContext(HoldContext);
   useEffect(() => {
-    if (!reason) return;
+    if (!reason) {
+      return;
+    }
     setHold(reason);
     return () => setHold(undefined);
   }, [setHold, reason]);
@@ -150,7 +160,9 @@ export function useHoldSession(reason: string | undefined) {
 
 function useSessionStore() {
   const store = useContext(SessionContext);
-  if (!store) throw new Error("useSession must be used within SessionProvider");
+  if (!store) {
+    throw new Error("useSession must be used within SessionProvider");
+  }
   return store;
 }
 

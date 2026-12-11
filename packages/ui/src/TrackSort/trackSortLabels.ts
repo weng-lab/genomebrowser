@@ -11,7 +11,9 @@ const conjunction = new Intl.ListFormat("en", { type: "conjunction" });
 
 /** Names the kinds of value an option's tracks hold, or undefined when they hold none. */
 export function valueTypeLabel(types: readonly TrackSortValueType[]): string | undefined {
-  if (types.length <= 1) return types[0] && typeNames[types[0]];
+  if (types.length <= 1) {
+    return types[0] && typeNames[types[0]];
+  }
   return `Mixed: ${conjunction.format(types.map((type) => typeNames[type].toLowerCase()))}`;
 }
 

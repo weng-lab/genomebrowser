@@ -45,8 +45,9 @@ export const exportImage = defineBrowserCommand({
       const { filename, width, height } = image;
       return { ok: true, value: { filename, format, width, height } };
     } catch (cause) {
-      if (signal.aborted)
+      if (signal.aborted) {
         return { ok: false, code: "CANCELLED", error: "The export was cancelled" };
+      }
       const error = cause instanceof Error ? cause.message : "The image could not be exported";
       return { ok: false, code: "EXPORT_FAILED", error };
     }

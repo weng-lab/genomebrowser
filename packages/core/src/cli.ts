@@ -18,7 +18,9 @@ type SchemaCommand = {
 
 async function main() {
   const command = parseCommand(process.argv.slice(2));
-  if (!command) return;
+  if (!command) {
+    return;
+  }
 
   const modules = await loadTrackModules(command.sources, process.cwd());
   const generatedSchema = generateTrackCollectionJsonSchema(modules);
@@ -102,7 +104,9 @@ function parseSourceReference(source: string) {
   const separator = source.lastIndexOf("#");
   const specifier = separator === -1 ? source : source.slice(0, separator);
   const exportName = separator === -1 ? undefined : source.slice(separator + 1);
-  if (!specifier) throw new Error(`Invalid empty module source "${source}"`);
+  if (!specifier) {
+    throw new Error(`Invalid empty module source "${source}"`);
+  }
   if (exportName !== undefined && !exportName) {
     throw new Error(`Module source "${source}" has an empty export name`);
   }
@@ -121,7 +125,9 @@ function selectTrackModules(imported: unknown, exportName: string | undefined, s
     return assertTrackModuleValue(imported[exportName], source);
   }
 
-  if (isTrackModuleValue(imported)) return normalizeTrackModuleValue(imported);
+  if (isTrackModuleValue(imported)) {
+    return normalizeTrackModuleValue(imported);
+  }
   if (isObject(imported) && isTrackModuleValue(imported.default)) {
     return normalizeTrackModuleValue(imported.default);
   }
@@ -130,7 +136,9 @@ function selectTrackModules(imported: unknown, exportName: string | undefined, s
   }
 
   const candidates = Object.entries(imported).filter(([, value]) => isTrackModuleValue(value));
-  if (candidates.length === 1) return assertTrackModuleValue(candidates[0][1], source);
+  if (candidates.length === 1) {
+    return assertTrackModuleValue(candidates[0][1], source);
+  }
   if (candidates.length === 0) {
     throw new Error(`Module source "${source}" does not export a track module or module array`);
   }
@@ -190,8 +198,11 @@ function writeSchema(contents: string, command: SchemaCommand, cwd: string) {
 
 function reportModules(modules: AnyTrackModule[], outFile: string) {
   const message = `Loaded track modules: ${modules.map((module) => module.type).join(", ")}`;
-  if (outFile === "-") console.error(message);
-  else console.log(message);
+  if (outFile === "-") {
+    console.error(message);
+  } else {
+    console.log(message);
+  }
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

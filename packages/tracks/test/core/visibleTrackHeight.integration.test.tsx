@@ -19,7 +19,9 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;

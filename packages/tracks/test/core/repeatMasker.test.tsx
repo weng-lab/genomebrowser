@@ -116,10 +116,11 @@ describe("RepeatMasker public module", () => {
     for (const mode of ["full", "pack", "dense"] as const) {
       const view = await markup(joined, mode, { view: "joined" });
       expect(view.querySelectorAll("[data-bigrmsk-block]")).toHaveLength(2);
-      if (mode !== "dense")
+      if (mode !== "dense") {
         expect(view.querySelector("[data-bigrmsk-join]")?.getAttribute("data-consensus-gap")).toBe(
           "-5",
         );
+      }
     }
     expect(
       (await markup(joined, "full", { view: "joined" })).querySelectorAll("[data-bigrmsk-context]"),
@@ -143,8 +144,9 @@ describe("RepeatMasker public module", () => {
       standard.view !== "standard" ||
       standard.data.kind !== "repeats" ||
       joined.view !== "joined"
-    )
+    ) {
       throw Error("Expected details");
+    }
     // Tooltip dispatch follows the result, including a hover retained across a view switch.
     expect(
       renderToStaticMarkup(

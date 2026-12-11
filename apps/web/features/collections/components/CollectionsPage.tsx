@@ -57,7 +57,9 @@ function shownView(
   status: CollectionsState["status"],
   collections: readonly Collection[],
 ): CollectionsView {
-  if (status === "signed-out" && !chosen.kind.startsWith("library")) return { kind: "library" };
+  if (status === "signed-out" && !chosen.kind.startsWith("library")) {
+    return { kind: "library" };
+  }
   const gone =
     chosen.kind === "collection" &&
     status === "ready" &&

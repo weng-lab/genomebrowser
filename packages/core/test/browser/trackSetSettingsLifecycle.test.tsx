@@ -83,7 +83,9 @@ it.each(["API ungroup", "menu extraction", "delete child", "batched ID reuse"])(
             ? trackStore.getState().removeTrack("one")
             : trackStore.getState().ungroupTrackSet("track-set-1");
         expect(result).toEqual({ ok: true });
-        if (removal === "batched ID reuse") expect(createReplacement()).toEqual({ ok: true });
+        if (removal === "batched ID reuse") {
+          expect(createReplacement()).toEqual({ ok: true });
+        }
       });
     }
     expect(document.querySelector('[role="dialog"]')).toBeNull();

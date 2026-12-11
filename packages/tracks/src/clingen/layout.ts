@@ -40,7 +40,9 @@ export function layoutClinGen(
       return { item, start, end, visible, label };
     });
 
-  if (display === "dense") return { rows: [features], visibleRowCount: 1, hiddenCount: 0 };
+  if (display === "dense") {
+    return { rows: [features], visibleRowCount: 1, hiddenCount: 0 };
+  }
   if (display === "full") {
     const visible = features.filter((feature) => feature.visible);
     const shown = visible.slice(0, maxRows);
@@ -74,7 +76,10 @@ function placeLabel(
   viewport: { start: number; end: number },
 ): Label | undefined {
   const width = text.length * fontSize * 0.65;
-  if (end + labelGap + width <= viewport.end) return { x: end + labelGap, anchor: "start", width };
-  if (start - labelGap - width >= viewport.start)
+  if (end + labelGap + width <= viewport.end) {
+    return { x: end + labelGap, anchor: "start", width };
+  }
+  if (start - labelGap - width >= viewport.start) {
     return { x: start - labelGap, anchor: "end", width };
+  }
 }

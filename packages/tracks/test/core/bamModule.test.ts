@@ -143,8 +143,9 @@ describe("BAM module public contract", () => {
     }
     expect(track.config).not.toHaveProperty("maxVisibleWindow");
     const useTracks = createTrackStore({ modules: [bamModule], tracks: [track] });
-    for (const display of bamModule.displays)
+    for (const display of bamModule.displays) {
       expect(useTracks.getState().updateTrack("bam", { base: { display } }).ok).toBe(true);
+    }
     expect(useTracks.getState().updateTrack("bam", { base: { display: "invalid" } }).ok).toBe(
       false,
     );

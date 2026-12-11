@@ -20,7 +20,9 @@ const looks = {
 /** A tag showing whether the open session's edits are saved. Nothing while no session is open. */
 export function SaveStatus() {
   const status = useSession((session) => session.saveStatus);
-  if (!status) return null;
+  if (!status) {
+    return null;
+  }
   const { label, tone, busy } = looks[status];
   // Just the dot or spinner in a narrow title row, so the session name keeps its room.
   return <StatusTag label={label} tone={tone} busy={busy} compactWhen={narrowTitleRow} />;

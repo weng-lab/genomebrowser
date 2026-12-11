@@ -11,13 +11,14 @@ export function RepeatMaskerTooltip({
   item: RepeatMaskerItem;
   context: TrackRuntimeContext<RepeatMaskerConfig>;
 }) {
-  if ("kind" in item && item.kind === "joined-summary")
+  if ("kind" in item && item.kind === "joined-summary") {
     return (
       <BigRmskSummaryTooltip
         item={item}
         context={{ ...context, config: joinedConfig(context.config) }}
       />
     );
+  }
   // Identify the hovered result itself, even if the view changed since hover began.
   return "alignedBlocks" in item ? (
     <BigRmskTooltip item={item} context={{ ...context, config: joinedConfig(context.config) }} />

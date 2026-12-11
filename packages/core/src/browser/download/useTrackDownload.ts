@@ -53,19 +53,26 @@ export function useTrackDownload(trackId: string): TrackDownload {
   }, [trackId, svg, useBrowserStore, useTrackStore]);
 
   const download = async (format: TrackImageFormat, options: TrackDownloadOptions = {}) => {
-    if (active.current) return false;
+    if (active.current) {
+      return false;
+    }
     const controller = new AbortController();
     active.current = { controller, tracks: [] };
     setIsDownloading(true);
     setError(null);
     try {
-      if (format !== "svg" && format !== "png") throw new Error("Choose SVG or PNG.");
+      if (format !== "svg" && format !== "png") {
+        throw new Error("Choose SVG or PNG.");
+      }
       const state = useTrackStore.getState();
       const track = state.getTrack(trackId);
-      if (!track || !svg?.isConnected) throw new Error("The track is not currently rendered.");
+      if (!track || !svg?.isConnected) {
+        throw new Error("The track is not currently rendered.");
+      }
       const rulerId = options.includeRuler ? findRulerTrack(state, trackId) : null;
-      if (options.includeRuler && !rulerId)
+      if (options.includeRuler && !rulerId) {
         throw new Error("Add a ruler track before including it in the image.");
+      }
       const ids = rulerId && rulerId !== trackId ? [rulerId, trackId] : [trackId];
       active.current.tracks = ids.map((id) => state.getTrack(id)!);
       if (
@@ -104,7 +111,9 @@ export function useTrackDownload(trackId: string): TrackDownload {
 
 function findRulerTrack(state: TrackStore, trackId: string): string | null {
   const selected = state.getTrack(trackId);
-  if (selected && state.registry.get(selected.type).isRuler) return trackId;
+  if (selected && state.registry.get(selected.type).isRuler) {
+    return trackId;
+  }
   return (
     state.order.find((id) => {
       const track = state.getTrack(id);

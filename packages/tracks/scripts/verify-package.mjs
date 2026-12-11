@@ -151,7 +151,9 @@ async function collectReachableSources(entryPath) {
         const sourceMap = JSON.parse(await readFile(`${javascriptPath}.map`, "utf8"));
         return sourceMap.sources;
       } catch (error) {
-        if (!isMissingFileError(error)) throw error;
+        if (!isMissingFileError(error)) {
+          throw error;
+        }
         return [];
       }
     }),
@@ -164,7 +166,9 @@ async function collectReachableJavaScript(entryPath) {
   const pending = [entryPath];
   while (pending.length > 0) {
     const javascriptPath = pending.pop();
-    if (visited.has(javascriptPath)) continue;
+    if (visited.has(javascriptPath)) {
+      continue;
+    }
     visited.add(javascriptPath);
     const source = await readFile(javascriptPath, "utf8");
     for (const specifier of collectRelativeSpecifiers(source)) {
@@ -177,7 +181,9 @@ async function collectReachableJavaScript(entryPath) {
 function collectRelativeSpecifiers(source) {
   const specifiers = [];
   const pattern = /\b(?:import|export)\s+(?:[^"']*?\s+from\s*)?["'](\.[^"']+)["']/g;
-  for (const match of source.matchAll(pattern)) specifiers.push(match[1]);
+  for (const match of source.matchAll(pattern)) {
+    specifiers.push(match[1]);
+  }
   return specifiers;
 }
 
@@ -205,7 +211,9 @@ function assertEqual(actual, expected, label) {
 }
 
 function assert(condition, message) {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }
 
 await import("./verify-collections.mjs");

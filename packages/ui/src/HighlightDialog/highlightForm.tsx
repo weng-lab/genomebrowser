@@ -132,7 +132,9 @@ export function HighlightForm({
 
     const nextErrors: FormErrors = {};
     const regionResult = parseHighlightRegion(regionInput, assembly);
-    if (!regionResult.ok) nextErrors.region = regionResult.error;
+    if (!regionResult.ok) {
+      nextErrors.region = regionResult.error;
+    }
 
     const opacity = Number(opacityInput);
     if (!opacityInput.trim() || !Number.isFinite(opacity) || opacity < 0 || opacity > 100) {
@@ -166,8 +168,11 @@ export function HighlightForm({
       dispatch({ type: "validationFailed", errors: { submit: result.error } });
       return;
     }
-    if (initialHighlight) onSaved?.();
-    else dispatch({ type: "reset" });
+    if (initialHighlight) {
+      onSaved?.();
+    } else {
+      dispatch({ type: "reset" });
+    }
   }
 
   return (
@@ -221,8 +226,9 @@ export function HighlightForm({
             value={highlightType}
             onChange={(event) => {
               const value = event.target.value;
-              if (value === "filled" || value === "outlined")
+              if (value === "filled" || value === "outlined") {
                 dispatch({ type: "typeChanged", value });
+              }
             }}
           >
             <MenuItem value="filled">Filled</MenuItem>

@@ -49,13 +49,17 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
     const end = reader.readUint32();
     const payloadStart = reader.position;
     let payloadEnd = payloadStart;
-    while (payloadEnd < bytes.byteLength && bytes[payloadEnd] !== 0) payloadEnd += 1;
+    while (payloadEnd < bytes.byteLength && bytes[payloadEnd] !== 0) {
+      payloadEnd += 1;
+    }
     if (payloadEnd === bytes.byteLength) {
       throw new Error("BigBed record payload is missing its NUL terminator");
     }
     reader.seek(payloadEnd + 1);
 
-    if (recordChromosomeId !== chromosomeId || start >= regionEnd || end <= regionStart) continue;
+    if (recordChromosomeId !== chromosomeId || start >= regionEnd || end <= regionStart) {
+      continue;
+    }
 
     const payload = decoder.decode(bytes.subarray(payloadStart, payloadEnd));
     const tokens = payload.length === 0 ? [] : payload.split("\t");

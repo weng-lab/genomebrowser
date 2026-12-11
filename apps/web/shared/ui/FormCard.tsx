@@ -36,7 +36,9 @@ export function FormCard({ id, label, onSubmit, onCancel, describedBy, children 
         onSubmit();
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape") onCancel();
+        if (event.key === "Escape") {
+          onCancel();
+        }
       }}
       sx={{ ...formCardSx, bgcolor: "background.default" }}
     >

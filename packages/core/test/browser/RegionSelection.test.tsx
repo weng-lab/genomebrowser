@@ -103,7 +103,9 @@ async function changeBlocked(isLoading: boolean) {
 
 async function startSelection(startX: number, endX: number) {
   const hitArea = svg?.querySelector("[data-selection-overlay]") ?? svg?.querySelector("rect");
-  if (!hitArea) throw new Error("Expected selection hit area");
+  if (!hitArea) {
+    throw new Error("Expected selection hit area");
+  }
   await act(async () => {
     hitArea.dispatchEvent(
       new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: startX }),
@@ -120,7 +122,9 @@ async function dragSelection(startX: number, endX: number) {
 }
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   svg?.remove();
   root = undefined;
   svg = undefined;
@@ -172,7 +176,9 @@ describe("RegionSelection", () => {
         { selectionMode: "pan" },
         { children: <rect data-genomebrowser-selection-mode="zoom" /> },
       );
-      if (blocked) await changeBlocked(true);
+      if (blocked) {
+        await changeBlocked(true);
+      }
       await act(async () => {
         svg!
           .querySelector("[data-genomebrowser-selection-mode]")!
@@ -388,8 +394,11 @@ describe("RegionSelection", () => {
     await mount();
     await startSelection(30, 80);
     await act(async () => {
-      if (action === "blur") window.dispatchEvent(new Event("blur"));
-      else document.dispatchEvent(new MouseEvent(action));
+      if (action === "blur") {
+        window.dispatchEvent(new Event("blur"));
+      } else {
+        document.dispatchEvent(new MouseEvent(action));
+      }
       document.dispatchEvent(new MouseEvent("pointerup", { clientX: 80 }));
     });
     expect(store.getState().region).toEqual(initialRegion);

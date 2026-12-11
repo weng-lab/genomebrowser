@@ -183,7 +183,9 @@ async function readRecords<RecordType extends BigWigRecord>(
     signal?.throwIfAborted();
     cache.chromosomes.set(region.chromosome, chromosome);
   }
-  if (chromosome === undefined) return [];
+  if (chromosome === undefined) {
+    return [];
+  }
 
   let rTreeHeader = cache.rTreeHeaders.get(indexOffset);
   let rTreeRoot = cache.rTreeRoots.get(indexOffset);
@@ -199,7 +201,9 @@ async function readRecords<RecordType extends BigWigRecord>(
     rTreeHeader = bootstrap.tree;
     rTreeRoot = bootstrap.root;
     cache.rTreeHeaders.set(indexOffset, rTreeHeader);
-    if (rTreeRoot !== undefined) cache.rTreeRoots.set(indexOffset, rTreeRoot);
+    if (rTreeRoot !== undefined) {
+      cache.rTreeRoots.set(indexOffset, rTreeRoot);
+    }
   } else {
     signal?.throwIfAborted();
   }

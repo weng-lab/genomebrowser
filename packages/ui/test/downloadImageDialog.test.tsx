@@ -188,7 +188,9 @@ function getButton(name: string) {
     (candidate) =>
       candidate.textContent?.trim() === name || candidate.getAttribute("aria-label") === name,
   );
-  if (!button) throw new Error(`Could not find button named ${name}`);
+  if (!button) {
+    throw new Error(`Could not find button named ${name}`);
+  }
   return button;
 }
 
@@ -196,7 +198,9 @@ function getInput(type: "radio" | "checkbox", label: string) {
   const input = Array.from(
     document.body.querySelectorAll<HTMLInputElement>(`input[type=${type}]`),
   ).find((candidate) => candidate.closest("label")?.textContent?.startsWith(label));
-  if (!input) throw new Error(`Could not find ${type} ${label}`);
+  if (!input) {
+    throw new Error(`Could not find ${type} ${label}`);
+  }
   return input;
 }
 
@@ -205,7 +209,9 @@ function getFilenameField() {
     (candidate) => candidate.textContent === "File name",
   );
   const field = label && document.getElementById(label.htmlFor);
-  if (!(field instanceof HTMLInputElement)) throw new Error("Could not find the file name field");
+  if (!(field instanceof HTMLInputElement)) {
+    throw new Error("Could not find the file name field");
+  }
   return field;
 }
 

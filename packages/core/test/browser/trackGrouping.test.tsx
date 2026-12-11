@@ -233,12 +233,15 @@ it.each(["escape", "pointercancel", "blur", "layout change"])(
     await probe!.measure(() => pointer("pointermove", center));
     expect(document.querySelector("[data-track-group-preview]")).not.toBeNull();
     await probe!.measure(() => {
-      if (reason === "escape")
+      if (reason === "escape") {
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      else if (reason === "blur") window.dispatchEvent(new Event("blur"));
-      else if (reason === "layout change")
+      } else if (reason === "blur") {
+        window.dispatchEvent(new Event("blur"));
+      } else if (reason === "layout change") {
         store.getState().updateTrack("gap", { base: { height: 100 } });
-      else pointer("pointercancel", center);
+      } else {
+        pointer("pointercancel", center);
+      }
     });
     await probe!.measure(() => pointer("pointerup", center));
     expect(document.querySelector("[data-track-drop-preview]")).toBeNull();

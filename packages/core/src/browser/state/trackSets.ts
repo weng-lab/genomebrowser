@@ -93,7 +93,9 @@ export function canTransferTrack(source: TrackSet | undefined, target: TrackSet 
 export function indexTrackSets(trackSets: readonly TrackSet[]) {
   const byTrackId = new Map<string, TrackSet>();
   for (const trackSet of trackSets) {
-    for (const id of trackSet.trackIds) byTrackId.set(id, trackSet);
+    for (const id of trackSet.trackIds) {
+      byTrackId.set(id, trackSet);
+    }
   }
   return byTrackId;
 }
@@ -176,7 +178,9 @@ export function retainTrackMembership(
 }
 
 function retainTrackSets(trackSets: readonly TrackSet[], ids: ReadonlySet<string>) {
-  if (trackSets.every((trackSet) => trackSet.trackIds.every((id) => ids.has(id)))) return trackSets;
+  if (trackSets.every((trackSet) => trackSet.trackIds.every((id) => ids.has(id)))) {
+    return trackSets;
+  }
 
   return trackSets.flatMap((trackSet) => {
     const trackIds = trackSet.trackIds.filter((id) => ids.has(id));
@@ -186,13 +190,17 @@ function retainTrackSets(trackSets: readonly TrackSet[], ids: ReadonlySet<string
 
 /** Ungroup parents reduced to one member, showing the survivor and preserving its pin priority. */
 export function ungroupReducedTrackSets(previous: readonly TrackSet[], next: TrackMembership) {
-  if (next.trackSets === previous) return next;
+  if (next.trackSets === previous) {
+    return next;
+  }
   const previousById = new Map(previous.map((trackSet) => [trackSet.id, trackSet]));
   const reduced = next.trackSets.filter(
     (trackSet) =>
       trackSet.trackIds.length === 1 && (previousById.get(trackSet.id)?.trackIds.length ?? 0) > 1,
   );
-  if (!reduced.length) return next;
+  if (!reduced.length) {
+    return next;
+  }
 
   const removed = new Set(reduced.map((trackSet) => trackSet.id));
   const hidden = new Set(next.hiddenTrackIds);
@@ -211,7 +219,9 @@ export function ungroupReducedTrackSets(previous: readonly TrackSet[], next: Tra
         firstPriority = priority;
       }
     }
-    if (firstPin && firstPin !== survivor) pinTransfers.set(firstPin, survivor);
+    if (firstPin && firstPin !== survivor) {
+      pinTransfers.set(firstPin, survivor);
+    }
   }
 
   // Keep the parent's earliest pin priority, even if that member was deleted.
@@ -262,8 +272,12 @@ export function isContiguousOrder(ids: readonly string[], trackSets: readonly Tr
 
   for (const id of ids) {
     const current = byTrackId.get(id)?.id;
-    if (current !== previous && previous !== undefined) completed.add(previous);
-    if (current !== undefined && completed.has(current)) return false;
+    if (current !== previous && previous !== undefined) {
+      completed.add(previous);
+    }
+    if (current !== undefined && completed.has(current)) {
+      return false;
+    }
     previous = current;
   }
   return true;

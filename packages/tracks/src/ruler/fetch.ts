@@ -11,14 +11,18 @@ export async function fetchRuler({
   resources,
   signal,
 }: TrackFetchContext<RulerConfig>): Promise<RulerData> {
-  if (!config.sequenceUrl || !basePairDetail) return { records: [] };
+  if (!config.sequenceUrl || !basePairDetail) {
+    return { records: [] };
+  }
   try {
     return {
       records: await readCachedTwoBitSequence(resources, config.sequenceUrl, region, signal),
     };
   } catch (error) {
     // A superseded request is not a failure to report; let the browser drop it.
-    if (signal?.aborted) throw error;
+    if (signal?.aborted) {
+      throw error;
+    }
     // Coordinates remain useful even when the optional sequence source fails.
     return {
       records: [],

@@ -51,8 +51,11 @@ function getSortBlocks(state: TrackStore) {
   const pinnedIds: string[] = [];
   const sortable: { trackIds: string[]; firstTrack: AnyTrackInstance }[] = [];
   for (const { pinned, trackIds } of getTrackBlocks(state)) {
-    if (pinned) pinnedIds.push(...trackIds);
-    else sortable.push({ trackIds, firstTrack: byId.get(trackIds[0])! });
+    if (pinned) {
+      pinnedIds.push(...trackIds);
+    } else {
+      sortable.push({ trackIds, firstTrack: byId.get(trackIds[0])! });
+    }
   }
   return { pinnedIds, sortable };
 }

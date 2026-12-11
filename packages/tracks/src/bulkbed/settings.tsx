@@ -146,7 +146,9 @@ function BulkBedDatasetsEditor({
   const removeDataset = (key: string) => {
     const currentEditorState = getCommittableEditorState();
     const datasetIndex = currentEditorState.rows.findIndex((dataset) => dataset.key === key);
-    if (datasetIndex === -1 || getCurrentDatasets(currentEditorState).length <= 1) return;
+    if (datasetIndex === -1 || getCurrentDatasets(currentEditorState).length <= 1) {
+      return;
+    }
 
     const result = commitDatasetEdit({ type: "remove", index: datasetIndex }, currentEditorState);
     if (result.ok) {
@@ -351,7 +353,9 @@ function reconcileDatasetEditorState(
   datasets: BulkBedDataset[],
   id: string,
 ): DatasetEditorState {
-  if (state.baseDatasets === datasets && state.trackId === id) return state;
+  if (state.baseDatasets === datasets && state.trackId === id) {
+    return state;
+  }
   if (state.trackId !== id) {
     return {
       ...createDatasetEditorState(datasets, id),
@@ -363,7 +367,9 @@ function reconcileDatasetEditorState(
   let nextDatasetKey = state.nextDatasetKey;
   const rows = datasets.map((dataset, index) => {
     const row = matchedRows[index];
-    if (row !== undefined) return { ...row, values: dataset };
+    if (row !== undefined) {
+      return { ...row, values: dataset };
+    }
 
     const nextRow = makeDatasetRow(datasetKey(id, nextDatasetKey), dataset);
     nextDatasetKey += 1;
@@ -435,7 +441,9 @@ function matchDatasetRows(rows: DatasetRow[], datasets: BulkBedDataset[]) {
     }
 
     const firstUnusedRow = Array.from(unusedRows)[0];
-    if (firstUnusedRow !== undefined) unusedRows.delete(firstUnusedRow);
+    if (firstUnusedRow !== undefined) {
+      unusedRows.delete(firstUnusedRow);
+    }
     return firstUnusedRow;
   });
 }

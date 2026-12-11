@@ -198,7 +198,9 @@ async function mountBrowser() {
 async function measurePanCommit() {
   const { probe, browserStore } = await mountBrowser();
   const svg = document.querySelector("#browserSVG");
-  if (!svg) throw new Error("Expected the browser SVG");
+  if (!svg) {
+    throw new Error("Expected the browser SVG");
+  }
   let mutations = 0;
   const observer = new MutationObserver((records) => {
     for (const record of records) {

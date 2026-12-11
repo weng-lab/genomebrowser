@@ -24,7 +24,9 @@ export function formatOptionalBedValue(value: number | string | undefined) {
   if (typeof value === "number") {
     return Number.isFinite(value) ? bedScoreFormatter.format(value) : undefined;
   }
-  if (value === undefined) return undefined;
+  if (value === undefined) {
+    return undefined;
+  }
 
   const text = value.trim();
   return text && text !== "." ? text : undefined;

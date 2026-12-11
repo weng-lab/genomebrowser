@@ -37,11 +37,15 @@ export function getReconciledTracks({
         })),
       source: "host" as const,
     };
-    if (!resolveTrackInteraction) return track;
+    if (!resolveTrackInteraction) {
+      return track;
+    }
 
     const resolvedInteraction = resolveTrackInteraction(entry);
     const { interaction: _interaction, ...trackWithoutInteraction } = track;
-    if (resolvedInteraction === undefined) return trackWithoutInteraction;
+    if (resolvedInteraction === undefined) {
+      return trackWithoutInteraction;
+    }
 
     return {
       ...trackWithoutInteraction,
@@ -77,8 +81,12 @@ function assertValidSelectedTrackIds(
 
   const seen = new Set<string>();
   for (const id of selectedTrackIds) {
-    if (seen.has(id)) throw new Error(`Duplicate track selection id: ${id}`);
-    if (!collectionTracksById.has(id)) throw new Error(`Unknown track selection id: ${id}`);
+    if (seen.has(id)) {
+      throw new Error(`Duplicate track selection id: ${id}`);
+    }
+    if (!collectionTracksById.has(id)) {
+      throw new Error(`Unknown track selection id: ${id}`);
+    }
     seen.add(id);
   }
 }

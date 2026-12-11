@@ -44,8 +44,12 @@ export function newMetadataRow(): TrackMetadataRow {
 export function metadataRows(metadata: TrackMetadata | undefined): TrackMetadataRow[] {
   return Object.entries(metadata ?? {}).map(([name, value]) => {
     const row = { ...newMetadataRow(), name, stored: { name, value } };
-    if (value === null) return { ...row, type: "none" };
-    if (typeof value === "boolean") return { ...row, type: "boolean", checked: value };
+    if (value === null) {
+      return { ...row, type: "none" };
+    }
+    if (typeof value === "boolean") {
+      return { ...row, type: "boolean", checked: value };
+    }
     return { ...row, type: typeof value === "number" ? "number" : "text", text: String(value) };
   });
 }
@@ -64,43 +68,60 @@ export function metadataFromRows(rows: readonly TrackMetadataRow[]): TrackMetada
   const problems: TrackMetadataRowProblem[] = [];
   const metadata: TrackMetadata = {};
   const counts = new Map<string, number>();
-  for (const { name } of rows) counts.set(name, (counts.get(name) ?? 0) + 1);
+  for (const { name } of rows) {
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
 
   for (const row of rows) {
     const uses = counts.get(row.name) ?? 0;
     if (unedited(row)) {
       const conflict = nameConflict(row.name, uses);
-      if (conflict) problems.push({ key: row.key, ...conflict });
-      else metadata[row.name] = row.stored.value;
+      if (conflict) {
+        problems.push({ key: row.key, ...conflict });
+      } else {
+        metadata[row.name] = row.stored.value;
+      }
       continue;
     }
     const named = row.name.trim() !== "";
     const typed = (row.type === "text" || row.type === "number") && row.text.trim() !== "";
-    if (!named && !typed) continue;
+    if (!named && !typed) {
+      continue;
+    }
     const problem = rowProblem(row, uses);
-    if (problem) problems.push({ key: row.key, ...problem });
-    else metadata[row.name] = rowValue(row);
+    if (problem) {
+      problems.push({ key: row.key, ...problem });
+    } else {
+      metadata[row.name] = rowValue(row);
+    }
   }
   return problems.length > 0 ? { ok: false, problems } : { ok: true, metadata };
 }
 
 function rowProblem(row: TrackMetadataRow, uses: number) {
   const { name } = row;
-  if (!name.trim()) return { message: "Name this field, or remove it.", incomplete: true };
-  if (builtInTrackFields.includes(name))
+  if (!name.trim()) {
+    return { message: "Name this field, or remove it.", incomplete: true };
+  }
+  if (builtInTrackFields.includes(name)) {
     return {
       message: `A field can't be named "${name}", which is the track's own ${name}. Choose another name.`,
       incomplete: false,
     };
+  }
   const conflict = nameConflict(name, uses);
-  if (conflict) return conflict;
-  if (row.type === "text" && !row.text.trim())
+  if (conflict) {
+    return conflict;
+  }
+  if (row.type === "text" && !row.text.trim()) {
     return { message: `Enter a value for "${name}", or remove the field.`, incomplete: true };
-  if (row.type === "number" && !Number.isFinite(parseNumber(row.text)))
+  }
+  if (row.type === "number" && !Number.isFinite(parseNumber(row.text))) {
     return {
       message: `Enter a number for "${name}".`,
       incomplete: row.text.trim() === "",
     };
+  }
   return undefined;
 }
 
@@ -108,13 +129,15 @@ function rowProblem(row: TrackMetadataRow, uses: number) {
 function nameConflict(name: string, uses: number) {
   // Assigning this name sets an object's prototype instead of adding a field, and reading
   // a saved session drops it, so it can't be stored.
-  if (name === "__proto__")
+  if (name === "__proto__") {
     return {
       message: `A field can't be named "__proto__". Choose another name.`,
       incomplete: false,
     };
-  if (uses > 1)
+  }
+  if (uses > 1) {
     return { message: `Two fields are named "${name}". Rename one.`, incomplete: false };
+  }
   return undefined;
 }
 
@@ -123,18 +146,32 @@ function unedited(
   row: TrackMetadataRow,
 ): row is TrackMetadataRow & Required<Pick<TrackMetadataRow, "stored">> {
   const { stored, name, type, text, checked } = row;
-  if (!stored || name !== stored.name) return false;
+  if (!stored || name !== stored.name) {
+    return false;
+  }
   const { value } = stored;
-  if (value === null) return type === "none";
-  if (typeof value === "boolean") return type === "boolean" && checked === value;
-  if (typeof value === "number") return type === "number" && text === String(value);
+  if (value === null) {
+    return type === "none";
+  }
+  if (typeof value === "boolean") {
+    return type === "boolean" && checked === value;
+  }
+  if (typeof value === "number") {
+    return type === "number" && text === String(value);
+  }
   return type === "text" && text === value;
 }
 
 function rowValue(row: TrackMetadataRow) {
-  if (row.type === "none") return null;
-  if (row.type === "boolean") return row.checked;
-  if (row.type === "number") return parseNumber(row.text);
+  if (row.type === "none") {
+    return null;
+  }
+  if (row.type === "boolean") {
+    return row.checked;
+  }
+  if (row.type === "number") {
+    return parseNumber(row.text);
+  }
   return row.text;
 }
 

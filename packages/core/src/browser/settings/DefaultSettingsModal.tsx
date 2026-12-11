@@ -20,7 +20,9 @@ export function DefaultSettingsModal({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeSettings();
+      if (event.key === "Escape") {
+        closeSettings();
+      }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
@@ -65,10 +67,14 @@ function SettingsModalHeader({
   const setPinnedTrackIds = useTrackStore((state) => state.setPinnedTrackIds);
   const removeTrack = useTrackStore((state) => state.removeTrack);
   const { isInteractionBlocked, runTrackMutation } = useTrackMutationGate();
-  if (!title || !color) return null;
+  if (!title || !color) {
+    return null;
+  }
 
   const handleRemove = () => {
-    if (runTrackMutation(() => removeTrack(trackId)).ok) closeSettings();
+    if (runTrackMutation(() => removeTrack(trackId)).ok) {
+      closeSettings();
+    }
   };
 
   const togglePin = () =>

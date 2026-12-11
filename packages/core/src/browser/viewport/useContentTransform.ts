@@ -36,7 +36,9 @@ export function useContentTransform({
   const setContentOffset = useCallback((requestedDragPx: number) => {
     const dragPx = clampDrag(requestedDragPx, groupsRef.current.values(), viewRef.current);
     dragPxRef.current = dragPx;
-    for (const [node, placement] of groupsRef.current) writeTransform(node, placement.x + dragPx);
+    for (const [node, placement] of groupsRef.current) {
+      writeTransform(node, placement.x + dragPx);
+    }
     return dragPx;
   }, []);
 
@@ -75,7 +77,9 @@ function clampDrag(
   let max = Number.POSITIVE_INFINITY;
   let min = Number.NEGATIVE_INFINITY;
   for (const { x, width } of placements) {
-    if (width === undefined) continue;
+    if (width === undefined) {
+      continue;
+    }
     max = Math.min(max, Math.max(0, marginWidth - x));
     min = Math.max(min, Math.min(0, marginWidth + trackWidth - (x + width)));
   }

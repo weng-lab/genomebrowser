@@ -35,7 +35,9 @@ const server = await createServer({
       name: "genomic-fixtures",
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
-          if (!["/scores.bw", "/reference.2bit", "/broken.2bit"].includes(req.url)) return next();
+          if (!["/scores.bw", "/reference.2bit", "/broken.2bit"].includes(req.url)) {
+            return next();
+          }
           requests.push(req.url);
           if (req.url === "/broken.2bit") {
             res.statusCode = 404;
@@ -72,7 +74,9 @@ const server = await createServer({
 });
 const browserEnv = { ...process.env };
 // Chromium's SingletonSocket fails when TMPDIR exceeds Unix domain socket limits (~108 bytes).
-if ((browserEnv.TMPDIR?.length ?? 0) > 40) browserEnv.TMPDIR = "/tmp";
+if ((browserEnv.TMPDIR?.length ?? 0) > 40) {
+  browserEnv.TMPDIR = "/tmp";
+}
 
 async function browser(...args) {
   const { stdout } = await run("agent-browser", ["--session", session, "--json", ...args], {

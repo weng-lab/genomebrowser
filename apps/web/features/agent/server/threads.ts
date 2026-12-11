@@ -61,7 +61,9 @@ export function createAgentThreads({
   /** Matches the session only when the acting user owns it; any other ID matches nothing. */
   async function owned(sessionId: string) {
     const owner = await identity.userId();
-    if (!owner || !sessionIdSchema.safeParse(sessionId).success) return undefined;
+    if (!owner || !sessionIdSchema.safeParse(sessionId).success) {
+      return undefined;
+    }
     return and(eq(sessionsTable.id, sessionId), eq(sessionsTable.owner, owner));
   }
 
@@ -95,7 +97,9 @@ export function createAgentThreads({
 
   async function current(sessionId: string) {
     const session = await owned(sessionId);
-    if (!session) return null;
+    if (!session) {
+      return null;
+    }
     const name = await stored(session);
     return name === null ? null : conversationOf(name);
   }
@@ -126,32 +130,46 @@ export function createAgentThreads({
 
     async bind(sessionId, conversationId) {
       const session = await owned(sessionId);
-      if (!session) return false;
+      if (!session) {
+        return false;
+      }
       await insert(session, conversationId);
       return (await current(sessionId)) === conversationId;
     },
 
     async close(sessionId) {
       const session = await owned(sessionId);
-      if (!session) return null;
+      if (!session) {
+        return null;
+      }
       // A release or bind between these steps changes the thread, so look again.
       for (let attempt = 0; attempt < 4; attempt++) {
         // Taking the empty slot with a name no conversation has makes every later bind lose.
         await insert(session, `${closedPrefix}${randomUUID()}`);
         const name = await stored(session);
         // No row even after the insert: the session is gone, or a release freed the slot.
-        if (name === null) continue;
-        if (name.startsWith(closedPrefix)) return null;
-        if (name.startsWith(closingPrefix)) return conversationOf(name);
+        if (name === null) {
+          continue;
+        }
+        if (name.startsWith(closedPrefix)) {
+          return null;
+        }
+        if (name.startsWith(closingPrefix)) {
+          return conversationOf(name);
+        }
         // Marking the conversation closing keeps `release` from freeing the slot.
-        if (await rename(session, name, `${closingPrefix}${name}`)) return name;
+        if (await rename(session, name, `${closingPrefix}${name}`)) {
+          return name;
+        }
       }
       return null;
     },
 
     async reopen(sessionId, conversationId) {
       const session = await owned(sessionId);
-      if (!session) return;
+      if (!session) {
+        return;
+      }
       await rename(session, `${closingPrefix}${conversationId}`, conversationId);
     },
 
@@ -161,7 +179,9 @@ export function createAgentThreads({
 
     async release(sessionId, conversationId) {
       const session = await owned(sessionId);
-      if (!session) return;
+      if (!session) {
+        return;
+      }
       await db
         .delete(agentThreadsTable)
         .where(

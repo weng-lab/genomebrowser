@@ -3,7 +3,9 @@ export function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number) {
   point.x = clientX;
   point.y = clientY;
   const matrix = svg.getScreenCTM();
-  if (!matrix) return null;
+  if (!matrix) {
+    return null;
+  }
   const transformed = point.matrixTransform(matrix.inverse());
   return { x: transformed.x, y: transformed.y };
 }

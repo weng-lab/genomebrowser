@@ -23,7 +23,9 @@ export async function fetchClinGen({
   signal,
   resources,
 }: TrackFetchContext<ClinGenConfig>): Promise<ClinGenItem[]> {
-  if (assembly.id !== "hg38") throw new Error("UCSC ClinGen tracks require the hg38 assembly.");
+  if (assembly.id !== "hg38") {
+    throw new Error("UCSC ClinGen tracks require the hg38 assembly.");
+  }
 
   async function read<Schema extends z.ZodObject>(schema: BigBedFileOptions<Schema>["schema"]) {
     const file = getCachedBigBedFile(resources, config.url, schema);

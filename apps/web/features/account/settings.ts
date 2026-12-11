@@ -51,17 +51,22 @@ export async function requestAccountSettings(
     });
     body = await response.json();
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal.aborted) {
+      throw error;
+    }
     throw unavailable();
   }
   if (response.status === 401) {
     throw new AccountSettingsError("UNAUTHENTICATED", "Sign in to save settings");
   }
   const parsed = accountSettingsSchema.safeParse(body);
-  if (response.ok && parsed.success) return parsed.data;
+  if (response.ok && parsed.success) {
+    return parsed.data;
+  }
   const rejected = errorBodySchema.safeParse(body);
-  if (response.status === 400 && rejected.success)
+  if (response.status === 400 && rejected.success) {
     throw new AccountSettingsError("INVALID_INPUT", rejected.data.message);
+  }
   throw unavailable();
 }
 
@@ -89,16 +94,21 @@ export async function requestAgentPreferences(
     });
     body = await response.json();
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal.aborted) {
+      throw error;
+    }
     throw unavailable();
   }
   if (response.status === 401) {
     throw new AccountSettingsError("UNAUTHENTICATED", "Sign in to save settings");
   }
   const parsed = agentPreferencesSchema.safeParse(body);
-  if (response.ok && parsed.success) return parsed.data;
+  if (response.ok && parsed.success) {
+    return parsed.data;
+  }
   const rejected = errorBodySchema.safeParse(body);
-  if (response.status === 400 && rejected.success)
+  if (response.status === 400 && rejected.success) {
     throw new AccountSettingsError("INVALID_INPUT", rejected.data.message);
+  }
   throw unavailable();
 }

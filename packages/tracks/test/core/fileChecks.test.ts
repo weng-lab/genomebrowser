@@ -48,12 +48,20 @@ function host(files: HostedFiles) {
     vi.fn<typeof fetch>(async (input, init) => {
       init?.signal?.throwIfAborted();
       const file = files[requestUrl(input)];
-      if (file === undefined) throw new TypeError("Failed to fetch");
-      if (typeof file === "number") return new Response(null, { status: file });
+      if (file === undefined) {
+        throw new TypeError("Failed to fetch");
+      }
+      if (typeof file === "number") {
+        return new Response(null, { status: file });
+      }
       const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get("Range") ?? "");
-      if (!range) return new Response(file.slice(), { status: 200 });
+      if (!range) {
+        return new Response(file.slice(), { status: 200 });
+      }
       const start = Number(range[1]);
-      if (start >= file.length) return new Response(null, { status: 416 });
+      if (start >= file.length) {
+        return new Response(null, { status: 416 });
+      }
       const end = Math.min(Number(range[2]), file.length - 1);
       return new Response(file.slice(start, end + 1), {
         status: 206,

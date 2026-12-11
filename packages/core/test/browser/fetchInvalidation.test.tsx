@@ -18,7 +18,9 @@ import {
 let container: HTMLDivElement;
 let root: Root | undefined;
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   root = undefined;
 });

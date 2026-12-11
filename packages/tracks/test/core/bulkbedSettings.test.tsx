@@ -38,11 +38,15 @@ let rejectRemoveUpdate = false;
 
 function Harness({ onSettingsRender = () => undefined, trackId = "bulk-peaks" }: HarnessProps) {
   const useStore = useTrackStore;
-  if (!useStore) throw new Error("Track store not initialized");
+  if (!useStore) {
+    throw new Error("Track store not initialized");
+  }
   const track = useStore((state) => state.getTrack(trackId)) as
     | TrackInstance<BulkBedConfig, BulkBedRect>
     | undefined;
-  if (!track) throw new Error(`Track not found: ${trackId}`);
+  if (!track) {
+    throw new Error(`Track not found: ${trackId}`);
+  }
 
   return (
     <>
@@ -87,7 +91,9 @@ function Harness({ onSettingsRender = () => undefined, trackId = "bulk-peaks" }:
 }
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -332,7 +338,9 @@ function datasetNames() {
 
 function datasetRow(name: string) {
   const row = datasetRows().find((candidate) => rowInput(candidate, "Name").value === name);
-  if (!row) throw new Error(`Dataset row not found: ${name}`);
+  if (!row) {
+    throw new Error(`Dataset row not found: ${name}`);
+  }
   return row;
 }
 
@@ -341,9 +349,13 @@ function textInputs() {
 }
 
 async function updateTextInput(input: HTMLInputElement | undefined, value: string) {
-  if (!input) throw new Error("Text input not found");
+  if (!input) {
+    throw new Error("Text input not found");
+  }
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Could not set input value");
+  if (!valueSetter) {
+    throw new Error("Could not set input value");
+  }
 
   await act(async () => {
     valueSetter.call(input, value);
@@ -364,7 +376,9 @@ function rowInput(row: HTMLElement, label: string) {
       (candidateLabel) => candidateLabel.textContent?.replace(/\s*\*$/, "").trim() === label,
     ),
   );
-  if (!input) throw new Error(`Could not find ${label} input`);
+  if (!input) {
+    throw new Error(`Could not find ${label} input`);
+  }
   return input;
 }
 
@@ -378,7 +392,9 @@ function removeButton(row: HTMLElement) {
   const candidate = Array.from(row.querySelectorAll("button")).find(
     (element) => element.textContent === "Remove",
   );
-  if (!candidate) throw new Error("Remove button not found");
+  if (!candidate) {
+    throw new Error("Remove button not found");
+  }
   return candidate;
 }
 
@@ -386,6 +402,8 @@ function button(label: string) {
   const candidate = Array.from(container?.querySelectorAll("button") ?? []).find(
     (element) => element.textContent === label,
   );
-  if (!candidate) throw new Error(`Button not found: ${label}`);
+  if (!candidate) {
+    throw new Error(`Button not found: ${label}`);
+  }
   return candidate;
 }

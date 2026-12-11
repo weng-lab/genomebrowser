@@ -9,7 +9,9 @@ type Env = Record<string, string | undefined>;
 
 function required(env: Env, name: string) {
   const value = env[name];
-  if (!value) throw new Error(`${name} is required for Cloud SQL`);
+  if (!value) {
+    throw new Error(`${name} is required for Cloud SQL`);
+  }
   return value;
 }
 
@@ -62,8 +64,9 @@ export async function connectDatabase(env: Env): Promise<Pool> {
     config = { ...options, ...login };
   } else {
     const url = env.DATABASE_URL;
-    if (!url)
+    if (!url) {
       throw new Error("DATABASE_URL or INSTANCE_CONNECTION_NAME is required for saved sessions");
+    }
     config = { connectionString: url };
   }
 
@@ -77,6 +80,8 @@ export async function connectDatabase(env: Env): Promise<Pool> {
   // The pool discards idle connections that the database closes. Unhandled, the error would end the process.
   pool.on("error", (error) => console.error("Idle PostgreSQL connection failed", error));
   // Vercel then closes idle connections before suspending the function.
-  if (onVercel) attachDatabasePool(pool);
+  if (onVercel) {
+    attachDatabasePool(pool);
+  }
   return pool;
 }

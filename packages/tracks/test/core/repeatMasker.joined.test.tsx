@@ -47,7 +47,9 @@ function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
 type JoinedData = Extract<RepeatMaskerData, { view: "joined" }>["data"];
 async function fetchView(context: TrackFetchContext<RepeatMaskerConfig>) {
   const result = await module.fetch(context);
-  if (result.view !== "joined") throw new Error("Expected joined data");
+  if (result.view !== "joined") {
+    throw new Error("Expected joined data");
+  }
   return result.data;
 }
 async function mount(

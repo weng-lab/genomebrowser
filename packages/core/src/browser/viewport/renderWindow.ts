@@ -16,15 +16,23 @@ export function getRenderWindow(
   trackWidth: number,
   overscanMultiplier: number,
 ): { targetRenderRegion: GenomicRegion; renderWidth: number } | null {
-  if (!Number.isFinite(trackWidth) || trackWidth <= 0) return null;
+  if (!Number.isFinite(trackWidth) || trackWidth <= 0) {
+    return null;
+  }
   const expandedRegion = expandRegion(region, overscanMultiplier);
-  if (!expandedRegion) return null;
+  if (!expandedRegion) {
+    return null;
+  }
   const normalizedRegion = normalizeRegion(expandedRegion, assembly);
-  if (!normalizedRegion.ok) return null;
+  if (!normalizedRegion.ok) {
+    return null;
+  }
   const visibleSpan = region.end - region.start;
   const targetRegion = normalizedRegion.region;
   const renderWidth = (trackWidth * (targetRegion.end - targetRegion.start)) / visibleSpan;
-  if (!Number.isFinite(renderWidth) || renderWidth <= 0) return null;
+  if (!Number.isFinite(renderWidth) || renderWidth <= 0) {
+    return null;
+  }
 
   return { targetRenderRegion: targetRegion, renderWidth };
 }
@@ -56,7 +64,9 @@ export function expandRegion(region: GenomicRegion, multiplier: number): Genomic
   const sideBases = Math.floor((span * (multiplier - 1)) / 2);
   const start = region.start - sideBases;
   const end = region.end + sideBases;
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return null;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
+    return null;
+  }
 
   return {
     chromosome: region.chromosome,

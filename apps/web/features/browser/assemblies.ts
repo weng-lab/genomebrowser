@@ -52,7 +52,9 @@ export const supportedAssemblies = Object.values(starters).map(({ assembly, labe
  */
 export function createStores(assemblyId: string): SessionStores | undefined {
   const starter = Object.values(starters).find(({ assembly }) => assembly.id === assemblyId);
-  if (!starter) return undefined;
+  if (!starter) {
+    return undefined;
+  }
   const useBrowserStore = createBrowserStore({
     assembly: starter.assembly,
     region: starter.region,

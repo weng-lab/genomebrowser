@@ -38,10 +38,14 @@ export function AgentPreferencesSetting() {
         setDraft(text);
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        if (error instanceof AccountSettingsError && error.code === "UNAUTHENTICATED")
+        if (controller.signal.aborted) {
+          return;
+        }
+        if (error instanceof AccountSettingsError && error.code === "UNAUTHENTICATED") {
           setState({ status: "signed-out" });
-        else setState({ status: "failed", error: message(error) });
+        } else {
+          setState({ status: "failed", error: message(error) });
+        }
       });
     return () => controller.abort();
   }, [attempt]);
@@ -54,22 +58,29 @@ export function AgentPreferencesSetting() {
 
   function save(event: FormEvent) {
     event.preventDefault();
-    if (saved === undefined || !changed || saving.current) return;
+    if (saved === undefined || !changed || saving.current) {
+      return;
+    }
     const controller = new AbortController();
     saving.current = controller;
     setState({ status: "saving", saved });
     requestAgentPreferences(controller.signal, { text: draft })
       .then(({ text }) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         setState({ status: "saved", saved: text });
         setDraft(text);
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           setState({ status: "failed", saved, error: message(error) });
+        }
       })
       .finally(() => {
-        if (saving.current === controller) saving.current = undefined;
+        if (saving.current === controller) {
+          saving.current = undefined;
+        }
       });
   }
 

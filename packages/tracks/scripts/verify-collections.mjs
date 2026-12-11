@@ -73,5 +73,7 @@ try {
 console.log("Verified the built collection CLI module-loading workflow.");
 
 function assert(condition, message) {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }

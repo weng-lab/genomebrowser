@@ -17,7 +17,9 @@ let root: Root | undefined;
 
 afterEach(async () => {
   vi.useRealTimers();
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -250,7 +252,9 @@ describe("GenomeBrowser region windows", () => {
     const panTarget = Array.from(svg.querySelectorAll<SVGGElement>("g")).find(
       (group) => group.style.cursor === "grab",
     );
-    if (!panTarget) throw new Error("Expected a pannable track group");
+    if (!panTarget) {
+      throw new Error("Expected a pannable track group");
+    }
     installPointerCapture(panTarget);
 
     await act(async () => {
@@ -329,7 +333,9 @@ function createDeferred<T>() {
 
 function requiredElement<E extends Element>(selector: string) {
   const element = container?.querySelector<E>(selector);
-  if (!element) throw new Error(`Element not found: ${selector}`);
+  if (!element) {
+    throw new Error(`Element not found: ${selector}`);
+  }
   return element;
 }
 

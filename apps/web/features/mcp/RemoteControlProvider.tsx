@@ -58,7 +58,9 @@ export function RemoteControlProvider({
   }, [createCommandRunner]);
 
   useEffect(() => {
-    if (!enabled || !id || !stores || !signal || !save) return;
+    if (!enabled || !id || !stores || !signal || !save) {
+      return;
+    }
     const controlRunner = createControlCommandRunner(control);
     const disconnect = connectRemoteControl(
       `/api/sessions/${id}/commands`,
@@ -90,7 +92,9 @@ export function RemoteControlProvider({
 
 export function useRemoteControl() {
   const remoteControl = useContext(RemoteControlContext);
-  if (!remoteControl) throw new Error("RemoteControlProvider is required");
+  if (!remoteControl) {
+    throw new Error("RemoteControlProvider is required");
+  }
   return remoteControl;
 }
 

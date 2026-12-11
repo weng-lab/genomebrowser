@@ -20,7 +20,7 @@ export function SettingsModalController() {
   const registry = useRegistry();
   const { isInteractionBlocked } = useTrackMutationGate();
 
-  if (trackSetId)
+  if (trackSetId) {
     return (
       <DefaultTrackSetSettings
         key={trackSetId}
@@ -29,7 +29,10 @@ export function SettingsModalController() {
         closeSettings={closeSettings}
       />
     );
-  if (!trackId || !trackType) return null;
+  }
+  if (!trackId || !trackType) {
+    return null;
+  }
 
   let hasModuleSettings: boolean;
   try {

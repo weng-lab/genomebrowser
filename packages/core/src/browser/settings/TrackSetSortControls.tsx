@@ -27,7 +27,9 @@ export function TrackSetSortControls({ trackSet }: { trackSet: TrackSet }) {
   const fields = getTrackSortFields(tracks);
   const option = fields.find(({ id }) => id === fieldId) ?? fields[0];
   const disabled = isInteractionBlocked || pinned;
-  if (tracks.length < 2) return null;
+  if (tracks.length < 2) {
+    return null;
+  }
 
   function sort() {
     const result = runTrackMutation(() => sortTrackSet(trackSet.id, [{ option, direction }]));

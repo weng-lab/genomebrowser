@@ -112,7 +112,9 @@ function reconcileConfigEditorState(
   state: ConfigEditorState,
   config: Readonly<MethylCConfig>,
 ): ConfigEditorState {
-  if (state.baseConfig === config) return state;
+  if (state.baseConfig === config) {
+    return state;
+  }
 
   return {
     baselineVersion: state.baselineVersion + 1,
@@ -135,7 +137,9 @@ function applyConfigUpdates(
   updates: Partial<MethylCConfig>[],
 ): MethylCConfig {
   const currentConfig: MethylCConfig = { ...config };
-  for (const update of updates) Object.assign(currentConfig, update);
+  for (const update of updates) {
+    Object.assign(currentConfig, update);
+  }
   return currentConfig;
 }
 

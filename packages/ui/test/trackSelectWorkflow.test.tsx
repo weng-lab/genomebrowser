@@ -142,7 +142,9 @@ async function renderState(options: StateOptions) {
   await renderUi(<Harness />);
   return {
     get current() {
-      if (!current) throw new Error("TrackSelect state did not render");
+      if (!current) {
+        throw new Error("TrackSelect state did not render");
+      }
       return current;
     },
   };

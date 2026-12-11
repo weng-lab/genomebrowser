@@ -66,7 +66,9 @@ export function SwatchPicker({
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>, index: number) {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (step === undefined) return;
+    if (step === undefined) {
+      return;
+    }
     event.preventDefault();
     const next = (index + step + options.length) % options.length;
     onChange(options[next].value);
@@ -131,7 +133,9 @@ const swatchSx = {
 
 /** A ring around the chosen swatch, in a light tint of its color, set off by a small gap. */
 function ringSx(chosen: boolean, color: string | null) {
-  if (!chosen) return {};
+  if (!chosen) {
+    return {};
+  }
   return {
     boxShadow: (theme: Theme) =>
       `0 0 0 2px ${theme.palette.background.default}, 0 0 0 4px ${alpha(
@@ -146,7 +150,8 @@ function ringSx(chosen: boolean, color: string | null) {
  * whichever of black or white reads on it.
  */
 function customSx(color: string | null) {
-  if (color === null)
+  if (color === null) {
     return { border: 1.5, borderColor: "text.secondary", color: "text.secondary" };
+  }
   return { bgcolor: color, color: (theme: Theme) => theme.palette.getContrastText(color) };
 }

@@ -24,7 +24,9 @@ type SessionListProps = {
 
 /** Rows for the saved sessions with `ids`, in that order. Nothing when there are none. */
 export function SessionList({ ids, now, onOpen, ...label }: SessionListProps) {
-  if (ids.length === 0) return null;
+  if (ids.length === 0) {
+    return null;
+  }
   return (
     <List component="nav" {...label} dense sx={listSx}>
       {ids.map((id) => (
@@ -41,9 +43,14 @@ export function SessionList({ ids, now, onOpen, ...label }: SessionListProps) {
 export function SessionListStatus({ count, empty }: { count: number; empty: string }) {
   const status = useSession((session) => session.status);
   let message: string | undefined;
-  if (status !== "ready") message = statusMessages[status];
-  else if (count === 0) message = empty;
-  if (!message) return null;
+  if (status !== "ready") {
+    message = statusMessages[status];
+  } else if (count === 0) {
+    message = empty;
+  }
+  if (!message) {
+    return null;
+  }
   return (
     <StatusMessage
       message={message}

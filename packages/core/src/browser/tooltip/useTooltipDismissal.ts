@@ -4,7 +4,9 @@ import { useTooltipStore } from "../state/browserContextState";
 /** Bind interruption events once for all tooltips within a browser. */
 export function connectTooltipDismissal(dismiss: () => void) {
   const key = (event: KeyboardEvent) => {
-    if (event.key === "Escape") dismiss();
+    if (event.key === "Escape") {
+      dismiss();
+    }
   };
   document.addEventListener("pointerdown", dismiss, true);
   document.addEventListener("contextmenu", dismiss, true);

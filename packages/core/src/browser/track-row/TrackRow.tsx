@@ -28,7 +28,9 @@ export function TrackRow({
   const getDataState = () => dataController.getTrack(layout.id);
   const dataState = useSyncExternalStore(dataController.subscribe, getDataState, getDataState);
 
-  if (!track) return null;
+  if (!track) {
+    return null;
+  }
 
   // Each track is placed from the region its own data covers.
   const region = dataState.status === "loading" ? visibleRegion : dataState.region;
@@ -78,7 +80,9 @@ function useDrawnTrack(layout: TrackLayout): DrawnTrack | undefined {
       // by ID then keeps the result, so the row doesn't redraw its content.
       const atIndex = state.tracks[layout.index];
       const track = atIndex?.base.id === layout.id ? atIndex : state.getTrack(layout.id);
-      if (!track) return undefined;
+      if (!track) {
+        return undefined;
+      }
       const { type, base, config, source, interaction } = track;
       return { type, base, config, source, interaction };
     }),

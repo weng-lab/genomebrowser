@@ -23,29 +23,41 @@ export class BamBgzfReader {
     }
     const bytes = this.#window.subarray(Number(offset - this.#windowStart));
     const size = bgzfBlockSize(bytes);
-    if (size === undefined || size > bytes.length) throw new Error("Truncated BGZF block");
+    if (size === undefined || size > bytes.length) {
+      throw new Error("Truncated BGZF block");
+    }
     return { bytes: inflateBgzfBlock(bytes.subarray(0, size)), next: offset + BigInt(size) };
   }
 }
 
 /** Compressed size of the BGZF block that `bytes` starts with, or undefined if its header is cut off. */
 export function bgzfBlockSize(bytes: Uint8Array): number | undefined {
-  if (bytes.length < 12) return undefined;
+  if (bytes.length < 12) {
+    return undefined;
+  }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes[0] !== 31 || bytes[1] !== 139 || bytes[2] !== 8 || bytes[3] !== 4)
+  if (bytes[0] !== 31 || bytes[1] !== 139 || bytes[2] !== 8 || bytes[3] !== 4) {
     throw new Error("Expected a BGZF block");
+  }
   const extraEnd = 12 + view.getUint16(10, true);
-  if (extraEnd > bytes.length) return undefined;
+  if (extraEnd > bytes.length) {
+    return undefined;
+  }
   let size = 0;
   let position = 12;
   while (position + 4 <= extraEnd) {
     const length = view.getUint16(position + 2, true);
-    if (position + 4 + length > extraEnd) throw new Error("Invalid BGZF extra field");
-    if (bytes[position] === 66 && bytes[position + 1] === 67 && length === 2)
+    if (position + 4 + length > extraEnd) {
+      throw new Error("Invalid BGZF extra field");
+    }
+    if (bytes[position] === 66 && bytes[position + 1] === 67 && length === 2) {
       size = view.getUint16(position + 4, true) + 1;
+    }
     position += 4 + length;
   }
-  if (position !== extraEnd || size < extraEnd + 8) throw new Error("Invalid BGZF block");
+  if (position !== extraEnd || size < extraEnd + 8) {
+    throw new Error("Invalid BGZF block");
+  }
   return size;
 }
 
@@ -55,9 +67,13 @@ export function inflateBgzfBlock(block: Uint8Array): Uint8Array {
     block.length - 4,
     true,
   );
-  if (expected > 65536) throw new Error("Invalid BGZF uncompressed size");
+  if (expected > 65536) {
+    throw new Error("Invalid BGZF uncompressed size");
+  }
   const decoded = gunzipSync(block);
-  if (decoded.length !== expected) throw new Error("Invalid BGZF uncompressed size");
+  if (decoded.length !== expected) {
+    throw new Error("Invalid BGZF uncompressed size");
+  }
   return decoded;
 }
 
@@ -69,13 +85,17 @@ export class BamHeaderReader {
   constructor(private readonly bgzf: BamBgzfReader) {}
 
   async bytes(length: number): Promise<Uint8Array> {
-    if (length < 0) throw new Error("Invalid BAM header length");
+    if (length < 0) {
+      throw new Error("Invalid BAM header length");
+    }
     const parts: Uint8Array[] = [];
     let remaining = length;
     while (remaining > 0) {
       if (this.#position === this.#bytes.length) {
         const block = await this.bgzf.block(this.#next);
-        if (block.bytes.length === 0) throw new Error("Truncated BAM header");
+        if (block.bytes.length === 0) {
+          throw new Error("Truncated BAM header");
+        }
         this.#bytes = block.bytes;
         this.#position = 0;
         this.#next = block.next;

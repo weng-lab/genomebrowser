@@ -47,7 +47,9 @@ function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
 type StandardData = Extract<RepeatMaskerData, { view: "standard" }>["data"];
 async function fetchView(context: TrackFetchContext<RepeatMaskerConfig>) {
   const result = await module.fetch(context);
-  if (result.view !== "standard") throw new Error("Expected standard data");
+  if (result.view !== "standard") {
+    throw new Error("Expected standard data");
+  }
   return result.data;
 }
 async function mount(
@@ -79,7 +81,9 @@ describe("standard RepeatMasker BED6+11", () => {
     serveRepeats(standardRepeatFile);
     const data = await fetchView(context());
     expect(data.kind).toBe("repeats");
-    if (data.kind !== "repeats") throw Error("expected details");
+    if (data.kind !== "repeats") {
+      throw Error("expected details");
+    }
     expect(data.repeats).toHaveLength(11);
     expect(data.repeats[2]).toMatchObject({
       chromosome: "chr1",
@@ -137,8 +141,9 @@ describe("standard RepeatMasker BED6+11", () => {
       "2500",
       "-999",
       "start -5; end 180; left -12",
-    ])
+    ]) {
       expect(tip).toContain(text);
+    }
     const pack = await markup(data, "pack");
     expect(pack.querySelectorAll("[data-repeatmasker-block]")).toHaveLength(11);
     expect(pack.querySelector("[data-repeatmasker-label]")).not.toBeNull();
@@ -164,7 +169,9 @@ describe("standard RepeatMasker BED6+11", () => {
     const fetch = serveRepeats(standardRepeatFile);
     const data = await fetchView(context({ chromosome: "chr1", start: 0, end: 248956422 }));
     expect(data.kind).toBe("summary");
-    if (data.kind !== "summary") throw Error("expected summary");
+    if (data.kind !== "summary") {
+      throw Error("expected summary");
+    }
     expect(data.summaries[0]).toMatchObject({ validCount: 1800, mean: 1.1 });
     expect(
       fetch.mock.calls.every(
@@ -191,7 +198,9 @@ describe("standard RepeatMasker BED6+11", () => {
   it("aggregates small overlapping Dense queries without record-order-dependent shading", async () => {
     serveRepeats(standardRepeatFile);
     const data = await fetchView(context());
-    if (data.kind !== "repeats") throw Error("expected details");
+    if (data.kind !== "repeats") {
+      throw Error("expected details");
+    }
     // Two identical regions with different divergence shades must describe coverage,
     // rather than exposing the color of whichever individual rectangle paints last.
     const repeats = data.repeats.slice(0, 2).map((repeat, index) => ({
@@ -235,7 +244,9 @@ describe("standard RepeatMasker BED6+11", () => {
   it("bounds Dense coverage DOM by plot width for crowded repeats", async () => {
     serveRepeats(standardRepeatFile);
     const data = await fetchView(context());
-    if (data.kind !== "repeats") throw Error("expected details");
+    if (data.kind !== "repeats") {
+      throw Error("expected details");
+    }
     const crowded: StandardData = {
       kind: "repeats",
       repeats: Array.from({ length: 1500 }, (_, index) => ({

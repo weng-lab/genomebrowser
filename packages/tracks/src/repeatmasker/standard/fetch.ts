@@ -15,7 +15,9 @@ export async function fetchStandardRepeatMasker({
   const metadata = await file.getMetadata({ signal });
   validateRepeatMaskerLayout(metadata, "standard");
   if (region.end - region.start > track.config.maxDetailBases) {
-    if (!metadata.zoomLevels.length) return { kind: "detail-required" };
+    if (!metadata.zoomLevels.length) {
+      return { kind: "detail-required" };
+    }
     const target = (region.end - region.start) / Math.max(1, width) / 2;
     const reduction =
       metadata.zoomLevels.filter((level) => level <= target).at(-1) ?? metadata.zoomLevels[0];

@@ -71,26 +71,29 @@ function App() {
       </button>
       <button
         onClick={() => {
-          for (const store of [dynseqStore, bigwigStore])
+          for (const store of [dynseqStore, bigwigStore]) {
             store.getState().updateTrack("signal", { base: { display: "dense" } });
+          }
         }}
       >
         Dense
       </button>
       <button
         onClick={() => {
-          for (const store of [dynseqStore, bigwigStore])
+          for (const store of [dynseqStore, bigwigStore]) {
             store.getState().updateTrack("signal", { base: { display: "full" } });
+          }
         }}
       >
         Full
       </button>
       <button
         onClick={() => {
-          for (const store of [dynseqStore, bigwigStore])
+          for (const store of [dynseqStore, bigwigStore]) {
             store.getState().updateTrack("signal", {
               config: { yRange: { min: -2, max: 2 }, fillWithZero: true },
             });
+          }
         }}
       >
         Clamp

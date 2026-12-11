@@ -27,7 +27,9 @@ export function TrackTooltip({ title, titleColor, rows }: TrackTooltipProps) {
   const [contentWidth, setContentWidth] = useState(160);
 
   useLayoutEffect(() => {
-    if (!contentRef.current) return;
+    if (!contentRef.current) {
+      return;
+    }
     setContentWidth(contentRef.current.getBBox().width);
   }, [rows, title, titleColor]);
 

@@ -75,7 +75,9 @@ function getOverlay() {
 async function show(x: number, y: number, content = <rect />) {
   await act(async () => store.getState().show("track", content, { x, y }));
   const overlay = getOverlay();
-  if (!overlay) throw new Error("Tooltip did not render");
+  if (!overlay) {
+    throw new Error("Tooltip did not render");
+  }
   expect(container.contains(overlay)).toBe(false);
   expect(overlay.style.pointerEvents).toBe("none");
   return { left: parseFloat(overlay.style.left), top: parseFloat(overlay.style.top) };

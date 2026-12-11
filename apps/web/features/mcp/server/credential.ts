@@ -28,7 +28,9 @@ export async function issueCommandCredential(userId: string, sessionId: string) 
 
 /** Look up a scoped credential issued in this deployment's namespace, or null when missing/expired. */
 export async function readCommandCredential(token: string) {
-  if (!tokenPattern.test(token)) return null;
+  if (!tokenPattern.test(token)) {
+    return null;
+  }
   const raw = await withAgentRedis((redis) => redis.get(credentialKey(token)));
   return raw ? principalSchema.parse(JSON.parse(raw)) : null;
 }

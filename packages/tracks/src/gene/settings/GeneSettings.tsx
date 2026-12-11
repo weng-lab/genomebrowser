@@ -45,8 +45,9 @@ export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsPr
 
   const updateTag = (index: number, value: string | null) => {
     const tag = value?.trim();
-    if (!tag || tagColors.some((item, itemIndex) => itemIndex !== index && item.tag === tag))
+    if (!tag || tagColors.some((item, itemIndex) => itemIndex !== index && item.tag === tag)) {
       return;
+    }
     setTagColors(
       tagColors.map((item, itemIndex) => (itemIndex === index ? { ...item, tag } : item)),
     );
@@ -54,9 +55,13 @@ export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsPr
 
   const addTag = (value: string | null) => {
     const tag = value?.trim();
-    if (!tag || tagColors.some((item) => item.tag === tag)) return;
+    if (!tag || tagColors.some((item) => item.tag === tag)) {
+      return;
+    }
     const result = setTagColors([...tagColors, { tag, color: newTagColor }]);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     setAddingTag(false);
     setNewTagColor("#000000");
   };
@@ -125,13 +130,17 @@ export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsPr
               collisionDetection={closestCenter}
               sensors={sensors}
               onDragEnd={({ active, over }) => {
-                if (!over) return;
+                if (!over) {
+                  return;
+                }
                 const nextTagColors = reorderTagColors(
                   tagColors,
                   String(active.id),
                   String(over.id),
                 );
-                if (nextTagColors !== tagColors) setTagColors(nextTagColors);
+                if (nextTagColors !== tagColors) {
+                  setTagColors(nextTagColors);
+                }
               }}
             >
               <Box sx={{ display: "grid", gap: 1 }}>
@@ -220,12 +229,16 @@ function HostGeneDatasetField({
         sx={{ flex: "3 1 0" }}
         value={selectedVariant}
         onChange={(_event, variant: GeneDataset["variant"] | null) => {
-          if (!variant) return;
+          if (!variant) {
+            return;
+          }
           const variantDatasets = datasets.filter((dataset) => dataset.variant === variant);
           const nextDataset =
             variantDatasets.find((dataset) => dataset.version === selectedDataset?.version) ??
             variantDatasets.at(-1);
-          if (nextDataset) onChange(nextDataset);
+          if (nextDataset) {
+            onChange(nextDataset);
+          }
         }}
         renderInput={(params) => (
           <TextField
@@ -251,7 +264,9 @@ function HostGeneDatasetField({
             const nextDataset = datasets.find(
               (dataset) => dataset.variant === selectedVariant && dataset.version === version,
             );
-            if (nextDataset) onChange(nextDataset);
+            if (nextDataset) {
+              onChange(nextDataset);
+            }
           }}
           renderInput={(params) => <TextField {...params} label="Version" />}
         />

@@ -25,10 +25,14 @@ export function useTransitionEnabled(resetKey: string | number): boolean {
 
   // Reset during rendering so CSS cannot animate the destination layout. Also
   // invalidate an earlier request when navigating away and quickly returning.
-  if (request.key !== resetKey) setRequest({ key: resetKey, ready: false });
+  if (request.key !== resetKey) {
+    setRequest({ key: resetKey, ready: false });
+  }
 
   useLayoutEffect(() => {
-    if (request.key !== resetKey || request.ready) return;
+    if (request.key !== resetKey || request.ready) {
+      return;
+    }
     let releaseFrame = 0;
     const paintFrame = requestAnimationFrame(() => {
       // RAF runs before paint. A second callback lets the reset layout paint

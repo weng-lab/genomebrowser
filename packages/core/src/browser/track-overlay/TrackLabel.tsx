@@ -27,13 +27,16 @@ export function TrackLabel({ children, anchor, y, inset = 4, overflow = "hide" }
           height < labelHeight ||
           capacity < 1 ||
           (truncated && overflow === "hide")
-        )
+        ) {
           return null;
+        }
         const displayed = truncated ? `${characters.slice(0, capacity - 1).join("")}…` : text;
         const labelWidth = (truncated ? capacity : characters.length) * characterWidth + 8;
         const centerY =
           y ?? (anchor === "center" ? height / 2 : anchor.startsWith("top") ? 0 : height);
-        if (!Number.isFinite(centerY)) return null;
+        if (!Number.isFinite(centerY)) {
+          return null;
+        }
         const top = Math.max(0, Math.min(height - labelHeight, centerY - labelHeight / 2));
         const left =
           anchor === "center"

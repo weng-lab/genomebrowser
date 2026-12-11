@@ -20,15 +20,19 @@ const flags: [number, string][] = [
 const depthFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 export function BamTooltip({ item }: { item: BamTooltipItem }) {
-  if (!("kind" in item)) return <AlignmentTooltip item={item} />;
-  if (item.kind === "coverage") return <CoverageTooltip item={item} />;
+  if (!("kind" in item)) {
+    return <AlignmentTooltip item={item} />;
+  }
+  if (item.kind === "coverage") {
+    return <CoverageTooltip item={item} />;
+  }
   return <JunctionTooltip item={item} />;
 }
 
 function CoverageTooltip({ item }: { item: BamCoverageBin }) {
   const bases = item.end - item.start;
   const location = formatGenomicInterval(item.start, item.end, item.chromosome);
-  if (bases === 1)
+  if (bases === 1) {
     return (
       <TrackTooltip
         title="Coverage"
@@ -39,6 +43,7 @@ function CoverageTooltip({ item }: { item: BamCoverageBin }) {
         ]}
       />
     );
+  }
   return (
     <TrackTooltip
       title={`Coverage across ${bases.toLocaleString()} bases`}

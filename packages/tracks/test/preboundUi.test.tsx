@@ -30,8 +30,11 @@ afterEach(() => {
   container = undefined;
   root = undefined;
   vi.useRealTimers();
-  if (getBBoxDescriptor) Object.defineProperty(SVGElement.prototype, "getBBox", getBBoxDescriptor);
-  else delete (SVGElement.prototype as unknown as { getBBox?: () => DOMRect }).getBBox;
+  if (getBBoxDescriptor) {
+    Object.defineProperty(SVGElement.prototype, "getBBox", getBBoxDescriptor);
+  } else {
+    delete (SVGElement.prototype as unknown as { getBBox?: () => DOMRect }).getBBox;
+  }
 });
 
 describe("pre-bound module UI", () => {
@@ -159,9 +162,13 @@ describe("pre-bound module UI", () => {
       />,
     );
     const input = container?.querySelector<HTMLInputElement>('input[type="url"]');
-    if (!input) throw new Error("Could not find the BigBed URL input");
+    if (!input) {
+      throw new Error("Could not find the BigBed URL input");
+    }
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    if (!setter) throw new Error("Could not set the BigBed URL input");
+    if (!setter) {
+      throw new Error("Could not set the BigBed URL input");
+    }
     act(() => {
       setter.call(input, "UPDATED_URL");
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -175,7 +182,9 @@ describe("pre-bound module UI", () => {
 
 function mount(node: ReactNode) {
   container ??= document.createElement("div");
-  if (!container.isConnected) document.body.append(container);
+  if (!container.isConnected) {
+    document.body.append(container);
+  }
   root ??= createRoot(container);
   const rerender = (next: ReactNode) => act(() => root?.render(next));
   rerender(node);

@@ -29,7 +29,9 @@ export function currentRegionBracket({
     height,
     currentRegion,
   });
-  if (!geometry || !currentRegion) return null;
+  if (!geometry || !currentRegion) {
+    return null;
+  }
 
   const { left, right, top, bottom, capWidth } = geometry;
   return (

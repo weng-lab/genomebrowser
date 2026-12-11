@@ -10,7 +10,7 @@ export function StandardRepeatMaskerTooltip({
   context: TrackRuntimeContext<StandardRepeatMaskerConfig>;
 }) {
   const location = formatGenomicInterval(item.start, item.end, item.chromosome);
-  if (item.kind === "summary")
+  if (item.kind === "summary") {
     return (
       <TrackTooltip
         title="Repeat coverage summary"
@@ -25,6 +25,7 @@ export function StandardRepeatMaskerTooltip({
         ]}
       />
     );
+  }
   return (
     <TrackTooltip
       title={item.name}

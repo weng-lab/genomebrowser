@@ -96,7 +96,7 @@ function RegionMenu({
       action();
     });
 
-  if (isSearchOpen(coordinates))
+  if (isSearchOpen(coordinates)) {
     return (
       <Box
         component="form"
@@ -104,15 +104,21 @@ function RegionMenu({
         onSubmit={(event) => {
           event.preventDefault();
           const found = coordinates.read();
-          if (!found) return;
+          if (!found) {
+            return;
+          }
           const result = moveRegion(browserStore, highlight.id, found.region);
-          if (result.ok) onClose();
-          else coordinates.fail(result.error);
+          if (result.ok) {
+            onClose();
+          } else {
+            coordinates.fail(result.error);
+          }
         }}
       >
         <RegionSearchFields search={coordinates} onCancel={coordinates.close} framed={false} />
       </Box>
     );
+  }
 
   return (
     <>
@@ -150,7 +156,9 @@ function RegionMenu({
           aria-expanded={groupMenu ? "true" : undefined}
           onClick={(event) => setGroupMenu(event.currentTarget)}
           onKeyDown={(event) => {
-            if (event.key === "ArrowRight") setGroupMenu(event.currentTarget);
+            if (event.key === "ArrowRight") {
+              setGroupMenu(event.currentTarget);
+            }
           }}
         >
           <ListItemIcon>
@@ -187,7 +195,9 @@ function RegionMenu({
         minWidth={220}
         onKeyDown={(event) => {
           // ArrowLeft goes back to the item that opened the groups.
-          if (event.key === "ArrowLeft") setGroupMenu(null);
+          if (event.key === "ArrowLeft") {
+            setGroupMenu(null);
+          }
         }}
       >
         {groups

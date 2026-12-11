@@ -245,7 +245,9 @@ it("applies the Full row limit from track settings and reports omitted annotatio
   const limit = [...dialog.querySelectorAll("input")].find(
     (input) => input.labels?.[0]?.textContent === "Maximum rows",
   );
-  if (!limit) throw new Error("Expected a Maximum rows setting");
+  if (!limit) {
+    throw new Error("Expected a Maximum rows setting");
+  }
   expect(limit.value).toBe("100");
   const setLimit = async (value: string) => {
     await act(async () => {
@@ -307,7 +309,9 @@ it.each([
 ])("filters a source link with %s from ClinGen details", async (_reason, url) => {
   serveClinGen();
   const [item] = await clinGenModule.fetch(context(3, zoomed));
-  if (item.dataset !== "clinGenCspec") throw new Error("Expected a VCEP record");
+  if (item.dataset !== "clinGenCspec") {
+    throw new Error("Expected a VCEP record");
+  }
   const { base, config } = tracks[3];
   const view = await mountTrack({
     module: clinGenModule,

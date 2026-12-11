@@ -83,8 +83,9 @@ describe.skipIf(!testServerUrl)("saved sessions", () => {
       anonymous.load(saved.id),
       anonymous.update(saved.id, at(1, input)),
       anonymous.remove(saved.id),
-    ])
+    ]) {
       await expect(attempt).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    }
     expect(await alice().list()).toEqual([saved]);
   });
 
@@ -175,7 +176,9 @@ describe.skipIf(!testServerUrl)("saved sessions", () => {
     const retries = await Promise.all(
       Array.from({ length: 5 }, () => alice().update(saved.id, write)),
     );
-    for (const retry of retries) expect(retry).toEqual(first);
+    for (const retry of retries) {
+      expect(retry).toEqual(first);
+    }
     expect(await alice().load(saved.id)).toEqual({ ...first, snapshot: write.snapshot });
 
     const next = at(2, { name: "Again", snapshot: snapshot({ fontSize: 21 }) });

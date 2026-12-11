@@ -31,7 +31,9 @@ function RepeatMaskerRows({ mode, ...props }: Props & { mode: Mode }) {
   const view = data.view === "standard" ? "standard" : "joined";
   // Core may retain a ready result while the next configuration starts loading.
   // Never interpret that result using a different source's layout.
-  if (view !== config.view || data.url !== config.sources[view]) return null;
+  if (view !== config.view || data.url !== config.sources[view]) {
+    return null;
+  }
   const Standard = standardRenderers[mode];
   const Joined = joinedRenderers[mode];
   return (

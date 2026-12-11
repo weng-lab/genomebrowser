@@ -53,7 +53,9 @@ function installFixtureFetch(bytes = fixture): ReturnType<typeof vi.fn<typeof fe
   const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
     const range = new Headers(init?.headers).get("Range");
     const match = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
-    if (match === null) throw new Error(`Unexpected Range header: ${range}`);
+    if (match === null) {
+      throw new Error(`Unexpected Range header: ${range}`);
+    }
     const start = Number(match[1]);
     const end = Number(match[2]);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= bytes.byteLength) {
@@ -350,7 +352,9 @@ describe("createBigWigFile", () => {
     const indexFailure = new Error("transient BigWig root bootstrap failure");
     fetchMock.mockImplementation((input, init) => {
       const range = new Headers(init?.headers).get("Range");
-      if (range === prefixRange) return truncatedPrefix();
+      if (range === prefixRange) {
+        return truncatedPrefix();
+      }
       if (range === indexRange && failIndex) {
         failIndex = false;
         return Promise.reject(indexFailure);
@@ -373,8 +377,12 @@ describe("createBigWigFile", () => {
     fetchMock.mockClear();
     fetchMock.mockImplementation((input, init) => {
       const range = new Headers(init?.headers).get("Range");
-      if (range === prefixRange) return truncatedPrefix();
-      if (range === indexRange) controller.abort(reason);
+      if (range === prefixRange) {
+        return truncatedPrefix();
+      }
+      if (range === indexRange) {
+        controller.abort(reason);
+      }
       return implementation(input, init);
     });
     const abortedFile = createBigWigFile({ url });
@@ -408,7 +416,9 @@ describe("createBigWigFile", () => {
     const controller = new AbortController();
     const reason = new DOMException("cancelled during zoom metadata", "AbortError");
     fetchMock.mockImplementation((input, init) => {
-      if (new Headers(init?.headers).get("Range") === "bytes=64-159") controller.abort(reason);
+      if (new Headers(init?.headers).get("Range") === "bytes=64-159") {
+        controller.abort(reason);
+      }
       return implementation(input, init);
     });
     await expect(cancellationRetryFile.getZoomLevels({ signal: controller.signal })).rejects.toBe(

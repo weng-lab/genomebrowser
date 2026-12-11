@@ -11,6 +11,8 @@ export function createHighlightId(region: GenomicRegion, highlights: readonly Hi
   const taken = new Set(highlights.flatMap((highlight) => [highlight.id, highlight.name]));
   let id = name;
   let suffix = 2;
-  while (taken.has(id)) id = `${name} (${suffix++})`;
+  while (taken.has(id)) {
+    id = `${name} (${suffix++})`;
+  }
   return id;
 }

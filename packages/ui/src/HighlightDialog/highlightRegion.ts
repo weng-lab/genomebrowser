@@ -22,7 +22,9 @@ export function parseHighlightRegion(
   }
 
   const result = normalizeRegion(parsedRegion, assembly);
-  if (!result.ok) return result;
+  if (!result.ok) {
+    return result;
+  }
   if (result.clamped) {
     return { ok: false, error: "Region must fit within the chromosome bounds." };
   }

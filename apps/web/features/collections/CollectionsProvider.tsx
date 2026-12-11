@@ -43,7 +43,9 @@ export function CollectionsProvider({ children }: { children: ReactNode }) {
   const [registry] = useState(createRegistry);
   useEffect(() => {
     const hidden = () => {
-      if (document.visibilityState === "hidden") registry.confirmAll();
+      if (document.visibilityState === "hidden") {
+        registry.confirmAll();
+      }
     };
     document.addEventListener("visibilitychange", hidden);
     window.addEventListener("pagehide", registry.confirmAll);
@@ -68,13 +70,17 @@ export function CollectionsScope({
   children: ReactNode;
 }) {
   const registry = useContext(RegistryContext);
-  if (!registry) throw new Error("CollectionsScope must be used within CollectionsProvider");
+  if (!registry) {
+    throw new Error("CollectionsScope must be used within CollectionsProvider");
+  }
   return <ScopeContext value={registry.get(assembly)}>{children}</ScopeContext>;
 }
 
 /** Select collections state or operations. Select single values so unrelated changes do not render. */
 export function useCollections<T>(selector: (state: CollectionsState) => T): T {
   const store = useContext(ScopeContext);
-  if (!store) throw new Error("useCollections must be used within CollectionsScope");
+  if (!store) {
+    throw new Error("useCollections must be used within CollectionsScope");
+  }
   return useStore(store, selector);
 }

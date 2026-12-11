@@ -60,8 +60,9 @@ async function click(label: string) {
   if (label.startsWith("Settings for ")) {
     const title = label.slice("Settings for ".length);
     const opener = container.querySelector(`button[aria-label="Actions for track ${title}"]`);
-    if (opener)
+    if (opener) {
       await act(async () => opener.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    }
   }
   const target = [...document.querySelectorAll<HTMLElement>('button, [role="button"]')].find(
     (button) => button.getAttribute("aria-label") === label || button.textContent === label,

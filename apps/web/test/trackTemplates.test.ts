@@ -19,7 +19,9 @@ const workbookBytes = (name: string) =>
 /** A workbook the Add tracks dialog links, as the paste box holds it after uploading. */
 async function workbookText(name: string) {
   const read = await readTrackFile(new File([workbookBytes(name)], name));
-  if (!read.ok) throw new Error(read.error);
+  if (!read.ok) {
+    throw new Error(read.error);
+  }
   return read.text;
 }
 

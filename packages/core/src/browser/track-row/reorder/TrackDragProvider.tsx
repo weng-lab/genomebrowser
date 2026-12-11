@@ -53,7 +53,9 @@ export function TrackDragProvider({ children }: { children: ReactNode }) {
   const start = useCallback<StartTrackDrag>(
     (source, event, onActivate) => {
       const next = prepareDragSession(source, event, { useTrackStore, useBrowserStore });
-      if (!next) return;
+      if (!next) {
+        return;
+      }
 
       event.preventDefault();
       event.stopPropagation();
@@ -66,7 +68,9 @@ export function TrackDragProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!session) return;
+    if (!session) {
+      return;
+    }
     const finish = () => {
       setSession(null);
       setPreview(null);
@@ -96,15 +100,21 @@ function prepareDragSession(
   const tracks = stores.useTrackStore.getState();
   const browser = stores.useBrowserStore.getState();
   const svg = event.currentTarget.ownerSVGElement;
-  if (!svg || event.button !== 0 || !event.isPrimary || browser.isLoading) return;
+  if (!svg || event.button !== 0 || !event.isPrimary || browser.isLoading) {
+    return;
+  }
 
   const point = svgPoint(svg, event.clientX, event.clientY);
   const viewBox = svg.getAttribute("viewBox");
-  if (!point || !viewBox) return;
+  if (!point || !viewBox) {
+    return;
+  }
   const [, , width, totalHeight] = viewBox.split(/\s+/).map(Number);
   const blocks = getDragBlocks(tracks, browser.titleSize);
   const bounds = getDragSourceBounds(blocks, source);
-  if (!bounds) return;
+  if (!bounds) {
+    return;
+  }
 
   return {
     ...stores,
@@ -150,8 +160,9 @@ function getDrop(session: DragSession, point: ReturnType<typeof svgPoint>) {
     point.x < 0 ||
     point.x > session.width ||
     point.y > session.totalHeight + APPEND_DROP_ALLOWANCE
-  )
+  ) {
     return null;
+  }
   return getTrackDrop(session.blocks, session.source, point.y);
 }
 
@@ -168,12 +179,18 @@ function listenToDrag(
     }
   };
   const invalidate = () => {
-    if (!isCurrentDrag(session)) finish();
+    if (!isCurrentDrag(session)) {
+      finish();
+    }
   };
   const move = (event: globalThis.PointerEvent) => {
-    if (ended || event.pointerId !== session.pointerId) return;
+    if (ended || event.pointerId !== session.pointerId) {
+      return;
+    }
     event.preventDefault();
-    if (!isCurrentDrag(session)) return finish();
+    if (!isCurrentDrag(session)) {
+      return finish();
+    }
 
     const next = getDrop(session, svgPoint(session.svg, event.clientX, event.clientY));
     updatePreview((current) =>
@@ -187,19 +204,28 @@ function listenToDrag(
     );
   };
   const up = (event: globalThis.PointerEvent) => {
-    if (ended || event.pointerId !== session.pointerId) return;
+    if (ended || event.pointerId !== session.pointerId) {
+      return;
+    }
     event.preventDefault();
-    if (!isCurrentDrag(session)) return finish();
+    if (!isCurrentDrag(session)) {
+      return finish();
+    }
     const point = svgPoint(session.svg, event.clientX, event.clientY);
     const drop = getDrop(session, point);
     const activate =
       point && Math.hypot(point.x - session.startX, point.y - session.startY) <= MIN_DRAG_DISTANCE;
     finish();
-    if (drop) session.useTrackStore.getState().moveTrackItem(session.source, drop.destination);
-    else if (activate) session.onActivate?.();
+    if (drop) {
+      session.useTrackStore.getState().moveTrackItem(session.source, drop.destination);
+    } else if (activate) {
+      session.onActivate?.();
+    }
   };
   const cancel = (event: globalThis.PointerEvent) => {
-    if (event.pointerId === session.pointerId) finish();
+    if (event.pointerId === session.pointerId) {
+      finish();
+    }
   };
   const key = (event: KeyboardEvent) => {
     if (event.key === "Escape" && !event.defaultPrevented) {
@@ -233,8 +259,9 @@ function listenToDrag(
     document.removeEventListener("keydown", key, true);
     window.removeEventListener("blur", finish);
     window.removeEventListener("resize", finish);
-    if (session.capture.hasPointerCapture?.(session.pointerId))
+    if (session.capture.hasPointerCapture?.(session.pointerId)) {
       session.capture.releasePointerCapture(session.pointerId);
+    }
   };
 }
 

@@ -28,12 +28,17 @@ beforeEach(() => {
   });
 });
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   root = undefined;
   vi.useRealTimers();
-  if (originalBBox) Object.defineProperty(SVGElement.prototype, "getBBox", originalBBox);
-  else Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+  if (originalBBox) {
+    Object.defineProperty(SVGElement.prototype, "getBBox", originalBBox);
+  } else {
+    Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+  }
 });
 
 type Config = { label: string };
@@ -94,7 +99,9 @@ async function mount() {
 }
 async function event(id: string, type: string) {
   const target = container.querySelector(`[data-testid="${id}"]`);
-  if (!target) throw new Error(`Missing ${id}`);
+  if (!target) {
+    throw new Error(`Missing ${id}`);
+  }
   await act(async () =>
     target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 10, clientY: 20 })),
   );

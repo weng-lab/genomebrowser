@@ -48,11 +48,15 @@ export function Highlights({
 
   // Highlights don't limit a drag; they follow it across the pre-loaded window.
   useLayoutEffect(() => {
-    if (!registerContentGroup || !contentGroupRef.current) return;
+    if (!registerContentGroup || !contentGroupRef.current) {
+      return;
+    }
     return registerContentGroup(contentGroupRef.current, { x: contentX });
   }, [contentX, rects.length, registerContentGroup]);
 
-  if (rects.length === 0) return null;
+  if (rects.length === 0) {
+    return null;
+  }
 
   return (
     <g data-export-highlights={type} pointerEvents="none">

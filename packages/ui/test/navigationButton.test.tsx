@@ -333,7 +333,9 @@ function render(node: ReactNode) {
 
 function getButton() {
   const button = container?.querySelector<HTMLButtonElement>("button");
-  if (!button) throw new Error("Could not find navigation button");
+  if (!button) {
+    throw new Error("Could not find navigation button");
+  }
   return button;
 }
 

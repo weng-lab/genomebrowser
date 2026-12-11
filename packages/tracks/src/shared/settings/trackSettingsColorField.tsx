@@ -47,8 +47,9 @@ function TrackSettingsColorFieldSession(props: TrackSettingsColorFieldProps) {
     validate: (value): DraftValidation<string> => validateHexColorDraft(value),
     isEqual: colorsAreEqual,
     onCommit: (color) => {
-      if (props.disabled)
+      if (props.disabled) {
         return { ok: false, code: "INTERACTION_BLOCKED", error: "The color field is disabled." };
+      }
       return props.onCommit(color);
     },
     debounceMs: false,
@@ -74,9 +75,13 @@ function TrackSettingsColorFieldSession(props: TrackSettingsColorFieldProps) {
   );
 
   useEffect(() => {
-    if (pickerIsOpen || !shouldRestoreFocusRef.current) return;
+    if (pickerIsOpen || !shouldRestoreFocusRef.current) {
+      return;
+    }
     shouldRestoreFocusRef.current = false;
-    if (!props.disabled) openingControlRef.current?.focus();
+    if (!props.disabled) {
+      openingControlRef.current?.focus();
+    }
   }, [pickerIsOpen, props.disabled]);
 
   const closePicker = () => {
@@ -87,7 +92,9 @@ function TrackSettingsColorFieldSession(props: TrackSettingsColorFieldProps) {
   };
 
   const openPicker = (element: HTMLButtonElement) => {
-    if (props.disabled) return;
+    if (props.disabled) {
+      return;
+    }
     setPickerSession({
       color: externalColor,
       externalColor,
@@ -96,9 +103,13 @@ function TrackSettingsColorFieldSession(props: TrackSettingsColorFieldProps) {
   };
 
   const commitPickerColor = (nextColor: string) => {
-    if (props.disabled) return;
+    if (props.disabled) {
+      return;
+    }
     const hexColor = normalizeHexColor(nextColor);
-    if (hexColor === undefined) return;
+    if (hexColor === undefined) {
+      return;
+    }
     const result = controller.submit(hexColor, { retainRejectedDraft: false });
     if (!result.ok) {
       setPickerSession({ color: externalColor, externalColor });
@@ -118,25 +129,35 @@ function TrackSettingsColorFieldSession(props: TrackSettingsColorFieldProps) {
     }
     const color = pendingColorRef.current;
     pendingColorRef.current = undefined;
-    if (color !== undefined) commitPickerColor(color);
+    if (color !== undefined) {
+      commitPickerColor(color);
+    }
   };
 
   const previewPickerColor = (nextColor: string) => {
-    if (props.disabled) return;
+    if (props.disabled) {
+      return;
+    }
     const color = normalizeHexColor(nextColor);
-    if (color === undefined) return;
+    if (color === undefined) {
+      return;
+    }
     setPickerSession((session) => ({
       color,
       emittedColor: session?.emittedColor,
       externalColor: session?.externalColor ?? externalColor,
     }));
     pendingColorRef.current = color;
-    if (animationFrameRef.current !== undefined) return;
+    if (animationFrameRef.current !== undefined) {
+      return;
+    }
     animationFrameRef.current = requestAnimationFrame(() => {
       animationFrameRef.current = undefined;
       const pendingColor = pendingColorRef.current;
       pendingColorRef.current = undefined;
-      if (pendingColor !== undefined) commitPickerColor(pendingColor);
+      if (pendingColor !== undefined) {
+        commitPickerColor(pendingColor);
+      }
     });
   };
 
@@ -214,7 +235,9 @@ function TrackSettingsColorFieldSession(props: TrackSettingsColorFieldProps) {
         }}
         onClose={closePicker}
         onKeyDownCapture={(event) => {
-          if (event.key !== "Escape") return;
+          if (event.key !== "Escape") {
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
           closePicker();
@@ -240,13 +263,16 @@ function TrackSettingsColorFieldSession(props: TrackSettingsColorFieldProps) {
 function colorsAreEqual(left: string, right: string) {
   const normalizedLeft = normalizeHexColor(left);
   const normalizedRight = normalizeHexColor(right);
-  if (normalizedLeft === undefined || normalizedRight === undefined) return left === right;
+  if (normalizedLeft === undefined || normalizedRight === undefined) {
+    return left === right;
+  }
   return normalizedLeft === normalizedRight;
 }
 
 function requireHexColor(value: string) {
   const color = normalizeHexColor(value);
-  if (color === undefined)
+  if (color === undefined) {
     throw new Error(`Expected a six-digit hexadecimal color, received ${value}`);
+  }
   return color;
 }

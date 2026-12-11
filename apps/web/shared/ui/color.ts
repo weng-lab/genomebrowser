@@ -22,7 +22,9 @@ export const isHexColor = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 /** A typed hex color, with or without #, in three or six digits, as lowercase #rrggbb. */
 export function readHex(text: string) {
   const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim());
-  if (!match) return undefined;
+  if (!match) {
+    return undefined;
+  }
   // Three digits double each one: #abc is #aabbcc.
   const digits = match[1].length === 3 ? match[1].replace(/./g, "$&$&") : match[1];
   return `#${digits.toLowerCase()}`;
@@ -30,6 +32,8 @@ export function readHex(text: string) {
 
 /** A dot's fill and border, for round controls that show a color as a `ColorDot` does. */
 export function colorDotSx(color: string | null, outlined = false) {
-  if (color === null) return { border: 2, borderStyle: "dotted", borderColor: "text.secondary" };
+  if (color === null) {
+    return { border: 2, borderStyle: "dotted", borderColor: "text.secondary" };
+  }
   return { border: 2, borderColor: color, bgcolor: outlined ? "transparent" : color };
 }

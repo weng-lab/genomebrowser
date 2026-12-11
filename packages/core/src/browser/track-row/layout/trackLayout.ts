@@ -42,14 +42,20 @@ export function createTrackStackLayouts(
     if (trackSetId !== activeSet?.id) {
       finishSet();
       activeSet = trackSetId ? { id: trackSetId, y, height: 0 } : undefined;
-      if (activeSet) trackSetLayouts.push(activeSet);
+      if (activeSet) {
+        trackSetLayouts.push(activeSet);
+      }
     }
-    if (!visible[index]) return;
+    if (!visible[index]) {
+      return;
+    }
 
     const wrapperHeight = wrapperHeights[index] ?? 0;
     trackLayouts.push({ id, index, y, wrapperHeight });
     y += wrapperHeight;
-    if (activeSet) activeSet.height += wrapperHeight;
+    if (activeSet) {
+      activeSet.height += wrapperHeight;
+    }
   });
   finishSet();
   return { trackLayouts, trackSetLayouts, totalHeight: Math.max(1, y) };

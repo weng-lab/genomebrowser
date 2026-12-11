@@ -61,7 +61,9 @@ async function mount({ end = 10_000, start = 1_000, ids = ["a", "b"] } = {}) {
   );
   const latest = (id = "a") => {
     const request = requests.findLast((request) => request.context.track.base.id === id);
-    if (!request) throw new Error(`No request for ${id}`);
+    if (!request) {
+      throw new Error(`No request for ${id}`);
+    }
     return request;
   };
   return {
@@ -129,7 +131,9 @@ describe("browser data lifecycle", () => {
   it("reuses data during repeated pans at a chromosome end", async () => {
     const t = await mount({ ids: ["a"], end: 3_000, start: 2_000 });
     await t.resolve();
-    for (const start of [1_900, 1_950, 2_000]) await t.pan(start);
+    for (const start of [1_900, 1_950, 2_000]) {
+      await t.pan(start);
+    }
     expect(t.requests).toHaveLength(1);
     expect(t.text()).toBe("a");
     expect(t.useBrowserStore.getState().isLoading).toBe(false);
@@ -214,8 +218,9 @@ describe("browser data lifecycle", () => {
     vi.useFakeTimers();
     const t = await mount({ ids: ["a"] });
     await t.resolve();
-    for (const width of [1_500, 2_000])
+    for (const width of [1_500, 2_000]) {
       await act(async () => t.useBrowserStore.getState().setTrackWidth(width));
+    }
     expect(t.requests).toHaveLength(1);
     expect(t.text()).toBe("a");
     await act(async () => vi.advanceTimersByTimeAsync(1_000));

@@ -51,8 +51,9 @@ export function restore(session: SessionStores, input: SessionSnapshot) {
   // Validate the browser and track stores before changing live state. Runtime actions and
   // registered modules stay local; only serializable session values are restored.
   const { assembly, marginWidth } = session.useBrowserStore.getState();
-  if (saved.browser.assembly !== assembly.id)
+  if (saved.browser.assembly !== assembly.id) {
     throw new Error(`Cannot restore a ${saved.browser.assembly} session into ${assembly.id}`);
+  }
   const browser = createBrowserStore({ ...saved.browser, assembly }).getState();
   const tracks = createTrackStore({
     modules: session.useTrackStore.getState().registry.modules,
@@ -140,7 +141,9 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
     const existing = existingById.get(incoming.base.id);
     if (existing && sameTrackForSync(existing, incoming)) {
       resolvedTracks.push(existing);
-      if (currentTracksState.tracks[i] !== existing) tracksChanged = true;
+      if (currentTracksState.tracks[i] !== existing) {
+        tracksChanged = true;
+      }
       continue;
     }
     tracksChanged = true;
@@ -169,7 +172,9 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
       browserUpdates as Partial<ReturnType<typeof session.useBrowserStore.getState>>,
     );
   }
-  if (groupsChanged) session.useRegionGroupStore.setState({ groups: nextGroups });
+  if (groupsChanged) {
+    session.useRegionGroupStore.setState({ groups: nextGroups });
+  }
   if (tracksChanged || setsChanged || visibilityChanged) {
     const ordered =
       tracksChanged || setsChanged
@@ -203,7 +208,9 @@ function orderTracksWithPins(
       return block ? [block] : [];
     }),
   );
-  for (const block of blocks) ordered.add(block);
+  for (const block of blocks) {
+    ordered.add(block);
+  }
   const order = [...ordered].flatMap(({ trackIds }) => trackIds);
   return { tracks: order.map((id) => byId.get(id)!), order };
 }

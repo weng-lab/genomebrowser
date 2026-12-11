@@ -29,13 +29,18 @@ let container: HTMLDivElement | undefined;
 const originalGetBBox = Object.getOwnPropertyDescriptor(SVGElement.prototype, "getBBox");
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   root = undefined;
   container = undefined;
   vi.restoreAllMocks();
-  if (originalGetBBox) Object.defineProperty(SVGElement.prototype, "getBBox", originalGetBBox);
-  else Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+  if (originalGetBBox) {
+    Object.defineProperty(SVGElement.prototype, "getBBox", originalGetBBox);
+  } else {
+    Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+  }
 });
 
 function createStores(start = 0): GenomeBrowserStores {

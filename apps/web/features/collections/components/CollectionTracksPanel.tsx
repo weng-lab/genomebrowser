@@ -56,7 +56,9 @@ export function CollectionTracksPanel({
   const [saving, setSaving] = useState(false);
   useEffect(() => void load(), [load]);
   const add = (rows: readonly TrackRow[], library: boolean) => {
-    if (!trackStore) return;
+    if (!trackStore) {
+      return;
+    }
     const outcome = loadTracks(
       trackStore,
       rows.map(({ entry }) => ({ entry, library })),
@@ -147,8 +149,10 @@ function Groups({
   const searching = search.trim() !== "";
   // A search looks through every Library track, so it loads them all.
   useEffect(() => {
-    // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
-    if (searching) void loadLibrary();
+    if (searching) {
+      // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
+      void loadLibrary();
+    }
   }, [searching, loadLibrary]);
   const mine: Group[] = collections.map(({ id, name, tracks }) => ({
     id,
@@ -269,7 +273,9 @@ function GroupItem({ group, trackStore, expandAll, onAdd }: GroupProps & { group
   const count = group.rows?.length ?? group.count;
   const addAll = async () => {
     const rows = group.rows ?? (await group.load?.()) ?? [];
-    if (rows.length > 0) onAdd(rows, group.library);
+    if (rows.length > 0) {
+      onAdd(rows, group.library);
+    }
   };
   return (
     <>
@@ -289,8 +295,10 @@ function GroupItem({ group, trackStore, expandAll, onAdd }: GroupProps & { group
       >
         <ListItemButton
           onClick={() => {
-            // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
-            if (!open) void group.load?.();
+            if (!open) {
+              // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
+              void group.load?.();
+            }
             setOpen(!open);
           }}
           aria-expanded={shown}

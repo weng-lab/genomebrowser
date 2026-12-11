@@ -30,13 +30,19 @@ export function computeCoverageRuns(
   const bump = (position: number, amount: number) =>
     deltas.set(position, (deltas.get(position) ?? 0) + amount);
   for (const record of records) {
-    if (record.chromosome !== region.chromosome) continue;
+    if (record.chromosome !== region.chromosome) {
+      continue;
+    }
     for (const operation of record.cigar) {
-      if (operation.op !== "M" && operation.op !== "=" && operation.op !== "X") continue;
+      if (operation.op !== "M" && operation.op !== "=" && operation.op !== "X") {
+        continue;
+      }
       const position = record.start + operation.referenceOffset;
       const start = Math.max(position, region.start);
       const end = Math.min(position + operation.length, region.end);
-      if (end <= start) continue;
+      if (end <= start) {
+        continue;
+      }
       bump(start, 1);
       bump(end, -1);
     }
@@ -49,10 +55,15 @@ export function computeCoverageRuns(
     const start = boundaries[index];
     const end = boundaries[index + 1];
     depth += deltas.get(start)!;
-    if (depth === 0) continue;
+    if (depth === 0) {
+      continue;
+    }
     const previous = runs.at(-1);
-    if (previous?.end === start && previous.depth === depth) previous.end = end;
-    else runs.push({ start, end, depth });
+    if (previous?.end === start && previous.depth === depth) {
+      previous.end = end;
+    } else {
+      runs.push({ start, end, depth });
+    }
   }
   return runs;
 }
@@ -75,7 +86,9 @@ export function binCoverage(
   for (let index = 0; index < count; index++) {
     const start = region.start + Math.floor((index * span) / count);
     const end = region.start + Math.floor(((index + 1) * span) / count);
-    while (first < runs.length && runs[first].end <= start) first++;
+    while (first < runs.length && runs[first].end <= start) {
+      first++;
+    }
     let sum = 0;
     let max = 0;
     for (let next = first; next < runs.length && runs[next].start < end; next++) {
@@ -103,9 +116,13 @@ export function findCoverageBin(bins: readonly BamCoverageBin[], position: numbe
   while (low <= high) {
     const middle = (low + high) >> 1;
     const bin = bins[middle];
-    if (position < bin.start) high = middle - 1;
-    else if (position >= bin.end) low = middle + 1;
-    else return bin;
+    if (position < bin.start) {
+      high = middle - 1;
+    } else if (position >= bin.end) {
+      low = middle + 1;
+    } else {
+      return bin;
+    }
   }
   return undefined;
 }

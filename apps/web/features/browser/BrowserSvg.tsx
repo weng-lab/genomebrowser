@@ -16,6 +16,8 @@ export function BrowserSvgProvider({ children }: { children: ReactNode }) {
 /** The ref to pass to the GenomeBrowser's `svgRef`; `current` is null while no browser renders. */
 export function useBrowserSvgRef() {
   const svgRef = useContext(BrowserSvgContext);
-  if (!svgRef) throw new Error("useBrowserSvgRef must be used inside BrowserSvgProvider.");
+  if (!svgRef) {
+    throw new Error("useBrowserSvgRef must be used inside BrowserSvgProvider.");
+  }
   return svgRef;
 }

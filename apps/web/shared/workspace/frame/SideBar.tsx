@@ -25,17 +25,22 @@ export function SideBar({ navigation, brand, footer }: SideBarProps) {
 
   const toItem = ({ href, label, icon, panel }: WorkspaceNavigationItem): NavRailItem => {
     const current = routeMatch(href, pathname);
-    if (panel === undefined) return { href, label, icon, current };
-    if (current === undefined)
+    if (panel === undefined) {
+      return { href, label, icon, current };
+    }
+    if (current === undefined) {
       return {
         href,
         label,
         icon,
         // The page opens with the panel shown, unless the link opens elsewhere, such as a new tab.
         onClick: (event: MouseEvent) => {
-          if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) showLeft(panel);
+          if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) {
+            showLeft(panel);
+          }
         },
       };
+    }
     const shown = leftOpen && shownPanel === panel;
     return {
       label,

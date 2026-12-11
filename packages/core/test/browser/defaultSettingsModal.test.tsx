@@ -56,7 +56,9 @@ describe("DefaultSettingsModal", () => {
     });
 
     const modal = container.querySelector("dialog");
-    if (!modal) throw new Error("Could not find settings modal");
+    if (!modal) {
+      throw new Error("Could not find settings modal");
+    }
 
     expect(modal.style.boxSizing).toBe("border-box");
     expect(modal.style.width).toBe("550px");
@@ -152,7 +154,9 @@ function renderModal(position: { x: number; y: number }) {
   });
 
   const modal = container.querySelector("dialog");
-  if (!modal) throw new Error("Could not find settings modal");
+  if (!modal) {
+    throw new Error("Could not find settings modal");
+  }
   return modal;
 }
 

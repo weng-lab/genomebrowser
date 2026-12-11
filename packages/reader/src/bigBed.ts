@@ -99,7 +99,9 @@ type BigBedMetadataCache = {
 };
 
 function isArrayIndexPropertyName(name: string): boolean {
-  if (!/^(?:0|[1-9]\d*)$/.test(name)) return false;
+  if (!/^(?:0|[1-9]\d*)$/.test(name)) {
+    return false;
+  }
   return BigInt(name) < 0xffff_ffffn;
 }
 
@@ -137,7 +139,9 @@ async function loadHeader(
   rangeOptions: ExactRangeOptions,
   requestReader?: RequestRangeReader,
 ): Promise<BbiHeader> {
-  if (metadataCache.header !== undefined) return metadataCache.header;
+  if (metadataCache.header !== undefined) {
+    return metadataCache.header;
+  }
   const header = await readBbiHeader(url, rangeOptions, requestReader);
   rangeOptions.signal?.throwIfAborted();
   if (header.format !== "bigBed") {
@@ -166,7 +170,9 @@ async function loadZoomHeaders(
   cache: BigBedMetadataCache,
   prepared: Awaited<ReturnType<typeof prepareBigBed>>,
 ) {
-  if (cache.zoomHeaders !== undefined) return cache.zoomHeaders;
+  if (cache.zoomHeaders !== undefined) {
+    return cache.zoomHeaders;
+  }
   const headers = await readBbiZoomHeaders(
     url,
     prepared.header,
@@ -182,7 +188,9 @@ async function readAutoSql(
   offset: bigint,
   reader: RequestRangeReader,
 ): Promise<string | undefined> {
-  if (offset === 0n) return undefined;
+  if (offset === 0n) {
+    return undefined;
+  }
   const chunks: number[] = [];
   while (chunks.length < 65536) {
     const bytes = await reader.readBounded(
@@ -193,9 +201,15 @@ async function readAutoSql(
     reader.signal?.throwIfAborted();
     const end = bytes.indexOf(0);
     chunks.push(...bytes.subarray(0, end < 0 ? bytes.length : end));
-    if (end >= 0) return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(chunks));
-    if (reader.resourceSize !== undefined && offset + BigInt(chunks.length) >= reader.resourceSize)
+    if (end >= 0) {
+      return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(chunks));
+    }
+    if (
+      reader.resourceSize !== undefined &&
+      offset + BigInt(chunks.length) >= reader.resourceSize
+    ) {
       break;
+    }
   }
   throw new Error("BigBed AutoSQL must be NUL-terminated within 65536 bytes");
 }
@@ -206,7 +220,9 @@ async function readBigBedMetadata(
   options?: ReadOptions,
 ): Promise<BigBedMetadata> {
   options?.signal?.throwIfAborted();
-  if (cache.metadata !== undefined) return cache.metadata;
+  if (cache.metadata !== undefined) {
+    return cache.metadata;
+  }
   const prepared = await prepareBigBed(url, cache, options);
   const headers = await loadZoomHeaders(url, cache, prepared);
   const autoSql = await readAutoSql(prepared.header.autoSqlOffset, prepared.requestReader);
@@ -228,15 +244,17 @@ async function readBigBedZoom(
   options?: ReadOptions,
 ): Promise<BigBedSummaryRecord[]> {
   validateRegion(region);
-  if (!Number.isSafeInteger(reductionLevel) || reductionLevel <= 0)
+  if (!Number.isSafeInteger(reductionLevel) || reductionLevel <= 0) {
     throw new RangeError("BigBed reductionLevel must be a positive safe integer");
+  }
   const prepared = await prepareBigBed(url, cache, options);
   const { header, requestReader, rangeOptions } = prepared;
   const zoom = (await loadZoomHeaders(url, cache, prepared)).find(
     (h) => h.reductionLevel === reductionLevel,
   );
-  if (!zoom)
+  if (!zoom) {
     throw new RangeError(`BigBed reduction level ${reductionLevel} is not available in this file`);
+  }
   let chromosome = cache.chromosomes.get(region.chromosome);
   if (!cache.chromosomes.has(region.chromosome)) {
     chromosome = await lookupChromosome(
@@ -249,7 +267,9 @@ async function readBigBedZoom(
     options?.signal?.throwIfAborted();
     cache.chromosomes.set(region.chromosome, chromosome);
   }
-  if (!chromosome) return [];
+  if (!chromosome) {
+    return [];
+  }
   let index = cache.zoomIndexes.get(reductionLevel);
   if (!index) {
     const loaded = await bootstrapPrimaryRTree(
@@ -333,7 +353,9 @@ async function readBigBed<Schema extends z.ZodObject>(
     signal?.throwIfAborted();
     metadataCache.chromosomes.set(region.chromosome, chromosome);
   }
-  if (chromosome === undefined) return [];
+  if (chromosome === undefined) {
+    return [];
+  }
 
   let primaryRTreeHeader = metadataCache.primaryRTreeHeader;
   let primaryRTreeRoot = metadataCache.primaryRTreeRoot;
@@ -349,7 +371,9 @@ async function readBigBed<Schema extends z.ZodObject>(
     primaryRTreeHeader = bootstrap.tree;
     primaryRTreeRoot = bootstrap.root;
     metadataCache.primaryRTreeHeader = primaryRTreeHeader;
-    if (primaryRTreeRoot !== undefined) metadataCache.primaryRTreeRoot = primaryRTreeRoot;
+    if (primaryRTreeRoot !== undefined) {
+      metadataCache.primaryRTreeRoot = primaryRTreeRoot;
+    }
   } else {
     signal?.throwIfAborted();
   }

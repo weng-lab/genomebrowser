@@ -277,8 +277,9 @@ describe("BAM displays", () => {
     // A consumer tooltip receives the item as given, so every field of it is contract.
     expect(view.tooltipItem).toEqual(record);
     expect(interaction.onHover).toHaveBeenCalledWith(record, bamTrack);
-    for (const text of ["a", "Locationchr1:11–20", "CIGAR10M", "SequenceAAAAAAAAAA"])
+    for (const text of ["a", "Locationchr1:11–20", "CIGAR10M", "SequenceAAAAAAAAAA"]) {
       expect(tip).toContain(text);
+    }
     await view.click(glyph);
     expect(interaction.onClick).toHaveBeenCalledWith(record, bamTrack);
     expect(await view.leave(glyph)).toBe("");
@@ -328,8 +329,9 @@ describe("BAM displays", () => {
       "chr2:124 (-)",
       "-400",
       "AAAAAAAAAA",
-    ])
+    ]) {
       expect(text).toContain(value);
+    }
   });
 });
 
@@ -924,12 +926,14 @@ describe("BAM sections", () => {
         '[data-bam-section="coverage"] rect[pointer-events="all"]',
       ),
     ];
-    for (const overlay of overlays)
+    for (const overlay of overlays) {
       overlay.getBoundingClientRect = () => ({ left: 0, width: 1500 }) as DOMRect;
+    }
     const [forwardCoverage, reverseCoverage] = await (async () => {
       const texts = [];
-      for (const overlay of overlays)
+      for (const overlay of overlays) {
         texts.push(await view.move(overlay, { clientX: 160, clientY: 0 }));
+      }
       return texts;
     })();
     expect(forwardCoverage).toBe("CoverageLocationchr1:11–11Strand+ (forward)Depth2 alignments");

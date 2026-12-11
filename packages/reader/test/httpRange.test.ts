@@ -9,7 +9,9 @@ function partialResponse(
   options: { contentEncoding?: string; status?: number } = {},
 ): Response {
   const headers = new Headers();
-  if (contentRange !== null) headers.set("Content-Range", contentRange);
+  if (contentRange !== null) {
+    headers.set("Content-Range", contentRange);
+  }
   if (options.contentEncoding !== undefined) {
     headers.set("Content-Encoding", options.contentEncoding);
   }

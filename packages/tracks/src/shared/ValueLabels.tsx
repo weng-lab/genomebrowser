@@ -12,14 +12,20 @@ export function ValueLabels({
   ticks: readonly ValueTick[];
   align?: "left" | "right";
 }) {
-  if (height < 14) return null;
+  if (height < 14) {
+    return null;
+  }
   const placed: number[] = [];
   return (
     <g pointerEvents="none">
       {ticks.map(({ value, y, prefix = "" }) => {
-        if (!Number.isFinite(value) || !Number.isFinite(y)) return null;
+        if (!Number.isFinite(value) || !Number.isFinite(y)) {
+          return null;
+        }
         const top = Math.max(0, Math.min(height - 14, y - 7));
-        if (placed.some((other) => Math.abs(other - top) < 16)) return null;
+        if (placed.some((other) => Math.abs(other - top) < 16)) {
+          return null;
+        }
         placed.push(top);
         const formatted = String(Number(value.toPrecision(4)));
         const label = `${prefix}${formatted}`;

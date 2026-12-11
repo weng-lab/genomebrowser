@@ -45,7 +45,9 @@ export function parseRegion(input: string): GenomicRegion {
   }
 
   const bedRegion = regionFromBedFields(trimmed);
-  if (bedRegion) return bedRegion;
+  if (bedRegion) {
+    return bedRegion;
+  }
 
   throw new Error(
     `Invalid region string: expected "chromosome:start-end" or exactly three whitespace-delimited fields; received "${input}".`,
@@ -67,7 +69,9 @@ export function parseDisplayRegion(input: string): GenomicRegion {
   const match = displayLocusRegex.exec(trimmed);
   if (!match?.groups) {
     const bedRegion = regionFromBedFields(trimmed);
-    if (bedRegion) return bedRegion;
+    if (bedRegion) {
+      return bedRegion;
+    }
     throw new Error(
       `Invalid region string: expected "chromosome:start-end", "chromosome:position", or three whitespace-delimited BED fields; received "${input}".`,
     );

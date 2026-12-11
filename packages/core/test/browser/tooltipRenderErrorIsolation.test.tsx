@@ -45,7 +45,9 @@ beforeEach(async () => {
     );
   }
   function Tooltip({ item }: { item: { id: string; secret: string } }) {
-    if (item.id === "broken" && broken) throw renderError;
+    if (item.id === "broken" && broken) {
+      throw renderError;
+    }
     return <text>{item.id} tooltip</text>;
   }
   const module = defineTrackModule<{ id: string; secret: string }>()({
@@ -86,7 +88,9 @@ afterEach(async () => {
   try {
     await act(async () => root.unmount());
     expect(caught.length).toBeGreaterThan(0);
-    for (const error of caught) expect(error).toBe(renderError);
+    for (const error of caught) {
+      expect(error).toBe(renderError);
+    }
     expect(reports.mock.calls.length).toBeGreaterThan(0);
     for (const [prefix, detail] of reports.mock.calls) {
       expect(prefix).toBe(reportPrefix);
@@ -96,15 +100,20 @@ afterEach(async () => {
     container.remove();
     vi.restoreAllMocks();
     vi.useRealTimers();
-    if (originalBBox) Object.defineProperty(SVGElement.prototype, "getBBox", originalBBox);
-    else Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+    if (originalBBox) {
+      Object.defineProperty(SVGElement.prototype, "getBBox", originalBBox);
+    } else {
+      Reflect.deleteProperty(SVGElement.prototype, "getBBox");
+    }
   }
 });
 // oxlint-enable vitest/no-standalone-expect
 
 async function event(id: string, type = "mousemove", x = 40) {
   const target = container.querySelector(`[data-testid="${id}"]`);
-  if (!target) throw new Error(`Missing renderer ${id}`);
+  if (!target) {
+    throw new Error(`Missing renderer ${id}`);
+  }
   await act(async () =>
     target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 50 })),
   );

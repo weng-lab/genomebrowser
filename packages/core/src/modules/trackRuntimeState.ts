@@ -23,7 +23,9 @@ export function useInteraction<Item>(): TrackRendererInteraction<Item> | null {
 
 export function useTrackRuntime(): TrackRuntimeValue {
   const runtime = use(TrackRuntime);
-  if (!runtime) throw new Error("Track runtime context must be used within a track renderer");
+  if (!runtime) {
+    throw new Error("Track runtime context must be used within a track renderer");
+  }
   return runtime;
 }
 
@@ -31,7 +33,9 @@ export function bindTrackInteraction(
   interaction: AnyTrackInteraction | undefined,
   getContext: () => TrackRuntimeContext,
 ): TrackRendererInteraction<never> | null {
-  if (!interaction) return null;
+  if (!interaction) {
+    return null;
+  }
 
   const onClick = interaction.onClick as TrackInteractionCallback<unknown> | undefined;
   const onHover = interaction.onHover as TrackInteractionCallback<unknown> | undefined;

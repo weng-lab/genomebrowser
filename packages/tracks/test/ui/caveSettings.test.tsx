@@ -112,7 +112,9 @@ function getInput(label: string) {
         (element) => element.textContent?.replace("*", "").trim() === label,
       ),
   );
-  if (!input) throw new Error(`Could not find input labeled ${label}`);
+  if (!input) {
+    throw new Error(`Could not find input labeled ${label}`);
+  }
   return input;
 }
 
@@ -125,13 +127,17 @@ function getSelect(label: string) {
       ?.split(" ")
       .some((id) => document.getElementById(id)?.textContent === label),
   );
-  if (!select) throw new Error(`Could not find select labeled ${label}`);
+  if (!select) {
+    throw new Error(`Could not find select labeled ${label}`);
+  }
   return select;
 }
 
 function getFieldContainer(control: Element) {
   const field = control.closest<HTMLElement>(".MuiFormControl-root");
-  if (!field) throw new Error("Could not find field container");
+  if (!field) {
+    throw new Error("Could not find field container");
+  }
   return field;
 }
 
@@ -143,7 +149,9 @@ async function chooseOption(label: string, optionLabel: string) {
   const option = Array.from(document.body.querySelectorAll<HTMLElement>('[role="option"]')).find(
     (candidate) => candidate.textContent === optionLabel,
   );
-  if (!option) throw new Error(`Could not find ${optionLabel} option for ${label}`);
+  if (!option) {
+    throw new Error(`Could not find ${optionLabel} option for ${label}`);
+  }
 
   await act(async () => option.click());
 }
@@ -151,7 +159,9 @@ async function chooseOption(label: string, optionLabel: string) {
 function updateInput(label: string, value: string) {
   const input = getInput(label);
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Input value setter is unavailable");
+  if (!valueSetter) {
+    throw new Error("Input value setter is unavailable");
+  }
   act(() => {
     valueSetter.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));

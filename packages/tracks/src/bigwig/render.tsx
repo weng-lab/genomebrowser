@@ -121,25 +121,36 @@ function BigWigHoverOverlay({
     const box = event.currentTarget.getBoundingClientRect();
     const point = getPointAtMouseX(points, clientXToTrackX(event.clientX, box, width), width);
     if (!point) {
-      if (!hoveredPointRef.current) return;
-      if (interactionPointRef.current) interaction?.onLeave?.(interactionPointRef.current);
+      if (!hoveredPointRef.current) {
+        return;
+      }
+      if (interactionPointRef.current) {
+        interaction?.onLeave?.(interactionPointRef.current);
+      }
       interactionPointRef.current = undefined;
       hoveredPointRef.current = undefined;
       setHoveredPoint(undefined);
       tooltip.hide();
       return;
     }
-    if (point === hoveredPointRef.current) return;
-    if (!hasBigWigData(point) && interactionPointRef.current)
+    if (point === hoveredPointRef.current) {
+      return;
+    }
+    if (!hasBigWigData(point) && interactionPointRef.current) {
       interaction?.onLeave?.(interactionPointRef.current);
+    }
     interactionPointRef.current = hasBigWigData(point) ? point : undefined;
     hoveredPointRef.current = point;
     setHoveredPoint(point);
-    if (interactionPointRef.current) interaction?.onHover?.(interactionPointRef.current);
+    if (interactionPointRef.current) {
+      interaction?.onHover?.(interactionPointRef.current);
+    }
     tooltip.show(point, event);
   };
   const handleMouseOut = () => {
-    if (interactionPointRef.current) interaction?.onLeave?.(interactionPointRef.current);
+    if (interactionPointRef.current) {
+      interaction?.onLeave?.(interactionPointRef.current);
+    }
     interactionPointRef.current = undefined;
     hoveredPointRef.current = undefined;
     setHoveredPoint(undefined);
@@ -178,15 +189,21 @@ function createSignalPaths(points: SignalPoint[], range: YRange, height: number)
   let clampHighPath = "";
   let clampLowPath = "";
   for (const point of points) {
-    if (point.min === null || point.max === null) continue;
+    if (point.min === null || point.max === null) {
+      continue;
+    }
     const minY = y(clamp(point.min, range));
     const maxY = y(clamp(point.max, range));
     const x2 = point.x + 1;
     const centerX = point.x + 0.5;
     minPath += ` L ${point.x} ${zeroY} L ${point.x} ${minY} L ${x2} ${minY} L ${x2} ${zeroY}`;
     maxPath += ` L ${point.x} ${zeroY} L ${point.x} ${maxY} L ${x2} ${maxY} L ${x2} ${zeroY}`;
-    if (point.max > range.max) clampHighPath += `M ${centerX} 0 l 0 2 `;
-    if (point.min < range.min) clampLowPath += `M ${centerX} ${height} l 0 -2 `;
+    if (point.max > range.max) {
+      clampHighPath += `M ${centerX} 0 l 0 2 `;
+    }
+    if (point.min < range.min) {
+      clampLowPath += `M ${centerX} ${height} l 0 -2 `;
+    }
   }
   return { minPath, maxPath, clampHighPath, clampLowPath };
 }

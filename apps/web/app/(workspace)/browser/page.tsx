@@ -7,6 +7,8 @@ import { BrowserSessionView } from "./BrowserSessionView";
 /** Return to the open session, so the sidebar link does not close it. */
 export default function BrowserIndexPage() {
   const id = useSession((session) => session.active?.id);
-  if (id) redirect(`/browser/${id}`);
+  if (id) {
+    redirect(`/browser/${id}`);
+  }
   return <BrowserSessionView />;
 }

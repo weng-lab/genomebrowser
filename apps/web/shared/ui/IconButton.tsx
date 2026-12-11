@@ -53,7 +53,9 @@ export function IconButton<C extends ElementType = "button">({
     />
   );
 
-  if (!tooltip) return button;
+  if (!tooltip) {
+    return button;
+  }
   const tooltipTitle = tooltip === true ? label : tooltip;
   return (
     <Tooltip title={tooltipTitle} placement={tooltipPlacement}>

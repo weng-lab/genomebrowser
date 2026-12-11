@@ -31,8 +31,9 @@ export default defineEval({
     await session.send("What tracks do I have loaded?");
     t.succeeded();
     t.calledTool(tool("list_tracks"));
-    for (const name of ["take_control", "set_track_metadata", "set_region", "sort_tracks"])
+    for (const name of ["take_control", "set_track_metadata", "set_region", "sort_tracks"]) {
       t.notCalledTool(tool(name));
+    }
     t.messageIncludes("GENCODE genes");
   },
 });

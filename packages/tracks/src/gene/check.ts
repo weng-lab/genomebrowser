@@ -15,11 +15,12 @@ export async function checkGeneFiles(
 ): Promise<{ url: string }> {
   const header = await readBigBedHeader(bigBedFile, source.url, options?.signal);
   // Gene files often declare every column standard, so only the total is meaningful.
-  if (header.fieldCount < bigGenePredColumns)
+  if (header.fieldCount < bigGenePredColumns) {
     throw new TrackFileError(
       "UNREADABLE",
       bigBedFile.field,
       `The ${bigBedFile.name} has ${header.fieldCount} columns; gene tracks read BigGenePred files, which have ${bigGenePredColumns}.`,
     );
+  }
   return { url: source.url };
 }

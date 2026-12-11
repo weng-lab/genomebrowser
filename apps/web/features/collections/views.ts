@@ -84,7 +84,9 @@ export function viewTracks(
 /** Rows whose title, kind, file type, or metadata contain the search. */
 export function searchTracks(rows: readonly TrackRow[], search: string) {
   const query = search.trim().toLowerCase();
-  if (!query) return [...rows];
+  if (!query) {
+    return [...rows];
+  }
   return rows.filter((row) =>
     [row.title, row.kind, row.fileType, ...Object.values(row.entry.metadata ?? {})].some((value) =>
       String(value).toLowerCase().includes(query),

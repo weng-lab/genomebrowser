@@ -153,7 +153,9 @@ function makeCirTreeNode(byteOrder: ByteOrder, isLeaf: boolean, items: IndexedIt
     view.setUint32(offset + 8, item.endChromosomeId, little);
     view.setUint32(offset + 12, item.endBase, little);
     view.setBigUint64(offset + 16, item.offset, little);
-    if (isLeaf) view.setBigUint64(offset + 24, item.size ?? 0n, little);
+    if (isLeaf) {
+      view.setBigUint64(offset + 24, item.size ?? 0n, little);
+    }
     offset += itemSize;
   }
   return bytes;
@@ -211,7 +213,9 @@ function installRangeSource(
   const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
     const range = new Headers(init?.headers).get("Range");
     const match = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
-    if (match === null) throw new Error(`Unexpected range header: ${range}`);
+    if (match === null) {
+      throw new Error(`Unexpected range header: ${range}`);
+    }
     const start = BigInt(match[1]);
     const end = BigInt(match[2]);
     const chunk = chunks.get(start);
@@ -237,7 +241,9 @@ function installContiguousRangeSource(bytes: Uint8Array): ReturnType<typeof vi.f
   const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
     const range = new Headers(init?.headers).get("Range");
     const match = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
-    if (match === null) throw new Error(`Unexpected range header: ${range}`);
+    if (match === null) {
+      throw new Error(`Unexpected range header: ${range}`);
+    }
     const start = Number(match[1]);
     const end = Number(match[2]);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= bytes.byteLength) {
@@ -643,7 +649,9 @@ describe("lazy chromosome B+ tree lookup", () => {
     const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
       const range = new Headers(init?.headers).get("Range") ?? "";
       const match = /^bytes=(\d+)-(\d+)$/.exec(range);
-      if (match === null) throw new Error(`Unexpected range header: ${range}`);
+      if (match === null) {
+        throw new Error(`Unexpected range header: ${range}`);
+      }
       const start = Number(match[1]);
       const end = Number(match[2]);
       return Promise.resolve(
@@ -1355,13 +1363,19 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
       const range = new Headers(init?.headers).get("Range") ?? "";
       const match = /^bytes=(\d+)-(\d+)$/.exec(range);
       const start = match === null ? -1 : Number(match[1]);
-      if (!dataOffsetSet.has(start)) return originalImplementation(input, init);
+      if (!dataOffsetSet.has(start)) {
+        return originalImplementation(input, init);
+      }
 
       activeDataFetches += 1;
       maximumActiveDataFetches = Math.max(maximumActiveDataFetches, activeDataFetches);
       startedDataFetches += 1;
-      if (startedDataFetches === 4) resolveFourStarted?.();
-      if (startedDataFetches === 5) resolveFiveStarted?.();
+      if (startedDataFetches === 4) {
+        resolveFourStarted?.();
+      }
+      if (startedDataFetches === 5) {
+        resolveFiveStarted?.();
+      }
       return new Promise<Response>((resolve) => {
         pending.push(() => {
           activeDataFetches -= 1;
@@ -1478,7 +1492,9 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
     const originalImplementation = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation((input, init) => {
       const range = new Headers(init?.headers).get("Range");
-      if (range === `bytes=${blockOffset}-${blockOffset}`) controller.abort(reason);
+      if (range === `bytes=${blockOffset}-${blockOffset}`) {
+        controller.abort(reason);
+      }
       return originalImplementation(input, init);
     });
     const header = parseBbiHeader(makeBigBedHeader(byteOrder, { uncompressBufferSize: 0 }));

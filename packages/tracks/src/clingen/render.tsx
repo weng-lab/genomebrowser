@@ -57,8 +57,11 @@ function ClinGenTrack({
 
   function select(item: ClinGenItem) {
     tooltip.hide();
-    if (interaction?.onClick) interaction.onClick(item);
-    else setSelected(item);
+    if (interaction?.onClick) {
+      interaction.onClick(item);
+    } else {
+      setSelected(item);
+    }
   }
 
   const occurrences = new Map<string, number>();
@@ -90,7 +93,9 @@ function ClinGenTrack({
             onKeyDown={
               visible
                 ? (event) => {
-                    if (event.key !== "Enter" && event.key !== " ") return;
+                    if (event.key !== "Enter" && event.key !== " ") {
+                      return;
+                    }
                     event.preventDefault();
                     event.stopPropagation();
                     select(item);

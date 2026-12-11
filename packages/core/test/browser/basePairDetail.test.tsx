@@ -17,7 +17,9 @@ import {
 let root: Root | undefined;
 let container: HTMLDivElement;
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   vi.useRealTimers();
   vi.restoreAllMocks();

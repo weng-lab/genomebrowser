@@ -20,7 +20,9 @@ export type AgentThread =
  */
 export function isLostConversation(error: unknown) {
   // A session still starting is not lost; Eve says it may be retried.
-  if (error instanceof SessionNotActiveError) return !error.retryable;
+  if (error instanceof SessionNotActiveError) {
+    return !error.retryable;
+  }
   return (
     ClientError.is(error) &&
     (error.status === 404 || error.code === "session_expired" || error.code === "session_stranded")
@@ -33,14 +35,20 @@ const threadUrl = (sessionId: string) =>
 async function release(sessionId: string, conversationId: string, signal: AbortSignal) {
   const url = `${threadUrl(sessionId)}?conversation=${encodeURIComponent(conversationId)}`;
   const response = await fetch(url, { method: "DELETE", signal });
-  if (!response.ok) throw new Error("The agent conversation could not be restarted");
+  if (!response.ok) {
+    throw new Error("The agent conversation could not be restarted");
+  }
 }
 
 async function loadThread(sessionId: string, signal: AbortSignal): Promise<SessionSnapshot | null> {
   const response = await fetch(threadUrl(sessionId), { cache: "no-store", signal });
-  if (!response.ok) throw new Error("The agent conversation could not be loaded");
+  if (!response.ok) {
+    throw new Error("The agent conversation could not be loaded");
+  }
   const { conversationId } = (await response.json()) as { conversationId: string | null };
-  if (!conversationId) return null;
+  if (!conversationId) {
+    return null;
+  }
   const client = new Client({
     baseUrl: "",
     headers: { "x-genomebrowser-session-id": sessionId },
@@ -55,11 +63,17 @@ async function loadThread(sessionId: string, signal: AbortSignal): Promise<Sessi
       signal,
       reconnect: { maxAttempts: 4, baseDelayMs: 250 },
     });
-    for await (const _event of latest) break;
+    for await (const _event of latest) {
+      break;
+    }
     const saved = await conversation.snapshot({ signal });
-    if (!saved.events.some((event) => event.type === "session.ended")) return saved;
+    if (!saved.events.some((event) => event.type === "session.ended")) {
+      return saved;
+    }
   } catch (error) {
-    if (!isLostConversation(error)) throw error;
+    if (!isLostConversation(error)) {
+      throw error;
+    }
   }
   await release(sessionId, conversationId, signal);
   return null;
@@ -89,10 +103,14 @@ export function useAgentThread(sessionId: string, signal: AbortSignal): AgentThr
     setThread({ status: "loading" });
     loadThread(sessionId, aborted)
       .then((saved) => {
-        if (!aborted.aborted) setThread({ status: "ready", saved });
+        if (!aborted.aborted) {
+          setThread({ status: "ready", saved });
+        }
       })
       .catch((error: unknown) => {
-        if (aborted.aborted) return;
+        if (aborted.aborted) {
+          return;
+        }
         const failure = error instanceof Error ? error : new Error("The agent conversation failed");
         setThread({ status: "failed", error: failure });
       });

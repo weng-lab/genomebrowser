@@ -195,7 +195,9 @@ function RequiredHarness({
       value={value}
       onCommit={(color) => {
         const result = onCommit(color);
-        if (result.ok) setValue(color);
+        if (result.ok) {
+          setValue(color);
+        }
         return result;
       }}
     />
@@ -220,13 +222,17 @@ function getInput(label: string) {
         (element) => element.textContent?.replace("*", "").trim() === label,
       ),
   );
-  if (!input) throw new Error(`Could not find input labeled ${label}`);
+  if (!input) {
+    throw new Error(`Could not find input labeled ${label}`);
+  }
   return input;
 }
 
 function getButton(name: string) {
   const button = getOptionalButton(name);
-  if (!button) throw new Error(`Could not find button named ${name}`);
+  if (!button) {
+    throw new Error(`Could not find button named ${name}`);
+  }
   return button;
 }
 
@@ -240,7 +246,9 @@ function getPicker() {
   const picker = document.body.querySelector<HTMLElement>(
     '[role="group"][aria-label="Track color color picker"]',
   );
-  if (!picker) throw new Error("Could not find the color picker");
+  if (!picker) {
+    throw new Error("Could not find the color picker");
+  }
   return picker;
 }
 
@@ -248,7 +256,9 @@ function getVisualControls() {
   const controls = getPicker().querySelector<HTMLElement>(
     '[aria-label="Track color visual color controls"]',
   );
-  if (!controls) throw new Error("Could not find the visual color controls");
+  if (!controls) {
+    throw new Error("Could not find the visual color controls");
+  }
   return controls;
 }
 
@@ -258,13 +268,17 @@ function getPickerSlider(label: "Hue" | "Saturation") {
       ? '.react-colorful__hue [role="slider"]'
       : '.react-colorful__saturation [role="slider"]';
   const slider = getPicker().querySelector<HTMLElement>(selector);
-  if (!slider) throw new Error(`Could not find picker slider ${label}`);
+  if (!slider) {
+    throw new Error(`Could not find picker slider ${label}`);
+  }
   return slider;
 }
 
 function updateInput(input: HTMLInputElement, value: string) {
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Input value setter is unavailable");
+  if (!valueSetter) {
+    throw new Error("Input value setter is unavailable");
+  }
   valueSetter.call(input, value);
   act(() => {
     input.dispatchEvent(new Event("input", { bubbles: true }));

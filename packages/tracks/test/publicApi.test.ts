@@ -88,7 +88,9 @@ describe("first-party track package", () => {
       expect(module.configSchema).toBeDefined();
       expect(module.createInputSchema).toBeDefined();
       expect(module.settingsComponent).toBeTypeOf("function");
-      if (module !== rulerModule) expect(module.tooltipComponent).toBeTypeOf("function");
+      if (module !== rulerModule) {
+        expect(module.tooltipComponent).toBeTypeOf("function");
+      }
     }
   });
 

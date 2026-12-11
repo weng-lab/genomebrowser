@@ -73,8 +73,9 @@ it("rejects invalid saved group membership before altering live browser stores",
     [{ ...group, trackIds: ["genes", "genes"] }],
     [group, { ...group, id: "other" }],
     [group, { ...group, trackIds: ["ccres"] }],
-  ])
+  ]) {
     expect(sessionSnapshotSchema.safeParse({ ...original, trackSets }).success).toBe(false);
+  }
   expect(
     sessionSnapshotSchema.safeParse({ ...original, hiddenTrackIds: ["missing"] }).success,
   ).toBe(false);

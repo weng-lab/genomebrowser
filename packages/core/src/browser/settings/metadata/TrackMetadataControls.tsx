@@ -31,7 +31,9 @@ export function TrackMetadataControls({ trackId }: { trackId: string }) {
   const change = (next: TrackMetadataRow[]) => {
     setRows(next);
     const result = metadataFromRows(next);
-    if (!result.ok || sameMetadata(result.metadata, metadata)) return;
+    if (!result.ok || sameMetadata(result.metadata, metadata)) {
+      return;
+    }
     setShown(result.metadata);
     runTrackMutation(() => updateTrack(trackId, { metadata: result.metadata }));
   };

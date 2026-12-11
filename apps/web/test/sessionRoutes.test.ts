@@ -109,8 +109,9 @@ describe.skipIf(!testServerUrl)("session routes", () => {
         saveId: crypto.randomUUID(),
       }),
       await remove(id),
-    ])
+    ]) {
       expect(response.status).toBe(404);
+    }
 
     await as(null);
     const signedOut = await collection.GET();
@@ -148,8 +149,9 @@ describe.skipIf(!testServerUrl)("session routes", () => {
         method: "POST",
         body: new ReadableStream({
           start(controller) {
-            for (let start = 0; start < bytes.length; start += 65_536)
+            for (let start = 0; start < bytes.length; start += 65_536) {
               controller.enqueue(bytes.slice(start, start + 65_536));
+            }
             controller.close();
           },
         }),

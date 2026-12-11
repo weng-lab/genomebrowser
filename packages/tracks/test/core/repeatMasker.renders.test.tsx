@@ -160,7 +160,9 @@ it("cancels a pending source switch and ignores its late response", async () => 
   const pending: AbortSignal[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     if (requestUrl(input) === sources.joined) {
-      if (init?.signal) pending.push(init.signal);
+      if (init?.signal) {
+        pending.push(init.signal);
+      }
       await release.promise;
     }
     return network(input, init);

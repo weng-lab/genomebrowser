@@ -148,8 +148,11 @@ function text(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("Expected FileReader text result"));
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Expected FileReader text result"));
+      }
     };
     reader.onerror = () => reject(reader.error);
     reader.readAsText(blob);
@@ -511,7 +514,9 @@ describe("track image downloads through the public hook and settings", () => {
     expect(api.isDownloading).toBe(true);
     await act(async () => closeSettings());
     expect(cleanups.length).toBeGreaterThan(0);
-    for (const cleanup of cleanups) expect(cleanup).toHaveBeenCalledOnce();
+    for (const cleanup of cleanups) {
+      expect(cleanup).toHaveBeenCalledOnce();
+    }
     await act(async () => {
       finishEncoding(new Blob(["png"], { type: "image/png" }));
       expect(await result).toBe(false);

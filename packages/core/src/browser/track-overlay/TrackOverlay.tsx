@@ -9,7 +9,9 @@ export type TrackOverlayProps = {
 /** Places renderer-owned SVG content in the stationary plot overlay. */
 export function TrackOverlay({ children }: TrackOverlayProps) {
   const context = use(trackOverlayContext);
-  if (!context?.target) return null;
+  if (!context?.target) {
+    return null;
+  }
   return createPortal(
     <g pointerEvents="none">
       {typeof children === "function"

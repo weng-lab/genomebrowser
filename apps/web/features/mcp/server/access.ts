@@ -32,10 +32,12 @@ export async function authorizeRemoteControl(
     if (
       (error instanceof AccountSettingsError || error instanceof SessionError) &&
       error.code === "UNAUTHENTICATED"
-    )
+    ) {
       return { code: "UNAUTHENTICATED", error: "Sign in to use remote control" };
-    if (error instanceof SessionError && error.code === "NOT_FOUND")
+    }
+    if (error instanceof SessionError && error.code === "NOT_FOUND") {
       return { code: "NOT_FOUND", error: "Session not found" };
+    }
     throw error;
   }
 }

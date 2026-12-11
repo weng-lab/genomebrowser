@@ -20,7 +20,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -679,7 +681,9 @@ function renderedHighlightIds() {
 
 function getHighlight(id: string) {
   const element = container?.querySelector(`[data-highlight-id="${id}"]`);
-  if (!(element instanceof SVGElement)) throw new Error(`Highlight ${id} was not rendered`);
+  if (!(element instanceof SVGElement)) {
+    throw new Error(`Highlight ${id} was not rendered`);
+  }
   return element;
 }
 
@@ -701,7 +705,9 @@ function expectHighlightGeometry(
 
 function getCurrentRegionBracket() {
   const bracket = container?.querySelector('[data-testid="current-region-bracket"]');
-  if (!(bracket instanceof SVGElement)) throw new Error("Current region bracket was not rendered");
+  if (!(bracket instanceof SVGElement)) {
+    throw new Error("Current region bracket was not rendered");
+  }
   return bracket;
 }
 
@@ -715,13 +721,17 @@ function expectBoundaryPoints(side: "left" | "right", points: string) {
 
 function getTooltip() {
   const tooltip = document.body.querySelector('[role="tooltip"]');
-  if (!(tooltip instanceof SVGElement)) throw new Error("Tooltip was not rendered");
+  if (!(tooltip instanceof SVGElement)) {
+    throw new Error("Tooltip was not rendered");
+  }
   return tooltip;
 }
 
 function getTooltipPortal() {
   const portal = document.body.querySelector('[data-testid="highlight-tooltip-portal"]');
-  if (!(portal instanceof SVGSVGElement)) throw new Error("Tooltip portal was not rendered");
+  if (!(portal instanceof SVGSVGElement)) {
+    throw new Error("Tooltip portal was not rendered");
+  }
   return portal;
 }
 

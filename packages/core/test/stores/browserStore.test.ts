@@ -443,7 +443,9 @@ describe("createBrowserStore", () => {
     const first = { id: "first", region: { start: 1, end: 2 }, color: "red" };
     const second = { id: "second", region: { start: 3, end: 4 }, color: "blue" };
     const third = { id: "third", region: { start: 5, end: 6 }, color: "green" };
-    for (const highlight of [first, second, third]) store.getState().addHighlight(highlight);
+    for (const highlight of [first, second, third]) {
+      store.getState().addHighlight(highlight);
+    }
     const notify = vi.fn<() => void>();
     store.subscribe(notify);
 

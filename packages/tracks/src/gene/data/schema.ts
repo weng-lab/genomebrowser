@@ -6,7 +6,9 @@ const cdsStatus = z.enum(["none", "unk", "incmpl", "cmpl"]);
 const itemRgb = z.string().refine(isItemRgb, "Expected an unsigned integer or R,G,B value");
 
 function isItemRgb(value: string) {
-  if (/^\d+$/.test(value)) return Number(value) <= 0xffff_ffff;
+  if (/^\d+$/.test(value)) {
+    return Number(value) <= 0xffff_ffff;
+  }
   const components = value.split(",");
   return (
     components.length === 3 &&
@@ -17,7 +19,9 @@ function isItemRgb(value: string) {
 function integerList(item: z.ZodType<number>) {
   return z.string().transform((value) => {
     const values = value.split(",");
-    if (values.at(-1) === "") values.pop();
+    if (values.at(-1) === "") {
+      values.pop();
+    }
     return values.map((entry) => item.parse(z.string().min(1).parse(entry)));
   });
 }

@@ -126,7 +126,9 @@ function uniqueValues(values: readonly string[]): string[] {
 }
 
 function compactList(values: readonly string[]): string {
-  if (values.length <= 3) return values.join(", ");
+  if (values.length <= 3) {
+    return values.join(", ");
+  }
   return `${values.slice(0, 2).join(", ")} +${values.length - 2}`;
 }
 

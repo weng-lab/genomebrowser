@@ -21,9 +21,13 @@ export function PanTrack({
   const cursor = disabled ? "default" : isDragging ? "grabbing" : "grab";
 
   const handlePointerDown: BrowserPan["onPointerDown"] = (event) => {
-    if (disabled) return false;
+    if (disabled) {
+      return false;
+    }
     const started = panDrag.onPointerDown(event);
-    if (started) setIsDragging(true);
+    if (started) {
+      setIsDragging(true);
+    }
     return started;
   };
 

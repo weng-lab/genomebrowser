@@ -44,8 +44,9 @@ describe("BAM settings", () => {
       "Forward color",
       "Reverse color",
       "Row height",
-    ])
+    ]) {
       expect(container.textContent).toContain(label);
+    }
     const index = container.querySelectorAll<HTMLInputElement>('input[type="url"]')[1];
     await settle(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(

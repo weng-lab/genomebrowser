@@ -16,7 +16,9 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -74,7 +76,9 @@ function input(label: string) {
     (input) =>
       Array.from(input.labels ?? []).some((element) => element.textContent?.includes(label)),
   );
-  if (!candidate) throw new Error(`Input not found: ${label}`);
+  if (!candidate) {
+    throw new Error(`Input not found: ${label}`);
+  }
   return candidate;
 }
 

@@ -309,7 +309,9 @@ function CoverageSettings({
             placeholder="Auto"
             value={coverage.scale.mode === "fixed" ? String(coverage.scale[bound] ?? "") : ""}
             validate={(value) => {
-              if (value.trim() === "") return undefined;
+              if (value.trim() === "") {
+                return undefined;
+              }
               const parsed = parseFiniteNumber(value);
               return parsed.ok && parsed.value > 0
                 ? undefined
@@ -373,7 +375,9 @@ function SelectField<Option extends string>({
       value={value}
       onChange={(event) => {
         const option = options.find((candidate) => candidate === event.target.value);
-        if (option !== undefined) onChange(option);
+        if (option !== undefined) {
+          onChange(option);
+        }
       }}
     >
       {options.map((option) => (

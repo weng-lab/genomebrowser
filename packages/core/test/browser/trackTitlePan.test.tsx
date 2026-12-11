@@ -17,7 +17,9 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -142,8 +144,11 @@ describe("track title panning", () => {
     expect(group.style.cursor).toBe("grabbing");
     await pointer(title, "pointermove", captured ? 340 : 365);
     expect(transforms()).not.toEqual(before);
-    if (end === "blur") await act(async () => window.dispatchEvent(new Event("blur")));
-    else await pointer(title, end, captured ? 340 : 365);
+    if (end === "blur") {
+      await act(async () => window.dispatchEvent(new Event("blur")));
+    } else {
+      await pointer(title, end, captured ? 340 : 365);
+    }
     expect(group.style.cursor).toBe("grab");
     expect(transforms()).toEqual(before);
     expect(browserStore.getState().region.start).toBe(1_000);

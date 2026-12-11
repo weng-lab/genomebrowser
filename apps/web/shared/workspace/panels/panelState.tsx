@@ -45,6 +45,8 @@ export function PanelStateProvider({ children }: { children: ReactNode }) {
 }
 export function usePanelState<T>(selector: (state: PanelState) => T): T {
   const store = useContext(PanelStateContext);
-  if (!store) throw new Error("WorkspacePage must be rendered inside Workspace");
+  if (!store) {
+    throw new Error("WorkspacePage must be rendered inside Workspace");
+  }
   return useStore(store, selector);
 }

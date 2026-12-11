@@ -30,19 +30,25 @@ export function useTrackActions(
   const ids = (rows: readonly TrackRow[]) => rows.map(({ id }) => id);
   return {
     copy(rows: readonly TrackRow[], target: Target) {
-      if (target.kind === "new") return onNewCollection(rows.map(newTrack));
+      if (target.kind === "new") {
+        return onNewCollection(rows.map(newTrack));
+      }
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
       void (target.kind === "collection" && sourceId
         ? copyTracks(sourceId, target.id, ids(rows))
         : addTracks(target.kind === "collection" ? target.id : undefined, rows.map(newTrack)));
     },
     move(rows: readonly TrackRow[], targetId: string) {
-      // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-      if (sourceId) void moveTracks(sourceId, targetId, ids(rows));
+      if (sourceId) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+        void moveTracks(sourceId, targetId, ids(rows));
+      }
     },
     remove(rows: readonly TrackRow[]) {
-      // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-      if (sourceId) void removeTracks(sourceId, ids(rows));
+      if (sourceId) {
+        // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+        void removeTracks(sourceId, ids(rows));
+      }
     },
   };
 }

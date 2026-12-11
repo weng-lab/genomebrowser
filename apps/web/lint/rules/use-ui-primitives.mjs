@@ -19,7 +19,9 @@ const PRIMITIVE_REPLACEMENTS = new Map([
 ]);
 
 function isTypeOnlyImport(node) {
-  if (node.importKind === "type") return true;
+  if (node.importKind === "type") {
+    return true;
+  }
   return (
     Array.isArray(node.specifiers) &&
     node.specifiers.length > 0 &&
@@ -50,23 +52,33 @@ export const useUiPrimitives = {
 
     return {
       ImportDeclaration(node) {
-        if (isTypeOnlyImport(node)) return;
+        if (isTypeOnlyImport(node)) {
+          return;
+        }
         const spec = node.source?.value;
-        if (typeof spec !== "string") return;
+        if (typeof spec !== "string") {
+          return;
+        }
 
         if (spec.startsWith("@mui/material/")) {
           const name = spec.slice("@mui/material/".length);
           const replacement = PRIMITIVE_REPLACEMENTS.get(name);
-          if (replacement) report(node.source, name, replacement);
+          if (replacement) {
+            report(node.source, name, replacement);
+          }
           return;
         }
 
         if (spec === "@mui/material") {
           for (const specifier of node.specifiers ?? []) {
-            if (specifier.type !== "ImportSpecifier" || specifier.importKind === "type") continue;
+            if (specifier.type !== "ImportSpecifier" || specifier.importKind === "type") {
+              continue;
+            }
             const name = specifier.imported?.name;
             const replacement = name ? PRIMITIVE_REPLACEMENTS.get(name) : undefined;
-            if (replacement) report(specifier, name, replacement);
+            if (replacement) {
+              report(specifier, name, replacement);
+            }
           }
         }
       },

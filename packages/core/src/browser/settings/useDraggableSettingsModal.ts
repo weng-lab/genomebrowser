@@ -33,7 +33,9 @@ export function useDraggableSettingsModal(
 
   const clampPosition = useCallback((candidate: SettingsPosition): SettingsPosition => {
     const modal = modalElement.current;
-    if (!modal) return candidate;
+    if (!modal) {
+      return candidate;
+    }
 
     const bounds = modal.getBoundingClientRect();
     return {
@@ -60,7 +62,9 @@ export function useDraggableSettingsModal(
   const modalRef = useCallback<RefCallback<HTMLDialogElement>>(
     (element) => {
       modalElement.current = element;
-      if (element) updatePositionWithinViewport();
+      if (element) {
+        updatePositionWithinViewport();
+      }
     },
     [updatePositionWithinViewport],
   );
@@ -80,7 +84,9 @@ export function useDraggableSettingsModal(
       typeof ResizeObserver === "undefined"
         ? undefined
         : new ResizeObserver(updatePositionWithinViewport);
-    if (modalElement.current) resizeObserver?.observe(modalElement.current);
+    if (modalElement.current) {
+      resizeObserver?.observe(modalElement.current);
+    }
 
     return () => {
       window.removeEventListener("resize", updatePositionWithinViewport);
@@ -97,7 +103,9 @@ export function useDraggableSettingsModal(
   };
 
   const handleDragMove = (event: PointerEvent<HTMLElement>) => {
-    if (!dragOffset.current) return;
+    if (!dragOffset.current) {
+      return;
+    }
     setPosition(
       clampPosition({
         x: event.clientX - dragOffset.current.x,

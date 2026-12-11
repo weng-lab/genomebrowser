@@ -21,7 +21,9 @@ export function trackMetadataFields(
   const fields = new Set<string>();
   for (const track of tracks) {
     for (const field of Object.keys(track.metadata ?? {})) {
-      if (!builtInFields.has(field)) fields.add(field);
+      if (!builtInFields.has(field)) {
+        fields.add(field);
+      }
     }
   }
   return [...fields];

@@ -23,14 +23,20 @@ export function publishObservedGeneTags(url: string, tags: Iterable<string>): vo
   let changed = false;
 
   for (const tag of tags) {
-    if (!tag || nextTags.has(tag)) continue;
+    if (!tag || nextTags.has(tag)) {
+      continue;
+    }
     nextTags.add(tag);
     changed = true;
   }
 
-  if (!changed) return;
+  if (!changed) {
+    return;
+  }
   catalog.tags = [...nextTags].toSorted((left, right) => left.localeCompare(right));
-  for (const listener of catalog.listeners) listener();
+  for (const listener of catalog.listeners) {
+    listener();
+  }
 }
 
 export function getObservedGeneTags(url: string): readonly string[] {

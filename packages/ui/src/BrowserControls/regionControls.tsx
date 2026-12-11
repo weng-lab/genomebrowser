@@ -30,10 +30,14 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
   const span = `${(region.end - region.start).toLocaleString("en-US")} bp`;
   function closeEditor(restoreFocus: boolean) {
     setEditing(false);
-    if (restoreFocus) requestAnimationFrame(() => displayRef.current?.focus());
+    if (restoreFocus) {
+      requestAnimationFrame(() => displayRef.current?.focus());
+    }
   }
   function submit(result: Result) {
-    if (!result.domain) return;
+    if (!result.domain) {
+      return;
+    }
     const domain =
       result.type === "Coordinate"
         ? { ...result.domain, start: result.domain.start - 1 }

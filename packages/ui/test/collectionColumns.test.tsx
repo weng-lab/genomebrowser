@@ -144,11 +144,15 @@ describe("withValueMarkers", () => {
 });
 
 function getElementProps<Props>(node: ReactNode) {
-  if (!isValidElement<Props>(node)) throw new Error("Expected a React element");
+  if (!isValidElement<Props>(node)) {
+    throw new Error("Expected a React element");
+  }
   return node.props;
 }
 
 function getElementType(node: ReactNode) {
-  if (!isValidElement(node)) throw new Error("Expected a React element");
+  if (!isValidElement(node)) {
+    throw new Error("Expected a React element");
+  }
   return node.type;
 }

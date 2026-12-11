@@ -107,7 +107,9 @@ export function GeneRows({
           overlap, so the drawing order between them doesn't matter. */}
       {items.map((item) => {
         const rowIndex = rowIndexes.get(item);
-        if (rowIndex === undefined) return null;
+        if (rowIndex === undefined) {
+          return null;
+        }
         const { feature, label, prepared, start: featureStart, end: featureEnd } = item;
         const start = Math.max(0, featureStart);
         const end = Math.min(width, featureEnd);
@@ -179,7 +181,9 @@ function featureLabel(feature: GeneFeature): string {
 
 function highlighted(feature: GeneFeature, query: string | undefined): boolean {
   const normalizedQuery = query?.trim().toLowerCase();
-  if (!normalizedQuery) return false;
+  if (!normalizedQuery) {
+    return false;
+  }
   return (
     feature.geneName.toLowerCase().includes(normalizedQuery) ||
     feature.geneId.toLowerCase().includes(normalizedQuery)

@@ -29,7 +29,9 @@ export async function fetchBam({
   const recordsPromise = cached.file.read(region, { signal });
   // Optional reference failures must not hide alignments.
   const referencePromise = async (): Promise<Pick<BamData, "reference" | "referenceError">> => {
-    if (!config.sequenceUrl || !basePairDetail) return { reference: [] };
+    if (!config.sequenceUrl || !basePairDetail) {
+      return { reference: [] };
+    }
     try {
       const sequence = await readCachedTwoBitSequence(
         resources,
@@ -37,8 +39,9 @@ export async function fetchBam({
         region,
         signal,
       );
-      if (sequence.length === 0)
+      if (sequence.length === 0) {
         return { reference: [], referenceError: "Reference sequence not found for this region." };
+      }
       return { reference: sequence };
     } catch (error) {
       return {

@@ -242,6 +242,8 @@ export default {
     "unicorn/no-array-fill-with-reference-type": "error",
     "react/jsx-no-target-blank": "error",
     "react/jsx-no-script-url": "error",
+    // Every block gets braces, so adding a line to an if body cannot fall outside it.
+    curly: "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",

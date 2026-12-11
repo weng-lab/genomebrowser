@@ -19,9 +19,13 @@ function mockFiles(
 ) {
   const mock = vi.fn<typeof fetch>(async (input, init) => {
     init?.signal?.throwIfAborted();
-    if (requestUrl(input) === indexUrl) return new Response(bai.slice(), { status: 200 });
+    if (requestUrl(input) === indexUrl) {
+      return new Response(bai.slice(), { status: 200 });
+    }
     const held = await hold?.(init!.signal!);
-    if (held) return held;
+    if (held) {
+      return held;
+    }
     const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get("range")!);
     const start = Number(range![1]);
     const end = Math.min(Number(range![2]), bam.length - 1);
@@ -147,7 +151,9 @@ function fixture(
     : bgzf(header);
   const split = options.split ? 17 : alignment.length;
   const blocks = [bgzf(alignment.subarray(0, split))];
-  if (options.split) blocks.push(bgzf(alignment.subarray(split)));
+  if (options.split) {
+    blocks.push(bgzf(alignment.subarray(split)));
+  }
   const bam = options.sameBlock
     ? concat(bgzf(concat(header, alignment, alignment)), bgzf(new Uint8Array()))
     : concat(first, ...blocks, bgzf(new Uint8Array()));
@@ -254,7 +260,9 @@ describe("BAM regional reader", () => {
     mock.mockResolvedValueOnce(new Response(bam, { status: 200 }));
     await expect(createBamFile({ url, indexUrl }).read(region)).rejects.toThrow("206");
     mockFiles(bam, bai).mockImplementation(async (input) => {
-      if (requestUrl(input) === indexUrl) return new Response(null, { status: 404 });
+      if (requestUrl(input) === indexUrl) {
+        return new Response(null, { status: 404 });
+      }
       return new Response(bam, {
         status: 206,
         headers: { "Content-Range": `bytes 0-${bam.length - 1}/${bam.length}` },
@@ -343,10 +351,18 @@ describe("BAM regional reader", () => {
     const good = fixture();
     const bam = good.bam.slice();
     let bai = good.bai.slice();
-    if (kind === "bgzf") bam[0] = 0;
-    if (kind === "bai") bai[0] = 0;
-    if (kind === "truncated") bai = bai.slice(0, -1);
-    if (kind === "mismatch") bai = concat(int(0x01494142), int(0));
+    if (kind === "bgzf") {
+      bam[0] = 0;
+    }
+    if (kind === "bai") {
+      bai[0] = 0;
+    }
+    if (kind === "truncated") {
+      bai = bai.slice(0, -1);
+    }
+    if (kind === "mismatch") {
+      bai = concat(int(0x01494142), int(0));
+    }
     mockFiles(bam, bai);
     const file = createBamFile({ url, indexUrl });
     await expect(file.read(region)).rejects.toThrow(message);
@@ -366,8 +382,9 @@ describe("BAM regional reader", () => {
       [10, 10, ordered],
       [0, 2 ** 29 + 1, "BAI regions must end at or before 2^29"],
       [0.5, 10, "Region coordinates must be finite integers"],
-    ] as const)
+    ] as const) {
       await expect(file.read({ ...region, start, end })).rejects.toThrow(message);
+    }
     expect(mock).not.toHaveBeenCalled();
   });
   it("reads the offline UCSC example across multiple BGZF blocks", async () => {
@@ -573,18 +590,26 @@ describe("BAM index check", () => {
     const serveBam = fetchMock.getMockImplementation()!;
     const sent = { bytes: 0 };
     fetchMock.mockImplementation(async (input, init) => {
-      if (requestUrl(input) !== indexUrl) return serveBam(input, init);
+      if (requestUrl(input) !== indexUrl) {
+        return serveBam(input, init);
+      }
       const signal = init?.signal ?? undefined;
       signal?.throwIfAborted();
-      if (typeof index === "number") return new Response(null, { status: index });
+      if (typeof index === "number") {
+        return new Response(null, { status: index });
+      }
       let offset = 0;
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
           signal?.addEventListener("abort", () => controller.error(signal.reason));
         },
         pull(controller) {
-          if (stall) return stall();
-          if (offset >= index.length) return controller.close();
+          if (stall) {
+            return stall();
+          }
+          if (offset >= index.length) {
+            return controller.close();
+          }
           const chunk = index.slice(offset, offset + 1024);
           offset += chunk.length;
           sent.bytes += chunk.length;

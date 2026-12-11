@@ -48,7 +48,9 @@ function button(label: string) {
   const element = document.querySelector<HTMLElement>(
     `button[aria-label="${label}"], [role="button"][aria-label="${label}"]`,
   );
-  if (!element) throw new Error(`Missing control: ${label}`);
+  if (!element) {
+    throw new Error(`Missing control: ${label}`);
+  }
   return element;
 }
 async function click(label: string) {

@@ -33,7 +33,9 @@ export function ValueMarkerCell({
   value: unknown;
   marker: ValueMarkerConfig | undefined;
 }) {
-  if (!marker) return <DataGridCellValue value={value} />;
+  if (!marker) {
+    return <DataGridCellValue value={value} />;
+  }
 
   return (
     <Box

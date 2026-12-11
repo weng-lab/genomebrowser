@@ -37,10 +37,14 @@ export function NameAndColor({
         onChange={(event) => {
           setName(event.target.value);
           const trimmed = event.target.value.trim();
-          if (trimmed) onRename(trimmed);
+          if (trimmed) {
+            onRename(trimmed);
+          }
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter") onDone();
+          if (event.key === "Enter") {
+            onDone();
+          }
         }}
         placeholder={nameLabel}
         size="small"

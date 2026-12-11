@@ -12,7 +12,9 @@ export function getOrderedSelectedRows(
 }
 
 function flattenGroups(rows: CollectionGridRow[], fields: readonly string[]): CollectionGridRow[] {
-  if (fields.length === 0) return rows;
+  if (fields.length === 0) {
+    return rows;
+  }
 
   const { ungrouped, groups } = groupRows(rows, fields);
   return [...ungrouped, ...groups.flatMap((group) => flattenGroups(group.rows, group.fields))];

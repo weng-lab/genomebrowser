@@ -181,7 +181,9 @@ export function MenuAction({
       autoFocus={autoFocus}
       disabled={disabled}
       onClick={(event) => {
-        if (!keepOpen) close?.();
+        if (!keepOpen) {
+          close?.();
+        }
         onClick(event);
       }}
       sx={danger ? { color: "error.main" } : undefined}

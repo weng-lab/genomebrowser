@@ -81,10 +81,14 @@ export async function startAgentAuthorizationServer() {
     const handle = async () => {
       const headers = new Headers();
       for (const [name, value] of Object.entries(incoming.headers)) {
-        if (typeof value === "string") headers.set(name, value);
+        if (typeof value === "string") {
+          headers.set(name, value);
+        }
       }
       const chunks: Buffer[] = [];
-      for await (const chunk of incoming) chunks.push(Buffer.from(chunk));
+      for await (const chunk of incoming) {
+        chunks.push(Buffer.from(chunk));
+      }
       const abort = new AbortController();
       outgoing.on("close", () => abort.abort());
       const request = new NextRequest(`http://${incoming.headers.host}${incoming.url}`, {
@@ -96,14 +100,24 @@ export async function startAgentAuthorizationServer() {
       const id = request.nextUrl.pathname.split("/")[3];
       const params = { params: Promise.resolve({ id }) };
       const route = () => {
-        if (request.nextUrl.pathname === "/api/mcp") return mcp(request);
-        if (request.nextUrl.pathname.endsWith("/agent-context"))
+        if (request.nextUrl.pathname === "/api/mcp") {
+          return mcp(request);
+        }
+        if (request.nextUrl.pathname.endsWith("/agent-context")) {
           return context.GET(request, params);
-        if (request.method === "DELETE" && request.nextUrl.pathname === `/api/sessions/${id}`)
+        }
+        if (request.method === "DELETE" && request.nextUrl.pathname === `/api/sessions/${id}`) {
           return session.DELETE(request, params);
-        if (!request.nextUrl.pathname.endsWith("/agent-thread")) return GET(request, params);
-        if (request.method === "POST") return thread.POST(request, params);
-        if (request.method === "DELETE") return thread.DELETE(request, params);
+        }
+        if (!request.nextUrl.pathname.endsWith("/agent-thread")) {
+          return GET(request, params);
+        }
+        if (request.method === "POST") {
+          return thread.POST(request, params);
+        }
+        if (request.method === "DELETE") {
+          return thread.DELETE(request, params);
+        }
         return thread.GET(request, params);
       };
       const response = await authenticated(request, route);
@@ -120,7 +134,9 @@ export async function startAgentAuthorizationServer() {
     server.listen(0, "127.0.0.1", resolve);
   });
   const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Missing auth server address");
+  if (!address || typeof address === "string") {
+    throw new Error("Missing auth server address");
+  }
 
   return {
     origin: `http://127.0.0.1:${address.port}`,

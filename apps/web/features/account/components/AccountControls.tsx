@@ -51,7 +51,9 @@ export function AccountControls({ beforeAccountChange }: AccountControlsProps = 
     } finally {
       setLeaving(false);
     }
-    if (outcome === "unsaved") setUnsaved(() => change);
+    if (outcome === "unsaved") {
+      setUnsaved(() => change);
+    }
   }
 
   return (

@@ -32,7 +32,9 @@ export function createReport(
   instances: Map<string, InstanceRenders>,
 ): RenderReport {
   const totals = new Map<string, number>();
-  for (const name of mounted) totals.set(name, 0);
+  for (const name of mounted) {
+    totals.set(name, 0);
+  }
   for (const { name, renders } of instances.values()) {
     totals.set(name, (totals.get(name) ?? 0) + renders);
   }

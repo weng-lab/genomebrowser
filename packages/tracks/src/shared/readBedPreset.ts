@@ -14,7 +14,9 @@ export async function readBedPreset(
   try {
     return await readCachedBigBedRows(resources, url, bedSchemas[selected], region, signal);
   } catch (error) {
-    if (!(error instanceof BigBedParseError)) throw error;
+    if (!(error instanceof BigBedParseError)) {
+      throw error;
+    }
     throw new Error(
       `${error.message} Selected schema: ${selected}${preset === undefined ? " (default)" : ""}. Check config.bedSchema against the file's column layout.`,
       { cause: error },

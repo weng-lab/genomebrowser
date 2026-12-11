@@ -41,7 +41,9 @@ function SessionAlert() {
   const conflict = useSession((session) => session.saveStatus === "conflict");
   const overwrite = useSession((session) => session.overwrite);
   const close = useSession((session) => session.close);
-  if (!error && !unsaveable) return null;
+  if (!error && !unsaveable) {
+    return null;
+  }
   return (
     <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1, mb: 1 }}>
       {error && (
@@ -69,9 +71,13 @@ function NoSession({ sessionId }: { sessionId?: string }) {
   const failed = useSession((session) => session.error !== undefined);
   const open = useSession((session) => session.open);
   let message = "Open a recent session or create one from the menu beside the title.";
-  if (status === "signed-out") message = "Sign in to open and save sessions.";
-  else if (opening || (sessionId && !failed)) message = "Opening session…";
-  else if (status === "loading") message = "Loading sessions…";
+  if (status === "signed-out") {
+    message = "Sign in to open and save sessions.";
+  } else if (opening || (sessionId && !failed)) {
+    message = "Opening session…";
+  } else if (status === "loading") {
+    message = "Loading sessions…";
+  }
   return (
     <StatusMessage
       message={message}

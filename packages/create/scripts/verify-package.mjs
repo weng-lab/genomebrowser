@@ -20,7 +20,9 @@ for (const requiredPath of [
   "template/package.json",
   "template/src/App.tsx",
 ]) {
-  if (!paths.has(requiredPath)) throw new Error(`Package is missing ${requiredPath}`);
+  if (!paths.has(requiredPath)) {
+    throw new Error(`Package is missing ${requiredPath}`);
+  }
 }
 
 for (const filePath of paths) {

@@ -43,7 +43,9 @@ describe("public track settings authoring API", () => {
       TrackSettingsUrlField,
     ];
 
-    for (const component of components) expect(component).toBeTypeOf("function");
+    for (const component of components) {
+      expect(component).toBeTypeOf("function");
+    }
   });
 
   it("exports each component's package-owned props", () => {

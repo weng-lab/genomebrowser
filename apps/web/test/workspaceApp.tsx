@@ -129,19 +129,23 @@ function Page() {
   const sessionId = /^\/browser\/([^/]+)$/.exec(pathname)?.[1];
   // Like Next, the browser layout persists across browser URLs, and another session ID
   // renders a new page inside it.
-  if (sessionId)
+  if (sessionId) {
     return (
       <BrowserPage>
         <BrowserSessionView key={sessionId} sessionId={sessionId} />
       </BrowserPage>
     );
-  if (pathname === "/browser")
+  }
+  if (pathname === "/browser") {
     return (
       <BrowserPage>
         <BrowserIndexPage />
       </BrowserPage>
     );
-  if (pathname === "/settings") return <SettingsPage />;
+  }
+  if (pathname === "/settings") {
+    return <SettingsPage />;
+  }
   return <CollectionsPage />;
 }
 

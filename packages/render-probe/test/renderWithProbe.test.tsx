@@ -120,7 +120,9 @@ describe("several commits in one window", () => {
     const [count, setCount] = useState(0);
     bump = () => setCount((value) => value + 1);
     useEffect(() => {
-      if (count % 2 === 1) setCount(count + 1);
+      if (count % 2 === 1) {
+        setCount(count + 1);
+      }
     }, [count]);
     return <Child />;
   }
@@ -341,7 +343,9 @@ describe("async settling", () => {
       (async () => {
         await Promise.resolve();
         const next = await Promise.resolve(id * 10);
-        if (current) setValue(next);
+        if (current) {
+          setValue(next);
+        }
       })().catch(() => {});
       return () => {
         current = false;

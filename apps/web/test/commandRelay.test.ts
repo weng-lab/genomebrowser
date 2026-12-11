@@ -42,7 +42,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const commands = relay();
     const id = session();
     const tab = await attachTab(commands, id);
-    if (tab === "taken") throw new Error("Tab was refused");
+    if (tab === "taken") {
+      throw new Error("Tab was refused");
+    }
 
     const result = commands.dispatch(id, setRegion, never());
     const command = await tab.command();
@@ -70,7 +72,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const agentServer = relay({ namespace });
     const id = session();
     const tab = await attachTab(tabServer, id);
-    if (tab === "taken") throw new Error("Tab was refused");
+    if (tab === "taken") {
+      throw new Error("Tab was refused");
+    }
 
     const result = agentServer.dispatch(id, setRegion, never());
     const { commandId } = await tab.command();
@@ -98,16 +102,19 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const other = relay(options);
     const id = session();
     const tab = await attachTab(commands, id);
-    if (tab === "taken") throw new Error("Tab was refused");
+    if (tab === "taken") {
+      throw new Error("Tab was refused");
+    }
     const first = commands.dispatch(id, setRegion, never());
     const second = other.dispatch(id, setRegion, never());
     const firstId = (await tab.command()).commandId;
     const secondId = (await tab.command()).commandId;
-    for (const instance of [commands, other])
+    for (const instance of [commands, other]) {
       expect(await instance.dispatch(id, setRegion, never())).toMatchObject({
         ok: false,
         code: "BUSY",
       });
+    }
     // Other sessions have their own limit.
     expect(await commands.dispatch(session(), setRegion, never())).toMatchObject({
       code: "NOT_CONNECTED",
@@ -126,13 +133,16 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
             setTimeout(() => resolve(false), 200);
           }),
         ]);
-        if (!busy) third = result;
+        if (!busy) {
+          third = result;
+        }
         return busy;
       })
       .toBe(false);
     const thirdId = (await tab.command()).commandId;
-    for (const commandId of [secondId, thirdId])
+    for (const commandId of [secondId, thirdId]) {
       await commands.reply(id, { commandId, result: { ok: true, value: 2 } });
+    }
     expect(await Promise.all([first, second, third])).toEqual([
       { ok: true, value: expect.any(Number) },
       { ok: true, value: expect.any(Number) },
@@ -145,7 +155,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const commands = relay({ namespace, maxPendingPerSession: 1 });
     const id = session();
     const tab = await attachTab(commands, id);
-    if (tab === "taken") throw new Error("Tab was refused");
+    if (tab === "taken") {
+      throw new Error("Tab was refused");
+    }
     // An instance that stopped mid-command leaves its entry behind, without cleanup.
     const redis = createClient({ url: testRedisUrl });
     await redis.connect();
@@ -170,7 +182,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const commands = relay({ namespace });
     const id = session();
     const tab = await attachTab(commands, id);
-    if (tab === "taken") throw new Error("Tab was refused");
+    if (tab === "taken") {
+      throw new Error("Tab was refused");
+    }
     const long = commands.dispatch(id, setRegion, never(), { timeoutMs: 10_000 });
     await tab.command();
     const short = commands.dispatch(id, setRegion, never());
@@ -196,7 +210,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
       });
       const closing = commands.close();
       const tab = await attaching;
-      if (typeof tab !== "string") await tab.ended;
+      if (typeof tab !== "string") {
+        await tab.ended;
+      }
       await closing;
     }
   }, 10_000);
@@ -214,7 +230,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const commands = relay();
     const id = session();
     const first = await attachTab(commands, id);
-    if (first === "taken") throw new Error("Tab was refused");
+    if (first === "taken") {
+      throw new Error("Tab was refused");
+    }
     expect(await attachTab(commands, id)).toBe("taken");
 
     first.close();
@@ -227,12 +245,16 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const id = session();
     const tabId = crypto.randomUUID();
     const old = await attachTab(commands, id, tabId);
-    if (old === "taken") throw new Error("Tab was refused");
+    if (old === "taken") {
+      throw new Error("Tab was refused");
+    }
     const pending = commands.dispatch(id, setRegion, never());
     await old.command();
 
     const current = await attachTab(commands, id, tabId);
-    if (current === "taken") throw new Error("Reconnect was refused");
+    if (current === "taken") {
+      throw new Error("Reconnect was refused");
+    }
     // The replaced stream ends, and the command sent to it fails rather than wait or run again.
     await old.ended;
     expect(await pending).toMatchObject({ ok: false, code: "NOT_CONNECTED" });
@@ -249,7 +271,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const commands = relay({ commandTimeoutMs: 5_000 });
     const id = session();
     const tab = await attachTab(commands, id);
-    if (tab === "taken") throw new Error("Tab was refused");
+    if (tab === "taken") {
+      throw new Error("Tab was refused");
+    }
     const started = Date.now();
     const result = commands.dispatch(id, setRegion, never());
     await tab.command();
@@ -262,7 +286,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const commands = relay({ commandTimeoutMs: 5_000 });
     const id = session();
     const tab = await attachTab(commands, id);
-    if (tab === "taken") throw new Error("Tab was refused");
+    if (tab === "taken") {
+      throw new Error("Tab was refused");
+    }
     const caller = new AbortController();
     const result = commands.dispatch(id, setRegion, caller.signal);
     const { commandId } = await tab.command();
@@ -278,7 +304,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const commands = relay({ commandTimeoutMs: 300 });
     const id = session();
     const tab = await attachTab(commands, id);
-    if (tab === "taken") throw new Error("Tab was refused");
+    if (tab === "taken") {
+      throw new Error("Tab was refused");
+    }
     const result = commands.dispatch(id, setRegion, never());
     const { commandId, expiresAt } = await tab.command();
     expect(expiresAt).toBeLessThanOrEqual(Date.now() + 300);
@@ -290,7 +318,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const commands = relay({ commandTimeoutMs: 300 });
     const id = session();
     const tab = await attachTab(commands, id);
-    if (tab === "taken") throw new Error("Tab was refused");
+    if (tab === "taken") {
+      throw new Error("Tab was refused");
+    }
     const started = Date.now();
     const result = commands.dispatch(id, setRegion, never(), { timeoutMs: 2_000 });
     const { commandId, expiresAt } = await tab.command();
@@ -308,7 +338,9 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     const commands = relay({ streamLifetimeMs: 200 });
     const id = session();
     const tab = await attachTab(commands, id);
-    if (tab === "taken") throw new Error("Tab was refused");
+    if (tab === "taken") {
+      throw new Error("Tab was refused");
+    }
     await tab.ended;
     await expect.poll(() => attachTab(commands, id)).not.toBe("taken");
   });

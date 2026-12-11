@@ -121,7 +121,9 @@ describe("BigBed parse guidance", () => {
   it.each([undefined, "bed9"] as const)("explains the selected preset %s", async (preset) => {
     const { BigBedParseError } = await import("@weng-lab/genomic-reader");
     const result = bedSchemas.bed9.shape.color.safeParse("61.1871");
-    if (result.success) throw new Error("Expected an invalid color");
+    if (result.success) {
+      throw new Error("Expected an invalid color");
+    }
     const error = new BigBedParseError(result.error, {
       region: { chromosome: "chr12", start: 53379407, end: 53380249 },
       column: 9,
@@ -137,8 +139,9 @@ describe("BigBed parse guidance", () => {
       track: { ...context.track, config: { ...context.track.config, bedSchema: preset } },
     }).catch((caught: unknown) => caught);
     expect(failure).toBeInstanceOf(Error);
-    if (!(failure instanceof Error))
+    if (!(failure instanceof Error)) {
       throw new Error("Expected fetchBigBed to reject with an Error");
+    }
     expect(failure.message).toContain('Column 9 (color): received "61.1871"');
     expect(failure.message).toContain("Expected itemRgb as 0 or R,G,B");
     expect(failure.message).toContain(

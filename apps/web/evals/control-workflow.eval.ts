@@ -36,9 +36,12 @@ type SortInput = { by?: { field?: string }[] };
 /** Whether the tool calls tag the added track project=eval, with the add or in a call of its own. */
 function tagsTheTrack(made: readonly { name: string; input?: unknown }[]) {
   return made.some(({ name, input }) => {
-    if (name === tool("add_tracks_from_urls"))
+    if (name === tool("add_tracks_from_urls")) {
       return (input as AddInput).tracks?.[0]?.metadata?.project === "eval";
-    if (name !== tool("set_track_metadata")) return false;
+    }
+    if (name !== tool("set_track_metadata")) {
+      return false;
+    }
     const { trackIds, set } = input as TagInput;
     return trackIds?.length === 1 && trackIds[0] === "added" && set?.project === "eval";
   });

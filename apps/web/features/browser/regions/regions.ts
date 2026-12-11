@@ -86,10 +86,13 @@ export function setRegionsColor(
   color: string,
   { show = false } = {},
 ): SetRegionsColorResult {
-  if (!isHexColor(color))
+  if (!isHexColor(color)) {
     return { ok: false, code: "INVALID_COLOR", error: `${hexColorMessage}: ${color}` };
+  }
   return updateRegions(browserStore, ids, (highlight) => {
-    if (!show) return { ...highlight, color };
+    if (!show) {
+      return { ...highlight, color };
+    }
     const { hidden: _hidden, ...shown } = highlight;
     return { ...shown, color };
   });
@@ -98,7 +101,9 @@ export function setRegionsColor(
 /** Renames a region. A blank name is ignored, keeping the one it has. */
 export function renameRegion(browserStore: BrowserStoreInstance, id: string, name: string) {
   const trimmed = name.trim();
-  if (!trimmed) return { ok: true } as const;
+  if (!trimmed) {
+    return { ok: true } as const;
+  }
   return updateRegions(browserStore, [id], (highlight) => ({ ...highlight, name: trimmed }));
 }
 
@@ -116,7 +121,9 @@ export function setRegionColor(
   id: string,
   color: string | null,
 ): SetRegionsColorResult {
-  if (color === null) return setRegionsHidden(browserStore, [id], true);
+  if (color === null) {
+    return setRegionsHidden(browserStore, [id], true);
+  }
   return setRegionsColor(browserStore, [id], color, { show: true });
 }
 
@@ -154,15 +161,20 @@ export function regionFromText(text: string, assembly: AssemblyDefinition): Regi
     return { ok: false, error: regionTextFormat };
   }
   const chromosome = chromosomeNamed(typed.chromosome, assembly);
-  if (chromosome === undefined)
+  if (chromosome === undefined) {
     return { ok: false, error: `${typed.chromosome} is not a chromosome in ${assembly.id}` };
+  }
   const result = normalizeRegion({ ...typed, chromosome }, assembly);
-  if (result.ok && !result.clamped) return { ok: true, region: result.region };
-  if (!result.ok && (result.code === "REVERSED_REGION" || result.code === "ZERO_WIDTH_REGION"))
+  if (result.ok && !result.clamped) {
+    return { ok: true, region: result.region };
+  }
+  if (!result.ok && (result.code === "REVERSED_REGION" || result.code === "ZERO_WIDTH_REGION")) {
     return { ok: false, error: "End must be after start" };
+  }
   // Positions too large to count exactly are not coordinates at all.
-  if (!result.ok && result.code !== "OUTSIDE_CHROMOSOME")
+  if (!result.ok && result.code !== "OUTSIDE_CHROMOSOME") {
     return { ok: false, error: regionTextFormat };
+  }
   const length = formatPosition(assembly.chromosomes[chromosome]);
   return {
     ok: false,
@@ -175,7 +187,9 @@ export function regionFromText(text: string, assembly: AssemblyDefinition): Regi
  * names ignoring case. Names that differ only in case are never mistaken for each other.
  */
 function chromosomeNamed(typed: string, assembly: AssemblyDefinition) {
-  if (Object.hasOwn(assembly.chromosomes, typed)) return typed;
+  if (Object.hasOwn(assembly.chromosomes, typed)) {
+    return typed;
+  }
   const folded = typed.toLowerCase();
   const matches = Object.keys(assembly.chromosomes).filter((name) => name.toLowerCase() === folded);
   return matches.length === 1 ? matches[0] : undefined;

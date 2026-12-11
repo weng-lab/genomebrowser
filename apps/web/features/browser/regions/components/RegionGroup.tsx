@@ -280,7 +280,9 @@ function GroupActions({
                 disabled={color === null || group.regionIds.length === 0}
                 onClick={() => {
                   close();
-                  if (color) setRegionsColor(browserStore, group.regionIds, color);
+                  if (color) {
+                    setRegionsColor(browserStore, group.regionIds, color);
+                  }
                 }}
               >
                 <ListItemIcon>

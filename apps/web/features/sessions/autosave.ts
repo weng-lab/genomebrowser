@@ -97,7 +97,9 @@ function statusOf(phase: WritePhase): { status: SaveStatus; failure?: SessionReq
 }
 
 function sameLocal(a: LocalSnapshot, b: LocalSnapshot): boolean {
-  if (a.tag !== b.tag) return false;
+  if (a.tag !== b.tag) {
+    return false;
+  }
   return a.tag === "unserializable" || (b.tag === "valid" && a.key === b.key);
 }
 
@@ -157,7 +159,9 @@ function transitionWriteFailure(
     }
     return { tag: "refused", bodyKey: writing.pending.bodyKey, failure };
   }
-  if (failure.code === "CONFLICT") return { tag: "conflict", failure };
+  if (failure.code === "CONFLICT") {
+    return { tag: "conflict", failure };
+  }
   return { tag: "ended", failure };
 }
 
@@ -175,8 +179,12 @@ function transitionAfterReconcile(
     now: number;
   },
 ): WritePhase {
-  if (!hasPendingLocal || reconciledKey === savedKey) return { tag: "saved" };
-  if (phase.tag === "refused" && phase.bodyKey === reconciledKey) return phase;
+  if (!hasPendingLocal || reconciledKey === savedKey) {
+    return { tag: "saved" };
+  }
+  if (phase.tag === "refused" && phase.bodyKey === reconciledKey) {
+    return phase;
+  }
   const editedAt = phase.tag === "writing" || phase.tag === "dirty" ? phase.editedAt : now;
   return { tag: "dirty", editedAt };
 }
@@ -271,13 +279,16 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
   function settle(failure?: SessionRequestError) {
     const resolved = waiters;
     waiters = [];
-    for (const waiter of resolved)
+    for (const waiter of resolved) {
       Deferred.doneUnsafe(waiter, failure ? Effect.fail(failure) : Effect.void);
+    }
     urgent.closeUnsafe();
   }
 
   function endWith(failure: SessionRequestError) {
-    if (state.phase.tag === "ended") return;
+    if (state.phase.tag === "ended") {
+      return;
+    }
     state.phase = { tag: "ended", failure };
     settle(failure);
     report();
@@ -285,9 +296,13 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
 
   /** Record the stores' current synced state; schedule a write when it changed. */
   function changed() {
-    if (state.phase.tag === "ended" || state.applyingRemote) return;
+    if (state.phase.tag === "ended" || state.applyingRemote) {
+      return;
+    }
     const next = readLocal();
-    if (sameLocal(next, state.local)) return;
+    if (sameLocal(next, state.local)) {
+      return;
+    }
     state.local = next;
     state.phase = transitionLocalChange(
       state.phase,
@@ -296,9 +311,13 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
       clock.currentTimeMillisUnsafe(),
     );
 
-    if (state.phase.tag === "saved") settle();
+    if (state.phase.tag === "saved") {
+      settle();
+    }
     report();
-    if (state.phase.tag === "dirty") Queue.offerUnsafe(edits, undefined);
+    if (state.phase.tag === "dirty") {
+      Queue.offerUnsafe(edits, undefined);
+    }
     syncIfBehind();
   }
 
@@ -313,13 +332,17 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
     baseForPending: SessionDocument,
     { fromWrite }: { fromWrite: boolean },
   ) {
-    if (state.phase.tag === "ended" || state.phase.tag === "conflict") return;
+    if (state.phase.tag === "ended" || state.phase.tag === "conflict") {
+      return;
+    }
 
     const liveLocal = readLocal();
     if (liveLocal.tag === "unserializable") {
       // Do not overwrite unsaveable local work; defer reconciliation until local stores serialize.
       state.local = liveLocal;
-      if (remote.revision > state.targetRevision) state.targetRevision = remote.revision;
+      if (remote.revision > state.targetRevision) {
+        state.targetRevision = remote.revision;
+      }
       state.phase = { tag: "refused", bodyKey: undefined, failure: unsaveable };
       settle(unsaveable);
       report();
@@ -330,8 +353,11 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
       if (fromWrite && state.phase.tag === "writing") {
         state.phase = phaseFromLocal(state.local, state.savedKey, state.phase.editedAt);
       }
-      if (state.phase.tag === "saved") settle();
-      else if (state.phase.tag === "dirty") Queue.offerUnsafe(edits, undefined);
+      if (state.phase.tag === "saved") {
+        settle();
+      } else if (state.phase.tag === "dirty") {
+        Queue.offerUnsafe(edits, undefined);
+      }
       report();
       return;
     }
@@ -344,7 +370,9 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
       try {
         target = applySessionPatch(incoming, pendingLocal);
       } catch (error) {
-        if (!(error instanceof ZodError)) throw error;
+        if (!(error instanceof ZodError)) {
+          throw error;
+        }
         state.local = liveLocal;
         state.targetRevision = Math.max(state.targetRevision, remote.revision);
         state.phase = { tag: "refused", bodyKey: liveLocal.key, failure: unsaveable };
@@ -357,7 +385,9 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
     state.applyingRemote = true;
     try {
       applyRemoteSnapshot(stores, target.snapshot);
-      if (target.name !== options.name()) onRemoteRename?.(target.name);
+      if (target.name !== options.name()) {
+        onRemoteRename?.(target.name);
+      }
       const reconciled = currentDoc();
       reconciledKey = syncKey(reconciled);
       state.local = { tag: "valid", doc: reconciled, key: reconciledKey };
@@ -378,8 +408,11 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
 
     const { snapshot: _snapshot, ...metadata } = remote;
     onSaved(metadata);
-    if (state.phase.tag === "saved") settle();
-    else if (state.phase.tag === "dirty") Queue.offerUnsafe(edits, undefined);
+    if (state.phase.tag === "saved") {
+      settle();
+    } else if (state.phase.tag === "dirty") {
+      Queue.offerUnsafe(edits, undefined);
+    }
     report();
     syncIfBehind();
   }
@@ -390,7 +423,9 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
    */
   const loadRemote = Effect.gen(function* () {
     const loaded = yield* Effect.result(transport.load(id));
-    if (state.phase.tag === "ended") return { tag: "ended" } as const;
+    if (state.phase.tag === "ended") {
+      return { tag: "ended" } as const;
+    }
     if (Result.isFailure(loaded)) {
       if (isTerminalLoadError(loaded.failure)) {
         endWith(loaded.failure);
@@ -420,7 +455,9 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
     ) {
       return settle(state.phase.failure);
     }
-    if (state.phase.tag === "saved" || state.phase.tag === "writing") return settle();
+    if (state.phase.tag === "saved" || state.phase.tag === "writing") {
+      return settle();
+    }
 
     let pending: PendingPatch;
     let failures: number;
@@ -464,7 +501,9 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
     const result = yield* Effect.result(
       transport.patch(id, { clientId, saveId: pending.saveId, patch: pending.patch }),
     );
-    if (state.phase.tag !== "writing" || state.phase.pending !== pending) return;
+    if (state.phase.tag !== "writing" || state.phase.pending !== pending) {
+      return;
+    }
 
     if (Result.isSuccess(result)) {
       reconcileRemote(result.success, pending.input, { fromWrite: true });
@@ -505,12 +544,16 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
         yield* Queue.take(syncRequests);
         while (canSyncRemote() && state.targetRevision > state.revision) {
           const outcome = yield* loadRemote;
-          if (outcome.tag === "stop" || outcome.tag === "ended") break;
+          if (outcome.tag === "stop" || outcome.tag === "ended") {
+            break;
+          }
           if (outcome.tag === "retry") {
             yield* Effect.sleep(1000);
             continue;
           }
-          if (outcome.revision >= state.targetRevision) break;
+          if (outcome.revision >= state.targetRevision) {
+            break;
+          }
         }
       }
     });
@@ -533,24 +576,38 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
                 }),
             );
             source.onopen = () => {
-              if (active) streamFailures = 0;
+              if (active) {
+                streamFailures = 0;
+              }
             };
             source.addEventListener("updated", (message: MessageEvent<string>) => {
-              if (!active || state.phase.tag === "ended") return;
+              if (!active || state.phase.tag === "ended") {
+                return;
+              }
               streamFailures = 0;
               const parsed = sessionEventSchema.safeParse(parseJson(message.data));
-              if (!parsed.success || parsed.data.type !== "updated") return;
+              if (!parsed.success || parsed.data.type !== "updated") {
+                return;
+              }
               const { revision: incomingRevision, sourceClientId } = parsed.data;
-              if (sourceClientId === clientId || incomingRevision <= state.revision) return;
+              if (sourceClientId === clientId || incomingRevision <= state.revision) {
+                return;
+              }
               if (incomingRevision > state.targetRevision) {
                 state.targetRevision = incomingRevision;
-                if (canSyncRemote()) Queue.offerUnsafe(syncRequests, undefined);
+                if (canSyncRemote()) {
+                  Queue.offerUnsafe(syncRequests, undefined);
+                }
               }
             });
             source.addEventListener("deleted", (message: MessageEvent<string>) => {
-              if (!active || state.phase.tag === "ended") return;
+              if (!active || state.phase.tag === "ended") {
+                return;
+              }
               const parsed = sessionEventSchema.safeParse(parseJson(message.data));
-              if (!parsed.success || parsed.data.type !== "deleted") return;
+              if (!parsed.success || parsed.data.type !== "deleted") {
+                return;
+              }
               endWith(
                 new SessionRequestError({
                   code: "NOT_FOUND",
@@ -560,24 +617,32 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
               restart();
             });
             source.onerror = () => {
-              if (!active) return;
+              if (!active) {
+                return;
+              }
               streamErrored = true;
               restart();
             };
             yield* Deferred.await(reconnect);
           }),
         );
-        if (state.phase.tag === "ended") return yield* Effect.never;
+        if (state.phase.tag === "ended") {
+          return yield* Effect.never;
+        }
         if (streamErrored) {
           // EventSource hides HTTP status codes (e.g. 404 after deletion while offline,
           // or 401 after sign-out). Revalidate so terminal failures stop reconnecting.
           const outcome = yield* loadRemote;
-          if (outcome.tag === "ended") return yield* Effect.never;
+          if (outcome.tag === "ended") {
+            return yield* Effect.never;
+          }
         }
         streamFailures += 1;
         // Wake immediately if the browser comes back online during backoff.
         const online = Effect.callback<void>((resume) => {
-          if (typeof window === "undefined") return;
+          if (typeof window === "undefined") {
+            return;
+          }
           const wake = () => resume(Effect.void);
           window.addEventListener("online", wake, { once: true });
           return Effect.sync(() => window.removeEventListener("online", wake));
@@ -620,8 +685,12 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
   const flush = Effect.suspend(() => {
     changed();
     const blocked = blockedError(state.phase);
-    if (blocked) return Effect.fail(blocked);
-    if (state.phase.tag === "saved") return Effect.void;
+    if (blocked) {
+      return Effect.fail(blocked);
+    }
+    if (state.phase.tag === "saved") {
+      return Effect.void;
+    }
     const waiter = Deferred.makeUnsafe<void, SessionRequestError>();
     waiters.push(waiter);
     urgent.openUnsafe();
@@ -652,13 +721,19 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
      * unreachable, so callers bound it.
      */
     saved: Effect.gen(function* () {
-      if (Result.isSuccess(yield* Effect.result(flush))) return;
+      if (Result.isSuccess(yield* Effect.result(flush))) {
+        return;
+      }
       // A transient failure retries with backoff on its own, so wait for those writes.
       for (;;) {
         changed();
         const blocked = blockedError(state.phase);
-        if (blocked) return yield* Effect.fail(blocked);
-        if (state.phase.tag === "saved") return;
+        if (blocked) {
+          return yield* Effect.fail(blocked);
+        }
+        if (state.phase.tag === "saved") {
+          return;
+        }
         const settled = Deferred.makeUnsafe<void, SessionRequestError>();
         waiters.push(settled);
         yield* Effect.result(Deferred.await(settled));
@@ -675,9 +750,13 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
     }),
     overwrite: Effect.gen(function* () {
       const resolving = state.phase;
-      if (resolving.tag !== "conflict") return;
+      if (resolving.tag !== "conflict") {
+        return;
+      }
       const loaded = yield* Effect.result(transport.load(id));
-      if (state.phase !== resolving) return;
+      if (state.phase !== resolving) {
+        return;
+      }
       if (Result.isFailure(loaded)) {
         if (loaded.failure.code !== "UNAVAILABLE") {
           state.phase = { tag: "ended", failure: loaded.failure };
@@ -698,7 +777,9 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
       } else if (state.phase.tag === "saved") {
         settle();
       }
-      if (state.targetRevision > state.revision) Queue.offerUnsafe(syncRequests, undefined);
+      if (state.targetRevision > state.revision) {
+        Queue.offerUnsafe(syncRequests, undefined);
+      }
     }),
   };
 });

@@ -111,7 +111,9 @@ describe("row layout conversions", () => {
     const config: unknown = { rowHeight: 12, other: true };
 
     expect(isRowLayoutConfig(config)).toBe(true);
-    if (isRowLayoutConfig(config)) expectTypeOf(config).toMatchTypeOf<RowLayoutConfig>();
+    if (isRowLayoutConfig(config)) {
+      expectTypeOf(config).toMatchTypeOf<RowLayoutConfig>();
+    }
     expect(isRowLayoutConfig({ rowHeight: 0 })).toBe(false);
     expect(isRowLayoutConfig({ rowHeight: Number.POSITIVE_INFINITY })).toBe(false);
     expect(isRowLayoutConfig({ rowHeight: "12" })).toBe(false);

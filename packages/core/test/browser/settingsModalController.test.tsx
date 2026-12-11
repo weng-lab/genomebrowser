@@ -29,7 +29,9 @@ function SignalSettings({ track, updateTrack }: TrackSettingsProps<SignalConfig>
         value={color}
         onChange={(event) => setColor(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter") updateTrack({ config: { clampIndicatorColor: color } });
+          if (event.key === "Enter") {
+            updateTrack({ config: { clampIndicatorColor: color } });
+          }
         }}
       />
     </label>
@@ -53,7 +55,9 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(async () => {
-  if (root) await act(async () => root?.unmount());
+  if (root) {
+    await act(async () => root?.unmount());
+  }
   container?.remove();
   container = undefined;
   root = undefined;
@@ -383,7 +387,9 @@ function colorInput() {
   const candidate = Array.from(container?.querySelectorAll("label") ?? [])
     .find((element) => element.textContent?.includes("Clamp indicator color"))
     ?.querySelector("input");
-  if (!(candidate instanceof HTMLInputElement)) throw new Error("Color input not found");
+  if (!(candidate instanceof HTMLInputElement)) {
+    throw new Error("Color input not found");
+  }
   return candidate;
 }
 
@@ -398,18 +404,24 @@ function acceptedColor(track: AnyTrackInstance | undefined) {
 }
 
 function requireValue<T>(value: T | undefined, message: string): T {
-  if (value === undefined) throw new Error(message);
+  if (value === undefined) {
+    throw new Error(message);
+  }
   return value;
 }
 
 function pinButton() {
   const button = container?.querySelector<HTMLButtonElement>("button[aria-pressed]");
-  if (!button) throw new Error("Pin button not found");
+  if (!button) {
+    throw new Error("Pin button not found");
+  }
   return button;
 }
 
 function removeButton() {
   const button = container?.querySelector<HTMLButtonElement>('[aria-label="Remove track"]');
-  if (!button) throw new Error("Remove button not found");
+  if (!button) {
+    throw new Error("Remove button not found");
+  }
   return button;
 }

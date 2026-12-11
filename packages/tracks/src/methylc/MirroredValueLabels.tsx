@@ -17,7 +17,9 @@ export function MirroredValueLabels({
   align?: "left" | "right";
   prefix?: string;
 }) {
-  if (!plus && !minus) return null;
+  if (!plus && !minus) {
+    return null;
+  }
   return (
     <ValueLabels
       height={height}

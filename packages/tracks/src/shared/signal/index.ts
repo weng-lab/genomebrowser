@@ -15,7 +15,9 @@ export function condenseSignalRecords(
     max: null,
   }));
   const regionWidth = region.end - region.start;
-  if (regionWidth <= 0) return points;
+  if (regionWidth <= 0) {
+    return points;
+  }
 
   for (const record of records) {
     if (
@@ -28,14 +30,18 @@ export function condenseSignalRecords(
 
     const start = Math.max(record.start, region.start);
     const end = Math.min(record.end, region.end);
-    if (start >= end) continue;
+    if (start >= end) {
+      continue;
+    }
 
     const firstPixel = Math.max(0, Math.floor(((start - region.start) * pixelWidth) / regionWidth));
     const lastPixel = Math.min(
       pixelWidth - 1,
       Math.ceil(((end - region.start) * pixelWidth) / regionWidth) - 1,
     );
-    if (firstPixel > lastPixel) continue;
+    if (firstPixel > lastPixel) {
+      continue;
+    }
 
     const min = record.kind === "value" ? record.value : record.min;
     const max = record.kind === "value" ? record.value : record.max;

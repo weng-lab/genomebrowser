@@ -27,10 +27,11 @@ export function checkBedSchemaColumns(
   key: BedSchemaKey,
 ): void {
   const columns = bedSchemaColumns(key);
-  if (header.fieldCount < columns)
+  if (header.fieldCount < columns) {
     throw new TrackFileError(
       "UNREADABLE",
       file.field,
       `The ${file.name} has ${header.fieldCount} columns; ${key} needs ${columns}.`,
     );
+  }
 }

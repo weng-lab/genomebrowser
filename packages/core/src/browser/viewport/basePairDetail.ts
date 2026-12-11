@@ -41,14 +41,18 @@ export function getBasePairDetailStatus(
 /** The hosting browser's shared, width-buffered decision to draw base-pair detail. */
 export function useBasePairDetail(): boolean {
   const source = use(BrowserContext)?.dataController;
-  if (!source) throw new Error("useBasePairDetail must be used within a GenomeBrowser");
+  if (!source) {
+    throw new Error("useBasePairDetail must be used within a GenomeBrowser");
+  }
   return useSyncExternalStore(source.subscribe, source.getBasePairDetail, source.getBasePairDetail);
 }
 
 /** Explain the shared gate and obtain a zoom target using the actual mounted plot width. */
 export function useBasePairDetailStatus(): BasePairDetailStatus {
   const source = use(BrowserContext)?.dataController;
-  if (!source) throw new Error("useBasePairDetailStatus must be used within a GenomeBrowser");
+  if (!source) {
+    throw new Error("useBasePairDetailStatus must be used within a GenomeBrowser");
+  }
   return useSyncExternalStore(
     source.subscribe,
     source.getBasePairDetailStatus,

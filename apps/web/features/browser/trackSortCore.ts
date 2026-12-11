@@ -29,8 +29,11 @@ export function sortTrackList<T extends AnyTrackInstance>(
   const unknown: string[] = [];
   for (const { field, direction = "ascending" } of by) {
     const option = available.get(field);
-    if (option) rules.push({ option, direction });
-    else unknown.push(`"${field}"`);
+    if (option) {
+      rules.push({ option, direction });
+    } else {
+      unknown.push(`"${field}"`);
+    }
   }
   if (unknown.length) {
     const ids = fields.map(({ id }) => `"${id}"`).join(", ");

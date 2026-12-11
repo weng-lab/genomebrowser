@@ -144,7 +144,9 @@ function parseExpandedFields(
   fields: string[],
   label: string,
 ): Pick<BigGenePredPlusV1Source, "tags" | "attributes"> | undefined {
-  if (fields.length === 0) return undefined;
+  if (fields.length === 0) {
+    return undefined;
+  }
   if (fields.length !== 2) {
     throw new Error(
       `Invalid BigGenePred record ${label}: expected either the standard fields or the tags and attributes extension.`,
@@ -180,5 +182,7 @@ function parseAttributes(value: string, label: string): GeneAttributes {
 }
 
 function assertCoordinate(condition: boolean, label: string, message: string): asserts condition {
-  if (!condition) throw new Error(`Invalid BigGenePred record ${label}: ${message}.`);
+  if (!condition) {
+    throw new Error(`Invalid BigGenePred record ${label}: ${message}.`);
+  }
 }

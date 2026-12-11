@@ -125,7 +125,7 @@ export function TrackGrid({
     },
     { field: "source", headerName: "Source", flex: 1, minWidth: 110 },
   ];
-  if (signedIn)
+  if (signedIn) {
     columns.push({
       ...actionsColumn,
       renderCell: ({ row }) => (
@@ -137,6 +137,7 @@ export function TrackGrid({
         />
       ),
     });
+  }
   return (
     <Box
       sx={{
@@ -382,7 +383,7 @@ export function LibraryGrid({
       ),
     },
   ];
-  if (showGroup)
+  if (showGroup) {
     columns.push({
       field: "group",
       headerName: "Group",
@@ -392,6 +393,7 @@ export function LibraryGrid({
       valueOptions: valuesOf(collections, ({ group }) => group.name),
       valueGetter: (_, row) => row.group.name,
     });
+  }
   columns.push(
     { field: "description", headerName: "Description", flex: 3, minWidth: 240 },
     {

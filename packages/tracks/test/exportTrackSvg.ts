@@ -9,13 +9,18 @@ export async function exportTrackSvg(svg: SVGSVGElement) {
       : await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => {
-            if (typeof reader.result === "string") resolve(reader.result);
-            else reject(new Error("Expected exported SVG text"));
+            if (typeof reader.result === "string") {
+              resolve(reader.result);
+            } else {
+              reject(new Error("Expected exported SVG text"));
+            }
           };
           reader.onerror = () => reject(reader.error);
           reader.readAsText(image.blob);
         });
   const ids = new Map<string, string>();
-  for (const match of text.matchAll(/id="(_r_[^" ]+)"/g)) ids.set(match[1], `snapshot-${ids.size}`);
+  for (const match of text.matchAll(/id="(_r_[^" ]+)"/g)) {
+    ids.set(match[1], `snapshot-${ids.size}`);
+  }
   return text.replace(/_r_[\w-]+/g, (id) => ids.get(id) ?? id);
 }

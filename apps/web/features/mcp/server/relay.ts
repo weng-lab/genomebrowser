@@ -130,7 +130,9 @@ const disconnected = () => failure("NOT_CONNECTED", "The browser tab disconnecte
 function aborted<A>(signal: AbortSignal, value: A) {
   return Effect.callback<A>((resume) => {
     const stop = () => resume(Effect.succeed(value));
-    if (signal.aborted) return stop();
+    if (signal.aborted) {
+      return stop();
+    }
     signal.addEventListener("abort", stop, { once: true });
     return Effect.sync(() => signal.removeEventListener("abort", stop));
   });
@@ -160,7 +162,9 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
 
   /** The shared publisher and subscriber. */
   function connect(): Promise<RelayRedisClients> {
-    if (closed) return Promise.reject(new Error("The command relay is closed"));
+    if (closed) {
+      return Promise.reject(new Error("The command relay is closed"));
+    }
     return options.connection.connect();
   }
 
@@ -197,7 +201,9 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
     signal: AbortSignal,
     { timeoutMs: commandTimeoutMs = timeoutMs }: { timeoutMs?: number } = {},
   ): Promise<CommandResult> {
-    if (closed) return Promise.resolve(failure("RELAY_UNAVAILABLE", "The command relay is closed"));
+    if (closed) {
+      return Promise.resolve(failure("RELAY_UNAVAILABLE", "The command relay is closed"));
+    }
     const commandId = randomUUID();
     const expiresAt = Date.now() + commandTimeoutMs;
     let delivered = false;
@@ -220,7 +226,9 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
           arguments: [String(Date.now()), String(maxPending), String(expiresAt), commandId],
         }),
       );
-      if (admitted !== 1) return failure("BUSY", "Too many commands are pending for this session");
+      if (admitted !== 1) {
+        return failure("BUSY", "Too many commands are pending for this session");
+      }
 
       const outcome = yield* Deferred.make<CommandResult>();
       const finish = (result: CommandResult) => Deferred.doneUnsafe(outcome, Exit.succeed(result));
@@ -235,8 +243,11 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
         );
       });
       yield* subscribe(key.disconnected(sessionId), (owner) => {
-        if (owner === target) finish(disconnected());
-        else gone.add(owner);
+        if (owner === target) {
+          finish(disconnected());
+        } else {
+          gone.add(owner);
+        }
       });
       const message: CommandMessage = { commandId, ...command, expiresAt };
       const deliver = Effect.gen(function* () {
@@ -249,9 +260,13 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
             ],
           }),
         );
-        if (typeof owner !== "string") return notOpen();
+        if (typeof owner !== "string") {
+          return notOpen();
+        }
         delivered = true;
-        if (gone.has(owner)) return disconnected();
+        if (gone.has(owner)) {
+          return disconnected();
+        }
         target = owner;
         return yield* Deferred.await(outcome);
       });
@@ -313,7 +328,9 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
     tabId: string,
     signal: AbortSignal,
   ): Promise<ReadableStream<Uint8Array> | "taken"> {
-    if (closed) throw new Error("The command relay is closed");
+    if (closed) {
+      throw new Error("The command relay is closed");
+    }
     const owner = `${tabId}/${randomUUID()}`;
     const scope = Scope.makeUnsafe();
     const ended = Deferred.makeUnsafe<void>();
@@ -352,8 +369,11 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
     const open = Effect.gen(function* () {
       // Receive before holding, so no command published to this connection is missed.
       yield* subscribe(key.connection(sessionId, owner), (message) => {
-        if (message === "end") end();
-        else write(message);
+        if (message === "end") {
+          end();
+        } else {
+          write(message);
+        }
       });
       // Only this connection's own lease is released.
       yield* Effect.addFinalizer(() =>
@@ -385,7 +405,9 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
     );
     if (!Exit.isSuccess(opened) || !opened.value) {
       await Effect.runPromise(Scope.close(scope, Exit.void)).finally(settled);
-      if (Exit.isSuccess(opened)) return "taken";
+      if (Exit.isSuccess(opened)) {
+        return "taken";
+      }
       throw new Error("Could not attach the browser tab", { cause: opened.cause });
     }
 
@@ -403,7 +425,9 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
           Effect.timeoutOrElse({ duration: heartbeatMs, orElse: () => Effect.succeed(0) }),
           Effect.orElseSucceed(() => 0),
         );
-        if (renewed !== 1) end();
+        if (renewed !== 1) {
+          end();
+        }
       }),
     );
     write(": connected\n\n");
@@ -445,11 +469,17 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
 
   async function close() {
     closed = true;
-    for (const stop of dispatches.keys()) stop.abort();
-    for (const end of streams.keys()) end();
+    for (const stop of dispatches.keys()) {
+      stop.abort();
+    }
+    for (const end of streams.keys()) {
+      end();
+    }
     await Promise.allSettled([...dispatches.values(), ...streams.values()]);
     // Let connection cleanup reach Redis before callers close the shared connection.
-    while (cleanups.size) await Promise.allSettled(cleanups);
+    while (cleanups.size) {
+      await Promise.allSettled(cleanups);
+    }
   }
 
   return { dispatch, attach, reply, close };

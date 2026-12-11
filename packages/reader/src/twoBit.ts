@@ -31,14 +31,18 @@ export function createTwoBitFile(options: TwoBitFileOptions): TwoBitFile {
       signal?.throwIfAborted();
       index = loadedIndex;
       const offset = loadedIndex.offsets.get(region.chromosome);
-      if (offset === undefined) return [];
+      if (offset === undefined) {
+        return [];
+      }
       const metadata =
         sequences.get(region.chromosome) ??
         (await readSequenceMetadata(reader, offset, loadedIndex.byteOrder));
       signal?.throwIfAborted();
       sequences.set(region.chromosome, metadata);
       const end = Math.min(region.end, metadata.size);
-      if (region.start >= end) return [];
+      if (region.start >= end) {
+        return [];
+      }
       const firstByte = Math.floor(region.start / 4);
       const bytes = await reader.readExact(
         metadata.packedOffset + BigInt(firstByte),
@@ -83,10 +87,16 @@ async function readIndex(reader: RequestRangeReader): Promise<Index> {
   const signature = new DataView(header.buffer, header.byteOffset, header.byteLength).getUint32(0);
   const byteOrder = signature === SIGNATURE ? "big-endian" : "little-endian";
   const binary = new BinaryReader(header, byteOrder);
-  if (binary.readUint32() !== SIGNATURE) throw new Error("Expected a 2bit file");
-  if (binary.readUint32() !== 0) throw new Error("Unsupported 2bit version (expected version 0)");
+  if (binary.readUint32() !== SIGNATURE) {
+    throw new Error("Expected a 2bit file");
+  }
+  if (binary.readUint32() !== 0) {
+    throw new Error("Unsupported 2bit version (expected version 0)");
+  }
   const count = binary.readUint32();
-  if (binary.readUint32() !== 0) throw new Error("Invalid 2bit reserved header field");
+  if (binary.readUint32() !== 0) {
+    throw new Error("Invalid 2bit reserved header field");
+  }
   const offsets = new Map<string, bigint>();
   let offset = 16n;
   let chunk: Uint8Array = new Uint8Array(0);
@@ -98,21 +108,26 @@ async function readIndex(reader: RequestRangeReader): Promise<Index> {
       cursor = 0;
     }
     const length = chunk[cursor];
-    if (length === 0 || chunk.length - cursor < length + 5)
+    if (length === 0 || chunk.length - cursor < length + 5) {
       throw new Error("Invalid 2bit sequence index");
+    }
     const name = new TextDecoder().decode(chunk.subarray(cursor + 1, cursor + 1 + length));
     const entry = new BinaryReader(
       chunk.subarray(cursor + 1 + length, cursor + length + 5),
       byteOrder,
     );
     const sequenceOffset = BigInt(entry.readUint32());
-    if (offsets.has(name) || sequenceOffset < 16n) throw new Error("Invalid 2bit sequence index");
+    if (offsets.has(name) || sequenceOffset < 16n) {
+      throw new Error("Invalid 2bit sequence index");
+    }
     offsets.set(name, sequenceOffset);
     cursor += length + 5;
     offset += BigInt(length + 5);
   }
   for (const sequenceOffset of offsets.values()) {
-    if (sequenceOffset < offset) throw new Error("2bit sequence overlaps its index");
+    if (sequenceOffset < offset) {
+      throw new Error("2bit sequence overlaps its index");
+    }
   }
   return { byteOrder, offsets };
 }
@@ -134,7 +149,9 @@ async function readSequenceMetadata(
   const masked = await readBlocks(reader, offset, maskCount, size, byteOrder);
   offset += BigInt(maskCount) * 8n;
   const reserved = new BinaryReader(await reader.readExact(offset, 4n), byteOrder);
-  if (reserved.readUint32() !== 0) throw new Error("Invalid 2bit sequence reserved field");
+  if (reserved.readUint32() !== 0) {
+    throw new Error("Invalid 2bit sequence reserved field");
+  }
   const packedOffset = offset + 4n;
   if (
     reader.resourceSize !== undefined &&
@@ -152,8 +169,12 @@ async function readBlocks(
   size: number,
   byteOrder: ByteOrder,
 ): Promise<Block[]> {
-  if (count === 0) return [];
-  if (count > size) throw new Error("Invalid 2bit block count");
+  if (count === 0) {
+    return [];
+  }
+  if (count > size) {
+    throw new Error("Invalid 2bit block count");
+  }
   const binary = new BinaryReader(await reader.readExact(offset, BigInt(count) * 8n), byteOrder);
   const starts = Array.from({ length: count }, () => binary.readUint32());
   return starts.map((start, i) => {

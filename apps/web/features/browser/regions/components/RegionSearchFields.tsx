@@ -99,16 +99,22 @@ export function useRegionSearch(
     },
     /** The region the text gives, or undefined after showing why there is none. */
     read: (): FoundRegion | undefined => {
-      if (text === null) return undefined;
+      if (text === null) {
+        return undefined;
+      }
       const coordinates = regionFromText(text, assembly);
-      if (coordinates.ok) return { region: coordinates.region };
+      if (coordinates.ok) {
+        return { region: coordinates.region };
+      }
       if (!searchAssembly || looksLikeCoordinates(text)) {
         setError(coordinates.error);
         return undefined;
       }
       if (named) {
         const result = normalizeRegion(named.region, assembly);
-        if (result.ok && !result.clamped) return { region: result.region, gene: named.name };
+        if (result.ok && !result.clamped) {
+          return { region: result.region, gene: named.name };
+        }
         setError(`${named.name} does not lie within ${assembly.id}`);
         return undefined;
       }
@@ -171,7 +177,9 @@ export function RegionSearchFields({ search, onCancel, framed }: RegionSearchFie
         inputValue={text}
         onInputChange={(_event, value, reason) => {
           // Choosing a gene puts its name in the box, which then names it exactly.
-          if (reason !== "reset" || value) change(value);
+          if (reason !== "reset" || value) {
+            change(value);
+          }
         }}
         getOptionLabel={(option) => (typeof option === "string" ? option : option.name)}
         // The search has already matched the genes to the text.

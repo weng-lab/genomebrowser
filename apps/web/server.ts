@@ -158,7 +158,9 @@ export async function getAgentSessionService(userId: string): Promise<SessionSer
  */
 export function getCommandRelay(): CommandRelay {
   const url = process.env.REDIS_URL;
-  if (!url) throw new Error("REDIS_URL must be set for agent commands");
+  if (!url) {
+    throw new Error("REDIS_URL must be set for agent commands");
+  }
   return (relay ??= createCommandRelay({
     connection: getSharedRedis(url),
     namespace: agentRedisNamespace(),
@@ -181,7 +183,9 @@ export async function closeServerConnections(): Promise<void> {
   ]);
   await activeRedis?.close();
   const failed = closed.find((result) => result.status === "rejected");
-  if (failed) throw failed.reason;
+  if (failed) {
+    throw failed.reason;
+  }
 }
 
 async function authenticateMcpRequest(request: Request): Promise<McpCaller | null> {

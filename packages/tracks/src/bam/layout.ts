@@ -50,14 +50,16 @@ export function layoutBam(
     const glyph: BamGlyph = { key: repeat ? `${id}:${repeat}` : id, record, start, end };
     // Labels always sit to the right so a read's footprint does not change with the viewport.
     // The renderer fits the inherited font to this reserved width using SVG textLength.
-    if (labeled)
+    if (labeled) {
       glyph.label = { x: end + 5, end: end + 5 + record.readName.length * fontSize * 0.65 };
+    }
     return glyph;
   });
   const visible = (glyph: BamGlyph) => intersectsVisibleRegion(glyph.record, visibleRegion);
   const assignment = new Map<string, number>();
-  if (display === "dense")
+  if (display === "dense") {
     return { rows: [glyphs], visibleRowCount: 1, hiddenCount: 0, rowHeight, fontSize, assignment };
+  }
   // Rows past the limit are not drawn. Coverage and junctions still count their reads.
   const maxRows = config.alignments.maxRows;
   if (display === "full") {
@@ -75,10 +77,15 @@ export function layoutBam(
   let visibleRowCount = 0;
   let hiddenCount = 0;
   for (const glyph of glyphs) {
-    if (!visible(glyph)) continue;
+    if (!visible(glyph)) {
+      continue;
+    }
     const row = assignment.get(glyph.key);
-    if (row === undefined) hiddenCount++;
-    else visibleRowCount = Math.max(visibleRowCount, row + 1);
+    if (row === undefined) {
+      hiddenCount++;
+    } else {
+      visibleRowCount = Math.max(visibleRowCount, row + 1);
+    }
   }
   return { rows, visibleRowCount, hiddenCount, rowHeight, fontSize, assignment };
 }
@@ -96,20 +103,29 @@ function packStableRows(
   // Each row keeps its reads sorted by start so a fit check is a binary search.
   const rows: BamGlyph[][] = [];
   const place = (glyph: BamGlyph, rowIndex: number) => {
-    while (rows.length <= rowIndex) rows.push([]);
+    while (rows.length <= rowIndex) {
+      rows.push([]);
+    }
     const row = rows[rowIndex];
     const [start, end] = bounds(glyph);
     let low = 0;
     let high = row.length;
     while (low < high) {
       const middle = (low + high) >> 1;
-      if (row[middle].start < start) low = middle + 1;
-      else high = middle;
+      if (row[middle].start < start) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
     }
     const before = row[low - 1];
     const after = row[low];
-    if (before && bounds(before)[1] + ROW_GAP > start) return false;
-    if (after && end + ROW_GAP > after.start) return false;
+    if (before && bounds(before)[1] + ROW_GAP > start) {
+      return false;
+    }
+    if (after && end + ROW_GAP > after.start) {
+      return false;
+    }
     row.splice(low, 0, glyph);
     assignment.set(glyph.key, rowIndex);
     return true;
@@ -118,10 +134,16 @@ function packStableRows(
   const pending: BamGlyph[] = [];
   for (const glyph of sorted) {
     const row = previous.get(glyph.key);
-    if (row === undefined || row >= maxRows || !place(glyph, row)) pending.push(glyph);
+    if (row === undefined || row >= maxRows || !place(glyph, row)) {
+      pending.push(glyph);
+    }
   }
   for (const glyph of pending) {
-    for (let row = 0; row < maxRows; row++) if (place(glyph, row)) break;
+    for (let row = 0; row < maxRows; row++) {
+      if (place(glyph, row)) {
+        break;
+      }
+    }
   }
   return rows;
 }

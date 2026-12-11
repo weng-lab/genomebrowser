@@ -41,7 +41,9 @@ export async function readBbiZoomHeaders(
   options?: ExactRangeOptions,
   requestReader?: RequestRangeReader,
 ): Promise<BbiZoomHeader[]> {
-  if (header.zoomLevelCount === 0) return [];
+  if (header.zoomLevelCount === 0) {
+    return [];
+  }
 
   const byteLength = checkedByteLength(
     header.zoomLevelCount,

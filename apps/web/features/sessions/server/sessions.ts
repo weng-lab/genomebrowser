@@ -28,7 +28,9 @@ export class SessionError extends Error {
 
 function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   const result = schema.safeParse(input);
-  if (!result.success) throw new SessionError("INVALID_INPUT", z.prettifyError(result.error));
+  if (!result.success) {
+    throw new SessionError("INVALID_INPUT", z.prettifyError(result.error));
+  }
   return result.data;
 }
 
@@ -83,13 +85,17 @@ export function createSessions({
 }): Sessions {
   async function actingUser() {
     const userId = await identity.userId();
-    if (!userId) throw new SessionError("UNAUTHENTICATED", "Sign in to use saved sessions");
+    if (!userId) {
+      throw new SessionError("UNAUTHENTICATED", "Sign in to use saved sessions");
+    }
     return userId;
   }
 
   function owned(owner: string, id: string) {
     // Only database-generated UUIDs name sessions; any other ID matches nothing.
-    if (!sessionIdSchema.safeParse(id).success) throw notFound();
+    if (!sessionIdSchema.safeParse(id).success) {
+      throw notFound();
+    }
     return and(eq(sessionsTable.id, id), eq(sessionsTable.owner, owner));
   }
 
@@ -122,7 +128,9 @@ export function createSessions({
         ),
       )
       .returning(metadata);
-    if (updated) return { session: { ...updated, snapshot }, applied: true };
+    if (updated) {
+      return { session: { ...updated, snapshot }, applied: true };
+    }
 
     // Nothing was written. Any state read now is one the update could have met.
     const [existing] = await db
@@ -133,7 +141,9 @@ export function createSessions({
       })
       .from(sessionsTable)
       .where(owned(owner, id));
-    if (!existing) throw notFound();
+    if (!existing) {
+      throw notFound();
+    }
     const { recentSaveIds, snapshot: existingSnapshot, ...meta } = existing;
     const isDuplicate = allowInterveningRetry
       ? recentSaveIds.includes(saveId)
@@ -182,7 +192,9 @@ export function createSessions({
         .select({ ...metadata, snapshot: sessionsTable.snapshot })
         .from(sessionsTable)
         .where(owned(owner, id));
-      if (!saved) throw notFound();
+      if (!saved) {
+        throw notFound();
+      }
       return { ...saved, snapshot: sessionSnapshotSchema.parse(saved.snapshot) };
     },
 
@@ -202,7 +214,9 @@ export function createSessions({
         .delete(sessionsTable)
         .where(owned(owner, id))
         .returning({ id: sessionsTable.id });
-      if (removed.length === 0) throw notFound();
+      if (removed.length === 0) {
+        throw notFound();
+      }
     },
 
     async authorize(id) {
@@ -211,7 +225,9 @@ export function createSessions({
         .select({ id: sessionsTable.id })
         .from(sessionsTable)
         .where(owned(owner, id));
-      if (!session) throw notFound();
+      if (!session) {
+        throw notFound();
+      }
     },
   };
 }

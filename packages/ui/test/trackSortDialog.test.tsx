@@ -168,7 +168,9 @@ describe("TrackSortDialog", () => {
       "Mixed: number and text",
       undefined,
     ]);
-    for (const { label } of typedOptions) addOption(label);
+    for (const { label } of typedOptions) {
+      addOption(label);
+    }
     expect(priorityDescriptions()).toEqual([
       "Text · Primary sort",
       "Number · Tiebreaker",
