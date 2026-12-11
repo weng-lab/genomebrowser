@@ -233,6 +233,7 @@ export default {
     "no-fallthrough": "error",
     "array-callback-return": "error",
     "no-self-compare": "error",
+    "prefer-promise-reject-errors": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
     "constructor-super": "error",
