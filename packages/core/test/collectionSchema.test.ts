@@ -196,7 +196,7 @@ describe("TrackSelect collection schemas", () => {
     const resolved: TransformedEntry["config"] = { value: 5, offset: 1 };
     // @ts-expect-error Unknown modules cannot be authored with this module tuple.
     const unknownType: Entry["type"] = "missing";
-    void [mismatched, resolved, unknownType];
+    expectTypeOf([mismatched, resolved, unknownType]).toBeArray();
   });
 
   it("requires the collection format version", () => {

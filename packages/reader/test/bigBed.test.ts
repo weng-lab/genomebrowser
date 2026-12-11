@@ -724,4 +724,4 @@ function verifySchemaTypeRestrictions(): void {
   createBigBedFile({ url, schema: symbolSchema });
 }
 
-void verifySchemaTypeRestrictions;
+expectTypeOf(verifySchemaTypeRestrictions).toBeFunction();

@@ -290,11 +290,11 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
       recursive: true,
     });
 
-    mkdirSync(join(fixture, "node_modules"));
+    // Oxlint finds the type-aware linter through node_modules/.bin.
+    mkdirSync(join(fixture, "node_modules/.bin"), { recursive: true });
     symlinkSync(
-      join(root, "node_modules/oxlint-tsgolint"),
-      join(fixture, "node_modules/oxlint-tsgolint"),
-      "dir",
+      join(root, "node_modules/.bin/tsgolint"),
+      join(fixture, "node_modules/.bin/tsgolint"),
     );
     write(
       "tsconfig.json",

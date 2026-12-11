@@ -40,11 +40,11 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
     write(".oxlintrc.json", config);
     write("lint/oxlint-plugin.mjs", readFileSync(join(root, "lint/oxlint-plugin.mjs"), "utf8"));
     cpSync(join(root, "lint/rules"), join(fixture, "lint/rules"), { recursive: true });
-    mkdirSync(join(fixture, "node_modules"));
+    // Oxlint finds the type-aware linter through node_modules/.bin.
+    mkdirSync(join(fixture, "node_modules/.bin"), { recursive: true });
     symlinkSync(
-      join(root, "node_modules/oxlint-tsgolint"),
-      join(fixture, "node_modules/oxlint-tsgolint"),
-      "dir",
+      join(root, "node_modules/.bin/tsgolint"),
+      join(fixture, "node_modules/.bin/tsgolint"),
     );
     write(
       "tsconfig.json",

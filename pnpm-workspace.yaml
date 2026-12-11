@@ -36,7 +36,7 @@ catalog:
   "next": "16.3.3"
   "@weng-lab/ui-components": "4.4.0"
   "oxfmt": "0.61.0"
-  "oxlint": "1.76.0"
+  "oxlint": "1.97.0"
 
 catalogs:
   native:
@@ -69,28 +69,8 @@ minimumReleaseAgeExclude:
   - "@oxfmt/binding-win32-arm64-msvc@0.61.0"
   - "@oxfmt/binding-win32-ia32-msvc@0.61.0"
   - "@oxfmt/binding-win32-x64-msvc@0.61.0"
-  - "@oxlint/binding-android-arm-eabi@1.76.0"
-  - "@oxlint/binding-android-arm64@1.76.0"
-  - "@oxlint/binding-darwin-arm64@1.76.0"
-  - "@oxlint/binding-darwin-x64@1.76.0"
-  - "@oxlint/binding-freebsd-x64@1.76.0"
-  - "@oxlint/binding-linux-arm-gnueabihf@1.76.0"
-  - "@oxlint/binding-linux-arm-musleabihf@1.76.0"
-  - "@oxlint/binding-linux-arm64-gnu@1.76.0"
-  - "@oxlint/binding-linux-arm64-musl@1.76.0"
-  - "@oxlint/binding-linux-ppc64-gnu@1.76.0"
-  - "@oxlint/binding-linux-riscv64-gnu@1.76.0"
-  - "@oxlint/binding-linux-riscv64-musl@1.76.0"
-  - "@oxlint/binding-linux-s390x-gnu@1.76.0"
-  - "@oxlint/binding-linux-x64-gnu@1.76.0"
-  - "@oxlint/binding-linux-x64-musl@1.76.0"
-  - "@oxlint/binding-openharmony-arm64@1.76.0"
-  - "@oxlint/binding-win32-arm64-msvc@1.76.0"
-  - "@oxlint/binding-win32-ia32-msvc@1.76.0"
-  - "@oxlint/binding-win32-x64-msvc@1.76.0"
   - "@types/node@26.1.2"
   - oxfmt@0.61.0
-  - oxlint@1.76.0
   - deslop-js@0.9.5
   - oxlint-plugin-react-doctor@0.9.5
   - react-doctor@0.9.5

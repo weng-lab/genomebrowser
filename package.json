@@ -33,7 +33,7 @@
   "devDependencies": {
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "oxlint-tsgolint": "7.0.2004",
+    "oxlint-tsgolint": "7.0.2009",
     "react-doctor": "^0.9.14",
     "turbo": "2.11.7"
   },

@@ -480,11 +480,11 @@ describe("request-local BBI prefix", () => {
     const byteOrder = "little-endian";
     const treeOffset = 1952n;
     const rootOffset = treeOffset + 32n;
-    const items = Array.from({ length: 8 }, (_, index) => [
+    const items = Array.from({ length: 8 }, (_, index): [string, number, number] => [
       `chr${index}`,
       index,
       1000 + index,
-    ]) as Array<[string, number, number]>;
+    ]);
     const leaf = makeLeafNode(byteOrder, 8, items);
     const prefix = new Uint8Array(2048);
     prefix.set(makeBigBedHeader(byteOrder, { chromosomeTreeOffset: treeOffset }));
