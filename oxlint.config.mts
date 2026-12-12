@@ -216,8 +216,6 @@ export default {
     "unicorn/prefer-set-has": "error",
     "typescript/no-base-to-string": "error",
     "typescript/no-floating-promises": ["error", { ignoreVoid: false }],
-    // Function members are properties (see method-signature-style), so a method passed as a
-    // callback is one that really depends on `this`.
     "typescript/unbound-method": "error",
     "genomebrowser/no-own-source-mock": "error",
     "genomebrowser/store-hook-name": "error",
@@ -261,10 +259,6 @@ export default {
     // Arrays are written T[] and readonly T[], the form the code already uses almost everywhere,
     // including for unions and object types.
     "typescript/array-type": ["error", { default: "array" }],
-    // Interface members that are functions are written as properties, `load: () => void`.
-    // Their parameters are then checked strictly instead of bivariantly, and zustand actions,
-    // which are closures, are not mistaken for methods that need `this`.
-    "typescript/method-signature-style": ["error", "property"],
     // Caught errors are named error, so catch blocks read the same everywhere, or cause where
     // error already names something in scope, such as a component's error state.
     "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],

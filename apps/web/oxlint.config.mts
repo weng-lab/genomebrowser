@@ -5,6 +5,9 @@ const testFiles = ["test/**", "**/*.test.*", "**/*.spec.*"];
 
 export default {
   extends: [root],
+  // Keep strict callback parameters in the app. Converting published methods to
+  // properties would break consumers that implement them with narrower parameters.
+  rules: { "typescript/method-signature-style": ["error", "property"] },
   ignorePatterns: root.ignorePatterns,
   jsPlugins: [import.meta.resolve("./lint/oxlint-plugin.mjs")],
   overrides: [

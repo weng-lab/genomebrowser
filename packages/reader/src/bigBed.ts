@@ -76,14 +76,14 @@ export type BigBedReadOptions = ReadOptions & {
 };
 
 export interface BigBedFile<Schema extends z.ZodObject> extends GenomicFile<BigBedRecord<Schema>> {
-  read: (region: GenomicRegion, options?: BigBedReadOptions) => Promise<BigBedRecord<Schema>[]>;
-  getHeader: (options?: ReadOptions) => Promise<BigBedHeader>;
-  getMetadata: (options?: ReadOptions) => Promise<BigBedMetadata>;
-  readZoomLevel: (
+  read(region: GenomicRegion, options?: BigBedReadOptions): Promise<BigBedRecord<Schema>[]>;
+  getHeader(options?: ReadOptions): Promise<BigBedHeader>;
+  getMetadata(options?: ReadOptions): Promise<BigBedMetadata>;
+  readZoomLevel(
     region: GenomicRegion,
     reductionLevel: number,
     options?: ReadOptions,
-  ) => Promise<BigBedSummaryRecord[]>;
+  ): Promise<BigBedSummaryRecord[]>;
 }
 
 export type BigBedFileOptions<Schema extends z.ZodObject> = {
