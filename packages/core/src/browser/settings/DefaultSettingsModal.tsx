@@ -1,12 +1,11 @@
 import { useEffect, useId } from "react";
-import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextState";
 import {
   SETTINGS_MODAL_VIEWPORT_INSET,
   useDraggableSettingsModal,
   type DraggableSettingsModalResult,
 } from "./useDraggableSettingsModal";
-import { findTrackSet, isTrackPinned, getToggledTrackPins } from "../state/trackSets";
 import { getReadableTextColor } from "./settingsColor";
+import { PinGlyph, RemoveGlyph, useTrackSettingsActions } from "./trackSettingsActions";
 import type { SettingsModalProps } from "./types";
 
 export function DefaultSettingsModal({
@@ -55,35 +54,14 @@ function SettingsModalHeader({
   titleId: string;
   trackId: string;
 }) {
-  const { useTrackStore } = useGenomeBrowser();
-  const title = useTrackStore((state) => state.getTrack(trackId)?.base.title);
-  const color = useTrackStore((state) => state.getTrack(trackId)?.base.color);
-  const trackSet = useTrackStore((state) => findTrackSet(trackId, state.trackSets));
-  const isPinned = useTrackStore((state) =>
-    isTrackPinned(trackId, state.trackSets, state.pinnedTrackIds),
-  );
-  const setPinnedTrackIds = useTrackStore((state) => state.setPinnedTrackIds);
-  const removeTrack = useTrackStore((state) => state.removeTrack);
-  const { isInteractionBlocked, runTrackMutation } = useTrackMutationGate();
+  const { title, color, isPinned, pinLabel, isInteractionBlocked, togglePin, remove } =
+    useTrackSettingsActions(trackId);
   if (!title || !color) return null;
 
   const handleRemove = () => {
-    if (runTrackMutation(() => removeTrack(trackId)).ok) closeSettings();
+    if (remove()) closeSettings();
   };
 
-  const togglePin = () =>
-    runTrackMutation(() =>
-      setPinnedTrackIds(
-        getToggledTrackPins(useTrackStore.getState(), trackSet?.trackIds ?? [trackId]),
-      ),
-    );
-  const pinLabel = trackSet
-    ? isPinned
-      ? "Unpin track set"
-      : "Pin track set"
-    : isPinned
-      ? "Unpin track"
-      : "Pin track";
   const gatedButtonStyle = {
     ...headerButtonStyle,
     cursor: isInteractionBlocked ? "default" : "pointer",
@@ -111,23 +89,7 @@ function SettingsModalHeader({
           disabled={isInteractionBlocked}
           style={gatedButtonStyle}
         >
-          <svg
-            aria-hidden="true"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2"
-          >
-            <path d="M4 7h16" />
-            <path d="M10 3h4" />
-            <path d="M6 7l1 13h10l1-13" />
-            <path d="M10 11v5" />
-            <path d="M14 11v5" />
-          </svg>
+          <RemoveGlyph />
         </button>
         <button
           type="button"
@@ -139,20 +101,7 @@ function SettingsModalHeader({
           disabled={isInteractionBlocked}
           style={gatedButtonStyle}
         >
-          <svg
-            aria-hidden="true"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2"
-          >
-            <path d="M9 3h6l-1 7 4 4v2H6v-2l4-4z" fill={isPinned ? "currentColor" : "none"} />
-            <path d="M12 16v5" />
-          </svg>
+          <PinGlyph pinned={isPinned} />
         </button>
         <button
           type="button"

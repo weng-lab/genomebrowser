@@ -1,6 +1,6 @@
 # Track settings
 
-Supply `settingsComponent` when a module needs an editable settings form. Core mounts the form in its settings dialog and supplies validated callbacks for changing tracks.
+Supply `settingsComponent` when a module needs an editable settings form. Core mounts the form in the track's settings and supplies validated callbacks for changing tracks. The settings open in core's 550-pixel window, or in the host's own element when it passes `trackSettings` to [GenomeBrowser](../01-browserSetup/GenomeBrowser.md#track-settings), such as a side panel about 300 pixels wide, so lay the form out to fit both.
 
 ## Usage
 

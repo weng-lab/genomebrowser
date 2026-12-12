@@ -4,9 +4,15 @@ import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { TrackSortForm, type TrackSortLevel } from "@weng-lab/genomebrowser-ui";
+import { z } from "zod";
 import { useTabMemory } from "../../../shared/workspace/panels/tabMemory";
 import { getTrackSortOptions } from "../../../features/browser/trackSort";
 import { BrowserToolTab } from "./BrowserToolTab";
+
+/** The last applied sort, as the tab remembers it. */
+const lastSortSchema = z
+  .array(z.object({ id: z.string(), direction: z.enum(["ascending", "descending"]) }))
+  .readonly() satisfies z.ZodType<readonly TrackSortLevel[]>;
 
 /**
  * The right panel tab that sorts the open session's tracks. It stays open after a sort, so the
@@ -35,7 +41,7 @@ function SortTracksForm({ trackStore }: { trackStore: TrackStoreInstance }) {
     const offered = new Set(optionIds);
     return getTrackSortOptions(trackStore.getState()).filter(({ id }) => offered.has(id));
   }, [trackStore, optionIds]);
-  const [lastSort, setLastSort] = useTabMemory<readonly TrackSortLevel[]>([]);
+  const [lastSort, setLastSort] = useTabMemory<readonly TrackSortLevel[]>([], lastSortSchema);
   return (
     <TrackSortForm
       trackStore={trackStore}

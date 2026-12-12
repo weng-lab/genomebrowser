@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { GenomeBrowser } from "@weng-lab/genomebrowser";
 import { ControlToolbar } from "@weng-lab/genomebrowser-ui";
@@ -9,9 +9,10 @@ import DownloadIcon from "@mui/icons-material/Download";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import SortIcon from "@mui/icons-material/Sort";
 import { Button } from "../../../shared/ui/Button";
-import { useOpenTab } from "../../../shared/workspace/panels/rightTabs";
+import { useOpenTab, useShownTab } from "../../../shared/workspace/panels/rightTabs";
 import { useBrowserSvgRef } from "../BrowserSvg";
-import { browserTabs } from "../panels";
+import { browserTabs, trackSettingsTabTrack } from "../panels";
+import { useTrackSettingsContainers } from "../trackSettingsContainers";
 import { addTracksFromUrls } from "../urlTracks";
 import { AddTracksDialog } from "./AddTracksDialog";
 
@@ -26,13 +27,23 @@ export type BrowserViewProps = {
 };
 
 /**
- * Pure genome browser presentation for one set of browser and track stores. Its tools open in
- * right panel tabs. Expects `BrowserSvgProvider` in its ancestor tree, inside a `WorkspacePage`.
+ * Pure genome browser presentation for one set of browser and track stores. Its tools and
+ * each track's settings open in right panel tabs. Expects `BrowserSvgProvider` and
+ * `TrackSettingsContainersProvider` in its ancestor tree, inside a `WorkspacePage`.
  */
 export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   const { useBrowserStore, useTrackStore } = stores;
   const svgRef = useBrowserSvgRef();
   const openTab = useOpenTab();
+  // A track's gear opens its settings in a right panel tab, which the browser renders into.
+  const openTrackSettings = useCallback(
+    (trackId: string) => openTab(browserTabs.trackSettings(trackId)),
+    [openTab],
+  );
+  const trackSettingsContainers = useTrackSettingsContainers();
+  // The browser shades the track whose settings tab the right panel shows.
+  const shownTab = useShownTab();
+  const shownTrackId = shownTab === undefined ? undefined : trackSettingsTabTrack(shownTab);
   const [addOpen, setAddOpen] = useState(false);
   // The Add tracks dialog and the search list render outside an inert browser, so locking
   // closes the dialog and resets the search.
@@ -76,7 +87,16 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
           }
         />
       </Box>
-      <GenomeBrowser browserStore={useBrowserStore} trackStore={useTrackStore} svgRef={svgRef} />
+      <GenomeBrowser
+        browserStore={useBrowserStore}
+        trackStore={useTrackStore}
+        svgRef={svgRef}
+        trackSettings={{
+          onOpen: openTrackSettings,
+          containers: trackSettingsContainers,
+          shownTrackId,
+        }}
+      />
       <AddTracksDialog
         add={(requests, signal) => addTracksFromUrls(useTrackStore, requests, signal)}
         open={addOpen && !locked}

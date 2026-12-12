@@ -1,0 +1,84 @@
+import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextState";
+import { findTrackSet, getToggledTrackPins, isTrackPinned } from "../state/trackSets";
+
+/**
+ * A track's pin and remove actions, as its settings offer them, wherever they show. Pinning a
+ * track in a set pins the whole set. Both are blocked while interactions are.
+ */
+export function useTrackSettingsActions(trackId: string) {
+  const { useTrackStore } = useGenomeBrowser();
+  const title = useTrackStore((state) => state.getTrack(trackId)?.base.title);
+  const color = useTrackStore((state) => state.getTrack(trackId)?.base.color);
+  const trackSet = useTrackStore((state) => findTrackSet(trackId, state.trackSets));
+  const isPinned = useTrackStore((state) =>
+    isTrackPinned(trackId, state.trackSets, state.pinnedTrackIds),
+  );
+  const setPinnedTrackIds = useTrackStore((state) => state.setPinnedTrackIds);
+  const removeTrack = useTrackStore((state) => state.removeTrack);
+  const { isInteractionBlocked, runTrackMutation } = useTrackMutationGate();
+
+  const pinLabel = trackSet
+    ? isPinned
+      ? "Unpin track set"
+      : "Pin track set"
+    : isPinned
+      ? "Unpin track"
+      : "Pin track";
+
+  return {
+    title,
+    color,
+    isPinned,
+    pinLabel,
+    isInteractionBlocked,
+    togglePin: () =>
+      runTrackMutation(() =>
+        setPinnedTrackIds(
+          getToggledTrackPins(useTrackStore.getState(), trackSet?.trackIds ?? [trackId]),
+        ),
+      ),
+    /** Whether the track was removed. */
+    remove: () => runTrackMutation(() => removeTrack(trackId)).ok,
+  };
+}
+
+export function RemoveGlyph({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+    >
+      <path d="M4 7h16" />
+      <path d="M10 3h4" />
+      <path d="M6 7l1 13h10l1-13" />
+      <path d="M10 11v5" />
+      <path d="M14 11v5" />
+    </svg>
+  );
+}
+
+export function PinGlyph({ pinned, size = 18 }: { pinned: boolean; size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+    >
+      <path d="M9 3h6l-1 7 4 4v2H6v-2l4-4z" fill={pinned ? "currentColor" : "none"} />
+      <path d="M12 16v5" />
+    </svg>
+  );
+}

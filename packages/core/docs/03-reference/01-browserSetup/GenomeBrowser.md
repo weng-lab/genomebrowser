@@ -83,17 +83,18 @@ Renderers retain SVG font-size attributes for their existing layout. CSS rules t
 
 ## API
 
-| Prop           | Type                      | Default        | Description                                                                                                                                                                   |
-| -------------- | ------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `browserStore` | `BrowserStoreInstance`    | Required       | Stable store for assembly, region, configured fixed track width, margin, typography, selection, and highlights.                                                               |
-| `trackStore`   | `TrackStoreInstance`      | Required       | Stable store for registered modules, tracks, and ordering.                                                                                                                    |
-| `sizing`       | `"responsive" \| "fixed"` | `"responsive"` | Follow the wrapper's content width, or use the browser store's configured track width. Can change while mounted.                                                              |
-| `scale`        | `number`                  | `1`            | Finite positive magnification factor for the entire SVG. Invalid values throw a `RangeError`. Can change while mounted.                                                       |
-| `className`    | `string`                  | None           | Additional CSS class on the outer `div`, alongside `genomebrowser`.                                                                                                           |
-| `style`        | `CSSProperties`           | None           | Inline styles on the outer `div`, merged after the default wrapper styles.                                                                                                    |
-| `svgRef`       | `Ref<SVGSVGElement>`      | None           | Receives the browser's `<svg>` while it renders, and `null` otherwise. Pass it to [exportBrowserImage](exportBrowserImage.md) or [useBrowserDownload](useBrowserDownload.md). |
+| Prop            | Type                      | Default        | Description                                                                                                                                                                   |
+| --------------- | ------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browserStore`  | `BrowserStoreInstance`    | Required       | Stable store for assembly, region, configured fixed track width, margin, typography, selection, and highlights.                                                               |
+| `trackStore`    | `TrackStoreInstance`      | Required       | Stable store for registered modules, tracks, and ordering.                                                                                                                    |
+| `sizing`        | `"responsive" \| "fixed"` | `"responsive"` | Follow the wrapper's content width, or use the browser store's configured track width. Can change while mounted.                                                              |
+| `scale`         | `number`                  | `1`            | Finite positive magnification factor for the entire SVG. Invalid values throw a `RangeError`. Can change while mounted.                                                       |
+| `className`     | `string`                  | None           | Additional CSS class on the outer `div`, alongside `genomebrowser`.                                                                                                           |
+| `style`         | `CSSProperties`           | None           | Inline styles on the outer `div`, merged after the default wrapper styles.                                                                                                    |
+| `svgRef`        | `Ref<SVGSVGElement>`      | None           | Receives the browser's `<svg>` while it renders, and `null` otherwise. Pass it to [exportBrowserImage](exportBrowserImage.md) or [useBrowserDownload](useBrowserDownload.md). |
+| `trackSettings` | `TrackSettingsHost`       | None           | Shows each track's settings in your own elements instead of the built-in window. See [Track settings](#track-settings).                                                       |
 
-`GenomeBrowserProps` is exported from `@weng-lab/genomebrowser`.
+`GenomeBrowserProps` and `TrackSettingsHost` are exported from `@weng-lab/genomebrowser`.
 
 The [browser store](browserStore.md) configures the logical gutter and fixed track width. The gutter applies in both sizing modes; the configured track width applies only to fixed sizing. Responsive measurements are local to each mounted browser and never update the store; two browsers sharing stores can have different sizes and scales.
 
@@ -128,6 +129,46 @@ Opening the menu focuses its first enabled action. Use the arrow keys to move th
 - Track width has a minimum of one logical unit. A container narrower than the scaled margin, optional track-set gutter, and that minimum scrolls horizontally.
 - Width-dependent data requests retain the runtime's brief debounce during continuous resizing or scale changes. Fixed scale changes leave logical track width unchanged and do not require a new width-dependent fetch.
 - Each view owns its measurement and cleans up its observer on unmount or when switched to fixed sizing. Region and track stores survive unmounting when owned by the application.
+
+## Track settings
+
+A track's settings control, in its controls column or their compact popup, opens the track's settings: its module's settings form, its metadata, and **Download image**, with **Pin track** and **Remove track**. By default they open in a draggable window over the browser. While the window is open, the browser shades its track in the track's color.
+
+Pass `trackSettings` to show them in your own layout instead, such as a side panel or tabs. The settings control then calls `onOpen` with the track's ID and opens no window. Add an element for that ID to `containers`, and the browser renders the track's settings into it. It renders them through a React portal, so they keep the browser's stores, data, and theme, and settings forms that call [useGenomeBrowser](useGenomeBrowser.md) keep working. Several tracks can show their settings at once, each in its own element. Remove an entry to close that track's settings. An entry whose track no longer exists, such as after **Remove track**, renders nothing; remove it when the track is removed. Track-set settings still open in the window. Set `shownTrackId` to the track whose settings the user sees now, such as the selected tab, and the browser shades that track as it does for the window; leave it unset while none show.
+
+Using the stores above:
+
+```tsx
+import { useState } from "react";
+import { GenomeBrowser } from "@weng-lab/genomebrowser";
+
+export function BrowserWithSettingsPanel() {
+  const [trackId, setTrackId] = useState<string>();
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
+  const containers = new Map<string, Element>();
+  if (trackId && panel) containers.set(trackId, panel);
+
+  return (
+    <div style={{ display: "flex", gap: 16 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <GenomeBrowser
+          browserStore={useBrowserStore}
+          trackStore={useTrackStore}
+          trackSettings={{ onOpen: setTrackId, containers, shownTrackId: trackId }}
+        />
+      </div>
+      {trackId && (
+        <aside aria-label="Track settings" style={{ width: 360 }}>
+          <button type="button" onClick={() => setTrackId(undefined)}>
+            Close
+          </button>
+          <div ref={setPanel} />
+        </aside>
+      )}
+    </div>
+  );
+}
+```
 
 ## Track-set settings
 

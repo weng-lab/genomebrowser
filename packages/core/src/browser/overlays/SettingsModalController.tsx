@@ -1,61 +1,65 @@
-import { TrackMetadataControls } from "../settings/metadata/TrackMetadataControls";
-import { TrackDownloadControls } from "../download/TrackDownloadControls";
+import { useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import { DefaultSettingsModal } from "../settings/DefaultSettingsModal";
 import { DefaultTrackSetSettings } from "../settings/DefaultTrackSetSettings";
-import { TrackSettingsPanel } from "../settings/TrackSettingsPanel";
-import {
-  useSettingsStore,
-  useRegistry,
-  useTrackMutationGate,
-  useGenomeBrowser,
-} from "../state/browserContextState";
+import { TrackSettingsFields } from "../settings/TrackSettingsFields";
+import { TrackSettingsPane } from "../settings/TrackSettingsPane";
+import type { TrackSettingsHost } from "../settings/types";
+import { useGenomeBrowser, useSettingsStore } from "../state/browserContextState";
 
-export function SettingsModalController() {
+/**
+ * Shows settings: a track set's in the browser's window, and a track's in the window too,
+ * unless `trackSettings` shows them in the host's containers instead.
+ */
+export function SettingsModalController({ trackSettings }: { trackSettings?: TrackSettingsHost }) {
   const trackSetId = useSettingsStore((state) => state.trackSetId);
   const trackId = useSettingsStore((state) => state.trackId);
   const position = useSettingsStore((state) => state.position);
   const closeSettings = useSettingsStore((state) => state.closeSettings);
   const { useTrackStore } = useGenomeBrowser();
-  const trackType = useTrackStore((state) => (trackId ? state.getTrack(trackId)?.type : undefined));
-  const registry = useRegistry();
-  const { isInteractionBlocked } = useTrackMutationGate();
+  // The window closes once its track is gone, such as after the user removes it.
+  const trackExists = useTrackStore((state) =>
+    trackId ? state.getTrack(trackId) !== undefined : false,
+  );
+  const setOpenInHost = useSettingsStore((state) => state.setOpenInHost);
+  const onOpen = trackSettings?.onOpen;
+  // Before the browser paints, so its gears never open the window while a host is given.
+  useLayoutEffect(() => {
+    setOpenInHost(onOpen);
+    return () => setOpenInHost(undefined);
+  }, [onOpen, setOpenInHost]);
+  const setShownInHost = useSettingsStore((state) => state.setShownInHost);
+  const shownInHost = trackSettings?.shownTrackId;
+  useLayoutEffect(() => {
+    setShownInHost(shownInHost);
+    return () => setShownInHost(undefined);
+  }, [shownInHost, setShownInHost]);
 
-  if (trackSetId)
-    return (
-      <DefaultTrackSetSettings
-        key={trackSetId}
-        trackSetId={trackSetId}
-        position={position}
-        closeSettings={closeSettings}
-      />
-    );
-  if (!trackId || !trackType) return null;
-
-  try {
-    const module = registry.get(trackType);
-    const ModuleSettingsComponent = module.settingsComponent;
-
-    return (
-      <DefaultSettingsModal trackId={trackId} position={position} closeSettings={closeSettings}>
-        <fieldset
-          key={trackId}
-          disabled={isInteractionBlocked}
-          style={{
-            border: 0,
-            display: "grid",
-            gap: "12px",
-            margin: 0,
-            minWidth: 0,
-            padding: 0,
-          }}
-        >
-          {ModuleSettingsComponent ? <TrackSettingsPanel trackId={trackId} /> : null}
-          <TrackMetadataControls trackId={trackId} />
-          <TrackDownloadControls trackId={trackId} />
-        </fieldset>
-      </DefaultSettingsModal>
-    );
-  } catch (error) {
-    return <div>{error instanceof Error ? error.message : "No settings available"}</div>;
-  }
+  return (
+    <>
+      {trackSetId && (
+        <DefaultTrackSetSettings
+          key={trackSetId}
+          trackSetId={trackSetId}
+          position={position}
+          closeSettings={closeSettings}
+        />
+      )}
+      {trackSettings
+        ? [...trackSettings.containers].map(([id, container]) =>
+            createPortal(<TrackSettingsPane trackId={id} />, container, id),
+          )
+        : !trackSetId &&
+          trackId &&
+          trackExists && (
+            <DefaultSettingsModal
+              trackId={trackId}
+              position={position}
+              closeSettings={closeSettings}
+            >
+              <TrackSettingsFields trackId={trackId} />
+            </DefaultSettingsModal>
+          )}
+    </>
+  );
 }

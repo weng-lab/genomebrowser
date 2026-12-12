@@ -4,13 +4,13 @@ import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useSyncExternalStore } from "react";
 import { Header } from "./frame/Header";
 import { useShownLeftPanel } from "./navigation";
 import { PageTitleRow } from "./frame/PageTitleRow";
 import { PanelButton } from "./panels/PanelButton";
 import { PanelToggleButton } from "./panels/PanelToggleButton";
-import { OpenTabProvider, useRightTabs } from "./panels/rightTabs";
+import { OpenTabProvider, ShownTabProvider, useRightTabs } from "./panels/rightTabs";
 import { SidePanel } from "./panels/SidePanel";
 import { TabbedPanel } from "./panels/TabbedPanel";
 import { TabMemoryProvider } from "./panels/tabMemory";
@@ -40,9 +40,17 @@ export type WorkspacePageProps = {
    */
   right?: readonly WorkspaceTab[];
   /**
-   * What the right panel's tabs belong to, such as the open session. When it changes, every
-   * tab but the main one closes, and what tabs kept with `useTabMemory` is forgotten, since
-   * both were for the old one.
+   * Builds a right panel tab the page does not list, from the id `useOpenTab` opened, such as
+   * `settings/<trackId>` for one track's settings. Return nothing once what it shows is gone,
+   * and the tab drops out. The launcher offers only `right`.
+   */
+  rightTab?: (id: string) => WorkspaceTab | undefined;
+  /**
+   * What the right panel's tabs belong to, such as the open session. This browser saves each
+   * scope's open tabs, their order, the shown tab, whether the panel shows, and what tabs kept
+   * with `useTabMemory`. When the scope changes, the new scope's saved tabs replace the old
+   * one's, after a reload too; a scope with nothing saved keeps only the main tab open. Without
+   * a scope, nothing is saved.
    */
   rightScope?: string;
   /**
@@ -52,6 +60,21 @@ export type WorkspacePageProps = {
   surface?: "tinted" | "plain";
   children: ReactNode;
 };
+
+const subscribeNever = () => () => {};
+
+/**
+ * `scope` once the page has hydrated, and nothing before. Only the browser has saved tabs, so
+ * the right panel reads them only after the render that must match the server's.
+ */
+function useHydratedScope(scope: string | undefined): string | undefined {
+  return useSyncExternalStore(
+    subscribeNever,
+    () => scope,
+    () => undefined,
+  );
+}
+
 export function WorkspacePage({
   title,
   subtitle,
@@ -59,6 +82,7 @@ export function WorkspacePage({
   actions,
   left,
   right,
+  rightTab,
   rightScope,
   surface = "tinted",
   children,
@@ -69,9 +93,11 @@ export function WorkspacePage({
   const toggleLeft = () => toggle("left");
   // Hiding the right panel from inside it moves focus to the main tab's button.
   const mainButton = useRef<HTMLButtonElement>(null);
+  const scope = useHydratedScope(rightScope);
   const tabs = useRightTabs(right ?? [], {
-    scope: rightScope,
+    scope,
     returnFocus: () => mainButton.current?.focus(),
+    build: rightTab,
   });
   const { main } = tabs;
   const mainShown = tabs.visible && tabs.active === main;
@@ -158,12 +184,13 @@ export function WorkspacePage({
               bgcolor: surface === "plain" ? "background.default" : "background.subtle",
             }}
           >
-            {children}
+            <ShownTabProvider value={tabs.shownId}>{children}</ShownTabProvider>
           </Box>
         </Box>
-        <TabMemoryProvider scope={rightScope}>
+        <TabMemoryProvider scope={scope}>
           <TabbedPanel
             main={main}
+            scope={scope}
             shown={tabs.shown}
             active={tabs.active}
             open={tabs.visible}

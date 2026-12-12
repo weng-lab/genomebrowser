@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { setTestPathname } from "./workspaceFixture";
-import { useOpenTab } from "../shared/workspace/panels/rightTabs";
+import { useOpenTab, useShownTab } from "../shared/workspace/panels/rightTabs";
 import { useTabMemory } from "../shared/workspace/panels/tabMemory";
 import { Workspace } from "../shared/workspace/Workspace";
 import { WorkspacePage } from "../shared/workspace/WorkspacePage";
@@ -22,10 +24,19 @@ beforeEach(() => {
   };
 });
 afterEach(() => {
+  items = new Set(["a", "b"]);
   act(() => root?.unmount());
   root = undefined;
   container?.remove();
+  localStorage.clear();
 });
+
+/** Unmounts the page, as a reload does, keeping what this browser saved. */
+const reload = () => {
+  act(() => root?.unmount());
+  root = undefined;
+  container.remove();
+};
 
 function Counter({ name }: { name: string }) {
   const [count, setCount] = useState(0);
@@ -34,7 +45,7 @@ function Counter({ name }: { name: string }) {
 
 /** A counter its tab keeps after closing, as a tool keeps the choices made in it. */
 function RememberedCounter({ name }: { name: string }) {
-  const [count, setCount] = useTabMemory(0);
+  const [count, setCount] = useTabMemory(0, z.number());
   return <button onClick={() => setCount(count + 1)}>{`${name} ${count}`}</button>;
 }
 
@@ -48,12 +59,47 @@ const REMEMBERING = new Set(["download", "sort"]);
 
 function Opener() {
   const openTab = useOpenTab();
+  const shownTab = useShownTab();
   return (
     <>
-      {["settings", "download", "sort"].map((id) => (
+      <output>{shownTab ?? "none"}</output>
+      {["settings", "download", "sort", "item/a", "item/b"].map((id) => (
         <button key={id} onClick={() => openTab(id)}>{`Open ${id}`}</button>
       ))}
     </>
+  );
+}
+
+/** The items the page builds a tab for, as it would one per track. */
+let items = new Set(["a", "b"]);
+const buildItemTab = (id: string) => {
+  const item = id.startsWith("item/") ? id.slice("item/".length) : undefined;
+  if (!item || !items.has(item)) return undefined;
+  return { id, title: `Item ${item}`, icon: <span />, children: <Counter name={`Item ${item}`} /> };
+};
+
+/** The page listing the tabs with `ids`. */
+function page(ids = Object.keys(TITLES), scope?: string) {
+  return (
+    <Workspace navigation={{ sections: [] }}>
+      <WorkspacePage
+        title="Browser"
+        rightScope={scope}
+        rightTab={buildItemTab}
+        right={ids.map((id) => ({
+          id,
+          title: TITLES[id],
+          icon: <span />,
+          children: REMEMBERING.has(id) ? (
+            <RememberedCounter name={TITLES[id]} />
+          ) : (
+            <Counter name={TITLES[id]} />
+          ),
+        }))}
+      >
+        <Opener />
+      </WorkspacePage>
+    </Workspace>
   );
 }
 
@@ -65,28 +111,7 @@ function render(ids = Object.keys(TITLES), scope?: string) {
     document.body.append(container);
     root = createRoot(container);
   }
-  act(() =>
-    root!.render(
-      <Workspace navigation={{ sections: [] }}>
-        <WorkspacePage
-          title="Browser"
-          rightScope={scope}
-          right={ids.map((id) => ({
-            id,
-            title: TITLES[id],
-            icon: <span />,
-            children: REMEMBERING.has(id) ? (
-              <RememberedCounter name={TITLES[id]} />
-            ) : (
-              <Counter name={TITLES[id]} />
-            ),
-          }))}
-        >
-          <Opener />
-        </WorkspacePage>
-      </Workspace>,
-    ),
-  );
+  act(() => root!.render(page(ids, scope)));
 }
 const tabs = () =>
   [...container.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
@@ -94,6 +119,7 @@ const selected = () =>
   container.querySelector('#right-panel [role="tab"][aria-selected="true"]')?.textContent;
 const shownContent = () =>
   container.querySelector<HTMLElement>('#right-panel [role="tabpanel"]:not([inert])')?.textContent;
+const shownTab = () => container.querySelector("output")?.textContent;
 const panelHidden = () => container.querySelector("#right-panel")!.hasAttribute("inert");
 const click = (selector: string) =>
   act(() => container.querySelector<HTMLElement>(selector)!.click());
@@ -151,6 +177,21 @@ it("starts hidden on the launcher, with the main tab's content already mounted",
   expect(entries()).toEqual(["Assist", "Settings", "Download", "Sort"]);
   launch("Assist");
   expect(tabs()).toEqual(["Assist"]);
+});
+
+it("tells the page which tab shows, and none while the panel is hidden", () => {
+  render();
+  expect(shownTab()).toBe("none");
+  clickText("Open item/a");
+  expect(shownTab()).toBe("item/a");
+  clickText("Open item/b");
+  expect(shownTab()).toBe("item/b");
+  click('#right-panel [role="tab"]');
+  expect(shownTab()).toBe("item/a");
+  click(panelToggle);
+  expect(shownTab()).toBe("none");
+  click(panelToggle);
+  expect(shownTab()).toBe("item/a");
 });
 
 it("opens a tab in the hidden panel's launcher place and shows the panel", () => {
@@ -264,6 +305,26 @@ it("shows the closed tab's visible neighbor after another open tab drops out of 
   });
   expect(selected()).toBe("Sort");
   expect(shownContent()).toBe("Sort 0");
+  expect(document.activeElement?.textContent).toBe("Sort");
+});
+
+it("shows the next tab and moves focus to it when the shown tab drops out with focus inside", () => {
+  setup();
+  clickText("Open download");
+  clickText("Open settings");
+  clickText("Open sort");
+  click('#right-panel [role="tab"]:nth-child(3)');
+  expect(selected()).toBe("Settings");
+  // Focus is in the settings tab, as on its own Remove track button.
+  [...container.querySelectorAll<HTMLButtonElement>("#right-panel button")]
+    .find((button) => button.textContent === "Settings 0")!
+    .focus();
+
+  // The settings tab's track is removed, so the page stops listing it.
+  render(["assist", "download", "sort"]);
+  expect(tabs()).toEqual(["Assist", "Download", "Sort"]);
+  expect(selected()).toBe("Sort");
+  expect(document.activeElement?.getAttribute("role")).toBe("tab");
   expect(document.activeElement?.textContent).toBe("Sort");
 });
 
@@ -515,7 +576,7 @@ it("moves the focused tab with Alt+Shift+Left and Right, keeping its state and t
   expect(tabs()).toEqual(["Settings", "Download", "Assist", "Sort"]);
 });
 
-it("keeps what each tab remembers after it closes, until the page's scope changes", () => {
+it("keeps what each tab remembers after it closes, for each scope", () => {
   render(undefined, "alpha");
   clickText("Open sort");
   clickText("Sort 0");
@@ -529,4 +590,118 @@ it("keeps what each tab remembers after it closes, until the page's scope change
   render(undefined, "beta");
   clickText("Open sort");
   expect(shownContent()).toBe("Sort 0");
+
+  render(undefined, "alpha");
+  clickText("Open sort");
+  expect(shownContent()).toBe("Sort 1");
+});
+
+it("restores each scope's tabs, their order, the shown tab, the panel, and what tabs remembered", () => {
+  render(undefined, "alpha");
+  clickText("Open sort");
+  clickText("Sort 0");
+  clickText("Open download");
+  clickText("Open item/a");
+  const sort = [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
+    (tab) => tab.textContent === "Sort",
+  )!;
+  sort.focus();
+  act(() => {
+    sort.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        altKey: true,
+        shiftKey: true,
+        bubbles: true,
+      }),
+    );
+  });
+  click('#right-panel [role="tab"]:nth-child(1)');
+  expect(tabs()).toEqual(["Download", "Sort", "Item a"]);
+  expect(selected()).toBe("Download");
+
+  // A scope with nothing saved keeps only the main tab, here closed, so the launcher shows.
+  render(undefined, "beta");
+  expect(tabs()).toEqual(["New tab"]);
+  toggleRightPanel();
+  expect(panelHidden()).toBe(true);
+
+  render(undefined, "alpha");
+  expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["Download", "Sort", "Item a"]);
+  expect(selected()).toBe("Download");
+
+  // A reload restores them too, and a tab whose item is gone drops out.
+  items = new Set(["b"]);
+  reload();
+  render(undefined, "alpha");
+  expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["Download", "Sort"]);
+  click('#right-panel [role="tab"]:nth-child(2)');
+  expect(shownContent()).toBe("Sort 1");
+
+  // The panel's visibility is the scope's too.
+  toggleRightPanel();
+  reload();
+  render(undefined, "alpha");
+  expect(panelHidden()).toBe(true);
+  toggleRightPanel();
+  expect(tabs()).toEqual(["Download", "Sort"]);
+  expect(selected()).toBe("Sort");
+});
+
+it("hydrates the server's page before restoring a scope's saved tabs", () => {
+  render(undefined, "alpha");
+  clickText("Open sort");
+  clickText("Sort 0");
+  reload();
+
+  // The server renders with a scope but no storage.
+  vi.stubGlobal("localStorage", undefined);
+  const html = renderToString(page(undefined, "alpha"));
+  vi.unstubAllGlobals();
+  container = document.createElement("div");
+  container.innerHTML = html;
+  document.body.append(container);
+  const errors: unknown[] = [];
+  act(() => {
+    root = hydrateRoot(container, page(undefined, "alpha"), {
+      onRecoverableError: (error) => errors.push(error),
+    });
+  });
+  expect(errors).toEqual([]);
+  expect(tabs()).toEqual(["Sort"]);
+  expect(panelHidden()).toBe(false);
+  expect(shownContent()).toBe("Sort 1");
+});
+
+it("restores nothing without a scope", () => {
+  setup();
+  clickText("Open sort");
+  reload();
+  render();
+  expect(panelHidden()).toBe(true);
+  expect(tabs()).toEqual(["New tab"]);
+});
+
+it("builds a tab the page does not list from its id, and drops it once it cannot be built", () => {
+  render(undefined, "alpha");
+  clickText("Open item/a");
+  clickText("Open item/b");
+  clickText("Item b 0");
+  expect(tabs()).toEqual(["Item a", "Item b"]);
+  expect(shownContent()).toBe("Item b 1");
+  // The launcher offers only the tabs the page lists.
+  click(newTab);
+  expect(entries()).toEqual(["Assist", "Settings", "Download", "Sort"]);
+
+  // Item a is gone, as a removed track's settings would be.
+  items = new Set(["b"]);
+  render(undefined, "alpha");
+  expect(tabs()).toEqual(["Item b", "New tab"]);
+  clickText("Open item/a");
+  expect(tabs()).toEqual(["Item b"]);
+
+  render(undefined, "beta");
+  expect(tabs()).toEqual(["New tab"]);
 });

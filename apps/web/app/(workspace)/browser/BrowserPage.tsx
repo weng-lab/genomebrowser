@@ -3,10 +3,16 @@
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import Download from "@mui/icons-material/Download";
 import Sort from "@mui/icons-material/Sort";
-import { useState, type ReactNode } from "react";
+import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
 import { supportedAssemblies } from "../../../features/browser/assemblies";
-import { browserPanels, browserTabs } from "../../../features/browser/panels";
+import {
+  browserPanels,
+  browserTabs,
+  trackSettingsTabTrack,
+} from "../../../features/browser/panels";
+import { TrackSettingsContainersProvider } from "../../../features/browser/trackSettingsContainers";
 import { CollectionsNotice } from "../../../features/collections/components/CollectionsNotice";
 import { CollectionTracksPanel } from "../../../features/collections/components/CollectionTracksPanel";
 import { CollectionsScope } from "../../../features/collections/CollectionsProvider";
@@ -20,6 +26,7 @@ import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspac
 import { BrowserTools } from "./BrowserTools";
 import { DownloadImageTab } from "./DownloadImageTab";
 import { SortTracksTab } from "./SortTracksTab";
+import { TrackSettingsIcon, TrackSettingsTab } from "./TrackSettingsTab";
 
 /**
  * The browser's frame around `children`, the browser route's page. The browser layout
@@ -39,56 +46,58 @@ export function BrowserPage({ children }: { children: ReactNode }) {
     supportedAssemblies[0].id;
   return (
     <CollectionsScope assembly={assembly}>
-      <SessionWorkspacePage
-        title="Browser"
-        heading={
-          <SessionSwitcher
-            onAllSessions={showSessions}
-            onNewSession={() => {
-              showSessions();
-              setCreating(true);
-            }}
-          />
-        }
-        actions={<SaveStatus />}
-        left={[
-          { id: browserPanels.tools, title: "Genome Browser", children: <BrowserTools /> },
-          {
-            id: browserPanels.sessions,
-            title: "Sessions",
-            children: <SessionsPanel creating={creating} onCreatingChange={setCreating} />,
-          },
-          {
-            id: browserPanels.tracks,
-            title: "Tracks",
-            children: <SessionTracksPanel />,
-          },
-        ]}
-        right={[
-          {
-            id: browserTabs.assist,
-            title: "AI Assist",
-            icon: <AutoAwesome />,
-            children: <AgentPanel />,
-          },
-        ]}
-        tools={[
-          {
-            id: browserTabs.downloadImage,
-            title: "Download image",
-            icon: <Download />,
-            children: <DownloadImageTab />,
-          },
-          {
-            id: browserTabs.sortTracks,
-            title: "Sort tracks",
-            icon: <Sort />,
-            children: <SortTracksTab />,
-          },
-        ]}
-      >
-        {children}
-      </SessionWorkspacePage>
+      <TrackSettingsContainersProvider>
+        <SessionWorkspacePage
+          title="Browser"
+          heading={
+            <SessionSwitcher
+              onAllSessions={showSessions}
+              onNewSession={() => {
+                showSessions();
+                setCreating(true);
+              }}
+            />
+          }
+          actions={<SaveStatus />}
+          left={[
+            { id: browserPanels.tools, title: "Genome Browser", children: <BrowserTools /> },
+            {
+              id: browserPanels.sessions,
+              title: "Sessions",
+              children: <SessionsPanel creating={creating} onCreatingChange={setCreating} />,
+            },
+            {
+              id: browserPanels.tracks,
+              title: "Tracks",
+              children: <SessionTracksPanel />,
+            },
+          ]}
+          right={[
+            {
+              id: browserTabs.assist,
+              title: "AI Assist",
+              icon: <AutoAwesome />,
+              children: <AgentPanel />,
+            },
+          ]}
+          tools={[
+            {
+              id: browserTabs.downloadImage,
+              title: "Download image",
+              icon: <Download />,
+              children: <DownloadImageTab />,
+            },
+            {
+              id: browserTabs.sortTracks,
+              title: "Sort tracks",
+              icon: <Sort />,
+              children: <SortTracksTab />,
+            },
+          ]}
+        >
+          {children}
+        </SessionWorkspacePage>
+      </TrackSettingsContainersProvider>
       <CollectionsNotice />
     </CollectionsScope>
   );
@@ -96,25 +105,56 @@ export function BrowserPage({ children }: { children: ReactNode }) {
 
 /**
  * The page's frame, with right panel tabs that belong to the open session: switching sessions
- * closes every tab but AI Assist and forgets what the tool tabs remembered. Reading the session
- * here, not in `BrowserPage`, keeps the page's heading and panels from rendering again when the
- * session changes.
+ * swaps them for the tabs this browser saved for the session it opens, or for AI Assist alone
+ * if it was open, and a reload restores them. Each track's
+ * settings open in a tab of their own, named for the track, which closes once the track is
+ * removed. Reading the session here, not in `BrowserPage`, keeps the page's heading and panels
+ * from rendering again when the session or its tracks change.
  */
 function SessionWorkspacePage({
   right = [],
   tools,
   ...props
-}: Omit<WorkspacePageProps, "rightScope"> & {
+}: Omit<WorkspacePageProps, "rightScope" | "rightTab"> & {
   /** Tabs for tools that work on the open session, so the page offers them only while one is. */
   tools: readonly WorkspaceTab[];
 }) {
   const sessionId = useSession((session) => session.active?.id);
+  const tracks = useOpenSessionTracks();
+  const trackSettingsTab = (id: string): WorkspaceTab | undefined => {
+    const trackId = trackSettingsTabTrack(id);
+    const track = tracks.find((candidate) => candidate.base.id === trackId);
+    if (!track) return undefined;
+    return {
+      id,
+      title: track.base.title,
+      icon: <TrackSettingsIcon color={track.base.color} />,
+      children: <TrackSettingsTab trackId={track.base.id} />,
+    };
+  };
   return (
     <WorkspacePage
       {...props}
       right={sessionId === undefined ? right : [...right, ...tools]}
+      rightTab={trackSettingsTab}
       rightScope={sessionId}
     />
+  );
+}
+
+const NO_TRACKS: readonly AnyTrackInstance[] = [];
+
+/** The open session's tracks, following their changes, or none while no session is open. */
+function useOpenSessionTracks() {
+  const trackStore = useSession((session) => session.active?.stores.useTrackStore);
+  const subscribe = useCallback(
+    (onChange: () => void) => trackStore?.subscribe(onChange) ?? (() => {}),
+    [trackStore],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => trackStore?.getState().tracks ?? NO_TRACKS,
+    () => NO_TRACKS,
   );
 }
 

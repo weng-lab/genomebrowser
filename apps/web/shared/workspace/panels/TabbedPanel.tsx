@@ -23,6 +23,8 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type SyntheticEvent,
+  type WheelEvent,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -33,6 +35,7 @@ import { onPrimaryStateSx, primarySurfaceSx, visuallyHidden } from "../../ui/the
 import { IconButton } from "../../ui/IconButton";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { Resizable } from "./Resizable";
+import { StripScrollbar } from "./StripScrollbar";
 import { closestToPointer } from "./tabDrag";
 import { TabIdProvider } from "./tabMemory";
 import type { WorkspaceTab } from "../types";
@@ -43,6 +46,11 @@ type TabbedPanelProps = {
    * the page offers no tabs and the panel renders nothing.
    */
   main: WorkspaceTab | undefined;
+  /**
+   * What the tabs belong to. Every tab but the main one mounts again when it changes, even with
+   * the same id, so it shows the new scope and reads what it remembered for that scope.
+   */
+  scope: string | undefined;
   /** The open tabs, in strip order. */
   shown: readonly WorkspaceTab[];
   active: WorkspaceTab | undefined;
@@ -68,6 +76,7 @@ type TabbedPanelProps = {
  */
 export function TabbedPanel({
   main,
+  scope,
   shown,
   active,
   open,
@@ -99,6 +108,7 @@ export function TabbedPanel({
 
   const strip = useRef<HTMLDivElement>(null);
   const panels = useRef<HTMLDivElement>(null);
+  const stripHover = useLingeringHover(SCROLLBAR_LINGER_MS);
 
   /**
    * Closes a tab from the keyboard or its close button and focuses the tab that shows next,
@@ -188,109 +198,128 @@ export function TabbedPanel({
             onDragEnd={dropTab}
           >
             <SortableContext items={[...movable]} strategy={horizontalListSortingStrategy}>
-              <Tabs
-                ref={strip}
-                value={active?.id ?? false}
-                onChange={(_, id: string) => onSelect(id)}
-                variant="scrollable"
-                scrollButtons="auto"
-                textColor="inherit"
-                aria-label="Right panel tabs"
-                // The selected tab draws its own inset underline.
-                slotProps={{ indicator: { sx: { display: "none" } } }}
+              {/* The strip's scrollbar rests over the tabs, so the strip needs a box of its own. */}
+              <Box
+                onMouseEnter={stripHover.onMouseEnter}
+                onMouseLeave={stripHover.onMouseLeave}
                 // The strip is as wide as its tabs, so the new tab button follows the last one.
                 sx={{
+                  position: "relative",
+                  display: "flex",
                   flex: "0 1 auto",
                   minWidth: 0,
                   alignSelf: "stretch",
-                  minHeight: 0,
-                  pl: 0.5,
-                  "& .MuiTabs-list": { gap: 0.25, height: "100%" },
+                  // Only shows it: the track stays clear of the pointer, so a click on a tab's
+                  // bottom edge still reaches the tab, and the thumb takes the pointer on hover.
+                  "&:focus-within [data-strip-scrollbar]": { opacity: 1 },
                 }}
               >
-                {shown.map((tab) => {
-                  const selected = tab === active;
-                  return (
-                    <CompactTab
-                      key={tab.id}
-                      value={tab.id}
-                      movable={canMove.has(tab.id)}
-                      // Inactive tabs show only their icon, so the tooltip names them.
-                      tooltip={selected ? "" : tab.title}
-                      id={tabId(tab.id)}
-                      aria-controls={panelId(tab.id)}
-                      aria-keyshortcuts={
-                        canMove.has(tab.id)
-                          ? "Delete Backspace Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
-                          : "Delete Backspace"
-                      }
-                      icon={
-                        <Box component="span" aria-hidden sx={{ display: "flex" }}>
-                          {tab.icon}
-                        </Box>
-                      }
-                      iconPosition="start"
-                      label={
-                        <>
-                          <Box component="span" sx={selected ? titleSx : visuallyHidden}>
-                            {tab.title}
+                <Tabs
+                  ref={strip}
+                  value={active?.id ?? false}
+                  onChange={(_, id: string) => onSelect(id)}
+                  variant="scrollable"
+                  // Scroll buttons take too much of a narrow panel: a thin scrollbar shows on hover.
+                  scrollButtons={false}
+                  textColor="inherit"
+                  aria-label="Right panel tabs"
+                  // The selected tab draws its own inset underline.
+                  slotProps={{ indicator: { sx: { display: "none" } } }}
+                  onWheel={scrollStripSideways}
+                  sx={{
+                    flex: "0 1 auto",
+                    minWidth: 0,
+                    minHeight: 0,
+                    pl: 0.5,
+                    "& .MuiTabs-list": { gap: 0.25, height: "100%" },
+                  }}
+                >
+                  {shown.map((tab) => {
+                    const selected = tab === active;
+                    return (
+                      <CompactTab
+                        key={tab.id}
+                        value={tab.id}
+                        movable={canMove.has(tab.id)}
+                        // Inactive tabs show only their icon, so the tooltip names them.
+                        tooltip={selected ? "" : tab.title}
+                        id={tabId(tab.id)}
+                        aria-controls={panelId(tab.id)}
+                        aria-keyshortcuts={
+                          canMove.has(tab.id)
+                            ? "Delete Backspace Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
+                            : "Delete Backspace"
+                        }
+                        icon={
+                          <Box component="span" aria-hidden sx={{ display: "flex" }}>
+                            {tab.icon}
                           </Box>
-                          {selected && (
-                            // A pointer target only, so the tab holds no control of its own:
-                            // the keyboard closes the focused tab with Delete, which the tab
-                            // announces.
-                            <Box
-                              component="span"
-                              aria-hidden
-                              title={`Close ${tab.title}`}
-                              // Pressing the close target never starts moving the tab.
-                              onMouseDown={stopDragStart}
-                              onTouchStart={stopDragStart}
-                              onClick={(event: MouseEvent) => {
-                                event.stopPropagation();
-                                closeAndFocusNext(tab.id);
-                              }}
-                              sx={closeSx}
-                            >
-                              <Close sx={{ fontSize: 16 }} />
+                        }
+                        iconPosition="start"
+                        label={
+                          <>
+                            <Box component="span" sx={selected ? titleSx : visuallyHidden}>
+                              {tab.title}
                             </Box>
-                          )}
-                        </>
-                      }
-                      onKeyDown={(event: KeyboardEvent) => {
-                        // Backspace too: a Mac keyboard's delete key sends it.
-                        if (event.key === "Delete" || event.key === "Backspace") {
+                            {selected && (
+                              // A pointer target only, so the tab holds no control of its own:
+                              // the keyboard closes the focused tab with Delete, which the tab
+                              // announces.
+                              <Box
+                                component="span"
+                                aria-hidden
+                                title={`Close ${tab.title}`}
+                                // Pressing the close target never starts moving the tab.
+                                onMouseDown={stopDragStart}
+                                onTouchStart={stopDragStart}
+                                onClick={(event: MouseEvent) => {
+                                  event.stopPropagation();
+                                  closeAndFocusNext(tab.id);
+                                }}
+                                sx={closeSx}
+                              >
+                                <Close sx={{ fontSize: 16 }} />
+                              </Box>
+                            )}
+                          </>
+                        }
+                        onKeyDown={(event: KeyboardEvent) => {
+                          // Backspace too: a Mac keyboard's delete key sends it.
+                          if (event.key === "Delete" || event.key === "Backspace") {
+                            event.preventDefault();
+                            // Holding the key closes one tab, not each tab that takes focus after
+                            // it.
+                            if (!event.repeat) closeAndFocusNext(tab.id);
+                            return;
+                          }
+                          const step = moveStep(event);
+                          if (step === undefined) return;
+                          // Also keeps the page from scrolling sideways.
                           event.preventDefault();
-                          // Holding the key closes one tab, not each tab that takes focus after it.
-                          if (!event.repeat) closeAndFocusNext(tab.id);
-                          return;
-                        }
-                        const step = moveStep(event);
-                        if (step === undefined) return;
-                        // Also keeps the page from scrolling sideways.
-                        event.preventDefault();
-                        moveFromKeyboard(tab.id, step);
-                      }}
-                      // A middle click closes a tab, as in an editor. Focus moves to the next
-                      // tab only when the closed tab or its panel held it, so a middle click
-                      // from elsewhere on the page leaves focus where it was.
-                      onAuxClick={(event: MouseEvent<HTMLElement>) => {
-                        if (event.button !== 1) return;
-                        const holdsFocus = (element: Element | null) =>
-                          element?.contains(document.activeElement) ?? false;
-                        if (
-                          holdsFocus(event.currentTarget) ||
-                          holdsFocus(document.getElementById(panelId(tab.id)))
-                        ) {
-                          closeAndFocusNext(tab.id);
-                        } else {
-                          onClose(tab.id);
-                        }
-                      }}
-                    />
-                  );
-                })}
-              </Tabs>
+                          moveFromKeyboard(tab.id, step);
+                        }}
+                        // A middle click closes a tab, as in an editor. Focus moves to the next
+                        // tab only when the closed tab or its panel held it, so a middle click
+                        // from elsewhere on the page leaves focus where it was.
+                        onAuxClick={(event: MouseEvent<HTMLElement>) => {
+                          if (event.button !== 1) return;
+                          const holdsFocus = (element: Element | null) =>
+                            element?.contains(document.activeElement) ?? false;
+                          if (
+                            holdsFocus(event.currentTarget) ||
+                            holdsFocus(document.getElementById(panelId(tab.id)))
+                          ) {
+                            closeAndFocusNext(tab.id);
+                          } else {
+                            onClose(tab.id);
+                          }
+                        }}
+                      />
+                    );
+                  })}
+                </Tabs>
+                <StripScrollbar strip={strip} shown={stripHover.hovered} />
+              </Box>
             </SortableContext>
           </DndContext>
           <IconButton label="New tab" tooltip size="small" onClick={newTab} sx={{ ml: 0.25 }}>
@@ -321,7 +350,9 @@ export function TabbedPanel({
                   visibility: showing ? "visible" : "hidden",
                 }}
               >
-                <TabIdProvider value={tab.id}>{tab.children}</TabIdProvider>
+                <TabIdProvider key={tab === main ? "main" : scope} value={tab.id}>
+                  {tab.children}
+                </TabIdProvider>
               </Box>
             );
           })}
@@ -399,6 +430,37 @@ class PrimaryButtonMouseSensor extends MouseSensor {
 }
 // A touch moves a tab only after a long press, so a swipe still scrolls the strip.
 const touchActivation = { activationConstraint: { delay: 250, tolerance: 5 } };
+
+/**
+ * Scrolls the strip sideways with a vertical mouse wheel, as the strip has no scroll buttons.
+ * A sideways wheel or trackpad swipe already scrolls it.
+ */
+function scrollStripSideways(event: WheelEvent<HTMLDivElement>) {
+  if (event.deltaY === 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  const scroller = event.currentTarget.querySelector<HTMLElement>(".MuiTabs-scroller");
+  if (scroller) scroller.scrollLeft += event.deltaY;
+}
+
+/** How long the strip's scrollbar stays after the pointer leaves the strip. */
+const SCROLLBAR_LINGER_MS = 1500;
+
+/** Whether the pointer is over an element, staying true for `linger` ms after it leaves. */
+function useLingeringHover(linger: number) {
+  const [hovered, setHovered] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return {
+    hovered,
+    onMouseEnter: () => {
+      clearTimeout(timer.current);
+      setHovered(true);
+    },
+    onMouseLeave: () => {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setHovered(false), linger);
+    },
+  };
+}
 
 /** Keeps a press on the close target inside a tab from starting to move the tab. */
 function stopDragStart(event: SyntheticEvent) {
