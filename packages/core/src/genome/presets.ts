@@ -1,4 +1,4 @@
-import { createAssemblyDefinition } from "./assembly";
+import { createAssemblyDefinition } from "./assembly.js";
 
 export const hg38 = createAssemblyDefinition({
   id: "hg38",
