@@ -1,6 +1,6 @@
 # Core API reference
 
-Import all runtime APIs and types below from `@weng-lab/genomebrowser`. The package has one public JavaScript entry point and also installs the `genomebrowser` CLI. Each API page includes its related types.
+Import browser APIs and types from `@weng-lab/genomebrowser`. The **Import** column lists subpaths you can use without loading React. The package also installs the `genomebrowser` CLI.
 
 ## Browse by area
 
@@ -54,6 +54,17 @@ Look up an export below to find its documentation. Store methods and module memb
 | `formatDisplayRegion`, `parseDisplayRegion`      | [Display regions](02-assembliesAndRegions/regions.md#display-regions)                        |
 | `normalizeRegion`                                | [Region normalization](02-assembliesAndRegions/regions.md#normalizeregion)                   |
 | `RegionResult`, `RegionErrorCode`                | [Normalization results](02-assembliesAndRegions/regions.md#regionresult-and-regionerrorcode) |
+
+### Server-side genome helpers
+
+Use [`@weng-lab/genomebrowser/genome`](02-assembliesAndRegions/regions.md#server-side-validation) to validate regions and check reserved track fields without loading React.
+
+| Import    | Exports                                 | Reference                                                                             |
+| --------- | --------------------------------------- | ------------------------------------------------------------------------------------- |
+| `/genome` | `hg38`, `mm10`, `ce11`, `dm6`, `tair10` | [Built-in assemblies](02-assembliesAndRegions/assemblies.md#built-in-assemblies)      |
+| `/genome` | `parseDisplayRegion`                    | [Display regions](02-assembliesAndRegions/regions.md#display-regions)                 |
+| `/genome` | `normalizeRegion`                       | [Region normalization](02-assembliesAndRegions/regions.md#normalizeregion)            |
+| `/genome` | `builtInTrackFields`                    | [Reserved track fields](03-trackDefinition/trackMetadataEditor.md#builtintrackfields) |
 
 ### Track definition
 

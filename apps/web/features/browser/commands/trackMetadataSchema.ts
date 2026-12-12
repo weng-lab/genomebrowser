@@ -1,3 +1,4 @@
+import { builtInTrackFields } from "@weng-lab/genomebrowser/genome";
 import { z } from "zod";
 
 /** A stored metadata value: text, a number, true or false, or null. */
@@ -17,11 +18,6 @@ export const metadataValueInputSchema = z.union([
   z.null(),
 ]);
 
-// Collection views and sorting use these names for a track's own ID, title, and type, so a
-// metadata field with one of them would be hidden there. A copy of core's
-// `builtInTrackFields`: command files can't load core on the server. A test keeps it current.
-const builtInFields = new Set(["id", "title", "type"]);
-
 /**
  * Fields an agent sets. Refining the whole record, not each key, keeps the message: zod reports
  * a failed key only as an invalid key. Removing a field with a built-in name stays allowed.
@@ -29,6 +25,6 @@ const builtInFields = new Set(["id", "title", "type"]);
 export const metadataSetInputSchema = z
   .record(metadataFieldInputSchema, metadataValueInputSchema)
   .refine(
-    (fields) => !Object.keys(fields).some((field) => builtInFields.has(field)),
+    (fields) => !builtInTrackFields.some((field) => Object.hasOwn(fields, field)),
     "id, title, and type name a track's built-in values; use another field name",
   );

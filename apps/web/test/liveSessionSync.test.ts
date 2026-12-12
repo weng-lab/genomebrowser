@@ -1,8 +1,6 @@
-import { hg38, normalizeRegion } from "@weng-lab/genomebrowser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
 import { createStores } from "../features/browser/assemblies";
-import { assemblyChromosomes, normalizeAssemblyRegion } from "../features/browser/assemblyRegions";
 import { browserCommands } from "../features/browser/commands";
 import { runServerStateCommand } from "../features/mcp/server/stateCommands";
 import {
@@ -295,38 +293,55 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     await bus.close();
   });
 
-  it("runs server-side state MCP commands with 0 tabs open (set_region, sort_tracks, list_tracks, set_track_metadata)", async () => {
+  it.each([
+    ["hg38", { chromosome: "chr1", start: 10, end: 5 }, "INVALID_PARAMS"],
+    ["hg38", { chromosome: "chr99", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
+    ["hg38", { chromosome: "", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
+    ["hg38", { chromosome: "chrM", start: 16_569, end: 20_000 }, "OUTSIDE_CHROMOSOME"],
+    ["mm10", { chromosome: "chr1", start: 0, end: 10 }, "UNSUPPORTED_ASSEMBLY"],
+  ] as const)(
+    "rejects set_region on %s for %j with %s and leaves the session unchanged",
+    async (assembly, region, code) => {
+      const bus = createMemorySessionBus();
+      const service = createSessionService({ sessions: createMemorySessions(), bus });
+      const initial = defaultSnapshot();
+      initial.browser.assembly = assembly;
+      const { id } = await service.create({ name: "Rejected region", snapshot: initial });
+
+      expect(await runStateCommand(service, id, "set_region", { region })).toMatchObject({
+        ok: false,
+        code,
+      });
+      expect((await service.load(id)).revision).toBe(1);
+      await bus.close();
+    },
+  );
+
+  it.each([
+    { region: { chromosome: "chr7", start: 100, end: 500 }, end: 500, clamped: false },
+    { region: { chromosome: "chrM", start: 16_568, end: 20_000 }, end: 16_569, clamped: true },
+  ])(
+    "saves and returns the same region for $region without an open tab",
+    async ({ region, end, clamped }) => {
+      const bus = createMemorySessionBus();
+      const service = createSessionService({ sessions: createMemorySessions(), bus });
+      const { id } = await service.create({ name: "Navigation", snapshot: defaultSnapshot() });
+      const expected = { ...region, end };
+
+      expect(await runStateCommand(service, id, "set_region", { region })).toEqual({
+        ok: true,
+        value: { region: expected, clamped },
+      });
+      expect((await service.load(id)).snapshot.browser.region).toEqual(expected);
+      await bus.close();
+    },
+  );
+
+  it("lists, sorts, and edits track metadata without an open tab", async () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();
     const service = createSessionService({ sessions, bus });
     const created = await service.create({ name: "Headless MCP", snapshot: defaultSnapshot() });
-
-    const beforeRegion = (await service.load(created.id)).snapshot.browser.region;
-    expect(
-      await runStateCommand(service, created.id, "set_region", {
-        region: { chromosome: "chr1", start: 10, end: 5 },
-      }),
-    ).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
-    expect(
-      await runStateCommand(service, created.id, "set_region", {
-        region: { chromosome: "not-a-chromosome", start: 1000, end: 2000 },
-      }),
-    ).toMatchObject({ ok: false, code: "UNKNOWN_CHROMOSOME" });
-    expect((await service.load(created.id)).snapshot.browser.region).toEqual(beforeRegion);
-
-    expect(
-      await runStateCommand(service, created.id, "set_region", {
-        region: { chromosome: "chr7", start: 100, end: 500 },
-      }),
-    ).toEqual({
-      ok: true,
-      value: { region: { chromosome: "chr7", start: 100, end: 500 }, clamped: false },
-    });
-    expect((await service.load(created.id)).snapshot.browser.region).toEqual({
-      chromosome: "chr7",
-      start: 100,
-      end: 500,
-    });
 
     // Listing initial tracks.
     expect(await runStateCommand(service, created.id, "list_tracks", {})).toEqual({
@@ -453,6 +468,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
       ["genes", { Interesting: true, Status: "abnormal", Replicate: 10 }],
       ["ccres", { Status: "normal", Replicate: 2 }],
     ]);
+    await bus.close();
   });
 
   it("changes no track's metadata when a server state command names a missing track or invalid change", async () => {
@@ -473,7 +489,9 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
       ],
       [{ trackIds: ["genes", "genes"], set: { Interesting: true } }, { code: "INVALID_PARAMS" }],
       [{ trackIds: ["genes"], set: { Cells: ["K562"] } }, { code: "INVALID_PARAMS" }],
+      [{ trackIds: ["genes"], set: { id: "mine" } }, { code: "INVALID_PARAMS" }],
       [{ trackIds: ["genes"], set: { title: "Mine" } }, { code: "INVALID_PARAMS" }],
+      [{ trackIds: ["genes"], set: { type: "gene" } }, { code: "INVALID_PARAMS" }],
       [
         // Each value is within its own limit; together they pass the track's.
         {
@@ -713,23 +731,6 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     expect(await reader.read()).toEqual({ done: true, value: undefined });
     reader.releaseLock();
     await bus.close();
-  });
-
-  it("keeps server assembly bounds and region normalization in parity with @weng-lab/genomebrowser", () => {
-    expect(assemblyChromosomes.hg38).toEqual(hg38.chromosomes);
-    for (const region of [
-      { chromosome: "chr1", start: -10, end: 500 },
-      { chromosome: "chr1", start: 100, end: 200 },
-      { chromosome: "chr99", start: 0, end: 10 },
-      { chromosome: "chr1", start: 200, end: 100 },
-      { chromosome: "chr1", start: 100, end: 100 },
-      { chromosome: "chrM", start: 20_000, end: 30_000 },
-    ]) {
-      expect(normalizeAssemblyRegion("hg38", region)).toEqual(normalizeRegion(region, hg38));
-    }
-    expect(
-      normalizeAssemblyRegion("mm10", { chromosome: "chr1", start: 0, end: 10 }),
-    ).toMatchObject({ ok: false, code: "UNSUPPORTED_ASSEMBLY" });
   });
 });
 
