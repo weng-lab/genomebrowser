@@ -28,6 +28,10 @@
       "types": "./dist/src/lib.d.ts",
       "import": "./dist/genomebrowser.es.js"
     },
+    "./genome": {
+      "types": "./dist/src/genome/index.d.ts",
+      "import": "./dist/genome.js"
+    },
     "./track-order": {
       "types": "./dist/src/trackOrder.d.ts",
       "import": "./dist/track-order.js"
