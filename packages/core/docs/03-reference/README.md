@@ -1,6 +1,6 @@
 # Core API reference
 
-Import browser APIs and types from `@weng-lab/genomebrowser`. For [server-side track order](#server-side-track-order), use `@weng-lab/genomebrowser/track-order`. The package also installs the `genomebrowser` CLI.
+Import browser APIs and types from `@weng-lab/genomebrowser`. The **Import** column lists subpaths you can use without loading React. The package also installs the `genomebrowser` CLI.
 
 ## Browse by area
 
