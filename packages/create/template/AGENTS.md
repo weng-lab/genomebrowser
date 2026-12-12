@@ -19,13 +19,12 @@ Run these checks before finishing:
 npm run format:check
 npm run lint
 npm run typecheck
-npm run schema:check
 npm run build
 ```
 
 For UI changes, also verify the affected workflow in the browser, including narrow-screen layout. Report anything you could not verify.
 
-After changing registered track modules, run `npm run schema` and include the generated schema. Do not edit it by hand. Collection-entry changes alone do not require regeneration.
+The default collection uses the schema installed with `@weng-lab/genomebrowser-tracks`. Adding datasets needs no regeneration. If you change `myModules` in `src/stores.ts`, run `npm run schema` and set `$schema` in `collections/default-tracks.json` to `../schemas/trackCollection.schema.json`. Commit the generated file and regenerate it whenever the registered modules or their schemas change.
 
 ## Non-obvious constraints
 

@@ -51,6 +51,8 @@ Coordinates are zero-based and half-open: `chr1:0-100` covers the first 100 base
 
 Page content and controls are ordinary React components. Keep state with the component that uses it, and preserve the [track initialization behavior](02-architecture.md#why-the-track-picker-stays-on-the-page) when changing the layout.
 
-For a new data format or rendering style, check existing modules first. Read `node_modules/@weng-lab/genomebrowser/docs/02-guides/customTracks.md` for custom modules; register them in `myModules` and run `npm run schema` afterward.
+For a new data format or rendering style, check existing modules first. If you need a custom module, follow `node_modules/@weng-lab/genomebrowser/docs/02-guides/customTracks.md` and register it in `myModules` in `src/stores.ts`.
+
+Run `npm run schema` to generate a schema for your modules. Set `$schema` in `collections/default-tracks.json` to `../schemas/trackCollection.schema.json` so your editor recognizes your new track type. Regenerate the file when you change the module list or a module's schema.
 
 Complete the [verification steps](../AGENTS.md#verification), including loading changed tracks at a representative region.

@@ -19,7 +19,7 @@ Controls and the genome display use the same stores. A second independent browse
 
 A **module** provides reading and rendering behavior for a track type. A **collection** lists datasets and their configuration. Adding another BigWig dataset requires a collection entry, not another module.
 
-The collection schema is generated from the registered modules. Regenerate it with `npm run schema` after changing module registration. Dataset-only edits do not require regeneration.
+Your editor validates the default collection against the schema installed with `@weng-lab/genomebrowser-tracks`. Projects that [customize the registered modules](03-customization.md#extend-the-interface-or-track-types) generate their own schema.
 
 ## Why the track picker stays on the page
 
