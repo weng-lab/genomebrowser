@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   cpSync,
   mkdtempSync,
@@ -499,6 +499,35 @@ export const quoted = (item: object) => \`kind\` in item;
     rmSync(join(fixture, "packages/core/src/dynamicIn.ts"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
+test("repository checks see new files before staging and skip ignored files", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "genomebrowser-new-files-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd });
+  writeFileSync(join(cwd, ".gitignore"), "ignored/\n");
+  writeFileSync(join(cwd, "README.md"), "[Guide](guide.md#setup)");
+  writeFileSync(join(cwd, "signal.ts"), "");
+  execFileSync("git", ["add", "README.md", "signal.ts"], { cwd });
+
+  mkdirSync(join(cwd, "ignored"));
+  writeFileSync(join(cwd, "ignored/notes.md"), "[local](missing.md) https://unknown.host");
+  writeFileSync(join(cwd, "guide.md"), "# Usage\n[broken](missing.md)");
+  writeFileSync(join(cwd, "Signal.tsx"), 'export const url = "https://unknown.host";');
+
+  for (const [script, problems] of [
+    ["doc-links", ["guide.md#setup", "guide.md: missing.md"]],
+    ["path-case", ["Signal.tsx", "signal.ts"]],
+    ["url-hosts", ["Signal.tsx: unknown.host"]],
+  ]) {
+    const result = spawnSync(process.execPath, [join(root, "lint", `${script}.mjs`)], {
+      cwd,
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 1, script);
+    for (const problem of problems) assert(result.stderr.includes(problem), result.stderr);
+    assert.doesNotMatch(result.stderr, /ignored\/notes\.md/);
   }
 });
 

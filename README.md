@@ -107,7 +107,7 @@ The workspace packages use the root Oxlint and Oxfmt installations and pin their
 
 ### Commands
 
-Run `pnpm verify` from the repository root for the usual workspace check. It runs formatting checks, lint, builds, and tests. Use the individual commands below for focused work.
+Run `pnpm verify` from the repository root for formatting checks, lint, builds, and tests. For a quick check of paths, docs, exports, and dependencies without a build, use `pnpm lint:repo`.
 
 Turborepo runs each task in the workspace projects that define it, follows package dependencies, and reuses results from its local cache. See [tooling](docs/tooling/README.md#builds) for how tasks are ordered and cached.
 

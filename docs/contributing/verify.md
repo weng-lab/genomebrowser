@@ -1,6 +1,8 @@
 # Verifying changes
 
-Run `pnpm format`, `pnpm verify`, and `pnpm run doctor` from the repository root before handoff. If formatting fails, run `pnpm format` and re-verify.
+For quick feedback while editing, `pnpm lint:repo` checks paths, documentation, example URLs, dependencies, and tracked media without building the workspace. Path, link, and URL checks include new files before you stage them and skip ignored files.
+
+Run `pnpm format`, `pnpm verify`, and `pnpm run doctor` from the repository root before handoff.
 
 `pnpm verify` skips (run when touching those areas, and note any unrun check briefly in the PR's **Risk** section):
 

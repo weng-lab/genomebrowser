@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readWorktreeFiles } from "./worktree-files.mjs";
 
 /** Hosts that never resolve to real data, for examples and tests. */
 const reserved =
@@ -63,32 +62,21 @@ export function findUnknownHosts(files) {
 }
 
 if (import.meta.main) {
-  const paths = execFileSync(
-    "git",
-    [
-      "ls-files",
-      "-z",
-      "--",
-      "*.md",
-      "*.ts",
-      "*.tsx",
-      "*.js",
-      "*.mjs",
-      "*.json",
-      "*.yml",
-      "*.yaml",
-      "*.html",
-      ":!:pnpm-lock.yaml",
-      ":!:lint/url-hosts.mjs",
-      ":!:lint/policy.test.mjs",
-    ],
-    { encoding: "utf8" },
-  )
-    .split("\0")
-    .filter((path) => path && existsSync(path));
-  const unknown = findUnknownHosts(
-    new Map(paths.map((path) => [path, readFileSync(path, "utf8")])),
+  const files = readWorktreeFiles(
+    "*.md",
+    "*.ts",
+    "*.tsx",
+    "*.js",
+    "*.mjs",
+    "*.json",
+    "*.yml",
+    "*.yaml",
+    "*.html",
+    ":!:pnpm-lock.yaml",
+    ":!:lint/url-hosts.mjs",
+    ":!:lint/policy.test.mjs",
   );
+  const unknown = findUnknownHosts(files);
   if (unknown.length > 0) {
     console.error(
       "These URLs use a host the repository does not know. In examples, docs, and tests, use",

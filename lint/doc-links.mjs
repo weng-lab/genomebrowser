@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
+import { readWorktreeFiles } from "./worktree-files.mjs";
 
 /** GitHub's heading anchor: lowercase, punctuation removed, spaces as hyphens. */
 export function headingSlug(heading) {
@@ -78,12 +78,7 @@ export function findEscapingPackageDocLinks(files) {
 }
 
 if (import.meta.main) {
-  const paths = execFileSync("git", ["ls-files", "-z", "--", "*.md"], {
-    encoding: "utf8",
-  })
-    .split("\0")
-    .filter((path) => path && existsSync(path));
-  const files = new Map(paths.map((path) => [path, readFileSync(path, "utf8")]));
+  const files = readWorktreeFiles("*.md");
   const broken = findBrokenLinks(files, existsSync);
   const escaping = findEscapingPackageDocLinks(files);
   if (broken.length > 0) {

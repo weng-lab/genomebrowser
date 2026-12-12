@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
 import { extname } from "node:path";
+import { worktreePaths } from "./worktree-files.mjs";
 
 /**
  * Lists groups of paths that macOS and Windows treat as the same name. Besides exact paths and
@@ -35,11 +35,10 @@ export function findCaseCollisions(paths) {
 }
 
 if (import.meta.main) {
-  const paths = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0");
-  const collisions = findCaseCollisions(paths.filter(Boolean));
+  const collisions = findCaseCollisions(worktreePaths());
   if (collisions.length > 0) {
     console.error(
-      "These tracked names differ only in letter case, ignoring file extensions. Case-insensitive",
+      "These names differ only in letter case, ignoring file extensions. Case-insensitive",
       "file systems, the default on macOS and Windows, treat each group as one name, so imports",
       "and checkouts can resolve to the wrong file. Rename one name in each group:\n",
     );
