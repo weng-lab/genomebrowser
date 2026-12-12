@@ -1,6 +1,6 @@
 {
   "assembly": "hg38",
-  "$schema": "../schemas/trackCollection.schema.json",
+  "$schema": "../node_modules/@weng-lab/genomebrowser-tracks/schemas/trackCollection.schema.json",
   "version": 1,
   "id": "default-tracks",
   "label": "Default tracks",

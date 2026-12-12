@@ -12,6 +12,7 @@ for (const requiredPath of [
   "template/_gitignore",
   "template/CLAUDE.md",
   "template/AGENTS.md",
+  "template/collections/default-tracks.json",
   "template/docs/README.md",
   "template/docs/01-running.md",
   "template/docs/02-architecture.md",
@@ -27,6 +28,7 @@ for (const filePath of paths) {
   if (
     filePath.startsWith("template/node_modules/") ||
     filePath.startsWith("template/dist/") ||
+    filePath.startsWith("template/schemas/") ||
     filePath.startsWith("template/.turbo/")
   ) {
     throw new Error(`Package contains generated template file ${filePath}`);
