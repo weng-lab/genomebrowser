@@ -61,7 +61,7 @@ Replace `YOUR_URL_HERE` with a BigWig URL the browser can reach. The [core READM
 | Package                                             | What it does                                                                                 |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | [`@weng-lab/genomebrowser`](packages/core)          | The embeddable React runtime: rendering, browser and track state, and the track-module APIs. |
-| [`@weng-lab/genomebrowser-tracks`](packages/tracks) | BigBed, BigWig, BulkBed, CAVE, cCRE BigBed, MethylC, Gene, BAM, dynseq, and Ruler modules.   |
+| [`@weng-lab/genomebrowser-tracks`](packages/tracks) | First-party track modules and shared tools for rendering, settings, and tooltips.            |
 | [`@weng-lab/genomebrowser-ui`](packages/ui)         | Optional app controls, such as track selection from collections and cytoband navigation.     |
 | [`@weng-lab/genomic-reader`](packages/reader)       | Read genomic files and chromosome sizes by region, with or without the browser.              |
 | [`@weng-lab/create-genomebrowser`](packages/create) | Generates an editable browser application on the stable v2 packages.                         |
