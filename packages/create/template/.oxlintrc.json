@@ -22,5 +22,14 @@
     "jsx-a11y/tabindex-no-positive": "error",
     "vitest/no-focused-tests": "error"
   },
+  "overrides": [
+    {
+      "files": [
+        "src/components/browser/BrowserControls.tsx",
+        "src/components/browser/NavigationControls.tsx"
+      ],
+      "rules": { "jsx-a11y/prefer-tag-over-role": "off" }
+    }
+  ],
   "ignorePatterns": ["**/dist/**", "**/node_modules/**"]
 }
