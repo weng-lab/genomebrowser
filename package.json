@@ -9,6 +9,7 @@
     "web": "pnpm --filter @weng-lab/web",
     "dev": "turbo run dev --filter=@weng-lab/web",
     "build": "turbo run build",
+    "schema:tracks": "turbo run schema --filter=@weng-lab/genomebrowser-tracks",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "lint": "pnpm lint:paths && pnpm lint:docs && pnpm lint:doc-exports && pnpm lint:hosts && pnpm lint:deps && pnpm lint:media && turbo run lint lint:policy //#lint:policy",
