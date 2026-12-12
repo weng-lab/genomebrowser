@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { setTestPathname } from "./workspaceFixture";
 import { useOpenTab } from "../shared/workspace/panels/rightTabs";
 import { useTabMemory } from "../shared/workspace/panels/tabMemory";
@@ -13,6 +13,14 @@ import { WorkspacePage } from "../shared/workspace/WorkspacePage";
 
 let root: Root | undefined;
 let container: HTMLDivElement;
+/** The elements asked to scroll into view, which jsdom cannot do itself. */
+let scrolledIntoView: Element[] = [];
+beforeEach(() => {
+  scrolledIntoView = [];
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolledIntoView.push(this);
+  };
+});
 afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
@@ -450,6 +458,61 @@ it("moves focus to a tab opened from elsewhere on the page, but not when its own
   act(() => toggle.click());
   expect(selected()).toBe("Assist");
   expect(document.activeElement).toBe(toggle);
+});
+
+it("moves the focused tab with Alt+Shift+Left and Right, keeping its state and the launcher last", () => {
+  setup();
+  clickText("Open settings");
+  clickText("Settings 0");
+  clickText("Open download");
+  click(newTab);
+  expect(tabs()).toEqual(["Assist", "Settings", "Download", "New tab"]);
+  const tab = (title: string) =>
+    [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
+      (element) => element.textContent === title,
+    )!;
+  const move = (title: string, key: "ArrowLeft" | "ArrowRight") => {
+    tab(title).focus();
+    act(() => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key, altKey: true, shiftKey: true, bubbles: true }),
+      );
+    });
+  };
+
+  move("Download", "ArrowLeft");
+  move("Download", "ArrowLeft");
+  expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
+  expect(document.activeElement?.textContent).toBe("Download");
+  // Its element keeps its place in the page as its neighbors move past, so in a scrolled strip
+  // only scrolling brings its new place into view.
+  expect(scrolledIntoView.at(-1)).toBe(tab("Download"));
+  expect(selected()).toBe("New tab");
+  // Focus stays on the moved tab, so the panel says where it went. Places count the tabs that
+  // move, not the launcher, which stays last.
+  expect(
+    [...container.querySelectorAll('#right-panel [role="status"]')].map(
+      (region) => region.textContent,
+    ),
+  ).toContain("Moved the Download tab to place 1 of 3.");
+  // The ends stay put: nothing moves before the first tab, and nothing passes the launcher.
+  move("Download", "ArrowLeft");
+  move("Settings", "ArrowRight");
+  move("New tab", "ArrowLeft");
+  expect(tabs()).toEqual(["Download", "Assist", "Settings", "New tab"]);
+
+  move("Settings", "ArrowLeft");
+  expect(tabs()).toEqual(["Download", "Settings", "Assist", "New tab"]);
+  expect(document.activeElement?.textContent).toBe("Settings");
+  move("Download", "ArrowRight");
+  expect(tabs()).toEqual(["Settings", "Download", "Assist", "New tab"]);
+  expect(document.activeElement?.textContent).toBe("Download");
+  click('#right-panel [role="tab"]:nth-child(1)');
+  expect(shownContent()).toBe("Settings 1");
+  // The next tab still opens in the launcher's place, at the end.
+  click(newTab);
+  launch("Sort");
+  expect(tabs()).toEqual(["Settings", "Download", "Assist", "Sort"]);
 });
 
 it("keeps what each tab remembers after it closes, until the page's scope changes", () => {

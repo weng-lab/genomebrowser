@@ -171,6 +171,8 @@ export function WorkspacePage({
             onSelect={tabs.selectTab}
             onClose={tabs.closeTab}
             onNewTab={tabs.openLauncher}
+            movable={tabs.movable}
+            onMove={tabs.moveTab}
           />
         </TabMemoryProvider>
       </Box>
