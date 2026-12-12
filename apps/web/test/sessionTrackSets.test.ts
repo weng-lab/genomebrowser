@@ -131,7 +131,12 @@ it("round-trips a track set created by grouping two existing tracks", () => {
   ).toEqual({ ok: true });
   const saved = snapshot(stores);
   expect(saved.trackSets).toEqual([
-    { id: "track-set-1", title: "Track set 1", trackIds: ["ccres", "genes"], visible: true },
+    {
+      id: expect.stringMatching(/^track-set-[0-9a-f]{12}$/),
+      title: "Track set 1",
+      trackIds: ["ccres", "genes"],
+      visible: true,
+    },
   ]);
   const restored = createStores("hg38")!;
   restore(restored, sessionSnapshotSchema.parse(JSON.parse(JSON.stringify(saved))));

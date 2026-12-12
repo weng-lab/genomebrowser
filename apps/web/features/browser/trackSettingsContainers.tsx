@@ -2,25 +2,32 @@
 
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 
-type Register = (trackId: string, element: Element | null) => void;
+/** What a settings tab shows: a track's settings or a track set's, whose IDs are separate. */
+export type SettingsKind = "track" | "trackSet";
 
-const ContainersContext = createContext<ReadonlyMap<string, Element> | null>(null);
+type Containers = Readonly<Record<SettingsKind, ReadonlyMap<string, Element>>>;
+type Register = (kind: SettingsKind, id: string, element: Element | null) => void;
+
+const NO_CONTAINERS: Containers = { track: new Map(), trackSet: new Map() };
+
+const ContainersContext = createContext<Containers | null>(null);
 const RegisterContext = createContext<Register | null>(null);
 
 /**
- * Holds the elements that open track settings tabs show the browser's settings in, by track
- * ID, so the browser view can hand them to `GenomeBrowser`'s `trackSettings`. Opening or
- * closing a tab renders only the browser view, not the page.
+ * Holds the elements that open settings tabs show the browser's settings in, for tracks and
+ * for track sets, by ID, so the browser view can hand them to `GenomeBrowser`'s
+ * `trackSettings` and `trackSetSettings`. Opening or closing a tab renders only the browser
+ * view, not the page.
  */
 export function TrackSettingsContainersProvider({ children }: { children: ReactNode }) {
-  const [containers, setContainers] = useState<ReadonlyMap<string, Element>>(() => new Map());
+  const [containers, setContainers] = useState<Containers>(NO_CONTAINERS);
   const register = useCallback<Register>(
-    (trackId, element) =>
+    (kind, id, element) =>
       setContainers((current) => {
-        const next = new Map(current);
-        if (element) next.set(trackId, element);
-        else next.delete(trackId);
-        return next;
+        const next = new Map(current[kind]);
+        if (element) next.set(id, element);
+        else next.delete(id);
+        return { ...current, [kind]: next };
       }),
     [],
   );
@@ -31,7 +38,7 @@ export function TrackSettingsContainersProvider({ children }: { children: ReactN
   );
 }
 
-/** The elements to show each track's settings in, for `GenomeBrowser`'s `trackSettings`. */
+/** The elements to show settings in, by kind, for `GenomeBrowser`'s settings hosts. */
 export function useTrackSettingsContainers() {
   const containers = useContext(ContainersContext);
   if (!containers)
@@ -41,8 +48,8 @@ export function useTrackSettingsContainers() {
   return containers;
 }
 
-/** A ref for the element a tab shows `trackId`'s settings in, while it is mounted. */
-export function useTrackSettingsContainer(trackId: string) {
+/** A ref for the element a tab shows the settings of `id`, a track or track set, in. */
+export function useTrackSettingsContainer(kind: SettingsKind, id: string) {
   const register = useContext(RegisterContext);
   if (!register)
     throw new Error(
@@ -50,9 +57,9 @@ export function useTrackSettingsContainer(trackId: string) {
     );
   return useCallback(
     (element: HTMLElement) => {
-      register(trackId, element);
-      return () => register(trackId, null);
+      register(kind, id, element);
+      return () => register(kind, id, null);
     },
-    [register, trackId],
+    [register, kind, id],
   );
 }

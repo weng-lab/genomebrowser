@@ -3,7 +3,17 @@ export type { MutationFailure } from "./mutation";
 // Browser setup
 export { GenomeBrowser } from "./browser/GenomeBrowser";
 export type { GenomeBrowserProps } from "./browser/GenomeBrowser";
-export type { TrackSettingsHost } from "./browser/settings/types";
+export type { TrackSetSettingsHost, TrackSettingsHost } from "./browser/settings/types";
+export { TrackSetSettingsFields } from "./browser/settings/TrackSetSettingsFields";
+export { TrackSettingsFields } from "./browser/settings/TrackSettingsFields";
+export {
+  useTrackSetSettingsActions,
+  useTrackSettingsActions,
+} from "./browser/settings/trackSettingsActions";
+export type {
+  TrackSetSettingsActions,
+  TrackSettingsActions,
+} from "./browser/settings/trackSettingsActions";
 export { createBrowserStore } from "./browser/state/browserStore";
 export { createHighlightId } from "./browser/viewport/createHighlightId";
 export type {
@@ -71,6 +81,8 @@ export type { GenomicRegion, RegionErrorCode, RegionResult } from "./genome/regi
 
 // Track definition
 export { TrackSettingsPanel } from "./browser/settings/TrackSettingsPanel";
+export { TrackSettingsSection } from "./browser/settings/TrackSettingsSection";
+export type { TrackSettingsSectionProps } from "./browser/settings/TrackSettingsSection";
 export { defineTrackModule } from "./modules/defineTrackModule";
 export { fetchOnChange } from "./modules/fetchOnChange";
 export type {

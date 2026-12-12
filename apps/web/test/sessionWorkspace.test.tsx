@@ -18,6 +18,17 @@ let server: SessionServer;
 let probe: Probe | undefined;
 
 const defaults = () => snapshot(createStores("hg38")!);
+const tabTitles = () =>
+  [...document.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
+/** Opens the settings of the track set titled `title` in a right panel tab, from its menu. */
+async function openTrackSetSettings(title: string) {
+  await act(async () =>
+    document
+      .querySelector(`[aria-label="Actions for track set ${title}"]`)!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true })),
+  );
+  await click(document.querySelector(`[aria-label="Settings for track set ${title}"]`));
+}
 const text = () => document.body.textContent ?? "";
 const heading = () => document.querySelector("h1")?.textContent;
 const region = () =>
@@ -1042,9 +1053,9 @@ it("opens each track's settings in a right panel tab of its own, which closes on
   expect(launcherEntries()).toEqual(["AI Assist", "Download image", "Sort tracks"]);
 
   await click(withText('#right-panel [role="tab"]', "GENCODE 50 basic"));
-  await click(withText('#right-panel [role="tabpanel"]:not([inert]) button', "Remove track"));
+  await click(shownTab()?.querySelector('button[aria-label="Remove track"]'));
   expect(rightTabs()).toEqual(["Human cCREs", "New tab"]);
-  expect(shownTab()?.textContent).toContain("Remove track");
+  expect(shownTab()?.querySelector("h2")?.textContent).toBe("Human cCREs");
 
   // Settings belong to the open session's tracks, so switching sessions closes them.
   await openSessions();
@@ -1285,11 +1296,14 @@ it("saves child sorting from set settings and gutter visibility changes", async 
   await act(async () => {
     settings!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
+  // The settings open in a right panel tab, not a window.
+  const settingsTab = '#right-panel [role="tabpanel"]:not([inert])';
   await vi.waitFor(() =>
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Annotations"),
+    expect(document.querySelector(`${settingsTab} h2`)?.textContent).toBe("Annotations"),
   );
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
   const direction = [
-    ...document.querySelectorAll<HTMLElement>('[role="dialog"] [role="combobox"]'),
+    ...document.querySelectorAll<HTMLElement>(`${settingsTab} [role="combobox"]`),
   ].find((select) =>
     select
       .getAttribute("aria-labelledby")
@@ -1298,7 +1312,7 @@ it("saves child sorting from set settings and gutter visibility changes", async 
   )!;
   await act(async () => direction.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
   await click(withText('[role="option"]', "Descending"));
-  await click(withText('[role="dialog"] button', "Sort tracks in set"));
+  await click(withText(`${settingsTab} button`, "Sort tracks in set"));
   await vi.waitFor(() =>
     expect(server.stored.get(id)!.snapshot.tracks.map(({ base }) => base.id)).toEqual([
       "ruler",
@@ -1306,7 +1320,7 @@ it("saves child sorting from set settings and gutter visibility changes", async 
       "genes",
     ]),
   );
-  await click(withText('[role="dialog"] button', "Close"));
+  await click(document.querySelector('#right-panel [title="Close Annotations"]'));
   await act(async () => {
     document
       .querySelector('[aria-label="Show track set Annotations"]')!
@@ -1338,14 +1352,15 @@ it.each(["Remove track set", "Remove from track set"] as const)(
       expect(document.querySelector('[data-track-set-id="annotations"]')).not.toBeNull(),
     );
     expect(ccres()).toBeNull();
+    // The set's settings tab is open either way, and goes with the set.
+    await openTrackSetSettings("Annotations");
+    expect(tabTitles()).toContain("Annotations");
     if (action === "Remove track set") {
-      await act(async () =>
-        document
-          .querySelector('[aria-label="Actions for track set Annotations"]')!
-          .dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true })),
+      await click(
+        document.querySelector(
+          '#right-panel [role="tabpanel"]:not([inert]) button[aria-label="Remove track set"]',
+        ),
       );
-      await click(document.querySelector('[aria-label="Settings for track set Annotations"]'));
-      await click(withText('[role="dialog"] button', action));
     } else {
       await act(async () =>
         document
@@ -1355,6 +1370,7 @@ it.each(["Remove track set", "Remove from track set"] as const)(
       await click(withText('[role="menuitem"]', action));
     }
     expect(ccres()).not.toBeNull();
+    expect(tabTitles()).not.toContain("Annotations");
     await vi.waitFor(() => {
       const saved = server.stored.get(id)!.snapshot;
       expect(saved.trackSets ?? []).toEqual([]);
@@ -1367,6 +1383,72 @@ it.each(["Remove track set", "Remove from track set"] as const)(
     expect(document.querySelector('[data-track-set-id="annotations"]')).toBeNull();
   },
 );
+
+it("closes a track set's tab when a change from another browser tab removes the set and groups others", async () => {
+  // The session's update stream, so the test can announce a save from another browser tab.
+  const streams: EventTarget[] = [];
+  vi.stubGlobal(
+    "EventSource",
+    class extends EventTarget {
+      onopen = null;
+      onerror = null;
+      constructor() {
+        super();
+        streams.push(this);
+      }
+      close() {}
+    },
+  );
+  const initial = defaults();
+  const id = server.add("Grouped session", {
+    ...initial,
+    trackSets: [
+      { id: "annotations", title: "Annotations", trackIds: ["genes", "ccres"], visible: true },
+    ],
+  });
+  await visit(`/browser/${id}`);
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-track-set-id="annotations"]')).not.toBeNull(),
+  );
+  await openTrackSetSettings("Annotations");
+  expect(tabTitles()).toContain("Annotations");
+
+  // The other tab removed the set, then grouped two other tracks, which got an id of their own.
+  const stored = server.stored.get(id)!;
+  const copies = initial.tracks
+    .filter(({ base }) => base.id === "genes" || base.id === "ccres")
+    .map((track) => ({
+      ...track,
+      base: { ...track.base, id: `${track.base.id}-copy`, title: `${track.base.title} copy` },
+    }));
+  stored.snapshot = {
+    ...stored.snapshot,
+    tracks: [...stored.snapshot.tracks, ...copies],
+    trackSets: [
+      {
+        id: "track-set-0a1b2c3d4e5f",
+        title: "Copies",
+        trackIds: copies.map(({ base }) => base.id),
+        visible: true,
+      },
+    ],
+  };
+  stored.revision += 1;
+  await act(async () => {
+    for (const stream of streams) {
+      stream.dispatchEvent(
+        new MessageEvent("updated", {
+          data: JSON.stringify({ type: "updated", revision: stored.revision }),
+        }),
+      );
+    }
+  });
+  await vi.waitFor(() =>
+    expect(document.querySelector('[aria-label="Actions for track set Copies"]')).not.toBeNull(),
+  );
+  expect(tabTitles()).not.toContain("Copies");
+  expect(tabTitles()).not.toContain("Annotations");
+});
 
 // Switching the left panel renders the frame around the browser, not the browser itself.
 it("budgets the browser when the side bar switches the left panel", async () => {

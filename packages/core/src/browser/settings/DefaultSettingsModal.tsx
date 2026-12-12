@@ -59,7 +59,7 @@ function SettingsModalHeader({
   if (!title || !color) return null;
 
   const handleRemove = () => {
-    if (remove()) closeSettings();
+    if (remove().ok) closeSettings();
   };
 
   const gatedButtonStyle = {

@@ -1,4 +1,5 @@
 import Close from "@mui/icons-material/Close";
+import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import FilterList from "@mui/icons-material/FilterList";
 import Visibility from "@mui/icons-material/Visibility";
 import Box from "@mui/material/Box";
@@ -31,6 +32,9 @@ export const TonesAndStates: Story = {
       </IconButton>
       <IconButton label="Hide highlights" tone="primary" size="small" onClick={args.onClick}>
         <Visibility fontSize="small" />
+      </IconButton>
+      <IconButton label="Remove track" tone="danger" tooltip onClick={args.onClick}>
+        <DeleteOutline />
       </IconButton>
       <IconButton label="Disabled filter" disabled onClick={args.onClick}>
         <FilterList />

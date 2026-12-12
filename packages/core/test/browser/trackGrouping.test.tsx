@@ -11,6 +11,9 @@ import {
 } from "../../src/lib";
 import { chooseTrackSetAction } from "../trackSetActions";
 
+/** A generated track set ID: random, so it is never one a removed set had. */
+const generatedId = expect.stringMatching(/^track-set-[0-9a-f]{12}$/);
+
 function GroupingSignal({ data }: { data: number }) {
   return <rect data-signal={data} width={30} height={20} />;
 }
@@ -55,7 +58,7 @@ it("creates a pair at the target in one store update without replacing either tr
   const state = store.getState();
   expect(state.order).toEqual(["pin", "gap", "two", "one", "last"]);
   expect(state.trackSets).toEqual([
-    { id: "track-set-1", title: "Track set 1", trackIds: ["two", "one"], visible: true },
+    { id: generatedId, title: "Track set 1", trackIds: ["two", "one"], visible: true },
   ]);
   expect(state.tracks).toEqual(
     state.order.map((id) => originals.find((track) => track.base.id === id)),
@@ -71,7 +74,7 @@ it("groups a member leaving another set and ungroups the source survivor atomica
     store.getState().moveTrackItem({ kind: "track", id: "one" }, { groupWithTrackId: "two" }),
   ).toEqual({ ok: true });
   expect(store.getState().trackSets).toEqual([
-    { id: "track-set-1", title: "Track set 1", trackIds: ["two", "one"], visible: true },
+    { id: generatedId, title: "Track set 1", trackIds: ["two", "one"], visible: true },
   ]);
   expect(store.getState().hiddenTrackIds).toEqual([]);
   expect(store.getState().order).toEqual(["pin", "gap", "two", "one", "last"]);
@@ -114,6 +117,20 @@ it("rejects invalid pairs and pinned tracks without creating a partial parent", 
   expect(
     locked.getState().moveTrackItem({ kind: "set", id: "locked" }, { groupWithTrackId: "two" }),
   ).toMatchObject({ ok: false, code: "INVALID_TRACK_SET" });
+});
+
+it("never gives a new set the ID of a set removed before it", () => {
+  const store = createStore();
+  const group = () =>
+    store.getState().moveTrackItem({ kind: "track", id: "one" }, { groupWithTrackId: "two" });
+  expect(group()).toEqual({ ok: true });
+  const [first] = store.getState().trackSets;
+  expect(store.getState().ungroupTrackSet(first.id)).toEqual({ ok: true });
+  expect(group()).toEqual({ ok: true });
+  const [second] = store.getState().trackSets;
+  // The title is numbered again from the sets that exist, so it can repeat.
+  expect(second).toMatchObject({ id: generatedId, title: "Track set 1" });
+  expect(second.id).not.toBe(first.id);
 });
 
 it("chooses a group ID distinct from existing track and track-set IDs", () => {

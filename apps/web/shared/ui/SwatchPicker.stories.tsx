@@ -40,3 +40,15 @@ export const Hidden: Story = {
 };
 
 export const CustomChosen: Story = { args: { allowCustom: true, initial: "#e91e63" } };
+
+/** A form's color row, as in a track's settings: packed at the left with even gaps. */
+export const InForm: Story = {
+  args: {
+    label: "Clamp indicator color",
+    customLabel: "Custom clamp indicator color",
+    allowCustom: true,
+    align: "start",
+  },
+};
+
+export const Disabled: Story = { args: { allowCustom: true, align: "start", disabled: true } };

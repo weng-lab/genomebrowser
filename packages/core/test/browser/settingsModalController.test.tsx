@@ -13,6 +13,9 @@ import {
   type AnyTrackInstance,
   type TrackMutationResult,
   type TrackSettingsProps,
+  TrackSettingsFields,
+  useTrackSetSettingsActions,
+  useTrackSettingsActions,
 } from "../../src/lib";
 
 let holdFetch = false;
@@ -355,6 +358,185 @@ describe("browser settings workflows", () => {
       await openSettings("Signal");
       expect(opened).toEqual(["signal"]);
       expect(document.querySelector("dialog")).not.toBeNull();
+    } finally {
+      pane.remove();
+    }
+  });
+
+  it("shows the host's own pane in its container, built from the browser's settings", async () => {
+    const tracks = ["signal", "other"].map((id) =>
+      signalModule.create({
+        base: { id, title: id === "signal" ? "Signal" : "Other" },
+        config: { url: "YOUR_URL_HERE" },
+      }),
+    );
+    const useTrackStore = createTrackStore({ modules: [signalModule], tracks });
+    await mountBrowser(useTrackStore);
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    const panes: string[] = [];
+    // The browser calls renderPane as a component of its own, so a host may call hooks in it,
+    // and removing the track must not change another component's hooks.
+    const renderPane = (trackId: string) => {
+      panes.push(trackId);
+      // oxlint-disable-next-line react-hooks/rules-of-hooks -- The browser renders renderPane as a component, which this test proves.
+      const { title, pinLabel, togglePin } = useTrackSettingsActions(trackId);
+      return (
+        <section>
+          <h2>{title}</h2>
+          <button type="button" onClick={togglePin}>
+            {pinLabel}
+          </button>
+          <TrackSettingsFields trackId={trackId} />
+        </section>
+      );
+    };
+    const render = () =>
+      act(async () =>
+        root?.render(
+          <GenomeBrowser
+            sizing="fixed"
+            browserStore={useBrowserStore}
+            trackStore={useTrackStore}
+            trackSettings={{
+              onOpen: () => {},
+              containers: new Map([["signal", pane]]),
+              renderPane,
+            }}
+          />,
+        ),
+      );
+    try {
+      await render();
+      expect(pane.querySelector("h2")?.textContent).toBe("Signal");
+      expect(pane.textContent).toContain("Clamp indicator color");
+      expect(pane.querySelector('[aria-label="Download track as SVG"]')).not.toBeNull();
+      // The browser's own pane and its Remove track are replaced, not added to.
+      expect(pane.textContent).not.toContain("Remove track");
+      await act(async () =>
+        [...pane.querySelectorAll("button")].find((b) => b.textContent === "Pin track")?.click(),
+      );
+      expect(useTrackStore.getState().pinnedTrackIds).toEqual(["signal"]);
+
+      panes.length = 0;
+      await act(async () => useTrackStore.getState().removeTrack("signal"));
+      expect(pane.childElementCount).toBe(0);
+      await render();
+      expect(pane.childElementCount).toBe(0);
+      expect(panes).toEqual([]);
+    } finally {
+      pane.remove();
+    }
+  });
+
+  it("shows a track set's settings in the host's container instead of the window", async () => {
+    const tracks = ["first", "second"].map((id) =>
+      signalModule.create({
+        base: { id, title: id === "first" ? "First" : "Second" },
+        config: { url: "YOUR_URL_HERE" },
+      }),
+    );
+    const useTrackStore = createTrackStore({
+      modules: [signalModule],
+      tracks,
+      trackSets: [{ id: "signals", title: "Signals", trackIds: ["first", "second"] }],
+    });
+    await mountBrowser(useTrackStore);
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    const opened: string[] = [];
+    const onOpen = (trackSetId: string) => opened.push(trackSetId);
+    const render = (containers: ReadonlyMap<string, Element>) =>
+      act(async () =>
+        root?.render(
+          <GenomeBrowser
+            sizing="fixed"
+            browserStore={useBrowserStore}
+            trackStore={useTrackStore}
+            trackSetSettings={{ onOpen, containers }}
+          />,
+        ),
+      );
+    const button = (text: string) =>
+      [...pane.querySelectorAll("button")].find((element) => element.textContent === text);
+    try {
+      await render(new Map());
+      await act(async () =>
+        (document.querySelector('[aria-label="Actions for track set Signals"]') ??
+          document.querySelector('[aria-label="Show track set Signals"]'))!.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true }),
+        ),
+      );
+      await act(async () =>
+        document
+          .querySelector('[aria-label="Settings for track set Signals"]')!
+          .dispatchEvent(new MouseEvent("click", { bubbles: true })),
+      );
+      expect(opened).toEqual(["signals"]);
+      expect(document.querySelector("dialog")).toBeNull();
+
+      // The pane works on the browser's own stores, from outside the browser.
+      await render(new Map([["signals", pane]]));
+      expect(pane.textContent).toContain("Show track set");
+      expect(pane.textContent).toContain("Second");
+      await act(async () => button("Pin track set")?.click());
+      expect(useTrackStore.getState().pinnedTrackIds).toEqual(["first", "second"]);
+      await act(async () => button("Remove track set")?.click());
+      expect(useTrackStore.getState().trackSets).toEqual([]);
+      expect(useTrackStore.getState().getTrack("second")).toBeDefined();
+      expect(pane.childElementCount).toBe(0);
+    } finally {
+      pane.remove();
+    }
+  });
+
+  it("returns why a pane's pin or remove did nothing, so the pane can say", async () => {
+    const tracks = ["first", "second"].map((id) =>
+      signalModule.create({ base: { id, title: id }, config: { url: "YOUR_URL_HERE" } }),
+    );
+    const useTrackStore = createTrackStore({
+      modules: [signalModule],
+      tracks,
+      trackSets: [{ id: "signals", title: "Signals", trackIds: ["first", "second"] }],
+    });
+    await mountBrowser(useTrackStore);
+    const pane = document.createElement("div");
+    document.body.append(pane);
+    let track: ReturnType<typeof useTrackSettingsActions> | undefined;
+    let trackSet: ReturnType<typeof useTrackSetSettingsActions> | undefined;
+    function TrackPane({ id }: { id: string }) {
+      track = useTrackSettingsActions(id);
+      return null;
+    }
+    function SetPane({ id }: { id: string }) {
+      trackSet = useTrackSetSettingsActions(id);
+      return null;
+    }
+    try {
+      await act(async () =>
+        root?.render(
+          <GenomeBrowser
+            sizing="fixed"
+            browserStore={useBrowserStore}
+            trackStore={useTrackStore}
+            trackSettings={{
+              onOpen: () => {},
+              containers: new Map([["first", pane]]),
+              renderPane: (id) => <TrackPane id={id} />,
+            }}
+            trackSetSettings={{
+              onOpen: () => {},
+              containers: new Map([["signals", pane]]),
+              renderPane: (id) => <SetPane id={id} />,
+            }}
+          />,
+        ),
+      );
+      await blockInteractions();
+      for (const action of [track!.togglePin, track!.remove, trackSet!.togglePin, trackSet!.remove])
+        expect(action()).toMatchObject({ ok: false, code: "INTERACTION_BLOCKED" });
+      expect(useTrackStore.getState().trackSets).toHaveLength(1);
+      expect(useTrackStore.getState().getTrack("first")).toBeDefined();
     } finally {
       pane.remove();
     }
