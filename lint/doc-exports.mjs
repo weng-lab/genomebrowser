@@ -1,41 +1,20 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { globSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { parseSync } from "oxc-parser";
 
-const PACKAGE_ENTRIES = [
-  { entry: "packages/core/src/lib.ts", index: "packages/core/docs/03-reference/README.md" },
-  { entry: "packages/reader/src/lib.ts", index: "packages/reader/docs/03-reference/README.md" },
-  { entry: "packages/tracks/src/lib.ts", index: "packages/tracks/docs/03-reference/README.md" },
-  { entry: "packages/ui/src/lib.ts", index: "packages/ui/docs/03-reference/README.md" },
-];
+function readExports(path, source) {
+  const { module, errors } = parseSync(path, source);
+  if (errors.length) throw new Error(`${path}: ${errors[0].message}`);
 
-function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-}
-
-/** Extracts all named runtime and type export identifiers from a package entry file. */
-export function extractNamedExports(source) {
-  const clean = stripComments(source);
-  const exports = new Set();
-
-  for (const [, block] of clean.matchAll(/\bexport\s+(?:type\s+)?\{([^}]*)\}/g)) {
-    for (const rawItem of block.split(",")) {
-      const item = rawItem.trim().replace(/^type\s+/, "");
-      if (!item) continue;
-      const name = item
-        .split(/\s+as\s+/)
-        .at(-1)
-        ?.trim();
-      if (name && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) exports.add(name);
+  const names = new Set();
+  let hasWildcard = false;
+  for (const { entries } of module.staticExports) {
+    for (const { exportName } of entries) {
+      if (exportName.kind === "None") hasWildcard = true;
+      else names.add(exportName.name ?? "default");
     }
   }
-
-  for (const [, name] of clean.matchAll(
-    /\bexport\s+(?:declare\s+)?(?:const|let|var|function|class|type|interface|enum)\s+([A-Za-z_][A-Za-z0-9_]*)/g,
-  )) {
-    exports.add(name);
-  }
-
-  return [...exports].sort();
+  return { names, hasWildcard };
 }
 
 function splitTableCells(line) {
@@ -49,97 +28,104 @@ function isSeparatorRow(cells) {
   return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
 }
 
-/**
- * Extracts backticked export identifiers listed in the `Exports` column of tables
- * inside the `## Public export index` section of `docs/03-reference/README.md`.
- */
+/** An index table without an Import column describes the package root. */
 function extractIndexedExports(indexMarkdown) {
   const lines = indexMarkdown.split(/\r?\n/);
-  const documented = new Set();
+  const documented = new Map();
   let inIndexSection = false;
   let inCodeFence = false;
-  let exportsCol = -1;
-  let awaitingSeparator = false;
+  let columns;
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
     if (/^```/.test(trimmed)) {
       inCodeFence = !inCodeFence;
-      exportsCol = -1;
-      awaitingSeparator = false;
+      columns = undefined;
       continue;
     }
     if (inCodeFence) continue;
-
     if (/^##\s+/.test(trimmed)) {
       inIndexSection = /^##\s+Public export index\b/i.test(trimmed);
-      exportsCol = -1;
-      awaitingSeparator = false;
+      columns = undefined;
       continue;
     }
     if (!inIndexSection) continue;
 
     const cells = splitTableCells(line);
     if (!cells) {
-      exportsCol = -1;
-      awaitingSeparator = false;
+      columns = undefined;
       continue;
     }
-
-    if (awaitingSeparator) {
-      if (!isSeparatorRow(cells)) exportsCol = -1;
-      awaitingSeparator = false;
-      continue;
-    }
-
-    if (exportsCol === -1) {
-      const col = cells.findIndex((cell) => /^exports?$/i.test(cell));
-      if (col !== -1) {
-        exportsCol = col;
-        awaitingSeparator = true;
+    if (!columns) {
+      const exports = cells.findIndex((cell) => /^exports?$/i.test(cell));
+      if (exports !== -1 && isSeparatorRow(splitTableCells(lines[index + 1] ?? "") ?? [])) {
+        columns = { exports, path: cells.findIndex((cell) => /^import$/i.test(cell)) };
       }
       continue;
     }
+    if (isSeparatorRow(cells)) continue;
 
-    const exportsCell = cells[exportsCol] ?? "";
-    for (const [, token] of exportsCell.matchAll(/`([A-Za-z_][A-Za-z0-9_]*)`/g)) {
-      documented.add(token);
+    const path = columns.path === -1 ? "root" : cells[columns.path]?.replaceAll("`", "");
+    if (!path) continue;
+    const names = documented.get(path) ?? new Set();
+    for (const [, token] of (cells[columns.exports] ?? "").matchAll(/`([\w$]+)`/g)) {
+      names.add(token);
     }
+    documented.set(path, names);
   }
-
   return documented;
 }
 
-/**
- * Lists `[indexPath, exportName]` pairs for public exports missing from `docs/03-reference/README.md`.
- */
-export function findUndocumentedExports(entries) {
-  const missing = [];
-  for (const { entrySource, indexPath, indexMarkdown } of entries) {
-    const documented = extractIndexedExports(indexMarkdown);
-    for (const name of extractNamedExports(entrySource)) {
-      if (!documented.has(name)) missing.push([indexPath, name]);
+/** Compare the index with each public entry before a build, including type-only exports. */
+export function findExportIndexIssues(packageExports, indexMarkdown, readSource) {
+  const index = extractIndexedExports(indexMarkdown);
+  const issues = [];
+  for (const [subpath, entry] of Object.entries(packageExports)) {
+    const path = subpath === "." ? "root" : subpath.slice(1);
+    const documented = index.get(path);
+    index.delete(path);
+    if (subpath.endsWith(".json")) {
+      if (!documented) issues.push(["missing", path]);
+      continue;
+    }
+    // Reader emits dist/lib.d.ts. The other libraries keep the src/ prefix.
+    const declaration = entry?.types?.match(/^\.\/dist\/(?:src\/)?(.+)\.d\.ts$/);
+    if (!declaration) {
+      throw new Error(
+        `Cannot locate the source for ${subpath}. Check its types path in package.json.`,
+      );
+    }
+    const sourcePath = `src/${declaration[1]}.ts`;
+    const { names, hasWildcard } = readExports(sourcePath, readSource(sourcePath));
+    for (const name of names) {
+      if (!documented?.has(name)) issues.push(["missing", path, name]);
+    }
+    // An export * can supply additional names from another file.
+    if (!hasWildcard && documented) {
+      for (const name of documented.difference(names)) issues.push(["stale", path, name]);
     }
   }
-  return missing;
+  for (const path of index.keys()) issues.push(["stale", path]);
+  return issues;
 }
 
 if (import.meta.main) {
-  const rootDir = process.cwd();
-  const entries = PACKAGE_ENTRIES.filter(
-    ({ entry, index }) => existsSync(join(rootDir, entry)) && existsSync(join(rootDir, index)),
-  ).map(({ entry, index }) => ({
-    entrySource: readFileSync(join(rootDir, entry), "utf8"),
-    indexPath: index,
-    indexMarkdown: readFileSync(join(rootDir, index), "utf8"),
-  }));
+  for (const manifestPath of globSync("packages/*/package.json").sort()) {
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    if (manifest.private || !manifest.exports) continue;
 
-  const missing = findUndocumentedExports(entries);
-  if (missing.length > 0) {
-    console.error(
-      "These public package exports are missing from their docs/03-reference/README.md export index:\n",
+    const dir = dirname(manifestPath);
+    const indexPath = join(dir, "docs/03-reference/README.md");
+    const issues = findExportIndexIssues(
+      manifest.exports,
+      readFileSync(indexPath, "utf8"),
+      (sourcePath) => readFileSync(join(dir, sourcePath), "utf8"),
     );
-    for (const [indexPath, name] of missing) console.error(`  ${indexPath}: \`${name}\``);
-    process.exit(1);
+    for (const [kind, path, name] of issues) {
+      const entry = name ? `\`${name}\` under \`${path}\`` : `\`${path}\``;
+      const fix = kind === "missing" ? `add ${entry} to` : `remove ${entry} from`;
+      console.error(`${indexPath}: ${fix} the public export index.`);
+      process.exitCode = 1;
+    }
   }
 }

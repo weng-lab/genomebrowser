@@ -31,6 +31,7 @@
     "lint:policy": "node --test lint/policy.test.mjs"
   },
   "devDependencies": {
+    "oxc-parser": "0.148.0",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "7.0.2004",

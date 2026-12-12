@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { findUndocumentedExports } from "./doc-exports.mjs";
+import { findExportIndexIssues } from "./doc-exports.mjs";
 import { findBrokenLinks, findEscapingPackageDocLinks } from "./doc-links.mjs";
 import { findCommittedMediaFiles } from "./media-files.mjs";
 import { findCaseCollisions } from "./path-case.mjs";
@@ -680,33 +680,85 @@ catalogs:
 });
 
 test("doc export policy flags public package exports missing from docs/03-reference/README.md", () => {
-  const missing = findUndocumentedExports([
-    {
-      entrySource: [
+  const issues = findExportIndexIssues(
+    { ".": { types: "./dist/lib.d.ts" } },
+    [
+      "## Browse by area",
+      "",
+      "Mentions `helper` in prose only.",
+      "",
+      "## Public export index",
+      "",
+      "| Area | Exports | Reference |",
+      "| --- | --- | --- |",
+      "| Core | `Alpha`, `Beta`, `PublicAlias` | [Alpha](Alpha.md) (`UndocumentedType`) |",
+      "",
+      "```ts",
+      "const x = `helper`;",
+      "```",
+    ].join("\n"),
+    () =>
+      [
         'export { Alpha, type Beta, Internal as PublicAlias } from "./a";',
         "export function helper() {}",
         "export type UndocumentedType = string;",
       ].join("\n"),
-      indexPath: "packages/ui/docs/03-reference/README.md",
-      indexMarkdown: [
-        "## Browse by area",
-        "",
-        "Mentions `helper` in prose only.",
-        "",
-        "## Public export index",
-        "",
-        "| Area | Exports | Reference |",
-        "| --- | --- | --- |",
-        "| Core | `Alpha`, `Beta`, `PublicAlias` | [Alpha](Alpha.md) (`UndocumentedType`) |",
-        "",
-        "```ts",
-        "const x = `helper`;",
-        "```",
-      ].join("\n"),
-    },
+  );
+  assert.deepEqual(issues, [
+    ["missing", "root", "helper"],
+    ["missing", "root", "UndocumentedType"],
   ]);
-  assert.deepEqual(missing, [
-    ["packages/ui/docs/03-reference/README.md", "UndocumentedType"],
-    ["packages/ui/docs/03-reference/README.md", "helper"],
+});
+
+test("the export index must list each export under the import that supplies it", () => {
+  const sources = new Map([
+    ["src/lib.ts", "export { sharedName, main } from './main';"],
+    ["src/trackOrder.ts", "export type { Track, sharedName } from './types';"],
+    ["src/signal/index.ts", "export const signalModule = {}; export async function checkFile() {}"],
+  ]);
+  const issues = findExportIndexIssues(
+    {
+      ".": { types: "./dist/src/lib.d.ts" },
+      "./track-order": { types: "./dist/src/trackOrder.d.ts" },
+      "./signal": { types: "./dist/src/signal/index.d.ts" },
+      "./schema.json": "./schemas/schema.json",
+    },
+    [
+      "## Public export index",
+      "",
+      "| Import | Exports |",
+      "| --- | --- |",
+      "| `root` | `main`, `sharedName`, `signalModule` |",
+      "| `/track-order` | `Track` |",
+      "| `/signal` | `signalModule` |",
+      "| `/schema.json` | JSON schema asset |",
+    ].join("\n"),
+    (path) => sources.get(path),
+  );
+  assert.deepEqual(issues, [
+    ["stale", "root", "signalModule"],
+    ["missing", "/track-order", "sharedName"],
+    ["missing", "/signal", "checkFile"],
+  ]);
+});
+
+test("the export index follows renamed declarations, removed entries, and schema assets", () => {
+  const issues = findExportIndexIssues(
+    { ".": { types: "./dist/lib.d.ts" }, "./schema.json": "./schemas/schema.json" },
+    [
+      "## Public export index",
+      "",
+      "| Import | Exports |",
+      "| --- | --- |",
+      "| `root` | `first`, `oldName` |",
+      "| `/retired` | `oldHelper` |",
+    ].join("\n"),
+    () => 'export const first = 1, newName = "export type Example = number";',
+  );
+  assert.deepEqual(issues, [
+    ["missing", "root", "newName"],
+    ["stale", "root", "oldName"],
+    ["missing", "/schema.json"],
+    ["stale", "/retired"],
   ]);
 });
