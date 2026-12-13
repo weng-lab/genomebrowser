@@ -2,12 +2,14 @@ import { useSyncExternalStore, type MouseEventHandler, type ReactNode } from "re
 import { beforeEach, vi } from "vitest";
 import { WorkspaceAccountControls } from "../app/(workspace)/WorkspaceAccountControls";
 import { WorkspaceProviders } from "../app/(workspace)/WorkspaceProviders";
+import { WorkspaceSessionSwitcher } from "../app/(workspace)/WorkspaceSessionSwitcher";
 import { BrowserPage } from "../app/(workspace)/browser/BrowserPage";
 import { BrowserSessionView } from "../app/(workspace)/browser/BrowserSessionView";
 import BrowserIndexPage from "../app/(workspace)/browser/page";
 import CollectionsPage from "../app/(workspace)/collections/page";
 import { navigation } from "../app/(workspace)/navigation";
 import SettingsPage from "../app/(workspace)/settings/page";
+import { SaveStatus } from "../features/sessions/components/SaveStatus";
 import { Workspace } from "../shared/workspace/Workspace";
 
 const history = vi.hoisted(() => {
@@ -57,7 +59,7 @@ vi.mock("next/navigation", async () => {
   };
 });
 vi.mock("next/link", () => ({
-  // Like Next's, it calls the link's own `onClick` before navigating.
+  // Like Next's, it calls the link's own `onClick` before navigating, unless that prevents it.
   default: ({
     href,
     children,
@@ -73,6 +75,7 @@ vi.mock("next/link", () => ({
       href={href}
       onClick={(event) => {
         onClick?.(event);
+        if (event.defaultPrevented) return;
         event.preventDefault();
         history.push(href);
       }}
@@ -119,6 +122,8 @@ vi.mock("@clerk/nextjs", async () => {
   };
 });
 beforeEach(() => {
+  // Each test is a new tab, which remembers no session.
+  sessionStorage.clear();
   clerk.signIn("user_alice");
   clerk.signOut.mockClear();
   clerk.openUserProfile.mockClear();
@@ -152,7 +157,12 @@ function Page() {
 export function WorkspaceApp({ children }: { children?: ReactNode }) {
   return (
     <WorkspaceProviders>
-      <Workspace navigation={navigation} footer={<WorkspaceAccountControls />}>
+      <Workspace
+        navigation={navigation}
+        footer={<WorkspaceAccountControls />}
+        heading={<WorkspaceSessionSwitcher />}
+        actions={<SaveStatus />}
+      >
         <Page />
       </Workspace>
       {children}

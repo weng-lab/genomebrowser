@@ -133,10 +133,13 @@ it("creates a session, saves edits, and keeps it open across workspace pages", a
   await openSessions();
   await vi.waitFor(() => expect(text()).toContain("No saved sessions yet."));
 
-  // New session shows the Sessions panel with a form asking for a name and an assembly,
-  // starting at the only supported one.
+  // New session opens a form in the menu asking for a name and an assembly, starting at the
+  // only supported one. The left panel stays as it was.
   await click(menuItem("New session"));
-  expect(leftPanelTitle()).toBe("Sessions");
+  expect(document.querySelector('[role="presentation"] form[aria-label="New session"]')).toBe(
+    newSessionForm(),
+  );
+  expect(leftPanelTitle()).toBe("Genome Browser");
   const name = () => newSessionForm()?.querySelector<HTMLInputElement>("input:not([aria-hidden])");
   await vi.waitFor(() => expect(name()).toBeTruthy());
   expect(name()!.placeholder).toBe("New session");
@@ -195,6 +198,81 @@ it("opens the session in the URL, from links, and from history", async () => {
   await act(async () => route.back());
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
   expect(route.pathname()).toBe(`/browser/${a}`);
+});
+
+it("switches and creates sessions from any page, which stays on that page", async () => {
+  const a = server.add("Alpha", defaults());
+  await visit("/collections");
+  expect(heading()).toBe("No session open");
+  await openSessions();
+  await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
+  await click(link("Alpha"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  expect(route.pathname()).toBe("/collections");
+
+  // Escape closes the form, not the menu, and returns to New session.
+  await openSessions();
+  await click(menuItem("New session"));
+  const name = () => newSessionForm()?.querySelector<HTMLInputElement>("input:not([aria-hidden])");
+  await vi.waitFor(() => expect(document.activeElement).toBe(name()));
+  await act(async () => {
+    name()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(newSessionForm()).toBeNull();
+  expect(button("Session menu")?.getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement).toBe(menuItem("New session"));
+
+  await click(menuItem("New session"));
+  await vi.waitFor(() => expect(name()).toBeTruthy());
+  await type(name()!, "Enhancer scan");
+  await click(withText('form[aria-label="New session"] button', "Create"));
+  await vi.waitFor(() => expect(heading()).toBe("Enhancer scan"));
+  expect(route.pathname()).toBe("/collections");
+  expect(button("Session menu")?.getAttribute("aria-expanded")).toBe("false");
+  const created = [...server.stored.keys()].find((id) => id !== a);
+  expect(server.stored.get(created!)).toMatchObject({ name: "Enhancer scan" });
+
+  // All sessions goes to the browser, showing every saved session.
+  await openSessions();
+  await click(withText('[role="presentation"] button', "All sessions"));
+  await vi.waitFor(() => expect(route.pathname()).toBe(`/browser/${created}`));
+  expect(leftPanelTitle()).toBe("Sessions");
+});
+
+it("reopens the tab's session when a page without one reloads, but not in a new tab", async () => {
+  const a = server.add("Alpha", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await click(document.querySelector('nav a[aria-label="Collections"]'));
+  expect(route.pathname()).toBe("/collections");
+  expect(heading()).toBe("Alpha");
+
+  // A reload keeps the tab's storage.
+  probe?.unmount();
+  await visit("/collections");
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  expect(route.pathname()).toBe("/collections");
+  const loads = sessionLoads().length;
+
+  // A new tab starts without one.
+  probe?.unmount();
+  sessionStorage.clear();
+  await visit("/collections");
+  await openSessions();
+  await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
+  expect(heading()).toBe("No session open");
+  expect(sessionLoads()).toHaveLength(loads);
+
+  // A session deleted since the tab showed it stays closed, without trying to open it.
+  await click(link("Alpha"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  server.stored.delete(a);
+  probe?.unmount();
+  await visit("/collections");
+  await openSessions();
+  await vi.waitFor(() => expect(text()).toContain("No saved sessions yet."));
+  expect(heading()).toBe("No session open");
+  expect(sessionLoads()).toHaveLength(loads + 1);
 });
 
 /** Sessions Alpha, Beta, and Gamma with Alpha open, and a way to hold the open session. */

@@ -4,7 +4,7 @@ import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useRef, useSyncExternalStore } from "react";
+import { type ReactNode, useContext, useRef, useSyncExternalStore } from "react";
 import { Header } from "./frame/Header";
 import { useShownLeftPanel } from "./navigation";
 import { PageTitleRow } from "./frame/PageTitleRow";
@@ -14,16 +14,16 @@ import { OpenTabProvider, ShownTabProvider, useRightTabs } from "./panels/rightT
 import { SidePanel } from "./panels/SidePanel";
 import { TabbedPanel } from "./panels/TabbedPanel";
 import { TabMemoryProvider } from "./panels/tabMemory";
+import { WorkspaceTitleContext } from "./title";
 import { useTransitionEnabled } from "./useTransitionEnabled";
 import { usePanelState } from "./panels/panelState";
 import type { WorkspacePanel, WorkspaceTab } from "./types";
 
 export type WorkspacePageProps = {
+  /** The page's name, which starts the title row's breadcrumbs unless the workspace has a heading. */
   title: string;
   subtitle?: ReactNode;
-  /** Replaces the center title row's breadcrumbs, at its left end. It renders the page's own `h1`. */
-  heading?: ReactNode;
-  /** Shown at the title row's right end, before the right panel's button. */
+  /** Shown at the title row's right end, after the workspace's actions and before the right panel's button. */
   actions?: ReactNode;
   /**
    * The left panel, or panels with ids that navigation entries choose between. Until an entry
@@ -63,6 +63,20 @@ export type WorkspacePageProps = {
 
 const subscribeNever = () => () => {};
 
+/** The title row's heading, the workspace's, and its actions: the workspace's, then the page's. */
+function useWorkspaceTitle(pageActions: ReactNode) {
+  const { heading, actions } = useContext(WorkspaceTitleContext);
+  return {
+    heading,
+    actions: (actions || pageActions) && (
+      <>
+        {actions}
+        {pageActions}
+      </>
+    ),
+  };
+}
+
 /**
  * `scope` once the page has hydrated, and nothing before. Only the browser has saved tabs, so
  * the right panel reads them only after the render that must match the server's.
@@ -78,8 +92,7 @@ function useHydratedScope(scope: string | undefined): string | undefined {
 export function WorkspacePage({
   title,
   subtitle,
-  heading,
-  actions,
+  actions: pageActions,
   left,
   right,
   rightTab,
@@ -87,6 +100,7 @@ export function WorkspacePage({
   surface = "tinted",
   children,
 }: WorkspacePageProps) {
+  const { heading, actions } = useWorkspaceTitle(pageActions);
   const leftOpen = usePanelState((state) => state.leftOpen);
   const shownLeftId = useShownLeftPanel();
   const toggle = usePanelState((state) => state.toggle);

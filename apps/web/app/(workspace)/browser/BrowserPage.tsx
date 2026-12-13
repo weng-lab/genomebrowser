@@ -4,7 +4,7 @@ import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import Download from "@mui/icons-material/Download";
 import Sort from "@mui/icons-material/Sort";
 import type { AnyTrackInstance, TrackStore } from "@weng-lab/genomebrowser";
-import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useSyncExternalStore, type ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
 import { supportedAssemblies } from "../../../features/browser/assemblies";
 import {
@@ -17,11 +17,8 @@ import { TrackSettingsContainersProvider } from "../../../features/browser/track
 import { CollectionsNotice } from "../../../features/collections/components/CollectionsNotice";
 import { CollectionTracksPanel } from "../../../features/collections/components/CollectionTracksPanel";
 import { CollectionsScope } from "../../../features/collections/CollectionsProvider";
-import { SaveStatus } from "../../../features/sessions/components/SaveStatus";
 import { SessionsPanel } from "../../../features/sessions/components/SessionsPanel";
-import { SessionSwitcher } from "../../../features/sessions/components/SessionSwitcher";
 import { useSession } from "../../../features/sessions/SessionProvider";
-import { usePanelState } from "../../../shared/workspace/panels/panelState";
 import type { WorkspaceTab } from "../../../shared/workspace/types";
 import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspace/WorkspacePage";
 import { BrowserTools } from "./BrowserTools";
@@ -36,17 +33,13 @@ import {
 
 /**
  * The browser's frame around `children`, the browser route's page. The browser layout
- * renders it, so the session switcher and its menu stay open while the URL moves
- * between sessions, such as when the open session is deleted. The left panel shows either
- * the browser's tools, named for the side bar's Browser entry: the open session's card, then
- * saved regions; every saved session, which the session menu's All sessions also shows; or
- * tracks to add from collections, which shows the collections of the open session's assembly.
- * The menu's New session shows sessions with the New session form open.
+ * renders it, so its panels stay as they are while the URL moves between sessions. The left
+ * panel shows either the browser's tools, named for the side bar's Browser entry: the open
+ * session's card, then saved regions; every saved session, which the session menu's All
+ * sessions also shows; or tracks to add from collections, which shows the collections of the
+ * open session's assembly.
  */
 export function BrowserPage({ children }: { children: ReactNode }) {
-  const showLeft = usePanelState((state) => state.showLeft);
-  const [creating, setCreating] = useState(false);
-  const showSessions = () => showLeft(browserPanels.sessions);
   const assembly =
     useSession(({ active }) => active?.stores.useBrowserStore.getState().assembly.id) ??
     supportedAssemblies[0].id;
@@ -55,22 +48,12 @@ export function BrowserPage({ children }: { children: ReactNode }) {
       <TrackSettingsContainersProvider>
         <SessionWorkspacePage
           title="Browser"
-          heading={
-            <SessionSwitcher
-              onAllSessions={showSessions}
-              onNewSession={() => {
-                showSessions();
-                setCreating(true);
-              }}
-            />
-          }
-          actions={<SaveStatus />}
           left={[
             { id: browserPanels.tools, title: "Genome Browser", children: <BrowserTools /> },
             {
               id: browserPanels.sessions,
               title: "Sessions",
-              children: <SessionsPanel creating={creating} onCreatingChange={setCreating} />,
+              children: <SessionsPanel />,
             },
             {
               id: browserPanels.tracks,
