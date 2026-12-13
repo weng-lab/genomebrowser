@@ -16,7 +16,12 @@ export type Notice = {
 /** How loading a Library collection's tracks went. */
 export type LibraryLoad =
   | { status: "loading" }
-  | { status: "ready"; tracks: readonly LibraryTrack[] }
+  | {
+      status: "ready";
+      tracks: readonly LibraryTrack[];
+      /** The metadata fields that group the tracks when the collection opens, outermost first. */
+      grouping: readonly string[];
+    }
   | { status: "failed" };
 
 export type CollectionsState = {
@@ -243,8 +248,8 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         set((state) => ({ library: { ...state.library, [id]: load } }));
       settle({ status: "loading" });
       const loading = readLibraryCollection(id).then(
-        (tracks) => {
-          settle({ status: "ready", tracks });
+        ({ tracks, grouping }) => {
+          settle({ status: "ready", tracks, grouping });
           return tracks;
         },
         () => {

@@ -9,7 +9,13 @@ import {
   readLibraryCollection,
 } from "../features/collections/library";
 
-type LibraryFile = { id: string; assembly: string; label: string; description?: string };
+type LibraryFile = {
+  id: string;
+  assembly: string;
+  label: string;
+  description?: string;
+  grouping?: string[];
+};
 
 describe("Library", () => {
   it("lists every file once, as the file describes itself, and each is a valid track collection", async () => {
@@ -22,20 +28,21 @@ describe("Library", () => {
     for (const collection of listed) {
       const file = await loadLibraryFile(collection.id);
       expect(() => validateTrackCollection(file, firstPartyTrackModules)).not.toThrow();
-      const { id, assembly, label, description } = file as LibraryFile;
-      const tracks = await readLibraryCollection(collection.id);
+      const { id, assembly, label, description, grouping = [] } = file as LibraryFile;
+      const read = await readLibraryCollection(collection.id);
+      expect(read.grouping).toEqual(grouping);
       expect(collection).toMatchObject({
         id,
         assembly,
         name: label,
         description,
-        trackCount: tracks.length,
+        trackCount: read.tracks.length,
       });
     }
   });
 
   it("names each track by its qualified track ID, and finds tracks by it", async () => {
-    const tracks = await readLibraryCollection("encode-aggregate-signals");
+    const { tracks } = await readLibraryCollection("encode-aggregate-signals");
     expect(new Set(tracks.map(({ id }) => id)).size).toBe(tracks.length);
     expect(tracks[0]).toMatchObject({
       id: "encode-aggregate-signals::dnase",

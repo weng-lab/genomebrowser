@@ -11,6 +11,7 @@ const libraryCollectionSchema = z.object({
   id: z.string().regex(/^[^:]+$/),
   label: z.string().min(1),
   description: z.string().min(1).optional(),
+  grouping: z.array(z.string().min(1)).optional(),
   tracks: z.array(
     trackEntrySchema.extend({
       base: trackEntrySchema.shape.base.extend({ id: z.string().regex(/^[^:]+$/) }),
@@ -127,18 +128,27 @@ export async function loadLibraryFile(id: string): Promise<unknown> {
   return (await entry.load()).default;
 }
 
-/** A Library collection's tracks, loading its file. Rejects when the file can't load. */
-export async function readLibraryCollection(id: string): Promise<LibraryTrack[]> {
-  const { tracks } = libraryCollectionSchema.parse(await loadLibraryFile(id));
-  return tracks.map(({ base: { id: entryId, ...base }, ...entry }) => ({
-    id: libraryTrackId(id, entryId),
-    collectionId: id,
-    entry: { ...entry, base },
-  }));
+/**
+ * A Library collection's tracks, and the metadata fields that group them when it opens,
+ * outermost first.
+ */
+export type LibraryContents = { tracks: LibraryTrack[]; grouping: string[] };
+
+/** A Library collection's tracks and grouping, loading its file. Rejects when the file can't load. */
+export async function readLibraryCollection(id: string): Promise<LibraryContents> {
+  const { tracks, grouping = [] } = libraryCollectionSchema.parse(await loadLibraryFile(id));
+  return {
+    tracks: tracks.map(({ base: { id: entryId, ...base }, ...entry }) => ({
+      id: libraryTrackId(id, entryId),
+      collectionId: id,
+      entry: { ...entry, base },
+    })),
+    grouping,
+  };
 }
 
 /** Library collections `findLibraryTracks` has read, by ID, so the server parses each file once. */
-const readCollections = new Map<string, Promise<LibraryTrack[]>>();
+const readCollections = new Map<string, Promise<LibraryContents>>();
 
 function readOnce(id: string) {
   let read = readCollections.get(id);
@@ -164,7 +174,7 @@ export async function findLibraryTracks(
   const collections = libraryCollections().filter(({ id }) => named.has(id));
   const found = new Map<string, LibraryTrack & { assembly: string }>();
   for (const { id, assembly } of collections) {
-    for (const track of await readOnce(id)) {
+    for (const track of (await readOnce(id)).tracks) {
       if (wanted.has(track.id)) found.set(track.id, { ...track, assembly });
     }
   }
