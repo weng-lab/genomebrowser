@@ -111,6 +111,12 @@ function click(element: HTMLElement | null | undefined) {
   act(() => element?.click());
 }
 
+/** The columns the Columns panel offers to show or hide. */
+const panelColumns = () =>
+  [...document.querySelectorAll<HTMLElement>(".MuiDataGrid-columnsManagement label")].map((label) =>
+    label.textContent.trim(),
+  );
+
 /** Opens a group row. */
 const expand = (label: string) => click(row(label).querySelector<HTMLElement>("button"));
 
@@ -174,6 +180,20 @@ it("opens grouped by the collection's grouping, and a group's checkbox selects i
   ]);
   expect(checkbox("ENCODE (4)").checked).toBe(true);
   expect(checkbox("GENCODE (2)").checked).toBe(false);
+});
+
+it("keeps grouped columns hidden, out of the Columns panel, until nothing groups by them", () => {
+  renderGrid(uneven, { grouping: ["Source"] });
+  chooseFromColumnMenu("Assay", "Manage columns");
+  expect(panelColumns()).toEqual(["Type", "File type", "Assay"]);
+  act(() => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  });
+
+  chooseFromColumnMenu("Name", "Stop grouping by Source");
+  expect(headers()).toEqual(["Name", "Type", "File type", "Source", "Assay"]);
+  chooseFromColumnMenu("Assay", "Manage columns");
+  expect(panelColumns()).toEqual(["Type", "File type", "Source", "Assay"]);
 });
 
 it("regroups from the column menus without selecting tracks nobody chose", () => {

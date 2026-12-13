@@ -45,29 +45,37 @@ const gridProps = {
 
 /**
  * The grid's panels open below the page's buttons for them, `panelAnchor`, whichever way they are
- * opened. A grid without the page's Columns button (`columns`) leaves the hide and manage columns
- * items out of its column menus, as there would be no way to show a hidden column again.
+ * opened. A grid with the page's Columns button gives its `grouping`, which the Columns panel
+ * leaves out. A grid without one leaves the hide and manage columns items out of its column
+ * menus, as there would be no way to show a hidden column again.
  */
 const gridSlotProps = (
   panelAnchor: HTMLElement | null,
-  columns = false,
+  grouping?: readonly string[],
 ): GridSlotsComponentsProps => ({
-  ...(columns
-    ? { columnsManagement: { getTogglableColumns: togglableColumns } }
+  ...(grouping
+    ? { columnsManagement: { getTogglableColumns: togglableColumns(grouping) } }
     : { columnMenu: { slots: { columnMenuColumnsItem: null } } }),
   panel: { target: panelAnchor },
 });
 
-/** The columns the Columns panel lists: a track's details, not its name, checkbox, or menu. */
-const togglableColumns = (columns: readonly GridColDef[]) =>
-  columns
-    .filter(
-      ({ field, hideable }) =>
-        hideable !== false &&
-        field !== GRID_CHECKBOX_SELECTION_COL_DEF.field &&
-        field !== actionsColumn.field,
-    )
-    .map(({ field }) => field);
+/**
+ * The columns the Columns panel lists: a track's details, not its name, checkbox, or menu, nor the
+ * columns `grouping` uses, which stay hidden while their values label the groups.
+ */
+function togglableColumns(grouping: readonly string[]) {
+  const grouped = new Set(grouping);
+  return (columns: readonly GridColDef[]) =>
+    columns
+      .filter(
+        ({ field, hideable }) =>
+          hideable !== false &&
+          field !== GRID_CHECKBOX_SELECTION_COL_DEF.field &&
+          field !== actionsColumn.field &&
+          !grouped.has(field),
+      )
+      .map(({ field }) => field);
+}
 
 const actionsColumn = {
   field: "actions",
@@ -113,19 +121,14 @@ function metadataColumn({ name, type, values }: MetadataColumn): GridColDef<Trac
 }
 
 /**
- * Column choices kept across a regroup: columns grouped now are hidden, since their values label
- * the groups, and columns no longer grouped are shown again.
+ * Column choices kept across a regroup from `grouping`, with the columns it grouped by shown
+ * again; the columns still grouped stay hidden whatever was chosen.
  */
 function regroupColumns(
   chosen: GridColumnVisibilityModel,
   grouping: readonly string[],
-  next: readonly string[],
 ): GridColumnVisibilityModel {
-  return {
-    ...chosen,
-    ...Object.fromEntries(grouping.map((field) => [field, true])),
-    ...Object.fromEntries(next.map((field) => [field, false])),
-  };
+  return { ...chosen, ...Object.fromEntries(grouping.map((field) => [field, true])) };
 }
 
 type TrackGridProps = {
@@ -244,10 +247,9 @@ export function TrackGrid({
     if (!sameIds(ids, selected)) onSelect(ids);
   };
   const columnVisibilityModel = {
-    // The grouped columns' values label the groups.
-    ...Object.fromEntries(grouping.map((field) => [field, false])),
     ...chosenColumns,
-    // While grouped, the grouping column names each track.
+    // The grouped columns' values label the groups, and the grouping column names each track.
+    ...Object.fromEntries(grouping.map((field) => [field, false])),
     title: grouping.length === 0,
   };
   return (
@@ -286,13 +288,13 @@ export function TrackGrid({
         // checking a group can select tracks nobody chose.
         key={JSON.stringify(grouping)}
         apiRef={apiRef}
-        slotProps={gridSlotProps(panelAnchor, true)}
+        slotProps={gridSlotProps(panelAnchor, grouping)}
         aria-label="Tracks"
         rows={rows}
         columns={columns}
         rowGroupingModel={grouping}
         onRowGroupingModelChange={(next) => {
-          setChosenColumns((chosen) => regroupColumns(chosen, grouping, next));
+          setChosenColumns((chosen) => regroupColumns(chosen, grouping));
           setGridSelection(undefined);
           setGrouping(next);
         }}
