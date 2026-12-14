@@ -10,8 +10,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackDimensionField } from "../shared/settings/trackDimensionField";
-import { minimumRowHeight } from "../shared/layout/rowLayout";
+import { TrackRowHeightSettings } from "../shared/settings/trackRowHeightSettings";
 import { TrackSettingsColorField } from "../shared/settings/trackSettingsColorField";
 import { TrackSettingsFieldRow } from "../shared/settings/trackSettingsFieldGrid";
 import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
@@ -51,7 +50,7 @@ const legend = [
 ] as const;
 
 export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVariant>) {
-  const { track, updateTrack, updateTracksOfType, displayOptions } = settings;
+  const { track, updateTrack, displayOptions } = settings;
   const { config } = track;
   const [error, setError] = useState<string>();
   const change = (config: Partial<DbSnpConfig>) => {
@@ -81,16 +80,7 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
         displayOptions={displayOptions}
         showColor={false}
       >
-        <TrackDimensionField
-          label="Row height"
-          min={minimumRowHeight}
-          value={config.rowHeight}
-          validate={(rowHeight) =>
-            rowHeight >= minimumRowHeight ? undefined : `Enter at least ${minimumRowHeight} pixel.`
-          }
-          onCommit={(rowHeight) => change({ rowHeight })}
-          onApplyToAll={(rowHeight) => updateTracksOfType(() => ({ config: { rowHeight } }))}
-        />
+        <TrackRowHeightSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="Labels and frequency">
         <MultipleOptions

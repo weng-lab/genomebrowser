@@ -16,6 +16,7 @@ import { bulkBedModule, type BulkBedData } from "@weng-lab/genomebrowser-tracks/
 import { ccreBigBedModule, type CcreBigBedRow } from "@weng-lab/genomebrowser-tracks/ccre";
 import { clinGenModule, createClinGenTrackSet } from "@weng-lab/genomebrowser-tracks/clingen";
 import { clinVarModule, createClinVarTrackSet } from "@weng-lab/genomebrowser-tracks/clinvar";
+import { createDbSnpTrackSet, dbSnpModule } from "@weng-lab/genomebrowser-tracks/dbsnp";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -160,6 +161,18 @@ const settingsFixtures: Record<
       readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
     },
   },
+  dbsnp: {
+    // Density graph height (40px) is not a multiple of rowHeight (14px).
+    input: {
+      base: { id: "dbsnp", title: "dbSNP", height: 40 },
+      config: { dataset: "dbSnp155", url: "https://example.test/dbSnp155.bb", rowHeight: 14 },
+    },
+    contract: {
+      kind: "variable-row",
+      nextRowHeight: 16,
+      readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
+    },
+  },
 };
 
 let container: HTMLDivElement | undefined;
@@ -227,6 +240,9 @@ describe("interactive feature accessibility and event contract", () => {
   const visibleRegion = { chromosome: "chr1", start: 0, end: 50 };
   const clinvarMainBytes = new Uint8Array(
     readFileSync(new NodeURL("./fixtures/clinvar/clinvarMain.bb", import.meta.url)),
+  );
+  const dbSnpBytes = new Uint8Array(
+    readFileSync(new NodeURL("./fixtures/dbsnp/dbSnp155.bb", import.meta.url)),
   );
 
   type Interaction = {
@@ -354,6 +370,21 @@ describe("interactive feature accessibility and event contract", () => {
           track: { base: { ...base, display: "pack" }, config },
           interaction,
           region: { chromosome: "chr17", start: 43_049_999, end: 43_051_000 },
+          assembly: hg38,
+          width: 400,
+        });
+      },
+    },
+    {
+      name: "dbsnp",
+      mount: (interaction) => {
+        serveClinGen({ ...clinGenFiles, dbSnp155: dbSnpBytes });
+        const { base, config } = createDbSnpTrackSet().tracks[0];
+        return mountTrack({
+          module: dbSnpModule,
+          track: { base: { ...base, display: "pack" }, config },
+          interaction,
+          region: { chromosome: "chr19", start: 44_908_499, end: 44_909_500 },
           assembly: hg38,
           width: 400,
         });
