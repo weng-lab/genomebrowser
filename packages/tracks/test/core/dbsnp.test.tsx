@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { URL as NodeUrl } from "node:url";
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { z } from "zod";
 import {
   createTrackStore,
   hg38,
@@ -372,6 +373,33 @@ it("resets child settings and stops querying a hidden track", async () => {
     view.trackStore.getState().setTrackVisibility(base.id, true);
   });
   expect(read).toHaveBeenCalledTimes(1);
+});
+
+it("closes variant details when the BigBed source changes", async () => {
+  const track = tracks[1];
+  const view = await mountTrack({
+    module: {
+      ...dbSnpModule,
+      // Keep the renderer mounted with the previous data while changing the URL prop.
+      configSchema: dbSnpModule.configSchema.extend({ url: z.url() }),
+    },
+    track: { base: { ...track.base, display: "pack" }, config: track.config },
+    region: apoe,
+    assembly: hg38,
+    data: { kind: "variants", items: [variant()], malformed: 0 },
+  });
+  const feature = view.content.querySelector('[role="button"][aria-label="rs429358"]');
+  if (!feature) throw new Error("Expected a visible dbSNP variant");
+
+  await view.click(feature);
+  expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe("rs429358");
+  await view.update({ config: { frequencySource: "TOPMED" } });
+  expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe("rs429358");
+
+  await view.update({ config: { url: tracks[0].config.url } });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  await view.update({ config: { url: track.config.url } });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
 it("offers accessible details and distinguishes broad density from filtered results", async () => {

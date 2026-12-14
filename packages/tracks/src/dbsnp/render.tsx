@@ -66,12 +66,14 @@ function VariantRows({
   useTrackHeight(id, rowTotal + (message ? statusHeight : 0));
   const interaction = useInteraction<DbSnpVariant>();
   const tooltip = useTooltip<DbSnpVariant, DbSnpConfig>();
-  const [selected, setSelected] = useState<DbSnpVariant>();
+  const { url } = config;
+  const [selection, setSelection] = useState<{ url: string; item?: DbSnpVariant }>({ url });
+  if (selection.url !== url) setSelection({ url });
 
   function select(item: DbSnpVariant) {
     tooltip.hide();
     if (interaction?.onClick) interaction.onClick(item);
-    else setSelected(item);
+    else setSelection({ url, item });
   }
 
   return (
@@ -145,8 +147,8 @@ function VariantRows({
           {message}
         </TrackLabel>
       )}
-      {selected && (
-        <DbSnpDetails item={selected} config={config} onClose={() => setSelected(undefined)} />
+      {selection.url === url && selection.item && (
+        <DbSnpDetails item={selection.item} config={config} onClose={() => setSelection({ url })} />
       )}
     </g>
   );
