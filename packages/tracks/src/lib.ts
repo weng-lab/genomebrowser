@@ -8,6 +8,7 @@ import { bulkBedModule } from "./bulkbed";
 import { caveModule } from "./cave";
 import { ccreBigBedModule } from "./ccre";
 import { clinGenModule } from "./clingen";
+import { dbSnpModule } from "./dbsnp";
 import { clinVarModule } from "./clinvar";
 import { geneModule } from "./gene";
 import { methylCModule } from "./methylc";
@@ -26,4 +27,5 @@ export const firstPartyTrackModules = [
   repeatMaskerModule,
   clinGenModule,
   clinVarModule,
+  dbSnpModule,
 ] as const;
