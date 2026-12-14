@@ -3,6 +3,7 @@ import { BrowserCanvas } from "./BrowserCanvas";
 import { TRACK_SET_GUTTER_WIDTH } from "./track-row/layout/trackLayout";
 import { BrowserProvider } from "./state/BrowserContext";
 import { TrackDragProvider } from "./track-row/reorder/TrackDragProvider";
+import type { FeatureDetailsHost } from "./details/types";
 import type { TrackSetSettingsHost, TrackSettingsHost } from "./settings/types";
 import type { BrowserStoreInstance } from "./state/browserStore";
 import type { TrackStoreInstance } from "./state/trackStore";
@@ -30,6 +31,12 @@ export type GenomeBrowserProps = {
    * `trackSettings` does for tracks. A track set's settings control calls `onOpen`.
    */
   trackSetSettings?: TrackSetSettingsHost;
+  /**
+   * Shows the details of a feature the user selects, such as a ClinVar variant, in the host's
+   * elements instead of the track's own window. Selecting a feature calls `onOpen` with its
+   * track's ID; each entry of `containers` then shows that track's last selected feature.
+   */
+  featureDetails?: FeatureDetailsHost;
 };
 
 export function GenomeBrowser({
@@ -42,6 +49,7 @@ export function GenomeBrowser({
   svgRef,
   trackSettings,
   trackSetSettings,
+  featureDetails,
 }: GenomeBrowserProps) {
   const useBrowserStore = browserStore;
   const useTrackStore = trackStore;
@@ -95,6 +103,7 @@ export function GenomeBrowser({
               svgRef={svgRef}
               trackSettings={trackSettings}
               trackSetSettings={trackSetSettings}
+              featureDetails={featureDetails}
             />
           </TrackDragProvider>
         </BrowserProvider>

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { createTrackDataController } from "../data/trackDataController";
+import { createFeatureDetailsStore } from "../details/featureDetailsStore";
 import { createTooltipStore } from "../tooltip/tooltipStore";
 import { connectTooltipDismissal } from "../tooltip/useTooltipDismissal";
 import { BrowserContext } from "./browserContextState";
@@ -24,6 +25,7 @@ export function BrowserProvider({
     contextMenuStore: createContextMenuStore(),
     settingsStore: createSettingsStore(),
     tooltipStore: createTooltipStore(),
+    featureDetailsStore: createFeatureDetailsStore(),
   }));
   const [source, setSource] = useState(() => ({
     browserStore,
