@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createTrackStore } from "../../src/browser/state/trackStore";
+import { getOrderedTracks, validateTrackIds } from "../../src/trackOrder";
 import { defineTrackModule } from "../../src/modules/defineTrackModule";
 
 const yRangeSchema = z
@@ -37,6 +38,24 @@ describe("createTrackStore", () => {
       config: { url: "YOUR_URL_HERE" },
     });
   }
+
+  it("orders whole sets by first pin without changing the supplied tracks or pins", () => {
+    const tracks = [signalTrack("a"), signalTrack("b"), signalTrack("c"), signalTrack("d")];
+    const pins = ["missing", "d", "a", "d"];
+    const sets = [{ id: "set", title: "Pair", trackIds: ["d", "b"], visible: true }];
+    const result = getOrderedTracks(tracks, pins, sets);
+    expect(result.order).toEqual(["b", "d", "a", "c"]);
+    expect(result.tracks[0]).toBe(tracks[1]);
+    expect(result.tracks[1]).toBe(tracks[3]);
+    expect(tracks.map((track) => track.base.id)).toEqual(["a", "b", "c", "d"]);
+    expect(pins).toEqual(["missing", "d", "a", "d"]);
+  });
+
+  it("rejects duplicate IDs before one track can replace another in the order", () => {
+    const tracks = [signalTrack("a"), signalTrack("a")];
+    expect(validateTrackIds(tracks)).toMatchObject({ ok: false, code: "DUPLICATE_TRACK_ID" });
+    expect(() => getOrderedTracks(tracks, [], [])).toThrow("Duplicate track id: a");
+  });
 
   it("codes every expected rejection and leaves the entire store and subscribers unchanged", () => {
     const store = createTrackStore({ modules: [signalModule], tracks: [signalTrack()] });

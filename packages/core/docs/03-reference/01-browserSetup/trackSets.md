@@ -153,6 +153,13 @@ useTrackStore.getState().moveTrackItem({ kind: "set", id: "regulatory" }, {});
 
 Check each returned result before assuming the move succeeded. All pin and transfer restrictions apply. Whole sets may target only root positions. A hidden destination suppresses its new member's fetch demand without overwriting that member's independent visibility.
 
+## Restoring track order
+
+Import `validateTrackIds` and `getOrderedTracks` from `@weng-lab/genomebrowser/track-order` to check and order saved tracks without creating a store.
+
+- `validateTrackIds(tracks)` returns `{ ok: true }` or a failure with code `DUPLICATE_TRACK_ID` and the repeated ID in the error message.
+- `getOrderedTracks(tracks, pinnedTrackIds, trackSets)` returns `{ tracks, order }`, where `order` contains the ordered IDs. Pass validated tracks and sets. Duplicate track IDs throw. Each set moves as a unit at its first pin, missing pins reserve no space, and the tracks keep their original object identities. The input arrays stay unchanged.
+
 ## Persistence and supported scope
 
 The host owns persistence. Save ordered track configuration, `trackSets`, `hiddenTrackIds`, and `pinnedTrackIds`; recreate tracks and pass the saved fields to `createTrackStore`. Core does not save browser state or serialize modules, callbacks, cached data, or resources. See the [persistence guide](../../02-guides/trackSets.md#save-and-restore-a-browsing-setup).

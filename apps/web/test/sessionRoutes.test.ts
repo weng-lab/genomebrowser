@@ -94,6 +94,32 @@ describe.skipIf(!testServerUrl)("session routes", () => {
     expect(await (await collection.GET()).json()).toEqual([]);
   });
 
+  it("rejects duplicate track IDs on create, replace and patch without saving a revision", async () => {
+    await as("user_alice");
+    const original = snapshot();
+    const tracks = [...original.tracks, original.tracks[0]];
+    const invalid = { name: "Duplicate", snapshot: { ...original, tracks } };
+    const { id } = await (await create({ name: "Original", snapshot: original })).json();
+
+    for (const response of [
+      await create(invalid),
+      await update(id, { ...invalid, revision: 1, saveId: crypto.randomUUID() }),
+      await patch(id, {
+        clientId: crypto.randomUUID(),
+        saveId: crypto.randomUUID(),
+        patch: { tracks },
+      }),
+    ]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: "INVALID_INPUT" });
+    }
+    expect(await (await load(id)).json()).toMatchObject({
+      revision: 1,
+      name: "Original",
+      snapshot: original,
+    });
+  });
+
   it("keeps each user's sessions private and rejects signed-out requests", async () => {
     await as("user_alice");
     const { id } = await (await create({ name: "Private", snapshot: snapshot() })).json();
