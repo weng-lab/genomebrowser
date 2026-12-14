@@ -181,4 +181,8 @@ export function stubLayout() {
     },
   );
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  // As wide outside as inside, so MUI's data grid measures no scrollbar. With jsdom's 0 here, it
+  // measures one -1000px wide, and its viewport can flip between two sizes on every remeasure
+  // until React gives up, as happened on slower machines.
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(1000);
 }
