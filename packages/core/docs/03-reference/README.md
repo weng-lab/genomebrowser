@@ -1,6 +1,6 @@
 # Core API reference
 
-Import all runtime APIs and types below from `@weng-lab/genomebrowser`. The package has one public JavaScript entry point and also installs the `genomebrowser` CLI. Each API page includes its related types.
+Import browser APIs and types from `@weng-lab/genomebrowser`. The **Import** column lists subpaths you can use without loading React. The package also installs the `genomebrowser` CLI.
 
 ## Browse by area
 
@@ -99,5 +99,11 @@ Look up an export below to find its documentation. Store methods and module memb
 | `generateTrackCollectionJsonSchema` | [generateTrackCollectionJsonSchema](05-collectionsAndSchemas/generateTrackCollectionJsonSchema.md#generatetrackcollectionjsonschema) |
 
 The [schema CLI](05-collectionsAndSchemas/schemaCli.md) documents `genomebrowser schema`, including file output and `--check`. Generated schemas depend on the supplied modules; no fixed collection schema or additional JavaScript subpath is exported.
+
+### Restoring track order
+
+| Import         | Exports                                | Reference                                                                   |
+| -------------- | -------------------------------------- | --------------------------------------------------------------------------- |
+| `/track-order` | `getOrderedTracks`, `validateTrackIds` | [Restoring track order](01-browserSetup/trackSets.md#restoring-track-order) |
 
 Return to [Parent documentation](../README.md).

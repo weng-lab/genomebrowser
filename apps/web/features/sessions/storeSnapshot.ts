@@ -1,8 +1,7 @@
+import { getOrderedTracks } from "@weng-lab/genomebrowser/track-order";
 import {
   createBrowserStore,
   createTrackStore,
-  getTrackBlocks,
-  type TrackSet,
   type AnyTrackInstance,
 } from "@weng-lab/genomebrowser";
 import type { SessionStores } from "../browser/assemblies";
@@ -131,9 +130,12 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
   const hiddenTrackIds = saved.hiddenTrackIds ?? [];
   const setsChanged = !deepEqual(currentTracksState.trackSets, trackSets);
   const visibilityChanged = !deepEqual(currentTracksState.hiddenTrackIds, hiddenTrackIds);
+  const pinnedTrackIds = deepEqual(currentTracksState.pinnedTrackIds, saved.pinnedTrackIds)
+    ? currentTracksState.pinnedTrackIds
+    : [...new Set(saved.pinnedTrackIds)];
   let tracksChanged =
     saved.tracks.length !== currentTracksState.tracks.length ||
-    !deepEqual(currentTracksState.pinnedTrackIds, saved.pinnedTrackIds);
+    pinnedTrackIds !== currentTracksState.pinnedTrackIds;
 
   for (let i = 0; i < saved.tracks.length; i++) {
     const incoming = saved.tracks[i];
@@ -152,10 +154,7 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
       deepEqual(existing.config, incoming.config)
         ? { ...incoming, base: { ...incoming.base, height: existing.base.height } }
         : incoming;
-    const validated = createTrackStore({
-      modules: currentTracksState.registry.modules,
-      tracks: [adjusted],
-    }).getState().tracks[0];
+    const validated = currentTracksState.registry.get(adjusted.type).validate(adjusted);
     resolvedTracks.push(
       existing?.interaction !== undefined
         ? { ...validated, interaction: existing.interaction }
@@ -163,6 +162,10 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
     );
   }
 
+  const ordered =
+    tracksChanged || setsChanged
+      ? getOrderedTracks(resolvedTracks, pinnedTrackIds, trackSets)
+      : undefined;
   // Every track is valid, so apply all three. The groups follow the highlights.
   if (browserChanged) {
     session.useBrowserStore.setState(
@@ -171,39 +174,11 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
   }
   if (groupsChanged) session.useRegionGroupStore.setState({ groups: nextGroups });
   if (tracksChanged || setsChanged || visibilityChanged) {
-    const ordered =
-      tracksChanged || setsChanged
-        ? orderTracksWithPins(resolvedTracks, saved.pinnedTrackIds, trackSets)
-        : { tracks: currentTracksState.tracks, order: currentTracksState.order };
     session.useTrackStore.setState({
-      tracks: ordered.tracks,
-      order: ordered.order,
-      pinnedTrackIds: deepEqual(currentTracksState.pinnedTrackIds, saved.pinnedTrackIds)
-        ? currentTracksState.pinnedTrackIds
-        : [...new Set(saved.pinnedTrackIds)],
+      ...ordered,
+      pinnedTrackIds,
       trackSets: setsChanged ? trackSets : currentTracksState.trackSets,
       hiddenTrackIds: visibilityChanged ? hiddenTrackIds : currentTracksState.hiddenTrackIds,
     });
   }
-}
-
-function orderTracksWithPins(
-  tracks: AnyTrackInstance[],
-  pinnedTrackIds: readonly string[],
-  trackSets: readonly TrackSet[],
-) {
-  const byId = new Map(tracks.map((track) => [track.base.id, track]));
-  const blocks = getTrackBlocks({ order: [...byId.keys()], pinnedTrackIds, trackSets });
-  const byTrackId = new Map(
-    blocks.flatMap((block) => block.trackIds.map((id) => [id, block] as const)),
-  );
-  const ordered = new Set(
-    pinnedTrackIds.flatMap((id) => {
-      const block = byTrackId.get(id);
-      return block ? [block] : [];
-    }),
-  );
-  for (const block of blocks) ordered.add(block);
-  const order = [...ordered].flatMap(({ trackIds }) => trackIds);
-  return { tracks: order.map((id) => byId.get(id)!), order };
 }
