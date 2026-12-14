@@ -43,6 +43,16 @@ Look up an export below to find its documentation. Store methods and module memb
 | `TrackSettingsPanel`                                                                                                                                                                                                | [Hosted forms](03-trackDefinition/trackSettings.md#tracksettingspanel)                                               |
 | `TrackSettingsSection`, `TrackSettingsSectionProps`                                                                                                                                                                 | [Settings sections](03-trackDefinition/trackSettings.md#tracksettingssection)                                        |
 
+### Server-side track order
+
+The `/track-order` entry loads without React. It is the only entry that exports `retainTrackMembership`.
+
+| Import         | Exports                                                                                          | Reference                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `/track-order` | `getTrackBlocks`, `TrackBlock`, `TrackSet`, `TrackSetOrder`                                      | [Track blocks](01-browserSetup/trackSets.md#read-the-current-order-as-blocks)    |
+| `/track-order` | `getTrackSortFields`, `sortTrackItems`, `TrackSortOption`, `TrackSortRule`, `TrackSortDirection` | [Sorting](01-browserSetup/trackSets.md#server-side-track-order)                  |
+| `/track-order` | `retainTrackMembership`                                                                          | [Membership after removal](01-browserSetup/trackSets.md#server-side-track-order) |
+
 ### Assemblies and regions
 
 | Exports                                          | Reference                                                                                    |
@@ -109,7 +119,7 @@ Use [`@weng-lab/genomebrowser/genome`](02-assembliesAndRegions/regions.md#server
 | `validateTrackCollection`           | [validateTrackCollection](05-collectionsAndSchemas/validateTrackCollection.md#validatetrackcollection)                               |
 | `generateTrackCollectionJsonSchema` | [generateTrackCollectionJsonSchema](05-collectionsAndSchemas/generateTrackCollectionJsonSchema.md#generatetrackcollectionjsonschema) |
 
-The [schema CLI](05-collectionsAndSchemas/schemaCli.md) documents `genomebrowser schema`, including file output and `--check`. Generated schemas depend on the supplied modules; no fixed collection schema or additional JavaScript subpath is exported.
+The [schema CLI](05-collectionsAndSchemas/schemaCli.md) documents `genomebrowser schema`, including file output and `--check`. The supplied modules determine the generated schema.
 
 ### Restoring track order
 

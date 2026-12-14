@@ -65,9 +65,15 @@ Pinning any child makes its entire set a pinned block. The browser's pin toggle 
 
 Import `getTrackBlocks` from `@weng-lab/genomebrowser` and pass the track store's current state. It returns one `TrackBlock` per standalone track or set, in display order. Each block contains its `id`, its ordered `trackIds`, its effective `pinned` flag, and `trackSet` for a grouped block. Any pinned member pins the whole block. Hidden tracks remain in the result.
 
-For server code, import `getTrackBlocks`, `getTrackSortFields`, `sortTrackItems`, or `retainTrackMembership` from `@weng-lab/genomebrowser/track-order`. This entry point loads without React or the browser UI. `retainTrackMembership(tracks, membership)` removes references to deleted tracks from track sets and hidden track IDs and ungroups any set reduced to one child.
-
 The `TrackSetOrder` input contains `order`, `trackSets`, and `pinnedTrackIds`. This supports consumers that need to compute an order without splitting sets. Flatten the resulting block order to track IDs before calling [reorderTracks](trackStore.md#reordertracks).
+
+## Server-side track order
+
+Import `getTrackBlocks`, `getTrackSortFields`, `sortTrackItems`, and `retainTrackMembership` from `@weng-lab/genomebrowser/track-order` to work with saved state without loading React. These functions leave their inputs unchanged.
+
+- `getTrackSortFields(tracks)` returns sort options for title, track type, and each metadata field present in the tracks.
+- `sortTrackItems(items, rules, getTrack)` returns a new array sorted by the [rules](#sort-tracks-within-a-set) in priority order. Supply a function that returns the track representing each item. For track blocks, choose one child to provide the sort values. Ties keep their input order and missing values sort last in either direction.
+- `retainTrackMembership(tracks, membership)` takes the remaining tracks and an object containing `trackSets`, `hiddenTrackIds`, and `pinnedTrackIds`. It returns those three fields with deleted tracks removed from sets and hidden IDs. It drops empty sets and [ungroups sets reduced to one child](#visibility-pinning-and-membership-reduction). Pins can reserve IDs for absent tracks.
 
 ## Settings UI
 
