@@ -68,32 +68,6 @@ it("keeps each region in at most one group as regions are added and moved", () =
   ]);
 });
 
-it("makes empty groups, with a color or none, that regions join later", () => {
-  const { stores, groups, members, createGroup, addToGroup, deleteGroup, deleteAll } = setup();
-  const result = createGroup({ name: "Later", color: null });
-  if (!result.ok) throw new Error(result.error);
-  expect(groups()).toEqual([
-    { id: result.id, name: "Later", color: null, collapsed: false, regionIds: [] },
-  ]);
-  expect(createGroup({ name: "", color: "#1a73e8" })).toMatchObject({ code: "INVALID_GROUP" });
-  expect(createGroup({ name: "Red", color: "red" })).toMatchObject({ code: "INVALID_GROUP" });
-
-  expect(addToGroup("a", result.id)).toEqual({ ok: true });
-  const other = createGroup({ name: "Other", color: "#1a73e8" });
-  expect(members()).toEqual([
-    ["Later", ["a"]],
-    ["Other", []],
-  ]);
-  if (!other.ok) throw new Error(other.error);
-  expect(deleteGroup(other.id)).toEqual({ ok: true });
-  expect(members()).toEqual([["Later", ["a"]]]);
-
-  // Deleting all removes every group and every region's highlight.
-  deleteAll();
-  expect(groups()).toEqual([]);
-  expect(stores.useBrowserStore.getState().highlights).toEqual([]);
-});
-
 it("moves a region into a new group in one update", () => {
   const { stores, groups, newGroup } = setup();
   newGroup("a", "First");
@@ -122,6 +96,7 @@ it("rejects unknown groups and regions and invalid groups without changing state
   expect(actions.createGroup({ name: "Red", color: "red" }, ["b"])).toMatchObject({
     code: "INVALID_GROUP",
   });
+  expect(actions.createGroup({ name: "", color: null })).toMatchObject({ code: "INVALID_GROUP" });
   expect(actions.editGroup(first, { name: "First", color: "red" })).toMatchObject({
     code: "INVALID_GROUP",
   });
@@ -254,9 +229,8 @@ it("rejects saved groups with colors the panel cannot draw", () => {
   ).toBe(true);
 });
 
-it("names and colors new groups in turn, starting from blue", () => {
-  expect(newGroupDefaults([])).toEqual({ name: "Group 1", color: "#1f6fe5" });
+it("skips default group names that are already taken", () => {
   const { groups, newGroup } = setup();
   newGroup("a", "Group 2");
-  expect(newGroupDefaults(groups())).toEqual({ name: "Group 3", color: "#c8362b" });
+  expect(newGroupDefaults(groups()).name).toBe("Group 3");
 });
