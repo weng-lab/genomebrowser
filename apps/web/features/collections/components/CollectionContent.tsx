@@ -28,7 +28,16 @@ import type { CollectionsState, LibraryLoad } from "../collectionsStore";
 import { libraryCollections, type LibraryGroup } from "../library";
 import type { NewTrack } from "../schema";
 import {
+  addLabel,
+  removeLabel,
+  useSessionTracks,
+  type OpenSession,
+  type RemovePlan,
+  type SessionTracks,
+} from "../sessionTracks";
+import {
   entryFromTrack,
+  markInSession,
   searchTracks,
   viewTracks,
   type CollectionsView,
@@ -42,16 +51,27 @@ type Dialog =
   | { kind: "newCollection"; tracks?: NewTrack[] }
   | { kind: "rename"; id: string; name: string }
   | { kind: "deleteCollection"; id: string; name: string }
-  | { kind: "addTracks" };
+  | { kind: "addTracks" }
+  | ({
+      kind: "removeFromSession";
+      rows: TrackRow[];
+      /** Whether removing clears the selection, as the selection bar's actions do. */
+      clearSelection: boolean;
+    } & RemovePlan);
 
-type ContentProps = { view: CollectionsView; onSelect: (view: CollectionsView) => void };
+type ContentProps = {
+  view: CollectionsView;
+  onSelect: (view: CollectionsView) => void;
+  /** The open session, which tracks can be added to, or undefined while none is open. */
+  session: OpenSession | undefined;
+};
 
 /**
  * The page's main area for one view: a header with the view's actions, then its collections or
  * tracks. Tracks can be searched, sorted and filtered from the column menus, and selected to act on
- * together.
+ * together, such as to add them to the open session, which marks the ones it has.
  */
-export function CollectionContent({ view, onSelect }: ContentProps) {
+export function CollectionContent({ view, onSelect, session }: ContentProps) {
   const status = useCollections((state) => state.status);
   const load = useCollections((state) => state.load);
   const loadLibrary = useCollections((state) => state.loadLibrary);
@@ -72,12 +92,27 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
   const { own, name, group, libraryLoad, tracks, grouping, rows, collections, shelf } =
     useViewContents(view, search);
   const library = isLibraryView(view);
+  const sessionTracks = useSessionTracks(session, library);
+  const files = sessionTracks?.files;
+  // New rows only when the session's files change, as a click shouldn't regroup the grid.
+  const shownRows = useMemo(() => rows && markInSession(rows, files), [rows, files]);
   const chosen = new Set(selected);
   // Selected rows a search hides stay selected, but actions take only the ones shown.
-  const selection = (rows ?? []).filter(({ id }) => chosen.has(id));
+  const selection = (shownRows ?? []).filter(({ id }) => chosen.has(id));
   const actions = useTrackActions(own?.id, (tracks) =>
     setDialog({ kind: "newCollection", tracks }),
   );
+  // A question about removing from the session ends when an agent takes control of it.
+  if (dialog?.kind === "removeFromSession" && sessionTracks?.locked) setDialog(undefined);
+  // Remove the rows' files from the session, asking first when one of them has several tracks
+  // there, which may have different settings.
+  const removeFromSession = (rows: TrackRow[], { clearSelection = false } = {}) => {
+    const plan = sessionTracks?.planRemove(rows);
+    if (!plan || plan.tracks === 0) return;
+    if (plan.tracks > plan.files)
+      setDialog({ kind: "removeFromSession", rows, clearSelection, ...plan });
+    else if (sessionTracks?.remove(rows) && clearSelection) setSelected([]);
+  };
   // The Library needs no server, so it shows whatever happened to the user's own.
   const message = libraryId
     ? libraryLoadMessage(libraryLoad, () => void loadLibrary([libraryId]))
@@ -111,7 +146,7 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
       />
       <Box sx={{ flexGrow: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
         {message ??
-          (tracks && rows ? (
+          (tracks && shownRows ? (
             <TrackGrid
               // The grid reads its grouping only when it opens, so a Library collection that
               // loads again with another grouping opens a new one.
@@ -119,7 +154,7 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
               apiRef={apiRef}
               panelAnchor={panelAnchor}
               tracks={tracks}
-              rows={rows}
+              rows={shownRows}
               initialGrouping={grouping}
               selected={selected}
               onSelect={setSelected}
@@ -129,12 +164,18 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
                     rows={selection}
                     sourceId={own?.id}
                     actions={actions}
+                    session={sessionTracks}
+                    onRemoveFromSession={(rows) =>
+                      removeFromSession(rows, { clearSelection: true })
+                    }
                     onDone={() => setSelected([])}
                   />
                 )
               }
               sourceId={own?.id}
               actions={actions}
+              session={sessionTracks}
+              onRemoveFromSession={removeFromSession}
               empty={emptyText(view, search)}
             />
           ) : library ? (
@@ -161,6 +202,7 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
       <ContentDialogs
         dialog={dialog}
         collectionId={own?.id}
+        session={sessionTracks}
         onClose={() => setDialog(undefined)}
         onDone={() => setSelected([])}
       />
@@ -485,16 +527,24 @@ function OwnCollectionMenu({
   );
 }
 
-/** What can be done with the selected tracks at once. Each action clears the selection. */
+/**
+ * What can be done with the selected tracks at once. Each action clears the selection, except an
+ * add to or removal from the session that changes nothing.
+ */
 function SelectionBar({
   rows,
   sourceId,
   actions,
+  session,
+  onRemoveFromSession,
   onDone,
 }: {
   rows: TrackRow[];
   sourceId: string | undefined;
   actions: TrackActions;
+  session: SessionTracks | undefined;
+  /** Remove the rows from the session, asking first when one of their files has several tracks. */
+  onRemoveFromSession: (rows: TrackRow[]) => void;
   onDone: () => void;
 }) {
   const signedIn = useCollections((state) => state.status !== "signed-out");
@@ -509,6 +559,12 @@ function SelectionBar({
       <Typography variant="body2" sx={{ mr: 1 }}>
         {rows.length} {rows.length === 1 ? "track" : "tracks"} selected
       </Typography>
+      <SessionButtons
+        rows={rows}
+        session={session}
+        onRemove={() => onRemoveFromSession(rows)}
+        onAdded={onDone}
+      />
       <Button
         size="small"
         variant="secondary"
@@ -573,15 +629,66 @@ function useSaveFromUrls(collectionId: string | undefined): AddTracks {
   };
 }
 
+/**
+ * Adding the selected tracks to the open session, and removing those it shows. Without a session,
+ * the session menu at the top of the page opens one; while an agent has control, neither works.
+ * Add is left out when the session shows every file, as Remove covers them.
+ */
+function SessionButtons({
+  rows,
+  session,
+  onRemove,
+  onAdded,
+}: {
+  rows: TrackRow[];
+  session: SessionTracks | undefined;
+  onRemove: () => void;
+  onAdded: () => void;
+}) {
+  if (!session || session.locked)
+    return (
+      <Button size="small" variant="primary" disabled>
+        {session ? addLabel({ adding: 0, skipped: 0, room: 0 }, true).label : "Add to session"}
+      </Button>
+    );
+  const adding = session.planAdd(rows);
+  const add = addLabel(adding);
+  const remove = removeLabel(session.planRemove(rows));
+  return (
+    <>
+      {(adding.adding > 0 || remove.disabled) && (
+        <Button
+          size="small"
+          variant="primary"
+          disabled={add.disabled}
+          onClick={() => {
+            if (session.add(rows)) onAdded();
+          }}
+        >
+          {add.label}
+        </Button>
+      )}
+      {!remove.disabled && (
+        <Button size="small" variant="secondary" onClick={onRemove}>
+          {remove.label}
+        </Button>
+      )}
+    </>
+  );
+}
+
 function ContentDialogs({
   dialog,
   collectionId,
+  session,
   onClose,
   onDone,
 }: {
   dialog: Dialog | undefined;
   /** The user's collection the page shows, which Add tracks saves to. */
   collectionId: string | undefined;
+  /** The open session, which a confirmed removal takes tracks from. */
+  session: SessionTracks | undefined;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -590,6 +697,7 @@ function ContentDialogs({
   const deleteCollection = useCollections((state) => state.deleteCollection);
   const addTracks = useSaveFromUrls(collectionId);
   const starting = dialog?.kind === "newCollection" ? dialog.tracks : undefined;
+  const removing = dialog?.kind === "removeFromSession" ? dialog : undefined;
   return (
     <>
       <CollectionNameDialog
@@ -633,6 +741,21 @@ function ContentDialogs({
         onClose={onClose}
       />
       <AddTracksDialog add={addTracks} open={dialog?.kind === "addTracks"} onClose={onClose} />
+      <ConfirmDialog
+        open={dialog?.kind === "removeFromSession"}
+        title={`Remove ${removing?.tracks} tracks from the session?`}
+        text={
+          removing?.files === 1
+            ? `The session shows this file in ${removing.tracks} tracks, which may have different settings. All of them are removed. Undo puts them back at the bottom.`
+            : `The session shows these ${removing?.files} files in ${removing?.tracks} tracks, some in more than one. All of them are removed. Undo puts them back at the bottom.`
+        }
+        confirmLabel={`Remove ${removing?.tracks} tracks`}
+        tone="danger"
+        onConfirm={() => {
+          if (removing && session?.remove(removing.rows) && removing.clearSelection) onDone();
+        }}
+        onClose={onClose}
+      />
     </>
   );
 }

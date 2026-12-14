@@ -7,6 +7,7 @@ import { useState } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { useCollections } from "../CollectionsProvider";
 import { defaultCollectionName, type NewTrack } from "../schema";
+import { addLabel, type SessionTracks } from "../sessionTracks";
 import { newTrack, type TrackRow } from "../views";
 
 type Anchor = HTMLElement | null;
@@ -113,13 +114,30 @@ type TrackMenuProps = {
   /** The user's collection the track is in, which offers Move and Remove. */
   sourceId: string | undefined;
   actions: TrackActions;
+  /** Adding to and removing from the open session, or undefined while none is open. */
+  session: SessionTracks | undefined;
+  /** Remove the track from the session, asking first when its file has several tracks there. */
+  onRemoveFromSession: (rows: TrackRow[]) => void;
   onClose: () => void;
 };
 
-/** A track's actions: copy it to a collection, or move or remove it from its own. */
-export function TrackMenu({ id, anchor, row, sourceId, actions, onClose }: TrackMenuProps) {
+/**
+ * A track's actions: add it to the open session or remove it, which say why they can't when they
+ * can't, copy it to a collection, or move or remove it from its own.
+ */
+export function TrackMenu({
+  id,
+  anchor,
+  row,
+  sourceId,
+  actions,
+  session,
+  onRemoveFromSession,
+  onClose,
+}: TrackMenuProps) {
   const signedIn = useCollections((state) => state.status !== "signed-out");
   const [submenu, setSubmenu] = useState<{ mode: "copy" | "move"; anchor: Anchor }>();
+  const sessionItem = sessionMenuItem(session, row);
   const close = () => {
     setSubmenu(undefined);
     onClose();
@@ -133,6 +151,11 @@ export function TrackMenu({ id, anchor, row, sourceId, actions, onClose }: Track
         onClose={close}
         label={`Actions for ${row.title}`}
       >
+        <MenuAction
+          disabled={sessionItem.disabled}
+          label={sessionItem.label}
+          onClick={() => (row.inSession ? onRemoveFromSession([row]) : session?.add([row]))}
+        />
         <MenuAction
           disabled={!signedIn}
           keepOpen
@@ -169,4 +192,15 @@ export function TrackMenu({ id, anchor, row, sourceId, actions, onClose }: Track
       />
     </>
   );
+}
+
+/**
+ * The menu's session item for a track: remove it when the session shows its file, else add it, or
+ * why neither can happen now, such as no session open, no room, or an agent in control.
+ */
+function sessionMenuItem(session: SessionTracks | undefined, row: TrackRow) {
+  if (!session) return { label: "Add to session", disabled: true };
+  if (row.inSession && !session.locked) return { label: "Remove from session", disabled: false };
+  const add = addLabel(session.planAdd([row]), session.locked);
+  return add.disabled ? add : { label: "Add to session", disabled: false };
 }

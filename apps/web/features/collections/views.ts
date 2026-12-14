@@ -32,6 +32,8 @@ export type TrackRow = {
   entry: TrackEntry;
   /** The Library track it is or was copied from. */
   origin?: string;
+  /** Whether the open session shows its file, when a session is open. */
+  inSession?: boolean;
 };
 
 // What each track type shows and the file it reads. Types not listed show their type ID.
@@ -79,6 +81,15 @@ export function viewTracks(
     default:
       return undefined;
   }
+}
+
+/** `rows` marked with whether the session showing `files` has them, or as they are without one. */
+export function markInSession(rows: TrackRow[], files: ReadonlySet<string> | undefined) {
+  if (!files) return rows;
+  return rows.map((row) => {
+    const file = trackFile(row.entry);
+    return { ...row, inSession: file !== undefined && files.has(file) };
+  });
 }
 
 /** Rows whose title, kind, file type, or metadata contain the search. */
