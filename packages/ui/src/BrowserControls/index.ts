@@ -12,6 +12,8 @@ export { SelectionControls } from "./selectionControls";
 export type { SelectionControlsProps } from "./selectionControls";
 export { DownloadImageDialog } from "./downloadImageDialog";
 export type { DownloadImageDialogProps } from "./downloadImageDialog";
+export { DownloadImageForm } from "./downloadImageForm";
+export type { DownloadImageChoices, DownloadImageFormProps } from "./downloadImageForm";
 export { NavigationButton } from "./navigationButton";
 export type { NavigationButtonProps } from "./navigationButton";
 export type { NavigationAction } from "./navigationButton";

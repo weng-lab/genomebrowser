@@ -65,9 +65,15 @@ Pinning any child makes its entire set a pinned block. The browser's pin toggle 
 
 Import `getTrackBlocks` from `@weng-lab/genomebrowser` and pass the track store's current state. It returns one `TrackBlock` per standalone track or set, in display order. Each block contains its `id`, its ordered `trackIds`, its effective `pinned` flag, and `trackSet` for a grouped block. Any pinned member pins the whole block. Hidden tracks remain in the result.
 
-For server code, import `getTrackBlocks`, `getTrackSortFields`, `sortTrackItems`, or `retainTrackMembership` from `@weng-lab/genomebrowser/track-order`. This entry point loads without React or the browser UI. `retainTrackMembership(tracks, membership)` removes references to deleted tracks from track sets and hidden track IDs and ungroups any set reduced to one child.
-
 The `TrackSetOrder` input contains `order`, `trackSets`, and `pinnedTrackIds`. This supports consumers that need to compute an order without splitting sets. Flatten the resulting block order to track IDs before calling [reorderTracks](trackStore.md#reordertracks).
+
+## Server-side track order
+
+Import `getTrackBlocks`, `getTrackSortFields`, `sortTrackItems`, and `retainTrackMembership` from `@weng-lab/genomebrowser/track-order` to work with saved state without loading React. These functions leave their inputs unchanged.
+
+- `getTrackSortFields(tracks)` returns sort options for title, track type, and each metadata field present in the tracks.
+- `sortTrackItems(items, rules, getTrack)` returns a new array sorted by the [rules](#sort-tracks-within-a-set) in priority order. Supply a function that returns the track representing each item. For track blocks, choose one child to provide the sort values. Ties keep their input order and missing values sort last in either direction.
+- `retainTrackMembership(tracks, membership)` takes the remaining tracks and an object containing `trackSets`, `hiddenTrackIds`, and `pinnedTrackIds`. It returns those three fields with deleted tracks removed from sets and hidden IDs. It drops empty sets and [ungroups sets reduced to one child](#visibility-pinning-and-membership-reduction). Pins can reserve IDs for absent tracks.
 
 ## Settings UI
 
@@ -75,7 +81,9 @@ The `TrackSetOrder` input contains `order`, `trackSets`, and `pinnedTrackIds`. T
 
 The settings window applies changes live. When the parent is hidden, child checkboxes specify which tracks will appear when you turn on **Show track set**. It offers `Show track set`, `Allow moving tracks into or out of this set`, independent child checkboxes, and expandable regular child settings. Same-type batch updates through [TrackSettingsPanel](../03-trackDefinition/trackSettings.md#tracksettingspanel) are scoped to the set. Rename the parent through `updateTrackSet`; the built-in form has no title field.
 
-`Display all children` lists only the intersection of supported display modes. A disabled `Mixed` value appears only when the current child modes differ. With no common mode, the control is disabled. `Remove track set` makes its children visible as standalone tracks and closes the window. Removing the open parent through another control or the store API also closes its settings. Creating a new set later does not reopen that window, even if the generated ID is reused.
+`Display all children` lists only the intersection of supported display modes. A disabled `Mixed` value appears only when the current child modes differ. With no common mode, the control is disabled. `Remove track set` makes its children visible as standalone tracks and closes the window. Removing the open parent through another control or the store API also closes its settings. Creating a new set later does not reopen that window, even if `createTrackSet` reuses the removed set's ID.
+
+With [`trackSetSettings`](GenomeBrowser.md#track-set-settings), the browser opens no window, so closing the settings is the host's job: remove the set's container when the set is removed. A set that grouping creates gets a random ID that is never one in use, so it never takes the ID of a set removed before it, even when another window syncing the same tracks removes one set and creates another in one update. If the host creates sets with its own IDs through `createTrackSet` and reuses one, watch the track store, since one update can remove a set and create another with its ID.
 
 The window uses a compact, viewport-constrained layout with a draggable Configure header, close icon, and scrollable body. Escape closes it and restores focus to its connected opener. The browser remains accessible while it is open. Gutter colors, menus, and settings inherit the host's MUI theme; scientific colors come from track configuration. Core installs no theme provider or global reset.
 
@@ -124,6 +132,8 @@ Import `TrackMoveSource` and `TrackMoveDestination` from `@weng-lab/genomebrowse
 | `{}`                            | Append as a standalone track or whole set at the end.                                                                    |
 | `{ groupWithTrackId }`          | Create a pair at a standalone target, or append to its existing set without nesting. Source must be an individual track. |
 
+A pair's new set is titled `Track set N`, numbered from the lowest number no set's title has, and gets a random ID such as `track-set-3f9a1c2b7d0e` that no track or set uses. The ID is never one a removed set had, so code that follows a set by ID never mistakes a new set for it.
+
 The following imperative examples are independent operations against a store containing these IDs:
 
 ```ts
@@ -148,6 +158,13 @@ useTrackStore.getState().moveTrackItem({ kind: "set", id: "regulatory" }, {});
 ```
 
 Check each returned result before assuming the move succeeded. All pin and transfer restrictions apply. Whole sets may target only root positions. A hidden destination suppresses its new member's fetch demand without overwriting that member's independent visibility.
+
+## Restoring track order
+
+Import `validateTrackIds` and `getOrderedTracks` from `@weng-lab/genomebrowser/track-order` to check and order saved tracks without creating a store.
+
+- `validateTrackIds(tracks)` returns `{ ok: true }` or a failure with code `DUPLICATE_TRACK_ID` and the repeated ID in the error message.
+- `getOrderedTracks(tracks, pinnedTrackIds, trackSets)` returns `{ tracks, order }`, where `order` contains the ordered IDs. Pass validated tracks and sets. Duplicate track IDs throw. Each set moves as a unit at its first pin, missing pins reserve no space, and the tracks keep their original object identities. The input arrays stay unchanged.
 
 ## Persistence and supported scope
 

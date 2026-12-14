@@ -1,6 +1,6 @@
 # Core API reference
 
-Import all runtime APIs and types below from `@weng-lab/genomebrowser`. The package has one public JavaScript entry point and also installs the `genomebrowser` CLI. Each API page includes its related types.
+Import browser APIs and types from `@weng-lab/genomebrowser`. The **Import** column lists subpaths you can use without loading React. The package also installs the `genomebrowser` CLI.
 
 ## Browse by area
 
@@ -18,7 +18,9 @@ Look up an export below to find its documentation. Store methods and module memb
 
 | Exports                                                                                                                                                                                                             | Reference                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `GenomeBrowser`, `GenomeBrowserProps`                                                                                                                                                                               | [GenomeBrowser](01-browserSetup/GenomeBrowser.md)                                                                    |
+| `GenomeBrowser`, `GenomeBrowserProps`, `TrackSettingsHost`                                                                                                                                                          | [GenomeBrowser](01-browserSetup/GenomeBrowser.md)                                                                    |
+| `TrackSettingsFields`, `useTrackSettingsActions`, `TrackSettingsActions`                                                                                                                                            | [Your own pane](01-browserSetup/GenomeBrowser.md#your-own-pane)                                                      |
+| `TrackSetSettingsHost`, `TrackSetSettingsFields`, `useTrackSetSettingsActions`, `TrackSetSettingsActions`                                                                                                           | [Track-set settings](01-browserSetup/GenomeBrowser.md#track-set-settings)                                            |
 | `createBrowserStore`, `BrowserStoreInput`                                                                                                                                                                           | [Store creation](01-browserSetup/browserStore.md#createbrowserstore-and-browserstoreinput)                           |
 | `BrowserStore`, `BrowserStoreInstance`                                                                                                                                                                              | [State and store instance](01-browserSetup/browserStore.md#browserstore-and-browserstoreinstance)                    |
 | `BrowserRegionMutationResult`, `BrowserRegionMutationErrorCode`                                                                                                                                                     | [Navigation results](01-browserSetup/browserStore.md#browserregionmutationresult-and-browserregionmutationerrorcode) |
@@ -39,6 +41,17 @@ Look up an export below to find its documentation. Store methods and module memb
 | `TrackMoveSource`, `TrackMoveDestination`                                                                                                                                                                           | [Atomic track placement](01-browserSetup/trackSets.md#movetrackitem-trackmovesource-and-trackmovedestination)        |
 | `getTrackBlocks`, `TrackBlock`, `TrackSetOrder`, `getTrackSortFields`, `getTrackSortValueTypes`, `sortTrackItems`, `TrackSortOption`, `TrackSortRule`, `TrackSortDirection`, `TrackSortValue`, `TrackSortValueType` | [Track blocks and sorting](01-browserSetup/trackSets.md#read-the-current-order-as-blocks)                            |
 | `TrackSettingsPanel`                                                                                                                                                                                                | [Hosted forms](03-trackDefinition/trackSettings.md#tracksettingspanel)                                               |
+| `TrackSettingsSection`, `TrackSettingsSectionProps`                                                                                                                                                                 | [Settings sections](03-trackDefinition/trackSettings.md#tracksettingssection)                                        |
+
+### Server-side track order
+
+The `/track-order` entry loads without React. It is the only entry that exports `retainTrackMembership`.
+
+| Import         | Exports                                                                                          | Reference                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| `/track-order` | `getTrackBlocks`, `TrackBlock`, `TrackSet`, `TrackSetOrder`                                      | [Track blocks](01-browserSetup/trackSets.md#read-the-current-order-as-blocks)    |
+| `/track-order` | `getTrackSortFields`, `sortTrackItems`, `TrackSortOption`, `TrackSortRule`, `TrackSortDirection` | [Sorting](01-browserSetup/trackSets.md#server-side-track-order)                  |
+| `/track-order` | `retainTrackMembership`                                                                          | [Membership after removal](01-browserSetup/trackSets.md#server-side-track-order) |
 
 ### Assemblies and regions
 
@@ -51,6 +64,17 @@ Look up an export below to find its documentation. Store methods and module memb
 | `formatDisplayRegion`, `parseDisplayRegion`      | [Display regions](02-assembliesAndRegions/regions.md#display-regions)                        |
 | `normalizeRegion`                                | [Region normalization](02-assembliesAndRegions/regions.md#normalizeregion)                   |
 | `RegionResult`, `RegionErrorCode`                | [Normalization results](02-assembliesAndRegions/regions.md#regionresult-and-regionerrorcode) |
+
+### Server-side genome helpers
+
+Use [`@weng-lab/genomebrowser/genome`](02-assembliesAndRegions/regions.md#server-side-validation) to validate regions and check reserved track fields without loading React.
+
+| Import    | Exports                                 | Reference                                                                             |
+| --------- | --------------------------------------- | ------------------------------------------------------------------------------------- |
+| `/genome` | `hg38`, `mm10`, `ce11`, `dm6`, `tair10` | [Built-in assemblies](02-assembliesAndRegions/assemblies.md#built-in-assemblies)      |
+| `/genome` | `parseDisplayRegion`                    | [Display regions](02-assembliesAndRegions/regions.md#display-regions)                 |
+| `/genome` | `normalizeRegion`                       | [Region normalization](02-assembliesAndRegions/regions.md#normalizeregion)            |
+| `/genome` | `builtInTrackFields`                    | [Reserved track fields](03-trackDefinition/trackMetadataEditor.md#builtintrackfields) |
 
 ### Track definition
 
@@ -95,6 +119,12 @@ Look up an export below to find its documentation. Store methods and module memb
 | `validateTrackCollection`           | [validateTrackCollection](05-collectionsAndSchemas/validateTrackCollection.md#validatetrackcollection)                               |
 | `generateTrackCollectionJsonSchema` | [generateTrackCollectionJsonSchema](05-collectionsAndSchemas/generateTrackCollectionJsonSchema.md#generatetrackcollectionjsonschema) |
 
-The [schema CLI](05-collectionsAndSchemas/schemaCli.md) documents `genomebrowser schema`, including file output and `--check`. Generated schemas depend on the supplied modules; no fixed collection schema or additional JavaScript subpath is exported.
+The [schema CLI](05-collectionsAndSchemas/schemaCli.md) documents `genomebrowser schema`, including file output and `--check`. The supplied modules determine the generated schema.
+
+### Restoring track order
+
+| Import         | Exports                                | Reference                                                                   |
+| -------------- | -------------------------------------- | --------------------------------------------------------------------------- |
+| `/track-order` | `getOrderedTracks`, `validateTrackIds` | [Restoring track order](01-browserSetup/trackSets.md#restoring-track-order) |
 
 Return to [Parent documentation](../README.md).

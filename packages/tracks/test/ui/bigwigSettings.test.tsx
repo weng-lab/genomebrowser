@@ -2,8 +2,12 @@
 
 import type { TrackMutationResult, TrackSource, TrackUpdate } from "@weng-lab/genomebrowser";
 import { bigWigModule, type BigWigConfig } from "@weng-lab/genomebrowser-tracks/bigwig";
-import type { SignalPoint } from "@weng-lab/genomebrowser-tracks/shared";
-import { act } from "react";
+import {
+  TrackSettingsColorFieldProvider,
+  type SignalPoint,
+  type TrackSettingsColorFieldProps,
+} from "@weng-lab/genomebrowser-tracks/shared";
+import { act, type ComponentType } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BigWigSettings } from "../../src/bigwig/settings";
@@ -42,6 +46,41 @@ describe("BigWig settings", () => {
     expect(getInput("Clamp indicator color").value).toBe("#FF0000");
     expect(getInput("Clamp indicator color").required).toBe(true);
     expect(getOptionalButton("Clear Clamp indicator color")).toBeUndefined();
+  });
+
+  it("shows a host's color control in place of each color field, committing through it", () => {
+    function HostColorField({ label, value, onCommit }: TrackSettingsColorFieldProps) {
+      return (
+        <button type="button" onClick={() => onCommit("#123456")}>
+          {label}: {value}
+        </button>
+      );
+    }
+    const updateTrack = renderSettings(config, "user", HostColorField);
+
+    expect(() => getInput("Clamp indicator color")).toThrow();
+    const buttons = [...(container?.querySelectorAll("button") ?? [])];
+    const button = (text: string) => buttons.find((element) => element.textContent === text);
+    act(() => button("Color: #2266aa")?.click());
+    expect(updateTrack).toHaveBeenLastCalledWith({ base: { color: "#123456" } });
+    act(() => button("Clamp indicator color: #ff0000")?.click());
+    expect(updateTrack).toHaveBeenLastCalledWith({ config: { clampIndicatorColor: "#123456" } });
+  });
+
+  it("refuses a host control's commits while its field is disabled", () => {
+    let commit: ((color: string) => TrackMutationResult) | undefined;
+    function HostColorField({ label, onCommit }: TrackSettingsColorFieldProps) {
+      if (label === "Clamp indicator color") commit = onCommit;
+      return null;
+    }
+    const updateTrack = renderSettings(
+      { ...config, showClampIndicators: false },
+      "user",
+      HostColorField,
+    );
+
+    expect(commit?.("#123456")).toMatchObject({ ok: false, code: "INTERACTION_BLOCKED" });
+    expect(updateTrack).not.toHaveBeenCalled();
   });
 
   it("disables a host source without locking rendering settings", () => {
@@ -217,7 +256,11 @@ describe("BigWig settings", () => {
   });
 });
 
-function renderSettings(initialConfig = config, source: TrackSource = "user") {
+function renderSettings(
+  initialConfig = config,
+  source: TrackSource = "user",
+  hostColorField?: ComponentType<TrackSettingsColorFieldProps>,
+) {
   const updateTrack = vi.fn<
     (update: TrackUpdate<BigWigConfig, SignalPoint>) => TrackMutationResult
   >(() => ({ ok: true }));
@@ -234,14 +277,23 @@ function renderSettings(initialConfig = config, source: TrackSource = "user") {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  const settings = (
+    <BigWigSettings
+      displayOptions={["full"]}
+      updateTracksOfType={() => ({ ok: true })}
+      track={track}
+      updateTrack={updateTrack}
+    />
+  );
   act(() => {
     root?.render(
-      <BigWigSettings
-        displayOptions={["full"]}
-        updateTracksOfType={() => ({ ok: true })}
-        track={track}
-        updateTrack={updateTrack}
-      />,
+      hostColorField ? (
+        <TrackSettingsColorFieldProvider component={hostColorField}>
+          {settings}
+        </TrackSettingsColorFieldProvider>
+      ) : (
+        settings
+      ),
     );
   });
   return updateTrack;

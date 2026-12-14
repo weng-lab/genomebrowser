@@ -67,6 +67,7 @@ assertJsonEqual(
   declarationExports.valueNames,
   [
     "BigBedParseError",
+    "BigBedReadLimitError",
     "HttpStatusError",
     "bed3Schema",
     "createBamFile",
@@ -95,6 +96,7 @@ assertJsonEqual(
     "BigBedHeader",
     "BigBedMetadata",
     "BigBedParseContext",
+    "BigBedReadOptions",
     "BigBedRecord",
     "BigBedSummaryRecord",
     "BigWigFile",
@@ -122,6 +124,7 @@ assertJsonEqual(
     "./bam",
     "./bigBed",
     "./bigBedParseError",
+    "./bigBedReadLimitError",
     "./bigWig",
     "./chromSizes",
     "./cytobands",
@@ -208,6 +211,7 @@ assertJsonEqual(
   Object.keys(runtimeModule).sort(),
   [
     "BigBedParseError",
+    "BigBedReadLimitError",
     "HttpStatusError",
     "bed3Schema",
     "createBamFile",

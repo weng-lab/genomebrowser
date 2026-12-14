@@ -20,9 +20,11 @@ export type {
   BigBedHeader,
   BigBedRecord,
   BigBedMetadata,
+  BigBedReadOptions,
   BigBedSummaryRecord,
 } from "./bigBed";
 export { BigBedParseError } from "./bigBedParseError";
+export { BigBedReadLimitError } from "./bigBedReadLimitError";
 export type { BigBedParseContext } from "./bigBedParseError";
 
 // TwoBit sequence

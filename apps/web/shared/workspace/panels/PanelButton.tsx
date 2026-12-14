@@ -1,33 +1,39 @@
 import Box from "@mui/material/Box";
 import Tooltip from "@mui/material/Tooltip";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Button } from "../../ui/Button";
 import { visuallyHidden } from "../../ui/theme";
 import { tokens } from "../../ui/tokens";
 import { narrowTitleRow } from "../frame/layout";
 
 type PanelButtonProps = {
-  /** The panel's title, which the button shows. */
+  /** The main tab's title, which the button shows. */
   title: string;
   icon?: ReactNode;
   open: boolean;
   onToggle: () => void;
+  /** Lets the page return focus here, such as when the panel hides with focus inside it. */
+  ref?: Ref<HTMLButtonElement>;
 };
 
 /**
- * Shows or hides the right panel from the page's title row. It stays in place while the
- * panel is open, highlighted, and the panel's own close button hides it too.
+ * Shows the page's main right panel tab from the title row, opening it if it was closed, or
+ * hides the right panel while that tab shows. It stays in place, highlighted while the tab shows.
+ * It names no shortcut: Ctrl+Alt+B hides the whole panel whichever tab shows.
+ *
+ * It is a toggle button pressed while the main tab shows, not an expander: the panel can be open
+ * on another tab, which the header's right panel toggle reports with `aria-expanded`. Its name
+ * stays the tab's title, and the tooltip describes what a press does.
  */
-export function PanelButton({ title, icon, open, onToggle }: PanelButtonProps) {
+export function PanelButton({ title, icon, open, onToggle, ref }: PanelButtonProps) {
   return (
-    <Tooltip title={`${open ? "Hide" : "Show"} ${title} panel (Ctrl+Alt+B)`} placement="bottom">
+    <Tooltip title={`${open ? "Hide" : "Show"} ${title}`} placement="bottom" describeChild>
       <Button
+        ref={ref}
         variant={open ? "primary" : "secondary"}
         size="small"
         startIcon={icon}
-        aria-expanded={open}
-        aria-controls="right-panel"
-        aria-keyshortcuts="Control+Alt+b"
+        aria-pressed={open}
         onClick={onToggle}
         sx={[buttonSx, icon !== undefined && iconOnlyWhenNarrowSx]}
       >

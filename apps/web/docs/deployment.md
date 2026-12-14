@@ -169,7 +169,7 @@ Set these on Production only and leave Preview on the development resources.
 
 Open the deployment, sign in, create a session, change the region, then reload and reopen it. Deployments are behind Vercel Authentication, so viewers need a Vercel team login. If the app shows that saved sessions are unavailable, open the deployment's runtime logs in the Vercel dashboard and find the `Session request failed` errors for `/api/sessions`.
 
-To check remote control, open a session with remote control on and confirm the AI Assist panel shows Connected. If it keeps reconnecting, find `Remote control request failed` or `Command relay Redis error` in the runtime logs for `/api/sessions/<id>/commands`.
+To check remote control, open a session with remote control on, open AI Assist from the title row, and confirm it shows Connected. If it keeps reconnecting, find `Remote control request failed` or `Command relay Redis error` in the runtime logs for `/api/sessions/<id>/commands`.
 
 | Error                                                                   | Cause and fix                                                                                               |
 | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |

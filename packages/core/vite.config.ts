@@ -18,6 +18,7 @@ export default defineConfig({
       entry: {
         genomebrowser: "src/lib.ts",
         cli: "src/cli.ts",
+        genome: "src/genome/index.ts",
         "track-order": "src/trackOrder.ts",
       },
       name: "genomebrowser",

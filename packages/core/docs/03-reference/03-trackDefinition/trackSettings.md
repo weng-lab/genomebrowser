@@ -1,6 +1,6 @@
 # Track settings
 
-Supply `settingsComponent` when a module needs an editable settings form. Core mounts the form in its settings dialog and supplies validated callbacks for changing tracks.
+Supply `settingsComponent` when a module needs an editable settings form. Core mounts the form in the track's settings and supplies validated callbacks for changing tracks. The settings open in core's 550-pixel window, or in the host's own element when it passes `trackSettings` to [GenomeBrowser](../01-browserSetup/GenomeBrowser.md#track-settings), such as a side panel about 300 pixels wide, so lay the form out to fit both.
 
 ## Usage
 
@@ -64,5 +64,34 @@ The browser supplies every prop in the table. `InteractionItem` defaults to `unk
 `<TrackSettingsPanel trackId={id} scopeTrackIds={childIds} />` mounts the registered module's existing settings form inside the hosting browser. Core uses it inside the built-in track and track-set settings dialogs. It must render within the hosting browser context. It subscribes to that track's current instance and binds its validated mutation callbacks.
 
 `trackId: string` is required. `scopeTrackIds?: readonly string[]` limits `updateTracksOfType` to matching IDs of that type; without it, the batch covers all same-type tracks. A single `updateTrack` remains bound to `trackId`. Unknown tracks or modules without a settings form render no panel. The panel supplies no dialog, download controls or disabled fieldset; the host owns presentation and disabled styling. Mutation callbacks still enforce the browser's interaction gate.
+
+## TrackSettingsSection
+
+`<TrackSettingsSection title="Source">…</TrackSettingsSection>` groups related settings under a visible legend, in a fieldset. Core's **Metadata** and **Download image** sections use it, and the tracks package re-exports it for module forms, so one theme override restyles every section of a track's settings.
+
+| Prop         | Type        | Default     | Description                                                          |
+| ------------ | ----------- | ----------- | -------------------------------------------------------------------- |
+| `title`      | `string`    | Required    | The visible legend, which also names the section.                    |
+| `children`   | `ReactNode` | Required    | The section's controls.                                              |
+| `aria-label` | `string`    | The `title` | The section's accessible name, when it should differ from the title. |
+
+By default, a section has a thin divider-colored border with rounded corners, a `subtitle2` legend, and 10-pixel spacing between its children. Restyle it through the MUI theme's `GbTrackSettingsSection` component: `root` is the fieldset and `title` is the legend.
+
+```tsx
+import { createTheme } from "@mui/material/styles";
+
+const settingsTheme = createTheme({
+  components: {
+    GbTrackSettingsSection: {
+      styleOverrides: {
+        root: { border: 0, padding: 0 },
+        title: ({ theme }) => ({ ...theme.typography.subtitle1, padding: 0 }),
+      },
+    },
+  },
+});
+```
+
+The override applies wherever the theme reaches. To restyle sections only in your own settings pane, provide the theme there with a nested `ThemeProvider`, as described in [Your own pane](../01-browserSetup/GenomeBrowser.md#your-own-pane).
 
 See [this reference area](README.md) or the [complete export index](../README.md#public-export-index) for related APIs.

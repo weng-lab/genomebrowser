@@ -9,7 +9,12 @@ import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { TrackSortDialog, type TrackSortOption, type TrackSortValue } from "../src/lib";
+import {
+  TrackSortDialog,
+  TrackSortForm,
+  type TrackSortOption,
+  type TrackSortValue,
+} from "../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -97,6 +102,23 @@ describe("TrackSortDialog", () => {
     clickButton("Apply order");
     // Ties on assay keep the current order.
     expect(sortableOrder(trackStore)).toEqual(["s2-atac", "s1-atac", "s2-rna", "s1-rna"]);
+  });
+
+  it("keeps Cancel and Apply order in the dialog's actions, below the scrolling content", () => {
+    mount(<DialogHost trackStore={createStore()} />);
+
+    clickButton("Open sort");
+    const dialog = document.querySelector('[role="dialog"]');
+    const actions = dialog?.querySelector(".MuiDialogActions-root");
+    expect([...actions!.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
+      "Cancel",
+      "Apply order",
+    ]);
+    expect(
+      [...dialog!.querySelectorAll(".MuiDialogContent-root button")].map(
+        (button) => button.textContent,
+      ),
+    ).not.toContain("Apply order");
   });
 
   it("discards cancelled drafts and reopens with the last applied sort", () => {
@@ -211,6 +233,138 @@ describe("TrackSortDialog", () => {
   });
 });
 
+describe("TrackSortForm in a host's own panel", () => {
+  it("applies the order and stays, confirming it until the sort changes", () => {
+    const trackStore = createStore();
+    const onApplied = vi.fn<(sort: readonly unknown[]) => void>();
+    mount(<TrackSortForm trackStore={trackStore} options={options} onApplied={onApplied} />);
+    expect(container!.textContent).not.toContain("Cancel");
+
+    addOption("Assay");
+    clickButton("Apply order");
+    expect(sortableOrder(trackStore)).toEqual(["s2-atac", "s1-atac", "s2-rna", "s1-rna"]);
+    expect(onApplied).toHaveBeenLastCalledWith([{ id: "assay", direction: "ascending" }]);
+    expect(container!.textContent).toContain("Order applied.");
+
+    setDirection("Assay", "Z to A");
+    expect(container!.textContent).not.toContain("Order applied.");
+    clickButton("Apply order");
+    expect(sortableOrder(trackStore)).toEqual(["s2-rna", "s1-rna", "s2-atac", "s1-atac"]);
+  });
+
+  it("stops confirming the order once the tracks move by other means", () => {
+    const trackStore = createStore();
+    mount(<TrackSortForm trackStore={trackStore} options={options} />);
+    addOption("Assay");
+    clickButton("Apply order");
+    expect(container!.textContent).toContain("Order applied.");
+
+    // A change that keeps the order, such as a track's height, keeps the confirmation.
+    act(() => {
+      trackStore.getState().updateTrack("genes", { base: { height: 80 } });
+    });
+    expect(container!.textContent).toContain("Order applied.");
+
+    // Moving a track, as dragging it in the browser does, means the order is no longer the sort's.
+    const applied = trackStore.getState().order;
+    act(() => {
+      trackStore.getState().reorderTracks(applied.toReversed());
+    });
+    expect(container!.textContent).not.toContain("Order applied.");
+
+    // Moving it back, as undo would, doesn't confirm an order the form no longer vouches for.
+    act(() => {
+      trackStore.getState().reorderTracks(applied);
+    });
+    expect(container!.textContent).not.toContain("Order applied.");
+  });
+
+  it("moves focus to the next row, then the picker, as Remove buttons go with their rows", () => {
+    const trackStore = createStore();
+    mount(<TrackSortForm trackStore={trackStore} options={options} />);
+    addOption("Sample");
+    addOption("Assay");
+    // With every option added, the picker stays focusable.
+    expect(picker().disabled).toBe(false);
+    expect(document.activeElement).toBe(picker());
+
+    removeButton("Sample").focus();
+    removeOption("Sample");
+    expect(document.activeElement).toBe(removeButton("Assay"));
+    removeOption("Assay");
+    expect(priorityLabels()).toEqual([]);
+    expect(document.activeElement).toBe(picker());
+  });
+
+  it("shows why the store refused the order, and does not confirm or record it", () => {
+    const trackStore = createStore();
+    const onApplied = vi.fn<(sort: readonly unknown[]) => void>();
+    mount(<TrackSortForm trackStore={trackStore} options={options} onApplied={onApplied} />);
+    addOption("Assay");
+    // The store refuses, as `reorderTracks` does for an order it can't apply.
+    act(() => {
+      trackStore.setState({
+        reorderTracks: () => ({
+          ok: false,
+          code: "INVALID_TRACK_ORDER",
+          error: "Track set members must remain together.",
+        }),
+      });
+    });
+    clickButton("Apply order");
+    expect(container!.textContent).not.toContain("Order applied.");
+    expect(container!.querySelector('[role="alert"]')?.textContent).toContain(
+      "Track set members must remain together.",
+    );
+    expect(onApplied).not.toHaveBeenCalled();
+  });
+
+  it("drops a level from the sort once its option stops being offered", () => {
+    const trackStore = createStore();
+    const form = (offered: TrackSortOption[]) => (
+      <TrackSortForm trackStore={trackStore} options={offered} />
+    );
+    mount(form(options));
+    addOption("Sample");
+    addOption("Assay");
+    expect(priorityLabels()).toEqual(["Sample", "Assay"]);
+
+    // Assay stops being offered, such as when its tracks are removed, then comes back.
+    act(() => root!.render(form([options[0]])));
+    expect(priorityLabels()).toEqual(["Sample"]);
+    act(() => root!.render(form(options)));
+    expect(priorityLabels()).toEqual(["Sample"]);
+  });
+
+  it("follows track changes in the kinds of value each option holds", () => {
+    const values = new Map<string, TrackSortValue>([
+      ["pinned", "two"],
+      ["a", 2],
+      ["b", 10],
+    ]);
+    const replicate: TrackSortOption = {
+      id: "replicate",
+      label: "Replicate",
+      value: (track) => values.get(track.base.id),
+    };
+    const trackStore = createTrackStore({
+      modules: [signalModule],
+      tracks: [...values.keys()].map((id) =>
+        signalModule.create({ base: { id, title: id }, config: { url: id } }),
+      ),
+      pinnedTrackIds: ["pinned"],
+    });
+    mount(<TrackSortForm trackStore={trackStore} options={[replicate]} />);
+    expect(pickerValueTypes()).toEqual(["Number"]);
+
+    // Unpinned, its text joins the sort.
+    act(() => {
+      trackStore.getState().setPinnedTrackIds([]);
+    });
+    expect(pickerValueTypes()).toEqual(["Mixed: number and text"]);
+  });
+});
+
 function DialogHost({
   trackStore,
   options: hostOptions = options,
@@ -266,10 +420,15 @@ function clickButton(label: string) {
   act(() => button!.click());
 }
 
-function removeOption(label: string) {
+function removeButton(label: string) {
   const button = document.body.querySelector<HTMLElement>(`[aria-label="Remove ${label}"]`);
   expect(button).not.toBeNull();
-  act(() => button!.click());
+  return button!;
+}
+
+function removeOption(label: string) {
+  const button = removeButton(label);
+  act(() => button.click());
 }
 
 function picker() {
@@ -291,7 +450,7 @@ function openPicker() {
 const optionLabel = (option: HTMLElement) => option.children[0]?.textContent;
 
 function pickerOptions() {
-  return picker().disabled ? [] : openPicker().map(optionLabel);
+  return picker().readOnly ? [] : openPicker().map(optionLabel);
 }
 
 function pickerValueTypes() {

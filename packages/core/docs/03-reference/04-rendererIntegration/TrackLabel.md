@@ -1,6 +1,6 @@
 # TrackLabel
 
-Use `TrackLabel` inside a renderer for fixed text annotations with a translucent white background and 10-unit monospace text.
+Use `TrackLabel` inside a renderer for fixed text annotations. The default badge has a translucent white background and 10-unit monospace text.
 
 ## Usage
 
@@ -58,10 +58,12 @@ The props type is `TrackLabelProps`.
 | `children` | `string \| number`                                                                              | Required                                                    | Label text. Numeric formatting belongs to the renderer.                                         |
 | `anchor`   | `"top-left" \| "top-right" \| "bottom-left" \| "bottom-right" \| "left" \| "right" \| "center"` | Required                                                    | Edge, corner, or center of the visible plot.                                                    |
 | `y`        | `number`                                                                                        | Required for `left` and `right`; plot midpoint for `center` | Vertical center in logical SVG units. Optional for `center`. Not accepted for corner anchors.   |
+| `variant`  | `"badge" \| "plain"`                                                                            | `"badge"`                                                   | Plain labels inherit the plot text color and font and have no background.                       |
+| `fontSize` | `number`                                                                                        | `10`                                                        | Font size in logical SVG units.                                                                 |
 | `inset`    | `number`                                                                                        | `4`                                                         | Horizontal edge spacing in logical SVG units; reserves space on both sides for centered labels. |
 | `overflow` | `"hide" \| "truncate"`                                                                          | `"hide"`                                                    | Omit oversized labels or shorten them with an ellipsis.                                         |
 
-Labels use a 14-unit background, clamped vertically inside the plot. Truncatable labels scale down their background and font in shorter tracks. With `overflow="hide"`, labels are omitted when their estimated text width and horizontal insets do not fit. With `overflow="truncate"`, labels shorten to fit and end with an ellipsis. The full text is retained in an SVG `<title>` and the text element's accessible name when truncated. Hidden-overflow labels are omitted in plots shorter than 14 units. Both modes omit labels if there is no height or the plot cannot fit one character plus padding and insets. A non-finite `y` omits the label. Dimensions scale with the browser SVG. Each label positions independently; the renderer must select labels that avoid overlap.
+Badge backgrounds are 14 units high at the default font size. Both variants are clamped vertically inside the plot. Truncatable labels scale down their background and font in shorter tracks. With `overflow="hide"`, labels are omitted when their estimated text width and horizontal insets do not fit. With `overflow="truncate"`, labels shorten to fit and end with an ellipsis. The full text is retained in an SVG `<title>` and the text element's accessible name when truncated. Hidden-overflow labels are omitted in plots shorter than the label height. Both modes omit labels if there is no height or the plot cannot fit one character plus padding and insets. A non-finite `y` omits the label. Dimensions scale with the browser SVG. Each label positions independently; the renderer must select labels that avoid overlap.
 
 ## Accessibility
 
@@ -69,7 +71,7 @@ Labels are SVG text with no keyboard interaction. Ordinary labels let pointer ev
 
 ## Notes
 
-The monospace font is a layout exception: background width and truncation use a fixed character-width estimate. `TrackLabel` does not inherit the browser's font family. CSS targeting the text can override it, but a proportional font can make text overflow its background or plot because the layout does not measure glyph widths.
+Width and truncation use a character-width estimate. The badge uses monospace for predictable sizing. Plain labels inherit typography, so the estimate can differ from their actual text width.
 
 `TrackLabel` uses [TrackOverlay](TrackOverlay.md) and requires a mounted track renderer. Its coordinates refer to the visible plot rather than the content retained outside the viewport for panning. Corner labels sit against the top or bottom edge. Their values still update when the renderer's data changes.
 

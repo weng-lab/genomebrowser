@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import { sessionSnapshotSchema } from "../features/sessions/snapshot";
-import { restore, snapshot } from "../features/sessions/storeSnapshot";
+import { applyRemoteSnapshot, restore, snapshot } from "../features/sessions/storeSnapshot";
 
 it("round-trips track sets alongside metadata and saved-region groups, clearing older-session state", () => {
   const stores = createStores("hg38")!;
@@ -131,9 +131,50 @@ it("round-trips a track set created by grouping two existing tracks", () => {
   ).toEqual({ ok: true });
   const saved = snapshot(stores);
   expect(saved.trackSets).toEqual([
-    { id: "track-set-1", title: "Track set 1", trackIds: ["ccres", "genes"], visible: true },
+    {
+      id: expect.stringMatching(/^track-set-[0-9a-f]{12}$/),
+      title: "Track set 1",
+      trackIds: ["ccres", "genes"],
+      visible: true,
+    },
   ]);
   const restored = createStores("hg38")!;
   restore(restored, sessionSnapshotSchema.parse(JSON.parse(JSON.stringify(saved))));
   expect(snapshot(restored)).toEqual(saved);
+});
+
+it("rejects duplicate track IDs before changing any live store", () => {
+  const stores = createStores("hg38")!;
+  const original = snapshot(stores);
+  const genes = original.tracks[1];
+  const tracks = [...original.tracks, { ...genes, base: { ...genes.base, title: "Second copy" } }];
+  const incoming = {
+    ...original,
+    browser: { ...original.browser, fontSize: original.browser.fontSize + 1 },
+    tracks,
+  };
+
+  expect(() => restore(stores, incoming)).toThrow(/Duplicate track id: genes/);
+  expect(() => applyRemoteSnapshot(stores, incoming)).toThrow(/Duplicate track id: genes/);
+  expect(snapshot(stores)).toEqual(original);
+});
+
+it("applies the same pin order as restore and keeps unchanged track objects", () => {
+  const live = createStores("hg38")!;
+  const initial = createStores("hg38")!;
+  const before = live.useTrackStore.getState();
+  const saved = snapshot(live);
+  saved.pinnedTrackIds = ["missing", "ccres", "ruler", "ccres"];
+  saved.trackSets = [
+    { id: "annotations", title: "Annotations", trackIds: ["ccres", "genes"], visible: true },
+  ];
+
+  restore(initial, saved);
+  applyRemoteSnapshot(live, saved);
+  const after = live.useTrackStore.getState();
+  expect(after.order).toEqual(["genes", "ccres", "ruler"]);
+  expect(after.pinnedTrackIds).toEqual(["missing", "ccres", "ruler"]);
+  expect(snapshot(live)).toEqual(snapshot(initial));
+  for (const track of after.tracks)
+    expect(track).toBe(before.tracks.find((item) => item.base.id === track.base.id));
 });

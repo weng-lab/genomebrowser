@@ -72,6 +72,10 @@
       "types": "./dist/src/bam/index.d.ts",
       "import": "./dist/bam.js"
     },
+    "./clinvar": {
+      "types": "./dist/src/clinvar/index.d.ts",
+      "import": "./dist/clinvar.js"
+    },
     "./clingen": {
       "types": "./dist/src/clingen/index.d.ts",
       "import": "./dist/clingen.js"
@@ -87,6 +91,7 @@
   },
   "scripts": {
     "build": "vite build && tsc -p tsconfig.build.json && node scripts/verify-package.mjs",
+    "schema": "vite build && tsc -p tsconfig.build.json && genomebrowser schema --from @weng-lab/genomebrowser-tracks#firstPartyTrackModules --out schemas/trackCollection.schema.json && oxfmt schemas/trackCollection.schema.json",
     "build:checked": "pnpm typecheck && pnpm build",
     "typecheck": "tsc -b",
     "test": "vitest run",
@@ -127,7 +132,7 @@
     "@emotion/react": "^11.0.0",
     "@emotion/styled": "^11.0.0",
     "@mui/material": "^7.0.0",
-    "@weng-lab/genomebrowser": "^2.0.0",
+    "@weng-lab/genomebrowser": "^2.1.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   }

@@ -19,6 +19,7 @@ export type BbiQuery = {
   chromosomeId: number;
   start: number;
   end: number;
+  includeBoundaryInsertions?: boolean;
 };
 
 export type BlockReference = {
@@ -74,6 +75,11 @@ function overlaps(query: BbiQuery, range: IndexedRange): boolean {
   const queryStart = { chromosomeId: query.chromosomeId, base: query.start };
   const queryEnd = { chromosomeId: query.chromosomeId, base: query.end };
 
+  if (query.includeBoundaryInsertions && comparePosition(range.start, range.end) === 0) {
+    return (
+      comparePosition(queryStart, range.end) <= 0 && comparePosition(queryEnd, range.start) >= 0
+    );
+  }
   // cirTree ranges use one-past-the-last-base ends. UCSC's cirTreeOverlaps
   // therefore tests both sides strictly, matching half-open interval overlap.
   return comparePosition(queryStart, range.end) < 0 && comparePosition(queryEnd, range.start) > 0;

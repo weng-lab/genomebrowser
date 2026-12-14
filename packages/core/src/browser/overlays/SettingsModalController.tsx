@@ -1,61 +1,137 @@
-import { TrackMetadataControls } from "../settings/metadata/TrackMetadataControls";
-import { TrackDownloadControls } from "../download/TrackDownloadControls";
+import { useLayoutEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { DefaultSettingsModal } from "../settings/DefaultSettingsModal";
 import { DefaultTrackSetSettings } from "../settings/DefaultTrackSetSettings";
-import { TrackSettingsPanel } from "../settings/TrackSettingsPanel";
-import {
-  useSettingsStore,
-  useRegistry,
-  useTrackMutationGate,
-  useGenomeBrowser,
-} from "../state/browserContextState";
+import { TrackSettingsFields } from "../settings/TrackSettingsFields";
+import { TrackSetSettingsPane } from "../settings/TrackSetSettingsPane";
+import { TrackSettingsPane } from "../settings/TrackSettingsPane";
+import type { TrackSetSettingsHost, TrackSettingsHost } from "../settings/types";
+import { getTrackSet } from "../state/trackSets";
+import { useGenomeBrowser, useSettingsStore } from "../state/browserContextState";
 
-export function SettingsModalController() {
+/**
+ * Shows settings: a track's and a track set's in the browser's window, unless `trackSettings`
+ * or `trackSetSettings` shows them in the host's containers instead.
+ */
+export function SettingsModalController({
+  trackSettings,
+  trackSetSettings,
+}: {
+  trackSettings?: TrackSettingsHost;
+  trackSetSettings?: TrackSetSettingsHost;
+}) {
   const trackSetId = useSettingsStore((state) => state.trackSetId);
   const trackId = useSettingsStore((state) => state.trackId);
   const position = useSettingsStore((state) => state.position);
   const closeSettings = useSettingsStore((state) => state.closeSettings);
   const { useTrackStore } = useGenomeBrowser();
-  const trackType = useTrackStore((state) => (trackId ? state.getTrack(trackId)?.type : undefined));
-  const registry = useRegistry();
-  const { isInteractionBlocked } = useTrackMutationGate();
+  // The window closes once its track is gone, such as after the user removes it.
+  const trackExists = useTrackStore((state) =>
+    trackId ? state.getTrack(trackId) !== undefined : false,
+  );
+  const setOpenInHost = useSettingsStore((state) => state.setOpenInHost);
+  const onOpen = trackSettings?.onOpen;
+  // Before the browser paints, so its gears never open the window while a host is given.
+  useLayoutEffect(() => {
+    setOpenInHost(onOpen);
+    return () => setOpenInHost(undefined);
+  }, [onOpen, setOpenInHost]);
+  const setOpenTrackSetInHost = useSettingsStore((state) => state.setOpenTrackSetInHost);
+  const onOpenTrackSet = trackSetSettings?.onOpen;
+  // As for tracks: a track set's bracket never opens the window while a host is given.
+  useLayoutEffect(() => {
+    setOpenTrackSetInHost(onOpenTrackSet);
+    return () => setOpenTrackSetInHost(undefined);
+  }, [onOpenTrackSet, setOpenTrackSetInHost]);
+  const setShownInHost = useSettingsStore((state) => state.setShownInHost);
+  const shownInHost = trackSettings?.shownTrackId;
+  useLayoutEffect(() => {
+    setShownInHost(shownInHost);
+    return () => setShownInHost(undefined);
+  }, [shownInHost, setShownInHost]);
 
-  if (trackSetId)
-    return (
-      <DefaultTrackSetSettings
-        key={trackSetId}
-        trackSetId={trackSetId}
-        position={position}
-        closeSettings={closeSettings}
-      />
-    );
-  if (!trackId || !trackType) return null;
+  return (
+    <>
+      {trackSetSettings &&
+        [...trackSetSettings.containers].map(([id, container]) =>
+          createPortal(
+            <HostTrackSetPane trackSetId={id} renderPane={trackSetSettings.renderPane} />,
+            container,
+            `track-set:${id}`,
+          ),
+        )}
+      {trackSetId && !trackSetSettings && (
+        <DefaultTrackSetSettings
+          key={trackSetId}
+          trackSetId={trackSetId}
+          position={position}
+          closeSettings={closeSettings}
+        />
+      )}
+      {trackSettings
+        ? [...trackSettings.containers].map(([id, container]) =>
+            createPortal(
+              <HostPane trackId={id} renderPane={trackSettings.renderPane} />,
+              container,
+              id,
+            ),
+          )
+        : !trackSetId &&
+          trackId &&
+          trackExists && (
+            <DefaultSettingsModal
+              trackId={trackId}
+              position={position}
+              closeSettings={closeSettings}
+            >
+              <TrackSettingsFields trackId={trackId} />
+            </DefaultSettingsModal>
+          )}
+    </>
+  );
+}
 
-  try {
-    const module = registry.get(trackType);
-    const ModuleSettingsComponent = module.settingsComponent;
+/** A host container's content: the host's pane, or the browser's, while the track exists. */
+function HostPane({
+  trackId,
+  renderPane,
+}: {
+  trackId: string;
+  renderPane: TrackSettingsHost["renderPane"];
+}) {
+  const { useTrackStore } = useGenomeBrowser();
+  const trackExists = useTrackStore((state) => state.getTrack(trackId) !== undefined);
+  if (!trackExists) return null;
+  return renderPane ? (
+    <RenderedPane id={trackId} renderPane={renderPane} />
+  ) : (
+    <TrackSettingsPane trackId={trackId} />
+  );
+}
 
-    return (
-      <DefaultSettingsModal trackId={trackId} position={position} closeSettings={closeSettings}>
-        <fieldset
-          key={trackId}
-          disabled={isInteractionBlocked}
-          style={{
-            border: 0,
-            display: "grid",
-            gap: "12px",
-            margin: 0,
-            minWidth: 0,
-            padding: 0,
-          }}
-        >
-          {ModuleSettingsComponent ? <TrackSettingsPanel trackId={trackId} /> : null}
-          <TrackMetadataControls trackId={trackId} />
-          <TrackDownloadControls trackId={trackId} />
-        </fieldset>
-      </DefaultSettingsModal>
-    );
-  } catch (error) {
-    return <div>{error instanceof Error ? error.message : "No settings available"}</div>;
-  }
+/**
+ * The host's pane for a track or track set, called in a component of its own, so hooks the
+ * host calls in `renderPane` belong to it and stop when the track goes, rather than changing
+ * the caller's hooks.
+ */
+function RenderedPane({ id, renderPane }: { id: string; renderPane: (id: string) => ReactNode }) {
+  return renderPane(id);
+}
+
+/** A host container's content for a track set: the host's pane, or the browser's, while it exists. */
+function HostTrackSetPane({
+  trackSetId,
+  renderPane,
+}: {
+  trackSetId: string;
+  renderPane: TrackSetSettingsHost["renderPane"];
+}) {
+  const { useTrackStore } = useGenomeBrowser();
+  const exists = useTrackStore((state) => getTrackSet(trackSetId, state.trackSets) !== undefined);
+  if (!exists) return null;
+  return renderPane ? (
+    <RenderedPane id={trackSetId} renderPane={renderPane} />
+  ) : (
+    <TrackSetSettingsPane trackSetId={trackSetId} />
+  );
 }

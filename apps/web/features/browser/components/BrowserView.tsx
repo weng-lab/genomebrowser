@@ -1,58 +1,64 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { GenomeBrowser } from "@weng-lab/genomebrowser";
-import { ControlToolbar, DownloadImageDialog, TrackSortDialog } from "@weng-lab/genomebrowser-ui";
+import { ControlToolbar } from "@weng-lab/genomebrowser-ui";
 import Box from "@mui/material/Box";
 import DownloadIcon from "@mui/icons-material/Download";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import SortIcon from "@mui/icons-material/Sort";
 import { Button } from "../../../shared/ui/Button";
+import { useOpenTab, useShownTab } from "../../../shared/workspace/panels/rightTabs";
 import { useBrowserSvgRef } from "../BrowserSvg";
-import { getTrackSortOptions } from "../trackSort";
+import { browserTabs, trackSettingsTabTrack } from "../panels";
+import { useTrackSettingsContainers } from "../trackSettingsContainers";
 import { addTracksFromUrls } from "../urlTracks";
 import { AddTracksDialog } from "./AddTracksDialog";
+import { TrackSetSettingsPane } from "./TrackSetSettingsPane";
+import { TrackSettingsPane } from "./TrackSettingsPane";
 
 export type BrowserViewProps = {
   stores: GenomeBrowserStores;
   /**
-   * When true, closes portals that mutate tracks (`AddTracksDialog`, `TrackSortDialog`) and
-   * resets the toolbar search popup outside an `inert` subtree. The parent is responsible for
-   * making the view `inert` while `locked` is true.
+   * When true, closes `AddTracksDialog` and resets the toolbar search popup, which render
+   * outside an `inert` subtree. The parent is responsible for making the view `inert` while
+   * `locked` is true. Tool tabs lock in the right panel instead.
    */
   locked?: boolean;
 };
 
 /**
- * Pure genome browser presentation for one set of browser and track stores.
- * Expects `BrowserSvgProvider` in its ancestor tree.
+ * Pure genome browser presentation for one set of browser and track stores. Its tools and
+ * each track's and track set's settings open in right panel tabs. Expects `BrowserSvgProvider` and
+ * `TrackSettingsContainersProvider` in its ancestor tree, inside a `WorkspacePage`.
  */
 export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   const { useBrowserStore, useTrackStore } = stores;
   const svgRef = useBrowserSvgRef();
-  const [downloadOpen, setDownloadOpen] = useState(false);
-  const [sortOpen, setSortOpen] = useState(false);
+  const openTab = useOpenTab();
+  // A track's gear opens its settings in a right panel tab, which the browser renders into.
+  const openTrackSettings = useCallback(
+    (trackId: string) => openTab(browserTabs.trackSettings(trackId)),
+    [openTab],
+  );
+  // A track set's bracket opens its settings in a right panel tab of its own too.
+  const openTrackSetSettings = useCallback(
+    (trackSetId: string) => openTab(browserTabs.trackSetSettings(trackSetId)),
+    [openTab],
+  );
+  const trackSettingsContainers = useTrackSettingsContainers();
+  // The browser shades the track whose settings tab the right panel shows.
+  const shownTab = useShownTab();
+  const shownTrackId = shownTab === undefined ? undefined : trackSettingsTabTrack(shownTab);
   const [addOpen, setAddOpen] = useState(false);
-  // Dialogs and the search list render outside an inert browser, so locking
-  // closes the ones that change tracks and resets the search.
+  // The Add tracks dialog and the search list render outside an inert browser, so locking
+  // closes the dialog and resets the search.
   const [lockedBefore, setLockedBefore] = useState(locked);
   if (locked !== lockedBefore) {
     setLockedBefore(locked);
-    if (locked) {
-      setSortOpen(false);
-      setAddOpen(false);
-    }
+    if (locked) setAddOpen(false);
   }
-  // Read the tracks when Sort is clicked rather than subscribing, so track changes
-  // do not re-render the controls. A sort is a one-time operation.
-  const [sortOptions, setSortOptions] = useState(() =>
-    getTrackSortOptions(useTrackStore.getState()),
-  );
-  const openSort = () => {
-    setSortOptions(getTrackSortOptions(useTrackStore.getState()));
-    setSortOpen(true);
-  };
 
   return (
     <>
@@ -66,13 +72,17 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
           }}
           managementActions={
             <>
-              <Button size="small" startIcon={<SortIcon />} onClick={openSort}>
+              <Button
+                size="small"
+                startIcon={<SortIcon />}
+                onClick={() => openTab(browserTabs.sortTracks)}
+              >
                 Sort tracks
               </Button>
               <Button
                 size="small"
                 startIcon={<DownloadIcon />}
-                onClick={() => setDownloadOpen(true)}
+                onClick={() => openTab(browserTabs.downloadImage)}
               >
                 Download
               </Button>
@@ -84,24 +94,37 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
           }
         />
       </Box>
-      <GenomeBrowser browserStore={useBrowserStore} trackStore={useTrackStore} svgRef={svgRef} />
-      <DownloadImageDialog
+      <GenomeBrowser
         browserStore={useBrowserStore}
+        trackStore={useTrackStore}
         svgRef={svgRef}
-        open={downloadOpen}
-        onClose={() => setDownloadOpen(false)}
+        trackSettings={{
+          onOpen: openTrackSettings,
+          containers: trackSettingsContainers.track,
+          renderPane: renderTrackSettingsPane,
+          shownTrackId,
+        }}
+        trackSetSettings={{
+          onOpen: openTrackSetSettings,
+          containers: trackSettingsContainers.trackSet,
+          renderPane: renderTrackSetSettingsPane,
+        }}
       />
       <AddTracksDialog
         add={(requests, signal) => addTracksFromUrls(useTrackStore, requests, signal)}
         open={addOpen && !locked}
         onClose={() => setAddOpen(false)}
       />
-      <TrackSortDialog
-        trackStore={useTrackStore}
-        open={sortOpen && !locked}
-        onClose={() => setSortOpen(false)}
-        options={sortOptions}
-      />
     </>
   );
+}
+
+/** Each track's settings tab shows the app's own pane around the browser's settings. */
+function renderTrackSettingsPane(trackId: string) {
+  return <TrackSettingsPane trackId={trackId} />;
+}
+
+/** Each track set's settings tab shows the app's own pane around the browser's settings. */
+function renderTrackSetSettingsPane(trackSetId: string) {
+  return <TrackSetSettingsPane trackSetId={trackSetId} />;
 }

@@ -60,15 +60,17 @@ describe("track frame hover highlight", () => {
     expect(title.textContent).toBe("Test track (full)");
     expect(highlight()).toBeNull();
 
-    await dispatchMouse(margin, "mouseover");
+    // The DOM's own enter and leave on the controls, which jsdom does not derive from
+    // over and out, so a portal popup, outside them in the DOM, ends the hover.
+    const controls = margin.parentElement;
+    if (!controls) throw new Error("Controls not found");
+    await dispatchMouse(controls, "mouseenter");
     expect(highlight()?.style.pointerEvents).toBe("none");
 
-    await dispatchMouse(margin, "mouseout", settingsControl);
     await dispatchMouse(settingsControl, "mouseover", margin);
     expect(highlight()).not.toBeNull();
 
-    await dispatchMouse(settingsControl, "mouseout", title);
-    await dispatchMouse(title, "mouseover", settingsControl);
+    await dispatchMouse(controls, "mouseleave");
     expect(highlight()).toBeNull();
 
     await dispatchMouse(data, "mousemove");
@@ -82,6 +84,10 @@ describe("track frame hover highlight", () => {
     await dispatchMouse(settingsControl, "click");
     expect(onDragPointerDown).toHaveBeenCalledOnce();
     expect(settingsStore.getState()).toMatchObject({ trackId: track.base.id });
+    // Its settings window is open, so the track stays shaded until it closes.
+    expect(highlight()).not.toBeNull();
+    await act(async () => settingsStore.getState().closeSettings());
+    expect(highlight()).toBeNull();
   });
 });
 
@@ -172,7 +178,6 @@ function requiredElement<E extends Element = SVGElement>(
 }
 
 async function dispatchMouse(element: Element, type: string, relatedTarget?: EventTarget) {
-  await act(async () =>
-    element.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget })),
-  );
+  const bubbles = type !== "mouseenter" && type !== "mouseleave";
+  await act(async () => element.dispatchEvent(new MouseEvent(type, { bubbles, relatedTarget })));
 }

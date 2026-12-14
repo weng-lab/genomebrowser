@@ -25,3 +25,10 @@ Open [the ClinGen reference view](http://localhost:4175/?clingen). This view rea
 public UCSC files. The region buttons select the hg38 overview, close-up, empty, or wide regions.
 Open the ClinGen bracket actions to select a display mode, change visibility, or configure a
 child. Click an annotation to inspect its fields and ClinGen links.
+
+## ClinVar reference view
+
+Open [ClinVar on hg38](http://localhost:4175/?clinvar) on the same Vite server.
+Use the BRCA1 region buttons to compare interval packing, CNV consolidation,
+coverage, and interpretation circles. Selecting a circle at the 1 kb view
+requests the indexed submission records for that circle.
