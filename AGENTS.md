@@ -8,6 +8,7 @@ Take implementation patterns from the code. Read [docs/glossary.md](docs/glossar
 
 - React, embedded UI, and web-agent invariants: [code standards](docs/design/code-standards.md)
 - Package roles and where features/components belong: [architecture](docs/design/architecture.md), [feature placement](docs/design/feature-placement.md)
+- Adding a first-party track or changing its schema: [track registration and verification](docs/tooling/README.md#first-party-tracks)
 - Tests and verification: [testing](docs/contributing/testing.md), [verify](docs/contributing/verify.md)
 - Consumer package docs (`packages/*/docs/`): [writing docs](docs/writing/README.md)
 - Recorded decisions: [ADRs](docs/adr/README.md)

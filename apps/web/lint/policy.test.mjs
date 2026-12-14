@@ -413,6 +413,7 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
         "@weng-lab/genomebrowser-tracks/shared",
         false,
       ],
+      ["apps/web/features/browser/commands/probe.ts", "@weng-lab/genomebrowser/genome", true],
       ["apps/web/features/browser/commands/probe.ts", "@weng-lab/genomebrowser/track-order", true],
       ["apps/web/features/browser/commands/probe.ts", "@weng-lab/genomebrowser-ui", false],
       ["apps/web/features/browser/commands/probe.ts", "@weng-lab/genomic-reader", false],
@@ -863,7 +864,7 @@ await test("feature command modules never transitively import React, MUI, browse
   try {
     write(
       "apps/web/features/browser/coreOk.ts",
-      'import { sortTracks } from "@weng-lab/genomebrowser/track-order";\nimport type { TrackSet } from "@weng-lab/genomebrowser";\nexport const ok = sortTracks;\nexport type T = TrackSet;\n',
+      'import { hg38 } from "@weng-lab/genomebrowser/genome";\nimport { sortTrackItems } from "@weng-lab/genomebrowser/track-order";\nimport type { TrackSet } from "@weng-lab/genomebrowser";\nexport const ok = [hg38, sortTrackItems];\nexport type T = TrackSet;\n',
     );
     write(
       "apps/web/features/browser/badCore.ts",

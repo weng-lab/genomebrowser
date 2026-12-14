@@ -26,6 +26,6 @@ export const firstPartyTrackModules = [
   bamModule,
   repeatMaskerModule,
   clinGenModule,
-  dbSnpModule,
   clinVarModule,
+  dbSnpModule,
 ] as const;

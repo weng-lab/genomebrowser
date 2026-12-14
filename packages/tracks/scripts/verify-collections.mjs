@@ -1,77 +1,51 @@
-import { deepStrictEqual } from "node:assert";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
+import core from "../../core/package.json" with { type: "json" };
 
-const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const manifest = JSON.parse(
-  await readFile(resolve(packageDirectory, "../core/package.json"), "utf8"),
-);
-const temporaryDirectory = await mkdtemp(
-  resolve(packageDirectory, "node_modules/.verify-genomebrowser-"),
-);
-
+const cli = resolve(import.meta.dirname, "../../core", core.bin.genomebrowser);
+const schemaFile = "trackCollection.schema.json";
+const cwd = await mkdtemp(resolve(tmpdir(), "verify-genomebrowser-"));
 try {
+  // Exercise the TypeScript module list a consumer passes to the built CLI.
+  const entry = import.meta.resolve("@weng-lab/genomebrowser-tracks");
   await writeFile(
-    resolve(temporaryDirectory, "trackModules.ts"),
-    `export { firstPartyTrackModules as trackModules } from "../../dist/genomebrowser-tracks.es.js";
-`,
+    resolve(cwd, "trackModules.ts"),
+    `export { firstPartyTrackModules as trackModules } from "${entry}";\n`,
   );
+  const args = [cli, "schema", "--from", "./trackModules.ts#trackModules", "--out", schemaFile];
+  execFileSync(process.execPath, args, { cwd });
+  execFileSync(process.execPath, [...args, "--check"], { cwd });
 
-  const genomebrowserPath = resolve(packageDirectory, "../core", manifest.bin.genomebrowser);
-  const schemaArguments = [
-    genomebrowserPath,
-    "schema",
-    "--from",
-    "./trackModules.ts#trackModules",
-    "--out",
-    "trackCollection.schema.json",
-  ];
-  const result = spawnSync(process.execPath, schemaArguments, {
-    cwd: temporaryDirectory,
-    encoding: "utf8",
-  });
-  assert(
-    result.status === 0,
-    `genomebrowser schema smoke test failed:\n${result.stderr || result.stdout}`,
-  );
-
-  const schema = JSON.parse(
-    await readFile(resolve(temporaryDirectory, "trackCollection.schema.json"), "utf8"),
-  );
-  assert(
-    schema?.properties?.tracks?.items?.oneOf?.length === firstPartyTrackModules.length,
+  const schema = JSON.parse(await readFile(resolve(cwd, schemaFile), "utf8"));
+  assert.equal(
+    schema.properties.tracks.items.oneOf.length,
+    firstPartyTrackModules.length,
     "genomebrowser schema must include all first-party modules",
   );
 
-  const shippedSchema = JSON.parse(
-    await readFile(
-      new URL(import.meta.resolve("@weng-lab/genomebrowser-tracks/trackCollection.schema.json")),
-      "utf8",
-    ),
+  const regenerate = "Run pnpm schema:tracks from the repository root.";
+  const url = new URL(
+    import.meta.resolve("@weng-lab/genomebrowser-tracks/trackCollection.schema.json"),
   );
-  deepStrictEqual(
-    shippedSchema,
-    schema,
-    "Shipped first-party collection schema is stale; regenerate it with the collection CLI.",
-  );
-
-  const checkResult = spawnSync(process.execPath, [...schemaArguments, "--check"], {
-    cwd: temporaryDirectory,
-    encoding: "utf8",
-  });
+  let shippedSchema;
+  try {
+    shippedSchema = JSON.parse(await readFile(url, "utf8"));
+  } catch (error) {
+    throw new Error(`Cannot read the first-party collection schema. ${regenerate}`, {
+      cause: error,
+    });
+  }
   assert(
-    checkResult.status === 0,
-    `genomebrowser schema --check smoke test failed:\n${checkResult.stderr || checkResult.stdout}`,
+    isDeepStrictEqual(shippedSchema, schema),
+    `The first-party collection schema is stale. ${regenerate}`,
   );
 } finally {
-  await rm(temporaryDirectory, { recursive: true, force: true });
+  await rm(cwd, { recursive: true, force: true });
 }
 
 console.log("Verified the built collection CLI module-loading workflow.");
-
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
-}

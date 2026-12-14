@@ -1,4 +1,4 @@
-import type { AssemblyDefinition } from "./assembly";
+import type { AssemblyDefinition } from "./assembly.js";
 
 export type GenomicRegion = {
   chromosome: string;
