@@ -7,6 +7,7 @@ import {
   GenomeBrowser,
   type AnyTrackModule,
   type AssemblyDefinition,
+  type FeatureDetailsHost,
   type GenomicRegion,
   type TrackRendererProps,
 } from "@weng-lab/genomebrowser";
@@ -45,6 +46,8 @@ export type MountTrackOptions<M extends HostedModule> = {
   /** Renderer and track width in pixels. */
   width?: number;
   assembly?: AssemblyDefinition;
+  /** Shows selected feature details in the test's containers instead of the track's window. */
+  featureDetails?: FeatureDetailsHost;
 };
 
 /**
@@ -61,6 +64,7 @@ export async function mountTrack<M extends HostedModule>({
   visibleRegion = region,
   width = 1000,
   assembly = { id: "test", chromosomes: { [region.chromosome]: 248_956_422 } },
+  featureDetails,
 }: MountTrackOptions<M>) {
   const mountId = String(++mounts);
   let started = 0;
@@ -147,7 +151,12 @@ export async function mountTrack<M extends HostedModule>({
   }
   await settle(() =>
     root.render(
-      <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
+      <GenomeBrowser
+        sizing="fixed"
+        browserStore={browserStore}
+        trackStore={trackStore}
+        featureDetails={featureDetails}
+      />,
     ),
   );
   // Tooltip anchoring maps client points through the SVG transform jsdom lacks.

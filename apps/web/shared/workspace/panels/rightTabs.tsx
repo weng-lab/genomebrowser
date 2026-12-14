@@ -185,7 +185,16 @@ function reduceTabs(state: TabState, action: TabAction): TabState {
   }
 }
 
-const OpenTabContext = createContext<((id: string) => void) | null>(null);
+export type OpenTabOptions = {
+  /**
+   * `false` leaves focus where it is, for a control the user may use again at once, such as a
+   * feature in the browser whose details the tab shows; the page then says what opened.
+   */
+  focus?: boolean;
+};
+type OpenTab = (id: string, options?: OpenTabOptions) => void;
+
+const OpenTabContext = createContext<OpenTab | null>(null);
 export const OpenTabProvider = OpenTabContext;
 
 const ShownTabContext = createContext<string | undefined>(undefined);
@@ -199,10 +208,11 @@ export function useShownTab(): string | undefined {
 /**
  * Opens the page's right panel tab with `id` as a preview, in the shown preview's place if one
  * shows, otherwise in the launcher's place if it is open, or shows it if it is already open,
- * shows the right panel, and moves focus to the tab, as opening a dialog would. Call it from
- * the control the user chose. The page lists the tabs it can show in `WorkspacePage`'s `right`.
+ * shows the right panel, and moves focus to the tab, as opening a dialog would, unless `focus`
+ * is `false`. Call it from the control the user chose. The page lists the tabs it can show in
+ * `WorkspacePage`'s `right`.
  */
-export function useOpenTab(): (id: string) => void {
+export function useOpenTab(): OpenTab {
   const openTab = useContext(OpenTabContext);
   if (!openTab) throw new Error("useOpenTab must be called inside a WorkspacePage");
   return openTab;
@@ -314,9 +324,13 @@ export function useRightTabs(
     },
     [setOpen, mainId],
   );
-  /** Opens a tab for a control elsewhere on the page and moves focus to it. */
+  /** Opens a tab for a control elsewhere on the page and moves focus to it, unless told not to. */
   const openTabAndFocus = useCallback(
-    (id: string) => {
+    (id: string, options?: OpenTabOptions) => {
+      if (options?.focus === false) {
+        openTab(id);
+        return;
+      }
       // Commit first, so the tab exists and the panel is no longer inert.
       flushSync(() => openTab(id));
       document

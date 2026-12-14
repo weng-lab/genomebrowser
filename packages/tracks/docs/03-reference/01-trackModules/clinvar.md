@@ -12,7 +12,7 @@ const useTrackStore = createTrackStore({
 });
 ```
 
-Mount the track store with an hg38 browser store. Select a feature for details, or supply an `interaction.onClick` handler on the instance to handle the selection in the host.
+Mount the track store with an hg38 browser store. Select a feature for details: a dialog shows them, or the host's element does while `GenomeBrowser` is given [`featureDetails`](https://github.com/weng-lab/genomebrowser/blob/main/packages/core/docs/03-reference/01-browserSetup/GenomeBrowser.md#feature-details). An interpretation circle's details load its submissions there too. Supply an `interaction.onClick` handler on the instance to handle the selection in the host instead.
 
 ## Sources
 

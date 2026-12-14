@@ -4,11 +4,12 @@
 import { clerk, route, stubLayout, WorkspaceApp } from "./workspaceApp";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { act, useState } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import { useRemoteControl } from "../features/mcp/RemoteControlProvider";
 import { useHoldSession } from "../features/sessions/SessionProvider";
 import { snapshot } from "../features/sessions/storeSnapshot";
+import { saveTabs } from "../shared/workspace/panels/savedPanels";
 import { installSessionServer, type SessionServer } from "./sessionServer";
 
 // The workspace composition, session owner, autosave, panels, and browser are real.
@@ -1067,6 +1068,25 @@ it("opens each track's settings in a right panel tab of its own, which closes on
   await click(link("Beta"));
   await vi.waitFor(() => expect(heading()).toBe("Beta"));
   expect(rightTabs()).toEqual(["New tab"]);
+});
+
+it("restores a track's feature details tab, which prompts for a feature and closes with the track", async () => {
+  const a = server.add("Alpha", defaults());
+  // A reload restores the tab, but not the feature, which the browser keeps only while open.
+  saveTabs(a, { open: ["details/ccres"], active: "details/ccres", visible: true });
+  onTestFinished(() => localStorage.clear());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const shownTab = () => document.querySelector('#right-panel [role="tabpanel"]:not([inert])');
+  await vi.waitFor(() =>
+    expect(shownTab()?.textContent).toBe("Select a feature in this track to see its details."),
+  );
+  expect(withText('#right-panel [role="tab"]', "Human cCREs details")).toBeDefined();
+
+  await click(document.querySelector('button[aria-label="Actions for track Human cCREs"]'));
+  await click(document.querySelector('button[aria-label="Settings for Human cCREs"]'));
+  await click(shownTab()?.querySelector('button[aria-label="Remove track"]'));
+  expect(withText('#right-panel [role="tab"]', "Human cCREs details")).toBeUndefined();
 });
 
 it("opens Download image as a right panel tab that keeps its choices for each session", async () => {

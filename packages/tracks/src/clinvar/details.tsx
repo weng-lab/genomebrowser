@@ -1,13 +1,11 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
+import { useGenomeBrowser } from "@weng-lab/genomebrowser";
+import { FeatureDetailsDialog, FeatureDetailsPane } from "../shared/details/featureDetails";
 import { TrackTooltip } from "../shared/tooltips/trackTooltip";
 import { formatGenomicInterval } from "../shared/tooltips/trackTooltipFormatters";
 import type {
@@ -17,7 +15,7 @@ import type {
   ClinVarSubmission,
   ClinVarVariant,
 } from "./fetch";
-import { significanceLabels } from "./schema";
+import { significanceLabels, type ClinVarConfig } from "./schema";
 
 const entities: Record<string, string> = {
   amp: "&",
@@ -102,59 +100,95 @@ export type ClinVarSelection =
       loadSubmissions: ClinVarSubmissionLoader;
     };
 
-export function ClinVarDialog({
+type DetailsProps = { selection: ClinVarSelection; submissionUrl: string };
+
+/** A selected annotation's details in the track's own window, for hosts that don't show them. */
+export function ClinVarDialog({ onClose, ...props }: DetailsProps & { onClose: () => void }) {
+  return (
+    <FeatureDetailsDialog title={title(props.selection.item)} maxWidth="md" onClose={onClose}>
+      <ClinVarDetails {...props} />
+    </FeatureDetailsDialog>
+  );
+}
+
+/**
+ * A selected annotation's details in the host's container, such as a side panel tab. It follows
+ * the track's configuration, which can change while it shows: a new source drops the details for
+ * good, as it closes the window, and a new submission source reloads the submissions.
+ */
+export function ClinVarDetailsPane({
+  trackId,
+  url,
   selection,
-  submissionUrl,
-  onClose,
 }: {
+  trackId: string;
+  /** The source the annotation was selected from. */
+  url: string;
   selection: ClinVarSelection;
-  submissionUrl: string;
-  onClose: () => void;
 }) {
+  const { useTrackStore } = useGenomeBrowser();
+  const config = useTrackStore(
+    (state) => state.getTrack(trackId)?.config as ClinVarConfig | undefined,
+  );
+  // Once the source changes, the selection never applies again, even if the old source returns,
+  // as the window closed for good. The browser keeps this content mounted while its tab is open.
+  const [stale, setStale] = useState(false);
+  if (config && config.url !== url && !stale) setStale(true);
+  // The browser renders this only while the track exists; the check narrows the type.
+  if (!config) return null;
+  if (stale)
+    return (
+      <Typography variant="body2" color="text.secondary">
+        The track's source changed. Select a feature in this track to see its details.
+      </Typography>
+    );
+  return (
+    <FeatureDetailsPane title={title(selection.item)}>
+      <ClinVarDetails
+        key={config.submissionUrl}
+        selection={selection}
+        submissionUrl={config.submissionUrl}
+      />
+    </FeatureDetailsPane>
+  );
+}
+
+function ClinVarDetails({ selection, submissionUrl }: DetailsProps) {
   const { item } = selection;
-  const heading = useId();
   const [selectedVariant, setSelectedVariant] = useState<ClinVarVariant>();
   return (
-    <Dialog open onClose={onClose} aria-labelledby={heading} fullWidth maxWidth="md">
-      <DialogTitle id={heading}>{title(item)}</DialogTitle>
-      <DialogContent dividers>
-        <Stack spacing={2}>
-          <Typography variant="body2">{location(item)}</Typography>
-          {item.kind === "merged" &&
-            (selectedVariant ? (
-              <>
-                <Button onClick={() => setSelectedVariant(undefined)}>
-                  Back to merged annotations
-                </Button>
-                <VariantDetails variant={selectedVariant} />
-              </>
-            ) : (
-              <Stack alignItems="flex-start">
-                {item.variants.map((variant) => (
-                  <Button
-                    key={`${variant._variantId}:${variant.name}:${variant.start}:${variant.end}`}
-                    onClick={() => setSelectedVariant(variant)}
-                  >
-                    {variant.name} · {variant.type} ·{" "}
-                    {formatGenomicInterval(variant.start, variant.end, variant.chromosome)}
-                  </Button>
-                ))}
-              </Stack>
+    <Stack spacing={2}>
+      <Typography variant="body2">{location(item)}</Typography>
+      {item.kind === "merged" &&
+        (selectedVariant ? (
+          <>
+            <Button onClick={() => setSelectedVariant(undefined)}>
+              Back to merged annotations
+            </Button>
+            <VariantDetails variant={selectedVariant} />
+          </>
+        ) : (
+          <Stack alignItems="flex-start">
+            {item.variants.map((variant) => (
+              <Button
+                key={`${variant._variantId}:${variant.name}:${variant.start}:${variant.end}`}
+                onClick={() => setSelectedVariant(variant)}
+              >
+                {variant.name} · {variant.type} ·{" "}
+                {formatGenomicInterval(variant.start, variant.end, variant.chromosome)}
+              </Button>
             ))}
-          {item.kind === "variant" && <VariantDetails variant={item} />}
-          {"loadSubmissions" in selection && (
-            <InterpretationDetails
-              item={selection.item}
-              url={submissionUrl}
-              loadSubmissions={selection.loadSubmissions}
-            />
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Close</Button>
-      </DialogActions>
-    </Dialog>
+          </Stack>
+        ))}
+      {item.kind === "variant" && <VariantDetails variant={item} />}
+      {"loadSubmissions" in selection && (
+        <InterpretationDetails
+          item={selection.item}
+          url={submissionUrl}
+          loadSubmissions={selection.loadSubmissions}
+        />
+      )}
+    </Stack>
   );
 }
 
@@ -240,9 +274,10 @@ function InterpretationDetails({
       {result &&
         "rows" in result &&
         result.rows.map((row) => (
-          <Box
+          <Stack
             key={`${row.varId}:${row.scv}:${row.repPhenoInfo}:${row.subPhenoInfo}`}
             component="section"
+            spacing={1}
           >
             <Typography variant="subtitle1" component="h3">
               {row.scv}
@@ -260,7 +295,7 @@ function InterpretationDetails({
                 ["Explanation", row.explOfInterp],
               ]}
             />
-          </Box>
+          </Stack>
         ))}
     </>
   );

@@ -80,6 +80,7 @@ function Opener() {
       {["settings", "download", "sort", "item/a", "item/b", "draft"].map((id) => (
         <button key={id} onClick={() => openTab(id)}>{`Open ${id}`}</button>
       ))}
+      <button onClick={() => openTab("item/a", { focus: false })}>Open item/a in place</button>
     </>
   );
 }
@@ -235,6 +236,22 @@ it("opens a tab in the hidden panel's launcher place and shows the panel", () =>
   clickText("Open settings");
   expect(panelHidden()).toBe(false);
   expect(tabs()).toEqual(["Settings"]);
+});
+
+it("moves focus to the opened tab, unless the control asks to keep it", () => {
+  render();
+  const quiet = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent === "Open item/a in place",
+  )!;
+  quiet.focus();
+  act(() => quiet.click());
+  expect(tabs()).toEqual(["Item a"]);
+  expect(panelHidden()).toBe(false);
+  expect(document.activeElement).toBe(quiet);
+  expect(previews()).toEqual(["Item a"]);
+
+  clickText("Open settings");
+  expect(document.activeElement).toBe(tabElement("Settings"));
 });
 
 it("opens another tab once however often it is asked", () => {

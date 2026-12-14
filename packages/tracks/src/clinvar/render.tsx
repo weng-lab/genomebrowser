@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { TrackLabel, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { TrackLabel, useFeatureDetails, type TrackRendererProps } from "@weng-lab/genomebrowser";
 import { bigLollyHeight } from "../shared/bigLollyLayout";
 import { createGenomicXScale } from "../shared/coordinates";
 import { useFeatureEvents, type FeatureEvents } from "../shared/featureEvents";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout/rowLayout";
 import { ClinVarCoverage, coverageHeight } from "./coverage";
-import { ClinVarDialog, type ClinVarSelection } from "./details";
+import { ClinVarDetailsPane, ClinVarDialog, type ClinVarSelection } from "./details";
 import type { ClinVarData, ClinVarItem } from "./fetch";
 import { filterVariants, hasVariantFilters, mergesSpanningCnvs, spansViewport } from "./filters";
 import { ClinVarInterpretations } from "./interpretations";
@@ -41,15 +41,15 @@ function ClinVarTrack(props: Props & { display: ClinVarDisplay }) {
   const { url, dataset, filters } = config;
   const [selection, setSelection] = useState<{ url: string; selected?: ClinVarSelection }>({ url });
   if (selection.url !== url) setSelection({ url });
+  // A host shows details in its own container, which keeps them while this renderer remounts.
+  const featureDetails = useFeatureDetails();
 
   const events = useFeatureEvents<ClinVarItem, ClinVarConfig>((item) => {
-    if (item.kind === "interpretation") {
-      if (data.kind === "interpretations") {
-        setSelection({ url, selected: { item, loadSubmissions: data.loadSubmissions } });
-      }
-    } else {
-      setSelection({ url, selected: { item } });
-    }
+    const selected = selectionFor(item, data);
+    if (!selected) return;
+    if (featureDetails)
+      featureDetails.show(<ClinVarDetailsPane trackId={id} url={url} selection={selected} />);
+    else setSelection({ url, selected });
   });
 
   const index = useMemo(
@@ -81,6 +81,13 @@ function ClinVarTrack(props: Props & { display: ClinVarDisplay }) {
       )}
     </g>
   );
+}
+
+/** What a selected item's details need. Submissions load with the track's own reader. */
+function selectionFor(item: ClinVarItem, data: ClinVarData): ClinVarSelection | undefined {
+  if (item.kind !== "interpretation") return { item };
+  if (data.kind !== "interpretations") return undefined;
+  return { item, loadSubmissions: data.loadSubmissions };
 }
 
 function variantViewport(
