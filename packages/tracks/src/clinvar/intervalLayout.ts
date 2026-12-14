@@ -6,8 +6,9 @@ import {
   placeIntervalLabel,
 } from "../shared/layout/intervalLabel";
 import { packViewportRows } from "../shared/layout/viewportRows";
+import { intersectsRegionIncludingInsertions } from "../shared/viewport";
 import type { ClinVarItem, ClinVarVariant } from "./fetch";
-import { mergesSpanningCnvs, overlapsClinVar, spansViewport } from "./filters";
+import { mergesSpanningCnvs, spansViewport } from "./filters";
 import type { ClinVarConfig, ClinVarDisplay } from "./schema";
 
 type Variant = Extract<ClinVarItem, { kind: "variant" | "merged" }>;
@@ -38,8 +39,8 @@ export function layoutClinVarIntervals(
   const viewLeft = x(viewport.start);
   const viewRight = x(viewport.end);
   const glyphs = source.flatMap(({ item, color }): Glyph[] => {
-    if (!overlapsClinVar(item, region)) return [];
-    const visible = overlapsClinVar(item, viewport);
+    if (!intersectsRegionIncludingInsertions(item, region)) return [];
+    const visible = intersectsRegionIncludingInsertions(item, viewport);
     const start =
       item.start === viewport.end && item.start === item.end
         ? Math.max(0, viewRight - 1)

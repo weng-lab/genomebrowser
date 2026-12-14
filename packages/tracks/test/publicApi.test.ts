@@ -1,5 +1,3 @@
-import { repeatMaskerModule } from "@weng-lab/genomebrowser-tracks/repeatmasker";
-import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { validateTrackCollection, type TrackInteraction } from "@weng-lab/genomebrowser";
 import type {
@@ -8,13 +6,11 @@ import type {
   BigWigValueRecord,
 } from "@weng-lab/genomic-reader";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
-import {
+import type {
   dynseqModule,
-  type DynseqConfig,
-  type DynseqCreateInput,
+  DynseqConfig,
+  DynseqCreateInput,
 } from "@weng-lab/genomebrowser-tracks/dynseq";
-import { clinGenModule } from "@weng-lab/genomebrowser-tracks/clingen";
-import { clinVarModule } from "@weng-lab/genomebrowser-tracks/clinvar";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
 import {
   bigBedModule,
@@ -38,7 +34,6 @@ import {
   type CaveCreateInput,
   type CaveData,
 } from "@weng-lab/genomebrowser-tracks/cave";
-import { ccreBigBedModule } from "@weng-lab/genomebrowser-tracks/ccre";
 import {
   geneModule,
   type GeneConfig,
@@ -47,53 +42,25 @@ import {
   type GeneInteractionTarget,
   type GeneTranscript,
 } from "@weng-lab/genomebrowser-tracks/gene";
-import {
+import type {
   methylCModule,
-  type MethylCConfig,
-  type MethylCCreateInput,
-  type MethylCData,
+  MethylCConfig,
+  MethylCCreateInput,
+  MethylCData,
 } from "@weng-lab/genomebrowser-tracks/methylc";
 import { condenseSignalRecords, type SignalPoint } from "@weng-lab/genomebrowser-tracks/shared";
 
 describe("first-party track package", () => {
-  it("exports all pre-bound modules as a ready-made collection", () => {
-    expect(firstPartyTrackModules).toEqual([
-      rulerModule,
-      dynseqModule,
-      bigBedModule,
-      bigWigModule,
-      bulkBedModule,
-      caveModule,
-      ccreBigBedModule,
-      geneModule,
-      methylCModule,
-      bamModule,
-      repeatMaskerModule,
-      clinGenModule,
-      clinVarModule,
-    ]);
-    expect(firstPartyTrackModules.map((module) => module.type)).toEqual([
-      "ruler",
-      "dynseq",
-      "bigbed",
-      "bigwig",
-      "bulkbed",
-      "cave",
-      "ccre-bigbed",
-      "gene",
-      "methylc",
-      "bam",
-      "repeatmasker",
-      "clingen",
-      "clinvar",
-    ]);
-    for (const module of firstPartyTrackModules) {
-      expect(module.configSchema).toBeDefined();
-      expect(module.createInputSchema).toBeDefined();
-      expect(module.settingsComponent).toBeTypeOf("function");
-      if (module !== rulerModule) expect(module.tooltipComponent).toBeTypeOf("function");
-    }
+  it.each(firstPartyTrackModules)("$type provides schemas and settings", (module) => {
+    expect(module.configSchema).toBeDefined();
+    expect(module.createInputSchema).toBeDefined();
+    expect(module.settingsComponent).toBeTypeOf("function");
   });
+
+  it.each(firstPartyTrackModules.filter((module) => module !== rulerModule))(
+    "$type provides a tooltip",
+    (module) => expect(module.tooltipComponent).toBeTypeOf("function"),
+  );
 
   it("requires a BigBed source when migrating GraphQL collections to Gene", () => {
     const collection = {

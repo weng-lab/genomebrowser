@@ -272,6 +272,9 @@ importers:
 
   .:
     devDependencies:
+      oxc-parser:
+        specifier: 0.148.0
+        version: 0.148.0
       oxfmt:
         specifier: 'catalog:'
         version: 0.61.0
