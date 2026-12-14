@@ -22,18 +22,29 @@ Never commit screenshots or recordings to the repository. Upload images and vide
 
 ## Agent attribution
 
-End every agent-written GitHub issue, PR description, or comment with a single-line blockquote naming the exact model (including version and tier/variant, such as `GPT-6.2 Sol` or `Claude Opus 5.5`) and the platforms or apps used, bolding both:
+End every agent-written GitHub issue, PR description, or comment with a single-line blockquote naming the exact model (including version and tier/variant, such as `GPT-6.2 Sol`, `GPT-6.3 Astra`, `Claude Opus 5.5`, or `Gemini 4 Neon`) and the full platform stack used, bolding both:
 
-> Written with **<Model>** via **<Platforms/Apps>**
+> Written with **<Model>** via **<Harness>**
+> Written with **<Model>** via **<Harness> in <Host App>**
 
-For example: `> Written with **Claude Opus 5.5** via **Claude Code in T3 Code**` or `> Written with **GPT-6.2 Sol** via **Codex**`.
+Use human-readable names for both the agent harness (`Codex`, `Claude Code`, `Pi`, `OpenCode`, `Antigravity`, `Cursor`, etc.) and any host app or environment (`T3 Code`, `VS Code`, `Cursor`, `Codex app`, `GitHub Actions`, etc.). For example:
 
-Use human-readable names and never guess unknown tools, versions, or tiers:
+- `> Written with **Claude Opus 5.5** via **Claude Code in VS Code**`
+- `> Written with **GPT-6.3 Astra** via **Codex in T3 Code**`
+- `> Written with **GPT-6.2 Sol** via **Codex**`
+- `> Written with **Gemini 4 Neon** via **Antigravity in T3 Code**`
+- `> Written with **GPT-6 Luna** via **OpenCode in GitHub Actions**`
 
-- Prefer the exact model ID from your runtime context.
-- In Codex, if your runtime context omits the exact version or tier and `CODEX_THREAD_ID` is set, read the latest `turn_context` entry's `payload.model` from `${CODEX_HOME:-~/.codex}/sessions/**/rollout-*-$CODEX_THREAD_ID.jsonl` (only the current thread's file; do not assume the default in `config.toml`, which `/model` or CLI flags can override).
-- If the exact version or tier is still unavailable, ask the contributor once before posting (or omit unknown details in non-interactive runs) rather than guessing.
-- You do not have to include the thinking/effort tier (i.e. low, high, max)
+Before posting, generate and validate the line with [detect-attribution.mjs](scripts/detect-attribution.mjs):
+
+```bash
+node .agents/skills/github-contribution/scripts/detect-attribution.mjs
+```
+
+- Pass `--model "<exact-model>"`, `--harness "<harness>"`, and/or `--host "<host>"` when your runtime context supplies them (for example in Claude Code, Antigravity, Pi, or OpenCode).
+- **Never post a bare model family** such as `GPT-6`, `Claude Opus`, or `Gemini 4`. In Codex, a system prompt that mentions `GPT-6` only names the family—run `detect-attribution.mjs` so it reads the active `$CODEX_THREAD_ID`'s latest `turn_context.payload.model` and `session_meta.payload.originator`/`source` from `${CODEX_HOME:-~/.codex}/sessions/` (with `archived_sessions/` and `state_*.sqlite` fallbacks, never `config.toml` or other threads).
+- If `detect-attribution.mjs` exits non-zero (for example, a sandbox blocks `~/.codex` or runtime context omits the exact model or host app), **ask the contributor once before posting** rather than guessing or dropping the version/tier. Only in non-interactive runs with no contributor present may you omit unknown details.
+- Thinking/effort tiers (`low`, `medium`, `high`, `xhigh`, `max`) are stripped automatically and do not need to be included.
 
 ## New feature requests
 
