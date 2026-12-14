@@ -2,6 +2,8 @@
 
 Run `pnpm format`, `pnpm verify`, and `pnpm run doctor` from the repository root before handoff. If formatting fails, run `pnpm format` and re-verify.
 
+Vitest already runs test files in parallel within each package. `pnpm verify` runs one Turbo task at a time because competing builds and test suites can push tests past Vitest's five-second timeout. Uncached runs can take longer on machines with spare cores.
+
 `pnpm verify` skips (run when touching those areas, and note any unrun check briefly in the PR's **Risk** section):
 
 - Web DB, Redis relay, and MCP integration tests without test servers (see [apps/web/README.md](../../apps/web/README.md#tests); CI runs them).
