@@ -5,7 +5,7 @@ export function intervalLabelWidth(text: string, fontSize: number) {
 }
 
 type Bounds = { start: number; end: number };
-type IntervalLabel = { text: string; x: number; anchor: "start" | "end"; width: number };
+export type IntervalLabel = { text: string; x: number; anchor: "start" | "end"; width: number };
 
 export function placeIntervalLabel(
   text: string,

@@ -21,6 +21,10 @@
     "transit": {
       "dependsOn": ["^transit"]
     },
+    "@weng-lab/genomebrowser-tracks#schema": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
     "build": {
       "dependsOn": ["^build", "typecheck"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],
@@ -76,6 +80,7 @@
     "//#lint:policy": {
       "inputs": [
         "lint/**",
+        ".agents/skills/github-contribution/scripts/**",
         ".oxlintrc.json",
         "package.json",
         "pnpm-workspace.yaml",

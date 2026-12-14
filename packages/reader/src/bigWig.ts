@@ -4,19 +4,14 @@ import {
   decodeBigWigZoomBlock,
   stableSortBigWigRecords,
 } from "./internal/bigWigDecoder";
-import { lookupChromosome, type Chromosome } from "./internal/bbi/chromosomeTree";
-import { readBbiHeader, type BbiHeader } from "./internal/bbi/commonHeader";
-import { readBbiDataBlocks } from "./internal/bbi/dataBlocks";
 import {
-  bootstrapPrimaryRTree,
-  readPrimaryRTreeRoot,
-  type ParsedPrimaryRTreeNode,
-  type PrimaryRTreeHeader,
-} from "./internal/bbi/regionalIndex";
-import { readBbiZoomHeaders, type BbiZoomHeader } from "./internal/bbi/zoomHeaders";
-import type { ExactRangeMetadata } from "./internal/httpRange";
+  createBbiCache,
+  loadZoomHeaders,
+  prepareBbi,
+  readBbiRegion,
+  type BbiCache,
+} from "./internal/bbi/regionRead";
 import { validateHttpUrl, validateRegion } from "./internal/inputValidation";
-import { RequestRangeReader } from "./internal/requestRangeReader";
 import type { ByteOrder } from "./internal/binaryReader";
 
 export type BigWigFileOptions = {
@@ -50,15 +45,7 @@ export interface BigWigFile extends GenomicFile<BigWigValueRecord> {
   getZoomLevels(options?: ReadOptions): Promise<readonly number[]>;
 }
 
-type BigWigMetadataCache = {
-  header?: BbiHeader;
-  zoomHeaders?: readonly BbiZoomHeader[];
-  zoomLevels?: readonly number[];
-  chromosomes: Map<string, Chromosome | undefined>;
-  rTreeHeaders: Map<bigint, PrimaryRTreeHeader>;
-  rTreeRoots: Map<bigint, ParsedPrimaryRTreeNode>;
-  rangeMetadata: ExactRangeMetadata;
-};
+type BigWigMetadataCache = BbiCache & { zoomLevels?: readonly number[] };
 
 function validateReductionLevel(reductionLevel: number): number {
   if (
@@ -72,54 +59,6 @@ function validateReductionLevel(reductionLevel: number): number {
     throw new RangeError("BigWig reductionLevel must be greater than zero");
   }
   return reductionLevel;
-}
-
-async function loadHeader(
-  url: string,
-  cache: BigWigMetadataCache,
-  requestReader: RequestRangeReader,
-  signal?: AbortSignal,
-): Promise<BbiHeader> {
-  const cached = cache.header;
-  if (cached !== undefined) {
-    signal?.throwIfAborted();
-    return cached;
-  }
-
-  const header = await readBbiHeader(url, { signal, metadata: cache.rangeMetadata }, requestReader);
-  signal?.throwIfAborted();
-  if (header.format !== "bigWig") {
-    throw new Error("Expected a BigWig file");
-  }
-  cache.header = header;
-  return header;
-}
-
-async function loadZoomHeaders(
-  url: string,
-  header: BbiHeader,
-  cache: BigWigMetadataCache,
-  requestReader: RequestRangeReader,
-  signal?: AbortSignal,
-): Promise<readonly BbiZoomHeader[]> {
-  const cached = cache.zoomHeaders;
-  if (cached !== undefined) {
-    signal?.throwIfAborted();
-    return cached;
-  }
-
-  const zoomHeaders = await readBbiZoomHeaders(
-    url,
-    header,
-    {
-      signal,
-      metadata: cache.rangeMetadata,
-    },
-    requestReader,
-  );
-  signal?.throwIfAborted();
-  cache.zoomHeaders = zoomHeaders;
-  return zoomHeaders;
 }
 
 type BlockDecoder<RecordType extends BigWigRecord> = (
@@ -143,83 +82,12 @@ async function readRecords<RecordType extends BigWigRecord>(
   validateRegion(region);
   signal?.throwIfAborted();
 
-  const rangeOptions = { signal, metadata: cache.rangeMetadata };
-  const requestReader =
-    cache.header === undefined
-      ? await RequestRangeReader.withPrefix(url, 64n, 2n * 1024n, rangeOptions)
-      : new RequestRangeReader(url, rangeOptions);
-  signal?.throwIfAborted();
-  const header = await loadHeader(url, cache, requestReader, signal);
-
-  let indexOffset: bigint;
-  if (zoom === undefined) {
-    indexOffset = header.unzoomedIndexOffset;
-  } else {
-    const zoomHeaders = await loadZoomHeaders(url, header, cache, requestReader, signal);
-    const selected = zoomHeaders.find(
-      (zoomHeader) => zoomHeader.reductionLevel === zoom.reductionLevel,
-    );
-    if (selected === undefined) {
-      throw new RangeError(
-        `BigWig reduction level ${zoom.reductionLevel} is not available in this file`,
-      );
-    }
-    indexOffset = selected.indexOffset;
-  }
-  signal?.throwIfAborted();
-
-  let chromosome: Chromosome | undefined;
-  if (cache.chromosomes.has(region.chromosome)) {
-    chromosome = cache.chromosomes.get(region.chromosome);
-    signal?.throwIfAborted();
-  } else {
-    chromosome = await lookupChromosome(
-      url,
-      header,
-      region.chromosome,
-      rangeOptions,
-      requestReader,
-    );
-    signal?.throwIfAborted();
-    cache.chromosomes.set(region.chromosome, chromosome);
-  }
-  if (chromosome === undefined) return [];
-
-  let rTreeHeader = cache.rTreeHeaders.get(indexOffset);
-  let rTreeRoot = cache.rTreeRoots.get(indexOffset);
-  if (rTreeHeader === undefined) {
-    const bootstrap = await bootstrapPrimaryRTree(
-      url,
-      header,
-      indexOffset,
-      rangeOptions,
-      requestReader,
-    );
-    signal?.throwIfAborted();
-    rTreeHeader = bootstrap.tree;
-    rTreeRoot = bootstrap.root;
-    cache.rTreeHeaders.set(indexOffset, rTreeHeader);
-    if (rTreeRoot !== undefined) cache.rTreeRoots.set(indexOffset, rTreeRoot);
-  } else {
-    signal?.throwIfAborted();
-  }
-  if (rTreeRoot === undefined && rTreeHeader.itemCount > 0n) {
-    rTreeRoot = await readPrimaryRTreeRoot(url, header, rTreeHeader, rangeOptions, requestReader);
-    signal?.throwIfAborted();
-    cache.rTreeRoots.set(indexOffset, rTreeRoot);
-  }
-
-  const blocks = await readBbiDataBlocks(
-    url,
-    header,
-    rTreeHeader,
-    { chromosomeId: chromosome.id, start: region.start, end: region.end },
-    rangeOptions,
-    requestReader,
-    rTreeRoot,
-  );
-  signal?.throwIfAborted();
-
+  const result = await readBbiRegion(url, cache, region, {
+    signal,
+    reductionLevel: zoom?.reductionLevel,
+  });
+  if (!result) return [];
+  const { blocks, header, chromosome } = result;
   const records: RecordType[] = [];
   for (const block of blocks) {
     signal?.throwIfAborted();
@@ -269,12 +137,7 @@ export function createBigWigFile(options: BigWigFileOptions): BigWigFile {
     throw new TypeError("BigWig file options must be an object");
   }
   const url = validateHttpUrl(options.url);
-  const cache: BigWigMetadataCache = {
-    chromosomes: new Map(),
-    rTreeHeaders: new Map(),
-    rTreeRoots: new Map(),
-    rangeMetadata: {},
-  };
+  const cache: BigWigMetadataCache = createBbiCache("bigWig");
 
   return {
     read(region, readOptions) {
@@ -286,14 +149,8 @@ export function createBigWigFile(options: BigWigFileOptions): BigWigFile {
     async getZoomLevels(readOptions) {
       const signal = readOptions?.signal;
       signal?.throwIfAborted();
-      const rangeOptions = { signal, metadata: cache.rangeMetadata };
-      const requestReader =
-        cache.header === undefined
-          ? await RequestRangeReader.withPrefix(url, 64n, 2n * 1024n, rangeOptions)
-          : new RequestRangeReader(url, rangeOptions);
-      signal?.throwIfAborted();
-      const header = await loadHeader(url, cache, requestReader, signal);
-      const zoomHeaders = await loadZoomHeaders(url, header, cache, requestReader, signal);
+      const prepared = await prepareBbi(url, cache, signal);
+      const zoomHeaders = await loadZoomHeaders(url, cache, prepared);
       signal?.throwIfAborted();
 
       if (cache.zoomLevels === undefined) {
