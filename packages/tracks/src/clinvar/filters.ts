@@ -1,21 +1,6 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
-import { intersectsVisibleRegion } from "../shared/viewport";
 import type { ClinVarVariant } from "./fetch";
 import { variantLengthLimits, type ClinVarConfig, type ClinVarDisplay } from "./schema";
-
-export function overlapsClinVar(
-  item: { chromosome: string; start: number; end: number },
-  region: GenomicRegion,
-) {
-  if (item.start === item.end) {
-    return (
-      item.chromosome === region.chromosome &&
-      item.start >= region.start &&
-      item.start <= region.end
-    );
-  }
-  return intersectsVisibleRegion(item, region);
-}
 
 export function hasVariantFilters(config: ClinVarConfig) {
   const { significance, origin, variantType, consequence, minLength, maxLength } = config.filters;

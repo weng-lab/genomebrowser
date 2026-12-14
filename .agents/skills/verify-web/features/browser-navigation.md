@@ -4,6 +4,8 @@ Browser navigation and image export lets a user move across the genome with coor
 
 ## Sub-features
 
+- `dbsnp-variants` shows All dbSNP (155) and Common dbSNP (155) in a session that already contains the track set. At `chr19:44,908,500-44,909,500`, selecting `rs429358` in the Common track by click or keyboard shows its alleles and reported population frequencies. In Pack or Full, check that a variant near the left viewport edge can show its label on the right when there is room. Each track's settings tab has its own frequency source and filters. Changing a track's BigBed URL closes its open variant details. Zooming out switches to a mapping-depth summary when the detail limits are exceeded. The graph scales to its data, including when mapping depth is below one. Graph height and variant Row height can be adjusted independently.
+
 - `nav-pan-zoom` pans left/right and zooms in/out using the toolbar controls and updates the displayed coordinates and span.
 - `nav-region-search` opens the coordinate search field, navigates to entered `chr:start-end` coordinates, and persists the region to the session.
 - `nav-copy-region` copies the current region coordinates and shows the confirmation snackbar.

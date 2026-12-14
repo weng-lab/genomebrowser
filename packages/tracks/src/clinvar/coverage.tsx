@@ -1,9 +1,8 @@
 import { TrackLabel, type GenomicRegion } from "@weng-lab/genomebrowser";
 import type { BigBedSummaryRecord } from "@weng-lab/genomic-reader";
 import { bed12Blocks } from "../bigbed/bed12";
+import { bigBedCoverage, type CoveragePart } from "../shared/layout/bigBedCoverage";
 import type { ClinVarVariant } from "./fetch";
-
-type CoveragePart = { start: number; end: number; mean: number };
 
 function intervalCoverage(records: ClinVarVariant[], viewport: GenomicRegion): CoveragePart[] {
   const events = records
@@ -25,25 +24,11 @@ function intervalCoverage(records: ClinVarVariant[], viewport: GenomicRegion): C
   let depth = 0;
   let last = viewport.start;
   for (const { base, delta } of events) {
-    if (base > last && depth > 0) parts.push({ start: last, end: base, mean: depth });
+    if (base > last && depth > 0) parts.push({ start: last, end: base, value: depth });
     depth += delta;
     last = base;
   }
   return parts;
-}
-
-function summaryCoverage(summaries: BigBedSummaryRecord[]): CoveragePart[] {
-  return summaries.flatMap((record) =>
-    record.validCount > 0 && record.end > record.start
-      ? [
-          {
-            start: record.start,
-            end: record.end,
-            mean: record.sum / (record.end - record.start),
-          },
-        ]
-      : [],
-  );
 }
 
 function pixelMeans(parts: CoveragePart[], viewport: GenomicRegion, bins: number) {
@@ -58,7 +43,7 @@ function pixelMeans(parts: CoveragePart[], viewport: GenomicRegion, bins: number
     for (let part = first; part < parts.length && parts[part].start < end; part++) {
       const segment = parts[part];
       const bases = Math.max(0, Math.min(end, segment.end) - Math.max(start, segment.start));
-      sum += bases * segment.mean;
+      sum += bases * segment.value;
     }
     means[index] = sum / (end - start);
   }
@@ -84,7 +69,7 @@ export function ClinVarCoverage({
   const parts =
     "records" in source
       ? intervalCoverage(source.records, viewport)
-      : summaryCoverage(source.summaries);
+      : bigBedCoverage(source.summaries);
   const means = pixelMeans(parts, viewport, bins);
   const maximum = means.reduce((max, value) => Math.max(max, value), 0);
   const binWidth = width / bins;
