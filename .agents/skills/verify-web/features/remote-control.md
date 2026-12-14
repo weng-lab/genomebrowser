@@ -1,13 +1,13 @@
 # Settings and MCP remote control
 
-Settings and MCP remote control lets a signed-in user allow or disallow AI agent control of their open browser session, see connection status in `/settings` and the browser's `AI Assist` right panel, and let an authorized MCP client run commands (such as `list_tracks` and `set_region`) directly in the live browser tab.
+Signed-in users can allow or disable agent control in `/settings` and check connection status in the browser's `AI Assist` panel. With remote control enabled, an authorized MCP client can inspect tracks and navigate a saved session even when no tab is open.
 
 ## Sub-features
 
 - `settings-toggle` disables and re-enables `Allow agents to control my open session` on `/settings` and persists the preference across reloads.
 - `agent-panel-status` shows `Connected. MCP tools called with sessionId "<id>" run in this tab.` when enabled with an open session, or `Remote control is off. Turn it on in Settings.` when disabled.
 - `mcp-auth-reject` rejects unauthenticated `/api/mcp` requests with HTTP 401.
-- `mcp-roundtrip` executes an authenticated MCP tool call (`list_tracks` or `set_region`) against `/api/mcp`, which reads or updates the saved session on the server; every open tab of that session updates live.
+- `mcp-roundtrip` reads the saved tracks with `list_tracks` or moves every open tab of the session with `set_region`. It accepts the one-based coordinates shown in the toolbar as text or a zero-based, half-open region object.
 
 ## How to get to it (user POV)
 
@@ -25,7 +25,9 @@ Preconditions:
 
 - **Confirm unauthenticated MCP rejection.** From the shell, probe `/api/mcp` without a token: `curl -sS -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3099/api/mcp -H "Content-Type: application/json" -d '{}'`. Output must be `401`.
 - **Confirm default connected status in AI Assist.** With a session open at `/browser/<id>` (new accounts start with Remote Control enabled), click the title row's `AI Assist` button and wait for `verify-web.mjs browser wait --text "Connected. MCP tools called with sessionId"`. The panel displays the active session's ID.
-- **Run an MCP round-trip (`list_tracks` and `set_region`).** Obtain a short-lived Bearer token in memory (`TOKEN="$(.agents/skills/verify-web/scripts/verify-web.mjs mcp-token)"`), then send a JSON-RPC `tools/call` request to `http://localhost:3099/api/mcp` with `Accept: application/json, text/event-stream`, `Content-Type: application/json`, and `Authorization: Bearer $TOKEN` calling `list_tracks` (returns the open session's tracks) and `set_region` (moves the open tab to `chr12:53385000-53400000`). Confirm the response succeeds and the live browser toolbar immediately reflects the new `chr12` coordinates.
+- **Run an MCP round-trip.** Obtain a short-lived Bearer token in memory (`TOKEN="$(.agents/skills/verify-web/scripts/verify-web.mjs mcp-token)"`). Send JSON-RPC `tools/call` requests to `http://localhost:3099/api/mcp` with `Accept: application/json, text/event-stream`, `Content-Type: application/json`, and `Authorization: Bearer $TOKEN`. Include the open session's `sessionId` in each call. Confirm `list_tracks` returns the open session's tracks.
+- **Navigate by display text.** Call `set_region` with `"region":"chr12:53,385,000-53,400,000"`. Confirm the reply gives `start: 53384999`, `end: 53400000`, and `clamped: false`. The toolbar should show `chr12:53,385,000-53,400,000` immediately and after `verify-web.mjs browser reload`.
+- **Check the coordinate convention.** Call `set_region` with `"region":{"chromosome":"chr1","start":1000,"end":2000}`. The toolbar should show `chr1:1,001-2,000`. A call with `"region":"chr1 100 200"` should fail and leave the toolbar unchanged.
 - **Toggle Remote Control off and verify persistence.** Click `Settings` in the navigation rail (`verify-web.mjs browser find role link click --name "Settings" --exact`). Wait for the switch `Allow agents to control my open session` to finish loading, click it off (`verify-web.mjs browser find role switch click --name "Allow agents to control my open session"`), wait for `Off`, reload (`verify-web.mjs browser reload`), and confirm the switch remains unchecked. Return to `Browser` (`verify-web.mjs browser find role link click --name "Browser" --exact`) and confirm `AI Assist` reads `Remote control is off. Turn it on in Settings.`.
 - **Restore default setting.** Return to `/settings` and toggle `Allow agents to control my open session` back on so subsequent verification runs start from the account default.
 - **Proof.** Capture screenshots of the connected `AI Assist` panel, the browser after the MCP `set_region` command, and `/settings` toggled off: `verify-web.mjs screenshot remote-control/connected`, `verify-web.mjs screenshot remote-control/after-mcp`, and `verify-web.mjs screenshot remote-control/settings-off`. Never save `$TOKEN` into any proof artifact or log.
