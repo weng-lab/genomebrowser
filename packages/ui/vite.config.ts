@@ -9,6 +9,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   envPrefix: ["VITE_", "NEXT_PUBLIC_"],
   test: {
+    fsModuleCache: true,
     server: {
       deps: { inline: ["@weng-lab/ui-components", "@mui/x-data-grid", "@mui/x-data-grid-premium"] },
     },

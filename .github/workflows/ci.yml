@@ -15,19 +15,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Verify
+  rust:
+    name: Rust tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Test Rust tools
+        run: cargo test --manifest-path tools/gtf-to-big-gene-pred-plus/Cargo.toml --locked
+
+  workspace:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Static checks and builds
+            command: pnpm verify:checks
+          - name: Package tests
+            command: pnpm run verify:tests --filter='!@weng-lab/web'
+          - name: Web tests
+            command: pnpm run verify:tests --filter=@weng-lab/web
+            services: true
 
     env:
       NEXT_TELEMETRY_DISABLED: 1
+      TURBO_CACHE_MAX_SIZE: 100MB
       GB_TEST_DATABASE_URL: postgres://genomebrowser:genomebrowser@127.0.0.1:5432/postgres
       GB_TEST_REDIS_URL: redis://127.0.0.1:6379
 
     services:
       postgres:
-        image: postgres:18-alpine
+        image: ${{ matrix.services && 'postgres:18-alpine' || '' }}
         env:
           POSTGRES_USER: genomebrowser
           POSTGRES_PASSWORD: genomebrowser
@@ -38,7 +64,7 @@ jobs:
           --health-interval 2s
           --health-retries 15
       redis:
-        image: redis:8-alpine
+        image: ${{ matrix.services && 'redis:8-alpine' || '' }}
         ports:
           - 6379:6379
         options: >-
@@ -50,18 +76,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
 
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Test Rust tools
-        run: cargo test --manifest-path tools/gtf-to-big-gene-pred-plus/Cargo.toml --locked
-
       - name: Install pnpm
         uses: pnpm/action-setup@v5
         with:
           run_install: false
 
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -70,16 +91,25 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Check formatting
-        run: pnpm format:check
+      # Always run Turbo. It checks task inputs even after an exact cache restore.
+      - name: Cache Turbo tasks
+        uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-${{ matrix.name }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('.github/workflows/ci.yml') }}-${{ github.sha }}
+          restore-keys: turbo-${{ matrix.name }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('.github/workflows/ci.yml') }}-
 
-      - name: Lint
-        run: pnpm lint
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.command }}
 
-      - name: Build
-        run: pnpm build
-
-      # One package suite at a time: each Vitest run already uses every vCPU, and
-      # running them together slowed integration tests past their timeouts.
-      - name: Test
-        run: pnpm test --concurrency=1
+  # Branch protection requires this check. A skipped job would count as passing.
+  verify:
+    name: Verify
+    if: always()
+    needs: [rust, workspace]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all checks to succeed
+        run: |
+          test "${{ needs.rust.result }}" = success
+          test "${{ needs.workspace.result }}" = success

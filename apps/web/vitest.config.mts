@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 
@@ -9,6 +10,8 @@ export default defineConfig({
     },
   },
   test: {
+    // The jsdom workspace flows slow down when too many workers mount them at once.
+    maxWorkers: Math.max(1, Math.min(6, availableParallelism() - 1)),
     exclude: [...configDefaults.exclude, "lint/**"],
     setupFiles: ["@weng-lab/render-probe/setup", "./test/trackData.setup.ts"],
     // Transform Clerk so the `server-only` alias and the `next/headers` mock reach it.
