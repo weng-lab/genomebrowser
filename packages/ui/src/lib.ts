@@ -7,6 +7,7 @@ export {
   ManagementControls,
   SelectionControls,
   DownloadImageDialog,
+  DownloadImageForm,
   NavigationButton,
 } from "./BrowserControls";
 export type {
@@ -17,6 +18,8 @@ export type {
   ManagementControlsProps,
   SelectionControlsProps,
   DownloadImageDialogProps,
+  DownloadImageChoices,
+  DownloadImageFormProps,
   NavigationButtonProps,
   NavigationAction,
 } from "./BrowserControls";
@@ -34,6 +37,8 @@ export type { HighlightFormProps } from "./HighlightDialog/highlightForm";
 // Track Sort
 export { TrackSortDialog } from "./TrackSort/TrackSortDialog";
 export type { TrackSortDialogProps } from "./TrackSort/TrackSortDialog";
+export { TrackSortForm } from "./TrackSort/trackSortForm";
+export type { TrackSortFormProps, TrackSortLevel } from "./TrackSort/trackSortForm";
 export { applyTrackSort } from "./TrackSort/trackSortOrder";
 export type {
   TrackSortDirection,

@@ -28,31 +28,37 @@ export type TrackSettingsFieldRowProps = {
 };
 
 export function TrackSettingsFieldRow({ children }: TrackSettingsFieldRowProps) {
+  // Stack on the row's own width, not the viewport's, so narrow hosts such as side panels stack too.
   return (
-    <Box
-      sx={{
-        alignItems: "start",
-        display: "flex",
-        flexWrap: "nowrap",
-        gap: 1.25,
-        minWidth: 0,
-        "& > *": {
-          flex: "1 1 0",
+    <Box sx={{ containerType: "inline-size", minWidth: 0 }}>
+      <Box
+        sx={{
+          alignItems: "start",
+          display: "flex",
+          flexWrap: "nowrap",
+          gap: 1.25,
           minWidth: 0,
-        },
-        "@media (max-width: 566px)": {
-          flexDirection: "column",
           "& > *": {
-            flex: "0 0 auto",
-            width: "100%",
+            flex: "1 1 0",
+            minWidth: 0,
           },
-        },
-      }}
-    >
-      {children}
+          [`@container (max-width: ${FIELD_ROW_STACK_WIDTH})`]: {
+            flexDirection: "column",
+            "& > *": {
+              flex: "0 0 auto",
+              width: "100%",
+            },
+          },
+        }}
+      >
+        {children}
+      </Box>
     </Box>
   );
 }
+
+/** Below this row width, related fields stack; two dimension fields with buttons need about this. */
+const FIELD_ROW_STACK_WIDTH = "30rem";
 
 export type TrackSettingsFullRowProps = {
   children: ReactNode;

@@ -43,6 +43,7 @@ const expectedRuntimeExports = new Map([
       "TrackHeightSettings",
       "TrackRowLayoutSettings",
       "TrackSettingsColorField",
+      "TrackSettingsColorFieldProvider",
       "TrackSettingsFieldGrid",
       "TrackSettingsFieldRow",
       "TrackSettingsFullRow",

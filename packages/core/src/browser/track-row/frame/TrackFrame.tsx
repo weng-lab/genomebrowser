@@ -1,8 +1,13 @@
 import { useTheme } from "@mui/material/styles";
 import { trackOverlayContext } from "../../track-overlay/context";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DrawnTrack } from "../../../modules/types";
-import { useContextMenuStore, useRegistry } from "../../state/browserContextState";
+import {
+  useContextMenuStore,
+  useRegistry,
+  useSettingsStore,
+} from "../../state/browserContextState";
+import { shownSettingsTrack } from "../../state/settingsStore";
 import { PanTrack } from "./PanTrack";
 import { TrackControls } from "./TrackControls";
 import { getTrackTitleMargin, getTrackWrapperHeight } from "../layout/trackLayout";
@@ -37,6 +42,18 @@ export function TrackFrame({
     [overlayTarget, trackWidth, track.base.height],
   );
   const [hover, setHover] = useState(false);
+  // The DOM's own enter and leave, not React's: React counts the controls' actions popup, a
+  // portal, as inside them, and misses the leave when the popup closes under the pointer.
+  const watchHover = useCallback((controls: SVGGElement) => {
+    const enter = () => setHover(true);
+    const leave = () => setHover(false);
+    controls.addEventListener("mouseenter", enter);
+    controls.addEventListener("mouseleave", leave);
+    return () => {
+      controls.removeEventListener("mouseenter", enter);
+      controls.removeEventListener("mouseleave", leave);
+    };
+  }, []);
   const contentGroupRef = useRef<SVGGElement>(null);
   const wrapperHeight = getTrackWrapperHeight(track, titleSize);
   const compactControls = wrapperHeight < 80;
@@ -118,12 +135,7 @@ export function TrackFrame({
           </text>
         </PanTrack>
       </g>
-      <g
-        data-track-export-exclude=""
-        transform={`translate(${gutterWidth},0)`}
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
-      >
+      <g data-track-export-exclude="" ref={watchHover} transform={`translate(${gutterWidth},0)`}>
         <rect
           x={0}
           y={0}
@@ -179,16 +191,45 @@ export function TrackFrame({
           pointerEvents="none"
         />
       </g>
-      {hover && (
-        <rect
-          data-track-export-exclude=""
-          width={marginWidth + trackWidth}
-          height={wrapperHeight}
-          fill={track.base.color}
-          fillOpacity={0.25}
-          style={{ pointerEvents: "none" }}
-        />
-      )}
+      <TrackShade
+        trackId={track.base.id}
+        color={track.base.color}
+        hover={hover}
+        width={marginWidth + trackWidth}
+        height={wrapperHeight}
+      />
     </g>
   );
 }
+
+/**
+ * Shades a track in its color while its controls are hovered or its settings show. It reads
+ * the settings itself, so opening them renders only the shade, not the track, and region-only
+ * redraws of the track skip it.
+ */
+const TrackShade = memo(function TrackShade({
+  trackId,
+  color,
+  hover,
+  width,
+  height,
+}: {
+  trackId: string;
+  color: string;
+  hover: boolean;
+  width: number;
+  height: number;
+}) {
+  const settingsShown = useSettingsStore((state) => shownSettingsTrack(state) === trackId);
+  if (!hover && !settingsShown) return null;
+  return (
+    <rect
+      data-track-export-exclude=""
+      width={width}
+      height={height}
+      fill={color}
+      fillOpacity={0.25}
+      style={{ pointerEvents: "none" }}
+    />
+  );
+});

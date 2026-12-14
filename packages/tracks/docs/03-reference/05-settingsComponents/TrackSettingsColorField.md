@@ -38,4 +38,45 @@ The field stores the draft locally. Pass the accepted value through `value` and 
 
 The labeled text field supports keyboard entry. The swatch opens a labeled picker with keyboard-operable color and hue sliders. Opening moves focus into the popover; closing restores focus to the swatch.
 
+## Host color control
+
+Wrap settings forms in `TrackSettingsColorFieldProvider` to show your own color control in place of every `TrackSettingsColorField` below it, such as your app's color swatches in a settings pane. Each field renders your component with its own props instead, so the forms need no changes.
+
+```tsx
+import {
+  TrackSettingsColorFieldProvider,
+  type TrackSettingsColorFieldProps,
+} from "@weng-lab/genomebrowser-tracks/shared";
+import type { ReactNode } from "react";
+
+function SwatchColorField({ label, value, disabled, onCommit }: TrackSettingsColorFieldProps) {
+  return (
+    <label>
+      {label}
+      <input
+        type="color"
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onCommit(event.target.value)}
+      />
+    </label>
+  );
+}
+
+export function SettingsWithSwatches({ children }: { children: ReactNode }) {
+  return (
+    <TrackSettingsColorFieldProvider component={SwatchColorField}>
+      {children}
+    </TrackSettingsColorFieldProvider>
+  );
+}
+```
+
+| Prop        | Type                                          | Default  | Description                                                  |
+| ----------- | --------------------------------------------- | -------- | ------------------------------------------------------------ |
+| `component` | `ComponentType<TrackSettingsColorFieldProps>` | Required | The control each color field below renders, given its props. |
+| `children`  | `ReactNode`                                   | Required | Content whose color fields show the control.                 |
+
+`TrackSettingsColorFieldProviderProps` is this prop contract. Your control owns its look, drafts, and accessibility: keep its label visible, honor `disabled`, commit six-digit `#RRGGBB` colors, and show the error of a failed `onCommit` result. While `disabled` is `true`, `onCommit` refuses every color with an `INTERACTION_BLOCKED` result, so a control that stays open, such as a popover, cannot change a disabled setting. React context follows the browser's settings through its portals: wrap `GenomeBrowser` in the provider to change every settings form, the built-in windows included, or wrap only your own pane, such as one passed to `GenomeBrowser`'s `trackSettings.renderPane`, to change just that pane.
+
 Return to [Area index](README.md) or [Tracks API reference](../README.md).
