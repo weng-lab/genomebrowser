@@ -89,6 +89,28 @@ describe("createBigBedFile", () => {
     expect(regular.map(({ start, end }) => [start, end])).toEqual([[9, 10]]);
   });
 
+  it("reuses the chromosome tree from getMetadata while fetching each data block", async () => {
+    for (const bytes of [fixture, uncompressedFixture]) {
+      const fetchMock = installFixtureFetch(bytes);
+      const file = createBigBedFile({ url, schema: bed3Schema });
+      const controller = new AbortController();
+      await file.getMetadata({ signal: controller.signal });
+      controller.abort();
+      await expect(file.read({ chromosome: "chrM", start: 0, end: 10 })).resolves.toEqual([]);
+      expect(requestedRanges(fetchMock)).toEqual(["bytes=0-2047"]);
+
+      fetchMock.mockClear();
+      const records = [
+        ...(await file.read({ chromosome: "chr1", start: 0, end: 100 })),
+        ...(await file.read({ chromosome: "chr2", start: 0, end: 80 })),
+      ];
+      expect(records).toEqual(sourceRecords);
+      // Both data blocks fit in the header request. Each read must still fetch its block,
+      // and the first read also loads the regional index.
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    }
+  });
+
   it("returns the committed BED source records from compressed and uncompressed fixtures", async () => {
     expect(parseBbiHeader(fixture).uncompressBufferSize).toBeGreaterThan(0);
     expect(parseBbiHeader(uncompressedFixture).uncompressBufferSize).toBe(0);
@@ -138,11 +160,14 @@ describe("createBigBedFile", () => {
   });
 
   it("reports the column counts the header declares", async () => {
-    installFixtureFetch();
-    await expect(createBigBedFile({ url, schema: bed3Schema }).getHeader()).resolves.toEqual({
+    const fetchMock = installFixtureFetch();
+    const file = createBigBedFile({ url, schema: bed3Schema });
+    await expect(file.getHeader()).resolves.toEqual({
       fieldCount: 6,
       definedFieldCount: 6,
     });
+    expect(requestedRanges(fetchMock)).toEqual(["bytes=0-63"]);
+    await expect(file.read({ chromosome: "chr1", start: 10, end: 20 })).resolves.toHaveLength(1);
 
     // The same records declared as bed3+3. definedFieldCount is the 16-bit value at
     // byte 34 of the BBI header (UCSC bbiFile.h).
@@ -212,17 +237,10 @@ describe("createBigBedFile", () => {
     const secondChr2Result = await file.read({ chromosome: "chr2", start: 0, end: 10 });
     expect(secondChr2Result).toEqual(firstChr2Result);
     const secondChr2Ranges = requestedRanges(fetchMock);
-    expect(secondChr2Ranges).toEqual(firstChr2Ranges.slice(2));
+    expect(secondChr2Ranges).toEqual(firstChr2Ranges);
     expect(secondChr2Ranges).not.toContain(rootRange);
 
     fetchMock.mockClear();
-    await expect(file.read({ chromosome: "missing", start: 0, end: 10 })).resolves.toEqual([]);
-    expect(requestedRanges(fetchMock)).not.toHaveLength(0);
-
-    fetchMock.mockClear();
-    await expect(file.read({ chromosome: "missing", start: 0, end: 10 })).resolves.toEqual([]);
-    expect(fetchMock).not.toHaveBeenCalled();
-
     const separateFile = createBigBedFile({ url, schema: bed3Schema });
     await separateFile.read(region);
     const separateFileRanges = requestedRanges(fetchMock);
