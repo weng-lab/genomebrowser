@@ -41,6 +41,6 @@ The field has a visible label and validation errors. The dimension action is nam
 
 ## Notes
 
-Use [TrackRowLayoutSettings](TrackRowLayoutSettings.md) only when every display mode sets `base.height` strictly as `rowCount * rowHeight` (or pass `getRowCount` / `heightMode="row-height-only"`). See [Settings form layout](formLayout.md) for form composition.
+Use [TrackRowLayoutSettings](TrackRowLayoutSettings.md) only when every display mode sets `base.height` strictly as `rowCount * rowHeight`. See [Settings form layout](formLayout.md) for form composition.
 
 Return to [Area index](README.md) or [Tracks API reference](../README.md).

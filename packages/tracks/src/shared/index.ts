@@ -55,7 +55,3 @@ export type { TrackBaseSettingsProps } from "./settings/trackBaseSettings";
 export { TrackHeightSettings } from "./settings/trackHeightSettings";
 export { TrackRowHeightSettings } from "./settings/trackRowHeightSettings";
 export { TrackRowLayoutSettings } from "./settings/trackRowLayoutSettings";
-export type {
-  TrackRowLayoutHeightMode,
-  TrackRowLayoutSettingsProps,
-} from "./settings/trackRowLayoutSettings";

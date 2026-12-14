@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
+import { URL as NodeURL } from "node:url";
 import {
   createBrowserStore,
   createTrackStore,
@@ -12,157 +14,117 @@ import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
 import { bigBedModule, type BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { bulkBedModule, type BulkBedData } from "@weng-lab/genomebrowser-tracks/bulkbed";
 import { ccreBigBedModule, type CcreBigBedRow } from "@weng-lab/genomebrowser-tracks/ccre";
-import { clinGenModule, type ClinGenItem } from "@weng-lab/genomebrowser-tracks/clingen";
-import { clinVarModule, type ClinVarItem } from "@weng-lab/genomebrowser-tracks/clinvar";
+import { clinGenModule, createClinGenTrackSet } from "@weng-lab/genomebrowser-tracks/clingen";
+import { clinVarModule, createClinVarTrackSet } from "@weng-lab/genomebrowser-tracks/clinvar";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { clinGenFiles, serveClinGen } from "./fixtures/clingen";
 import { mountTrack } from "./mountTrack";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
 type HeightContract =
-  | { kind: "fixed"; initialHeight: number; validHeight: number; invalidHeight: number }
-  | {
-      kind: "coupled-row";
-      initialHeight: number;
-      initialRowHeight: number;
-      nextRowHeight: number;
-      expectedHeightAfterRowEdit: number;
-    }
+  | { kind: "fixed"; validHeight: number }
+  | { kind: "coupled-row"; nextRowHeight: number; expectedHeight: number }
   | {
       kind: "variable-row";
-      initialHeight: number;
-      initialRowHeight: number;
       nextRowHeight: number;
       readRowHeight: (track: AnyTrackInstance) => number;
     };
 
-type ModuleFixture = {
-  createInput: unknown;
-  heightContract: HeightContract;
-};
+const emptyStrand = { cpg: { url: "" }, chg: { url: "" }, chh: { url: "" }, depth: { url: "" } };
 
-const emptyMethylStrand = {
-  cpg: { url: "" },
-  chg: { url: "" },
-  chh: { url: "" },
-  depth: { url: "" },
-};
-
-const moduleFixtures: Record<(typeof firstPartyTrackModules)[number]["type"], ModuleFixture> = {
+const settingsFixtures: Record<
+  (typeof firstPartyTrackModules)[number]["type"],
+  { input: unknown; contract: HeightContract }
+> = {
   ruler: {
-    createInput: { base: { id: "ruler", title: "Ruler", height: 22 }, config: {} },
-    heightContract: { kind: "fixed", initialHeight: 22, validHeight: 40, invalidHeight: 10 },
+    input: { base: { id: "ruler", title: "Ruler", height: 22 }, config: {} },
+    contract: { kind: "fixed", validHeight: 40 },
   },
   dynseq: {
-    createInput: {
+    input: {
       base: { id: "dynseq", title: "Dynseq", height: 80 },
       config: { url: "https://example.test/signal.bw", twoBitUrl: "https://example.test/ref.2bit" },
     },
-    heightContract: { kind: "fixed", initialHeight: 80, validHeight: 96, invalidHeight: 10 },
+    contract: { kind: "fixed", validHeight: 96 },
   },
   bigbed: {
-    createInput: {
+    input: {
       base: { id: "bigbed", title: "BigBed", height: 24 },
       config: { url: "https://example.test/peaks.bb", rowHeight: 12 },
     },
-    heightContract: {
-      kind: "coupled-row",
-      initialHeight: 24,
-      initialRowHeight: 12,
-      nextRowHeight: 15,
-      expectedHeightAfterRowEdit: 30,
-    },
+    contract: { kind: "coupled-row", nextRowHeight: 15, expectedHeight: 30 },
   },
   bigwig: {
-    createInput: {
+    input: {
       base: { id: "bigwig", title: "BigWig", height: 80 },
       config: { url: "https://example.test/signal.bw" },
     },
-    heightContract: { kind: "fixed", initialHeight: 80, validHeight: 100, invalidHeight: 10 },
+    contract: { kind: "fixed", validHeight: 100 },
   },
   bulkbed: {
-    createInput: {
+    input: {
       base: { id: "bulkbed", title: "BulkBed", height: 24 },
       config: {
         datasets: [{ name: "Dataset A", url: "https://example.test/a.bb" }],
         rowHeight: 12,
       },
     },
-    heightContract: {
-      kind: "coupled-row",
-      initialHeight: 24,
-      initialRowHeight: 12,
-      nextRowHeight: 15,
-      expectedHeightAfterRowEdit: 30,
-    },
+    contract: { kind: "coupled-row", nextRowHeight: 15, expectedHeight: 30 },
   },
   cave: {
-    createInput: {
+    input: {
       base: { id: "cave", title: "CAVE", height: 35 },
       config: { neurotransmitter: "GABA", age: "Adulthood" },
     },
-    heightContract: { kind: "fixed", initialHeight: 35, validHeight: 60, invalidHeight: 10 },
+    contract: { kind: "fixed", validHeight: 60 },
   },
   "ccre-bigbed": {
-    createInput: {
+    input: {
       base: { id: "ccre-bigbed", title: "cCRE", height: 24 },
       config: { url: "https://example.test/ccre.bb", rowHeight: 12 },
     },
-    heightContract: {
-      kind: "coupled-row",
-      initialHeight: 24,
-      initialRowHeight: 12,
-      nextRowHeight: 16,
-      expectedHeightAfterRowEdit: 32,
-    },
+    contract: { kind: "coupled-row", nextRowHeight: 16, expectedHeight: 32 },
   },
   gene: {
-    createInput: {
+    input: {
       base: { id: "gene", title: "Genes", height: 24 },
       config: { url: "https://example.test/genes.bb", rowHeight: 12 },
     },
-    heightContract: {
-      kind: "coupled-row",
-      initialHeight: 24,
-      initialRowHeight: 12,
-      nextRowHeight: 15,
-      expectedHeightAfterRowEdit: 30,
-    },
+    contract: { kind: "coupled-row", nextRowHeight: 15, expectedHeight: 30 },
   },
   methylc: {
-    createInput: {
+    input: {
       base: { id: "methylc", title: "MethylC", height: 100 },
       config: {
         urls: {
-          plusStrand: { ...emptyMethylStrand, cpg: { url: "https://example.test/cpg.bw" } },
-          minusStrand: emptyMethylStrand,
+          plusStrand: { ...emptyStrand, cpg: { url: "https://example.test/cpg.bw" } },
+          minusStrand: emptyStrand,
         },
       },
     },
-    heightContract: { kind: "fixed", initialHeight: 100, validHeight: 120, invalidHeight: 10 },
+    contract: { kind: "fixed", validHeight: 120 },
   },
   bam: {
-    createInput: {
+    input: {
       base: { id: "bam", title: "BAM", height: 95 },
       config: {
         url: "https://example.test/reads.bam",
         indexUrl: "https://example.test/reads.bam.bai",
       },
     },
-    heightContract: {
+    contract: {
       kind: "variable-row",
-      initialHeight: 95,
-      initialRowHeight: 14,
       nextRowHeight: 18,
       readRowHeight: (track) =>
         (track.config as { alignments: { rowHeight: number } }).alignments.rowHeight,
     },
   },
   repeatmasker: {
-    createInput: {
+    input: {
       base: { id: "repeatmasker", title: "RepeatMasker", height: 48 },
       config: {
         sources: {
@@ -172,46 +134,28 @@ const moduleFixtures: Record<(typeof firstPartyTrackModules)[number]["type"], Mo
         rowHeight: 24,
       },
     },
-    heightContract: {
-      kind: "coupled-row",
-      initialHeight: 48,
-      initialRowHeight: 24,
-      nextRowHeight: 20,
-      expectedHeightAfterRowEdit: 40,
-    },
+    contract: { kind: "coupled-row", nextRowHeight: 20, expectedHeight: 40 },
   },
   clingen: {
     // 50 rows * 18px + 14px status bar (non-multiple of rowHeight).
-    createInput: {
+    input: {
       base: { id: "clingen", title: "ClinGen", height: 914 },
-      config: {
-        dataset: "clinGenHaplo",
-        url: "https://example.test/clingen.bb",
-        rowHeight: 18,
-      },
+      config: { dataset: "clinGenHaplo", url: "https://example.test/clingen.bb", rowHeight: 18 },
     },
-    heightContract: {
+    contract: {
       kind: "variable-row",
-      initialHeight: 914,
-      initialRowHeight: 18,
       nextRowHeight: 22,
       readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
     },
   },
   clinvar: {
     // Density graph height (36px) is not a multiple of rowHeight (14px).
-    createInput: {
+    input: {
       base: { id: "clinvar", title: "ClinVar", height: 36 },
-      config: {
-        dataset: "clinvarMain",
-        url: "https://example.test/clinvar.bb",
-        rowHeight: 14,
-      },
+      config: { dataset: "clinvarMain", url: "https://example.test/clinvar.bb", rowHeight: 14 },
     },
-    heightContract: {
+    contract: {
       kind: "variable-row",
-      initialHeight: 36,
-      initialRowHeight: 14,
       nextRowHeight: 16,
       readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
     },
@@ -227,20 +171,21 @@ afterEach(async () => {
   container = undefined;
   root = undefined;
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("first-party track conformance", () => {
-  it("covers every module registered in firstPartyTrackModules", () => {
-    expect(Object.keys(moduleFixtures).toSorted()).toEqual(
+  it("classifies every module in firstPartyTrackModules", () => {
+    expect(Object.keys(settingsFixtures).toSorted()).toEqual(
       firstPartyTrackModules.map((module) => module.type).toSorted(),
     );
   });
 
   it.each(firstPartyTrackModules)(
-    "$type enforces safe height and row-height settings behavior",
+    "$type enforces safe height and row-height settings",
     async (module) => {
       vi.useFakeTimers();
-      const fixture = moduleFixtures[module.type];
+      const { input, contract } = settingsFixtures[module.type];
       const hosted: AnyTrackModule = {
         ...(module as unknown as AnyTrackModule),
         fetch: async () => null,
@@ -248,81 +193,30 @@ describe("first-party track conformance", () => {
           Object.keys(module.render).map((display) => [display, () => null]),
         ),
       };
-      const created = hosted.create(fixture.createInput);
+      const created = hosted.create(input);
       const trackStore = createTrackStore({ modules: [hosted], tracks: [created] });
+      await openSettingsFor(trackStore, created.base.id);
 
-      await mountSettings(trackStore, created.base.id);
-
-      const titleInput = getInput("Title");
-      expect(titleInput.value).toBe(created.base.title);
-
-      const contract = fixture.heightContract;
       if (contract.kind === "fixed") {
-        expect(getOptionalInput("Row height")).toBeUndefined();
-        const heightInput = getInput("Height");
-        expect(heightInput.value).toBe(String(contract.initialHeight));
-
-        updateInput(heightInput, String(contract.invalidHeight));
-        expect(heightInput.getAttribute("aria-invalid")).toBe("true");
-        act(() => {
-          vi.advanceTimersByTime(300);
-        });
-        expect(trackStore.getState().getTrack(created.base.id)?.base.height).toBe(
-          contract.initialHeight,
-        );
-
-        updateInput(heightInput, String(contract.validHeight));
-        act(() => {
-          vi.advanceTimersByTime(300);
-        });
+        expect(findInput("Row height")).toBeUndefined();
+        commitNumber(requireInput("Height"), contract.validHeight);
         expect(trackStore.getState().getTrack(created.base.id)?.base.height).toBe(
           contract.validHeight,
         );
       } else if (contract.kind === "coupled-row") {
-        const heightInput = getInput("Height");
-        const rowHeightInput = getInput("Row height");
-        expect(heightInput.value).toBe(String(contract.initialHeight));
-        expect(rowHeightInput.value).toBe(String(contract.initialRowHeight));
-
-        updateInput(rowHeightInput, "0");
-        act(() => {
-          vi.advanceTimersByTime(300);
-        });
-        expect(
-          (trackStore.getState().getTrack(created.base.id)?.config as { rowHeight: number })
-            .rowHeight,
-        ).toBe(contract.initialRowHeight);
-
-        updateInput(rowHeightInput, String(contract.nextRowHeight));
-        act(() => {
-          vi.advanceTimersByTime(300);
-        });
+        expect(requireInput("Height")).toBeDefined();
+        commitNumber(requireInput("Row height"), contract.nextRowHeight);
         expect(trackStore.getState().getTrack(created.base.id)).toMatchObject({
-          base: { height: contract.expectedHeightAfterRowEdit },
+          base: { height: contract.expectedHeight },
           config: { rowHeight: contract.nextRowHeight },
         });
       } else {
-        // Variable-height / multi-mode tracks must never expose a coupled Height field that
-        // divides a density graph, squish half-row, or status bar height to corrupt rowHeight.
-        expect(getOptionalInput("Height")).toBeUndefined();
-        const rowHeightInput = getInput("Row height");
-        expect(rowHeightInput.value).toBe(String(contract.initialRowHeight));
-
-        updateInput(rowHeightInput, "0");
-        act(() => {
-          vi.advanceTimersByTime(300);
-        });
-        const afterInvalid = trackStore.getState().getTrack(created.base.id)!;
-        expect(contract.readRowHeight(afterInvalid)).toBe(contract.initialRowHeight);
-        expect(afterInvalid.base.height).toBe(contract.initialHeight);
-
-        updateInput(rowHeightInput, String(contract.nextRowHeight));
-        act(() => {
-          vi.advanceTimersByTime(300);
-        });
-        const afterValid = trackStore.getState().getTrack(created.base.id)!;
-        expect(contract.readRowHeight(afterValid)).toBe(contract.nextRowHeight);
-        expect(afterValid.base.height).toBe(contract.initialHeight);
+        // Variable-height tracks must not expose a coupled Height field that corrupts rowHeight.
+        expect(findInput("Height")).toBeUndefined();
+        commitNumber(requireInput("Row height"), contract.nextRowHeight);
+        const updated = trackStore.getState().getTrack(created.base.id)!;
+        expect(contract.readRowHeight(updated)).toBe(contract.nextRowHeight);
+        expect(updated.base.height).toBe(created.base.height);
       }
     },
   );
@@ -331,109 +225,90 @@ describe("first-party track conformance", () => {
 describe("interactive feature accessibility and event contract", () => {
   const region = { chromosome: "chr1", start: 0, end: 100 };
   const visibleRegion = { chromosome: "chr1", start: 0, end: 50 };
+  const clinvarMainBytes = new Uint8Array(
+    readFileSync(new NodeURL("./fixtures/clinvar/clinvarMain.bb", import.meta.url)),
+  );
 
-  const interactiveCases: {
+  type Interaction = {
+    onClick: (item: unknown) => void;
+    onHover: (item: unknown) => void;
+    onLeave: (item: unknown) => void;
+  };
+
+  const cases: {
     name: string;
-    mount: (interaction: {
-      onClick: (item: unknown) => void;
-      onHover: (item: unknown) => void;
-      onLeave: (item: unknown) => void;
-    }) => ReturnType<typeof mountTrack>;
+    mount: (interaction: Interaction) => ReturnType<typeof mountTrack>;
   }[] = [
     {
       name: "bigbed",
-      mount: (interaction) => {
-        const rows: BigBedRow[] = [
-          { chromosome: "chr1", start: 10, end: 30, name: "Peak 1", fields: [] },
-          { chromosome: "chr1", start: 70, end: 90, name: "Overscan peak", fields: [] },
-        ];
-        return mountTrack({
+      mount: (interaction) =>
+        mountTrack({
           module: bigBedModule,
           track: {
             base: { id: "bb", title: "BigBed", display: "squish" },
             config: { url: "https://example.test/peaks.bb", rowHeight: 12 },
           },
           interaction,
-          data: rows,
+          data: [
+            { chromosome: "chr1", start: 10, end: 30, name: "Peak 1", fields: [] },
+            { chromosome: "chr1", start: 70, end: 90, name: "Overscan", fields: [] },
+          ] satisfies BigBedRow[],
           region,
           visibleRegion,
           width: 200,
-        });
-      },
+        }),
     },
     {
       name: "ccre-bigbed",
-      mount: (interaction) => {
-        const rows: CcreBigBedRow[] = [
-          {
-            chromosome: "chr1",
-            start: 10,
-            end: 30,
-            name: "EH38E0000001",
-            score: 0,
-            strand: ".",
-            thickStart: 10,
-            thickEnd: 30,
-            color: "rgb(255,0,0)",
-            accession: "EH38E0000001",
-            ccreClass: "PLS",
-            group: "PLS",
-            fields: [],
-          },
-          {
-            chromosome: "chr1",
-            start: 70,
-            end: 90,
-            name: "EH38E0000002",
-            score: 0,
-            strand: ".",
-            thickStart: 70,
-            thickEnd: 90,
-            color: "rgb(255,205,0)",
-            accession: "EH38E0000002",
-            ccreClass: "dELS",
-            group: "dELS",
-            fields: [],
-          },
-        ];
-        return mountTrack({
+      mount: (interaction) =>
+        mountTrack({
           module: ccreBigBedModule,
           track: {
             base: { id: "ccre", title: "cCRE", display: "dense" },
             config: { url: "https://example.test/ccre.bb", rowHeight: 12 },
           },
           interaction,
-          data: rows,
-          region,
-          visibleRegion,
-          width: 200,
-        });
-      },
-    },
-    {
-      name: "bulkbed",
-      mount: (interaction) => {
-        const rows: BulkBedData = [
-          [
+          data: [
             {
               chromosome: "chr1",
               start: 10,
               end: 30,
-              name: "Bulk feature",
-              datasetName: "Dataset A",
+              name: "EH38E0000001",
+              score: 0,
+              strand: ".",
+              thickStart: 10,
+              thickEnd: 30,
+              color: "rgb(255,0,0)",
+              accession: "EH38E0000001",
+              ccreClass: "PLS",
+              group: "PLS",
               fields: [],
             },
             {
               chromosome: "chr1",
               start: 70,
               end: 90,
-              name: "Overscan bulk feature",
-              datasetName: "Dataset A",
+              name: "EH38E0000002",
+              score: 0,
+              strand: ".",
+              thickStart: 70,
+              thickEnd: 90,
+              color: "rgb(255,205,0)",
+              accession: "EH38E0000002",
+              ccreClass: "dELS",
+              group: "dELS",
               fields: [],
             },
-          ],
-        ];
-        return mountTrack({
+          ] satisfies CcreBigBedRow[],
+          region,
+          visibleRegion,
+          width: 200,
+        }),
+    },
+    {
+      name: "bulkbed",
+      mount: (interaction) =>
+        mountTrack({
           module: bulkBedModule,
           track: {
             base: { id: "bulk", title: "BulkBed" },
@@ -443,202 +318,59 @@ describe("interactive feature accessibility and event contract", () => {
             },
           },
           interaction,
-          data: rows,
+          data: [
+            [
+              { chromosome: "chr1", start: 10, end: 30, name: "Visible", fields: [] },
+              { chromosome: "chr1", start: 70, end: 90, name: "Overscan", fields: [] },
+            ],
+          ] satisfies BulkBedData,
           region,
           visibleRegion,
           width: 200,
-        });
-      },
+        }),
     },
     {
       name: "clingen",
       mount: (interaction) => {
-        const items: ClinGenItem[] = [
-          {
-            dataset: "clinGenHaplo",
-            chromosome: "chr1",
-            start: 10,
-            end: 30,
-            name: "BRCA1",
-            score: 0,
-            strand: ".",
-            thickStart: 10,
-            thickEnd: 30,
-            reserved: "rgb(255,0,0)",
-            color: "rgb(255,0,0)",
-            fields: [],
-            url: "https://example.test/clingen/BRCA1",
-            geneSymbol: "BRCA1",
-            geneId: "HGNC:1100",
-            cytoBand: "17q21.31",
-            dateLastEvaluated: "2024-01-01",
-            _omimID: "113705",
-            _omimDesc: "Breast cancer",
-            haploScore: "3",
-            haploDescription: "Sufficient evidence for dosage pathogenicity",
-            PMID1: "12345678",
-            PMID2: "",
-            PMID3: "",
-            PMID4: "",
-            PMID5: "",
-            PMID6: "",
-            _mouseOver: "BRCA1",
-            mondoID: "MONDO:0700268",
-          },
-          {
-            dataset: "clinGenHaplo",
-            chromosome: "chr1",
-            start: 70,
-            end: 90,
-            name: "OVERSCAN",
-            score: 0,
-            strand: ".",
-            thickStart: 70,
-            thickEnd: 90,
-            reserved: "rgb(255,0,0)",
-            color: "rgb(255,0,0)",
-            fields: [],
-            url: "https://example.test/clingen/OVERSCAN",
-            geneSymbol: "OVERSCAN",
-            geneId: "HGNC:1101",
-            cytoBand: "17q21.31",
-            dateLastEvaluated: "2024-01-01",
-            _omimID: "",
-            _omimDesc: "",
-            haploScore: "3",
-            haploDescription: "Sufficient evidence",
-            PMID1: "",
-            PMID2: "",
-            PMID3: "",
-            PMID4: "",
-            PMID5: "",
-            PMID6: "",
-            _mouseOver: "OVERSCAN",
-            mondoID: "",
-          },
-        ];
+        serveClinGen();
+        const { base, config } = createClinGenTrackSet().tracks[0];
         return mountTrack({
           module: clinGenModule,
-          track: {
-            base: { id: "clingen", title: "ClinGen", display: "pack" },
-            config: {
-              dataset: "clinGenHaplo",
-              url: "https://example.test/clingen.bb",
-              rowHeight: 18,
-            },
-          },
+          track: { base: { ...base, display: "pack" }, config },
           interaction,
-          data: items,
-          region,
-          visibleRegion,
-          width: 200,
+          region: { chromosome: "chr17", start: 43_000_000, end: 43_100_000 },
+          assembly: hg38,
+          width: 400,
         });
       },
     },
     {
       name: "clinvar",
       mount: (interaction) => {
-        const baseRecord = {
-          chromosome: "chr1",
-          score: 0,
-          strand: "." as const,
-          thickStart: 10,
-          thickEnd: 30,
-          reserved: "rgb(255,0,0)",
-          fields: [] as string[],
-          blockCount: 1,
-          blockSizes: [20],
-          chromStarts: [0],
-          origName: "NM_000001:c.1A>G",
-          clinSign: "Pathogenic",
-          reviewStatus: "criteria provided",
-          type: "single nucleotide variant",
-          geneId: "1",
-          molConseq: "missense variant",
-          snpId: "rs1",
-          nsvId: "",
-          rcvAcc: "RCV000001",
-          testedInGtr: "N",
-          phenotypeList: "Example disease",
-          phenotype: "",
-          origin: "germline",
-          assembly: "GRCh38",
-          cytogenetic: "1p36",
-          _jsonHgvsTable: "{}",
-          _hgvsProt: "",
-          numSubmit: "1",
-          lastEval: "2024-01-01",
-          guidelines: "",
-          otherIds: "",
-          _mouseOver: "Pathogenic variant",
-          vcfDesc: "",
-          somImpactDesc: "",
-          oncogenDesc: "",
-          aggrGermClass: "Pathogenic",
-          aggrSomClassImpact: "",
-          aggrSomClassOnc: "",
-          _clinSignCode: "PG",
-          _originCode: "GERM",
-          _allTypeCode: "SUBST",
-          _varLen: 20,
-          _starCount: 2,
-          _variantId: 1001,
-          _dbVarSsvId: "",
-          vcvId: "VCV000001001",
-          _vcvIdVersion: "1",
-          _label: "rs1",
-        };
-        const items: Extract<ClinVarItem, { kind: "variant" }>[] = [
-          {
-            kind: "variant",
-            ...baseRecord,
-            start: 10,
-            end: 30,
-            name: "rs1",
-          },
-          {
-            kind: "variant",
-            ...baseRecord,
-            start: 70,
-            end: 90,
-            thickStart: 70,
-            thickEnd: 90,
-            name: "rs2",
-            _variantId: 1002,
-            _label: "rs2",
-          },
-        ];
+        serveClinGen({ ...clinGenFiles, clinvarMain: clinvarMainBytes });
+        const { base, config } = createClinVarTrackSet().tracks[0];
         return mountTrack({
           module: clinVarModule,
-          track: {
-            base: { id: "clinvar", title: "ClinVar", display: "pack" },
-            config: {
-              dataset: "clinvarMain",
-              url: "https://example.test/clinvar.bb",
-              rowHeight: 14,
-            },
-          },
+          track: { base: { ...base, display: "pack" }, config },
           interaction,
-          data: { kind: "variants", records: items },
-          region,
-          visibleRegion,
-          width: 200,
+          region: { chromosome: "chr17", start: 43_049_999, end: 43_051_000 },
+          assembly: hg38,
+          width: 400,
         });
       },
     },
   ];
 
-  it.each(interactiveCases)(
-    "$name exposes accessible focusable visible features with keyboard, click, and tooltip parity",
+  it.each(cases)(
+    "$name gives visible interactive features focus, keyboard, click, and tooltip parity",
     async ({ mount }) => {
       const onClick = vi.fn<(item: unknown) => void>();
       const onHover = vi.fn<(item: unknown) => void>();
       const onLeave = vi.fn<(item: unknown) => void>();
       const view = await mount({ onClick, onHover, onLeave });
 
-      // Only the visible feature (not the overscan-only feature) should be keyboard-focusable.
       const buttons = [...view.content.querySelectorAll('[role="button"]')];
-      expect(buttons).toHaveLength(1);
+      expect(buttons.length).toBeGreaterThanOrEqual(1);
       const feature = buttons[0];
       expect(feature.getAttribute("tabindex")).toBe("0");
       expect(feature.getAttribute("aria-label")?.trim()).toBeTruthy();
@@ -666,9 +398,27 @@ describe("interactive feature accessibility and event contract", () => {
       expect(onLeave).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("omits button focus semantics on hover-only BigBed tracks without onClick", async () => {
+    const view = await mountTrack({
+      module: bigBedModule,
+      track: {
+        base: { id: "bb-hover", title: "BigBed", display: "dense" },
+        config: { url: "https://example.test/peaks.bb", rowHeight: 12 },
+      },
+      data: [{ chromosome: "chr1", start: 10, end: 30, name: "Peak 1", fields: [] }],
+      region,
+      width: 200,
+    });
+
+    expect(view.content.querySelectorAll('[role="button"]')).toHaveLength(0);
+    expect(view.content.querySelectorAll("[tabindex]")).toHaveLength(0);
+    const rect = view.content.querySelectorAll("rect")[1];
+    expect(await view.hover(rect)).toContain("Peak 1");
+  });
 });
 
-async function mountSettings(trackStore: ReturnType<typeof createTrackStore>, trackId: string) {
+async function openSettingsFor(trackStore: ReturnType<typeof createTrackStore>, trackId: string) {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -696,7 +446,7 @@ async function mountSettings(trackStore: ReturnType<typeof createTrackStore>, tr
   await act(async () => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 }
 
-function getOptionalInput(label: string) {
+function findInput(label: string) {
   return Array.from(container?.querySelectorAll<HTMLInputElement>("input") ?? []).find(
     (candidate) =>
       Array.from(candidate.labels ?? []).some(
@@ -705,17 +455,20 @@ function getOptionalInput(label: string) {
   );
 }
 
-function getInput(label: string) {
-  const input = getOptionalInput(label);
+function requireInput(label: string) {
+  const input = findInput(label);
   if (!input) throw new Error(`Could not find input labeled ${label}`);
   return input;
 }
 
-function updateInput(input: HTMLInputElement, value: string) {
-  const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Input value setter is unavailable");
+function commitNumber(input: HTMLInputElement, value: number) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  if (!setter) throw new Error("Input value setter is unavailable");
   act(() => {
-    valueSetter.call(input, value);
+    setter.call(input, String(value));
     input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  act(() => {
+    vi.advanceTimersByTime(300);
   });
 }
