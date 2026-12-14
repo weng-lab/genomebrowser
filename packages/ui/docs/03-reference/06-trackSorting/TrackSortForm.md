@@ -1,6 +1,6 @@
 # TrackSortForm
 
-`TrackSortForm` is the form inside [`TrackSortDialog`](TrackSortDialog.md), for applications that place it in their own panel or dialog. People add sort options, drag them into priority order, choose a direction for each, and apply the order to the track store. Pass the same track store instance used by `GenomeBrowser`.
+`TrackSortForm` is the form inside [`TrackSortDialog`](TrackSortDialog.md), for applications that place it in their own panel or dialog. People add sort options, drag them into priority order, and choose a direction for each. The numbered preview follows both the draft sort and changes to track titles and values in the store. Only **Apply order** reorders the tracks. Pass the same track store instance used by `GenomeBrowser`.
 
 ## Usage
 
@@ -100,6 +100,8 @@ One level of a sort, naming its option by ID so it can be kept while the option 
 The list, directions, kinds of value, and ordering behave as in [`TrackSortDialog`](TrackSortDialog.md#behavior). The kinds of value follow the store's tracks while the form shows, and a level leaves the sort once `options` stops offering its option. **Apply order** sorts with [`applyTrackSort`](TrackSortDialog.md#applytracksort). When `reorderTracks` refuses the order with `INVALID_TRACK_ORDER`, the form shows the store's error instead of **Order applied.** and does not call `onApplied`.
 
 ## Accessibility
+
+The "Track order preview" list accepts keyboard focus for scrolling. Long titles wrap within the panel.
 
 The form's controls are the dialog's: a labeled "Add sort option" combobox, a direction button group named after each option, a remove button named "Remove" followed by the option label, and keyboard moves in the "Sort priority" list. Removing an option moves focus to the next option's remove button, or the previous one's for the last option, or the picker once none are left. The picker stays focusable, read-only, once every option is added. The confirmation is announced as a status.
 
