@@ -273,23 +273,8 @@ it("draws dense overlaps by UCSC color priority, reserves label space, and count
   expect(full).toMatchObject({ visibleRowCount: 1, omitted: 1 });
 });
 
-it("adds both children in one state update and keeps their settings separate across restoration", () => {
-  const store = createTrackStore({ modules: [dbSnpModule] });
-  const listener = vi.fn<() => void>();
-  const unsub = store.subscribe(listener);
-  expect(
-    store.getState().applyTrackChanges({
-      add: tracks,
-      addTrackSets: [{ ...trackSets[0], trackIds: ["missing"] }],
-    }),
-  ).toMatchObject({ ok: false });
-  expect(store.getState().tracks).toEqual([]);
-  expect(listener).not.toHaveBeenCalled();
-  expect(store.getState().applyTrackChanges({ add: tracks, addTrackSets: trackSets })).toEqual({
-    ok: true,
-  });
-  expect(listener).toHaveBeenCalledTimes(1);
-  unsub();
+it("keeps the track set's child settings independent across restoration", () => {
+  const store = createTrackStore({ modules: [dbSnpModule], tracks, trackSets });
   expect(
     store.getState().updateTrack("dbSnp155Common", {
       config: { minMaf: 0.2, frequencySource: "TOPMED", labels: ["rs", "maf"] },

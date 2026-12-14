@@ -3,7 +3,6 @@
 import { useCallback, useState } from "react";
 import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { GenomeBrowser } from "@weng-lab/genomebrowser";
-import { createDbSnpTrackSet } from "@weng-lab/genomebrowser-tracks/dbsnp";
 import { ControlToolbar } from "@weng-lab/genomebrowser-ui";
 import Box from "@mui/material/Box";
 import DownloadIcon from "@mui/icons-material/Download";
@@ -12,7 +11,6 @@ import SortIcon from "@mui/icons-material/Sort";
 import { Button } from "../../../shared/ui/Button";
 import { useOpenTab, useShownTab } from "../../../shared/workspace/panels/rightTabs";
 import { useBrowserSvgRef } from "../BrowserSvg";
-import { maxSessionTracks } from "../limits";
 import { browserTabs, trackSettingsTabTrack } from "../panels";
 import { useTrackSettingsContainers } from "../trackSettingsContainers";
 import { addTracksFromUrls } from "../urlTracks";
@@ -37,7 +35,6 @@ export type BrowserViewProps = {
  */
 export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   const { useBrowserStore, useTrackStore } = stores;
-  const supportsDbSnp = useBrowserStore((state) => state.assembly.id === "hg38");
   const svgRef = useBrowserSvgRef();
   const openTab = useOpenTab();
   // A track's gear opens its settings in a right panel tab, which the browser renders into.
@@ -61,22 +58,6 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   if (locked !== lockedBefore) {
     setLockedBefore(locked);
     if (locked) setAddOpen(false);
-  }
-
-  function addDbSnp() {
-    const { tracks, trackSets } = createDbSnpTrackSet();
-    const state = useTrackStore.getState();
-    if (
-      state.trackSets.some(({ id }) => id === trackSets[0].id) ||
-      tracks.some(({ base }) => state.getTrack(base.id))
-    ) {
-      return "This session already contains dbSNP 155 tracks.";
-    }
-    if (state.tracks.length + tracks.length > maxSessionTracks) {
-      return `A session holds at most ${maxSessionTracks} tracks. Leave room for both dbSNP tracks.`;
-    }
-    const result = state.applyTrackChanges({ add: tracks, addTrackSets: trackSets });
-    return result.ok ? undefined : result.error;
   }
 
   return (
@@ -131,7 +112,6 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
       />
       <AddTracksDialog
         add={(requests, signal) => addTracksFromUrls(useTrackStore, requests, signal)}
-        addDbSnp={supportsDbSnp ? addDbSnp : undefined}
         open={addOpen && !locked}
         onClose={() => setAddOpen(false)}
       />

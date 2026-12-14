@@ -46,7 +46,6 @@ import {
 type AddTracksDialogProps = {
   /** Adds the checked requests, every one or none, such as to the open session. */
   add: AddTracks;
-  addDbSnp?: () => string | undefined;
   open: boolean;
   onClose: () => void;
 };
@@ -62,7 +61,7 @@ export type AddTracks = (
  * reads the text into one row per track, which can be edited; adding checks every file and adds
  * all the rows or none, showing each failure on its row.
  */
-export function AddTracksDialog({ add, addDbSnp, open, onClose }: AddTracksDialogProps) {
+export function AddTracksDialog({ add, open, onClose }: AddTracksDialogProps) {
   // The add in progress. Every way of closing stops it at once, since the content stays mounted
   // while the dialog fades out, and an add that ended then would still add its tracks.
   const pending = useRef<AbortController>(undefined);
@@ -83,7 +82,7 @@ export function AddTracksDialog({ add, addDbSnp, open, onClose }: AddTracksDialo
   return (
     <ModalDialog open={open} onClose={close} fullWidth maxWidth="md">
       {/* The dialog unmounts its content once closed, so each opening starts empty. */}
-      <AddTracksForm add={add} addDbSnp={addDbSnp} startAdd={startAdd} onClose={close} />
+      <AddTracksForm add={add} startAdd={startAdd} onClose={close} />
     </ModalDialog>
   );
 }
@@ -109,13 +108,12 @@ const optionalText = (value: string) => value.trim() || undefined;
 
 type AddTracksFormProps = {
   add: AddTracks;
-  addDbSnp?: () => string | undefined;
   /** Starts an add, returning the signal that closing the dialog aborts. */
   startAdd: () => AbortSignal;
   onClose: () => void;
 };
 
-function AddTracksForm({ add: addRequests, addDbSnp, startAdd, onClose }: AddTracksFormProps) {
+function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormProps) {
   const [text, setText] = useState("");
   // The lines or table rows that can't be tracks, which stop the review.
   const [failedLines, setFailedLines] = useState<{ unit: "Line" | "Row"; errors: LineError[] }>();
@@ -264,20 +262,6 @@ function AddTracksForm({ add: addRequests, addDbSnp, startAdd, onClose }: AddTra
     >
       {rows === undefined ? (
         <>
-          {addDbSnp && (
-            <Box>
-              <Button
-                variant="neutral"
-                onClick={() => {
-                  const error = addDbSnp();
-                  if (error === undefined) onClose();
-                  else setError(error);
-                }}
-              >
-                Add dbSNP 155 track set
-              </Button>
-            </Box>
-          )}
           <Typography variant="body2" color="text.secondary">
             Paste hosted file URLs or UCSC track lines, one per line, or cells copied from a
             spreadsheet whose first row names the columns, starting with URL. Or upload a .txt,

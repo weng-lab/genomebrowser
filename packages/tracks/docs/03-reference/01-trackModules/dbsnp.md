@@ -4,7 +4,7 @@ The hg38 dbSNP 155 track set contains **All dbSNP (155)** and **Common dbSNP (15
 
 ## Register the track set
 
-Select **Add tracks** and **Add dbSNP 155 track set** in the web app. Embedded hosts can initialize a browser store with both tracks and the set.
+Embedded hosts can use `createDbSnpTrackSet` to initialize a browser store with both tracks and the set.
 
 ```ts
 import { createTrackStore } from "@weng-lab/genomebrowser";
