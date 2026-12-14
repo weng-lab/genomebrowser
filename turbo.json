@@ -80,6 +80,7 @@
     "//#lint:policy": {
       "inputs": [
         "lint/**",
+        ".agents/skills/github-contribution/scripts/**",
         ".oxlintrc.json",
         "package.json",
         "pnpm-workspace.yaml",
