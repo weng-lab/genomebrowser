@@ -129,7 +129,9 @@ const treeItem = (name: string) =>
  * waits for its tracks.
  */
 async function openLibraryCollection(group: string, name: string, firstTrack: string) {
-  await click((await treeItem(group)).querySelector(".MuiTreeItem-content"));
+  // The group's arrow opens it in the tree without showing its own page, which lists every one
+  // of its collections.
+  await click((await treeItem(group)).querySelector(".MuiTreeItem-iconContainer"));
   await click((await treeItem(name)).querySelector(".MuiTreeItem-content"));
   await vi.waitFor(() => expect(() => row(firstTrack)).not.toThrow());
 }
@@ -266,7 +268,7 @@ it("ends a question about removing when another session opens, removing nothing"
   };
   const other = server.add("Other", { ...session, tracks: [...session.tracks, copy] });
   const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
-  await openLibraryCollection("Gene annotations", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
   await click(toggle(gencode50));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
     "The session shows this file in 2 tracks",
@@ -292,7 +294,7 @@ it("ends a question about removing when another session opens, removing nothing"
   expect(savedTitles(id)).toContain("Red GENCODE");
 });
 
-it("says why tracks can't be added: no session open, files it has, or no room", async () => {
+it("says tracks can't be added without a session open", async () => {
   // Without a session there is no column, and nothing to add to.
   await visitCollections();
   await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
@@ -300,9 +302,10 @@ it("says why tracks can't be added: no session open, files it has, or no room", 
   await click(checkbox(gencode40));
   expect(addButton()?.textContent).toBe("Add to session");
   expect(addButton()?.disabled).toBe(true);
+});
 
+it("says when the session has no room for the tracks", async () => {
   // A session two tracks from its limit of 50.
-  act(() => root?.render(null));
   const filler = Array.from({ length: 45 }, (_, index) => ({
     type: "bigwig",
     base: {

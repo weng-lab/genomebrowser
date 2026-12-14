@@ -247,7 +247,8 @@ it("saves copies of the session's file tracks to the default collection", async 
   expect(labeled("Coordinates")).toBeNull();
   await click(button("Save 2 tracks"));
 
-  await vi.waitFor(() => expect(server.collections).toHaveLength(1));
+  // The server's first lookup of where tracks came from reads every Library file.
+  await vi.waitFor(() => expect(server.collections).toHaveLength(1), { timeout: 4000 });
   expect(server.collections[0]).toMatchObject({
     name: "Default collection",
     tracks: [
