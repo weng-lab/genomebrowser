@@ -30,10 +30,14 @@ Every current public export has one canonical destination below.
 | Browser controls    | `NavigationAction`                                        | [Navigation actions](01-browserControls/NavigationButton.md#navigationaction)                                         |
 | Browser controls    | `SelectionControls`, `SelectionControlsProps`             | [Selection controls](01-browserControls/SelectionControls.md#selectioncontrolsprops)                                  |
 | Browser controls    | `DownloadImageDialog`, `DownloadImageDialogProps`         | [Download image dialog](01-browserControls/DownloadImageDialog.md#downloadimagedialogprops)                           |
+| Browser controls    | `DownloadImageForm`, `DownloadImageFormProps`             | [Download image form](01-browserControls/DownloadImageForm.md#downloadimageformprops)                                 |
+| Browser controls    | `DownloadImageChoices`                                    | [Download image choices](01-browserControls/DownloadImageForm.md#downloadimagechoices)                                |
 | Highlights          | `HighlightDialog`, `HighlightDialogProps`                 | [Highlight dialog](02-highlights/HighlightDialog.md#highlightdialogprops)                                             |
 | Highlights          | `HighlightForm`, `HighlightFormProps`                     | [Highlight form](02-highlights/HighlightForm.md#highlightformprops)                                                   |
 | Chromosome overview | `Cytobands`, `CytobandsProps`                             | [Cytobands](04-chromosomeOverview/Cytobands.md#cytobandsprops)                                                        |
 | Track sorting       | `TrackSortDialog`, `TrackSortDialogProps`                 | [TrackSortDialog](06-trackSorting/TrackSortDialog.md#tracksortdialogprops)                                            |
+| Track sorting       | `TrackSortForm`, `TrackSortFormProps`                     | [TrackSortForm](06-trackSorting/TrackSortForm.md#tracksortformprops)                                                  |
+| Track sorting       | `TrackSortLevel`                                          | [Sort levels](06-trackSorting/TrackSortForm.md#tracksortlevel)                                                        |
 | Track sorting       | `TrackSortOption`                                         | [Sort options](06-trackSorting/TrackSortDialog.md#tracksortoption)                                                    |
 | Track sorting       | `TrackSortValue`                                          | [Sort values](06-trackSorting/TrackSortDialog.md#tracksortvalue)                                                      |
 | Track sorting       | `applyTrackSort`                                          | [Sorting without the dialog](06-trackSorting/TrackSortDialog.md#applytracksort)                                       |

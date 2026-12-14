@@ -12,7 +12,7 @@ Settings and MCP remote control lets a signed-in user allow or disallow AI agent
 ## How to get to it (user POV)
 
 - Click `Settings` at the bottom of the left navigation rail (or visit `/settings`) and toggle `Allow agents to control my open session`.
-- On `/browser/<id>`, view the `AI Assist` right panel (open by default; toggle with `Hide AI Assist panel (Ctrl+Alt+B)` / `Show AI Assist panel (Ctrl+Alt+B)` or `Ctrl+Alt+B`).
+- On `/browser/<id>`, the right panel starts hidden; click the title row's `AI Assist` button to view the `AI Assist` tab. That button shows or hides it; `Ctrl+Alt+B` or the far-right `Show right panel` / `Hide right panel` toggle shows or hides the whole right panel.
 - Connect an MCP client to `http://localhost:<port>/api/mcp` with `Authorization: Bearer <clerk-session-token>` and the open session's `sessionId` from `/browser/<id>`.
 
 ## Driving it with verify-web
@@ -24,7 +24,7 @@ Preconditions:
 - A session is open at `/browser/<id>` (capture `<id>` from `verify-web.mjs browser get url`).
 
 - **Confirm unauthenticated MCP rejection.** From the shell, probe `/api/mcp` without a token: `curl -sS -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3099/api/mcp -H "Content-Type: application/json" -d '{}'`. Output must be `401`.
-- **Confirm default connected status in AI Assist.** With a session open at `/browser/<id>` (new accounts start with Remote Control enabled and `AI Assist` open), wait for `verify-web.mjs browser wait --text "Connected. MCP tools called with sessionId"`. The panel displays the active session's ID.
+- **Confirm default connected status in AI Assist.** With a session open at `/browser/<id>` (new accounts start with Remote Control enabled), click the title row's `AI Assist` button and wait for `verify-web.mjs browser wait --text "Connected. MCP tools called with sessionId"`. The panel displays the active session's ID.
 - **Run an MCP round-trip (`list_tracks` and `set_region`).** Obtain a short-lived Bearer token in memory (`TOKEN="$(.agents/skills/verify-web/scripts/verify-web.mjs mcp-token)"`), then send a JSON-RPC `tools/call` request to `http://localhost:3099/api/mcp` with `Accept: application/json, text/event-stream`, `Content-Type: application/json`, and `Authorization: Bearer $TOKEN` calling `list_tracks` (returns the open session's tracks) and `set_region` (moves the open tab to `chr12:53385000-53400000`). Confirm the response succeeds and the live browser toolbar immediately reflects the new `chr12` coordinates.
 - **Toggle Remote Control off and verify persistence.** Click `Settings` in the navigation rail (`verify-web.mjs browser find role link click --name "Settings" --exact`). Wait for the switch `Allow agents to control my open session` to finish loading, click it off (`verify-web.mjs browser find role switch click --name "Allow agents to control my open session"`), wait for `Off`, reload (`verify-web.mjs browser reload`), and confirm the switch remains unchecked. Return to `Browser` (`verify-web.mjs browser find role link click --name "Browser" --exact`) and confirm `AI Assist` reads `Remote control is off. Turn it on in Settings.`.
 - **Restore default setting.** Return to `/settings` and toggle `Allow agents to control my open session` back on so subsequent verification runs start from the account default.
@@ -32,7 +32,7 @@ Preconditions:
 
 ## Gotchas
 
-- New accounts start with Remote Control enabled (`Allow agents to control my open session` checked) and the `AI Assist` panel expanded.
+- New accounts start with Remote Control enabled (`Allow agents to control my open session` checked). The right panel starts hidden, but `AI Assist` holds the session's connection before its tab is opened.
 - Always send MCP requests to the same verification server port that hosts the open browser tab so the command reaches that tab's connection.
 - Only one tab per session ID holds the agent connection, which AI Assist chat and browser-only tools (`export_image`, `add_tracks_from_urls`, `take_control`, `release_control`) need; another tab of the same session stays at `Connecting… If this session is open in another tab, close that tab…`. State tools (`set_region`, `list_tracks`, `sort_tracks`, `set_track_metadata`) run on the server whether or not a tab is open, and every open tab of the session shows their result. `add_tracks_from_urls` replies only after the session has saved the new tracks, so a state tool called right after it (such as `set_track_metadata` on a new track) finds them; if the session cannot save them it replies `NOT_SAVED`.
 - The Remote Control preference belongs to the signed-in account, not the session. Restore it to the default (`on`) if you toggle it off during verification.

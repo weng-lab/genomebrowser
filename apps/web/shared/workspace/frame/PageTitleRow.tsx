@@ -14,6 +14,8 @@ type PageTitleRowProps = {
   actions?: ReactNode;
   /** Set when the row sits beside the side bar, under the left panel toggle. */
   clearLeftToggle: boolean;
+  /** Set when the row reaches the window's right edge, under the right panel toggle. */
+  clearRightToggle: boolean;
   /** Set while a panel toggle animates, so the padding slides with the panel. */
   animate: boolean;
 };
@@ -25,10 +27,14 @@ export function PageTitleRow({
   heading,
   actions,
   clearLeftToggle,
+  clearRightToggle,
   animate,
 }: PageTitleRowProps) {
   return (
-    <Box component="header" sx={titleRowSx({ clearLeft: clearLeftToggle, animate })}>
+    <Box
+      component="header"
+      sx={titleRowSx({ clearLeft: clearLeftToggle, clearRight: clearRightToggle, animate })}
+    >
       {heading ?? (
         <Breadcrumbs aria-label="Breadcrumb" sx={{ minWidth: 0, typography: "body2" }}>
           <Typography

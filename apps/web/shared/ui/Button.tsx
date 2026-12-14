@@ -5,8 +5,8 @@ import type { ButtonProps as MuiButtonProps } from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ElementType } from "react";
-import { tokens } from "./tokens";
 import { sxEntries } from "./sx";
+import { baseButtonSx } from "./tokens";
 
 export type ButtonVariant =
   | "primary"
@@ -45,15 +45,6 @@ const muiMapping: Record<
   "danger-outline": { variant: "outlined", color: "error" },
   "danger-ghost": { variant: "text", color: "error" },
 };
-
-const baseButtonSx = {
-  px: 1.5,
-  borderRadius: tokens.radius.button,
-  textTransform: "none",
-  typography: "body2",
-  fontWeight: "fontWeightMedium",
-  whiteSpace: "nowrap",
-} as const;
 
 /**
  * The app's standard button primitive: sentence-case, rounded, flat (`disableElevation`), with

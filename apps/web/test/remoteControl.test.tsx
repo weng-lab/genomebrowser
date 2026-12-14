@@ -63,6 +63,8 @@ const text = () => document.body.textContent ?? "";
 const heading = () => document.querySelector("h1")?.textContent;
 const region = () =>
   document.querySelector('[aria-label^="Edit region"] .MuiTypography-body2')?.textContent;
+/** The parts the control lock holds: inert and busy, unlike the hidden right panel, which is only inert. */
+const lockedParts = () => document.querySelectorAll('[inert][aria-busy="true"]').length;
 const latest = () => Stream.opened.at(-1)!;
 const reply = (call = 0) => JSON.parse(server.replies.mock.calls[call][1].body as string);
 function click(selector: string) {
@@ -250,6 +252,8 @@ it("locks the browser while an agent holds control, until it releases it or the 
   await enableRemoteControl();
   await act(async () => route.back());
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  // Show the agent panel, which the right panel starts without.
+  await click("header button[aria-pressed]");
   const control = (name: string, id: string) =>
     act(async () =>
       latest().send({ commandId: id, name, expiresAt: Date.now() + 5000, params: {} }),
@@ -258,7 +262,7 @@ it("locks the browser while an agent holds control, until it releases it or the 
   const locked = () =>
     Boolean(document.querySelector("main [inert]")) &&
     Boolean(document.querySelector("#left-panel [inert]"));
-  const unlocked = () => document.querySelectorAll("[inert]").length === 0;
+  const unlocked = () => lockedParts() === 0;
   expect(unlocked()).toBe(true);
 
   await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e01");
@@ -277,17 +281,27 @@ it("locks the browser while an agent holds control, until it releases it or the 
   await control("release_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e02");
   await vi.waitFor(() => expect(unlocked()).toBe(true));
 
+  // A tool tab that changes the session locks with the browser, while AI Assist stays usable.
   // A dialog the user had open, which renders outside the locked browser, closes.
-  await act(async () =>
-    [...document.querySelectorAll("button")]
-      .find((button) => button.textContent === "Sort tracks")!
-      .click(),
-  );
+  const toolbarButton = (label: string) =>
+    [...document.querySelectorAll("button")].find((button) => button.textContent === label)!;
+  await act(async () => toolbarButton("Sort tracks").click());
+  const sortTab = () =>
+    document.querySelector('#right-panel [role="tabpanel"]:not([inert]) [aria-busy="true"]');
+  expect(document.querySelector("#right-panel")?.textContent).toContain("Apply order");
+  expect(sortTab()).toBeNull();
+  await act(async () => toolbarButton("Add tracks").click());
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
 
   await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e03");
   await vi.waitFor(() => expect(locked()).toBe(true));
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  expect(sortTab()?.hasAttribute("inert")).toBe(true);
+  expect(sortTab()?.textContent).toContain("Apply order");
+  const assistTab = [...document.querySelectorAll('#right-panel [role="tab"]')].find(
+    (tab) => tab.textContent === "AI Assist",
+  )!;
+  expect(assistTab.closest("[inert]")).toBeNull();
   await act(async () =>
     [...document.querySelectorAll("button")]
       .find((button) => button.textContent === "Take back control")!
@@ -304,7 +318,7 @@ it("lets only the agent holding control give it back", async () => {
     act(async () =>
       latest().send({ commandId: id, name, expiresAt: Date.now() + 5000, params: {}, agent }),
     );
-  const held = () => document.querySelectorAll("[inert]").length > 0;
+  const held = () => lockedParts() > 0;
 
   // An agent connected another way holds control; the agent panel's run ending does not lift it.
   await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e11");
@@ -337,10 +351,10 @@ it("gives control back when remote control detaches from the session", async () 
       params: {},
     }),
   );
-  await vi.waitFor(() => expect(document.querySelectorAll("[inert]").length).toBeGreaterThan(0));
+  await vi.waitFor(() => expect(lockedParts()).toBeGreaterThan(0));
   await act(async () => route.push(`/browser/${beta}`));
   await vi.waitFor(() => expect(heading()).toBe("Beta"));
-  expect(document.querySelectorAll("[inert]").length).toBe(0);
+  expect(lockedParts()).toBe(0);
 });
 
 it("rejects unknown, server-only, invalid, and expired commands on the tab stream", async () => {
@@ -1022,7 +1036,7 @@ it("detaches once the session's edits can no longer be saved", async () => {
       params: {},
     }),
   );
-  await vi.waitFor(() => expect(document.querySelectorAll("[inert]").length).toBeGreaterThan(0));
+  await vi.waitFor(() => expect(lockedParts()).toBeGreaterThan(0));
   server.stored.delete(alpha);
   await click('button[aria-label="Highlight"]');
   await vi.waitFor(() => expect(stream.closed).toBe(true));
@@ -1030,7 +1044,7 @@ it("detaches once the session's edits can no longer be saved", async () => {
     "This session's changes can no longer be saved, so agents cannot control it.",
   );
   // No agent reaches the session now, so it holds nothing.
-  expect(document.querySelectorAll("[inert]").length).toBe(0);
+  expect(lockedParts()).toBe(0);
   await addTracks([{ url: `${dataHost}/signal.bw` }]);
   expect(reply(1).result).toMatchObject({ ok: false, code: "SESSION_CLOSED" });
   expect(Stream.opened).toEqual([stream]);

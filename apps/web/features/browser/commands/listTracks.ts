@@ -1,3 +1,4 @@
+import { getTrackBlocks } from "@weng-lab/genomebrowser/track-order";
 import { z } from "zod";
 import { defineStateCommand } from "./define";
 import { metadataValueSchema } from "./trackMetadataSchema";
@@ -20,7 +21,12 @@ export const listTracks = defineStateCommand({
     ),
   }),
   run(snapshot) {
-    const pinned = new Set(snapshot.pinnedTrackIds);
+    const blocks = getTrackBlocks({
+      order: snapshot.tracks.map(({ base }) => base.id),
+      trackSets: snapshot.trackSets ?? [],
+      pinnedTrackIds: snapshot.pinnedTrackIds,
+    });
+    const pinned = new Set(blocks.flatMap((block) => (block.pinned ? block.trackIds : [])));
     return {
       ok: true,
       value: {

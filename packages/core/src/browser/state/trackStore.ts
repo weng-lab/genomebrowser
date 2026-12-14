@@ -21,7 +21,8 @@ import {
   validateTrackSets,
   retainTrackMembership,
   ungroupReducedTrackSets,
-  orderTrackSets,
+  getOrderedTracks,
+  validateTrackIds,
   isContiguousOrder,
 } from "./trackSets";
 import type { TrackSet, TrackSetInput } from "./trackSets";
@@ -88,7 +89,10 @@ export function createTrackStore<
 >(options: TrackStoreOptions<Modules, Track>): TrackStoreInstance<Modules> {
   const registry = createModuleRegistry(options.modules);
   const initialTracks = validateTracks(options.tracks ?? [], registry);
-  assertUniqueTrackIds(initialTracks);
+  const ids = validateTrackIds(initialTracks);
+  if (!ids.ok) {
+    throw new Error(ids.error);
+  }
 
   const trackSets = (options.trackSets ?? []).map((input) => {
     const parsed = parseTrackSet(input);
@@ -107,7 +111,7 @@ export function createTrackStore<
 
   return create<TrackStore<Modules>>((setState, get) => {
     function commitMembership(tracks: AnyTrackInstance[]): TrackMutationResult {
-      const result = getUniqueTrackIdsResult(tracks);
+      const result = validateTrackIds(tracks);
       if (!result.ok) {
         return result;
       }
@@ -399,15 +403,6 @@ export function createTrackStore<
   });
 }
 
-function getOrderedTracks(
-  tracks: AnyTrackInstance[],
-  pinnedTrackIds: readonly string[],
-  trackSets: readonly TrackSet[] = [],
-) {
-  const ordered = orderTrackSets(tracks, pinnedTrackIds, trackSets);
-  return { tracks: ordered, order: ordered.map(getTrackId) };
-}
-
 type ValidatedTrackResult =
   | { ok: true; track: AnyTrackInstance }
   | MutationFailure<TrackMutationErrorCode>;
@@ -498,25 +493,6 @@ function getValidatedTracks(
     validatedTracks.push(result.track);
   }
   return { ok: true, tracks: validatedTracks };
-}
-
-function getUniqueTrackIdsResult(tracks: AnyTrackInstance[]): TrackMutationResult {
-  const ids = new Set<string>();
-  for (const track of tracks) {
-    const id = getTrackId(track);
-    if (ids.has(id)) {
-      return mutationError("DUPLICATE_TRACK_ID", `Duplicate track id: ${id}`);
-    }
-    ids.add(id);
-  }
-  return mutationOk;
-}
-
-function assertUniqueTrackIds(tracks: AnyTrackInstance[]) {
-  const result = getUniqueTrackIdsResult(tracks);
-  if (!result.ok) {
-    throw new Error(result.error);
-  }
 }
 
 function getValidOrderResult(

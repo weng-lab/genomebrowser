@@ -3,6 +3,7 @@ import { BrowserCanvas } from "./BrowserCanvas";
 import { TRACK_SET_GUTTER_WIDTH } from "./track-row/layout/trackLayout";
 import { BrowserProvider } from "./state/BrowserContext";
 import { TrackDragProvider } from "./track-row/reorder/TrackDragProvider";
+import type { TrackSetSettingsHost, TrackSettingsHost } from "./settings/types";
 import type { BrowserStoreInstance } from "./state/browserStore";
 import type { TrackStoreInstance } from "./state/trackStore";
 import { useContainerWidth } from "./viewport/useContainerWidth";
@@ -18,6 +19,17 @@ export type GenomeBrowserProps = {
   style?: CSSProperties;
   /** Receives the browser's `<svg>` while it is rendered, such as for `exportBrowserImage`. */
   svgRef?: Ref<SVGSVGElement>;
+  /**
+   * Shows track settings in the host's elements, such as an app's side panel, instead of the
+   * browser's window. A track's gear calls `onOpen`; each entry of `containers` then shows
+   * that track's settings. Track set settings keep the window unless `trackSetSettings` is given.
+   */
+  trackSettings?: TrackSettingsHost;
+  /**
+   * Shows track set settings in the host's elements instead of the browser's window, as
+   * `trackSettings` does for tracks. A track set's settings control calls `onOpen`.
+   */
+  trackSetSettings?: TrackSetSettingsHost;
 };
 
 export function GenomeBrowser({
@@ -28,6 +40,8 @@ export function GenomeBrowser({
   className,
   style,
   svgRef,
+  trackSettings,
+  trackSetSettings,
 }: GenomeBrowserProps) {
   const useBrowserStore = browserStore;
   const useTrackStore = trackStore;
@@ -79,6 +93,8 @@ export function GenomeBrowser({
               gutterWidth={gutterWidth}
               scale={scale}
               svgRef={svgRef}
+              trackSettings={trackSettings}
+              trackSetSettings={trackSetSettings}
             />
           </TrackDragProvider>
         </BrowserProvider>

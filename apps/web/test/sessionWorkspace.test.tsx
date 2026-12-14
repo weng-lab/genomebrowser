@@ -20,6 +20,17 @@ let server: SessionServer;
 let probe: Probe | undefined;
 
 const defaults = () => snapshot(createStores("hg38")!);
+const tabTitles = () =>
+  [...document.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
+/** Opens the settings of the track set titled `title` in a right panel tab, from its menu. */
+async function openTrackSetSettings(title: string) {
+  await act(async () =>
+    document
+      .querySelector(`[aria-label="Actions for track set ${title}"]`)!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true })),
+  );
+  await click(document.querySelector(`[aria-label="Settings for track set ${title}"]`));
+}
 const text = () => document.body.textContent ?? "";
 const heading = () => document.querySelector("h1")?.textContent;
 const region = () =>
@@ -80,6 +91,8 @@ const railButton = (label: string) =>
   document.querySelector<HTMLButtonElement>(
     `nav[aria-label="Workspace"] button[aria-label="${label}"]`,
   );
+const launcherEntries = () =>
+  [...document.querySelectorAll('#right-panel [role="menuitem"]')].map((item) => item.textContent);
 const leftPanelTitle = () => document.querySelector("#left-panel h2")?.textContent;
 const newSessionForm = () => document.querySelector('form[aria-label="New session"]');
 const withText = (selector: string, content: string) =>
@@ -987,11 +1000,13 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
     );
 
     await click(withText("button", "Sort tracks"));
+    // The sort opens as a right panel tab, not a dialog.
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
     if (grouped) {
       expect(text()).toContain("Track sets move together");
     }
     const picker = document.querySelector<HTMLInputElement>(
-      '[role="dialog"] input[role="combobox"]',
+      '#right-panel [role="tabpanel"]:not([inert]) input[role="combobox"]',
     )!;
     await act(async () => {
       picker.focus();
@@ -1012,8 +1027,100 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
         ? ["GENCODE 50 basic", "Human cCREs", "Coordinates"]
         : ["Coordinates", "GENCODE 50 basic", "Human cCREs"],
     );
+    // The tab stays open beside the sorted browser.
+    expect(text()).toContain("Order applied.");
+    // Closing it and opening it again starts from the sort last applied.
+    await click(document.querySelector('#right-panel [title="Close Sort tracks"]'));
+    expect(text()).not.toContain("Apply order");
+    await click(withText("button", "Sort tracks"));
+    const priority = [
+      ...document.querySelectorAll('[aria-label="Sort priority"] .MuiListItemText-primary'),
+    ];
+    expect(priority.map((label) => label.textContent)).toEqual(["Replicate"]);
   },
 );
+
+it("opens each track's settings in a right panel tab of its own, which closes once the track is removed", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const rightTabs = () =>
+    [...document.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
+  const shownTab = () => document.querySelector('#right-panel [role="tabpanel"]:not([inert])');
+  const openSettings = async (title: string) => {
+    await click(document.querySelector(`button[aria-label="Actions for track ${title}"]`));
+    await click(document.querySelector(`button[aria-label="Settings for ${title}"]`));
+  };
+
+  await openSettings("GENCODE 50 basic");
+  await openSettings("Human cCREs");
+  await openSettings("GENCODE 50 basic");
+  expect(rightTabs()).toEqual(["GENCODE 50 basic", "Human cCREs"]);
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(document.activeElement?.textContent).toBe("GENCODE 50 basic");
+  // The launcher offers the browser's tools, not every track's settings.
+  await click(document.querySelector('#right-panel button[aria-label="New tab"]'));
+  expect(launcherEntries()).toEqual(["AI Assist", "Download image", "Sort tracks"]);
+
+  await click(withText('#right-panel [role="tab"]', "GENCODE 50 basic"));
+  await click(shownTab()?.querySelector('button[aria-label="Remove track"]'));
+  expect(rightTabs()).toEqual(["Human cCREs", "New tab"]);
+  expect(shownTab()?.querySelector("h2")?.textContent).toBe("Human cCREs");
+
+  // Settings belong to the open session's tracks, so switching sessions closes them.
+  await openSessions();
+  await click(link("Beta"));
+  await vi.waitFor(() => expect(heading()).toBe("Beta"));
+  expect(rightTabs()).toEqual(["New tab"]);
+});
+
+it("opens Download image as a right panel tab that keeps its choices for each session", async () => {
+  const a = server.add("Alpha", defaults());
+  server.add("Beta", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const rightTabs = () =>
+    [...document.querySelectorAll('#right-panel [role="tab"]')].map((tab) => tab.textContent);
+  const shownTab = () =>
+    document.querySelector('#right-panel [role="tabpanel"]:not([inert])')?.textContent;
+
+  // The right panel starts hidden; the tab opens in the launcher's place and shows it.
+  await click(withText("button", "Download"));
+  expect(rightTabs()).toEqual(["Download image"]);
+  // Opening it moves focus there, as opening the dialog did.
+  expect(document.activeElement?.textContent).toBe("Download image");
+  expect(shownTab()).toContain("Download SVG");
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+  // Closing it and opening it again keeps the choices.
+  const png = () =>
+    document.querySelector<HTMLInputElement>('#right-panel input[type="radio"][value="png"]')!;
+  await click(png());
+  await click(document.querySelector('#right-panel [title="Close Download image"]'));
+  expect(rightTabs()).toEqual(["New tab"]);
+  await click(withText("button", "Download"));
+  expect(png().checked).toBe(true);
+  expect(shownTab()).toContain("Download PNG");
+
+  // The tab downloaded Alpha's browser, so Beta starts without it, and with the usual choices.
+  await openSessions();
+  await click(link("Beta"));
+  await vi.waitFor(() => expect(heading()).toBe("Beta"));
+  expect(rightTabs()).toEqual(["New tab"]);
+  await click(withText("button", "Download"));
+  expect(shownTab()).toContain("Download SVG");
+  // The launcher offers it too while a session is open.
+  await click(document.querySelector('#right-panel button[aria-label="New tab"]'));
+  expect(launcherEntries()).toContain("Download image");
+
+  // Returning to Alpha restores its tabs and the choices made in them.
+  await openSessions();
+  await click(link("Alpha"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  expect(rightTabs()).toEqual(["Download image"]);
+  expect(png().checked).toBe(true);
+});
 
 it("asks a signed-out user to sign in", async () => {
   server.user = null;
@@ -1023,6 +1130,9 @@ it("asks a signed-out user to sign in", async () => {
   await openSessions();
   expect(text()).toContain("Sign in to save sessions.");
   expect(menuItem("New session")?.getAttribute("aria-disabled")).toBe("true");
+  // The browser's tools work on an open session, so the launcher offers only AI Assist.
+  await click(document.querySelector('button[aria-label="Show right panel"]'));
+  expect(launcherEntries()).toEqual(["AI Assist"]);
 });
 
 // Session title subscriptions: a region edit changes neither the open session's name nor
@@ -1197,11 +1307,14 @@ it("saves child sorting from set settings and gutter visibility changes", async 
   await act(async () => {
     settings!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
+  // The settings open in a right panel tab, not a window.
+  const settingsTab = '#right-panel [role="tabpanel"]:not([inert])';
   await vi.waitFor(() =>
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Annotations"),
+    expect(document.querySelector(`${settingsTab} h2`)?.textContent).toBe("Annotations"),
   );
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
   const direction = [
-    ...document.querySelectorAll<HTMLElement>('[role="dialog"] [role="combobox"]'),
+    ...document.querySelectorAll<HTMLElement>(`${settingsTab} [role="combobox"]`),
   ].find((select) =>
     select
       .getAttribute("aria-labelledby")
@@ -1210,7 +1323,7 @@ it("saves child sorting from set settings and gutter visibility changes", async 
   )!;
   await act(async () => direction.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
   await click(withText('[role="option"]', "Descending"));
-  await click(withText('[role="dialog"] button', "Sort tracks in set"));
+  await click(withText(`${settingsTab} button`, "Sort tracks in set"));
   await vi.waitFor(() =>
     expect(server.stored.get(id)!.snapshot.tracks.map(({ base }) => base.id)).toEqual([
       "ruler",
@@ -1218,7 +1331,7 @@ it("saves child sorting from set settings and gutter visibility changes", async 
       "genes",
     ]),
   );
-  await click(withText('[role="dialog"] button', "Close"));
+  await click(document.querySelector('#right-panel [title="Close Annotations"]'));
   await act(async () => {
     document
       .querySelector('[aria-label="Show track set Annotations"]')!
@@ -1250,14 +1363,15 @@ it.each(["Remove track set", "Remove from track set"] as const)(
       expect(document.querySelector('[data-track-set-id="annotations"]')).not.toBeNull(),
     );
     expect(ccres()).toBeNull();
+    // The set's settings tab is open either way, and goes with the set.
+    await openTrackSetSettings("Annotations");
+    expect(tabTitles()).toContain("Annotations");
     if (action === "Remove track set") {
-      await act(async () =>
-        document
-          .querySelector('[aria-label="Actions for track set Annotations"]')!
-          .dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true })),
+      await click(
+        document.querySelector(
+          '#right-panel [role="tabpanel"]:not([inert]) button[aria-label="Remove track set"]',
+        ),
       );
-      await click(document.querySelector('[aria-label="Settings for track set Annotations"]'));
-      await click(withText('[role="dialog"] button', action));
     } else {
       await act(async () =>
         document
@@ -1267,6 +1381,7 @@ it.each(["Remove track set", "Remove from track set"] as const)(
       await click(withText('[role="menuitem"]', action));
     }
     expect(ccres()).not.toBeNull();
+    expect(tabTitles()).not.toContain("Annotations");
     await vi.waitFor(() => {
       const saved = server.stored.get(id)!.snapshot;
       expect(saved.trackSets ?? []).toEqual([]);
@@ -1279,6 +1394,72 @@ it.each(["Remove track set", "Remove from track set"] as const)(
     expect(document.querySelector('[data-track-set-id="annotations"]')).toBeNull();
   },
 );
+
+it("closes a track set's tab when a change from another browser tab removes the set and groups others", async () => {
+  // The session's update stream, so the test can announce a save from another browser tab.
+  const streams: EventTarget[] = [];
+  vi.stubGlobal(
+    "EventSource",
+    class extends EventTarget {
+      onopen = null;
+      onerror = null;
+      constructor() {
+        super();
+        streams.push(this);
+      }
+      close() {}
+    },
+  );
+  const initial = defaults();
+  const id = server.add("Grouped session", {
+    ...initial,
+    trackSets: [
+      { id: "annotations", title: "Annotations", trackIds: ["genes", "ccres"], visible: true },
+    ],
+  });
+  await visit(`/browser/${id}`);
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-track-set-id="annotations"]')).not.toBeNull(),
+  );
+  await openTrackSetSettings("Annotations");
+  expect(tabTitles()).toContain("Annotations");
+
+  // The other tab removed the set, then grouped two other tracks, which got an id of their own.
+  const stored = server.stored.get(id)!;
+  const copies = initial.tracks
+    .filter(({ base }) => base.id === "genes" || base.id === "ccres")
+    .map((track) => ({
+      ...track,
+      base: { ...track.base, id: `${track.base.id}-copy`, title: `${track.base.title} copy` },
+    }));
+  stored.snapshot = {
+    ...stored.snapshot,
+    tracks: [...stored.snapshot.tracks, ...copies],
+    trackSets: [
+      {
+        id: "track-set-0a1b2c3d4e5f",
+        title: "Copies",
+        trackIds: copies.map(({ base }) => base.id),
+        visible: true,
+      },
+    ],
+  };
+  stored.revision += 1;
+  await act(async () => {
+    for (const stream of streams) {
+      stream.dispatchEvent(
+        new MessageEvent("updated", {
+          data: JSON.stringify({ type: "updated", revision: stored.revision }),
+        }),
+      );
+    }
+  });
+  await vi.waitFor(() =>
+    expect(document.querySelector('[aria-label="Actions for track set Copies"]')).not.toBeNull(),
+  );
+  expect(tabTitles()).not.toContain("Copies");
+  expect(tabTitles()).not.toContain("Annotations");
+});
 
 // Switching the left panel renders the frame around the browser, not the browser itself.
 it("budgets the browser when the side bar switches the left panel", async () => {

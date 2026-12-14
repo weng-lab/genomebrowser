@@ -4,6 +4,7 @@ import {
   TrackHeightSettings,
   TrackRowLayoutSettings,
   TrackSettingsColorField,
+  TrackSettingsColorFieldProvider,
   TrackSettingsFieldGrid,
   TrackSettingsFieldRow,
   TrackSettingsFullRow,
@@ -16,6 +17,7 @@ import {
 } from "@weng-lab/genomebrowser-tracks/shared";
 import type {
   TrackSettingsColorFieldProps,
+  TrackSettingsColorFieldProviderProps,
   TrackSettingsFieldGridProps,
   TrackSettingsFieldRowProps,
   TrackSettingsFullRowProps,
@@ -34,6 +36,7 @@ describe("public track settings authoring API", () => {
       TrackHeightSettings,
       TrackRowLayoutSettings,
       TrackSettingsColorField,
+      TrackSettingsColorFieldProvider,
       TrackSettingsFieldGrid,
       TrackSettingsFieldRow,
       TrackSettingsFullRow,
@@ -54,6 +57,9 @@ describe("public track settings authoring API", () => {
     expectTypeOf(TrackSettingsColorField)
       .parameter(0)
       .toEqualTypeOf<TrackSettingsColorFieldProps>();
+    expectTypeOf(TrackSettingsColorFieldProvider)
+      .parameter(0)
+      .toEqualTypeOf<TrackSettingsColorFieldProviderProps>();
     expectTypeOf(TrackSettingsFieldGrid).parameter(0).toEqualTypeOf<TrackSettingsFieldGridProps>();
     expectTypeOf(TrackSettingsFieldRow).parameter(0).toEqualTypeOf<TrackSettingsFieldRowProps>();
     expectTypeOf(TrackSettingsFullRow).parameter(0).toEqualTypeOf<TrackSettingsFullRowProps>();

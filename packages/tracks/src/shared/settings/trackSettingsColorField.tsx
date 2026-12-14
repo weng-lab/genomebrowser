@@ -4,7 +4,8 @@ import InputAdornment from "@mui/material/InputAdornment";
 import Popover from "@mui/material/Popover";
 import TextField from "@mui/material/TextField";
 import type { TrackMutationResult } from "@weng-lab/genomebrowser";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { HexColorPicker } from "react-colorful";
 import { normalizeHexColor, validateHexColorDraft } from "./color";
 import { useDraftController } from "./draftInput";
@@ -26,8 +27,43 @@ type PickerSession = {
   externalColor: string;
 };
 
-/** A validated hexadecimal field with an accessible visual color picker. */
+const ColorFieldContext = createContext<ComponentType<TrackSettingsColorFieldProps> | undefined>(
+  undefined,
+);
+
+export type TrackSettingsColorFieldProviderProps = {
+  /** The control every `TrackSettingsColorField` below shows instead, given the field's props. */
+  component: ComponentType<TrackSettingsColorFieldProps>;
+  children: ReactNode;
+};
+
+/**
+ * Shows a host's own color control in place of every `TrackSettingsColorField` below it, such
+ * as in every module's settings form in an app's side panel.
+ */
+export function TrackSettingsColorFieldProvider({
+  component,
+  children,
+}: TrackSettingsColorFieldProviderProps) {
+  return <ColorFieldContext value={component}>{children}</ColorFieldContext>;
+}
+
+/**
+ * A validated hexadecimal field with an accessible visual color picker, or the host's control
+ * from `TrackSettingsColorFieldProvider`.
+ */
 export function TrackSettingsColorField(props: TrackSettingsColorFieldProps) {
+  const HostColorField = useContext(ColorFieldContext);
+  if (HostColorField) {
+    return (
+      // oxlint-disable-next-line react/static-components -- HostColorField is provided via context, not created during render.
+      <HostColorField
+        {...props}
+        // A disabled field commits nothing, whatever the host's control does while disabled.
+        onCommit={(color) => (props.disabled ? disabledColorFieldResult : props.onCommit(color))}
+      />
+    );
+  }
   return (
     <TrackSettingsColorFieldSession key={props.disabled ? "disabled" : "enabled"} {...props} />
   );
@@ -49,7 +85,7 @@ function TrackSettingsColorFieldSession(props: TrackSettingsColorFieldProps) {
     isEqual: colorsAreEqual,
     onCommit: (color) => {
       if (props.disabled) {
-        return { ok: false, code: "INTERACTION_BLOCKED", error: "The color field is disabled." };
+        return disabledColorFieldResult;
       }
       return props.onCommit(color);
     },
@@ -260,6 +296,12 @@ function TrackSettingsColorFieldSession(props: TrackSettingsColorFieldProps) {
     </>
   );
 }
+
+const disabledColorFieldResult: TrackMutationResult = {
+  ok: false,
+  code: "INTERACTION_BLOCKED",
+  error: "The color field is disabled.",
+};
 
 function colorsAreEqual(left: string, right: string) {
   const normalizedLeft = normalizeHexColor(left);

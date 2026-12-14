@@ -1,3 +1,4 @@
+import { validateTrackIds } from "@weng-lab/genomebrowser/track-order";
 import { z } from "zod";
 import type { TrackSet } from "@weng-lab/genomebrowser";
 import { regionSchema } from "./region";
@@ -44,24 +45,31 @@ export const browserSnapshotSchema = z
       selectionMode: z.enum(["pan", "zoom", "highlight"]),
       selectionHighlight: highlightStyleSchema,
     }),
-    tracks: z.array(
-      z.strictObject({
-        type: z.string().min(1),
-        base: z.strictObject({
-          id: z.string().min(1),
-          title: z.string().min(1),
-          display: z.string().min(1),
-          height: z.number().positive(),
-          color: hexColorSchema,
+    tracks: z
+      .array(
+        z.strictObject({
+          type: z.string().min(1),
+          base: z.strictObject({
+            id: z.string().min(1),
+            title: z.string().min(1),
+            display: z.string().min(1),
+            height: z.number().positive(),
+            color: hexColorSchema,
+          }),
+          config: z.record(z.string(), z.json()),
+          source: z.enum(["host", "user"]),
+          // Tracks saved before metadata, and tracks without any, have none.
+          metadata: z
+            .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+            .optional(),
         }),
-        config: z.record(z.string(), z.json()),
-        source: z.enum(["host", "user"]),
-        // Tracks saved before metadata, and tracks without any, have none.
-        metadata: z
-          .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
-          .optional(),
+      )
+      .superRefine((tracks, context) => {
+        const result = validateTrackIds(tracks);
+        if (!result.ok) {
+          context.addIssue({ code: "custom", message: result.error });
+        }
       }),
-    ),
     pinnedTrackIds: z.array(z.string().min(1)),
     // Sessions saved before region groups have none.
     regionGroups: z.array(regionGroupSchema).default([]),

@@ -31,6 +31,18 @@ export type SwatchPickerProps = {
    * other color. It shows a chosen custom color.
    */
   allowCustom?: boolean;
+  /**
+   * The + button's and its picker's name. Defaults to "Custom color". Name each row's own, such
+   * as "Custom clamp indicator color", where a form has several color rows.
+   */
+  customLabel?: string;
+  /** Grays the row and ignores choices. An open picker closes without applying. */
+  disabled?: boolean;
+  /**
+   * `spread` (the default) stretches the swatches across the row, for a narrow menu. `start`
+   * packs them at the left with even gaps, wrapping when the row is too narrow, for a form.
+   */
+  align?: "spread" | "start";
 };
 
 /**
@@ -46,9 +58,16 @@ export function SwatchPicker({
   allowNone = false,
   noneLabel = "No color",
   allowCustom = false,
+  customLabel = "Custom color",
+  disabled = false,
+  align = "spread",
 }: SwatchPickerProps) {
   // The + while it has the color picker open.
   const [customAnchor, setCustomAnchor] = useState<HTMLElement | null>(null);
+  // Disabling the row closes the picker, so its Apply cannot change what the row no longer may.
+  if (disabled && customAnchor !== null) {
+    setCustomAnchor(null);
+  }
   // Only hex can be shown as a custom color: MUI's color helpers throw on named colors.
   const custom =
     value !== null && isHexColor(value) && !colors.some(({ color }) => sameColor(color, value))
@@ -79,11 +98,22 @@ export function SwatchPicker({
   }
 
   return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+    <Box
+      sx={{
+        display: "flex",
+        flexWrap: align === "start" ? "wrap" : "nowrap",
+        alignItems: "center",
+        gap: 1,
+      }}
+    >
       <Box
         role="radiogroup"
         aria-label={label}
-        sx={{ display: "flex", flexGrow: 1, justifyContent: "space-between", gap: 0.25 }}
+        sx={
+          align === "start"
+            ? { display: "flex", flexWrap: "wrap", gap: 1 }
+            : { display: "flex", flexGrow: 1, justifyContent: "space-between", gap: 0.25 }
+        }
       >
         {options.map((option, index) => (
           <ButtonBase
@@ -93,6 +123,7 @@ export function SwatchPicker({
             aria-label={option.label}
             // One Tab stop: the checked option, or the first while none is.
             tabIndex={index === Math.max(checked, 0) ? 0 : -1}
+            disabled={disabled}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             sx={[swatchSx, ringSx(index === checked, option.value), colorDotSx(option.value)]}
@@ -102,9 +133,10 @@ export function SwatchPicker({
       {allowCustom ? (
         <>
           <ButtonBase
-            aria-label={custom === null ? "Custom color" : `Custom color, ${custom.toUpperCase()}`}
+            aria-label={custom === null ? customLabel : `${customLabel}, ${custom.toUpperCase()}`}
             aria-haspopup="dialog"
             aria-expanded={customAnchor !== null}
+            disabled={disabled}
             onClick={(event) => setCustomAnchor(event.currentTarget)}
             sx={[swatchSx, ringSx(custom !== null, custom), customSx(custom)]}
           >
@@ -113,8 +145,12 @@ export function SwatchPicker({
           <ColorPickerPopover
             anchor={customAnchor}
             initialColor={value ?? defaultPickerColor}
-            label="Custom color"
-            onApply={onChange}
+            label={customLabel}
+            onApply={(color) => {
+              if (!disabled) {
+                onChange(color);
+              }
+            }}
             onClose={() => setCustomAnchor(null)}
           />
         </>
@@ -131,6 +167,7 @@ const swatchSx = {
   height: 22,
   borderRadius: "50%",
   "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
+  "&.Mui-disabled": { opacity: 0.38 },
 } as const;
 
 /** A ring around the chosen swatch, in a light tint of its color, set off by a small gap. */

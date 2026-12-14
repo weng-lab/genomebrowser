@@ -8,6 +8,7 @@ import { InteractionShield } from "./overlays/InteractionShield";
 import { Highlights } from "./overlays/Highlights";
 import { ContextMenuController } from "./overlays/ContextMenuController";
 import { SettingsModalController } from "./overlays/SettingsModalController";
+import type { TrackSetSettingsHost, TrackSettingsHost } from "./settings/types";
 import { TrackStack } from "./track-row/TrackStack";
 import { useTrackLayout } from "./track-row/layout/useTrackLayout";
 import { RegionSelection } from "./viewport/RegionSelection";
@@ -20,11 +21,15 @@ export function BrowserCanvas({
   gutterWidth,
   scale,
   svgRef: hostSvgRef,
+  trackSettings,
+  trackSetSettings,
 }: {
   trackWidth: number;
   gutterWidth: number;
   scale: number;
   svgRef?: Ref<SVGSVGElement>;
+  trackSettings?: TrackSettingsHost;
+  trackSetSettings?: TrackSetSettingsHost;
 }) {
   const { useBrowserStore } = useGenomeBrowser();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -110,7 +115,10 @@ export function BrowserCanvas({
           ))}
         </svg>
         <ContextMenuController />
-        <SettingsModalController />
+        <SettingsModalController
+          trackSettings={trackSettings}
+          trackSetSettings={trackSetSettings}
+        />
       </BrowserSvgContext>
     </PanStatusContext>
   );

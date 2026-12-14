@@ -73,3 +73,19 @@ it("reads metadata, records, and zooms when the browser HTTP cache contains corr
     expect.objectContaining({ kind: "summary", mean: 1.1, validCount: 1800 }),
   ]);
 });
+
+it("keeps the primary and zoom indexes separate across alternating reads", async () => {
+  const fetch = serve();
+  const file = createBigBedFile({ url: "https://example.test/repeats.bb", schema: bed3Schema });
+  const region = { chromosome: "chr1", start: 0, end: 3000 };
+  const primary = await file.read(region);
+  const summary = await file.readZoomLevel(region, 1000);
+  expect(primary).toHaveLength(11);
+  expect(summary).toMatchObject([{ mean: 1.1 }]);
+
+  fetch.mockClear();
+  expect(await file.read(region)).toEqual(primary);
+  expect(await file.readZoomLevel(region, 1000)).toEqual(summary);
+  // Both indexes and the chromosome are cached. Only the two data blocks are fetched again.
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

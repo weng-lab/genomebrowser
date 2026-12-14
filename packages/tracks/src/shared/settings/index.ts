@@ -1,6 +1,12 @@
 export { TrackBaseSettings } from "./trackBaseSettings";
-export { TrackSettingsColorField } from "./trackSettingsColorField";
-export type { TrackSettingsColorFieldProps } from "./trackSettingsColorField";
+export {
+  TrackSettingsColorField,
+  TrackSettingsColorFieldProvider,
+} from "./trackSettingsColorField";
+export type {
+  TrackSettingsColorFieldProps,
+  TrackSettingsColorFieldProviderProps,
+} from "./trackSettingsColorField";
 export {
   TrackSettingsFieldGrid,
   TrackSettingsFieldRow,

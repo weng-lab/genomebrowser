@@ -51,7 +51,8 @@ export function TrackSortOptionPicker({
           onAdd(option.id);
         }
       }}
-      disabled={available.length === 0}
+      // Read-only rather than disabled, so it keeps focus after the last option is added.
+      readOnly={available.length === 0}
       size="small"
       sx={{ mb: 1.5 }}
       renderInput={(params) => (

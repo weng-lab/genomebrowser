@@ -21,6 +21,10 @@
     "transit": {
       "dependsOn": ["^transit"]
     },
+    "@weng-lab/genomebrowser-tracks#schema": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
     "build": {
       "dependsOn": ["^build", "typecheck"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],

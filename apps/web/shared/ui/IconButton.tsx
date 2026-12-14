@@ -8,7 +8,7 @@ import type { ElementType } from "react";
 import { onPrimaryIconButtonSx } from "./theme";
 import { sxEntries } from "./sx";
 
-export type IconButtonTone = "default" | "primary" | "onPrimary";
+export type IconButtonTone = "default" | "primary" | "onPrimary" | "danger";
 
 export type IconButtonProps<C extends ElementType = "button"> = Omit<
   MuiIconButtonProps<C, { component?: C }>,
@@ -22,7 +22,10 @@ export type IconButtonProps<C extends ElementType = "button"> = Omit<
    */
   tooltip?: boolean | string;
   tooltipPlacement?: TooltipProps["placement"];
-  /** `primary` tints the icon in primary navy; `onPrimary` is for icons over a navy surface. */
+  /**
+   * `primary` tints the icon in primary navy; `onPrimary` is for icons over a navy surface;
+   * `danger` is red, only for an action that removes something.
+   */
   tone?: IconButtonTone;
 };
 
@@ -38,12 +41,12 @@ export function IconButton<C extends ElementType = "button">({
   sx,
   ...props
 }: IconButtonProps<C>) {
-  const toneSx =
-    tone === "onPrimary"
-      ? onPrimaryIconButtonSx
-      : tone === "primary"
-        ? { color: "primary.main" }
-        : undefined;
+  const toneSx = {
+    default: undefined,
+    primary: { color: "primary.main" },
+    onPrimary: onPrimaryIconButtonSx,
+    danger: { color: "error.main" },
+  }[tone];
 
   const button = (
     <MuiIconButton
