@@ -267,6 +267,34 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     await bus.close();
   });
 
+  it("lists every member of a pinned set as pinned without changing the saved pins", async () => {
+    const bus = createMemorySessionBus();
+    const service = createSessionService({ sessions: createMemorySessions(), bus });
+    const { id } = await service.create({
+      name: "Pinned annotations",
+      snapshot: {
+        ...defaultSnapshot(),
+        pinnedTrackIds: ["ccres", "reserved"],
+        trackSets: [
+          { id: "annotations", title: "Annotations", trackIds: ["genes", "ccres"], visible: true },
+        ],
+      },
+    });
+
+    expect(await runStateCommand(service, id, "list_tracks", {})).toMatchObject({
+      ok: true,
+      value: {
+        tracks: [
+          { id: "ruler", pinned: false },
+          { id: "genes", pinned: true },
+          { id: "ccres", pinned: true },
+        ],
+      },
+    });
+    expect((await service.load(id)).snapshot.pinnedTrackIds).toEqual(["ccres", "reserved"]);
+    await bus.close();
+  });
+
   it("sorts track sets as a unit when an agent sorts without an open tab", async () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();
