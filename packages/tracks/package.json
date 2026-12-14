@@ -91,6 +91,7 @@
   },
   "scripts": {
     "build": "vite build && node scripts/verify-package.mjs",
+    "schema": "vite build && genomebrowser schema --from @weng-lab/genomebrowser-tracks#firstPartyTrackModules --out schemas/trackCollection.schema.json && oxfmt schemas/trackCollection.schema.json",
     "build:checked": "pnpm typecheck && pnpm build",
     "typecheck": "tsc -b",
     "test": "vitest run",

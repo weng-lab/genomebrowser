@@ -1,214 +1,164 @@
+import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import manifest from "../package.json" with { type: "json" };
 
-const packageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const manifest = JSON.parse(await readFile(resolve(packageDirectory, "package.json"), "utf8"));
-assertEqual(manifest.sideEffects, false, "package sideEffects declaration");
-const trackNames = [
-  "bam",
-  "bigbed",
-  "repeatmasker",
-  "bigwig",
-  "bulkbed",
-  "cave",
-  "ccre",
-  "clingen",
-  "clinvar",
-  "dynseq",
-  "gene",
-  "methylc",
-  "ruler",
+// Keep the published contract independent of the build. Order is part of firstPartyTrackModules.
+// The subpath name is also the track type unless the entry specifies a different one.
+const tracks = [
+  { name: "ruler", module: "rulerModule" },
+  { name: "dynseq", module: "dynseqModule", helpers: ["NUCLEOTIDE_COLORS", "NUCLEOTIDE_GLYPHS"] },
+  { name: "bigbed", module: "bigBedModule", helpers: ["checkBigBedFiles", "fetchBigBedRows"] },
+  { name: "bigwig", module: "bigWigModule", helpers: ["checkBigWigFiles"] },
+  { name: "bulkbed", module: "bulkBedModule" },
+  { name: "cave", module: "caveModule" },
+  {
+    name: "ccre",
+    type: "ccre-bigbed",
+    module: "ccreBigBedModule",
+    helpers: ["checkCcreBigBedFiles"],
+  },
+  {
+    name: "gene",
+    module: "geneModule",
+    helpers: ["checkGeneFiles", "getGeneDatasetsForAssembly", "getGeneDatasetTitle"],
+  },
+  { name: "methylc", module: "methylCModule" },
+  { name: "bam", module: "bamModule", helpers: ["checkBamFiles"] },
+  { name: "repeatmasker", module: "repeatMaskerModule" },
+  { name: "clingen", module: "clinGenModule", helpers: ["createClinGenTrackSet"] },
+  { name: "clinvar", module: "clinVarModule", helpers: ["createClinVarTrackSet"] },
 ];
-const expectedRuntimeExports = new Map([
-  ["./bam", ["bamModule", "checkBamFiles"]],
-  ["./ruler", ["rulerModule"]],
-  ["./bigbed", ["bigBedModule", "checkBigBedFiles", "fetchBigBedRows"]],
-  ["./repeatmasker", ["repeatMaskerModule"]],
-  ["./bigwig", ["bigWigModule", "checkBigWigFiles"]],
-  ["./bulkbed", ["bulkBedModule"]],
-  ["./cave", ["caveModule"]],
-  ["./dynseq", ["dynseqModule", "NUCLEOTIDE_COLORS", "NUCLEOTIDE_GLYPHS"]],
-  ["./ccre", ["ccreBigBedModule", "checkCcreBigBedFiles"]],
-  ["./clingen", ["clinGenModule", "createClinGenTrackSet"]],
-  ["./clinvar", ["clinVarModule", "createClinVarTrackSet"]],
-  ["./gene", ["geneModule", "checkGeneFiles", "getGeneDatasetsForAssembly", "getGeneDatasetTitle"]],
-  ["./methylc", ["methylCModule"]],
+const trackNames = tracks.map(({ name }) => name);
+
+assert.equal(manifest.sideEffects, false, "package sideEffects declaration");
+assert.deepEqual(
+  Object.keys(manifest.exports).sort(),
   [
+    ".",
     "./shared",
-    [
-      "TrackBaseSettings",
-      "TrackHeightSettings",
-      "TrackRowLayoutSettings",
-      "TrackSettingsColorField",
-      "TrackSettingsColorFieldProvider",
-      "TrackSettingsFieldGrid",
-      "TrackSettingsFieldRow",
-      "TrackSettingsFullRow",
-      "TrackSettingsLayout",
-      "TrackSettingsNumberField",
-      "TrackSettingsRangeFields",
-      "TrackSettingsSection",
-      "TrackSettingsTextField",
-      "TrackSettingsUrlField",
-      "TrackFileError",
-      "TrackTooltip",
-      "bedSchemas",
-      "bedSchemaKeys",
-      "bedSchemaKeySchema",
-      "clientXToTrackX",
-      "condenseSignalRecords",
-      "createGenomicXScale",
-      "formatGenomicInterval",
-      "formatOptionalBedValue",
-      "formatSignalValue",
-      "isRowLayoutConfig",
-      "packRows",
-      "rowCountFromTrackHeight",
-      "rowHeightFromTrackHeight",
-      "trackHeightFromRowCount",
-      "useRowLayout",
-    ],
-  ],
-  [".", ["firstPartyTrackModules"]],
-]);
-
-assertEqual(
-  JSON.stringify(Object.keys(manifest.exports).sort()),
-  JSON.stringify([...expectedRuntimeExports.keys(), "./trackCollection.schema.json"].sort()),
-  "public package subpaths",
+    "./trackCollection.schema.json",
+    ...trackNames.map((name) => `./${name}`),
+  ].sort(),
+  "Check public subpaths in package.json and scripts/verify-package.mjs.",
 );
-
-assertEqual(
+assert.equal(
   manifest.exports["./trackCollection.schema.json"],
   "./schemas/trackCollection.schema.json",
   "collection schema export",
 );
 assert(manifest.files.includes("schemas"), "collection schema must ship in the package");
-const collectionSchema = JSON.parse(
-  await readFile(resolveExport(manifest.exports["./trackCollection.schema.json"]), "utf8"),
-);
-assertEqual(
-  collectionSchema.properties.tracks.items.oneOf.length,
-  trackNames.length,
-  "collection schema track count",
+
+const { firstPartyTrackModules } = await verifyEntry(".", ["firstPartyTrackModules"], trackNames);
+assert.deepEqual(
+  firstPartyTrackModules.map((module) => module.type),
+  tracks.map(({ name, type }) => type ?? name),
+  "Check the registry order and track types in src/lib.ts against scripts/verify-package.mjs.",
 );
 
 await Promise.all(
-  [...expectedRuntimeExports].map(async ([subpath, expectedExports]) => {
-    const conditions = manifest.exports[subpath];
-    assert(isObject(conditions), `${subpath} must use export conditions`);
-    assert(typeof conditions.import === "string", `${subpath} import condition is missing`);
-    assert(typeof conditions.types === "string", `${subpath} types condition is missing`);
-    const expectedDeclaration =
-      subpath === "." ? "./dist/src/lib.d.ts" : `./dist/src/${subpath.slice(2)}/index.d.ts`;
-    assertEqual(conditions.types, expectedDeclaration, `${subpath} declaration entry`);
-
-    const javascriptPath = resolveExport(conditions.import);
-    const declarationPath = resolveExport(conditions.types);
-    await Promise.all([access(javascriptPath), access(declarationPath)]);
-
-    const runtimeModule = await import(`${pathToFileURL(javascriptPath).href}?verify-package`);
-    assertEqual(
-      JSON.stringify(Object.keys(runtimeModule).sort()),
-      JSON.stringify([...expectedExports].sort()),
-      `${subpath} runtime exports`,
+  tracks.map(async ({ name, module, helpers = [] }, index) => {
+    const entry = await verifyEntry(`./${name}`, [module, ...helpers], [name]);
+    assert(
+      firstPartyTrackModules[index] === entry[module],
+      `firstPartyTrackModules must include the ${module} exported by ./${name}.`,
     );
-
-    const sources = await collectReachableSources(javascriptPath);
-    const loadedTrackModules = trackNames.filter((trackName) =>
-      sources.some((source) =>
-        new RegExp(`(?:^|/)src/${trackName}/index\\.[cm]?[jt]sx?$`).test(source),
-      ),
-    );
-    const expectedTracks =
-      subpath === "." ? trackNames : trackNames.filter((name) => subpath === `./${name}`);
-    assertEqual(
-      JSON.stringify(loadedTrackModules),
-      JSON.stringify(expectedTracks),
-      `${subpath} loaded track implementations`,
-    );
-
-    const javascriptFiles = await collectReachableJavaScript(javascriptPath);
-    const sourceContents = await Promise.all(
-      [...javascriptFiles].map((file) => readFile(file, "utf8")),
-    );
-    for (const source of sourceContents) {
-      assert(
-        !source.includes("@weng-lab/genomebrowser-ui"),
-        `${subpath} imports @weng-lab/genomebrowser-ui`,
-      );
-    }
   }),
+);
+
+await verifyEntry(
+  "./shared",
+  [
+    "TrackBaseSettings",
+    "TrackHeightSettings",
+    "TrackRowLayoutSettings",
+    "TrackSettingsColorField",
+    "TrackSettingsColorFieldProvider",
+    "TrackSettingsFieldGrid",
+    "TrackSettingsFieldRow",
+    "TrackSettingsFullRow",
+    "TrackSettingsLayout",
+    "TrackSettingsNumberField",
+    "TrackSettingsRangeFields",
+    "TrackSettingsSection",
+    "TrackSettingsTextField",
+    "TrackSettingsUrlField",
+    "TrackFileError",
+    "TrackTooltip",
+    "bedSchemas",
+    "bedSchemaKeys",
+    "bedSchemaKeySchema",
+    "clientXToTrackX",
+    "condenseSignalRecords",
+    "createGenomicXScale",
+    "formatGenomicInterval",
+    "formatOptionalBedValue",
+    "formatSignalValue",
+    "isRowLayoutConfig",
+    "packRows",
+    "rowCountFromTrackHeight",
+    "rowHeightFromTrackHeight",
+    "trackHeightFromRowCount",
+    "useRowLayout",
+  ],
+  [],
 );
 
 console.log(
   "Verified all built tracks subpaths, declarations, exports, and isolated entry graphs.",
 );
+await import("./verify-collections.mjs");
 
-async function collectReachableSources(entryPath) {
-  const javascriptFiles = await collectReachableJavaScript(entryPath);
-  const sourceLists = await Promise.all(
-    [...javascriptFiles].map(async (javascriptPath) => {
-      try {
-        const sourceMap = JSON.parse(await readFile(`${javascriptPath}.map`, "utf8"));
-        return sourceMap.sources;
-      } catch (error) {
-        if (!isMissingFileError(error)) throw error;
-        return [];
-      }
-    }),
+async function verifyEntry(subpath, expectedExports, expectedTracks) {
+  const conditions = manifest.exports[subpath];
+  assert.equal(typeof conditions.import, "string", `${subpath} import condition is missing`);
+  const expectedDeclaration =
+    subpath === "." ? "./dist/src/lib.d.ts" : `./dist/src/${subpath.slice(2)}/index.d.ts`;
+  assert.equal(conditions.types, expectedDeclaration, `${subpath} declaration entry`);
+  await access(resolve(import.meta.dirname, "..", conditions.types));
+
+  const specifier = manifest.name + subpath.slice(1);
+  const entry = await import(specifier);
+  assert.deepEqual(
+    Object.keys(entry).sort(),
+    expectedExports.toSorted(),
+    `${subpath} runtime exports`,
   );
-  return sourceLists.flat();
+
+  const sources = await collectReachableSources(fileURLToPath(import.meta.resolve(specifier)));
+  const loadedTracks = trackNames.filter((name) => {
+    const trackSource = new RegExp(`(?:^|/)src/${name}/index\\.[cm]?[jt]sx?$`);
+    return sources.some((source) => trackSource.test(source));
+  });
+  assert.deepEqual(loadedTracks, expectedTracks, `${subpath} loaded track implementations`);
+  return entry;
 }
 
-async function collectReachableJavaScript(entryPath) {
+// Follow each entry's relative imports once. Facades can re-export a chunk without a map.
+async function collectReachableSources(entryPath) {
   const visited = new Set();
   const pending = [entryPath];
+  const sources = [];
   while (pending.length > 0) {
     const javascriptPath = pending.pop();
     if (visited.has(javascriptPath)) continue;
     visited.add(javascriptPath);
     const source = await readFile(javascriptPath, "utf8");
-    for (const specifier of collectRelativeSpecifiers(source)) {
+    assert(
+      !source.includes("@weng-lab/genomebrowser-ui"),
+      `${javascriptPath} imports @weng-lab/genomebrowser-ui`,
+    );
+    const pattern = /\b(?:import|export)\s+(?:[^"']*?\s+from\s*)?["'](\.[^"']+)["']/g;
+    for (const [, specifier] of source.matchAll(pattern)) {
       pending.push(resolve(dirname(javascriptPath), specifier));
     }
+    try {
+      const sourceMap = JSON.parse(await readFile(`${javascriptPath}.map`, "utf8"));
+      sources.push(...sourceMap.sources);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
   }
-  return visited;
+  return sources;
 }
-
-function collectRelativeSpecifiers(source) {
-  const specifiers = [];
-  const pattern = /\b(?:import|export)\s+(?:[^"']*?\s+from\s*)?["'](\.[^"']+)["']/g;
-  for (const match of source.matchAll(pattern)) specifiers.push(match[1]);
-  return specifiers;
-}
-
-function resolveExport(exportPath) {
-  assert(typeof exportPath === "string" && exportPath.startsWith("./"), "invalid export path");
-  const resolved = resolve(packageDirectory, exportPath);
-  const relativePath = relative(packageDirectory, resolved);
-  assert(
-    !relativePath.startsWith("..") && !isAbsolute(relativePath),
-    `export path escapes package directory: ${exportPath}`,
-  );
-  return resolved;
-}
-
-function isObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function isMissingFileError(error) {
-  return isObject(error) && error.code === "ENOENT";
-}
-
-function assertEqual(actual, expected, label) {
-  assert(actual === expected, `${label}: expected ${expected}, got ${actual}`);
-}
-
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
-}
-
-await import("./verify-collections.mjs");
