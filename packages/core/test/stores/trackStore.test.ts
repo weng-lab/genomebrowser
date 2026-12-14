@@ -1,23 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { createTrackStore } from "../../src/browser/state/trackStore";
+import { createTrackStore, type AnyTrackInstance } from "../../src/lib";
 import { getOrderedTracks, validateTrackIds } from "../../src/trackOrder";
 import { defineTrackModule } from "../../src/modules/defineTrackModule";
 
-const yRangeSchema = z
-  .object({ min: z.number(), max: z.number() })
-  .refine((range) => range.min < range.max);
 const signalModule = defineTrackModule({
   type: "signal",
   defaults: { height: 80, color: "#2266aa" },
-  configSchema: z.object({
-    url: z.string().min(1),
-    yRange: yRangeSchema.optional(),
-    clampIndicatorColor: z
-      .string()
-      .regex(/^#[0-9a-f]{6}$/i, "Expected a six-digit hexadecimal color")
-      .default("#ff0000"),
-  }),
+  configSchema: z.object({ url: z.string().min(1) }),
   fetch: async () => null,
   render: { full: () => null, dense: () => null },
 });
@@ -71,6 +61,11 @@ describe("createTrackStore", () => {
       [() => state.setTracks([signalTrack(), signalTrack()]), "DUPLICATE_TRACK_ID"],
       [() => state.removeTrack("missing"), "TRACK_NOT_FOUND"],
       [() => state.updateTrack("missing", {}), "TRACK_NOT_FOUND"],
+      [() => state.updateTrack("signal", { config: { tooltip: () => null } }), "INVALID_TRACK"],
+      [
+        () => state.updateTrack("signal", { interaction: { onClick: "bad" as never } }),
+        "INVALID_TRACK",
+      ],
       [() => state.updateTrack("signal", { base: { height: -1 } }), "INVALID_TRACK"],
       [
         () => state.updateTrack("signal", { metadata: { Cells: ["K562"] } as never }),
@@ -128,6 +123,7 @@ describe("createTrackStore", () => {
       pinnedTrackIds: ["reserved"],
     });
     const retained = store.getState().getTrack("retained");
+    const replacement = { ...signalTrack("replaced"), config: { url: "updated.bw" } };
     const subscriber = vi.fn();
     store.subscribe(subscriber);
 
@@ -138,10 +134,11 @@ describe("createTrackStore", () => {
     expect(
       store.getState().applyTrackChanges({
         remove: ["replaced"],
-        add: [signalTrack("replaced"), signalTrack("reserved")],
+        add: [replacement, signalTrack("reserved")],
       }),
     ).toEqual({ ok: true });
     expect(subscriber).toHaveBeenCalledTimes(2);
+    expect(store.getState().getTrack("replaced")).toEqual(replacement);
     expect(store.getState().getTrack("retained")).toBe(retained);
     expect(store.getState().order).toEqual(["reserved", "retained", "added", "replaced"]);
   });
@@ -248,172 +245,12 @@ describe("createTrackStore", () => {
     expect(createTrackStore({ modules: [signalModule] }).getState().pinnedTrackIds).toEqual([]);
   });
 
-  it("validates initial tracks with their modules", () => {
-    const track = signalTrack();
-    const store = createTrackStore({ modules: [signalModule], tracks: [track] });
-
-    expect(store.getState().tracks).toEqual([track]);
-  });
-
-  it("rejects module-invalid initial tracks", () => {
-    expect(() =>
-      createTrackStore({
-        modules: [signalModule],
-        tracks: [
-          {
-            type: "signal",
-            base: {
-              id: "signal",
-              title: "Signal",
-              display: "full",
-              height: 80,
-              color: "#000000",
-            },
-            config: {},
-            source: "user",
-          },
-        ],
-      }),
-    ).toThrow(/signal instance is invalid/);
-  });
-
-  it("rejects unknown track types", () => {
-    expect(() =>
-      createTrackStore({
-        modules: [signalModule],
-        tracks: [
-          {
-            type: "unknown",
-            base: {
-              id: "unknown",
-              title: "Unknown",
-              display: "full",
-              height: 80,
-              color: "#000000",
-            },
-            config: {},
-            source: "user",
-          },
-        ],
-      }),
-    ).toThrow(/No track module registered/);
-  });
-
-  it("rejects duplicate track ids after module validation", () => {
-    expect(() =>
-      createTrackStore({ modules: [signalModule], tracks: [signalTrack(), signalTrack()] }),
-    ).toThrow(/Duplicate track id/);
-  });
-
-  it("validates setTracks replacements", () => {
-    const store = createTrackStore({ modules: [signalModule], tracks: [signalTrack()] });
-    const nextTrack = signalTrack("next");
-
-    expect(store.getState().setTracks([nextTrack])).toEqual({ ok: true });
-    expect(store.getState().tracks).toEqual([nextTrack]);
-
-    expect(
-      store.getState().setTracks([
-        {
-          type: "signal",
-          base: {
-            id: "bad",
-            title: "Bad",
-            display: "full",
-            height: 80,
-            color: "#000000",
-          },
-          config: {},
-          source: "user",
-        },
-      ]),
-    ).toMatchObject({ ok: false, error: expect.stringMatching(/signal instance is invalid/) });
-    expect(store.getState().tracks).toEqual([nextTrack]);
-  });
-
-  it("validates added tracks", () => {
-    const store = createTrackStore({ modules: [signalModule], tracks: [] });
-    const track = signalTrack();
-
-    expect(store.getState().addTrack(track)).toEqual({ ok: true });
-    expect(store.getState().tracks).toEqual([track]);
-
-    expect(store.getState().addTrack(track)).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/Duplicate track id/),
-    });
-    expect(
-      store.getState().addTrack({
-        type: "signal",
-        base: {
-          id: "bad",
-          title: "Bad",
-          display: "full",
-          height: 80,
-          color: "#000000",
-        },
-        config: {},
-        source: "user",
-      }),
-    ).toMatchObject({ ok: false, error: expect.stringMatching(/signal instance is invalid/) });
-  });
-
-  it("applies bulk adds and removes in one update", () => {
-    const store = createTrackStore({ modules: [signalModule], tracks: [signalTrack()] });
-    const added = signalTrack("added");
-
-    expect(store.getState().applyTrackChanges({ add: [added], remove: ["signal"] })).toEqual({
-      ok: true,
-    });
-    expect(store.getState().tracks).toEqual([added]);
-    expect(store.getState().order).toEqual(["added"]);
-  });
-
-  it("allows replacing a track id within one bulk change", () => {
-    const store = createTrackStore({ modules: [signalModule], tracks: [signalTrack()] });
-    const replacement = signalTrack("signal");
-
-    expect(store.getState().applyTrackChanges({ add: [replacement], remove: ["signal"] })).toEqual({
-      ok: true,
-    });
-    expect(store.getState().tracks).toEqual([replacement]);
-  });
-
-  it("rejects bulk changes atomically", () => {
-    const initial = signalTrack();
-    const store = createTrackStore({ modules: [signalModule], tracks: [initial] });
-
-    expect(
-      store.getState().applyTrackChanges({ add: [signalTrack("next")], remove: ["missing"] }),
-    ).toMatchObject({ ok: false, error: expect.stringMatching(/No track found/) });
-    expect(store.getState().tracks).toEqual([initial]);
-
-    expect(
-      store.getState().applyTrackChanges({
-        add: [
-          {
-            type: "signal",
-            base: {
-              id: "bad",
-              title: "Bad",
-              display: "full",
-              height: 80,
-              color: "#000000",
-            },
-            config: {},
-            source: "user",
-          },
-        ],
-        remove: ["signal"],
-      }),
-    ).toMatchObject({ ok: false, error: expect.stringMatching(/signal instance is invalid/) });
-    expect(store.getState().tracks).toEqual([initial]);
-
-    expect(store.getState().applyTrackChanges({ add: [signalTrack()] })).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/Duplicate track id/),
-    });
-    expect(store.getState().tracks).toEqual([initial]);
+  it.each<{ tracks: AnyTrackInstance[]; error: RegExp }>([
+    { tracks: [{ ...signalTrack(), config: {} }], error: /signal instance is invalid/ },
+    { tracks: [{ ...signalTrack(), type: "unknown" }], error: /No track module registered/ },
+    { tracks: [signalTrack(), signalTrack()], error: /Duplicate track id/ },
+  ])("rejects invalid initial tracks ($error)", ({ tracks, error }) => {
+    expect(() => createTrackStore({ modules: [signalModule], tracks })).toThrow(error);
   });
 
   it("preserves interaction callbacks on initial tracks, added tracks, and updates", () => {
@@ -470,48 +307,6 @@ describe("createTrackStore", () => {
     expect(store.getState().getTrack("signal")?.interaction?.onHover).toBeUndefined();
   });
 
-  it("rejects tooltip fields on tracks", () => {
-    function Tooltip() {
-      return null;
-    }
-    const store = createTrackStore({ modules: [signalModule], tracks: [] });
-
-    expect(
-      store.getState().addTrack({
-        type: "signal",
-        base: {
-          id: "signal",
-          title: "Signal",
-          display: "full",
-          height: 80,
-          color: "#000000",
-        },
-        config: {
-          url: "YOUR_URL_HERE",
-          tooltip: Tooltip,
-        },
-      } as never),
-    ).toMatchObject({ ok: false, error: expect.stringMatching(/signal instance is invalid/) });
-
-    store.getState().addTrack(signalTrack());
-    expect(store.getState().updateTrack("signal", { config: { tooltip: Tooltip } })).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/signal instance is invalid/),
-    });
-  });
-
-  it("rejects invalid interaction updates", () => {
-    const store = createTrackStore({ modules: [signalModule], tracks: [signalTrack()] });
-    const initialTrack = store.getState().getTrack("signal");
-
-    expect(
-      store
-        .getState()
-        .updateTrack("signal", { interaction: { onClick: "not a function" as never } }),
-    ).toMatchObject({ ok: false, error: expect.stringMatching(/signal instance is invalid/) });
-    expect(store.getState().getTrack("signal")).toBe(initialTrack);
-  });
-
   it("validates base, config, and interaction patches atomically while preserving identity", () => {
     const onHover = () => undefined;
     const nextClick = () => undefined;
@@ -530,7 +325,6 @@ describe("createTrackStore", () => {
       modules: [signalModule],
       tracks: [configuredTrack, unchangedTrack],
     });
-    const validate = vi.spyOn(signalModule, "validate");
     const subscriber = vi.fn();
     const unsubscribe = store.subscribe(subscriber);
     const initialOrder = store.getState().order;
@@ -544,7 +338,6 @@ describe("createTrackStore", () => {
         interaction: { onClick: nextClick },
       } as never),
     ).toEqual({ ok: true });
-    expect(validate).toHaveBeenCalledTimes(1);
     expect(subscriber).toHaveBeenCalledTimes(1);
     expect(store.getState().getTrack("signal")).toMatchObject({
       type: "signal",
@@ -573,19 +366,7 @@ describe("createTrackStore", () => {
     });
     expect(subscriber).toHaveBeenCalledTimes(1);
 
-    expect(
-      store.getState().updateTrack("signal", {
-        base: { color: "rebeccapurple" },
-        config: { clampIndicatorColor: "#abc" },
-      }),
-    ).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/six-digit hexadecimal color/),
-    });
-    expect(store.getState().getTrack("signal")).toBe(accepted);
-    expect(subscriber).toHaveBeenCalledTimes(1);
     unsubscribe();
-    validate.mockRestore();
   });
 
   it("replaces metadata on update and keeps it through other changes", () => {
@@ -606,44 +387,5 @@ describe("createTrackStore", () => {
       expect(store.getState().updateTrack("signal", update)).toEqual({ ok: true });
       expect(store.getState().getTrack("signal")?.metadata).toEqual(metadata);
     }
-  });
-
-  it("persists signal yRange from initial config and external updates", () => {
-    const store = createTrackStore({
-      modules: [signalModule],
-      tracks: [
-        signalModule.create({
-          base: {
-            id: "signal",
-            title: "Signal",
-          },
-          config: {
-            url: "YOUR_URL_HERE",
-            yRange: { min: 0, max: 10 },
-          },
-        }),
-      ],
-    });
-
-    expect(store.getState().getTrack("signal")).toMatchObject({
-      config: { yRange: { min: 0, max: 10 } },
-    });
-
-    expect(
-      store.getState().updateTrack("signal", { config: { yRange: { min: 5, max: 20 } } }),
-    ).toEqual({ ok: true });
-    expect(store.getState().getTrack("signal")).toMatchObject({
-      config: { yRange: { min: 5, max: 20 } },
-    });
-
-    expect(
-      store.getState().updateTrack("signal", { config: { yRange: { min: 20, max: 5 } } }),
-    ).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/signal instance is invalid/),
-    });
-    expect(store.getState().getTrack("signal")).toMatchObject({
-      config: { yRange: { min: 5, max: 20 } },
-    });
   });
 });

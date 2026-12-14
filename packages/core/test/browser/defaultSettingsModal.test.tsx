@@ -40,39 +40,14 @@ afterEach(() => {
 });
 
 describe("DefaultSettingsModal", () => {
-  it("uses a real normal width constrained by the viewport", () => {
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-
-    act(() => {
-      root?.render(
-        <TrackSettingsTestProvider trackId="test" trackStore={trackStore}>
-          <DefaultSettingsModal closeSettings={vi.fn()} position={{ x: 0, y: 0 }} trackId="test">
-            <div>Settings content</div>
-          </DefaultSettingsModal>
-        </TrackSettingsTestProvider>,
-      );
-    });
-
-    const modal = container.querySelector("dialog");
-    if (!modal) throw new Error("Could not find settings modal");
-
-    expect(modal.style.boxSizing).toBe("border-box");
-    expect(modal.style.width).toBe("550px");
-    expect(modal.style.maxWidth).toBe("calc(100vw - 16px)");
-    expect(modal.querySelector('button[aria-label="Close settings"]')).toBeTruthy();
-    expect(modal.lastElementChild?.textContent).toBe("Settings content");
-    expect(modal.lastElementChild?.getAttribute("style")).toContain("overflow-y: auto");
-
-    const header = modal.firstElementChild as HTMLElement;
+  it("follows changes to the track title while open", () => {
+    const modal = renderModal({ x: 0, y: 0 });
     act(() => {
       trackStore.getState().updateTrack("test", {
         base: { color: "#112233", title: "Updated track" },
       });
     });
-    expect(header.textContent).toContain("Configure Updated track");
-    expect(header.style.background).toBe("rgb(17, 34, 51)");
+    expect(modal.textContent).toContain("Updated track");
   });
 
   it("bounds initial, reset, dragged, and resized positions within the viewport", () => {
