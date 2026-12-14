@@ -1,8 +1,18 @@
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
-import { BigBedReadLimitError, type BigBedSummaryRecord } from "@weng-lab/genomic-reader";
+import {
+  bed3Schema,
+  BigBedReadLimitError,
+  type BigBedSummaryRecord,
+} from "@weng-lab/genomic-reader";
 import { bigBedLayoutMismatch } from "../shared/autoSql";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
-import { bigDbSnpSchema, hasValidArrayCounts, type DbSnpConfig, type DbSnpVariant } from "./schema";
+import {
+  dbSnpDatasets,
+  dbSnpFieldNames,
+  decodeDbSnpRecord,
+  type DbSnpConfig,
+  type DbSnpVariant,
+} from "./schema";
 
 export type DbSnpItem = DbSnpVariant;
 export type DbSnpData =
@@ -12,7 +22,6 @@ export type DbSnpData =
 
 const maxRecords = 4_000;
 const maxDataBytes = 4 * 1024 * 1024;
-const fieldNames = ["chrom", "chromStart", "chromEnd", ...Object.keys(bigDbSnpSchema.shape)];
 
 export async function fetchDbSnp({
   track: { config },
@@ -22,15 +31,15 @@ export async function fetchDbSnp({
 }: TrackFetchContext<DbSnpConfig>): Promise<DbSnpData> {
   if (assembly.id !== "hg38") throw new Error("UCSC dbSNP 155 tracks require the hg38 assembly.");
 
-  const file = getCachedBigBedFile(resources, config.url, bigDbSnpSchema);
+  const file = getCachedBigBedFile(resources, config.url, bed3Schema);
   const metadata = await file.getMetadata({ signal });
-  if (bigBedLayoutMismatch(metadata, 4, fieldNames)) {
+  if (bigBedLayoutMismatch(metadata, 4, dbSnpFieldNames)) {
     throw new Error("Expected the UCSC bigDbSnp BigBed schema (BED4+13).");
   }
 
   // Bound the requested region, including display overscan, before traversing the primary index.
   const span = region.end - region.start;
-  if (span <= config.detailSpan) {
+  if (span <= (config.detailSpan ?? dbSnpDatasets[config.dataset].detailSpan)) {
     try {
       const records = await file.read(region, {
         signal,
@@ -38,7 +47,11 @@ export async function fetchDbSnp({
         maxDataBytes,
         includeBoundaryInsertions: true,
       });
-      const items = records.filter(hasValidArrayCounts);
+      const items = records.flatMap((record) => {
+        signal?.throwIfAborted();
+        const item = decodeDbSnpRecord(record);
+        return item ? [item] : [];
+      });
       return { kind: "variants", items, malformed: records.length - items.length };
     } catch (error) {
       if (!(error instanceof BigBedReadLimitError)) throw error;

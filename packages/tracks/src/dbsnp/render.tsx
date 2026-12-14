@@ -6,6 +6,7 @@ import {
   type TrackRendererProps,
 } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
+import { bigBedCoverage } from "../shared/layout/bigBedCoverage";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
 import { DbSnpDetails } from "./details";
 import type { DbSnpData } from "./fetch";
@@ -179,12 +180,9 @@ function DensityGraph({
   }
 
   const x = createGenomicXScale(region, width);
-  const bars = data.bins.map((bin) => ({
-    start: bin.start,
-    end: bin.end,
-    value: config.graphAggregation === "max" ? bin.max : bin.sum / (bin.end - bin.start),
-  }));
-  const max = config.graphMaximum || Math.max(1, ...bars.map(({ value }) => value));
+  const bars = bigBedCoverage(data.bins, config.graphAggregation);
+  const max =
+    config.graphMaximum || bars.reduce((peak, { value }) => Math.max(peak, value), 0) || 1;
   const measure = config.graphAggregation === "max" ? "Peak" : "Mean";
   const graphHeight = height - statusHeight / 2;
 

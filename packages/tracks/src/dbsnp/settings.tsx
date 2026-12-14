@@ -10,7 +10,8 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackRowLayoutSettings } from "../shared/settings/trackRowLayoutSettings";
+import { TrackDimensionField } from "../shared/settings/trackDimensionField";
+import { minimumRowHeight } from "../shared/layout/rowLayout";
 import { TrackSettingsColorField } from "../shared/settings/trackSettingsColorField";
 import { TrackSettingsFieldRow } from "../shared/settings/trackSettingsFieldGrid";
 import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
@@ -50,7 +51,7 @@ const legend = [
 ] as const;
 
 export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVariant>) {
-  const { track, updateTrack, displayOptions } = settings;
+  const { track, updateTrack, updateTracksOfType, displayOptions } = settings;
   const { config } = track;
   const [error, setError] = useState<string>();
   const change = (config: Partial<DbSnpConfig>) => {
@@ -66,7 +67,7 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
       url: track.source === "host" ? config.url : dbSnpDatasets[dataset].url,
     });
     const result = updateTrack({
-      config: defaults,
+      config: { ...defaults, detailSpan: undefined },
       base: { display: dbSnpDatasets[dataset].display, color: "#000000" },
     });
     setError(result.ok ? undefined : result.error);
@@ -80,7 +81,16 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
         displayOptions={displayOptions}
         showColor={false}
       >
-        <TrackRowLayoutSettings {...settings} />
+        <TrackDimensionField
+          label="Row height"
+          min={minimumRowHeight}
+          value={config.rowHeight}
+          validate={(rowHeight) =>
+            rowHeight >= minimumRowHeight ? undefined : `Enter at least ${minimumRowHeight} pixel.`
+          }
+          onCommit={(rowHeight) => change({ rowHeight })}
+          onApplyToAll={(rowHeight) => updateTracksOfType(() => ({ config: { rowHeight } }))}
+        />
       </TrackBaseSettings>
       <TrackSettingsSection title="Labels and frequency">
         <MultipleOptions
@@ -160,7 +170,7 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
         <TrackSettingsFieldRow>
           <TrackSettingsNumberField
             label="Detail query span (bp)"
-            value={config.detailSpan}
+            value={config.detailSpan ?? dbSnpDatasets[config.dataset].detailSpan}
             min={100}
             step={1}
             validate={(value) =>

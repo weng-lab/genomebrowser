@@ -1491,7 +1491,6 @@
                     "maximum": 250
                   },
                   "detailSpan": {
-                    "default": 40000,
                     "type": "integer",
                     "minimum": 100,
                     "maximum": 200000

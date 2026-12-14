@@ -10,7 +10,7 @@ import {
   type TrackFetchContext,
   type TrackResources,
 } from "@weng-lab/genomebrowser";
-import { BigBedReadLimitError } from "@weng-lab/genomic-reader";
+import { bed3Schema, BigBedReadLimitError } from "@weng-lab/genomic-reader";
 import {
   createDbSnpTrackSet,
   dbSnpModule,
@@ -31,27 +31,29 @@ const highDensity = { chromosome: "chr19", start: 44_799_999, end: 45_000_000 };
 const { tracks, trackSets } = createDbSnpTrackSet();
 const config = tracks[0].config;
 
+const variantPayload = {
+  name: "rs429358",
+  ref: "T",
+  altCount: "1",
+  alts: "C,",
+  shiftBases: "0",
+  freqSourceCount: "31",
+  minorAlleleFreq: `0.150559,-inf,0.155314,0,${"-inf,".repeat(27)}`,
+  majorAllele: `T,,T,T,${",".repeat(27)}`,
+  minorAllele: `C,,C,C,${",".repeat(27)}`,
+  maxFuncImpact: "1583",
+  class: "snv",
+  ucscNotes: "clinvar,clinvarPathogenic,",
+  _dataOffset: "140295522951",
+  _dataLen: "5168",
+};
+
 function variant(overrides: Partial<DbSnpVariant> = {}): DbSnpVariant {
   return {
     ...apoe,
     start: 44_908_683,
     end: 44_908_684,
-    ...bigDbSnpSchema.parse({
-      name: "rs429358",
-      ref: "T",
-      altCount: "1",
-      alts: "C,",
-      shiftBases: "0",
-      freqSourceCount: "4",
-      minorAlleleFreq: "0.150559,-inf,0.155314,0,",
-      majorAllele: "T,,T,T,",
-      minorAllele: "C,,C,C,",
-      maxFuncImpact: "1583",
-      class: "snv",
-      ucscNotes: "clinvar,clinvarPathogenic,",
-      _dataOffset: "140295522951",
-      _dataLen: "5168",
-    }),
+    ...bigDbSnpSchema.parse(variantPayload),
     fields: [],
     ...overrides,
   };
@@ -92,7 +94,7 @@ function controlledFile(request: TrackFetchContext<DbSnpConfig>) {
       return `${type} ${name};`;
     })
     .join("\n");
-  const file = getCachedBigBedFile(request.resources, request.track.config.url, bigDbSnpSchema);
+  const file = getCachedBigBedFile(request.resources, request.track.config.url, bed3Schema);
   vi.spyOn(file, "getMetadata").mockResolvedValue({
     autoSql,
     definedFieldCount: 4,
@@ -103,7 +105,12 @@ function controlledFile(request: TrackFetchContext<DbSnpConfig>) {
     read: vi.spyOn(file, "read").mockImplementation(async (region, { signal } = {}) => {
       signal?.throwIfAborted();
       return [
-        variant({ chromosome: region.chromosome, start: region.start + 1, end: region.start + 2 }),
+        {
+          chromosome: region.chromosome,
+          start: region.start + 1,
+          end: region.start + 2,
+          fields: Object.values(variantPayload),
+        },
       ];
     }),
     readZoom: vi.spyOn(file, "readZoomLevel").mockResolvedValue(bins),
@@ -329,6 +336,128 @@ it.each([broad, highDensity])(
   },
 );
 
+it("uses a smaller default detail window for All dbSNP and respects explicit limits", async () => {
+  const region = { ...apoe, end: apoe.start + 20_000 };
+  const all = context(region);
+  const common = context(region, 1);
+  const allFile = controlledFile(all);
+  const commonFile = controlledFile(common);
+
+  await expect(dbSnpModule.fetch(all)).resolves.toMatchObject({ kind: "density" });
+  expect(allFile.read).not.toHaveBeenCalled();
+  await expect(dbSnpModule.fetch(common)).resolves.toMatchObject({ kind: "variants" });
+  expect(commonFile.readZoom).not.toHaveBeenCalled();
+  await expect(
+    dbSnpModule.fetch({
+      ...all,
+      track: { ...all.track, config: { ...all.track.config, detailSpan: 40_000 } },
+    }),
+  ).resolves.toMatchObject({ kind: "variants" });
+});
+
+it("keeps valid variants when neighboring records have malformed or incompatible fields", async () => {
+  const request = context();
+  const { read } = controlledFile(request);
+  read.mockResolvedValueOnce(
+    [
+      variantPayload,
+      { ...variantPayload, class: "unexpected" },
+      { ...variantPayload, minorAlleleFreq: "0.51," },
+      {
+        ...variantPayload,
+        freqSourceCount: "1",
+        minorAlleleFreq: "0.1,",
+        majorAllele: "T,",
+        minorAllele: "C,",
+      },
+      {
+        ...variantPayload,
+        name: "rs7412",
+        freqSourceCount: "0",
+        minorAlleleFreq: "",
+        majorAllele: "",
+        minorAllele: "",
+      },
+    ].map((payload, index) => ({
+      chromosome: apoe.chromosome,
+      start: apoe.start + index + 1,
+      end: apoe.start + index + 2,
+      fields: Object.values(payload),
+    })),
+  );
+  expect(await dbSnpModule.fetch(request)).toMatchObject({
+    kind: "variants",
+    malformed: 3,
+    items: [
+      { name: "rs429358", freqSourceCount: 31 },
+      { name: "rs7412", freqSourceCount: 0 },
+    ],
+  });
+});
+
+it("automatically scales sparse summaries and ignores invalid bins", async () => {
+  const track = tracks[1];
+  const valid = { ...bins[0], sum: (apoe.end - apoe.start) / 4 };
+  const view = await mountTrack({
+    module: dbSnpModule,
+    track: { base: { ...track.base, display: "pack" }, config: track.config },
+    assembly: hg38,
+    region: apoe,
+    data: {
+      kind: "density",
+      bins: [valid, { ...valid, end: valid.start }, { ...valid, validCount: 0, sum: 999_999 }],
+    },
+  });
+  expect(view.container.textContent).toContain("scale 0–0.25");
+  const bars = view.content.querySelectorAll('[role="img"] rect');
+  expect(bars).toHaveLength(1);
+  expect(bars[0].getAttribute("height")).toBe("28");
+});
+
+it("edits graph height independently of variant row height", async () => {
+  const track = tracks[1];
+  const view = await mountTrack({
+    module: dbSnpModule,
+    track: { base: { ...track.base, display: "pack" }, config: track.config },
+    assembly: hg38,
+    region: broad,
+    data: { kind: "density", bins },
+  });
+  const settings = await view.openSettings();
+  const labels = [...settings.querySelectorAll("label")];
+  const labelText = (label: HTMLLabelElement) => label.textContent?.replace(/\s*\*$/, "").trim();
+  expect(labels.map(labelText)).not.toContain("Height");
+
+  async function setDimension(name: string, value: string) {
+    const label = labels.find((candidate) => labelText(candidate) === name);
+    const input = document.getElementById(label?.htmlFor ?? "");
+    if (!(input instanceof HTMLInputElement)) throw new Error(`Expected the ${name} field`);
+    await view.settle(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await view.settle(() =>
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+    );
+  }
+
+  await setDimension("Graph height", "80");
+  expect(view.height).toBe(80);
+  expect(view.trackStore.getState().getTrack(track.base.id)?.config).toMatchObject({
+    graphHeight: 80,
+    rowHeight: 16,
+  });
+  await setDimension("Row height", "24");
+  expect(view.height).toBe(80);
+  await view.setView({
+    region: apoe,
+    data: { kind: "variants", malformed: 0, items: [variant()] },
+  });
+  expect(view.height).toBe(24);
+  await view.update({ base: { display: "squish" } });
+  expect(view.height).toBe(12);
+});
+
 it("falls back on the read limit and forwards aborts without a fallback", async () => {
   const controller = new AbortController();
   const request = context(apoe, 0, controller.signal);
@@ -348,7 +477,7 @@ it("resets child settings and stops querying a hidden track", async () => {
     module: { ...dbSnpModule, fetch: read },
     track: {
       base: { ...base, display: "full" },
-      config: { ...common, minMaf: 0.3, frequencySource: "TOPMED" },
+      config: { ...common, detailSpan: 12_000, minMaf: 0.3, frequencySource: "TOPMED" },
     },
     region: apoe,
     assembly: hg38,
@@ -361,7 +490,7 @@ it("resets child settings and stops querying a hidden track", async () => {
   await view.click(reset!);
   expect(view.trackStore.getState().getTrack(base.id)).toMatchObject({
     base: { display: "pack" },
-    config: { minMaf: 0, frequencySource: "1000Genomes" },
+    config: { detailSpan: undefined, minMaf: 0, frequencySource: "1000Genomes" },
   });
   await view.settle(() => {
     view.trackStore.getState().setTrackVisibility(base.id, false);

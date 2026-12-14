@@ -1,16 +1,22 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
-import type { BigBedRecord } from "@weng-lab/genomic-reader";
+import type { bed3Schema, BigBedRecord } from "@weng-lab/genomic-reader";
 import { z } from "zod";
 import { rowHeightSchema } from "../shared/layout/rowLayout";
 
 const source = "https://hgdownload3.gi.ucsc.edu/gbdb/hg38/snp";
 const datasetSchema = z.enum(["dbSnp155", "dbSnp155Common"]);
 export const dbSnpDatasets = {
-  dbSnp155: { title: "All dbSNP (155)", url: `${source}/dbSnp155.bb`, display: "dense" },
+  dbSnp155: {
+    title: "All dbSNP (155)",
+    url: `${source}/dbSnp155.bb`,
+    display: "dense",
+    detailSpan: 10_000,
+  },
   dbSnp155Common: {
     title: "Common dbSNP (155)",
     url: `${source}/dbSnp155Common.bb`,
     display: "pack",
+    detailSpan: 40_000,
   },
 } as const;
 
@@ -63,7 +69,7 @@ export const dbSnpConfigSchema = z.object({
   url: fetchOnChange(z.url({ protocol: /^https?$/ })),
   rowHeight: rowHeightSchema.default(16),
   maxRows: maxRowsSchema.default(100),
-  detailSpan: fetchOnChange(detailSpanSchema.default(40_000)),
+  detailSpan: fetchOnChange(detailSpanSchema.optional()),
   labels: z.array(labelParts).default(["rs", "refAlt"]),
   frequencySource: frequencySources.default("1000Genomes"),
   minMaf: mafSchema.default(0),
@@ -120,6 +126,22 @@ export const bigDbSnpSchema = z.object({
 
 export type DbSnpVariant = BigBedRecord<typeof bigDbSnpSchema>;
 
+const variantFields = Object.keys(bigDbSnpSchema.shape);
+export const dbSnpFieldNames = ["chrom", "chromStart", "chromEnd", ...variantFields];
+
+export function decodeDbSnpRecord(
+  record: BigBedRecord<typeof bed3Schema>,
+): DbSnpVariant | undefined {
+  const { fields } = record;
+  if (fields.length !== variantFields.length) return undefined;
+  const parsed = bigDbSnpSchema.safeParse(
+    Object.fromEntries(variantFields.map((name, index) => [name, fields[index]])),
+  );
+  if (!parsed.success) return undefined;
+  const item = { ...record, ...parsed.data, fields: [] };
+  return hasValidArrayCounts(item) ? item : undefined;
+}
+
 export function splitAutoSqlArray(text: string): string[] {
   if (!text) return [];
   const cells = text.split(",");
@@ -129,6 +151,7 @@ export function splitAutoSqlArray(text: string): string[] {
 
 export function hasValidArrayCounts(item: DbSnpVariant): boolean {
   return (
+    (item.freqSourceCount === 0 || item.freqSourceCount === frequencySources.options.length) &&
     item.alts.length === item.altCount &&
     item.minorAlleleFreq.length === item.freqSourceCount &&
     item.majorAllele.length === item.freqSourceCount &&
