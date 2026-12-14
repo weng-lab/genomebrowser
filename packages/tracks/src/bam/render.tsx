@@ -528,6 +528,7 @@ function AlignmentSection({
   top: number;
 }) {
   const { rowHeight } = layout;
+  // oxlint-disable-next-line genomebrowser/prefer-feature-events -- delegated container handlers keep memoized alignment glyphs free of per-read closures
   const interaction = useInteraction<BamRecord>();
   const tooltip = useTooltip<BamTooltipItem, BamConfig>();
   const hoveredRef = useRef<BamRecord | undefined>(undefined);

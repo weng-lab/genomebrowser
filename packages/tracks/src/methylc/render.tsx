@@ -132,6 +132,7 @@ function MethylCHoverOverlay({
   height: number;
 }) {
   const [index, setIndex] = useState<number>();
+  // oxlint-disable-next-line genomebrowser/prefer-feature-events -- continuous mouse-move crosshair overlay has no discrete feature elements
   const interaction = useInteraction<MethylCTooltipItem>();
   const tooltip = useTooltip<MethylCTooltipItem, MethylCConfig>();
   const values = useMemo(

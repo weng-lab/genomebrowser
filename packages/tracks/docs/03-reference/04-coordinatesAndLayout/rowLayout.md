@@ -48,7 +48,7 @@ Row height includes the entire vertical slot. Keep gaps and margins inside that 
 
 ## Settings
 
-Use [TrackRowLayoutSettings](../05-settingsComponents/TrackRowLayoutSettings.md) to edit Height and Row height together while preserving the current row count. For a track with fixed height, use [TrackHeightSettings](../05-settingsComponents/TrackHeightSettings.md), whose field has a 20-pixel minimum.
+Use [TrackRowLayoutSettings](../05-settingsComponents/TrackRowLayoutSettings.md) to edit Height and Row height together when every display mode sizes the track through `useRowLayout`. For multi-mode tracks that also render density graphs, half-height `squish` rows, or status lines, use [TrackRowHeightSettings](../05-settingsComponents/TrackRowHeightSettings.md) (or `TrackRowLayoutSettings` with `heightMode="row-height-only"` or `getRowCount`) so total height never corrupts `config.rowHeight`. For a track with fixed height, use [TrackHeightSettings](../05-settingsComponents/TrackHeightSettings.md), whose field has a 20-pixel minimum.
 
 ## API
 

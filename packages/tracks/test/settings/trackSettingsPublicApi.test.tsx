@@ -2,7 +2,10 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   TrackBaseSettings,
   TrackHeightSettings,
+  TrackRowHeightSettings,
   TrackRowLayoutSettings,
+  type TrackRowLayoutHeightMode,
+  type TrackRowLayoutSettingsProps,
   TrackSettingsColorField,
   TrackSettingsColorFieldProvider,
   TrackSettingsFieldGrid,
@@ -32,6 +35,7 @@ describe("public track settings authoring API", () => {
     const components = [
       TrackBaseSettings,
       TrackHeightSettings,
+      TrackRowHeightSettings,
       TrackRowLayoutSettings,
       TrackSettingsColorField,
       TrackSettingsColorFieldProvider,
@@ -69,5 +73,9 @@ describe("public track settings authoring API", () => {
     expectTypeOf(TrackSettingsSection).parameter(0).toEqualTypeOf<TrackSettingsSectionProps>();
     expectTypeOf(TrackSettingsTextField).parameter(0).toEqualTypeOf<TrackSettingsTextFieldProps>();
     expectTypeOf(TrackSettingsUrlField).parameter(0).toEqualTypeOf<TrackSettingsUrlFieldProps>();
+    expectTypeOf<TrackRowLayoutHeightMode>().toEqualTypeOf<"coupled" | "row-height-only">();
+    expectTypeOf<TrackRowLayoutSettingsProps<{ rowHeight: number }>["heightMode"]>().toEqualTypeOf<
+      TrackRowLayoutHeightMode | undefined
+    >();
   });
 });

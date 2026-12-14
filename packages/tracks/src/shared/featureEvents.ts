@@ -13,24 +13,26 @@ export type FeatureEvents = Pick<
   | "style"
 >;
 
-export function useFeatureEvents<Item, Config>(openDetails: (item: Item) => void) {
+export function useFeatureEvents<Item, Config>(openDetails?: (item: Item) => void) {
   const interaction = useInteraction<Item>();
   const tooltip = useTooltip<Item, Config>();
 
   return (item: Item, label: string, focusable: boolean): FeatureEvents => {
+    const canActivate = Boolean(interaction?.onClick || openDetails);
+    const interactive = focusable && canActivate;
     const activate = () => {
       tooltip.hide();
       if (interaction?.onClick) interaction.onClick(item);
-      else openDetails(item);
+      else openDetails?.(item);
     };
 
     return {
-      role: focusable ? "button" : undefined,
-      "aria-label": focusable ? label : undefined,
-      tabIndex: focusable ? 0 : undefined,
-      style: { cursor: "pointer" },
-      onClick: activate,
-      onKeyDown: focusable
+      role: interactive ? "button" : undefined,
+      "aria-label": interactive ? label : undefined,
+      tabIndex: interactive ? 0 : undefined,
+      style: { cursor: canActivate ? "pointer" : "default" },
+      onClick: canActivate ? activate : undefined,
+      onKeyDown: interactive
         ? (event) => {
             if (event.key !== "Enter" && event.key !== " ") return;
             event.preventDefault();

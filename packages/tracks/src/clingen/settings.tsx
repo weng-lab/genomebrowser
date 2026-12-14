@@ -1,6 +1,6 @@
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackRowLayoutSettings } from "../shared/settings/trackRowLayoutSettings";
+import { TrackRowHeightSettings } from "../shared/settings/trackRowHeightSettings";
 import { TrackSettingsFieldRow } from "../shared/settings/trackSettingsFieldGrid";
 import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
 import { TrackSettingsNumberField } from "../shared/settings/trackSettingsNumberField";
@@ -14,7 +14,7 @@ export function ClinGenSettings(settings: TrackSettingsProps<ClinGenConfig, Clin
   return (
     <TrackSettingsLayout>
       <TrackBaseSettings track={track} updateTrack={updateTrack} displayOptions={displayOptions}>
-        <TrackRowLayoutSettings {...settings} />
+        <TrackRowHeightSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="Full display">
         <TrackSettingsFieldRow>

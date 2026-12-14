@@ -24,6 +24,7 @@ Give docs, copy, tests, and the design gallery a quick pass; for docs, the main 
 - Keyboard and focus regressions, or state updates during render.
 - Server routes forwarding client input with server credentials.
 - Shared config or lint policy widened beyond the PR's goal.
+- Code duplicating helpers already in `shared/` or sibling tracks/features, especially after merging `main` into a parallel branch.
 
 ## Skip
 
