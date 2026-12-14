@@ -4,7 +4,7 @@ Import all runtime APIs and types from `@weng-lab/genomic-reader`. The package h
 
 ## Browse by area
 
-- [Regional reading](regionalReading/README.md)
+- [Regional reading](regionalReading/README.md) and [HTTP byte ranges and caching](regionalReading/genomicFile.md#http-byte-ranges-and-caching)
 - [BigWig signal](bigWig/README.md)
 - [BigBed annotations](bigBed/README.md)
 - [BAM alignments](bam/README.md)

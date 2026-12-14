@@ -1,27 +1,89 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HttpStatusError } from "../src/httpStatusError";
 import { readBoundedRange, readExactRange } from "../src/internal/httpRange";
 
 const url = "https://example.test/file.bb";
 
-function partialResponse(
-  body: number[],
-  contentRange: string | null,
-  options: { contentEncoding?: string; status?: number } = {},
-): Response {
+function partialResponse(body: number[], contentRange: string | null): Response {
   const headers = new Headers();
   if (contentRange !== null) headers.set("Content-Range", contentRange);
-  if (options.contentEncoding !== undefined) {
-    headers.set("Content-Encoding", options.contentEncoding);
-  }
+  return new Response(Uint8Array.from(body), { status: 206, headers });
+}
 
-  return new Response(Uint8Array.from(body), {
-    status: options.status ?? 206,
-    headers,
+// An unread range response can keep downloading the entire file after the read rejects.
+function serveStream(init: ResponseInit) {
+  const cancel = vi.fn<() => Promise<void>>();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(Uint8Array.of(1, 2));
+      controller.close();
+    },
+    cancel,
   });
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(body, init)));
+  return cancel;
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe.each([
+  { name: "exact", read: (signal?: AbortSignal) => readExactRange(url, 10n, 2n, { signal }) },
+  {
+    name: "bounded",
+    read: (signal?: AbortSignal) => readBoundedRange(url, 10n, 2n, 4n, { signal }),
+  },
+])("$name range response", ({ read }) => {
+  it("cancels a full download and preserves the HTTP error even if cancellation fails", async () => {
+    const cancel = serveStream({ status: 200 });
+    cancel.mockRejectedValue(new Error("cancellation failed"));
+
+    const error = await read().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HttpStatusError);
+    expect(error).toMatchObject({ status: 200 });
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("cancels the unread body and preserves the reason for an abort after fetch resolves", async () => {
+    const cancel = serveStream({ status: 206 });
+    const controller = new AbortController();
+    const reason = new DOMException("cancelled", "AbortError");
+
+    const pending = read(controller.signal);
+    controller.abort(reason);
+
+    await expect(pending).rejects.toBe(reason);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["Content-Encoding", { "Content-Encoding": "gzip" }],
+    ["invalid Content-Range", { "Content-Range": "bytes invalid" }],
+    ["inconsistent complete length", { "Content-Range": "bytes 10-11/11" }],
+  ])("cancels a response with %s", async (message, headers) => {
+    const cancel = serveStream({ status: 206, headers });
+
+    await expect(read()).rejects.toThrow(message);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it.each(["bytes 11-12/20", "bytes 10-10/20", "bytes 10-14/20"])(
+    "cancels a response outside the requested range (%s)",
+    async (contentRange) => {
+      const cancel = serveStream({ status: 206, headers: { "Content-Range": contentRange } });
+
+      await expect(read()).rejects.toThrow("does not match the requested byte range");
+      expect(cancel).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("reads a valid body without cancelling it", async () => {
+    const cancel = serveStream({ status: 206, headers: { "Content-Range": "bytes 10-11/12" } });
+
+    await expect(read()).resolves.toEqual(Uint8Array.of(1, 2));
+    expect(cancel).not.toHaveBeenCalled();
+  });
 });
 
 describe("readExactRange", () => {
@@ -80,14 +142,6 @@ describe("readExactRange", () => {
   });
 
   it.each([
-    ["an ignored range", () => partialResponse([1, 2], "bytes 10-11/20", { status: 200 })],
-    ["an invalid Content-Range", () => partialResponse([1, 2], "bytes invalid")],
-    ["different response bytes", () => partialResponse([1, 2], "bytes 11-12/20")],
-    ["an inconsistent complete length", () => partialResponse([1, 2], "bytes 10-11/11")],
-    [
-      "transport Content-Encoding",
-      () => partialResponse([1, 2], "bytes 10-11/20", { contentEncoding: "gzip" }),
-    ],
     ["a short body", () => partialResponse([1], "bytes 10-11/20")],
     ["an oversized body", () => partialResponse([1, 2, 3], "bytes 10-11/20")],
     ["a short body without Content-Range", () => partialResponse([1], null)],
@@ -169,10 +223,7 @@ describe("readBoundedRange", () => {
   it.each([
     ["a body shorter than the minimum", () => partialResponse([1], null)],
     ["a body longer than the maximum", () => partialResponse([1, 2, 3, 4, 5], null)],
-    ["an invalid visible Content-Range", () => partialResponse([1, 2], "bytes invalid")],
-    ["different visible response bytes", () => partialResponse([1, 2], "bytes 11-12/20")],
     ["a visible range longer than its body", () => partialResponse([1, 2], "bytes 10-13/20")],
-    ["an ignored range", () => partialResponse([1, 2], null, { status: 200 })],
   ])("rejects %s", async (_case, responseFactory) => {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(responseFactory()));
 
