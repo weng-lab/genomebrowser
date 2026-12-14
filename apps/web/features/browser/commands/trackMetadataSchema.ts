@@ -26,5 +26,5 @@ export const metadataSetInputSchema = z
   .record(metadataFieldInputSchema, metadataValueInputSchema)
   .refine(
     (fields) => !builtInTrackFields.some((field) => Object.hasOwn(fields, field)),
-    "id, title, and type name a track's built-in values; use another field name",
+    `${new Intl.ListFormat("en-US").format(builtInTrackFields)} name a track's built-in values; use another field name`,
   );
