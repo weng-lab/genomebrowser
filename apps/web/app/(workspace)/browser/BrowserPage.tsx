@@ -4,7 +4,7 @@ import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import Download from "@mui/icons-material/Download";
 import Sort from "@mui/icons-material/Sort";
 import type { AnyTrackInstance, TrackStore } from "@weng-lab/genomebrowser";
-import { useCallback, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
 import { supportedAssemblies } from "../../../features/browser/assemblies";
 import {
@@ -18,6 +18,7 @@ import { CollectionsNotice } from "../../../features/collections/components/Coll
 import { CollectionTracksPanel } from "../../../features/collections/components/CollectionTracksPanel";
 import { CollectionsScope } from "../../../features/collections/CollectionsProvider";
 import { AgentControlBoundary } from "../../../features/mcp/components/AgentControlBoundary";
+import { useAgentControl } from "../../../features/mcp/RemoteControlProvider";
 import { SessionsPanel } from "../../../features/sessions/components/SessionsPanel";
 import { useSession } from "../../../features/sessions/SessionProvider";
 import type { WorkspaceTab } from "../../../shared/workspace/types";
@@ -167,16 +168,25 @@ const selectTrackSets = (state: TrackStore) => state.trackSets;
 
 /**
  * The Tracks panel for the open session's tracks. It reads the session itself, so switching
- * sessions re-renders the panel rather than the whole frame. It adds to the session, so it waits
- * while an agent has control.
+ * sessions re-renders the panel rather than the whole frame. It adds to the session and removes
+ * from it, so it waits while an agent has control.
  */
 function SessionTracksPanel() {
   const trackStore = useSession(({ active }) => active?.stores.useTrackStore);
+  const signal = useSession(({ active }) => active?.signal);
+  const { held, control } = useAgentControl();
+  const session = useMemo(
+    () =>
+      trackStore && signal
+        ? { trackStore, signal, locked: held, isLocked: control.held }
+        : undefined,
+    [trackStore, signal, held, control],
+  );
   return (
     <AgentControlBoundary
       sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}
     >
-      <CollectionTracksPanel trackStore={trackStore} />
+      <CollectionTracksPanel session={session} />
     </AgentControlBoundary>
   );
 }

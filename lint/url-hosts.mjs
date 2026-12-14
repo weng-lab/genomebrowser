@@ -15,6 +15,8 @@ export const knownHosts = new Set([
   "downloads.wenglab.org",
   "screen.api.wenglab.org",
   "console.wenglab.org",
+  // MOHD consortium data, which the Library's MOHD collections read
+  "downloads.mohdconsortium.org",
   // UCSC
   "genome.ucsc.edu",
   "www.genome.ucsc.edu",

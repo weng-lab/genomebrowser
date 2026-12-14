@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { CollectionsRequestError, type CollectionsClient } from "./client";
-import { libraryCollections, readLibraryCollection, type LibraryTrack } from "./library";
+import { readLibraryCollection, type LibraryTrack } from "./library";
 import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */
@@ -39,8 +39,8 @@ export type CollectionsState = {
   status: "idle" | "loading" | "ready" | "unavailable" | "signed-out";
   assembly: string;
   /**
-   * The user's collections for the assembly, oldest first, without what deletions take away
-   * while they can be undone or are being sent.
+   * The user's collections for the assembly, oldest first but the default collection last,
+   * without what deletions take away while they can be undone or are being sent.
    */
   collections: readonly Collection[];
   notice: Notice | undefined;
@@ -52,11 +52,19 @@ export type CollectionsState = {
   /** List the user's collections, once. Later calls refresh them. */
   load(): Promise<void>;
   /**
-   * Load the tracks of Library collections, or of all the assembly's when none are named. Each
-   * loads once; one that failed loads again. Resolves their tracks in order, or undefined when any
-   * of them couldn't load.
+   * Load the tracks of Library collections. Each loads once; one that failed loads again.
+   * Resolves their tracks in order, or undefined when any of them couldn't load.
    */
-  loadLibrary(ids?: readonly string[]): Promise<LibraryTrack[] | undefined>;
+  loadLibrary(ids: readonly string[]): Promise<LibraryTrack[] | undefined>;
+  /**
+   * The qualified IDs of the Library tracks that show `files`, as `trackFile` names them, by
+   * file; or undefined when the server couldn't say. The server reads the Library, so the tab
+   * never loads all of it.
+   */
+  findLibraryOrigins(
+    files: readonly string[],
+    signal?: AbortSignal,
+  ): Promise<Readonly<Record<string, string>> | undefined>;
   /** Create a collection, with tracks when given, resolving it once saved. */
   createCollection(name: string, tracks?: NewTrack[]): Promise<Collection | undefined>;
   renameCollection(id: string, name: string): Promise<boolean>;
@@ -128,16 +136,20 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         hidden.flatMap((each) => (each.kind === "collection" ? each.id : [])),
       );
       set({
-        collections: collections.flatMap((collection) => {
-          if (deleted.has(collection.id)) return [];
-          const gone = new Set(
-            hidden.flatMap((each) =>
-              each.kind === "tracks" && each.collectionId === collection.id ? each.ids : [],
-            ),
-          );
-          if (gone.size === 0) return [collection];
-          return [{ ...collection, tracks: collection.tracks.filter(({ id }) => !gone.has(id)) }];
-        }),
+        collections: collections
+          .flatMap((collection) => {
+            if (deleted.has(collection.id)) return [];
+            const gone = new Set(
+              hidden.flatMap((each) =>
+                each.kind === "tracks" && each.collectionId === collection.id ? each.ids : [],
+              ),
+            );
+            if (gone.size === 0) return [collection];
+            return [{ ...collection, tracks: collection.tracks.filter(({ id }) => !gone.has(id)) }];
+          })
+          // The default collection is where saved tracks land, so it stays at the end of the
+          // list rather than among the collections the user made.
+          .toSorted((a, b) => Number(a.isDefault) - Number(b.isDefault)),
       });
     }
 
@@ -302,10 +314,18 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       },
 
       async loadLibrary(ids) {
-        const named = ids ?? libraryCollections(assembly).map(({ id }) => id);
-        const loads = await Promise.all(named.map(loadLibraryCollection));
+        const loads = await Promise.all(ids.map(loadLibraryCollection));
         if (loads.some((tracks) => tracks === undefined)) return undefined;
         return loads.flatMap((tracks) => tracks ?? []);
+      },
+
+      async findLibraryOrigins(files, signal) {
+        if (files.length === 0) return {};
+        try {
+          return (await client.libraryOrigins(assembly, [...files], signal)).origins;
+        } catch {
+          return undefined;
+        }
       },
 
       async createCollection(name, tracks) {
