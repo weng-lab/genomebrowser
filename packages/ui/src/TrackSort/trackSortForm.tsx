@@ -24,6 +24,12 @@ export type TrackSortFormProps = {
    * stops being offered.
    */
   defaultSort?: readonly TrackSortLevel[];
+  /**
+   * Called when the user changes the sort, before it is applied, with its levels: adding,
+   * removing, or moving an option, or changing a direction. Not called when a level drops out
+   * because its option stops being offered.
+   */
+  onChange?: (sort: readonly TrackSortLevel[]) => void;
   /** Called after **Apply order** commits the order, with the levels it sorted by. */
   onApplied?: (sort: readonly TrackSortLevel[]) => void;
   /** Adds a Cancel button, which calls it. */
@@ -62,6 +68,7 @@ export function TrackSortFormParts({
   trackStore,
   options,
   defaultSort = [],
+  onChange,
   onApplied,
   onCancel,
   onMovingChange,
@@ -124,7 +131,9 @@ export function TrackSortFormParts({
   });
 
   const edit = (update: (current: TrackSortLevel[]) => TrackSortLevel[]) => {
-    setLevels(update);
+    const next = update(levels);
+    setLevels(next);
+    onChange?.(next);
     setAppliedOrder(undefined);
     setError(undefined);
   };

@@ -79,14 +79,15 @@ export function SortPanel({ trackStore, options }: SortPanelProps) {
 
 ### TrackSortFormProps
 
-| Prop             | Type                                        | Default  | Description                                                                                                                |
-| ---------------- | ------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `trackStore`     | `TrackStoreInstance`                        | Required | Track store whose tracks the form follows and reorders.                                                                    |
-| `options`        | `readonly TrackSortOption[]`                | Required | The options people can add to the sort, listed in this order. See [`TrackSortOption`](TrackSortDialog.md#tracksortoption). |
-| `defaultSort`    | `readonly TrackSortLevel[]`                 | `[]`     | The sort the form starts with. Read once, when the form mounts; levels whose option is not in `options` are left out.      |
-| `onApplied`      | `(sort: readonly TrackSortLevel[]) => void` | None     | Called after **Apply order** reorders the tracks, with the levels it sorted by.                                            |
-| `onCancel`       | `() => void`                                | None     | Shows a **Cancel** button that calls it. Without it, the form has no Cancel button.                                        |
-| `onMovingChange` | `(moving: boolean) => void`                 | None     | Called when a row starts or stops moving. Escape cancels a move, so a dialog can keep Escape from closing it meanwhile.    |
+| Prop             | Type                                        | Default  | Description                                                                                                                                           |
+| ---------------- | ------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trackStore`     | `TrackStoreInstance`                        | Required | Track store whose tracks the form follows and reorders.                                                                                               |
+| `options`        | `readonly TrackSortOption[]`                | Required | The options people can add to the sort, listed in this order. See [`TrackSortOption`](TrackSortDialog.md#tracksortoption).                            |
+| `defaultSort`    | `readonly TrackSortLevel[]`                 | `[]`     | The sort the form starts with. Read once, when the form mounts; levels whose option is not in `options` are left out.                                 |
+| `onChange`       | `(sort: readonly TrackSortLevel[]) => void` | None     | Called when the user changes the sort, before it is applied, with its levels. Not called when a level leaves because its option is no longer offered. |
+| `onApplied`      | `(sort: readonly TrackSortLevel[]) => void` | None     | Called after **Apply order** reorders the tracks, with the levels it sorted by.                                                                       |
+| `onCancel`       | `() => void`                                | None     | Shows a **Cancel** button that calls it. Without it, the form has no Cancel button.                                                                   |
+| `onMovingChange` | `(moving: boolean) => void`                 | None     | Called when a row starts or stops moving. Escape cancels a move, so a dialog can keep Escape from closing it meanwhile.                               |
 
 ### TrackSortLevel
 

@@ -10,7 +10,12 @@ import { useShownLeftPanel } from "./navigation";
 import { PageTitleRow } from "./frame/PageTitleRow";
 import { PanelButton } from "./panels/PanelButton";
 import { PanelToggleButton } from "./panels/PanelToggleButton";
-import { OpenTabProvider, ShownTabProvider, useRightTabs } from "./panels/rightTabs";
+import {
+  KeepTabProvider,
+  OpenTabProvider,
+  ShownTabProvider,
+  useRightTabs,
+} from "./panels/rightTabs";
 import { SidePanel } from "./panels/SidePanel";
 import { TabbedPanel } from "./panels/TabbedPanel";
 import { TabMemoryProvider } from "./panels/tabMemory";
@@ -188,19 +193,23 @@ export function WorkspacePage({
           </Box>
         </Box>
         <TabMemoryProvider scope={scope}>
-          <TabbedPanel
-            main={main}
-            scope={scope}
-            shown={tabs.shown}
-            active={tabs.active}
-            open={tabs.visible}
-            animate={transitionEnabled}
-            onSelect={tabs.selectTab}
-            onClose={tabs.closeTab}
-            onNewTab={tabs.openLauncher}
-            movable={tabs.movable}
-            onMove={tabs.moveTab}
-          />
+          <KeepTabProvider value={tabs.keepTab}>
+            <TabbedPanel
+              main={main}
+              scope={scope}
+              shown={tabs.shown}
+              active={tabs.active}
+              open={tabs.visible}
+              animate={transitionEnabled}
+              previews={tabs.previews}
+              onSelect={tabs.selectTab}
+              onKeep={tabs.keepTab}
+              onClose={tabs.closeTab}
+              onNewTab={tabs.openLauncher}
+              movable={tabs.movable}
+              onMove={tabs.moveTab}
+            />
+          </KeepTabProvider>
         </TabMemoryProvider>
       </Box>
     </OpenTabProvider>

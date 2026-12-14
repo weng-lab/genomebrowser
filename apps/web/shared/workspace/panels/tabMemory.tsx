@@ -26,9 +26,17 @@ type MemoryContextValue = {
 const MemoryContext = createContext<MemoryContextValue | null>(null);
 const TabIdContext = createContext<string | null>(null);
 
-/** Names the right panel tab that the content inside belongs to, for `useTabMemory`. */
+/**
+ * Names the right panel tab that the content inside belongs to, for `useTabMemory` and
+ * `useKeepTab`.
+ */
 export function TabIdProvider({ value, children }: { value: string; children: ReactNode }) {
   return <TabIdContext value={value}>{children}</TabIdContext>;
+}
+
+/** The id of the right panel tab the caller renders in, or nothing outside one. */
+export function useTabId(): string | null {
+  return useContext(TabIdContext);
 }
 
 /** What the tabs remembered for `scope` in this browser, or nothing for no scope. */
@@ -82,7 +90,7 @@ export function useTabMemory<T>(
   initial: T,
   schema: z.ZodType<T>,
 ): readonly [T, (value: T) => void] {
-  const id = useContext(TabIdContext);
+  const id = useTabId();
   const memory = useContext(MemoryContext);
   if (id === null || !memory)
     throw new Error("useTabMemory must be called inside a right panel tab");

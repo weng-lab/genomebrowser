@@ -17,6 +17,8 @@ const savedTabsSchema = z.object({
   open: z.array(z.string()),
   /** The id of the tab the panel shows. */
   active: z.string().optional(),
+  /** The open tabs that are previews. Saves from before previews existed have none. */
+  previews: z.array(z.string()).optional(),
   /** Whether the panel shows. */
   visible: z.boolean(),
   /** What each tab kept with `useTabMemory`, by tab id. `useTabMemory` checks each value. */

@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { TrackSortForm, type TrackSortLevel } from "@weng-lab/genomebrowser-ui";
 import { z } from "zod";
+import { useKeepTab } from "../../../shared/workspace/panels/rightTabs";
 import { useTabMemory } from "../../../shared/workspace/panels/tabMemory";
 import { getTrackSortOptions } from "../../../features/browser/trackSort";
 import { BrowserToolTab } from "./BrowserToolTab";
@@ -16,7 +17,8 @@ const lastSortSchema = z
 
 /**
  * The right panel tab that sorts the open session's tracks. It stays open after a sort, so the
- * user can see the new order and adjust it. Closing it discards an unapplied draft, and
+ * user can see the new order and adjust it. Changing the sort keeps the tab if it is a preview,
+ * so opening another tab cannot discard the draft. Closing it discards an unapplied draft, and
  * reopening it starts from the last applied sort.
  */
 export function SortTracksTab() {
@@ -42,11 +44,13 @@ function SortTracksForm({ trackStore }: { trackStore: TrackStoreInstance }) {
     return getTrackSortOptions(trackStore.getState()).filter(({ id }) => offered.has(id));
   }, [trackStore, optionIds]);
   const [lastSort, setLastSort] = useTabMemory<readonly TrackSortLevel[]>([], lastSortSchema);
+  const keepTab = useKeepTab();
   return (
     <TrackSortForm
       trackStore={trackStore}
       options={options}
       defaultSort={lastSort}
+      onChange={keepTab}
       onApplied={setLastSort}
     />
   );

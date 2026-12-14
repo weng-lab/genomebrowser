@@ -252,6 +252,25 @@ describe("TrackSortForm in a host's own panel", () => {
     expect(sortableOrder(trackStore)).toEqual(["s2-rna", "s1-rna", "s2-atac", "s1-atac"]);
   });
 
+  it("reports each change to the sort before it is applied", () => {
+    const trackStore = createStore();
+    const onChange = vi.fn<(sort: readonly unknown[]) => void>();
+    mount(<TrackSortForm trackStore={trackStore} options={options} onChange={onChange} />);
+    expect(onChange).not.toHaveBeenCalled();
+
+    addOption("Assay");
+    expect(onChange).toHaveBeenLastCalledWith([{ id: "assay", direction: "ascending" }]);
+    setDirection("Assay", "Z to A");
+    expect(onChange).toHaveBeenLastCalledWith([{ id: "assay", direction: "descending" }]);
+    removeOption("Assay");
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    // Applying is not a change to the sort.
+    addOption("Sample");
+    const calls = onChange.mock.calls.length;
+    clickButton("Apply order");
+    expect(onChange).toHaveBeenCalledTimes(calls);
+  });
+
   it("stops confirming the order once the tracks move by other means", () => {
     const trackStore = createStore();
     mount(<TrackSortForm trackStore={trackStore} options={options} />);
