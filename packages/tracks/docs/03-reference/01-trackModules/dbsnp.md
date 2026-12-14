@@ -20,7 +20,7 @@ const useTrackStore = createTrackStore({
 
 ## Read the track
 
-Dense draws one row, prioritizing red, green, blue, then black where variants overlap. Squish stacks compact unlabeled rows. Pack reserves space for labels next to variants. Full places each variant on its own row. A row limit reports how many visible variants it omits. Set Row height for variant rows and Graph height for density summaries.
+Dense draws one row, prioritizing red, green, blue, then black where variants overlap. Squish stacks compact unlabeled rows. Pack reserves space for labels next to variants. Full places each variant on its own row. In Pack and Full, a label can appear on the right if it does not fit on the left. A row limit reports how many visible variants it omits. Set Row height for variant rows and Graph height for density summaries.
 
 Insertions retain their zero-length interval and draw a boundary tick. UCSC’s shift field divides repetitive indels into a short ambiguous segment and a full-height right-aligned glyph. Multiple alleles remain in one feature. Color represents the greatest functional effect on a gene. The legend is in track settings. [UCSC dbSNP 155](https://genome.ucsc.edu/cgi-bin/hgTrackUi?db=hg38&g=dbSnp155Composite)
 

@@ -1,6 +1,6 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
+import { intersectsRegionIncludingInsertions } from "../shared/viewport";
 import type { ClinVarVariant } from "./fetch";
-import { overlapsClinVar } from "./filters";
 
 const maxOverscanRecords = 1_000;
 
@@ -21,7 +21,7 @@ export function partitionClinVarVariants(index: VariantIndex, viewport: GenomicR
   const visible: ClinVarVariant[] = [];
   const outside: ClinVarVariant[] = [];
   for (const record of index.records) {
-    if (overlapsClinVar(record, viewport)) visible.push(record);
+    if (intersectsRegionIncludingInsertions(record, viewport)) visible.push(record);
     else outside.push(record);
   }
   return { visible, outside };

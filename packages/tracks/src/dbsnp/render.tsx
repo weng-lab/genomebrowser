@@ -1,11 +1,7 @@
 import { useMemo, useState } from "react";
-import {
-  TrackLabel,
-  useInteraction,
-  useTooltip,
-  type TrackRendererProps,
-} from "@weng-lab/genomebrowser";
+import { TrackLabel, type TrackRendererProps } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
+import { useFeatureEvents } from "../shared/featureEvents";
 import { bigBedCoverage } from "../shared/layout/bigBedCoverage";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
 import { DbSnpDetails } from "./details";
@@ -65,49 +61,25 @@ function VariantRows({
     .join(" · ");
   const rowTotal = trackHeightFromRowCount(visibleRowCount, rowHeight);
   useTrackHeight(id, rowTotal + (message ? statusHeight : 0));
-  const interaction = useInteraction<DbSnpVariant>();
-  const tooltip = useTooltip<DbSnpVariant, DbSnpConfig>();
   const { url } = config;
   const [selection, setSelection] = useState<{ url: string; item?: DbSnpVariant }>({ url });
   if (selection.url !== url) setSelection({ url });
-
-  function select(item: DbSnpVariant) {
-    tooltip.hide();
-    if (interaction?.onClick) interaction.onClick(item);
-    else setSelection({ url, item });
-  }
+  const events = useFeatureEvents<DbSnpVariant, DbSnpConfig>((item) => setSelection({ url, item }));
 
   return (
     <g>
       {rows.map((row, index) => (
         <g key={row[0]?.key ?? "empty"} transform={`translate(0 ${index * rowHeight})`}>
-          {row.map(({ item, key, glyphs, label, visible, start, end }) => {
+          {row.map(({ item, key, glyphs, label, visible, bounds }) => {
             const color = consequence(item.maxFuncImpact).color;
-            const hitStart = label ? label.x - label.width : start;
             return (
-              <g
-                key={key}
-                role={visible ? "button" : undefined}
-                aria-label={visible ? item.name : undefined}
-                tabIndex={visible ? 0 : undefined}
-                style={{ cursor: "pointer" }}
-                onClick={() => select(item)}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" && event.key !== " ") return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  select(item);
-                }}
-                onMouseEnter={(event) => {
-                  interaction?.onHover?.(item);
-                  tooltip.show(item, event);
-                }}
-                onMouseLeave={() => {
-                  interaction?.onLeave?.(item);
-                  tooltip.hide();
-                }}
-              >
-                <rect x={hitStart} width={end - hitStart} height={rowHeight} fill="transparent" />
+              <g key={key} {...events(item, item.name, visible)}>
+                <rect
+                  x={bounds.start}
+                  width={bounds.end - bounds.start}
+                  height={rowHeight}
+                  fill="transparent"
+                />
                 {glyphs.map((glyph) => {
                   const height = Math.max(1, (rowHeight - 2) * glyph.height);
                   return (
@@ -127,7 +99,7 @@ function VariantRows({
                   <text
                     x={label.x}
                     y={rowHeight / 2}
-                    textAnchor="end"
+                    textAnchor={label.anchor}
                     dominantBaseline="central"
                     fill={color}
                     fontSize={fontSize}

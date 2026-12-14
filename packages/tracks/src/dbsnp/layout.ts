@@ -1,20 +1,23 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
+import {
+  intervalLabelGap,
+  placeIntervalLabel,
+  type IntervalLabel,
+} from "../shared/layout/intervalLabel";
 import { packViewportRows } from "../shared/layout/viewportRows";
-import { intersectsVisibleRegion } from "../shared/viewport";
+import { intersectsRegionIncludingInsertions } from "../shared/viewport";
 import { consequence, variantLabel, variantPasses } from "./presentation";
 import type { DbSnpConfig, DbSnpDisplay, DbSnpVariant } from "./schema";
 
 type Glyph = { start: number; end: number; height: number; opacity?: number };
-type FeatureLabel = { text: string; x: number; width: number };
 type Feature = {
   item: DbSnpVariant;
   key: string;
-  start: number;
-  end: number;
+  bounds: { start: number; end: number };
   visible: boolean;
   glyphs: Glyph[];
-  label?: FeatureLabel;
+  label?: IntervalLabel;
 };
 
 export function variantGlyphs(item: DbSnpVariant, x: (base: number) => number): Glyph[] {
@@ -72,32 +75,34 @@ export function layoutVariants(
   fontSize: number,
 ) {
   const x = createGenomicXScale(region, width);
-  const visibleStart = x(visibleRegion.start);
-  const gap = 4;
+  const viewport = { start: x(visibleRegion.start), end: x(visibleRegion.end) };
   const occurrences = new Map<string, number>();
   const features = items
-    .filter((item) => intersects(item, region) && variantPasses(item, config))
+    .filter(
+      (item) => intersectsRegionIncludingInsertions(item, region) && variantPasses(item, config),
+    )
     .map((item): Feature => {
       const start = x(item.start);
       const end = Math.max(start + 1, x(item.end));
-      const visible = intersects(item, visibleRegion);
+      const visible = intersectsRegionIncludingInsertions(item, visibleRegion);
       const text =
         visible && (display === "pack" || display === "full") && fontSize >= 7
           ? variantLabel(item, config)
           : "";
-      const labelWidth = Math.ceil(text.length * fontSize * 0.65);
-      const label =
-        text && start - gap - labelWidth >= visibleStart
-          ? { text, x: start - gap, width: labelWidth }
-          : undefined;
+      const label = text
+        ? placeIntervalLabel(text, fontSize, { start, end }, viewport, "left")
+        : undefined;
+      const bounds = {
+        start: label?.anchor === "end" ? label.x - label.width : start,
+        end: label?.anchor === "start" ? label.x + label.width : end,
+      };
       const identity = `${item.chromosome}:${item.start}:${item.end}:${item.name}:${item._dataOffset}`;
       const occurrence = occurrences.get(identity) ?? 0;
       occurrences.set(identity, occurrence + 1);
       return {
         item,
         key: `${identity}:${occurrence}`,
-        start,
-        end,
+        bounds,
         visible,
         glyphs: variantGlyphs(item, x),
         label,
@@ -131,9 +136,9 @@ export function layoutVariants(
 
   const packed = packViewportRows(
     features,
-    ({ start, end, label }) => ({ start: label ? label.x - label.width : start, end }),
+    (feature) => feature.bounds,
     (feature) => feature.visible,
-    { gap },
+    { gap: intervalLabelGap },
   );
   return {
     rows: packed.rows.slice(0, config.maxRows),
@@ -143,15 +148,4 @@ export function layoutVariants(
       .flat()
       .filter((feature) => feature.visible).length,
   };
-}
-
-function intersects(item: DbSnpVariant, region: GenomicRegion) {
-  if (item.start === item.end) {
-    return (
-      item.chromosome === region.chromosome &&
-      item.start >= region.start &&
-      item.start <= region.end
-    );
-  }
-  return intersectsVisibleRegion(item, region);
 }

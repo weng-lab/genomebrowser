@@ -281,6 +281,46 @@ it("draws dense overlaps by UCSC color priority, reserves label space, and count
   expect(full).toMatchObject({ visibleRowCount: 1, omitted: 1 });
 });
 
+it("packs right-side labels with their glyphs when left-side labels do not fit", () => {
+  const viewport = { ...apoe, end: apoe.start + 100 };
+  const left = variant({ start: viewport.start + 1, end: viewport.start + 2 });
+  const near = variant({ name: "rs123456", start: viewport.start + 5, end: viewport.start + 6 });
+  const packed = layoutVariants(
+    [left, near],
+    { ...config, labels: ["rs"] },
+    "pack",
+    viewport,
+    viewport,
+    1_000,
+    10,
+  );
+  expect(packed.visibleRowCount).toBe(2);
+  expect(packed.rows[0][0]).toMatchObject({
+    item: left,
+    label: { text: left.name, anchor: "start", x: 24, width: 52 },
+    bounds: { start: 10, end: 76 },
+  });
+});
+
+it("keeps insertions on both viewport edges visible and excludes adjacent intervals", () => {
+  const region = { ...apoe, start: apoe.start - 10, end: apoe.end + 10 };
+  const items = [
+    variant({ name: "left insertion", start: apoe.start, end: apoe.start }),
+    variant({ name: "right insertion", start: apoe.end, end: apoe.end }),
+    variant({ name: "left interval", start: apoe.start - 1, end: apoe.start }),
+    variant({ name: "right interval", start: apoe.end, end: apoe.end + 1 }),
+    variant({ name: "other chromosome", chromosome: "chr1", start: apoe.start, end: apoe.start }),
+  ];
+  const full = layoutVariants(items, config, "full", region, apoe, 1000, 10);
+  expect(full.visibleRowCount).toBe(2);
+  expect(full.rows.map(([feature]) => [feature.item.name, feature.visible])).toEqual([
+    ["left insertion", true],
+    ["right insertion", true],
+    ["left interval", false],
+    ["right interval", false],
+  ]);
+});
+
 it("keeps the track set's child settings independent across restoration", () => {
   const store = createTrackStore({ modules: [dbSnpModule], tracks, trackSets });
   expect(
@@ -542,7 +582,9 @@ it("offers accessible details and distinguishes broad density from filtered resu
   });
   const feature = container.querySelector('[role="button"][aria-label="rs429358"]');
   expect(feature?.querySelector('rect[fill="#ff0000"]')).not.toBeNull();
-  await act(async () => feature?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () =>
+    feature?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
   const dialog = document.querySelector('[role="dialog"]');
   expect(dialog?.textContent).toContain("1000Genomes");
   expect(dialog?.querySelector('a[href$="/snp/rs429358"]')).not.toBeNull();
