@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createGeneTranscriptGeometry } from "../../src/gene/render/glyph/geometry";
 import type { GeneTranscript } from "../../src/gene/types";
 
+// Check the parts before SVG clipping can hide a reversed or empty coding interval.
 describe("Gene transcript geometry", () => {
   it("splits coding exons into UTR and CDS parts with negative-strand transcription indices", () => {
     const geometry = createGeneTranscriptGeometry(
@@ -31,16 +32,15 @@ describe("Gene transcript geometry", () => {
     ]);
   });
 
-  it("assigns UTR sides in transcription order on both strands", () => {
-    const positive = createGeneTranscriptGeometry(
-      transcript({ strand: "+", thickStart: 120, thickEnd: 210 }),
+  it("keeps flanking exons entirely untranslated when only the middle exon codes", () => {
+    const geometry = createGeneTranscriptGeometry(
+      transcript({ strand: "+", thickStart: 150, thickEnd: 180 }),
     );
-    const negative = createGeneTranscriptGeometry(
-      transcript({ strand: "-", thickStart: 120, thickEnd: 210 }),
-    );
-
-    expect(utrSides(positive)).toEqual(["5-prime", "3-prime"]);
-    expect(utrSides(negative)).toEqual(["3-prime", "5-prime"]);
+    expect(geometry.exonParts).toMatchObject([
+      { kind: "utr", start: 100, end: 130, metadata: { side: "5-prime" } },
+      { kind: "cds", start: 150, end: 180 },
+      { kind: "utr", start: 200, end: 230, metadata: { side: "3-prime" } },
+    ]);
   });
 
   it("represents every exon as noncoding when the thick interval is empty", () => {
@@ -79,10 +79,6 @@ function exonPart(
   return kind === "utr"
     ? { kind, start, end, metadata: { ...metadata, side } }
     : { kind, start, end, metadata };
-}
-
-function utrSides(geometry: ReturnType<typeof createGeneTranscriptGeometry>) {
-  return geometry.exonParts.filter((part) => part.kind === "utr").map((part) => part.metadata.side);
 }
 
 function transcript({
