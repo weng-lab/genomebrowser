@@ -101,7 +101,7 @@ Start PostgreSQL and Redis as the [web app guide](apps/web/README.md#run-locally
 pnpm dev
 ```
 
-Open `http://localhost:3000/browser` and sign in with Clerk. Session IDs select sessions and are not credentials. The [web app guide](apps/web/README.md) covers local setup, remote control, adding pages and commands, and cloud hosting.
+Open `http://localhost:3000/browser` and sign in with Clerk. Session IDs select sessions and are not credentials. See the [web app guide](apps/web/README.md) for setup and [feature placement](docs/design/feature-placement.md#web-app-appsweb) for where to add components and commands.
 
 The workspace packages use the root Oxlint and Oxfmt installations and pin their framework and TypeScript dependencies in their own manifests.
 
