@@ -45,6 +45,7 @@ import {
 } from "../views";
 import { CollectionGrid, LibraryGrid, TrackGrid, type GridApiRef } from "./CollectionGrids";
 import { CollectionNameDialog } from "./CollectionNameDialog";
+import { RemoveFromSessionDialog } from "./RemoveFromSessionDialog";
 import { TargetMenu, useTrackActions, type TrackActions } from "./TrackMenus";
 
 type Dialog =
@@ -769,16 +770,9 @@ function ContentDialogs({
         onClose={onClose}
       />
       <AddTracksDialog add={addTracks} open={dialog?.kind === "addTracks"} onClose={onClose} />
-      <ConfirmDialog
+      <RemoveFromSessionDialog
         open={dialog?.kind === "removeFromSession"}
-        title={`Remove ${removePlan?.tracks} tracks from the session?`}
-        text={
-          removePlan?.files === 1
-            ? `The session shows this file in ${removePlan.tracks} tracks, which may have different settings. All of them are removed. Undo puts them back at the bottom.`
-            : `The session shows these ${removePlan?.files} files in ${removePlan?.tracks} tracks, some in more than one. All of them are removed. Undo puts them back at the bottom.`
-        }
-        confirmLabel={`Remove ${removePlan?.tracks} tracks`}
-        tone="danger"
+        plan={removePlan}
         onConfirm={() => {
           if (removing && session?.remove(removing.rows) && removing.clearSelection) onDone();
         }}

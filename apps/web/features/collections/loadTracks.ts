@@ -1,6 +1,6 @@
 import type { AnyTrackInstance, TrackStoreInstance } from "@weng-lab/genomebrowser";
 import type { TrackEntry } from "./schema";
-import { trackFile } from "./views";
+import { trackFile } from "./trackFile";
 import { limitFailure } from "../browser/urlTracks";
 
 /** A collection or Library track to load into the open session. */

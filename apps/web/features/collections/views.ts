@@ -8,6 +8,7 @@ import {
   type NewTrack,
   type TrackEntry,
 } from "./schema";
+import { trackFile } from "./trackFile";
 
 /**
  * What the Collections page shows: the user's collections or one of them, or the Library's
@@ -43,6 +44,7 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   "ccre-bigbed": { kind: "Regions", fileType: "BigBed" },
   gene: { kind: "Gene annotation", fileType: "BigGenePred" },
   bam: { kind: "Alignments", fileType: "BAM" },
+  methylc: { kind: "Methylation", fileType: "BigWig" },
 };
 
 function trackRow(id: string, entry: TrackEntry, origin: string | undefined): TrackRow {
@@ -154,15 +156,6 @@ export const newTrack = ({ entry, origin }: TrackRow): NewTrack => ({
   entry,
   ...(origin && { origin }),
 });
-
-/**
- * The file a track shows, as its type and data URL, or undefined for a track without one, such
- * as the ruler. A session that shows a track's file already has that track.
- */
-export function trackFile({ type, config }: { type: string; config: unknown }) {
-  const url = (config as { url?: unknown } | undefined)?.url;
-  return typeof url === "string" ? `${type} ${url}` : undefined;
-}
 
 /** A session track as an entry to save in a collection, or one checked and created from a URL. */
 export function entryFromTrack({ type, base, config, metadata }: AnyTrackInstance): TrackEntry {

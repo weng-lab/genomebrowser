@@ -2,6 +2,7 @@
 
 // Import first: it mocks the Next.js router before the app's modules load.
 import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
+import CollectionsPath from "../app/(workspace)/collections/[[...path]]/page";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -113,22 +114,59 @@ async function visitWithSession(session: SessionSnapshot) {
   return id;
 }
 
-/** Opens a Library collection on the Collections page and waits for its tracks. */
-async function openLibraryCollection(name: string, firstTrack: string) {
-  const item = await vi.waitFor(() => {
+/** The tree item whose label starts with `name`, once the tree shows it. */
+const treeItem = (name: string) =>
+  vi.waitFor(() => {
     const found = [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((each) =>
       each.querySelector(".MuiTreeItem-label")?.textContent.startsWith(name),
     );
     expect(found).toBeDefined();
     return found!;
   });
-  await click(item.querySelector(".MuiTreeItem-content"));
+
+/**
+ * Opens a Library collection on the Collections page, from its group, which starts closed, and
+ * waits for its tracks.
+ */
+async function openLibraryCollection(group: string, name: string, firstTrack: string) {
+  // The group's arrow opens it in the tree without showing its own page, which lists every one
+  // of its collections.
+  await click((await treeItem(group)).querySelector(".MuiTreeItem-iconContainer"));
+  await click((await treeItem(name)).querySelector(".MuiTreeItem-content"));
   await vi.waitFor(() => expect(() => row(firstTrack)).not.toThrow());
 }
 
+it("names what it shows in the URL, moving a Library collection to its group's path", async () => {
+  // The route sends a path under another group, as after a regrouping, to the collection's own.
+  route.reset("/collections/library/encode/mohd-rna");
+  await CollectionsPath({ params: Promise.resolve({ path: ["library", "encode", "mohd-rna"] }) });
+  await vi.waitFor(() => expect(route.pathname()).toBe("/collections/library/mohd/mohd-rna"));
+  await act(async () => root!.render(<WorkspaceApp />));
+  await vi.waitFor(() => expect(document.querySelector("main h2")?.textContent).toBe("MOHD RNA"));
+
+  // A group's arrow opens it without leaving the collection.
+  const gencode = await treeItem("GENCODE");
+  await click(gencode.querySelector(".MuiTreeItem-iconContainer"));
+  expect(gencode.getAttribute("aria-expanded")).toBe("true");
+  expect(route.pathname()).toBe("/collections/library/mohd/mohd-rna");
+
+  const header = (name: string) =>
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        'nav[aria-label="Tracks and collections"] button',
+      ),
+    ].find((button) => button.textContent === name);
+  await click(header("Library"));
+  expect(route.pathname()).toBe("/collections/library");
+  await click((await treeItem("ENCODE")).querySelector(".MuiTreeItem-content"));
+  expect(route.pathname()).toBe("/collections/library/encode");
+  await click(header("My collections"));
+  expect(route.pathname()).toBe("/collections");
+});
+
 it("adds and removes tracks from the In session column, with Undo and Open", async () => {
   const id = await visitWithSession(defaults());
-  await openLibraryCollection("Gene annotations", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
 
   // The column sits at the right, apart from the checkboxes. The starter GENCODE track shows the
   // same file as the Library's.
@@ -169,7 +207,7 @@ it("adds and removes tracks from the In session column, with Undo and Open", asy
 
 it("adds and removes the selected tracks, clearing the selection", async () => {
   const id = await visitWithSession(defaults());
-  await openLibraryCollection("Gene annotations", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
 
   await click(checkbox(gencode50));
   await click(checkbox(gencode40));
@@ -202,7 +240,7 @@ it("asks before removing a file the session shows in several tracks", async () =
     base: { ...gencode.base, id: "gencode-red", title: "Red GENCODE", color: "#ff0000" },
   };
   const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
-  await openLibraryCollection("Gene annotations", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
 
   await click(toggle(gencode50));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
@@ -230,7 +268,7 @@ it("ends a question about removing when another session opens, removing nothing"
   };
   const other = server.add("Other", { ...session, tracks: [...session.tracks, copy] });
   const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
-  await openLibraryCollection("Gene annotations", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
   await click(toggle(gencode50));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
     "The session shows this file in 2 tracks",
@@ -256,17 +294,18 @@ it("ends a question about removing when another session opens, removing nothing"
   expect(savedTitles(id)).toContain("Red GENCODE");
 });
 
-it("says why tracks can't be added: no session open, files it has, or no room", async () => {
+it("says tracks can't be added without a session open", async () => {
   // Without a session there is no column, and nothing to add to.
   await visitCollections();
-  await openLibraryCollection("Gene annotations", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
   expect(headers()).not.toContain("In session");
   await click(checkbox(gencode40));
   expect(addButton()?.textContent).toBe("Add to session");
   expect(addButton()?.disabled).toBe(true);
+});
 
+it("says when the session has no room for the tracks", async () => {
   // A session two tracks from its limit of 50.
-  act(() => root?.render(null));
   const filler = Array.from({ length: 45 }, (_, index) => ({
     type: "bigwig",
     base: {
@@ -281,7 +320,11 @@ it("says why tracks can't be added: no session open, files it has, or no room", 
   }));
   const nearlyFull = defaults();
   await visitWithSession({ ...nearlyFull, tracks: [...nearlyFull.tracks, ...filler] });
-  await openLibraryCollection("Aggregate signals", "Aggregate DNase, all ENCODE biosamples");
+  await openLibraryCollection(
+    "ENCODE",
+    "Aggregate signals",
+    "Aggregate DNase, all ENCODE biosamples",
+  );
   await click(document.querySelector('[role="columnheader"] input[type="checkbox"]'));
   expect(addButton()?.textContent).toBe("Session has room for 2");
   expect(addButton()?.disabled).toBe(true);

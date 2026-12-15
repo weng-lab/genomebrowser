@@ -7,7 +7,8 @@ import { limitFailure } from "../browser/urlTracks";
 import { useCollections } from "./CollectionsProvider";
 import type { CollectionsState } from "./collectionsStore";
 import { loadMessage, loadTracks, planLoad, tracksLabel } from "./loadTracks";
-import { trackFile, type TrackRow } from "./views";
+import { trackFile } from "./trackFile";
+import type { TrackRow } from "./views";
 
 /**
  * The open session, which the Collections page adds tracks to and removes them from. The app
@@ -35,7 +36,7 @@ export type RemovePlan = { files: number; tracks: number };
  */
 export const asksBeforeRemoving = ({ files, tracks }: RemovePlan) => tracks > files;
 
-/** Adding tracks to the open session and removing them, as the Collections page offers it. */
+/** Adding tracks to the open session and removing them, as the Collections page and the Tracks panel offer it. */
 export type SessionTracks = {
   /** The files the session shows, as type and data URL, so rows can show they're in it. */
   files: ReadonlySet<string>;
@@ -57,11 +58,13 @@ export type SessionTracks = {
 /**
  * Adding to and removing from `session`, following its tracks as they change, or undefined while
  * none is open. `library` is whether the rows are the Library's, whose tracks keep their data
- * source fixed. Session changes only show: they change no selection, filter, or grouping.
+ * source fixed. An add offers Open, to see the tracks in the browser, unless `offerOpen` is false,
+ * as beside the browser. Session changes only show: they change no selection, filter, or grouping.
  */
 export function useSessionTracks(
   session: OpenSession | undefined,
   library: boolean,
+  { offerOpen = true }: { offerOpen?: boolean } = {},
 ): SessionTracks | undefined {
   const announce = useCollections((state) => state.announce);
   const trackStore = session?.trackStore;
@@ -76,15 +79,15 @@ export function useSessionTracks(
   );
   // The same object until the session or its tracks change, as grids rebuild their columns from it.
   return useMemo(
-    () => session && tracks && sessionTracks(session, tracks, library, announce),
-    [session, tracks, library, announce],
+    () => session && tracks && sessionTracks(session, tracks, { library, offerOpen }, announce),
+    [session, tracks, library, offerOpen, announce],
   );
 }
 
 function sessionTracks(
   session: OpenSession,
   tracks: readonly AnyTrackInstance[],
-  library: boolean,
+  { library, offerOpen }: { library: boolean; offerOpen: boolean },
   announce: CollectionsState["announce"],
 ): SessionTracks {
   const files = sessionFiles(tracks);
@@ -108,7 +111,7 @@ function sessionTracks(
         severity: outcome.ok ? "info" : "error",
         ...(added && {
           undo: () => takeBack(session, added.ids, added.added),
-          link: { label: "Open", href: "/browser" },
+          ...(offerOpen && { link: { label: "Open", href: "/browser" } }),
         }),
       });
       return added !== undefined;

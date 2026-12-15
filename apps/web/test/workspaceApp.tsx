@@ -6,7 +6,7 @@ import { WorkspaceSessionSwitcher } from "../app/(workspace)/WorkspaceSessionSwi
 import { BrowserPage } from "../app/(workspace)/browser/BrowserPage";
 import { BrowserSessionView } from "../app/(workspace)/browser/BrowserSessionView";
 import BrowserIndexPage from "../app/(workspace)/browser/page";
-import CollectionsPage from "../app/(workspace)/collections/page";
+import { SessionCollectionsPage } from "../app/(workspace)/collections/SessionCollectionsPage";
 import { navigation } from "../app/(workspace)/navigation";
 import SettingsPage from "../app/(workspace)/settings/page";
 import { SaveStatus } from "../features/sessions/components/SaveStatus";
@@ -147,7 +147,8 @@ function Page() {
       </BrowserPage>
     );
   if (pathname === "/settings") return <SettingsPage />;
-  return <CollectionsPage />;
+  // As the Collections layout does, for every Collections URL.
+  return <SessionCollectionsPage />;
 }
 
 /**
@@ -185,4 +186,6 @@ export function stubLayout() {
   // measures one -1000px wide, and its viewport can flip between two sizes on every remeasure
   // until React gives up, as happened on slower machines.
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(1000);
+  // The Collections page's tree scrolls what it shows into view.
+  Element.prototype.scrollIntoView = () => {};
 }

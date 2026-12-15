@@ -142,6 +142,17 @@ export const transferTracksInputSchema = z.strictObject({
   trackIds: trackIdsSchema,
 });
 
+/** The files of a session's tracks, as `trackFile` names them, to look for in the Library. */
+export const libraryOriginsInputSchema = z.strictObject({
+  assembly: assemblySchema,
+  files: z.array(z.string().min(1)).max(maxSessionTracks),
+});
+
+/** The qualified IDs of the Library tracks that show the files asked about, by file. */
+export const libraryOriginsSchema = z.strictObject({
+  origins: z.record(z.string(), libraryTrackIdSchema),
+});
+
 /** A collection after tracks were added to it, and the IDs of the added tracks. */
 export const addedTracksSchema = z.strictObject({
   collection: collectionSchema,
