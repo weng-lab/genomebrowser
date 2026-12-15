@@ -181,6 +181,9 @@ reader to use smaller exact index requests.
 non-object options value, an invalid URL, or a URL with a scheme other than HTTP(S). File format and
 contents are checked lazily when `read()`, `readZoomLevel()`, or `getZoomLevels()` first needs them.
 
+Reuse the same file object after `getZoomLevels()`. If the header request also fetched part or all
+of the chromosome index, later reads can use those bytes to look up new chromosomes.
+
 Each file object caches only successfully loaded immutable metadata: file and zoom-level metadata,
 chromosome lookups including unknown names, and metadata needed to locate records at each reduction
 level. Reads and zoom discovery share completed metadata, but not in-flight work tied to one
