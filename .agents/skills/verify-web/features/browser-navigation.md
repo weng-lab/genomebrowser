@@ -45,6 +45,7 @@ Preconditions:
 
 ## Gotchas
 
+- For a short track, use the [opening wait](../SKILL.md#wait-for-mui-menus-and-popovers) between clicking `Actions for track <title>` and `Settings for <title>`. Skip it when the settings button is already inline.
 - `Download SVG` / `Download PNG` stays disabled with `Waiting for tracks to finish loading…` while tracks are still loading. Always wait for `!document.querySelector('[role="progressbar"], svg animateTransform[type="rotate"]')` first.
 - Coordinate search currently accepts coordinate ranges (such as `chr12:53380000-53410000`); gene/SNP/cCRE lookup is not enabled in the web app yet.
 - Default starter tracks fetch data from `users.wenglab.org` and `downloads.wenglab.org`. If external network access is blocked, track loading may fail; report that precondition instead of marking track rendering verified.

@@ -14,6 +14,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Start every recipe from the baseline state unless its `Preconditions:` say otherwise.
 - Prefer ARIA roles and accessible names (`find role <role> <action> --name "<label>"`), `find label` / `find placeholder`, or fresh `snapshot -i` `@ref` handles over CSS selectors or DOM positions. Omit `--exact` on standard buttons whose visible label may be uppercased or include a leading icon space; keep `--exact` on explicit `aria-label` icon buttons.
 - Wait on observable UI state (`All changes saved`, visible dialog title, URL transition, absent loading spinners via `!document.querySelector('[role="progressbar"], svg animateTransform[type="rotate"]')`) instead of fixed sleeps.
+- After opening a MUI menu or popover, use the [opening wait](../SKILL.md#wait-for-mui-menus-and-popovers) before clicking inside it. Repeat for submenus.
 - Run all browser commands through `.agents/skills/verify-web/scripts/verify-web.mjs browser ...`.
 - Save all proof artifacts through `verify-web.mjs screenshot`, `snapshot`, `record`, or `replay --record` so they land in `/tmp/gb-verify-evidence/<runId>/` and survive `cleanup`.
 - Clean up after every run (including failed runs) with `.agents/skills/verify-web/scripts/verify-web.mjs cleanup`.

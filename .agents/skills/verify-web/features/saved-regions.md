@@ -37,6 +37,7 @@ Preconditions:
 
 ## Gotchas
 
+- After opening `Actions for region <name>` or `Actions for group <name>`, use the [opening wait](../SKILL.md#wait-for-mui-menus-and-popovers) before clicking a field or action inside.
 - `Add by coordinates or gene` submits via the `Apply` button inside the `Coordinates or gene` fieldset, whereas saving the current view submits via `Add current region`.
 - Pressing `Escape` inside the `Coordinates or gene` fieldset closes the suggestions first, then the box, not the whole `Add region` form. A region's `Edit coordinates` menu still uses a `Coordinates`-only box.
 - Panel open/closed state persists across reloads; if the left panel was collapsed earlier, reopen it (`Show left panel` or `Ctrl+B`) before looking for `Add region`.
