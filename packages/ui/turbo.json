@@ -1,0 +1,14 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_EXTENDS$", "!test/**"]
+    },
+    "typecheck": {
+      "inputs": ["$TURBO_EXTENDS$", "!test/**"]
+    },
+    "transit": {
+      "inputs": ["$TURBO_EXTENDS$", "!test/**"]
+    }
+  }
+}
