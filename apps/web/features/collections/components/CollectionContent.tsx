@@ -113,6 +113,9 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
         {message ??
           (tracks && rows ? (
             <TrackGrid
+              // The grid reads its grouping only when it opens, so a Library collection that
+              // loads again with another grouping opens a new one.
+              key={JSON.stringify(grouping)}
               apiRef={apiRef}
               panelAnchor={panelAnchor}
               tracks={tracks}

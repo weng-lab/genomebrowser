@@ -141,7 +141,10 @@ type TrackGridProps = {
   tracks: readonly TrackRow[];
   /** The tracks the search shows. */
   rows: TrackRow[];
-  /** The metadata fields that group the tracks when the grid opens, outermost first. */
+  /**
+   * The metadata fields that group the tracks when the grid opens, outermost first. Only read
+   * then, so key the grid by it.
+   */
   initialGrouping: readonly string[];
   selected: readonly string[];
   onSelect: (ids: string[]) => void;
