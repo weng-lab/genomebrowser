@@ -152,11 +152,14 @@ function useRemoveFromSession(session: OpenSession | undefined, tracks: SessionT
     RemovePlan & { rows: readonly TrackRow[]; signal: AbortSignal }
   >();
   // A question stands only for the session it was asked about, while it is open and no agent
-  // has control of it, so confirming never removes tracks from another.
-  const standing =
+  // has control of it, so confirming never removes tracks from another. It counts the session's
+  // tracks as they are now, which is what confirming removes, and stands only while the session
+  // still shows one of the files in several tracks.
+  const live =
     asking && asking.signal === session?.signal && !asking.signal.aborted && !tracks?.locked
-      ? asking
+      ? tracks?.planRemove(asking.rows)
       : undefined;
+  const standing = live && asksBeforeRemoving(live) ? asking : undefined;
   const remove = (rows: readonly TrackRow[]) => {
     const plan = tracks?.planRemove(rows);
     if (!session || !plan || plan.tracks === 0) return;
@@ -165,8 +168,8 @@ function useRemoveFromSession(session: OpenSession | undefined, tracks: SessionT
   };
   const question = {
     open: standing !== undefined,
-    // Kept while the dialog closes.
-    plan: asking,
+    // The plan it was asked with is kept while the dialog closes.
+    plan: (standing && live) ?? asking,
     onConfirm: () => void (standing && tracks?.remove(standing.rows)),
     onClose: () => setAsking(undefined),
   };

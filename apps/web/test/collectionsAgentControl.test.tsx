@@ -184,7 +184,7 @@ it("asks about removing the tracks the session shows when it is confirmed", asyn
   const showing = () => savedTracks().filter(({ config }) => config.url === url);
   const question = () => document.querySelector('[role="dialog"]')?.textContent ?? "";
   server.files.set(url, trackFiles.bigWig);
-  await openLibraryCollection("Aggregate signals", dnase);
+  await openLibraryCollection("ENCODE", "Aggregate signals", dnase);
   await act(async () => toggle(dnase, `Add ${dnase} to the session`)!.click());
   await vi.waitFor(() => expect(showing()).toHaveLength(1));
   await control("add_tracks_from_urls", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e25", {
@@ -196,6 +196,51 @@ it("asks about removing the tracks the session shows when it is confirmed", asyn
 
   // Another track for the file arrives while the question is open, so it asks about all three.
   await control("add_tracks_from_urls", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e26", {
+    tracks: [{ url, type: "bigwig" }],
+  });
+  await vi.waitFor(() => expect(question()).toContain("The session shows this file in 3 tracks"));
+  const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+    (button) => button.textContent === "Remove 3 tracks",
+  );
+  await act(async () => confirm!.click());
+  await vi.waitFor(() => expect(showing()).toHaveLength(0));
+});
+
+it("asks in the Tracks panel about removing the tracks the session shows when it is confirmed", async () => {
+  const dnase = "Aggregate DNase, all ENCODE biosamples";
+  const url = "https://downloads.wenglab.org/DNAse_All_ENCODE_MAR20_2024_merged.bw";
+  const showing = () => savedTracks().filter(({ config }) => config.url === url);
+  const question = () => document.querySelector('[role="dialog"]')?.textContent ?? "";
+  const labeled = (label: string) =>
+    document.querySelector<HTMLElement>(`#left-panel [aria-label="${label}"]`);
+  async function expand(name: string) {
+    const header = await vi.waitFor(() => {
+      const found = [
+        ...document.querySelectorAll<HTMLElement>('#left-panel [aria-expanded="false"]'),
+      ].find((element) => element.textContent?.startsWith(name));
+      expect(found).toBeDefined();
+      return found!;
+    });
+    await act(async () => header.click());
+    await vi.waitFor(() => expect(labeled(`Loading ${name}`)).toBeNull());
+  }
+  server.files.set(url, trackFiles.bigWig);
+  await click('nav[aria-label="Workspace"] button[aria-label="Tracks"]');
+  await expand("ENCODE");
+  await expand("Aggregate signals");
+  const add = await vi.waitFor(() => labeled(`Add ${dnase} to the session`)!);
+  await act(async () => add.click());
+  await vi.waitFor(() => expect(showing()).toHaveLength(1));
+  await control("add_tracks_from_urls", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e27", {
+    tracks: [{ url, type: "bigwig" }],
+  });
+  await vi.waitFor(() => expect(showing()).toHaveLength(2));
+  const remove = await vi.waitFor(() => labeled(`Remove ${dnase} from the session`)!);
+  await act(async () => remove.click());
+  expect(question()).toContain("The session shows this file in 2 tracks");
+
+  // Another track for the file arrives while the question is open, so it asks about all three.
+  await control("add_tracks_from_urls", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e28", {
     tracks: [{ url, type: "bigwig" }],
   });
   await vi.waitFor(() => expect(question()).toContain("The session shows this file in 3 tracks"));
