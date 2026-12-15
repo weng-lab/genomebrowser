@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
+import { trackFiles } from "./trackFiles";
 
 // Kept apart from remoteControl.test.tsx: the Collections page adds enough CSS rules that jsdom's
 // getComputedStyle slows down for every test after it in the same file, past their time limits.
@@ -31,6 +32,7 @@ class Stream extends EventTarget {
 
 let server: SessionServer;
 let probe: Probe | undefined;
+let alpha: string;
 
 const heading = () => document.querySelector("h1")?.textContent;
 /** The parts the control lock holds: inert and busy, unlike the hidden right panel, which is only inert. */
@@ -38,18 +40,45 @@ const lockedParts = () => document.querySelectorAll('[inert][aria-busy="true"]')
 function click(selector: string) {
   return act(async () => document.querySelector<HTMLElement>(selector)!.click());
 }
-function control(name: string, commandId: string) {
+function control(name: string, commandId: string, params: object = {}) {
   return act(async () =>
-    Stream.opened.at(-1)!.send({ commandId, name, expiresAt: Date.now() + 5000, params: {} }),
+    Stream.opened.at(-1)!.send({ commandId, name, expiresAt: Date.now() + 5000, params }),
   );
 }
+const savedTracks = () => server.stored.get(alpha)!.snapshot.tracks;
+const savedTitles = () => savedTracks().map(({ base }) => base.title);
+const text = () => document.body.textContent ?? "";
+const noticeButton = (label: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>(".MuiSnackbar-root button")].find(
+    (button) => button.textContent === label,
+  );
+
+/** Opens a Library collection on the Collections page and waits for `firstTrack`. */
+async function openLibraryCollection(name: string, firstTrack: string) {
+  await click('nav a[aria-label="Collections"]');
+  const item = await vi.waitFor(() => {
+    const found = [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((each) =>
+      each.querySelector(".MuiTreeItem-label")?.textContent.startsWith(name),
+    );
+    expect(found).toBeDefined();
+    return found!;
+  });
+  await act(async () => item.querySelector<HTMLElement>(".MuiTreeItem-content")!.click());
+  await vi.waitFor(() => expect(text()).toContain(firstTrack));
+}
+
+/** A track's In session toggle on the Collections page, by its label. */
+const toggle = (title: string, label: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="row"]')]
+    .find((row) => row.textContent.includes(title))
+    ?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
 beforeEach(async () => {
   Stream.opened = [];
   vi.stubGlobal("EventSource", Stream);
   server = installSessionServer();
   stubLayout();
-  const alpha = server.add("Alpha", snapshot(createStores("hg38")!));
+  alpha = server.add("Alpha", snapshot(createStores("hg38")!));
   server.remoteControl.set("user_alice", true);
   route.reset(`/browser/${alpha}`);
   probe = await renderWithProbe(<WorkspaceApp />);
@@ -95,4 +124,43 @@ it("keeps collection tracks out of the session while an agent holds control", as
 
   await control("release_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e22");
   await vi.waitFor(() => expect(toggle(`Add ${gencode40} to the session`)?.disabled).toBe(false));
+});
+
+it("leaves the session as it is when Undo comes after an agent takes control", async () => {
+  const gencode40 = "GENCODE 40 comprehensive";
+  await openLibraryCollection("Gene annotations", gencode40);
+  await act(async () => toggle(gencode40, `Add ${gencode40} to the session`)!.click());
+  await vi.waitFor(() => expect(savedTitles()).toContain(gencode40));
+
+  // The notice sits outside the lock, so its Undo has to check for itself.
+  await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e23");
+  await vi.waitFor(() => expect(toggle(gencode40, "Agent has control")?.disabled).toBe(true));
+  await act(async () => noticeButton("Undo")!.click());
+  await vi.waitFor(() =>
+    expect(text()).toContain("An agent has control of the session, so it stays as it is."),
+  );
+  expect(savedTitles()).toContain(gencode40);
+});
+
+it("puts back no track whose file the session shows again", async () => {
+  const dnase = "Aggregate DNase, all ENCODE biosamples";
+  const url = "https://downloads.wenglab.org/DNAse_All_ENCODE_MAR20_2024_merged.bw";
+  const showing = () => savedTracks().filter(({ config }) => config.url === url);
+  await openLibraryCollection("Aggregate signals", dnase);
+  await act(async () => toggle(dnase, `Add ${dnase} to the session`)!.click());
+  await vi.waitFor(() => expect(showing()).toHaveLength(1));
+  await act(async () => toggle(dnase, `Remove ${dnase} from the session`)!.click());
+  await vi.waitFor(() => expect(showing()).toHaveLength(0));
+
+  // The same file comes back as a new track, with no notice to replace the removal's.
+  server.files.set(url, trackFiles.bigWig);
+  await control("add_tracks_from_urls", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e24", {
+    tracks: [{ url, type: "bigwig" }],
+  });
+  await vi.waitFor(() => expect(showing()).toHaveLength(1));
+  await act(async () => noticeButton("Undo")!.click());
+  await vi.waitFor(() =>
+    expect(text()).toContain("The session shows those files again, so it stays as it is."),
+  );
+  expect(showing()).toHaveLength(1);
 });

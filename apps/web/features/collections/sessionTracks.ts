@@ -5,16 +5,23 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { maxSessionTracks } from "../browser/limits";
 import { limitFailure } from "../browser/urlTracks";
 import { useCollections } from "./CollectionsProvider";
+import type { CollectionsState } from "./collectionsStore";
 import { loadMessage, loadTracks, planLoad, tracksLabel } from "./loadTracks";
 import { trackFile, type TrackRow } from "./views";
 
 /**
  * The open session, which the Collections page adds tracks to and removes them from. The app
  * passes it in, as collections don't depend on sessions. `signal` aborts once the session is
- * replaced or closed. While `locked`, an agent has control of the session, so the page changes
- * none of its tracks.
+ * replaced or closed. While an agent has control of the session, the page changes none of its
+ * tracks: `locked` says so as of the render that made it, which the page shows, and `isLocked`
+ * says so now, for what runs later, such as a notice's Undo.
  */
-export type OpenSession = { trackStore: TrackStoreInstance; signal: AbortSignal; locked: boolean };
+export type OpenSession = {
+  trackStore: TrackStoreInstance;
+  signal: AbortSignal;
+  locked: boolean;
+  isLocked: () => boolean;
+};
 
 /** What adding tracks to the session would do: how many it adds, skips, and has room for. */
 export type AddPlan = { adding: number; skipped: number; room: number };
@@ -61,12 +68,21 @@ export function useSessionTracks(
     () => trackStore?.getState().tracks,
     () => undefined,
   );
-  const files = useMemo(
-    () => tracks && new Set(tracks.flatMap((track) => trackFile(track) ?? [])),
-    [tracks],
+  // The same object until the session or its tracks change, as grids rebuild their columns from it.
+  return useMemo(
+    () => session && tracks && sessionTracks(session, tracks, library, announce),
+    [session, tracks, library, announce],
   );
-  if (!session || !tracks || !files) return undefined;
-  const open = () => !session.locked && !session.signal.aborted;
+}
+
+function sessionTracks(
+  session: OpenSession,
+  tracks: readonly AnyTrackInstance[],
+  library: boolean,
+  announce: CollectionsState["announce"],
+): SessionTracks {
+  const files = sessionFiles(tracks);
+  const open = () => !session.isLocked() && !session.signal.aborted;
   return {
     files,
     locked: session.locked,
@@ -119,6 +135,14 @@ export function useSessionTracks(
   };
 }
 
+/** The files `tracks` show, as type and data URL. */
+function sessionFiles(tracks: readonly AnyTrackInstance[]): ReadonlySet<string> {
+  return new Set(tracks.flatMap((track) => trackFile(track) ?? []));
+}
+
+/** Why Undo leaves the session as it is while an agent has control of it. */
+const lockedUndo = "An agent has control of the session, so it stays as it is.";
+
 /** The files of `rows` that the session shows, which `files` lists. */
 function rowFiles(rows: readonly TrackRow[], files: ReadonlySet<string>) {
   return new Set(
@@ -130,8 +154,13 @@ function rowFiles(rows: readonly TrackRow[], files: ReadonlySet<string>) {
  * Remove the tracks an add put in the session, those still there, while that session is open,
  * returning what to report.
  */
-function takeBack({ trackStore, signal }: OpenSession, ids: readonly string[], titles: string[]) {
+function takeBack(
+  { trackStore, signal, isLocked }: OpenSession,
+  ids: readonly string[],
+  titles: string[],
+) {
   if (signal.aborted) return "That session is no longer open, so its tracks stay.";
+  if (isLocked()) return lockedUndo;
   const shown = new Set(trackStore.getState().tracks.map(({ base }) => base.id));
   const removed = trackStore
     .getState()
@@ -141,12 +170,23 @@ function takeBack({ trackStore, signal }: OpenSession, ids: readonly string[], t
 
 /**
  * Add removed tracks back to the session that had them, while it is open, at the bottom: where
- * they were, their track sets, and whether they were hidden aren't restored. Returns what to report.
+ * they were, their track sets, and whether they were hidden aren't restored. A track whose file
+ * the session shows again, such as one added since, stays out, so no file shows twice. Returns
+ * what to report.
  */
-function putBack({ trackStore, signal }: OpenSession, removed: readonly AnyTrackInstance[]) {
+function putBack(
+  { trackStore, signal, isLocked }: OpenSession,
+  removed: readonly AnyTrackInstance[],
+) {
   if (signal.aborted) return "That session is no longer open, so its tracks stay removed.";
-  const shown = new Set(trackStore.getState().tracks.map(({ base }) => base.id));
-  const missing = removed.filter(({ base }) => !shown.has(base.id));
+  if (isLocked()) return lockedUndo;
+  const { tracks } = trackStore.getState();
+  const ids = new Set(tracks.map(({ base }) => base.id));
+  const files = sessionFiles(tracks);
+  const missing = removed.filter(
+    (track) => !ids.has(track.base.id) && !files.has(trackFile(track) ?? ""),
+  );
+  if (missing.length === 0) return "The session shows those files again, so it stays as it is.";
   const refused = limitFailure(trackStore, missing.length);
   if (refused) return refused.error;
   const added = trackStore.getState().applyTrackChanges({ add: missing });

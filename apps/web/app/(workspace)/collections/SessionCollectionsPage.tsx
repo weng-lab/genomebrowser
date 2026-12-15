@@ -14,13 +14,16 @@ import { useSession } from "../../../features/sessions/SessionProvider";
 export function SessionCollectionsPage() {
   const trackStore = useSession(({ active }) => active?.stores.useTrackStore);
   const signal = useSession(({ active }) => active?.signal);
-  const { held } = useAgentControl();
+  const { held, control } = useAgentControl();
   const assembly =
     useSession(({ active }) => active?.stores.useBrowserStore.getState().assembly.id) ??
     supportedAssemblies[0].id;
   const session = useMemo(
-    () => (trackStore && signal ? { trackStore, signal, locked: held } : undefined),
-    [trackStore, signal, held],
+    () =>
+      trackStore && signal
+        ? { trackStore, signal, locked: held, isLocked: control.held }
+        : undefined,
+    [trackStore, signal, held, control],
   );
   return <CollectionsPage assembly={assembly} session={session} />;
 }

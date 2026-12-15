@@ -13,7 +13,7 @@ import {
   gridPreferencePanelStateSelector,
   useGridApiRef,
 } from "@mui/x-data-grid-premium";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActionMenu, MenuAction } from "../../../shared/ui/ActionMenu";
 import { Button } from "../../../shared/ui/Button";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
@@ -106,20 +106,24 @@ export function CollectionContent({ view, onSelect, session }: ContentProps) {
   );
   const shownDialog = standingDialog(dialog, session, sessionTracks?.locked ?? false);
   // Remove the rows' files from the session, asking first when one of them has several tracks
-  // there, which may have different settings.
-  const removeFromSession = (rows: TrackRow[], { clearSelection = false } = {}) => {
-    const plan = sessionTracks?.planRemove(rows);
-    if (!session || !plan || plan.tracks === 0) return;
-    if (plan.tracks > plan.files)
-      setDialog({
-        kind: "removeFromSession",
-        rows,
-        clearSelection,
-        signal: session.signal,
-        ...plan,
-      });
-    else if (sessionTracks?.remove(rows) && clearSelection) setSelected([]);
-  };
+  // there, which may have different settings. The same function until the session changes, as
+  // the grid's columns are built from it.
+  const removeFromSession = useCallback(
+    (rows: TrackRow[], { clearSelection = false } = {}) => {
+      const plan = sessionTracks?.planRemove(rows);
+      if (!session || !plan || plan.tracks === 0) return;
+      if (plan.tracks > plan.files)
+        setDialog({
+          kind: "removeFromSession",
+          rows,
+          clearSelection,
+          signal: session.signal,
+          ...plan,
+        });
+      else if (sessionTracks?.remove(rows) && clearSelection) setSelected([]);
+    },
+    [session, sessionTracks],
+  );
   // The Library needs no server, so it shows whatever happened to the user's own.
   const message = libraryId
     ? libraryLoadMessage(libraryLoad, () => void loadLibrary([libraryId]))

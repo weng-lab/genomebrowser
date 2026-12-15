@@ -185,6 +185,9 @@ function regroupColumns(
   return { ...chosen, ...Object.fromEntries(grouping.map((field) => [field, true])) };
 }
 
+/** The grid's remove for no session, the same every render, so its columns stay put. */
+const removeNothing = () => {};
+
 type TrackGridProps = {
   apiRef: GridApiRef;
   panelAnchor: HTMLElement | null;
@@ -239,7 +242,7 @@ export function TrackGrid({
   sourceId,
   actions,
   session,
-  onRemoveFromSession = () => {},
+  onRemoveFromSession = removeNothing,
   empty,
 }: TrackGridProps) {
   const signedIn = useCollections((state) => state.status !== "signed-out");
@@ -254,50 +257,57 @@ export function TrackGrid({
     () => metadataColumns(tracks, { alphabetical: sourceId !== undefined }),
     [tracks, sourceId],
   );
-  const columns: GridColDef<TrackRow>[] = [
-    { field: "title", headerName: "Name", flex: 2, minWidth: 220, hideable: false },
-    ...(session ? [inSessionColumn(session, onRemoveFromSession)] : []),
-    {
-      field: "kind",
-      headerName: "Type",
-      flex: 1,
-      minWidth: 140,
-      type: "singleSelect",
-      valueOptions: valuesOf(tracks, ({ kind }) => kind),
-    },
-    {
-      field: "fileType",
-      headerName: "File type",
-      flex: 1,
-      minWidth: 120,
-      type: "singleSelect",
-      valueOptions: valuesOf(tracks, ({ fileType }) => fileType),
-    },
-  ];
-  // The Library's tracks all come from it.
-  if (sourceId)
-    columns.push({
-      field: "source",
-      headerName: "Origin",
-      flex: 1,
-      minWidth: 110,
-      type: "singleSelect",
-      valueOptions: ["Custom", "Library"],
-    });
-  columns.push(...fields.map(metadataColumn));
-  if (signedIn)
-    columns.push({
-      ...actionsColumn,
-      renderCell: ({ row, rowNode }) =>
-        rowNode.type === "leaf" && (
-          <MoreActionsButton
-            label={`Actions for track ${row.title}`}
-            popup="menu"
-            controls={menu?.row.id === row.id ? menuId : undefined}
-            onClick={(event) => setMenu({ row, anchor: event.currentTarget })}
-          />
-        ),
-    });
+  const menuRow = menu?.row.id;
+  // Built again only when what they show changes, as the grid processes every column again for
+  // new ones. Only the In session column and the row menus pin, at the right, out of the way of
+  // the checkboxes; the column menus offer no pinning.
+  const columns = useMemo(() => {
+    const columns: GridColDef<TrackRow>[] = [
+      { field: "title", headerName: "Name", flex: 2, minWidth: 220, hideable: false },
+      ...(session ? [inSessionColumn(session, onRemoveFromSession)] : []),
+      {
+        field: "kind",
+        headerName: "Type",
+        flex: 1,
+        minWidth: 140,
+        type: "singleSelect",
+        valueOptions: valuesOf(tracks, ({ kind }) => kind),
+      },
+      {
+        field: "fileType",
+        headerName: "File type",
+        flex: 1,
+        minWidth: 120,
+        type: "singleSelect",
+        valueOptions: valuesOf(tracks, ({ fileType }) => fileType),
+      },
+    ];
+    // The Library's tracks all come from it.
+    if (sourceId)
+      columns.push({
+        field: "source",
+        headerName: "Origin",
+        flex: 1,
+        minWidth: 110,
+        type: "singleSelect",
+        valueOptions: ["Custom", "Library"],
+      });
+    columns.push(...fields.map(metadataColumn));
+    if (signedIn)
+      columns.push({
+        ...actionsColumn,
+        renderCell: ({ row, rowNode }) =>
+          rowNode.type === "leaf" && (
+            <MoreActionsButton
+              label={`Actions for track ${row.title}`}
+              popup="menu"
+              controls={menuRow === row.id ? menuId : undefined}
+              onClick={(event) => setMenu({ row, anchor: event.currentTarget })}
+            />
+          ),
+      });
+    return columns.map((column) => ({ ...column, pinnable: false }));
+  }, [session, onRemoveFromSession, tracks, sourceId, fields, signedIn, menuRow, menuId]);
   // The grid's own selection, which adds the groups whose tracks are all selected, so their
   // checkboxes show it. It stands while it selects the page's tracks. Otherwise, as when the page
   // clears the selection or the grid regroups, the grid gets the tracks and adds the groups again.
@@ -315,12 +325,15 @@ export function TrackGrid({
   const select = (ids: string[]) => {
     if (!sameIds(ids, selected)) onSelect(ids);
   };
-  const columnVisibilityModel = {
-    ...chosenColumns,
-    // The grouped columns' values label the groups, and the grouping column names each track.
-    ...Object.fromEntries(grouping.map((field) => [field, false])),
-    title: grouping.length === 0,
-  };
+  const columnVisibilityModel = useMemo(
+    () => ({
+      ...chosenColumns,
+      // The grouped columns' values label the groups, and the grouping column names each track.
+      ...Object.fromEntries(grouping.map((field) => [field, false])),
+      title: grouping.length === 0,
+    }),
+    [chosenColumns, grouping],
+  );
   return (
     <Box
       sx={{
@@ -360,9 +373,7 @@ export function TrackGrid({
         slotProps={gridSlotProps(panelAnchor, grouping)}
         aria-label="Tracks"
         rows={rows}
-        // Only the In session column and the row menus pin, at the right, out of the way of the
-        // checkboxes; the column menus offer no pinning.
-        columns={columns.map((column) => ({ ...column, pinnable: false }))}
+        columns={columns}
         disableColumnPinning={false}
         pinnedColumns={pinnedRight}
         rowGroupingModel={grouping}
