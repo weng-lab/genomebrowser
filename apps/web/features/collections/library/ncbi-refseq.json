@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "ncbi-refseq",
+  "label": "NCBI RefSeq",
+  "description": "RefSeq Curated and RefSeq All gene annotations from UCSC.",
+  "tracks": [
+    {
+      "type": "gene",
+      "base": {
+        "id": "curated",
+        "title": "RefSeq Curated",
+        "display": "full",
+        "height": 12,
+        "color": "#31508c"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/ncbiRefSeqCurated.bb",
+        "tagColors": []
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "all",
+        "title": "RefSeq All",
+        "display": "full",
+        "height": 12,
+        "color": "#31508c"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/ncbiRefSeq.bb",
+        "tagColors": []
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    }
+  ]
+}

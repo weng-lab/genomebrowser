@@ -71,6 +71,7 @@ export type TrackStore<Modules extends readonly AnyTrackModule[] = readonly AnyT
   applyTrackChanges: <Track extends AnyTrackInstance>(changes: {
     add?: Track[];
     remove?: string[];
+    addTrackSets?: readonly TrackSetInput[];
   }) => TrackMutationResult;
   reorderTracks: (ids: string[]) => TrackMutationResult;
   updateTrack: <Config, InteractionItem = unknown>(
@@ -105,16 +106,30 @@ export function createTrackStore<
   const pinnedTrackIds = [...new Set(options.pinnedTrackIds)];
 
   return create<TrackStore<Modules>>((setState, get) => {
-    function commitMembership(tracks: AnyTrackInstance[]): TrackMutationResult {
+    function commitMembership(
+      tracks: AnyTrackInstance[],
+      addTrackSets: readonly TrackSetInput[] = [],
+    ): TrackMutationResult {
       const result = validateTrackIds(tracks);
       if (!result.ok) return result;
       const state = get();
       const membership = retainTrackMembership(tracks, state);
-      const valid = validateTrackSets(membership.trackSets, tracks);
+      let trackSets = membership.trackSets;
+      if (addTrackSets.length > 0) {
+        const additions: TrackSet[] = [];
+        for (const input of addTrackSets) {
+          const parsed = parseTrackSet(input);
+          if (!parsed.success) return mutationError("INVALID_TRACK_SET", parsed.error.message);
+          additions.push(parsed.data);
+        }
+        trackSets = [...trackSets, ...additions];
+      }
+      const valid = validateTrackSets(trackSets, tracks);
       if (!valid.ok) return valid;
       setState({
-        ...getOrderedTracks(tracks, membership.pinnedTrackIds, membership.trackSets),
+        ...getOrderedTracks(tracks, membership.pinnedTrackIds, trackSets),
         ...membership,
+        trackSets,
       });
       return mutationOk;
     }
@@ -296,7 +311,7 @@ export function createTrackStore<
           ...currentTracks.filter((track) => !removeIds.has(getTrackId(track))),
           ...result.tracks,
         ];
-        return commitMembership(tracks);
+        return commitMembership(tracks, changes.addTrackSets);
       },
       reorderTracks: (ids) => {
         const tracksById = new Map(get().tracks.map((track) => [getTrackId(track), track]));

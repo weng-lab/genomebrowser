@@ -369,6 +369,36 @@ describe("createTrackStore", () => {
     expect(store.getState().order).toEqual(["added"]);
   });
 
+  it("adds tracks and their set in a single notification and rejects invalid membership", () => {
+    const existing = signalTrack("existing");
+    const added = signalTrack("new");
+    const store = createTrackStore({ modules: [signalModule], tracks: [existing] });
+    const notify = vi.fn<() => void>();
+    store.subscribe(notify);
+
+    expect(
+      store.getState().applyTrackChanges({
+        add: [added],
+        addTrackSets: [{ id: "pair", title: "Pair", trackIds: ["existing", "missing"] }],
+      }),
+    ).toMatchObject({ ok: false, code: "TRACK_NOT_FOUND" });
+    expect(store.getState().tracks).toEqual([existing]);
+    expect(store.getState().trackSets).toEqual([]);
+    expect(notify).not.toHaveBeenCalled();
+
+    expect(
+      store.getState().applyTrackChanges({
+        add: [added],
+        addTrackSets: [{ id: "pair", title: "Pair", trackIds: ["existing", "new"] }],
+      }),
+    ).toEqual({ ok: true });
+    expect(store.getState().tracks).toEqual([existing, added]);
+    expect(store.getState().trackSets).toEqual([
+      { id: "pair", title: "Pair", trackIds: ["existing", "new"], visible: true },
+    ]);
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
   it("allows replacing a track id within one bulk change", () => {
     const store = createTrackStore({ modules: [signalModule], tracks: [signalTrack()] });
     const replacement = signalTrack("signal");

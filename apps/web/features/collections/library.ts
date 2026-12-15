@@ -29,6 +29,8 @@ export type LibraryCollection = {
   description?: string;
   /** How many tracks its file holds. */
   trackCount: number;
+  /** When set, adding the entire collection groups its tracks in the browser. */
+  trackSetId?: string;
   group: LibraryGroup;
 };
 
@@ -86,6 +88,15 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
           "Matched RefSeq and Ensembl transcripts from the MANE Select and Plus Clinical sets.",
         trackCount: 1,
         load: () => import("./library/mane.json"),
+      },
+      {
+        id: "ncbi-refseq",
+        assembly: "hg38",
+        name: "NCBI RefSeq",
+        description: "RefSeq Curated and RefSeq All gene annotations from UCSC.",
+        trackCount: 2,
+        trackSetId: "refSeqComposite",
+        load: () => import("./library/ncbi-refseq.json"),
       },
     ],
   },

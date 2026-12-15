@@ -55,11 +55,12 @@ export function CollectionTracksPanel({
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
   useEffect(() => void load(), [load]);
-  const add = (rows: readonly TrackRow[], library: boolean) => {
+  const add: AddTracks = (rows, library, trackSet) => {
     if (!trackStore) return;
     const outcome = loadTracks(
       trackStore,
       rows.map(({ entry }) => ({ entry, library })),
+      trackSet,
     );
     // The page's collections notice shows it, so it never stacks with an Undo offer.
     // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
@@ -112,6 +113,12 @@ export function CollectionTracksPanel({
   );
 }
 
+type AddTracks = (
+  rows: readonly TrackRow[],
+  library: boolean,
+  trackSet?: { id: string; title: string },
+) => void;
+
 /**
  * A collection as the panel lists it. A Library collection's tracks load when it is opened,
  * added, or searched, so until then it has only its track count.
@@ -126,6 +133,7 @@ type Group = {
   /** How loading a Library collection's tracks went, if it was asked for. */
   status?: LibraryLoad["status"];
   library: boolean;
+  trackSetId?: string;
   /** Load a Library collection's tracks, resolving undefined if they couldn't load. */
   load?: () => Promise<TrackRow[] | undefined>;
 };
@@ -137,7 +145,7 @@ function Groups({
 }: {
   trackStore: TrackStoreInstance | undefined;
   search: string;
-  onAdd: (rows: readonly TrackRow[], library: boolean) => void;
+  onAdd: AddTracks;
 }) {
   const assembly = useCollections((state) => state.assembly);
   const status = useCollections((state) => state.status);
@@ -159,18 +167,21 @@ function Groups({
   }));
   const shelves = libraryGroups(assembly).map((group) => ({
     ...group,
-    collections: group.collections.map(({ id, name, trackCount }): Group => {
+    collections: group.collections.map(({ id, name, trackCount, trackSetId }): Group => {
       const loaded = library[id];
+      const query =
+        trackSetId && name.toLowerCase().includes(search.trim().toLowerCase()) ? "" : search;
       return {
         id: `library:${id}`,
         name,
         count: trackCount,
         rows:
           loaded?.status === "ready"
-            ? searchTracks(loaded.tracks.map(libraryTrackRow), search)
+            ? searchTracks(loaded.tracks.map(libraryTrackRow), query)
             : undefined,
         status: loaded?.status,
         library: true,
+        trackSetId,
         load: async () => (await loadLibrary([id]))?.map(libraryTrackRow),
       };
     }),
@@ -224,7 +235,7 @@ function Groups({
 type GroupProps = {
   trackStore: TrackStoreInstance | undefined;
   expandAll: boolean;
-  onAdd: (rows: readonly TrackRow[], library: boolean) => void;
+  onAdd: AddTracks;
 };
 
 function GroupList({
@@ -266,8 +277,15 @@ function GroupItem({ group, trackStore, expandAll, onAdd }: GroupProps & { group
   const [open, setOpen] = useState(false);
   const shown = open || expandAll;
   const label = `Add ${group.name} to the session`;
-  const count = group.rows?.length ?? group.count;
+  const count = group.trackSetId ? group.count : (group.rows?.length ?? group.count);
   const addAll = async () => {
+    if (group.trackSetId) {
+      // Adding a track set uses the whole collection, even when search hides some members.
+      const rows = await group.load?.();
+      if (rows?.length) onAdd(rows, group.library, { id: group.trackSetId, title: group.name });
+      return;
+    }
+
     const rows = group.rows ?? (await group.load?.()) ?? [];
     if (rows.length > 0) onAdd(rows, group.library);
   };
