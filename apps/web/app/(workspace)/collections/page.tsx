@@ -1,5 +1,5 @@
-import { CollectionsPage } from "../../../features/collections/components/CollectionsPage";
+import { SessionCollectionsPage } from "./SessionCollectionsPage";
 
 export default function Collections() {
-  return <CollectionsPage />;
+  return <SessionCollectionsPage />;
 }

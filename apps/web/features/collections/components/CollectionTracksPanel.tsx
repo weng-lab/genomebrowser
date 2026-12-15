@@ -63,7 +63,7 @@ export function CollectionTracksPanel({
     );
     // The page's collections notice shows it, so it never stacks with an Undo offer.
     // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-    void announce(loadMessage(outcome), outcome.ok ? "info" : "error");
+    void announce(loadMessage(outcome), { severity: outcome.ok ? "info" : "error" });
   };
   return (
     <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>

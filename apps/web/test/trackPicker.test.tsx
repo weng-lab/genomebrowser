@@ -104,7 +104,7 @@ it("adds Library tracks to the open session from the Tracks panel, skipping file
   // The whole collection adds the rest; the session keeps its one copy of DNase.
   await click(labeled("Add Aggregate signals to the session"));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, ...signals]));
-  expect(document.body.textContent).toContain("Added 4 tracks. 1 was already loaded.");
+  expect(document.body.textContent).toContain("Added 4 tracks. 1 was already in session.");
 });
 
 it("searches and adds Library collections that have not been opened", async () => {

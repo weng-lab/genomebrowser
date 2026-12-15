@@ -1,0 +1,293 @@
+// @vitest-environment jsdom
+
+// Import first: it mocks the Next.js router before the app's modules load.
+import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createStores } from "../features/browser/assemblies";
+import type { SessionSnapshot } from "../features/sessions/snapshot";
+import { snapshot } from "../features/sessions/storeSnapshot";
+import { installSessionServer, type SessionServer } from "./sessionServer";
+
+// The workspace, the open session, its autosave, and the Collections page are real. Next routing,
+// Clerk, and `fetch` are replaced; see workspaceApp.tsx and sessionServer.ts.
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+
+let root: Root | undefined;
+let container: HTMLDivElement | undefined;
+let server: SessionServer;
+
+beforeEach(() => {
+  server = installSessionServer();
+  server.remoteControl.set("user_alice", false);
+  stubLayout();
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  container?.remove();
+  root = undefined;
+  container = undefined;
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const defaults = () => snapshot(createStores("hg38")!);
+const startingTitles = ["Coordinates", "GENCODE 50 basic", "Human cCREs"];
+const gencode50 = "GENCODE 50 basic";
+const gencode40 = "GENCODE 40 comprehensive";
+
+const text = () => document.body.textContent ?? "";
+const heading = () => document.querySelector("h1")?.textContent;
+const savedTitles = (id: string) =>
+  server.stored.get(id)!.snapshot.tracks.map((track) => track.base.title);
+
+async function click(element: Element | null | undefined) {
+  expect(element).toBeTruthy();
+  await act(async () => (element as HTMLElement).click());
+}
+
+const buttonWithText = (label: string, within = "") =>
+  [...document.querySelectorAll<HTMLButtonElement>(`${within} button`)].find(
+    (button) => button.textContent === label,
+  );
+const noticeButton = (label: string) => buttonWithText(label, ".MuiSnackbar-root");
+const menuItem = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (item) => item.textContent === label,
+  );
+
+function row(title: string) {
+  const found = [...document.querySelectorAll<HTMLElement>('[role="row"]')].find((each) =>
+    each.textContent.includes(title),
+  );
+  if (!found) throw new Error(`No row shows ${title}`);
+  return found;
+}
+/** The In session column's toggle for a track: it removes the track when the session has it. */
+const toggle = (title: string) =>
+  row(title).querySelector<HTMLButtonElement>(
+    `button[aria-label="Remove ${title} from the session"], button[aria-label="Add ${title} to the session"]`,
+  );
+const inSession = (title: string) =>
+  toggle(title)?.getAttribute("aria-label") === `Remove ${title} from the session`;
+const checkbox = (title: string) => row(title).querySelector<HTMLInputElement>("input")!;
+const headers = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="columnheader"]')]
+    .map((header) => header.textContent.trim())
+    .filter(Boolean);
+/** The selection bar's buttons for the session, by their labels. */
+const barButtons = () =>
+  [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Selection"] button')]
+    .map((button) => button.textContent)
+    .filter((label) => /session|Agent/.test(label));
+const barButton = (start: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Selection"] button')].find(
+    (button) => button.textContent.startsWith(start),
+  );
+/** The selection bar's first button, which adds the selected tracks to the session. */
+const addButton = () =>
+  [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Selection"] button')][0];
+const dialogButton = (label: string) => buttonWithText(label, '[role="dialog"]');
+
+/** The Collections page with no session open. */
+async function visitCollections() {
+  route.reset("/collections");
+  await act(async () => root!.render(<WorkspaceApp />));
+}
+
+/** The Collections page, reached from the browser with `session` saved and open. */
+async function visitWithSession(session: SessionSnapshot) {
+  const id = server.add("Session", session);
+  route.reset(`/browser/${id}`);
+  await act(async () => root!.render(<WorkspaceApp />));
+  await vi.waitFor(() => expect(heading()).toBe("Session"));
+  await click(document.querySelector(`nav a[aria-label="Collections"]`));
+  expect(route.pathname()).toBe("/collections");
+  return id;
+}
+
+/** Opens a Library collection on the Collections page and waits for its tracks. */
+async function openLibraryCollection(name: string, firstTrack: string) {
+  const item = await vi.waitFor(() => {
+    const found = [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((each) =>
+      each.querySelector(".MuiTreeItem-label")?.textContent.startsWith(name),
+    );
+    expect(found).toBeDefined();
+    return found!;
+  });
+  await click(item.querySelector(".MuiTreeItem-content"));
+  await vi.waitFor(() => expect(() => row(firstTrack)).not.toThrow());
+}
+
+it("adds and removes tracks from the In session column, with Undo and Open", async () => {
+  const id = await visitWithSession(defaults());
+  await openLibraryCollection("Gene annotations", gencode50);
+
+  // The column sits at the right, apart from the checkboxes. The starter GENCODE track shows the
+  // same file as the Library's.
+  expect(headers().at(-1)).toBe("In session");
+  expect(inSession(gencode50)).toBe(true);
+  expect(inSession(gencode40)).toBe(false);
+
+  await click(toggle(gencode40));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual([...startingTitles, gencode40]));
+  expect(inSession(gencode40)).toBe(true);
+  expect(text()).toContain(`Added ${gencode40}.`);
+
+  // Undo takes the added track back out, and only it.
+  await click(noticeButton("Undo"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual(startingTitles));
+  expect(inSession(gencode40)).toBe(false);
+  expect(text()).toContain(`Removed ${gencode40} from the session.`);
+
+  // The check removes a track; Undo puts it back at the bottom.
+  await click(toggle(gencode50));
+  await vi.waitFor(() =>
+    expect(savedTitles(id)).toEqual(startingTitles.filter((title) => title !== gencode50)),
+  );
+  expect(inSession(gencode50)).toBe(false);
+  await click(noticeButton("Undo"));
+  await vi.waitFor(() =>
+    expect(savedTitles(id)).toEqual(["Coordinates", "Human cCREs", gencode50]),
+  );
+  expect(text()).toContain(`Put ${gencode50} back at the bottom of the session.`);
+
+  // A row's menu adds it too; Open goes to the browser.
+  await click(row(gencode40).querySelector(`[aria-label="Actions for track ${gencode40}"]`));
+  await click(menuItem("Add to session"));
+  await vi.waitFor(() => expect(savedTitles(id)).toContain(gencode40));
+  await click(noticeButton("Open"));
+  await vi.waitFor(() => expect(route.pathname()).toBe(`/browser/${id}`));
+});
+
+it("adds and removes the selected tracks, clearing the selection", async () => {
+  const id = await visitWithSession(defaults());
+  await openLibraryCollection("Gene annotations", gencode50);
+
+  await click(checkbox(gencode50));
+  await click(checkbox(gencode40));
+  expect(barButtons()).toEqual([
+    "Add 1 to session (1 already in session)",
+    "Remove 1 from session",
+  ]);
+  await click(barButton("Add 1 to session"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual([...startingTitles, gencode40]));
+  // The selection clears, so no rows stay selected unseen.
+  expect(document.querySelector('[aria-label="Selection"]')).toBeNull();
+  expect(text()).toContain(`Added ${gencode40}. 1 was already in session.`);
+
+  // With every file in the session, only Remove is offered.
+  await click(checkbox(gencode50));
+  await click(checkbox(gencode40));
+  expect(barButtons()).toEqual(["Remove 2 from session"]);
+  await click(barButton("Remove 2 from session"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual(["Coordinates", "Human cCREs"]));
+  expect(document.querySelector('[aria-label="Selection"]')).toBeNull();
+  expect(text()).toContain("Removed 2 tracks from the session.");
+});
+
+it("asks before removing a file the session shows in several tracks", async () => {
+  // The starter GENCODE track, and a copy of it in another color.
+  const session = defaults();
+  const gencode = session.tracks.find(({ base }) => base.title === gencode50)!;
+  const copy = {
+    ...gencode,
+    base: { ...gencode.base, id: "gencode-red", title: "Red GENCODE", color: "#ff0000" },
+  };
+  const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
+  await openLibraryCollection("Gene annotations", gencode50);
+
+  await click(toggle(gencode50));
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    "The session shows this file in 2 tracks",
+  );
+  await click(dialogButton("Cancel"));
+  expect(savedTitles(id)).toContain("Red GENCODE");
+
+  await click(toggle(gencode50));
+  await click(dialogButton("Remove 2 tracks"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual(["Coordinates", "Human cCREs"]));
+  await click(noticeButton("Undo"));
+  await vi.waitFor(() =>
+    expect(savedTitles(id)).toEqual(["Coordinates", "Human cCREs", gencode50, "Red GENCODE"]),
+  );
+});
+
+it("ends a question about removing when another session opens, removing nothing", async () => {
+  // Both sessions show the GENCODE file in two tracks.
+  const session = defaults();
+  const gencode = session.tracks.find(({ base }) => base.title === gencode50)!;
+  const copy = {
+    ...gencode,
+    base: { ...gencode.base, id: "gencode-red", title: "Red GENCODE", color: "#ff0000" },
+  };
+  const other = server.add("Other", { ...session, tracks: [...session.tracks, copy] });
+  const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
+  await openLibraryCollection("Gene annotations", gencode50);
+  await click(toggle(gencode50));
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    "The session shows this file in 2 tracks",
+  );
+
+  // The question was about the first session, so opening another ends it.
+  await click(document.querySelector('button[aria-label="Session menu"]'));
+  const otherLink = await vi.waitFor(() => {
+    const found = [...document.querySelectorAll("a")].find(
+      (a) => a.querySelector(".MuiListItemText-primary")?.textContent === "Other",
+    );
+    expect(found).toBeDefined();
+    return found;
+  });
+  await click(otherLink);
+  await vi.waitFor(() => expect(document.querySelector("h1")?.textContent).toBe("Other"));
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="dialog"]')?.textContent ?? "").not.toContain(
+      "The session shows this file",
+    ),
+  );
+  expect(savedTitles(other)).toContain("Red GENCODE");
+  expect(savedTitles(id)).toContain("Red GENCODE");
+});
+
+it("says why tracks can't be added: no session open, files it has, or no room", async () => {
+  // Without a session there is no column, and nothing to add to.
+  await visitCollections();
+  await openLibraryCollection("Gene annotations", gencode50);
+  expect(headers()).not.toContain("In session");
+  await click(checkbox(gencode40));
+  expect(addButton()?.textContent).toBe("Add to session");
+  expect(addButton()?.disabled).toBe(true);
+
+  // A session two tracks from its limit of 50.
+  act(() => root?.render(null));
+  const filler = Array.from({ length: 45 }, (_, index) => ({
+    type: "bigwig",
+    base: {
+      id: `filler-${index}`,
+      title: `Filler ${index}`,
+      display: "full",
+      height: 30,
+      color: "#000000",
+    },
+    config: { url: `https://example.org/filler-${index}.bigWig` },
+    source: "user" as const,
+  }));
+  const nearlyFull = defaults();
+  await visitWithSession({ ...nearlyFull, tracks: [...nearlyFull.tracks, ...filler] });
+  await openLibraryCollection("Aggregate signals", "Aggregate DNase, all ENCODE biosamples");
+  await click(document.querySelector('[role="columnheader"] input[type="checkbox"]'));
+  expect(addButton()?.textContent).toBe("Session has room for 2");
+  expect(addButton()?.disabled).toBe(true);
+  await click(checkbox("Aggregate DNase, all ENCODE biosamples"));
+  await click(checkbox("Aggregate ATAC, all ENCODE biosamples"));
+  await click(checkbox("Aggregate H3K4me3, all ENCODE biosamples"));
+  expect(addButton()?.textContent).toBe("Add 2 to session");
+  expect(addButton()?.disabled).toBe(false);
+});

@@ -11,6 +11,16 @@ export type Notice = {
   severity: "info" | "error";
   /** Whether `undo` can take the operation back. */
   undoable: boolean;
+  /** Where the notice offers to go, such as the browser, to see what was done. */
+  link?: { label: string; href: string };
+};
+
+/** What `announce` offers with its message. */
+export type AnnounceOptions = {
+  severity?: Notice["severity"];
+  /** Takes back what was done, offered as Undo, returning what to report once it has. */
+  undo?: () => string;
+  link?: Notice["link"];
 };
 
 /** How loading a Library collection's tracks went. */
@@ -70,7 +80,7 @@ export type CollectionsState = {
    * to a session, in the same notice, so two messages never stack. Like an operation's report,
    * it replaces the notice and first confirms a deletion the notice offered to undo.
    */
-  announce(message: string, severity?: Notice["severity"]): Promise<void>;
+  announce(message: string, options?: AnnounceOptions): Promise<void>;
   /** Take back what the notice reports. */
   undo(): Promise<void>;
   /**
@@ -102,7 +112,8 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   const sending = new Set<Pending>();
   /** The last deletion sent. Each waits for the one before, so they reach the server in order. */
   let sent: Promise<void> = Promise.resolve();
-  let undoNotice: (() => Promise<void>) | undefined;
+  /** Takes back what the notice reports, resolving what to report then, or "Restored". */
+  let undoNotice: (() => Promise<string | void>) | undefined;
   let loaded = false;
   /** Counts the changes this tab has applied, so a refresh can tell that one overtook it. */
   let changes = 0;
@@ -388,10 +399,18 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         }
       },
 
-      async announce(message, severity = "info") {
+      async announce(message, { severity = "info", undo, link } = {}) {
         await confirmPending();
-        undoNotice = undefined;
-        set({ notice: { key: crypto.randomUUID(), message, severity, undoable: false } });
+        undoNotice = undo && (async () => undo());
+        set({
+          notice: {
+            key: crypto.randomUUID(),
+            message,
+            severity,
+            undoable: !!undo,
+            ...(link && { link }),
+          },
+        });
       },
 
       async undo() {
@@ -400,11 +419,11 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         set({ notice: undefined });
         if (!run) return;
         try {
-          await run();
+          const message = (await run()) ?? "Restored";
           set({
             notice: {
               key: crypto.randomUUID(),
-              message: "Restored",
+              message,
               severity: "info",
               undoable: false,
             },

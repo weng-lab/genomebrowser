@@ -17,6 +17,7 @@ import { TrackSettingsContainersProvider } from "../../../features/browser/track
 import { CollectionsNotice } from "../../../features/collections/components/CollectionsNotice";
 import { CollectionTracksPanel } from "../../../features/collections/components/CollectionTracksPanel";
 import { CollectionsScope } from "../../../features/collections/CollectionsProvider";
+import { AgentControlBoundary } from "../../../features/mcp/components/AgentControlBoundary";
 import { SessionsPanel } from "../../../features/sessions/components/SessionsPanel";
 import { useSession } from "../../../features/sessions/SessionProvider";
 import type { WorkspaceTab } from "../../../shared/workspace/types";
@@ -166,9 +167,16 @@ const selectTrackSets = (state: TrackStore) => state.trackSets;
 
 /**
  * The Tracks panel for the open session's tracks. It reads the session itself, so switching
- * sessions re-renders the panel rather than the whole frame.
+ * sessions re-renders the panel rather than the whole frame. It adds to the session, so it waits
+ * while an agent has control.
  */
 function SessionTracksPanel() {
   const trackStore = useSession(({ active }) => active?.stores.useTrackStore);
-  return <CollectionTracksPanel trackStore={trackStore} />;
+  return (
+    <AgentControlBoundary
+      sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}
+    >
+      <CollectionTracksPanel trackStore={trackStore} />
+    </AgentControlBoundary>
+  );
 }

@@ -2,32 +2,39 @@
 
 import { useState } from "react";
 import { WorkspacePage } from "../../../shared/workspace/WorkspacePage";
-import { supportedAssemblies } from "../../browser/assemblies";
 import { CollectionsScope, useCollections } from "../CollectionsProvider";
 import type { CollectionsState } from "../collectionsStore";
 import type { Collection } from "../schema";
+import type { OpenSession } from "../sessionTracks";
 import type { CollectionsView } from "../views";
 import { CollectionContent } from "./CollectionContent";
 import { CollectionsNotice } from "./CollectionsNotice";
 import { CollectionTree } from "./CollectionTree";
 
+type CollectionsPageProps = {
+  /** The assembly whose collections and Library the page shows, such as the open session's. */
+  assembly: string;
+  /**
+   * The open session, which the page adds tracks to and marks the tracks it has, or undefined
+   * while none is open. The app passes it in, as collections don't depend on sessions.
+   */
+  session: OpenSession | undefined;
+};
+
 /**
  * Tracks and collections: the user's collections and the Library's, in a tree, with the chosen
- * one beside it. The page manages collections only; the browser's Tracks panel adds their tracks
- * to the open session.
+ * one beside it. Tracks chosen there can be added to the open session.
  */
-export function CollectionsPage() {
-  // Until there is more than one assembly to choose from.
-  const assembly = supportedAssemblies[0].id;
+export function CollectionsPage({ assembly, session }: CollectionsPageProps) {
   return (
     <CollectionsScope assembly={assembly}>
-      <CollectionsLayout />
+      <CollectionsLayout session={session} />
       <CollectionsNotice />
     </CollectionsScope>
   );
 }
 
-function CollectionsLayout() {
+function CollectionsLayout({ session }: { session: OpenSession | undefined }) {
   const [chosen, setView] = useState<CollectionsView>({ kind: "mine" });
   const status = useCollections((state) => state.status);
   const collections = useCollections((state) => state.collections);
@@ -43,6 +50,7 @@ function CollectionsLayout() {
         key={"id" in view ? `${view.kind}:${view.id}` : view.kind}
         view={view}
         onSelect={setView}
+        session={session}
       />
     </WorkspacePage>
   );
