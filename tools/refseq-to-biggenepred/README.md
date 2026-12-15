@@ -20,8 +20,8 @@ standard BigGenePred AutoSQL. Pass `--source-dir` to reuse existing downloads. I
 and uses the gene symbol to group isoforms. It builds both files before replacing either
 output. The chromosome list includes UCSC patch and alternate sequences.
 
-In an hg38 session, find **NCBI RefSeq** under **Tracks** › **Library** › **UCSC**. Use the
-collection's add button to add both tracks as a set, or expand it to add either track on its own.
+In an hg38 session, find **NCBI RefSeq** under **Tracks** › **Library** › **UCSC**. Open it and
+use **Add all 2 tracks** to add both tracks as a set, or add either track on its own.
 The app reads the
 [hosted Curated](https://users.wenglab.org/niship/ncbiRefSeqCurated.bb) and
 [hosted All](https://users.wenglab.org/niship/ncbiRefSeq.bb) files over HTTPS byte ranges.

@@ -33,8 +33,11 @@ export type LibraryCollection = {
   description?: string;
   /** How many tracks its file holds. */
   trackCount: number;
-  /** When set, adding the entire collection groups its tracks in the browser. */
-  trackSetId?: string;
+  /**
+   * Temporary, until collections can describe track sets (#583, which waits on #584): adding every
+   * track of the collection at once groups them in a track set named after it.
+   */
+  addsAsTrackSet?: true;
   group: LibraryGroup;
 };
 
@@ -102,7 +105,7 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         name: "NCBI RefSeq",
         description: "RefSeq Curated and RefSeq All gene annotations from UCSC.",
         trackCount: 2,
-        trackSetId: "refSeqComposite",
+        addsAsTrackSet: true,
         load: () => import("./library/ncbi-refseq.json"),
       },
     ],
@@ -149,6 +152,22 @@ export function libraryCollections(assembly?: string): LibraryCollection[] {
       .filter((collection) => assembly === undefined || collection.assembly === assembly)
       .map(({ load: _load, ...collection }) => ({ ...collection, group })),
   );
+}
+
+/**
+ * The title of the track set that adding the Library tracks `trackIds` groups them in: the
+ * collection's name when they are every track of a collection marked `addsAsTrackSet`, and
+ * otherwise undefined. Temporary, as `addsAsTrackSet` is.
+ */
+export function libraryTrackSetTitle(trackIds: readonly string[]): string | undefined {
+  const [collectionId] = trackIds[0]?.split("::") ?? [];
+  const collection = libraryCollections().find(({ id }) => id === collectionId);
+  if (!collection?.addsAsTrackSet) return undefined;
+  const ids = new Set(trackIds);
+  const whole =
+    ids.size === collection.trackCount &&
+    trackIds.every((id) => id.startsWith(`${collectionId}::`));
+  return whole ? collection.name : undefined;
 }
 
 /** A Library collection's file as it is stored. Rejects for an ID the index doesn't list. */
