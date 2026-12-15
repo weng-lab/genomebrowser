@@ -2,13 +2,18 @@
 
 import Add from "@mui/icons-material/Add";
 import FilterList from "@mui/icons-material/FilterList";
+import ViewColumnOutlined from "@mui/icons-material/ViewColumnOutlined";
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
 import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import { gridPreferencePanelStateSelector, useGridApiRef } from "@mui/x-data-grid-premium";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  GridPreferencePanelsValue,
+  gridPreferencePanelStateSelector,
+  useGridApiRef,
+} from "@mui/x-data-grid-premium";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActionMenu, MenuAction } from "../../../shared/ui/ActionMenu";
 import { Button } from "../../../shared/ui/Button";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
@@ -54,7 +59,7 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [dialog, setDialog] = useState<Dialog>();
   const apiRef = useGridApiRef();
-  const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null);
+  const [panelAnchor, setPanelAnchor] = useState<HTMLElement | null>(null);
 
   useEffect(() => void load(), [load]);
   // A Library collection's tracks load when it is first shown.
@@ -64,7 +69,8 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
     if (libraryId) void loadLibrary([libraryId]);
   }, [libraryId, loadLibrary]);
 
-  const { own, name, group, libraryLoad, rows, collections, shelf } = useViewContents(view, search);
+  const { own, name, group, libraryLoad, tracks, grouping, rows, collections, shelf } =
+    useViewContents(view, search);
   const library = isLibraryView(view);
   const chosen = new Set(selected);
   // Selected rows a search hides stay selected, but actions take only the ones shown.
@@ -96,16 +102,25 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
         }
         search={search}
         onSearch={setSearch}
-        filter={!message && <FilterButton apiRef={apiRef} ref={setFilterAnchor} />}
+        tools={
+          !message && (
+            <GridTools apiRef={apiRef} columns={rows !== undefined} ref={setPanelAnchor} />
+          )
+        }
         actions={<ViewActions view={view} onOpen={(kind) => setDialog({ kind })} />}
       />
       <Box sx={{ flexGrow: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
         {message ??
-          (rows ? (
+          (tracks && rows ? (
             <TrackGrid
+              // The grid reads its grouping only when it opens, so a Library collection that
+              // loads again with another grouping opens a new one.
+              key={JSON.stringify(grouping)}
               apiRef={apiRef}
-              filterAnchor={filterAnchor}
+              panelAnchor={panelAnchor}
+              tracks={tracks}
               rows={rows}
+              initialGrouping={grouping}
               selected={selected}
               onSelect={setSelected}
               selectionBar={
@@ -125,7 +140,7 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
           ) : library ? (
             <LibraryGrid
               apiRef={apiRef}
-              filterAnchor={filterAnchor}
+              panelAnchor={panelAnchor}
               collections={shelf}
               showGroup={view.kind === "library"}
               onOpen={({ id }) => onSelect({ kind: "libraryCollection", id })}
@@ -134,7 +149,7 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
           ) : (
             <CollectionGrid
               apiRef={apiRef}
-              filterAnchor={filterAnchor}
+              panelAnchor={panelAnchor}
               collections={collections}
               onOpen={({ id }) => onSelect({ kind: "collection", id })}
               onRename={({ id, name }) => setDialog({ kind: "rename", id, name })}
@@ -153,8 +168,12 @@ export function CollectionContent({ view, onSelect }: ContentProps) {
   );
 }
 
+/** Tracks the grouping of a view that lists none, or none to group by. */
+const ungrouped: readonly string[] = [];
+
 /**
- * What the view lists, searched: tracks, the user's collections, or the Library's (`shelf`). Also
+ * What the view lists, searched: tracks (`rows`), the user's collections, or the Library's
+ * (`shelf`). Also all of the view's tracks and the metadata fields that group them when it opens,
  * the user's collection it shows, that or the Library collection's name, the Library group it is
  * in, and how loading the Library collection's tracks went.
  */
@@ -170,7 +189,14 @@ function useViewContents(view: CollectionsView, search: string) {
     view.kind === "libraryGroup"
       ? shelf.find(({ group }) => group.id === view.id)?.group
       : curated?.group;
-  const rows = viewTracks(view, collections, library);
+  const libraryLoad = curated && library[curated.id];
+  // The same rows until the tracks or the search change, so the grid doesn't sort, filter, and
+  // group thousands of tracks again on every render.
+  const tracks = useMemo(
+    () => viewTracks(view, collections, library),
+    [view, collections, library],
+  );
+  const rows = useMemo(() => tracks && searchTracks(tracks, search), [tracks, search]);
   const query = search.trim().toLowerCase();
   const matches = (...texts: (string | undefined)[]) =>
     texts.some((text) => text?.toLowerCase().includes(query));
@@ -178,8 +204,10 @@ function useViewContents(view: CollectionsView, search: string) {
     own,
     name: own?.name ?? curated?.name,
     group,
-    libraryLoad: curated && library[curated.id],
-    rows: rows && searchTracks(rows, search),
+    libraryLoad,
+    tracks,
+    grouping: libraryLoad?.status === "ready" ? libraryLoad.grouping : ungrouped,
+    rows,
     collections: collections.filter(({ name }) => name.toLowerCase().includes(query)),
     shelf: shelf.filter(
       (collection) =>
@@ -311,7 +339,7 @@ function ViewHeader({
   menu,
   search,
   onSearch,
-  filter,
+  tools,
   actions,
 }: {
   title: Crumb[];
@@ -319,7 +347,7 @@ function ViewHeader({
   menu: ReactNode;
   search: string;
   onSearch: (search: string) => void;
-  filter: ReactNode;
+  tools: ReactNode;
   actions: ReactNode;
 }) {
   return (
@@ -362,39 +390,80 @@ function ViewHeader({
         fullWidth={false}
         sx={{ width: 220 }}
       />
-      {filter}
+      {tools}
       {actions}
     </Box>
   );
 }
 
 /**
- * Opens the grid's filter panel below itself, the same panel a column menu's Filter opens, or
- * closes it. The panel closes as the pointer comes up outside it, before this button's click, so
- * the click opens the panel only if it was closed when the pointer went down.
+ * The grid's Filter button, and for tracks its Columns button, which open the panels the column
+ * menus open, below the buttons (`ref`).
  */
-function FilterButton({
+function GridTools({
   apiRef,
+  columns,
   ref,
 }: {
   apiRef: GridApiRef;
+  columns: boolean;
   ref: (element: HTMLElement | null) => void;
+}) {
+  return (
+    <Box ref={ref} sx={{ display: "flex", gap: 0.5 }}>
+      <PanelButton
+        apiRef={apiRef}
+        panel={GridPreferencePanelsValue.filters}
+        onOpen={() => apiRef.current?.showFilterPanel()}
+        label="Filter"
+        icon={<FilterList />}
+      />
+      {columns && (
+        <PanelButton
+          apiRef={apiRef}
+          panel={GridPreferencePanelsValue.columns}
+          onOpen={() => apiRef.current?.showPreferences(GridPreferencePanelsValue.columns)}
+          label="Columns"
+          icon={<ViewColumnOutlined />}
+        />
+      )}
+    </Box>
+  );
+}
+
+/**
+ * Opens one of the grid's panels, or closes it. An open panel closes as the pointer comes up
+ * outside it, before this button's click, so the click opens this button's panel only if it
+ * wasn't the one open when the pointer went down.
+ */
+function PanelButton({
+  apiRef,
+  panel,
+  onOpen,
+  label,
+  icon,
+}: {
+  apiRef: GridApiRef;
+  panel: GridPreferencePanelsValue;
+  onOpen: () => void;
+  label: string;
+  icon: ReactNode;
 }) {
   const wasOpen = useRef(false);
   return (
     <IconButton
-      ref={ref}
-      label="Filter"
+      label={label}
       aria-haspopup="dialog"
       onPointerDown={() => {
-        wasOpen.current = apiRef.current ? gridPreferencePanelStateSelector(apiRef).open : false;
+        const state = apiRef.current ? gridPreferencePanelStateSelector(apiRef) : undefined;
+        wasOpen.current = state?.open === true && state.openedPanelValue === panel;
       }}
       onClick={() => {
-        if (!wasOpen.current) apiRef.current?.showFilterPanel();
+        if (!wasOpen.current) onOpen();
         wasOpen.current = false;
       }}
     >
-      <FilterList />
+      {icon}
     </IconButton>
   );
 }

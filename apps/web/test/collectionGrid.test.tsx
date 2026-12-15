@@ -1,0 +1,221 @@
+// @vitest-environment jsdom
+
+import { useGridApiRef } from "@mui/x-data-grid-premium";
+import { act, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { CollectionsProvider, CollectionsScope } from "../features/collections/CollectionsProvider";
+import { TrackGrid } from "../features/collections/components/CollectionGrids";
+import type { TrackActions } from "../features/collections/components/TrackMenus";
+import type { MetadataRecord } from "../features/browser/trackMetadata";
+import { libraryTrackRow, metadataColumns, type TrackRow } from "../features/collections/views";
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+
+let root: Root | undefined;
+let container: HTMLDivElement | undefined;
+
+afterEach(() => {
+  act(() => root?.unmount());
+  container?.remove();
+  root = undefined;
+  container = undefined;
+});
+
+const track = (id: string, metadata: MetadataRecord): TrackRow =>
+  libraryTrackRow({
+    id: `signals::${id}`,
+    collectionId: "signals",
+    entry: {
+      type: "bigwig",
+      base: { title: id, display: "full", height: 30, color: "#2266aa" },
+      config: { url: `https://example.org/${id}.bigWig` },
+      metadata,
+    },
+  });
+
+// Only some tracks have an Assay.
+const uneven = [
+  track("gene50", { Source: "GENCODE" }),
+  track("gene40", { Source: "GENCODE" }),
+  track("ccre", { Source: "ENCODE" }),
+  track("dnase", { Source: "ENCODE", Assay: "DNase" }),
+  track("chip1", { Source: "ENCODE", Assay: "ChIP" }),
+  track("chip2", { Source: "ENCODE", Assay: "ChIP" }),
+  track("blank", {}),
+];
+
+const noActions: TrackActions = { copy: vi.fn(), move: vi.fn(), remove: vi.fn() };
+
+/** The grid as the Collections page shows it, keeping the selection it reports. */
+function renderGrid(
+  rows: TrackRow[],
+  { grouping = [], sourceId }: { grouping?: string[]; sourceId?: string } = {},
+) {
+  const onSelect = vi.fn<(ids: string[]) => void>();
+  function Page() {
+    const apiRef = useGridApiRef();
+    const [selected, setSelected] = useState<readonly string[]>([]);
+    return (
+      <TrackGrid
+        apiRef={apiRef}
+        panelAnchor={null}
+        tracks={rows}
+        rows={rows}
+        initialGrouping={grouping}
+        selected={selected}
+        onSelect={(ids) => {
+          onSelect(ids);
+          setSelected(ids);
+        }}
+        selectionBar={null}
+        sourceId={sourceId}
+        actions={noActions}
+        empty="No tracks here yet."
+      />
+    );
+  }
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  act(() =>
+    root?.render(
+      <CollectionsProvider>
+        <CollectionsScope assembly="hg38">
+          <Page />
+        </CollectionsScope>
+      </CollectionsProvider>,
+    ),
+  );
+  return { selected: () => onSelect.mock.lastCall?.[0] };
+}
+
+const headers = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="columnheader"]')]
+    .map((header) => header.textContent.trim())
+    .filter(Boolean);
+
+function row(label: string) {
+  const found = [...document.querySelectorAll<HTMLElement>('[role="row"]')].find((each) =>
+    each.textContent.includes(label),
+  );
+  if (!found) throw new Error(`No row shows ${label}`);
+  return found;
+}
+
+const checkbox = (label: string) => row(label).querySelector<HTMLInputElement>("input")!;
+
+function click(element: HTMLElement | null | undefined) {
+  expect(element).toBeTruthy();
+  act(() => element?.click());
+}
+
+/** The columns the Columns panel offers to show or hide. */
+const panelColumns = () =>
+  [...document.querySelectorAll<HTMLElement>(".MuiDataGrid-columnsManagement label")].map((label) =>
+    label.textContent.trim(),
+  );
+
+/** Opens a group row. */
+const expand = (label: string) => click(row(label).querySelector<HTMLElement>("button"));
+
+/** Chooses an item of a column's menu, such as "Group by Assay". */
+function chooseFromColumnMenu(column: string, item: string) {
+  click(document.querySelector<HTMLElement>(`[aria-label="${column} column menu"]`));
+  click(
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (each) => each.textContent.trim() === item,
+    ),
+  );
+}
+
+it("shows each metadata field as a column, in the order the tracks first use them", () => {
+  renderGrid([
+    track("one", { Assay: "DNase", Target: "none", Sample: "S1", Site: "A", Sex: "F" }),
+    track("two", { Age: 41, Assay: "ChIP" }),
+  ]);
+  expect(headers()).toEqual([
+    "Name",
+    "Type",
+    "File type",
+    "Assay",
+    "Target",
+    "Sample",
+    "Site",
+    "Sex",
+    "Age",
+  ]);
+});
+
+it("filters metadata of a few text values by a list of them, and numbers as numbers", () => {
+  const samples = Array.from({ length: 31 }, (_, index) =>
+    track(`s${index}`, { Sample: `S${index}`, Age: 20 + index, Sex: index % 2 ? "F" : "M" }),
+  );
+  expect(metadataColumns([...samples, track("flagged", { Sex: "F", Done: true })])).toEqual([
+    { name: "Sample", type: "text" },
+    { name: "Age", type: "number" },
+    { name: "Sex", type: "text", values: ["F", "M"] },
+    { name: "Done", type: "text", values: ["true"] },
+  ]);
+});
+
+it("shows where a user's tracks came from, and their metadata A–Z", () => {
+  renderGrid(uneven, { sourceId: "8f0b6a3e-0e5f-4d6b-9c55-1d2a3b4c5d6e" });
+  // Saved tracks don't keep the order of their fields. The Library's keep it, and need no Origin.
+  expect(headers()).toEqual(["Name", "Type", "File type", "Origin", "Assay", "Source"]);
+});
+
+it("opens grouped by the collection's grouping, and a group's checkbox selects its tracks", () => {
+  const grid = renderGrid(uneven, { grouping: ["Source", "Assay"] });
+  // The grouping column names the tracks, and the grouped fields label the groups.
+  expect(headers()).toEqual(["Name", "Type", "File type"]);
+
+  click(checkbox("ENCODE (4)"));
+  expect(grid.selected()).toEqual([
+    "signals::ccre",
+    "signals::dnase",
+    "signals::chip1",
+    "signals::chip2",
+  ]);
+  expect(checkbox("ENCODE (4)").checked).toBe(true);
+  expect(checkbox("GENCODE (2)").checked).toBe(false);
+});
+
+it("keeps grouped columns hidden, out of the Columns panel, until nothing groups by them", () => {
+  renderGrid(uneven, { grouping: ["Source"] });
+  chooseFromColumnMenu("Assay", "Manage columns");
+  expect(panelColumns()).toEqual(["Type", "File type", "Assay"]);
+  act(() => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  });
+
+  chooseFromColumnMenu("Name", "Stop grouping by Source");
+  expect(headers()).toEqual(["Name", "Type", "File type", "Source", "Assay"]);
+  chooseFromColumnMenu("Assay", "Manage columns");
+  expect(panelColumns()).toEqual(["Type", "File type", "Source", "Assay"]);
+});
+
+it("regroups from the column menus without selecting tracks nobody chose", () => {
+  const grid = renderGrid(uneven, { grouping: ["Source", "Assay"] });
+  expand("GENCODE (2)");
+  expand("ENCODE (4)");
+  click(checkbox("gene50"));
+  click(checkbox("ccre"));
+  click(checkbox("ChIP (2)"));
+  const chosen = ["signals::gene50", "signals::ccre", "signals::chip1", "signals::chip2"];
+  expect(grid.selected()).toEqual(chosen);
+
+  chooseFromColumnMenu("Name", "Stop grouping by Source");
+  chooseFromColumnMenu("Source", "Group by Source");
+
+  // Tracks without an Assay group by Source, before the Assay groups.
+  expect(grid.selected()).toEqual(chosen);
+  expect(checkbox("GENCODE (2)").checked).toBe(false);
+  expect(checkbox("ENCODE (1)").checked).toBe(true);
+  expect(checkbox("ChIP (2)").checked).toBe(true);
+  expect(checkbox("DNase (1)").checked).toBe(false);
+  // A grouped column shows again once nothing groups by it.
+  chooseFromColumnMenu("Name", "Stop grouping by Assay");
+  expect(headers()).toEqual(["Name", "Type", "File type", "Assay"]);
+});

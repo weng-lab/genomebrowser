@@ -1,4 +1,4 @@
-import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
+import { trackMetadataFields, type AnyTrackInstance } from "@weng-lab/genomebrowser";
 import type { LibraryLoad } from "./collectionsStore";
 import type { LibraryTrack } from "./library";
 import {
@@ -90,6 +90,52 @@ export function searchTracks(rows: readonly TrackRow[], search: string) {
       String(value).toLowerCase().includes(query),
     ),
   );
+}
+
+/** The most text values a metadata column lists to filter by; one with more filters by text. */
+const maxListedValues = 30;
+
+/** A metadata field as a column of the grid. */
+export type MetadataColumn = {
+  /** The field's name, which heads its column. */
+  name: string;
+  /** Number when every value is a number, else text. */
+  type: "number" | "text";
+  /** The values, in order, when they are text and few enough to filter by a list of them. */
+  values?: string[];
+};
+
+/** A track's value for a metadata field, or undefined when it has none. */
+export function metadataValue({ metadata }: TrackEntry, name: string) {
+  return metadata?.[name] ?? undefined;
+}
+
+/** Sorts text as people read it: case aside, and numbers by value. */
+const byText = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+
+/**
+ * The metadata fields the rows use, as columns, in the order the rows first use them or, with
+ * `alphabetical`, A–Z. A field whose values are all numbers sorts and filters as numbers; one with
+ * few text values filters by a list of them.
+ */
+export function metadataColumns(
+  rows: readonly TrackRow[],
+  { alphabetical = false } = {},
+): MetadataColumn[] {
+  const names = trackMetadataFields(rows.map(({ entry }) => entry));
+  return (alphabetical ? names.toSorted(byText) : names).map((name) => {
+    const values = rows.flatMap(({ entry }) => metadataValue(entry, name) ?? []);
+    if (values.length > 0 && values.every((value) => typeof value === "number"))
+      return { name, type: "number" };
+    const texts = [...new Set(values.map(String))];
+    return texts.length <= maxListedValues
+      ? {
+          name,
+          type: "text",
+          values: texts.toSorted(byText),
+        }
+      : { name, type: "text" };
+  });
 }
 
 /** A row as a track to add to a collection: a copy of its entry, keeping where it came from. */
