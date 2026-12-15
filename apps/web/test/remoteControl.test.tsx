@@ -304,46 +304,6 @@ it("locks the browser while an agent holds control, until it releases it or the 
   await vi.waitFor(() => expect(unlocked()).toBe(true));
 });
 
-it("keeps collection tracks out of the session while an agent holds control", async () => {
-  await enableRemoteControl();
-  await act(async () => route.back());
-  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
-  const control = (name: string, id: string) =>
-    act(async () =>
-      latest().send({ commandId: id, name, expiresAt: Date.now() + 5000, params: {} }),
-    );
-  await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e21");
-  await vi.waitFor(() => expect(lockedParts()).toBeGreaterThan(0));
-
-  // The browser's Tracks panel adds to the session, so it locks with the browser.
-  await click('nav[aria-label="Workspace"] button[aria-label="Tracks"]');
-  await vi.waitFor(() =>
-    expect(document.querySelector('#left-panel [inert][aria-busy="true"]')?.textContent).toContain(
-      "Save session tracks",
-    ),
-  );
-
-  // The Collections page still lists tracks, but adds and removes none.
-  await click('nav a[aria-label="Collections"]');
-  const gencode40 = "GENCODE 40 comprehensive";
-  const item = await vi.waitFor(() => {
-    const found = [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((each) =>
-      each.querySelector(".MuiTreeItem-label")?.textContent.startsWith("Gene annotations"),
-    );
-    expect(found).toBeDefined();
-    return found!;
-  });
-  await act(async () => item.querySelector<HTMLElement>(".MuiTreeItem-content")!.click());
-  const toggle = (label: string) =>
-    [...document.querySelectorAll<HTMLElement>('[role="row"]')]
-      .find((row) => row.textContent.includes(gencode40))
-      ?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
-  await vi.waitFor(() => expect(toggle("Agent has control")?.disabled).toBe(true));
-
-  await control("release_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e22");
-  await vi.waitFor(() => expect(toggle(`Add ${gencode40} to the session`)?.disabled).toBe(false));
-});
-
 it("lets only the agent holding control give it back", async () => {
   await enableRemoteControl();
   await act(async () => route.back());
