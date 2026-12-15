@@ -20,7 +20,9 @@
     "db:stop": "docker compose stop",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "templates": "uv run scripts/trackTemplates.py"
+    "templates": "uv run scripts/trackTemplates.py",
+    "library:mohd": "node scripts/library/mohd.mjs",
+    "library:encode": "node scripts/library/encode.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.17",

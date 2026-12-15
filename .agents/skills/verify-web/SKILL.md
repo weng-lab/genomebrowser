@@ -95,8 +95,27 @@ Driving rules:
 - Prefer ARIA roles and accessible names (`find role ... --name ...`), `find label` / `find placeholder`, or `@ref` handles from a fresh `snapshot -i` over CSS selectors, DOM order, or pixel coordinates.
 - Omit `--exact` on standard text buttons (MUI applies uppercase text-transform and prepends a leading space for leading icons, e.g., `"CREATE"`, `" Sort tracks"`, `" NEW SESSION"`). Use `--exact` for icon-button `aria-label`s like `"Sessions"` or `"Actions for session <name>"`.
 - Wait on observable UI state rather than fixed sleeps: wait for `All changes saved` after mutations, wait for `!document.querySelector('[role="progressbar"], svg animateTransform[type="rotate"]')` before capturing track screenshots or triggering image exports, and wait for the URL to contain `/browser/` after creating or opening a session.
+- [Wait for MUI menus and popovers](#wait-for-mui-menus-and-popovers) to finish opening before clicking inside them.
 - Use the mapped recipes in [features/README.md](features/README.md) rather than inventing shortcuts. Never mutate internal app state directly or hit test-only shortcuts to prove a user-facing change.
 - For `/api/mcp` remote-control verification, fetch a short-lived Clerk Bearer token from the active browser session with `verify-web.mjs mcp-token` (never write the token to evidence files or logs).
+
+### Wait for MUI menus and popovers
+
+Dry runs execute steps back to back. If `find … click` measures a menu item while the menu is growing, the click can land on the row above it. Wait for full opacity and scale before the first click inside. Use the same wait when recording to preserve the animation.
+
+```json
+[
+  ["find", "role", "button", "click", "--name", "Session menu", "--exact"],
+  [
+    "wait",
+    "--fn",
+    "(() => { const p = document.querySelector('.MuiPopover-root:not([aria-hidden=true]) .MuiPopover-paper'); if (!p) return false; const s = getComputedStyle(p); return s.opacity === '1' && (s.transform === 'none' || s.transform === 'matrix(1, 0, 0, 1, 0, 0)'); })()"
+  ],
+  ["find", "role", "button", "click", "--name", "All sessions"]
+]
+```
+
+For interactive driving, pass the same expression to `verify-web.mjs browser wait --fn`. For a submenu, repeat the wait with a selector specific to the new menu so an open parent cannot satisfy it.
 
 ## Evidence
 
@@ -131,6 +150,7 @@ Never record a PR demo by sending one interactive `browser` command per agent tu
 
 1. **Explore & verify interactively first.** Drive the feature using `verify-web.mjs browser ...` to confirm exact accessible names, transitions, persistence after reload, and zero `browser errors`.
 2. **Reset to the clean starting state** (signed in, target session/panel ready—do not record sign-in or setup) and write a JSON array of `agent-browser` commands (for example `/tmp/gb-verify-<runId>/demo.json`):
+
    ```json
    [
      ["find", "role", "button", "click", "--name", "Add tracks"],
@@ -142,7 +162,20 @@ Never record a PR demo by sending one interactive `browser` command per agent tu
      ["wait", "--text", "All changes saved"]
    ]
    ```
-   Use `click <sel> --human` / `drag <src> <dst> --human` for eased cursor movement when pointer motion matters, and `type <sel> <text>` (or `keyboard type`) for short text you want reviewers to see typed; keep `fill` for long URLs or pasted tables. Always wait on real UI state (`wait --text`, `wait --fn`, `wait --url`) rather than guessing fixed delays.
+
+   Use `click <sel> --human` / `drag <src> <dst> --human` for eased cursor movement. Wait on real UI state (`wait --text`, `wait --fn`, `wait --url`), including the [menu opening wait](#wait-for-mui-menus-and-popovers).
+
+   **Visible typing.** `find` supports only `click`, `fill`, `check`, `hover`, and `text` (read text). `find … type` fails. Use `fill` to replace a value or paste a long URL or table. To show keystrokes in the empty New session form, use either approach below.
+
+   - Pass a CSS selector or fresh `@ref` directly to `type`, as in `["type", "input[placeholder='New session']", "Enhancer scan"]`.
+   - Click the field to focus it. `keyboard type` sends keystrokes to the focused element.
+     ```json
+     [
+       ["find", "role", "textbox", "click", "--name", "Session name"],
+       ["keyboard", "type", "Enhancer scan"]
+     ]
+     ```
+
 3. **Dry-run the script without recording:**
    ```sh
    .agents/skills/verify-web/scripts/verify-web.mjs replay /tmp/gb-verify-<runId>/demo.json
@@ -153,7 +186,15 @@ Never record a PR demo by sending one interactive `browser` command per agent tu
    .agents/skills/verify-web/scripts/verify-web.mjs replay /tmp/gb-verify-<runId>/demo.json --record add-tracks/table-flow
    ```
    `replay --record` executes the whole script in a single `agent-browser batch --bail` invocation (zero agent pauses), automatically adds natural pacing (`--pace 450` ms between transitions, `--end-pause 900` ms hold on the final state, override with `--pace 0` for manual control), renders an animated pointer (`--cursor`), saves a GitHub-ready `.mp4`, and writes a `<name>.contact-sheet.png` strip of distinct frames.
-5. **Inspect `<name>.contact-sheet.png`** before attaching the `.mp4` (via [github-contribution](../github-contribution/SKILL.md#attaching-media)) to confirm the video starts cleanly, captures each step, and ends on the expected result without blank frames or clipped dialogs. Keep PR demo recordings focused (~10–25 s).
+5. **Inspect `<name>.contact-sheet.png`** for a clean start, each transition, and the expected final state without blank frames or clipped dialogs. The sheet samples distinct frames and can skip a notice entirely. If a notice is the only visible result, wait for its text in the replay (e.g. `["wait", "--text", "Deleted Copy of Enhancer scan"]`) and check the video itself before [attaching it](../github-contribution/SKILL.md#attaching-media).
+
+   From the recording's directory, extract a frame while the notice should be visible. Substitute your MP4 filename and timestamp in seconds.
+
+   ```sh
+   ffmpeg -ss 2.6 -i undo.mp4 -frames:v 1 -update 1 notice.png
+   ```
+
+   Inspect the PNG for the message and any expected actions, such as `Undo`. If the frame misses them, try nearby timestamps or play the clip. Re-record if the result is missing or too brief to read. Keep PR demos focused (~10–25 s).
 
 Proof standards (aligned with [docs/contributing/verify.md](../../../docs/contributing/verify.md)):
 

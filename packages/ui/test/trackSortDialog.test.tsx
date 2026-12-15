@@ -53,24 +53,27 @@ afterEach(() => {
 });
 
 describe("TrackSortDialog", () => {
-  it("starts empty and sorts by the added options in priority order, each in its own direction", () => {
+  it("previews each rule and direction without moving tracks until Apply order", () => {
     const trackStore = createStore();
+    const original = [...trackStore.getState().order];
     const onClose = vi.fn<() => void>();
     mount(<TrackSortDialog trackStore={trackStore} open onClose={onClose} options={options} />);
 
     expect(priorityLabels()).toEqual([]);
+    expect(previewTitles()).toEqual(original);
     expect(applyButton().disabled).toBe(true);
     expect(pickerOptions()).toEqual(["Sample", "Assay"]);
     addOption("Sample");
+    expect(previewTitles().slice(1, 5)).toEqual(["s1-rna", "s1-atac", "s2-rna", "s2-atac"]);
     addOption("Assay");
+    expect(previewTitles().slice(1, 5)).toEqual(["s1-atac", "s1-rna", "s2-atac", "s2-rna"]);
     expect(priorityLabels()).toEqual(["Sample", "Assay"]);
     expect(picker().value).toBe("");
     expect(direction("Sample")).toBe("A to Z");
     setDirection("Sample", "Z to A");
-    clickButton("Apply order");
 
-    // Pinned tracks keep their positions, and tracks without values go last.
-    expect(trackStore.getState().order).toEqual([
+    const preview = previewTitles();
+    expect(preview).toEqual([
       "pinned-s2-atac",
       "s2-atac",
       "s2-rna",
@@ -79,6 +82,9 @@ describe("TrackSortDialog", () => {
       "genes",
       "other",
     ]);
+    expect(trackStore.getState().order).toEqual(original);
+    clickButton("Apply order");
+    expect(trackStore.getState().order).toEqual(preview);
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -99,6 +105,7 @@ describe("TrackSortDialog", () => {
     removeOption("Sample");
     expect(priorityLabels()).toEqual(["Assay"]);
     expect(pickerOptions()).toEqual(["Sample"]);
+    expect(previewTitles().slice(1, 5)).toEqual(["s2-atac", "s1-atac", "s2-rna", "s1-rna"]);
     clickButton("Apply order");
     // Ties on assay keep the current order.
     expect(sortableOrder(trackStore)).toEqual(["s2-atac", "s1-atac", "s2-rna", "s1-rna"]);
@@ -121,6 +128,8 @@ describe("TrackSortDialog", () => {
     expect(direction("Assay")).toBe("Z to A");
     addOption("Sample");
     setDirection("Assay", "A to Z");
+    expect(previewTitles()).not.toEqual(appliedOrder);
+    expect(trackStore.getState().order).toBe(appliedOrder);
     clickButton("Cancel");
     closeTransition();
     expect(trackStore.getState().order).toBe(appliedOrder);
@@ -128,6 +137,7 @@ describe("TrackSortDialog", () => {
     clickButton("Open sort");
     expect(priorityLabels()).toEqual(["Assay"]);
     expect(direction("Assay")).toBe("Z to A");
+    expect(previewTitles()).toEqual(appliedOrder);
   });
 
   it("shows the kind of value each option holds and names its directions by it", () => {
@@ -217,6 +227,43 @@ describe("TrackSortDialog", () => {
 });
 
 describe("TrackSortForm in a host's own panel", () => {
+  it("previews live titles and keeps pinned sets, hidden children and ties in store order", () => {
+    const tracks = [
+      ["ruler", "Coordinates"],
+      ["genes", "Genes"],
+      ["b", "Beta"],
+      ["a", "Alpha"],
+      ["z", "Zeta"],
+      ["tie", "BETA"],
+    ].map(([id, title]) => signalModule.create({ base: { id, title }, config: { url: id } }));
+    const trackStore = createTrackStore({
+      modules: [signalModule],
+      tracks,
+      pinnedTrackIds: ["genes"],
+      hiddenTrackIds: ["a"],
+      trackSets: [
+        { id: "fixed", title: "Fixed", trackIds: ["ruler", "genes"] },
+        { id: "signals", title: "Signals", trackIds: ["z", "a"] },
+      ],
+    });
+    mount(
+      <TrackSortForm
+        trackStore={trackStore}
+        options={[{ id: "title", label: "Title", value: ({ base }) => base.title }]}
+      />,
+    );
+
+    addOption("Title");
+    expect(previewTitles()).toEqual(["Coordinates", "Genes", "Alpha", "Zeta", "Beta", "BETA"]);
+    act(() => {
+      trackStore.getState().updateTrack("b", { base: { title: "Omega" } });
+    });
+    expect(previewTitles()).toEqual(["Coordinates", "Genes", "Alpha", "Zeta", "BETA", "Omega"]);
+    removeOption("Title");
+    expect(previewTitles()).toEqual(["Coordinates", "Genes", "Omega", "Alpha", "Zeta", "BETA"]);
+    expect(trackStore.getState().order).toEqual(["ruler", "genes", "b", "a", "z", "tie"]);
+  });
+
   it("applies the order and stays, confirming it until the sort changes", () => {
     const trackStore = createStore();
     const onApplied = vi.fn<(sort: readonly unknown[]) => void>();
@@ -487,6 +534,11 @@ function priorityText(part: "primary" | "secondary") {
 
 function priorityLabels() {
   return priorityText("primary");
+}
+
+function previewTitles() {
+  const items = document.body.querySelectorAll('[aria-label="Track order preview"] li span');
+  return Array.from(items, (item) => item.textContent);
 }
 
 function priorityDescriptions() {

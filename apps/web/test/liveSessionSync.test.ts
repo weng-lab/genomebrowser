@@ -282,6 +282,16 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
   });
 
   it.each([
+    ["hg38", "chr1:0-10", "INVALID_PARAMS"],
+    ["hg38", "chr1:10-5", "INVALID_PARAMS"],
+    ["hg38", "chr1:1,00-200", "INVALID_PARAMS"],
+    ["hg38", "chr1:100-", "INVALID_PARAMS"],
+    ["hg38", "chr1:1-9007199254740992", "INVALID_PARAMS"],
+    ["hg38", "chr1 100 200", "INVALID_PARAMS"],
+    ["hg38", "chr1\t0\t10", "INVALID_PARAMS"],
+    ["hg38", "chr99:1-10", "UNKNOWN_CHROMOSOME"],
+    ["hg38", "chrM:16,570", "OUTSIDE_CHROMOSOME"],
+    ["mm10", "chr1:1-10", "UNSUPPORTED_ASSEMBLY"],
     ["hg38", { chromosome: "chr1", start: 10, end: 5 }, "INVALID_PARAMS"],
     ["hg38", { chromosome: "chr99", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
     ["hg38", { chromosome: "", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
@@ -306,15 +316,25 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
   );
 
   it.each([
-    { region: { chromosome: "chr7", start: 100, end: 500 }, end: 500, clamped: false },
-    { region: { chromosome: "chrM", start: 16_568, end: 20_000 }, end: 16_569, clamped: true },
-  ])(
-    "saves and returns the same region for $region without an open tab",
-    async ({ region, end, clamped }) => {
+    ["chr1:1,001-2,000", { chromosome: "chr1", start: 1000, end: 2000 }, false],
+    ["chr1:1", { chromosome: "chr1", start: 0, end: 1 }, false],
+    ["chrM:16,569-20,000", { chromosome: "chrM", start: 16_568, end: 16_569 }, true],
+    [
+      { chromosome: "chr7", start: 100, end: 500 },
+      { chromosome: "chr7", start: 100, end: 500 },
+      false,
+    ],
+    [
+      { chromosome: "chrM", start: 16_568, end: 20_000 },
+      { chromosome: "chrM", start: 16_568, end: 16_569 },
+      true,
+    ],
+  ] as const)(
+    "saves and returns %j as %j with clamped=%s without an open tab",
+    async (region, expected, clamped) => {
       const bus = createMemorySessionBus();
       const service = createSessionService({ sessions: createMemorySessions(), bus });
       const { id } = await service.create({ name: "Navigation", snapshot: defaultSnapshot() });
-      const expected = { ...region, end };
 
       expect(await runStateCommand(service, id, "set_region", { region })).toEqual({
         ok: true,

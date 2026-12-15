@@ -1,6 +1,6 @@
 # TrackSortDialog
 
-`TrackSortDialog` reorders tracks by fields such as sample ID or assay. People add the sort options they want, drag them into priority order, and choose a direction for each; the top option sorts first and each option below it breaks ties. Pass the same track store instance used by `GenomeBrowser`. To show the same form in your own panel, use [`TrackSortForm`](TrackSortForm.md).
+`TrackSortDialog` lets people preview and apply a track order based on fields such as sample ID or assay. The top option sorts first and each option below it breaks ties. Pass the same track store instance used by `GenomeBrowser`. To show the same form in your own panel, use [`TrackSortForm`](TrackSortForm.md).
 
 ## Usage
 
@@ -102,7 +102,7 @@ const byAssay: TrackSortOption = {
 
 | Prop         | Type                         | Default         | Description                                                                                   |
 | ------------ | ---------------------------- | --------------- | --------------------------------------------------------------------------------------------- |
-| `trackStore` | `TrackStoreInstance`         | Required        | Track store whose tracks are read and reordered when the sort is applied.                     |
+| `trackStore` | `TrackStoreInstance`         | Required        | Track store the dialog reads for the preview and reorders on Apply.                           |
 | `open`       | `boolean`                    | Required        | Whether the dialog is open.                                                                   |
 | `onClose`    | `() => void`                 | Required        | Called after the sort is applied and when the user cancels or requests that the dialog close. |
 | `options`    | `readonly TrackSortOption[]` | Required        | The options people can add to the sort, listed in this order in the Add sort option field.    |
@@ -148,7 +148,7 @@ The first rule orders the tracks, and each later rule breaks ties left by the ru
 
 ## Behavior
 
-The dialog has one list for any number of options. The "Add sort option" search field lists the options not yet in the sort, in the order of `options`, each with the kind of value it holds, and picking one adds it at the bottom of the list, sorting ascending. Each row in the list has a direction choice and a remove button. Under its label, a row shows the kind of value, then "Primary sort" for the top row or "Tiebreaker" for the rest. Dragging a row stays within the list.
+The "Add sort option" search field lists the remaining options in the order of `options`, each with the kind of value it holds. Picking one adds it at the bottom of the priority list, sorting ascending. Each row has a direction choice and a remove button. Under its label, a row shows the kind of value, then "Primary sort" for the top row or "Tiebreaker" for the rest. Dragging a row stays within the list.
 
 The kind of value comes from what `value` returns for the unpinned standalone tracks and the first child of each unpinned set, and follows the tracks while the dialog is open: **Text**, **Number**, or **True or false**. An option that returns more than one type shows **Mixed:** and the types, such as "Mixed: number and text". Tracks without a value don't count, so an option that none of them has a value for shows no kind. Each direction is named for what it does to that kind of value:
 
@@ -159,11 +159,15 @@ The kind of value comes from what `value` returns for the unpinned standalone tr
 | True or false       | False first | True first  |
 | Mixed, or no values | Ascending   | Descending  |
 
-The list starts empty, and **Apply order** is disabled until an option is added. **Apply order** sorts with [`applyTrackSort`](#applytracksort), each option in its row's direction, and calls `onClose` once the store accepts the order. When the store refuses it, the dialog stays open and shows why. Sorting runs once per Apply; tracks added later are not sorted until the next Apply.
+With no options, **Current order** lists the track titles as they appear in the store and **Apply order** is disabled. Add an option to see **Order preview**. The numbered list updates as you add, remove, reorder, or reverse options. It includes hidden tracks, keeps each set's children together, and marks pinned tracks with a pin. Editing the sort leaves the store untouched.
+
+**Apply order** uses [`applyTrackSort`](#applytracksort) to commit the previewed order and calls `onClose` once the store accepts it. When the store refuses it, the dialog stays open and shows why. Tracks added later keep their positions until the next Apply.
 
 The dialog remembers the last applied sort, with each option's direction, while it stays mounted, and each opening starts from it. An applied option that is no longer in `options` is left out when the dialog opens, and the next Apply forgets it. **Cancel**, the close button, Escape, and clicking outside the dialog call `onClose` and discard unapplied changes. Escape during a move cancels the move and leaves the dialog open.
 
 ## Accessibility
+
+The numbered list is named "Track order preview". Tab to the list to scroll through long previews with the keyboard.
 
 The dialog uses MUI's modal focus and keyboard behavior, and the close button is named "Close track sorting". The "Add sort option" field is a labeled combobox. In each row, the direction choice is a button group named after the option, such as "Assay sort direction", whose buttons report the selected direction through `aria-pressed`; both directions keep their text labels, so the choice does not depend on color alone. Each row's remove button is named "Remove" followed by the option label. Rows in the "Sort priority" list are focusable. Press Space or Enter to pick up a row, the arrow keys to move it, Space or Enter to drop it, and Escape to cancel the move.
 

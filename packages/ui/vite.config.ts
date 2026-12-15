@@ -1,7 +1,6 @@
 import react from "@vitejs/plugin-react";
 import path, { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import dts from "vite-plugin-dts";
 import { defineConfig } from "vitest/config";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -9,16 +8,12 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   envPrefix: ["VITE_", "NEXT_PUBLIC_"],
   test: {
+    fsModuleCache: true,
     server: {
       deps: { inline: ["@weng-lab/ui-components", "@mui/x-data-grid", "@mui/x-data-grid-premium"] },
     },
   },
-  plugins: [
-    react(),
-    dts({
-      tsconfigPath: "./tsconfig.app.json",
-    }),
-  ],
+  plugins: [react()],
   build: {
     lib: {
       entry: {

@@ -79,7 +79,9 @@ export function useRegionSearch(
   return {
     text,
     error,
-    genes,
+    // Choosing a suggestion starts a lookup for its full name. Keep the exact match
+    // available to Apply, but don't offer the previous suggestions during a lookup.
+    genes: search.loading ? [] : genes,
     searchingGenes: searchAssembly !== undefined,
     loading: geneName !== "" && search.loading,
     /** The gene that would name the region if it were applied now. */

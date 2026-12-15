@@ -299,23 +299,39 @@ it("adds a gene's span as a region from the same box, named for the gene", async
   const fields = () => form()!.querySelector('fieldset[aria-label="Coordinates or gene"]');
   const box = () => fields()!.querySelector("input")!;
   const nameField = () => form()!.querySelector("input")!;
+  const options = () => [...document.querySelectorAll('[role="option"]')];
   const option = (name: string) =>
     vi.waitFor(() => {
-      const found = [...document.querySelectorAll('[role="option"]')].find(
-        (item) => item.querySelector("p")?.textContent === name,
-      );
+      const found = options().find((item) => item.querySelector("p")?.textContent === name);
       expect(found).toBeDefined();
       return found!;
     });
+
+  // Hold the reply so we see the pending state even when the service answers immediately.
+  const applyWithoutSuggestions = async (name: string, response: Response) => {
+    const lookup = Promise.withResolvers<Response>();
+    server.screenGraphql.mockReturnValueOnce(lookup.promise);
+    await type(box(), name);
+    await vi.waitFor(() =>
+      expect(server.screenGraphql).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ body: expect.stringContaining(JSON.stringify(name)) }),
+      ),
+    );
+    expect(options()).toHaveLength(0);
+    expect(document.body.textContent).toContain("Looking up genes");
+
+    await act(async () => lookup.resolve(response));
+    expect(document.body.textContent).not.toContain("Looking up genes");
+    expect(options()).toHaveLength(0);
+    await click(button(fields()!, "Apply"));
+  };
 
   await click(add);
   await click(button(form()!, "Add by coordinates or gene"));
 
   // A name the search does not know is refused.
-  await type(box(), "notagene");
-  await vi.waitFor(() => expect(server.screenGraphql).toHaveBeenCalled());
-  await vi.waitFor(() => expect(document.body.textContent).not.toContain("Looking up genes"));
-  await click(button(fields()!, "Apply"));
+  await applyWithoutSuggestions("notagene", Response.json({ data: { gene: [] } }));
   expect(fields()!.textContent).toContain("No gene in hg38 is named notagene");
   expect(saved().highlights).toEqual([]);
 
@@ -347,25 +363,16 @@ it("adds a gene's span as a region from the same box, named for the gene", async
     ]),
   );
 
-  // When the search fails, it says so, rather than that no gene has the name or what an
-  // earlier lookup suggested.
+  // A failed lookup clears earlier suggestions and explains why the region can't be added.
   await click(add);
   await click(button(form()!, "Add by coordinates or gene"));
   await type(box(), "sox");
   await option("SOX2");
-  server.screenGraphql.mockImplementation(async () =>
+  await option("SOX21");
+  await applyWithoutSuggestions(
+    "hbb",
     Response.json({ message: "Search is not configured" }, { status: 503 }),
   );
-  await type(box(), "hbb");
-  await vi.waitFor(() =>
-    expect(server.screenGraphql).toHaveBeenLastCalledWith(
-      expect.anything(),
-      expect.objectContaining({ body: expect.stringContaining('"hbb"') }),
-    ),
-  );
-  await vi.waitFor(() => expect(document.body.textContent).not.toContain("Looking up genes"));
-  expect(document.querySelectorAll('[role="option"]')).toHaveLength(0);
-  await click(button(fields()!, "Apply"));
   expect(fields()!.textContent).toContain(
     "Gene search is not available right now. Enter coordinates instead.",
   );

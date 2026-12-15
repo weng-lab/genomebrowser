@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "encode-urinary-bladder",
+  "label": "Urinary bladder",
+  "description": "Signals and cCREs from 3 ENCODE urinary bladder biosamples.",
+  "grouping": [
+    "Biosample"
+  ],
+  "tracks": [
+    {"type":"bigwig","base":{"id":"ENCFF617ESX","title":"ATAC-seq: Mucosa of urinary bladder, male adult (26 years)","display":"full","height":50,"color":"#02c7b9"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF617ESX.bigWig"},"metadata":{"Biosample":"Mucosa of urinary bladder, male adult (26 years)","Tissue":"Urinary bladder","Sample type":"Tissue","Life stage":"Adult","Assay":"ATAC-seq","Experiment":"ENCSR153IUB","Source":"ENCODE"}},
+    {"type":"ccre-bigbed","base":{"id":"ENCFF089KQW_ENCFF039NIU-ccres","title":"cCREs: Urinary bladder, male adult (34 years)","display":"dense","height":20,"color":"#000000"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF089KQW_ENCFF039NIU.bigBed"},"metadata":{"Biosample":"Urinary bladder, male adult (34 years)","Tissue":"Urinary bladder","Sample type":"Tissue","Life stage":"Adult","Assay":"cCREs","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF089KQW","title":"H3K4me3 ChIP-seq: Urinary bladder, male adult (34 years)","display":"full","height":50,"color":"#ff0000"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF089KQW.bigWig"},"metadata":{"Biosample":"Urinary bladder, male adult (34 years)","Tissue":"Urinary bladder","Sample type":"Tissue","Life stage":"Adult","Assay":"ChIP-seq","Target":"H3K4me3","Experiment":"ENCSR632OWD","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF039NIU","title":"H3K27ac ChIP-seq: Urinary bladder, male adult (34 years)","display":"full","height":50,"color":"#ffcd00"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF039NIU.bigWig"},"metadata":{"Biosample":"Urinary bladder, male adult (34 years)","Tissue":"Urinary bladder","Sample type":"Tissue","Life stage":"Adult","Assay":"ChIP-seq","Target":"H3K27ac","Experiment":"ENCSR054BKO","Source":"ENCODE"}},
+    {"type":"ccre-bigbed","base":{"id":"ENCFF284ARV-ccres","title":"cCREs: Urinary bladder, male embryo (76 days)","display":"dense","height":20,"color":"#000000"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF284ARV.bigBed"},"metadata":{"Biosample":"Urinary bladder, male embryo (76 days)","Tissue":"Urinary bladder","Sample type":"Tissue","Life stage":"Embryonic","Assay":"cCREs","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF284ARV","title":"DNase-seq: Urinary bladder, male embryo (76 days)","display":"full","height":50,"color":"#06da93"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF284ARV.bigWig"},"metadata":{"Biosample":"Urinary bladder, male embryo (76 days)","Tissue":"Urinary bladder","Sample type":"Tissue","Life stage":"Embryonic","Assay":"DNase-seq","Experiment":"ENCSR813CKU","Source":"ENCODE"}}
+  ]
+}

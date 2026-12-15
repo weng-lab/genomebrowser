@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "encode-fallopian-tube",
+  "label": "Fallopian tube",
+  "description": "Signals from 2 ENCODE fallopian tube biosamples.",
+  "grouping": [
+    "Biosample"
+  ],
+  "tracks": [
+    {"type":"bigwig","base":{"id":"ENCFF440RDV","title":"ATAC-seq: Fallopian tube, female adult (46 years)","display":"full","height":50,"color":"#02c7b9"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF440RDV.bigWig"},"metadata":{"Biosample":"Fallopian tube, female adult (46 years)","Tissue":"Fallopian tube","Sample type":"Tissue","Life stage":"Adult","Assay":"ATAC-seq","Experiment":"ENCSR238VHV","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF307QJX","title":"ATAC-seq: Fallopian tube, female adult (59 years)","display":"full","height":50,"color":"#02c7b9"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF307QJX.bigWig"},"metadata":{"Biosample":"Fallopian tube, female adult (59 years)","Tissue":"Fallopian tube","Sample type":"Tissue","Life stage":"Adult","Assay":"ATAC-seq","Experiment":"ENCSR212LAZ","Source":"ENCODE"}}
+  ]
+}

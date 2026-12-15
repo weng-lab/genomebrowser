@@ -4,6 +4,7 @@ Import components and their supporting types from `@weng-lab/genomebrowser-track
 
 - [TrackBaseSettings](TrackBaseSettings.md)
 - [TrackHeightSettings](TrackHeightSettings.md)
+- [TrackRowHeightSettings](TrackRowHeightSettings.md)
 - [TrackRowLayoutSettings](TrackRowLayoutSettings.md)
 - [formLayout](formLayout.md)
 - [TrackSettingsTextField](TrackSettingsTextField.md)
