@@ -5,6 +5,7 @@ import { hexColorSchema } from "../shared/schemas";
 
 export const configSchema = z.object({
   url: fetchOnChange(z.string().min(1)),
+  originalSourceUrl: z.string().min(1).optional(),
   geneName: z.string().optional(),
   tagColors: z
     .array(

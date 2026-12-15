@@ -9,7 +9,7 @@ vi.mock("@weng-lab/genomic-reader", async (importOriginal) => ({
 }));
 
 import { fetchGene, parseBigGenePredRecord } from "../../src/gene/data/fetch";
-import { geneModule } from "../../src/gene";
+import { checkGeneFiles, geneModule } from "../../src/gene";
 import { bigGenePredSchema } from "../../src/gene/data/schema";
 import { getObservedGeneTags } from "../../src/gene/data/tagCatalog";
 import type { GeneConfig } from "../../src/gene/schema";
@@ -88,6 +88,25 @@ function context(
   };
 }
 
+const maneMetadata = {
+  fieldCount: 25,
+  definedFieldCount: 12,
+  autoSql: [
+    "chrom",
+    "chromStart",
+    "chromEnd",
+    ...Object.keys(bigGenePredSchema.shape),
+    "ensemblProtAcc",
+    "ncbiId",
+    "ncbiGene",
+    "ncbiProtAcc",
+    "maneStat",
+  ]
+    .map((name) => `string ${name};`)
+    .join("\n"),
+  zoomLevels: [],
+};
+
 describe("Gene module", () => {
   beforeEach(() => reader.createBigBedFile.mockReset());
 
@@ -139,6 +158,69 @@ describe("Gene module", () => {
     });
     expect(transcript.source).not.toHaveProperty("tags");
     expect(transcript.source).not.toHaveProperty("attributes");
+  });
+
+  it("loads UCSC MANE rows with gene labels, status tags, and paired transcript IDs", async () => {
+    const fields = [
+      "ENSP000001",
+      "NM_001128425.2",
+      "GeneID:4595",
+      "NP_001121897.1",
+      "MANE Plus Clinical",
+    ];
+    const getMetadata = vi.fn<() => Promise<typeof maneMetadata>>().mockResolvedValue(maneMetadata);
+    reader.createBigBedFile.mockReturnValue({
+      read: vi.fn<() => Promise<ReturnType<typeof record>[]>>().mockResolvedValue([
+        record({ fields }),
+        record({
+          name: "ENST000002",
+          fields: ["ENSP000002", "NM_001048174.2", "GeneID:4595", "NP_001041639.1", "MANE Select"],
+        }),
+      ]),
+      getMetadata,
+      getHeader: vi.fn<() => Promise<typeof maneMetadata>>().mockResolvedValue(maneMetadata),
+    });
+    const url = "https://example.org/mane.bb";
+    const region = { chromosome: "chr17", start: 90, end: 210 };
+    await expect(checkGeneFiles({ url })).resolves.toEqual({ url });
+    const transcripts = await fetchGene(context(url, createResources(), region));
+
+    expect(transcripts.map((transcript) => transcript.tags)).toEqual([
+      ["MANE Plus Clinical"],
+      ["MANE Select"],
+    ]);
+    expect(transcripts[0]).toMatchObject({
+      transcriptId: "ENST000001",
+      transcriptName: "TP53",
+      attributes: { ncbiId: "NM_001128425.2", maneStat: "MANE Plus Clinical" },
+      source: { fields },
+    });
+  });
+
+  it("rejects another 25-column file with different extension fields", async () => {
+    const fields = [
+      "ENSP000001",
+      "NM_001128425.2",
+      "GeneID:4595",
+      "NP_001121897.1",
+      "MANE Plus Clinical",
+    ];
+    reader.createBigBedFile.mockReturnValue({
+      read: vi
+        .fn<() => Promise<ReturnType<typeof record>[]>>()
+        .mockResolvedValue([record({ fields })]),
+      getMetadata: vi.fn<() => Promise<typeof maneMetadata>>().mockResolvedValue({
+        ...maneMetadata,
+        autoSql: maneMetadata.autoSql.replace("ncbiId", "otherId"),
+      }),
+      getHeader: vi.fn<() => Promise<typeof maneMetadata>>().mockResolvedValue(maneMetadata),
+    });
+    const url = "https://example.org/other.bb";
+    const region = { chromosome: "chr17", start: 90, end: 210 };
+    await expect(checkGeneFiles({ url })).rejects.toMatchObject({ code: "UNREADABLE" });
+    await expect(fetchGene(context(url, createResources(), region))).rejects.toThrow(
+      /MANE BigGenePred schema/,
+    );
   });
 
   it("maps transcription-ordered negative-strand frames onto genomic-order exons", () => {

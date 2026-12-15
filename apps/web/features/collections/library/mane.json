@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "mane",
+  "label": "MANE",
+  "description": "Matched RefSeq and Ensembl transcripts from the MANE Select and Plus Clinical sets.",
+  "tracks": [
+    {
+      "type": "gene",
+      "base": {
+        "id": "select-plus-clinical",
+        "title": "MANE Select Plus Clinical",
+        "display": "full",
+        "height": 12,
+        "color": "#08519c"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/mane/mane.bb",
+        "tagColors": [
+          {
+            "tag": "MANE Select",
+            "color": "#08519c"
+          },
+          {
+            "tag": "MANE Plus Clinical",
+            "color": "#de2d26"
+          }
+        ]
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    }
+  ]
+}

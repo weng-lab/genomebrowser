@@ -75,6 +75,21 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
     ],
   },
   {
+    id: "ucsc",
+    name: "UCSC",
+    collections: [
+      {
+        id: "mane",
+        assembly: "hg38",
+        name: "MANE",
+        description:
+          "Matched RefSeq and Ensembl transcripts from the MANE Select and Plus Clinical sets.",
+        trackCount: 1,
+        load: () => import("./library/mane.json"),
+      },
+    ],
+  },
+  {
     id: "screen",
     name: "SCREEN",
     collections: [

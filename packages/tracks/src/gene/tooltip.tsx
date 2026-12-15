@@ -22,14 +22,7 @@ export const GeneTooltip: TrackTooltipComponent<GeneInteractionTarget, GeneConfi
       { label: "Length", value: `${item.part.end - item.part.start} bp` },
     ];
     if (item.part.source === "transcript" && feature.kind === "transcript") {
-      rows.push(
-        ...transcriptPartRows(
-          item.part,
-          feature.transcriptName,
-          feature.transcriptId,
-          feature.exons.length,
-        ),
-      );
+      rows.push(...transcriptRows(feature), ...transcriptPartRows(item.part, feature.exons.length));
     } else if (item.part.source === "merged" && feature.kind === "gene") {
       rows.push(...mergedPartRows(item.part, feature.transcripts));
     }
@@ -44,31 +37,33 @@ export const GeneTooltip: TrackTooltipComponent<GeneInteractionTarget, GeneConfi
     { label: "Strand", value: feature.strand },
   ];
   if (feature.kind === "transcript") {
-    rows.push(
-      { label: "Transcript Name", value: feature.transcriptName },
-      { label: "Transcript ID", value: feature.transcriptId },
-    );
+    rows.push(...transcriptRows(feature));
   } else {
     rows.push({ label: "Transcripts", value: String(feature.transcripts.length) });
   }
   return <TrackTooltip title={feature.geneName || feature.geneId} rows={rows} />;
 };
 
-function transcriptPartRows(
-  part: GeneTranscriptPart,
-  transcriptName: string,
-  transcriptId: string,
-  exonCount: number,
-): TrackTooltipRow[] {
+function transcriptRows(transcript: GeneTranscript): TrackTooltipRow[] {
   const rows: TrackTooltipRow[] = [
-    { label: "Transcript Name", value: transcriptName },
-    { label: "Transcript ID", value: transcriptId },
+    { label: "Transcript Name", value: transcript.transcriptName },
+    { label: "Transcript ID", value: transcript.transcriptId },
   ];
+  const { maneStat, ncbiId } = transcript.attributes;
+  if (typeof maneStat === "string" && typeof ncbiId === "string") {
+    rows.push({ label: "MANE status", value: maneStat }, { label: "RefSeq ID", value: ncbiId });
+  }
+  return rows;
+}
+
+function transcriptPartRows(part: GeneTranscriptPart, exonCount: number): TrackTooltipRow[] {
   const index = part.metadata.transcriptionIndex + 1;
-  rows.push({
-    label: part.kind === "intron" ? "Intron" : "Exon",
-    value: `${index} of ${part.kind === "intron" ? Math.max(0, exonCount - 1) : exonCount}`,
-  });
+  const rows: TrackTooltipRow[] = [
+    {
+      label: part.kind === "intron" ? "Intron" : "Exon",
+      value: `${index} of ${part.kind === "intron" ? Math.max(0, exonCount - 1) : exonCount}`,
+    },
+  ];
   if (part.kind === "utr") {
     rows.push({ label: "UTR", value: part.metadata.side === "5-prime" ? "5′" : "3′" });
   } else if (part.kind === "cds") {

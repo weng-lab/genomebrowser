@@ -32,9 +32,17 @@ import type { GeneConfig, GeneTagColor } from "../schema";
 
 type GeneSettingsProps = TrackSettingsProps<GeneConfig, GeneInteractionTarget>;
 
+const maneSourceUrl = "https://hgdownload.soe.ucsc.edu/gbdb/hg38/mane/mane.bb";
+
 export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsProps) {
   const observedTags = useObservedGeneTags(track.config.url);
   const tagColors = track.config.tagColors;
+  // MANE was available before source restoration was saved with a dataset selection.
+  const originalSourceUrl =
+    track.config.originalSourceUrl ??
+    (track.metadata?.Source === "UCSC" && track.base.title === "MANE Select Plus Clinical"
+      ? maneSourceUrl
+      : undefined);
   const tagOptions = normalizeTags([...tagColors.map(({ tag }) => tag), ...observedTags]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const [addingTag, setAddingTag] = useState(false);
@@ -76,14 +84,26 @@ export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsPr
             <TrackSettingsFullRow>
               <HostGeneDatasetField
                 url={track.config.url}
-                onChange={(dataset) => {
-                  const previous = getGeneDatasetsForAssembly(dataset.assembly).find(
-                    (candidate) => candidate.url === track.config.url,
-                  );
+                onRestore={
+                  originalSourceUrl && originalSourceUrl !== track.config.url
+                    ? () =>
+                        updateTrack({
+                          config: { url: originalSourceUrl, originalSourceUrl: undefined },
+                        })
+                    : undefined
+                }
+                onChange={(dataset, previous) => {
+                  const savedSourceUrl =
+                    originalSourceUrl ?? (previous ? undefined : track.config.url);
                   const generatedTitle =
-                    previous && track.base.title === getGeneDatasetTitle(previous);
+                    !savedSourceUrl &&
+                    previous &&
+                    track.base.title === getGeneDatasetTitle(previous);
                   return updateTrack({
-                    config: { url: dataset.url },
+                    config: {
+                      url: dataset.url,
+                      ...(savedSourceUrl && { originalSourceUrl: savedSourceUrl }),
+                    },
                     ...(generatedTitle ? { base: { title: getGeneDatasetTitle(dataset) } } : {}),
                   });
                 }}
@@ -194,9 +214,11 @@ export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsPr
 function HostGeneDatasetField({
   url,
   onChange,
+  onRestore,
 }: {
   url: string;
-  onChange: (dataset: GeneDataset) => void;
+  onChange: (dataset: GeneDataset, previous: GeneDataset | null) => void;
+  onRestore?: () => void;
 }) {
   const { useBrowserStore } = useGenomeBrowser();
   const assembly = useBrowserStore((state) => state.assembly.id);
@@ -211,7 +233,8 @@ function HostGeneDatasetField({
   return (
     <TrackSettingsFieldRow>
       <Autocomplete
-        disableClearable={selectedVariant !== null}
+        clearText="Restore original source"
+        disableClearable={!onRestore}
         disabled={variants.length === 0}
         getOptionLabel={(variant) => `GENCODE ${variant}`}
         noOptionsText={`No datasets available for ${assembly}`}
@@ -220,12 +243,15 @@ function HostGeneDatasetField({
         sx={{ flex: "3 1 0" }}
         value={selectedVariant}
         onChange={(_event, variant: GeneDataset["variant"] | null) => {
-          if (!variant) return;
+          if (!variant) {
+            onRestore?.();
+            return;
+          }
           const variantDatasets = datasets.filter((dataset) => dataset.variant === variant);
           const nextDataset =
             variantDatasets.find((dataset) => dataset.version === selectedDataset?.version) ??
             variantDatasets.at(-1);
-          if (nextDataset) onChange(nextDataset);
+          if (nextDataset) onChange(nextDataset, selectedDataset);
         }}
         renderInput={(params) => (
           <TextField
@@ -251,7 +277,7 @@ function HostGeneDatasetField({
             const nextDataset = datasets.find(
               (dataset) => dataset.variant === selectedVariant && dataset.version === version,
             );
-            if (nextDataset) onChange(nextDataset);
+            if (nextDataset) onChange(nextDataset, selectedDataset);
           }}
           renderInput={(params) => <TextField {...params} label="Version" />}
         />
