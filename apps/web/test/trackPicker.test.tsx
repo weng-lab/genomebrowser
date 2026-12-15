@@ -115,6 +115,10 @@ it("adds Library tracks to the open session from the Tracks panel, skipping file
   await click(button("Add all 5 tracks"));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, ...signals]));
   expect(document.body.textContent).toContain("Added 4 tracks. 1 was already in session.");
+  // With every file in the session, the row says so rather than offer an add that fails.
+  await vi.waitFor(() =>
+    expect(button("Already in session")?.getAttribute("aria-disabled")).toBe("true"),
+  );
 });
 
 it("removes a track from the session with its check, as the Collections page does", async () => {

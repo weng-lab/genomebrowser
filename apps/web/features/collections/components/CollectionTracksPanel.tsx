@@ -448,17 +448,20 @@ function CollectionContents({
       : `Add all ${rows.length} tracks`;
   // A track not in the session adds one; the label says why when it can't.
   const blocked = session && addLabel({ ...session.planAdd([]), adding: 1 }, session.locked);
+  // Adding them all says why it can't, as the Collections page does, such as when the session has
+  // every file or no room for them.
+  const adding = session && addLabel(session.planAdd(rows), session.locked);
   return (
     <List dense disablePadding>
-      {session && rows.length > 0 && (
+      {session && adding && rows.length > 0 && (
         <ListItem disablePadding>
           <ListItemButton
             onClick={() => session.add(rows)}
-            disabled={session.locked}
+            disabled={adding.disabled}
             sx={{ pl: indent, color: "primary.main" }}
           >
             <PlaylistAdd fontSize="small" sx={{ mr: 1 }} />
-            <ListItemText primary={addAll} />
+            <ListItemText primary={adding.disabled ? adding.label : addAll} />
           </ListItemButton>
         </ListItem>
       )}
