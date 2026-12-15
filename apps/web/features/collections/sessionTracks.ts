@@ -29,6 +29,12 @@ export type AddPlan = { adding: number; skipped: number; room: number };
 /** What removing rows from the session would do: how many of their files it shows, in how many tracks. */
 export type RemovePlan = { files: number; tracks: number };
 
+/**
+ * Whether to ask before removing: when the session shows one of the files in several tracks,
+ * which may have different settings, as removing takes them all.
+ */
+export const asksBeforeRemoving = ({ files, tracks }: RemovePlan) => tracks > files;
+
 /** Adding tracks to the open session and removing them, as the Collections page offers it. */
 export type SessionTracks = {
   /** The files the session shows, as type and data URL, so rows can show they're in it. */

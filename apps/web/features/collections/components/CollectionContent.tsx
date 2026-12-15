@@ -29,10 +29,10 @@ import { libraryCollections, type LibraryGroup } from "../library";
 import type { NewTrack } from "../schema";
 import {
   addLabel,
+  asksBeforeRemoving,
   removeLabel,
   useSessionTracks,
   type OpenSession,
-  type RemovePlan,
   type SessionTracks,
 } from "../sessionTracks";
 import {
@@ -52,14 +52,14 @@ type Dialog =
   | { kind: "rename"; id: string; name: string }
   | { kind: "deleteCollection"; id: string; name: string }
   | { kind: "addTracks" }
-  | ({
+  | {
       kind: "removeFromSession";
       rows: TrackRow[];
       /** Whether removing clears the selection, as the selection bar's actions do. */
       clearSelection: boolean;
       /** The session it asks about, which aborts once another replaces it. */
       signal: AbortSignal;
-    } & RemovePlan);
+    };
 
 type ContentProps = {
   view: CollectionsView;
@@ -104,7 +104,7 @@ export function CollectionContent({ view, onSelect, session }: ContentProps) {
   const actions = useTrackActions(own?.id, (tracks) =>
     setDialog({ kind: "newCollection", tracks }),
   );
-  const shownDialog = standingDialog(dialog, session, sessionTracks?.locked ?? false);
+  const shownDialog = standingDialog(dialog, session, sessionTracks);
   // Remove the rows' files from the session, asking first when one of them has several tracks
   // there, which may have different settings. The same function until the session changes, as
   // the grid's columns are built from it.
@@ -112,14 +112,8 @@ export function CollectionContent({ view, onSelect, session }: ContentProps) {
     (rows: TrackRow[], { clearSelection = false } = {}) => {
       const plan = sessionTracks?.planRemove(rows);
       if (!session || !plan || plan.tracks === 0) return;
-      if (plan.tracks > plan.files)
-        setDialog({
-          kind: "removeFromSession",
-          rows,
-          clearSelection,
-          signal: session.signal,
-          ...plan,
-        });
+      if (asksBeforeRemoving(plan))
+        setDialog({ kind: "removeFromSession", rows, clearSelection, signal: session.signal });
       else if (sessionTracks?.remove(rows) && clearSelection) setSelected([]);
     },
     [session, sessionTracks],
@@ -224,15 +218,20 @@ export function CollectionContent({ view, onSelect, session }: ContentProps) {
 /**
  * The dialog to show. A question about removing from the session stands only for the session it
  * was asked about, while it is open and no agent has control of it, so confirming never removes
- * tracks from another.
+ * tracks from another. It counts the session's tracks as they are now, which is what confirming
+ * removes, and stands only while the session still shows one of the files in several tracks.
  */
 function standingDialog(
   dialog: Dialog | undefined,
   session: OpenSession | undefined,
-  locked: boolean,
+  tracks: SessionTracks | undefined,
 ): Dialog | undefined {
   if (dialog?.kind !== "removeFromSession") return dialog;
-  return dialog.signal === session?.signal && !dialog.signal.aborted && !locked
+  return dialog.signal === session?.signal &&
+    !dialog.signal.aborted &&
+    tracks &&
+    !tracks.locked &&
+    asksBeforeRemoving(tracks.planRemove(dialog.rows))
     ? dialog
     : undefined;
 }
@@ -725,6 +724,8 @@ function ContentDialogs({
   const addTracks = useSaveFromUrls(collectionId);
   const starting = dialog?.kind === "newCollection" ? dialog.tracks : undefined;
   const removing = dialog?.kind === "removeFromSession" ? dialog : undefined;
+  // As the session's tracks are now, which confirming removes.
+  const removePlan = removing && session?.planRemove(removing.rows);
   return (
     <>
       <CollectionNameDialog
@@ -770,13 +771,13 @@ function ContentDialogs({
       <AddTracksDialog add={addTracks} open={dialog?.kind === "addTracks"} onClose={onClose} />
       <ConfirmDialog
         open={dialog?.kind === "removeFromSession"}
-        title={`Remove ${removing?.tracks} tracks from the session?`}
+        title={`Remove ${removePlan?.tracks} tracks from the session?`}
         text={
-          removing?.files === 1
-            ? `The session shows this file in ${removing.tracks} tracks, which may have different settings. All of them are removed. Undo puts them back at the bottom.`
-            : `The session shows these ${removing?.files} files in ${removing?.tracks} tracks, some in more than one. All of them are removed. Undo puts them back at the bottom.`
+          removePlan?.files === 1
+            ? `The session shows this file in ${removePlan.tracks} tracks, which may have different settings. All of them are removed. Undo puts them back at the bottom.`
+            : `The session shows these ${removePlan?.files} files in ${removePlan?.tracks} tracks, some in more than one. All of them are removed. Undo puts them back at the bottom.`
         }
-        confirmLabel={`Remove ${removing?.tracks} tracks`}
+        confirmLabel={`Remove ${removePlan?.tracks} tracks`}
         tone="danger"
         onConfirm={() => {
           if (removing && session?.remove(removing.rows) && removing.clearSelection) onDone();
