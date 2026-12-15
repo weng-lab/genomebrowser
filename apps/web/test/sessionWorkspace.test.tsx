@@ -16,6 +16,8 @@ import { installSessionServer, type SessionServer } from "./sessionServer";
 
 let server: SessionServer;
 let probe: Probe | undefined;
+/** The app `visit` is mounting, or last mounted. */
+let mounting: Promise<Probe> | undefined;
 
 const defaults = () => snapshot(createStores("hg38")!);
 const tabTitles = () =>
@@ -107,7 +109,19 @@ async function account(action: string) {
 
 async function visit(pathname: string) {
   route.reset(pathname);
-  probe = await renderWithProbe(<WorkspaceApp />);
+  mounting = renderWithProbe(<WorkspaceApp />);
+  probe = await mounting;
+}
+
+/**
+ * Loads `pathname` again, in the same tab or a new one. A test that times out keeps running after
+ * the next one starts, so `signal` stops it here, before it unmounts or mounts that test's app.
+ */
+async function reload(pathname: string, signal: AbortSignal, { newTab = false } = {}) {
+  signal.throwIfAborted();
+  probe?.unmount();
+  if (newTab) sessionStorage.clear();
+  await visit(pathname);
 }
 
 beforeEach(() => {
@@ -117,7 +131,10 @@ beforeEach(() => {
   stubLayout();
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // A test that timed out may still be mounting its app. Unmount it once it has.
+  (await mounting?.catch(() => undefined))?.unmount();
+  mounting = undefined;
   probe?.unmount();
   probe = undefined;
   vi.unstubAllGlobals();
@@ -239,7 +256,7 @@ it("switches and creates sessions from any page, which stays on that page", asyn
   expect(leftPanelTitle()).toBe("Sessions");
 });
 
-it("reopens the tab's session when a page without one reloads, but not in a new tab", async () => {
+it("reopens the tab's session when a page without one reloads", async ({ signal }) => {
   const a = server.add("Alpha", defaults());
   await visit(`/browser/${a}`);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
@@ -248,31 +265,38 @@ it("reopens the tab's session when a page without one reloads, but not in a new 
   expect(heading()).toBe("Alpha");
 
   // A reload keeps the tab's storage.
-  probe?.unmount();
-  await visit("/collections");
+  await reload("/collections", signal);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
   expect(route.pathname()).toBe("/collections");
+});
+
+it("opens no session in a new tab", async ({ signal }) => {
+  const a = server.add("Alpha", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
   const loads = sessionLoads().length;
 
-  // A new tab starts without one.
-  probe?.unmount();
-  sessionStorage.clear();
-  await visit("/collections");
+  await reload("/collections", signal, { newTab: true });
   await openSessions();
   await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
   expect(heading()).toBe("No session open");
   expect(sessionLoads()).toHaveLength(loads);
+});
 
-  // A session deleted since the tab showed it stays closed, without trying to open it.
-  await click(link("Alpha"));
+it("keeps a session deleted since the tab showed it closed, without trying to open it", async ({
+  signal,
+}) => {
+  const a = server.add("Alpha", defaults());
+  await visit(`/browser/${a}`);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const loads = sessionLoads().length;
+
   server.stored.delete(a);
-  probe?.unmount();
-  await visit("/collections");
+  await reload("/collections", signal);
   await openSessions();
   await vi.waitFor(() => expect(text()).toContain("No saved sessions yet."));
   expect(heading()).toBe("No session open");
-  expect(sessionLoads()).toHaveLength(loads + 1);
+  expect(sessionLoads()).toHaveLength(loads);
 });
 
 /** Sessions Alpha, Beta, and Gamma with Alpha open, and a way to hold the open session. */
