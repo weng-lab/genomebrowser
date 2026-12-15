@@ -1008,14 +1008,21 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
       ["Track type", "Text"],
       ["Replicate", "Number"],
     ]);
+    const original = titles();
     await click(offered[2]);
-    await click(withText("button", "Apply order"));
-    await vi.waitFor(() => expect(closeTab()).toBe(false));
-    expect(titles()).toEqual(
+    const preview = Array.from(
+      document.querySelectorAll('#right-panel [aria-label="Track order preview"] li'),
+      (item) => item.textContent,
+    );
+    expect(preview).toEqual(
       grouped
         ? ["GENCODE 50 basic", "Human cCREs", "Coordinates"]
         : ["Coordinates", "GENCODE 50 basic", "Human cCREs"],
     );
+    expect(titles()).toEqual(original);
+    await click(withText("button", "Apply order"));
+    await vi.waitFor(() => expect(closeTab()).toBe(false));
+    expect(titles()).toEqual(preview);
     // The tab stays open beside the sorted browser.
     expect(text()).toContain("Order applied.");
     // Closing it and opening it again starts from the sort last applied.
