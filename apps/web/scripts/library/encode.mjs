@@ -13,8 +13,8 @@ const catalogUrl = "https://downloads.wenglab.org/human_biosamples_tracks_metada
 /**
  * A signal file's URL. ENCODE's own download links answer other sites with 405, so until ENCODE
  * allows the app's origin, signals come from the lab's mirror of the same files, as SCREEN's do.
- * To read them from ENCODE instead, return
- * `https://www.encodeproject.org/files/${accession}/@@download/${accession}.bigWig` and rerun.
+ * Once it does, return ENCODE's download link for the accession here, add its host to
+ * `lint/url-hosts.mjs`, and rerun.
  */
 const signalUrl = (accession) => `https://downloads.wenglab.org/Registry-V4/${accession}.bigWig`;
 

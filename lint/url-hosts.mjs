@@ -17,8 +17,6 @@ export const knownHosts = new Set([
   "console.wenglab.org",
   // MOHD consortium data, which the Library's MOHD collections read
   "downloads.mohdconsortium.org",
-  // ENCODE files, which the Library's ENCODE collections will read once ENCODE allows the app
-  "www.encodeproject.org",
   // UCSC
   "genome.ucsc.edu",
   "www.genome.ucsc.edu",
