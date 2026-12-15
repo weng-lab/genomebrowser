@@ -123,19 +123,16 @@ function TreeSection({
         item.children &&
         (itemId(item.view) === id || item.children.some((child) => itemId(child.view) === id)),
     );
-  const [expanded, setExpanded] = useState<string[]>(() => {
-    const group = groupFor(selected);
-    return group ? [itemId(group.view)] : [];
+  // The groups as the user last left them open, and what the page showed then. Whatever the
+  // page shows since, however it was chosen, opens its group too, until the user opens or closes
+  // one; closing it keeps it closed.
+  const [opened, setOpened] = useState<{ groups: readonly string[]; at?: string }>({
+    groups: [],
   });
-  // Opens the group of what the page shows when that changes, as from the grid; closing it
-  // afterwards keeps it closed.
-  const [revealed, setRevealed] = useState(selected);
-  if (revealed !== selected) {
-    setRevealed(selected);
-    const group = groupFor(selected);
-    if (group && !expanded.includes(itemId(group.view)))
-      setExpanded([...expanded, itemId(group.view)]);
-  }
+  const group = groupFor(selected);
+  const revealed = opened.at === selected || !group ? undefined : itemId(group.view);
+  const expanded =
+    revealed && !opened.groups.includes(revealed) ? [...opened.groups, revealed] : opened.groups;
   const shown = all.some((item) => itemId(item.view) === selected);
   useEffect(() => {
     const tree = apiRef.current;
@@ -180,7 +177,7 @@ function TreeSection({
         apiRef={apiRef}
         id={treeId}
         expandedItems={expanded}
-        onExpandedItemsChange={(_, ids) => setExpanded(ids)}
+        onExpandedItemsChange={(_, ids) => setOpened({ groups: ids, at: selected })}
         expansionTrigger="iconContainer"
       >
         {items.map((item) => (

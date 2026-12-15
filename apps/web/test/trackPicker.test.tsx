@@ -155,10 +155,22 @@ it("removes a track from the session with its check, as the Collections page doe
   // Two show the GENCODE 50 file, so it asks first.
   await expand("GENCODE");
   await expand("Gene annotations");
+  const question = () => document.querySelector('[role="dialog"]');
   await click(labeled("Remove GENCODE 50 basic from the session"));
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-    "The session shows this file in 2 tracks",
+  expect(question()?.textContent).toContain("The session shows this file in 2 tracks");
+
+  // The question is about that session: opening another ends it, removing nothing from either.
+  const other = server.add("Other", { ...session, tracks: [...session.tracks, copy] });
+  await act(async () => route.push(`/browser/${other}`));
+  await vi.waitFor(() => expect(question()).toBeNull());
+  expect(server.stored.get(other)!.snapshot.tracks).toHaveLength(session.tracks.length + 1);
+  await act(async () => route.back());
+  await vi.waitFor(() =>
+    expect(labeled("Remove GENCODE 50 basic from the session")).not.toBeNull(),
   );
+  expect(savedTitles()).toContain("Red GENCODE");
+
+  await click(labeled("Remove GENCODE 50 basic from the session"));
   await click(button("Remove 2 tracks"));
   await vi.waitFor(() => expect(savedTitles()).toEqual(["Coordinates", "Human cCREs"]));
 });

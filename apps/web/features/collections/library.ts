@@ -211,6 +211,9 @@ export async function findLibraryOrigins(
   assembly: string,
   files: readonly string[],
 ): Promise<Record<string, string>> {
+  // Assemblies the Library has nothing for find nothing, and aren't kept, so the route's callers
+  // can't grow the cache with names of their own.
+  if (libraryCollections(assembly).length === 0) return {};
   let built = tracksByFile.get(assembly);
   if (!built) {
     built = libraryFiles(assembly);

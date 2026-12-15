@@ -147,20 +147,27 @@ const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
  * Removing tracks from the session as the Collections page does, asking first when the session
  * shows one of their files in several tracks. `question` is what to pass the question's dialog.
  */
-function useRemoveFromSession(session: SessionTracks | undefined) {
-  const [asking, setAsking] = useState<RemovePlan & { rows: readonly TrackRow[] }>();
-  // A question about removing ends when an agent takes control of the session.
-  if (asking && session?.locked) setAsking(undefined);
+function useRemoveFromSession(session: OpenSession | undefined, tracks: SessionTracks | undefined) {
+  const [asking, setAsking] = useState<
+    RemovePlan & { rows: readonly TrackRow[]; signal: AbortSignal }
+  >();
+  // A question stands only for the session it was asked about, while it is open and no agent
+  // has control of it, so confirming never removes tracks from another.
+  const standing =
+    asking && asking.signal === session?.signal && !asking.signal.aborted && !tracks?.locked
+      ? asking
+      : undefined;
   const remove = (rows: readonly TrackRow[]) => {
-    const plan = session?.planRemove(rows);
-    if (!plan || plan.tracks === 0) return;
-    if (asksBeforeRemoving(plan)) setAsking({ ...plan, rows });
-    else session?.remove(rows);
+    const plan = tracks?.planRemove(rows);
+    if (!session || !plan || plan.tracks === 0) return;
+    if (asksBeforeRemoving(plan)) setAsking({ ...plan, rows, signal: session.signal });
+    else tracks?.remove(rows);
   };
   const question = {
-    open: asking !== undefined,
+    open: standing !== undefined,
+    // Kept while the dialog closes.
     plan: asking,
-    onConfirm: () => void (asking && session?.remove(asking.rows)),
+    onConfirm: () => void (standing && tracks?.remove(standing.rows)),
     onClose: () => setAsking(undefined),
   };
   return { remove, question };
@@ -176,7 +183,7 @@ function Sections({ session, search }: { session: OpenSession | undefined; searc
   // The browser beside the panel shows what's added, so an add offers Undo but no Open.
   const own = useSessionTracks(session, false, { offerOpen: false });
   const shared = useSessionTracks(session, true, { offerOpen: false });
-  const { remove, question } = useRemoveFromSession(own);
+  const { remove, question } = useRemoveFromSession(session, own);
   // A search looks through the tracks of the Library collections listed here, so it loads them.
   useEffect(() => {
     if (!searching) return;
