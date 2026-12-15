@@ -249,6 +249,13 @@
       }
     },
     {
+      "files": ["packages/tracks/src/*/render.tsx"],
+      "excludeFiles": ["packages/tracks/src/shared/**"],
+      "rules": {
+        "genomebrowser/prefer-feature-events": "error"
+      }
+    },
+    {
       "files": ["packages/ui/src/**"],
       "excludeFiles": ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"],
       "rules": {

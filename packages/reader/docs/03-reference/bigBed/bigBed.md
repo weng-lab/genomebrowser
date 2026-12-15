@@ -220,6 +220,10 @@ Creating a file is synchronous and performs no request. Invalid factory options,
 throw synchronously before a file is returned. The file's contents are not checked until a file
 method is called, and record compatibility not until `read()`.
 
+When `getMetadata()`, `read()`, or `readZoomLevel()` first loads the header, the same request can
+cover part or all of the chromosome index. Later reads on that file object reuse those bytes to
+look up new chromosomes. Calling `getHeader()` first fetches only the 64-byte header.
+
 Each file object lazily caches its successfully loaded file header, primary and zoom regional-index
 headers and roots, embedded schema, zoom levels, and chromosome lookups, including unknown
 chromosome names. Every method shares the cached header, and repeated calls on that object reuse

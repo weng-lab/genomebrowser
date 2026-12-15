@@ -32,4 +32,5 @@ export type { TrackSettingsUrlFieldProps } from "./trackSettingsUrlField";
 
 export type { TrackBaseSettingsProps } from "./trackBaseSettings";
 export { TrackHeightSettings } from "./trackHeightSettings";
+export { TrackRowHeightSettings } from "./trackRowHeightSettings";
 export { TrackRowLayoutSettings } from "./trackRowLayoutSettings";

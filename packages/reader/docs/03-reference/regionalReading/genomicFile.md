@@ -30,6 +30,8 @@ The interface does not enforce coordinate conventions, clipping, sorting, cachin
 
 Built-in BigBed, BigWig, BAM, and TwoBit readers fetch byte ranges with `cache: "no-store"`. This bypasses browser HTTP caches that can return corrupted partial responses even with a valid `206` status and matching body length. Responses still undergo range and length validation.
 
+When the status or headers rule out a valid range response, the reader cancels the unread body to stop the download. For example, if a server ignores the range and returns the whole file with status `200`, the read rejects with [`HttpStatusError`](#httpstatuserror) even if cancellation fails.
+
 File instances retain their format-specific metadata caches. Reusing an instance avoids repeated metadata requests, while requested data ranges are fetched from the source.
 
 ## GenomicRegion

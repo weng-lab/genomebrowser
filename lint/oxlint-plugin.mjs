@@ -9,6 +9,7 @@ import { noOwnSourceMock } from "./rules/no-own-source-mock.mjs";
 import { noPublicSecretEnv } from "./rules/no-public-secret-env.mjs";
 import { noStaticJsxId } from "./rules/no-static-jsx-id.mjs";
 import { noTrackGlobalListeners } from "./rules/no-track-global-listeners.mjs";
+import { preferFeatureEvents } from "./rules/prefer-feature-events.mjs";
 import { requireDisableReason } from "./rules/require-disable-reason.mjs";
 import { storeHookName } from "./rules/store-hook-name.mjs";
 
@@ -24,5 +25,6 @@ export default {
     "no-public-secret-env": noPublicSecretEnv,
     "no-static-jsx-id": noStaticJsxId,
     "no-deprecated-mui-props": noDeprecatedMuiProps,
+    "prefer-feature-events": preferFeatureEvents,
   },
 };

@@ -210,6 +210,50 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
     rmSync(join(fixture, "packages/tracks/src/globalListenerProbe.ts"));
 
     write(
+      "packages/tracks/src/example/render.tsx",
+      [
+        'import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";',
+        "export function Bad() {",
+        "  const interaction = useInteraction();",
+        "  const tooltip = useTooltip();",
+        "  return <g data-i={String(Boolean(interaction))} data-t={String(Boolean(tooltip))} />;",
+        "}",
+        "export function TooltipOnly() {",
+        "  const tooltip = useTooltip();",
+        "  return <g data-t={String(Boolean(tooltip))} />;",
+        "}",
+      ].join("\n") + "\n",
+    );
+    write(
+      "packages/tracks/src/shared/render.tsx",
+      [
+        'import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";',
+        "export function SharedHelper() {",
+        "  const interaction = useInteraction();",
+        "  const tooltip = useTooltip();",
+        "  return <g data-i={String(Boolean(interaction))} data-t={String(Boolean(tooltip))} />;",
+        "}",
+      ].join("\n") + "\n",
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: join(fixture, "packages/tracks"),
+      encoding: "utf8",
+    });
+    const featureEventDiags = JSON.parse(result.stdout).diagnostics.filter(
+      (diagnostic) => diagnostic.code === "genomebrowser(prefer-feature-events)",
+    );
+    assert.deepEqual(
+      featureEventDiags.map((diagnostic) => [
+        toPosix(diagnostic.filename),
+        diagnostic.labels?.[0]?.span?.line,
+      ]),
+      [["src/example/render.tsx", 3]],
+      result.stdout,
+    );
+    rmSync(join(fixture, "packages/tracks/src/example"), { recursive: true, force: true });
+    rmSync(join(fixture, "packages/tracks/src/shared"), { recursive: true, force: true });
+
+    write(
       "packages/core/src/publicSecretProbe.ts",
       [
         "declare const process: { env: Record<string, string | undefined> };",
@@ -601,13 +645,10 @@ test("media policy rejects committed screenshots and videos", () => {
   );
 });
 
-test("workspace dependency policy enforces catalogs, workspace:, peers, TS6/7, and bundled docs", () => {
+test("workspace dependency policy enforces catalogs, workspace:, peers, TypeScript 7, and bundled docs", () => {
   const workspaceYaml = `
 catalog:
   "zod": "^4.4.3"
-  "typescript": "npm:@typescript/typescript6@^6.0.2"
-  "@typescript/native": "npm:typescript@^7.0.2"
-  "vite-plugin-dts": "^4.5.4"
 catalogs:
   native:
     "typescript": "7.0.2"
@@ -620,7 +661,7 @@ catalogs:
         pkg: {
           name: "@weng-lab/genomebrowser",
           dependencies: { zod: "^4.4.3", sharedlib: "^1.0.0", "react-dom": "^19.2.0" },
-          devDependencies: { "vite-plugin-dts": "catalog:", typescript: "catalog:native" },
+          devDependencies: { typescript: "catalog:native" },
           peerDependencies: { react: "^19.2.0", "react-dom": "^19.2.0" },
           files: ["dist"],
         },
@@ -664,14 +705,11 @@ catalogs:
     ),
   );
   assert.ok(
-    violations.some((v) => v.includes('vite-plugin-dts must keep "typescript": "catalog:"')),
+    violations.some((v) =>
+      v.includes('apps/web/package.json: packages must use "typescript": "catalog:native"'),
+    ),
   );
-  assert.ok(
-    violations.some((v) => v.includes('must also declare "@typescript/native": "catalog:"')),
-  );
-  assert.ok(
-    violations.some((v) => v.includes('only run tsc must use "typescript": "catalog:native"')),
-  );
+  assert.ok(!violations.some((v) => v.startsWith("packages/core/package.json: packages must use")));
   assert.ok(violations.some((v) => v.includes("starter template must pin its own versions")));
   assert.ok(violations.some((v) => v.includes('does not include "docs"')));
   assert.ok(

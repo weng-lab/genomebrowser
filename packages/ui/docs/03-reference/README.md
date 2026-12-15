@@ -10,7 +10,7 @@ The application owns runtime stores, collection data, and dialog visibility. Sto
 - [Highlights](02-highlights/README.md): Manage browser highlights.
 - [Track selection](03-trackSelection/README.md): Browse collections, customize columns, and attach application callbacks.
 - [Chromosome overview](04-chromosomeOverview/README.md): Display cytobands, the viewport, and interactive highlights.
-- [Track sorting](06-trackSorting/README.md): Reorder tracks by prioritized application metadata.
+- [Track sorting](06-trackSorting/README.md) covers previewing and applying a track order based on prioritized fields.
 
 - [Shared UI](05-sharedUI/README.md): Labeled outlines for custom content.
 

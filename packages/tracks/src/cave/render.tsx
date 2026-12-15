@@ -75,6 +75,7 @@ function CaveHoverOverlay({
 }) {
   const [hoveredX, setHoveredX] = useState<number>();
   const interactionItemRef = useRef<CaveTooltipItem | undefined>(undefined);
+  // oxlint-disable-next-line genomebrowser/prefer-feature-events -- continuous mouse-move crosshair overlay has no discrete feature elements
   const interaction = useInteraction<CaveTooltipItem>();
   const tooltip = useTooltip<CaveTooltipItem, CaveConfig>();
   const handleMouseMove = (event: MouseEvent<SVGRectElement>) => {

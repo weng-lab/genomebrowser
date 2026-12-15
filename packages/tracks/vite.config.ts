@@ -1,6 +1,5 @@
 import react from "@vitejs/plugin-react";
 import path from "node:path";
-import dts from "vite-plugin-dts";
 import { defineConfig } from "vitest/config";
 import manifest from "./package.json" with { type: "json" };
 
@@ -38,13 +37,7 @@ export default defineConfig({
       },
     },
   },
-  plugins: [
-    react(),
-    dts({
-      include: ["src"],
-      tsconfigPath: "./tsconfig.app.json",
-    }),
-  ],
+  plugins: [react()],
   build: {
     lib: {
       entry: trackEntries,

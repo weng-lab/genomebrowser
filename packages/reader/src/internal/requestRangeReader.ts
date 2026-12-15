@@ -1,14 +1,16 @@
 import { readBoundedRange, readExactRange, type ExactRangeOptions } from "./httpRange";
 
+export type BufferedRange = { offset: bigint; bytes: Uint8Array };
+
 export class RequestRangeReader {
   readonly #url: string;
   readonly #options: ExactRangeOptions | undefined;
-  readonly #prefix: Uint8Array | undefined;
+  readonly #buffered: BufferedRange | undefined;
 
-  constructor(url: string, options?: ExactRangeOptions, prefix?: Uint8Array) {
+  constructor(url: string, options?: ExactRangeOptions, buffered?: BufferedRange) {
     this.#url = url;
     this.#options = options;
-    this.#prefix = prefix;
+    this.#buffered = buffered;
   }
 
   static async withPrefix(
@@ -17,8 +19,8 @@ export class RequestRangeReader {
     maxLength: bigint,
     options?: ExactRangeOptions,
   ): Promise<RequestRangeReader> {
-    const prefix = await readBoundedRange(url, 0n, minLength, maxLength, options);
-    return new RequestRangeReader(url, options, prefix);
+    const bytes = await readBoundedRange(url, 0n, minLength, maxLength, options);
+    return new RequestRangeReader(url, options, { offset: 0n, bytes });
   }
 
   get resourceSize(): bigint | undefined {
@@ -27,6 +29,12 @@ export class RequestRangeReader {
 
   get signal(): AbortSignal | undefined {
     return this.#options?.signal;
+  }
+
+  /** Copy the available bytes starting at offset, stopping before end, without fetching. */
+  copyBufferedRange(offset: bigint, end: bigint): BufferedRange | undefined {
+    const bytes = this.#coveredSlice(offset, 1n, end - offset);
+    return bytes && { offset, bytes };
   }
 
   async readExact(offset: bigint, length: bigint): Promise<Uint8Array> {
@@ -44,20 +52,15 @@ export class RequestRangeReader {
   }
 
   #coveredSlice(offset: bigint, minLength: bigint, maxLength: bigint): Uint8Array | undefined {
-    if (
-      this.#prefix === undefined ||
-      offset < 0n ||
-      minLength <= 0n ||
-      maxLength < minLength ||
-      offset >= BigInt(this.#prefix.byteLength)
-    ) {
+    const range = this.#buffered;
+    if (!range || offset < range.offset || minLength <= 0n || maxLength < minLength) {
       return undefined;
     }
 
-    const availableLength = BigInt(this.#prefix.byteLength) - offset;
+    const start = offset - range.offset;
+    const availableLength = BigInt(range.bytes.byteLength) - start;
     if (availableLength < minLength) return undefined;
     const byteLength = availableLength < maxLength ? availableLength : maxLength;
-    const start = Number(offset);
-    return this.#prefix.slice(start, start + Number(byteLength));
+    return range.bytes.slice(Number(start), Number(start + byteLength));
   }
 }

@@ -20,6 +20,7 @@ import type { BigBedConfig } from "../../src/bigbed/schema";
 import { bulkBedModule } from "../../src/bulkbed";
 import type { BulkBedConfig } from "../../src/bulkbed/schema";
 import { TrackHeightSettings } from "../../src/shared/settings/trackHeightSettings";
+import { TrackRowHeightSettings } from "../../src/shared/settings/trackRowHeightSettings";
 import { TrackBaseSettings } from "../../src/shared/settings/trackBaseSettings";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -301,6 +302,48 @@ describe("TrackBaseSettings", () => {
     expect(trackStore.getState().getTrack("bigbed")).toMatchObject({
       base: { height: 12 },
       config: { rowHeight: 12 },
+    });
+  });
+
+  it("updates only config.rowHeight with TrackRowHeightSettings without dividing non-row heights", async () => {
+    vi.useFakeTimers();
+    const multiModeModule = defineTrackModule({
+      type: "multi-mode",
+      configSchema: z.object({ rowHeight: z.number().finite().min(1).default(12) }),
+      fetch: async () => null,
+      render: { full: () => null },
+      settingsComponent: (props) => (
+        <TrackBaseSettings {...props}>
+          <TrackRowHeightSettings {...props} />
+        </TrackBaseSettings>
+      ),
+    });
+    const trackStore = createTrackStore({
+      modules: [multiModeModule],
+      tracks: [
+        multiModeModule.create({
+          base: { id: "status", title: "Status bar", height: 914 },
+          config: { rowHeight: 18 },
+        }),
+        multiModeModule.create({
+          base: { id: "density", title: "Density", height: 36 },
+          config: { rowHeight: 12 },
+        }),
+      ],
+    });
+    await mountBaseSettings(trackStore, "status");
+
+    expect(getOptionalInput("Height")).toBeUndefined();
+    updateInput(getInput("Row height"), "20");
+    clickButton("Apply Row height to all tracks of this type");
+
+    expect(trackStore.getState().getTrack("status")).toMatchObject({
+      base: { height: 914 },
+      config: { rowHeight: 20 },
+    });
+    expect(trackStore.getState().getTrack("density")).toMatchObject({
+      base: { height: 36 },
+      config: { rowHeight: 20 },
     });
   });
 

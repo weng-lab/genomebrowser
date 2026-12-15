@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   TrackBaseSettings,
   TrackHeightSettings,
+  TrackRowHeightSettings,
   TrackRowLayoutSettings,
   TrackSettingsColorField,
   TrackSettingsColorFieldProvider,
@@ -32,6 +33,7 @@ describe("public track settings authoring API", () => {
     const components = [
       TrackBaseSettings,
       TrackHeightSettings,
+      TrackRowHeightSettings,
       TrackRowLayoutSettings,
       TrackSettingsColorField,
       TrackSettingsColorFieldProvider,

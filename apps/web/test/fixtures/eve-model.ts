@@ -70,7 +70,7 @@ export default defineAgent({
                       ? { name: "genomebrowser__take_control", input: {} }
                       : {
                           name: "genomebrowser__set_region",
-                          input: { region: { chromosome: "chr1", start: 1000, end: 2000 } },
+                          input: { region: "chr1:1001-2000" },
                         }
                     : { query: "genomebrowser__" },
                 ),
