@@ -12,7 +12,8 @@ import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { useCollections } from "../CollectionsProvider";
 import { defaultCollectionName, type NewTrack } from "../schema";
-import { entryFromTrack, trackFile } from "../views";
+import { trackFile } from "../trackFile";
+import { entryFromTrack } from "../views";
 
 type SaveSessionTracksDialogProps = {
   open: boolean;
@@ -63,7 +64,7 @@ type SaveFormProps = {
 };
 
 function SaveForm({ trackStore, startSave, onClose }: SaveFormProps) {
-  const loadLibrary = useCollections((state) => state.loadLibrary);
+  const findLibraryOrigins = useCollections((state) => state.findLibraryOrigins);
   const collections = useCollections((state) => state.collections);
   const createCollection = useCollections((state) => state.createCollection);
   const addTracks = useCollections((state) => state.addTracks);
@@ -77,8 +78,6 @@ function SaveForm({ trackStore, startSave, onClose }: SaveFormProps) {
   const [error, setError] = useState<string>();
   const chosen = tracks.filter(({ base }) => !unchecked.has(base.id));
   const naming = target === newTarget;
-  // Saving looks for each track's file among the Library's, so load them while the user chooses.
-  useEffect(() => void loadLibrary(), [loadLibrary]);
 
   const save = async () => {
     const signal = startSave();
@@ -87,16 +86,20 @@ function SaveForm({ trackStore, startSave, onClose }: SaveFormProps) {
     let saved = false;
     try {
       // A track loaded from the Library records it, as a copy made on the Collections page does,
-      // so saving waits for every Library collection and stops if any can't load.
-      const libraryTracks = await loadLibrary();
+      // so saving asks which tracks show Library files first, and stops if it can't tell.
+      const files = chosen.map((track) => trackFile(track));
+      const origins = await findLibraryOrigins(
+        files.flatMap((file) => file ?? []),
+        signal,
+      );
       if (signal.aborted) return;
-      if (!libraryTracks) {
+      if (!origins) {
         setError("Couldn’t check which tracks came from the Library. Try again.");
         return;
       }
-      const library = new Map(libraryTracks.map(({ id, entry }) => [trackFile(entry), id]));
-      const copies = chosen.map((track): NewTrack => {
-        const origin = library.get(trackFile(track));
+      const copies = chosen.map((track, index): NewTrack => {
+        const file = files[index];
+        const origin = file === undefined ? undefined : origins[file];
         return { entry: entryFromTrack(track), ...(origin && { origin }) };
       });
       saved = naming

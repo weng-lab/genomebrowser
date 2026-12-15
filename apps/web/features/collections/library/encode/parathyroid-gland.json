@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "encode-parathyroid-gland",
+  "label": "Parathyroid gland",
+  "description": "Signals, cCREs, and ChromHMM states from 2 ENCODE parathyroid gland biosamples.",
+  "grouping": [
+    "Biosample"
+  ],
+  "tracks": [
+    {"type":"ccre-bigbed","base":{"id":"ENCFF673DXP_ENCFF707OIS_ENCFF105LYV-ccres","title":"cCREs: Parathyroid adenoma, male adult (62 years)","display":"dense","height":20,"color":"#000000"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF673DXP_ENCFF707OIS_ENCFF105LYV.bigBed"},"metadata":{"Biosample":"Parathyroid adenoma, male adult (62 years)","Tissue":"Parathyroid gland","Sample type":"Tissue","Life stage":"Adult","Assay":"cCREs","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF673DXP","title":"H3K4me3 ChIP-seq: Parathyroid adenoma, male adult (62 years)","display":"full","height":50,"color":"#ff0000"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF673DXP.bigWig"},"metadata":{"Biosample":"Parathyroid adenoma, male adult (62 years)","Tissue":"Parathyroid gland","Sample type":"Tissue","Life stage":"Adult","Assay":"ChIP-seq","Target":"H3K4me3","Experiment":"ENCSR033OKS","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF707OIS","title":"H3K27ac ChIP-seq: Parathyroid adenoma, male adult (62 years)","display":"full","height":50,"color":"#ffcd00"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF707OIS.bigWig"},"metadata":{"Biosample":"Parathyroid adenoma, male adult (62 years)","Tissue":"Parathyroid gland","Sample type":"Tissue","Life stage":"Adult","Assay":"ChIP-seq","Target":"H3K27ac","Experiment":"ENCSR735SLW","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF105LYV","title":"CTCF ChIP-seq: Parathyroid adenoma, male adult (62 years)","display":"full","height":50,"color":"#00b0d0"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF105LYV.bigWig"},"metadata":{"Biosample":"Parathyroid adenoma, male adult (62 years)","Tissue":"Parathyroid gland","Sample type":"Tissue","Life stage":"Adult","Assay":"ChIP-seq","Target":"CTCF","Experiment":"ENCSR780OZE","Source":"ENCODE"}},
+    {"type":"bigbed","base":{"id":"ChIP_ENCSR033OKS-ENCSR735SLW-ENCSR434NUA-ENCSR481IYI-ENCSR370KYM-ENCSR688SJY","title":"ChromHMM states: Parathyroid adenoma, male adult (62 years)","display":"dense","height":20,"color":"#00ff00"},"config":{"url":"https://downloads.wenglab.org/ChIP_ENCSR033OKS-ENCSR735SLW-ENCSR434NUA-ENCSR481IYI-ENCSR370KYM-ENCSR688SJY.bigBed"},"metadata":{"Biosample":"Parathyroid adenoma, male adult (62 years)","Tissue":"Parathyroid gland","Sample type":"Tissue","Life stage":"Adult","Assay":"ChromHMM","Source":"ENCODE"}},
+    {"type":"ccre-bigbed","base":{"id":"ENCFF386EOX_ENCFF289MJC-ccres","title":"cCREs: Parathyroid adenoma, male adult (65 years)","display":"dense","height":20,"color":"#000000"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF386EOX_ENCFF289MJC.bigBed"},"metadata":{"Biosample":"Parathyroid adenoma, male adult (65 years)","Tissue":"Parathyroid gland","Sample type":"Tissue","Life stage":"Adult","Assay":"cCREs","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF386EOX","title":"H3K27ac ChIP-seq: Parathyroid adenoma, male adult (65 years)","display":"full","height":50,"color":"#ffcd00"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF386EOX.bigWig"},"metadata":{"Biosample":"Parathyroid adenoma, male adult (65 years)","Tissue":"Parathyroid gland","Sample type":"Tissue","Life stage":"Adult","Assay":"ChIP-seq","Target":"H3K27ac","Experiment":"ENCSR034RQV","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF289MJC","title":"CTCF ChIP-seq: Parathyroid adenoma, male adult (65 years)","display":"full","height":50,"color":"#00b0d0"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF289MJC.bigWig"},"metadata":{"Biosample":"Parathyroid adenoma, male adult (65 years)","Tissue":"Parathyroid gland","Sample type":"Tissue","Life stage":"Adult","Assay":"ChIP-seq","Target":"CTCF","Experiment":"ENCSR336PTS","Source":"ENCODE"}}
+  ]
+}

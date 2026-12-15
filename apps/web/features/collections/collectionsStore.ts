@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { CollectionsRequestError, type CollectionsClient } from "./client";
-import { libraryCollections, readLibraryCollection, type LibraryTrack } from "./library";
+import { readLibraryCollection, type LibraryTrack } from "./library";
 import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */
@@ -11,12 +11,27 @@ export type Notice = {
   severity: "info" | "error";
   /** Whether `undo` can take the operation back. */
   undoable: boolean;
+  /** Where the notice offers to go, such as the browser, to see what was done. */
+  link?: { label: string; href: string };
+};
+
+/** What `announce` offers with its message. */
+export type AnnounceOptions = {
+  severity?: Notice["severity"];
+  /** Takes back what was done, offered as Undo, returning what to report once it has. */
+  undo?: () => string;
+  link?: Notice["link"];
 };
 
 /** How loading a Library collection's tracks went. */
 export type LibraryLoad =
   | { status: "loading" }
-  | { status: "ready"; tracks: readonly LibraryTrack[] }
+  | {
+      status: "ready";
+      tracks: readonly LibraryTrack[];
+      /** The metadata fields that group the tracks when the collection opens, outermost first. */
+      grouping: readonly string[];
+    }
   | { status: "failed" };
 
 export type CollectionsState = {
@@ -24,8 +39,8 @@ export type CollectionsState = {
   status: "idle" | "loading" | "ready" | "unavailable" | "signed-out";
   assembly: string;
   /**
-   * The user's collections for the assembly, oldest first, without what deletions take away
-   * while they can be undone or are being sent.
+   * The user's collections for the assembly, oldest first but the default collection last,
+   * without what deletions take away while they can be undone or are being sent.
    */
   collections: readonly Collection[];
   notice: Notice | undefined;
@@ -37,11 +52,19 @@ export type CollectionsState = {
   /** List the user's collections, once. Later calls refresh them. */
   load(): Promise<void>;
   /**
-   * Load the tracks of Library collections, or of all the assembly's when none are named. Each
-   * loads once; one that failed loads again. Resolves their tracks in order, or undefined when any
-   * of them couldn't load.
+   * Load the tracks of Library collections. Each loads once; one that failed loads again.
+   * Resolves their tracks in order, or undefined when any of them couldn't load.
    */
-  loadLibrary(ids?: readonly string[]): Promise<LibraryTrack[] | undefined>;
+  loadLibrary(ids: readonly string[]): Promise<LibraryTrack[] | undefined>;
+  /**
+   * The qualified IDs of the Library tracks that show `files`, as `trackFile` names them, by
+   * file; or undefined when the server couldn't say. The server reads the Library, so the tab
+   * never loads all of it.
+   */
+  findLibraryOrigins(
+    files: readonly string[],
+    signal?: AbortSignal,
+  ): Promise<Readonly<Record<string, string>> | undefined>;
   /** Create a collection, with tracks when given, resolving it once saved. */
   createCollection(name: string, tracks?: NewTrack[]): Promise<Collection | undefined>;
   renameCollection(id: string, name: string): Promise<boolean>;
@@ -65,7 +88,7 @@ export type CollectionsState = {
    * to a session, in the same notice, so two messages never stack. Like an operation's report,
    * it replaces the notice and first confirms a deletion the notice offered to undo.
    */
-  announce(message: string, severity?: Notice["severity"]): Promise<void>;
+  announce(message: string, options?: AnnounceOptions): Promise<void>;
   /** Take back what the notice reports. */
   undo(): Promise<void>;
   /**
@@ -97,7 +120,8 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   const sending = new Set<Pending>();
   /** The last deletion sent. Each waits for the one before, so they reach the server in order. */
   let sent: Promise<void> = Promise.resolve();
-  let undoNotice: (() => Promise<void>) | undefined;
+  /** Takes back what the notice reports, resolving what to report then, or "Restored". */
+  let undoNotice: (() => Promise<string | void>) | undefined;
   let loaded = false;
   /** Counts the changes this tab has applied, so a refresh can tell that one overtook it. */
   let changes = 0;
@@ -112,16 +136,20 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         hidden.flatMap((each) => (each.kind === "collection" ? each.id : [])),
       );
       set({
-        collections: collections.flatMap((collection) => {
-          if (deleted.has(collection.id)) return [];
-          const gone = new Set(
-            hidden.flatMap((each) =>
-              each.kind === "tracks" && each.collectionId === collection.id ? each.ids : [],
-            ),
-          );
-          if (gone.size === 0) return [collection];
-          return [{ ...collection, tracks: collection.tracks.filter(({ id }) => !gone.has(id)) }];
-        }),
+        collections: collections
+          .flatMap((collection) => {
+            if (deleted.has(collection.id)) return [];
+            const gone = new Set(
+              hidden.flatMap((each) =>
+                each.kind === "tracks" && each.collectionId === collection.id ? each.ids : [],
+              ),
+            );
+            if (gone.size === 0) return [collection];
+            return [{ ...collection, tracks: collection.tracks.filter(({ id }) => !gone.has(id)) }];
+          })
+          // The default collection is where saved tracks land, so it stays at the end of the
+          // list rather than among the collections the user made.
+          .toSorted((a, b) => Number(a.isDefault) - Number(b.isDefault)),
       });
     }
 
@@ -243,8 +271,8 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         set((state) => ({ library: { ...state.library, [id]: load } }));
       settle({ status: "loading" });
       const loading = readLibraryCollection(id).then(
-        (tracks) => {
-          settle({ status: "ready", tracks });
+        ({ tracks, grouping }) => {
+          settle({ status: "ready", tracks, grouping });
           return tracks;
         },
         () => {
@@ -286,10 +314,18 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       },
 
       async loadLibrary(ids) {
-        const named = ids ?? libraryCollections(assembly).map(({ id }) => id);
-        const loads = await Promise.all(named.map(loadLibraryCollection));
+        const loads = await Promise.all(ids.map(loadLibraryCollection));
         if (loads.some((tracks) => tracks === undefined)) return undefined;
         return loads.flatMap((tracks) => tracks ?? []);
+      },
+
+      async findLibraryOrigins(files, signal) {
+        if (files.length === 0) return {};
+        try {
+          return (await client.libraryOrigins(assembly, [...files], signal)).origins;
+        } catch {
+          return undefined;
+        }
       },
 
       async createCollection(name, tracks) {
@@ -383,10 +419,18 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         }
       },
 
-      async announce(message, severity = "info") {
+      async announce(message, { severity = "info", undo, link } = {}) {
         await confirmPending();
-        undoNotice = undefined;
-        set({ notice: { key: crypto.randomUUID(), message, severity, undoable: false } });
+        undoNotice = undo && (async () => undo());
+        set({
+          notice: {
+            key: crypto.randomUUID(),
+            message,
+            severity,
+            undoable: !!undo,
+            ...(link && { link }),
+          },
+        });
       },
 
       async undo() {
@@ -395,11 +439,11 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         set({ notice: undefined });
         if (!run) return;
         try {
-          await run();
+          const message = (await run()) ?? "Restored";
           set({
             notice: {
               key: crypto.randomUUID(),
-              message: "Restored",
+              message,
               severity: "info",
               undoable: false,
             },

@@ -1,48 +1,68 @@
 "use client";
 
-import { useState } from "react";
 import { WorkspacePage } from "../../../shared/workspace/WorkspacePage";
-import { supportedAssemblies } from "../../browser/assemblies";
 import { CollectionsScope, useCollections } from "../CollectionsProvider";
 import type { CollectionsState } from "../collectionsStore";
+import { libraryCollections } from "../library";
 import type { Collection } from "../schema";
+import type { OpenSession } from "../sessionTracks";
 import type { CollectionsView } from "../views";
 import { CollectionContent } from "./CollectionContent";
 import { CollectionsNotice } from "./CollectionsNotice";
 import { CollectionTree } from "./CollectionTree";
 
+type CollectionsPageProps = {
+  /** The assembly whose collections and Library the page shows, such as the open session's. */
+  assembly: string;
+  /**
+   * The open session, which the page adds tracks to and marks the tracks it has, or undefined
+   * while none is open. The app passes it in, as collections don't depend on sessions.
+   */
+  session: OpenSession | undefined;
+  /** What the page shows, as its URL names it (see `routes.ts`). */
+  view: CollectionsView;
+  /** Show another view, by going to its URL. */
+  onSelect: (view: CollectionsView) => void;
+};
+
 /**
  * Tracks and collections: the user's collections and the Library's, in a tree, with the chosen
- * one beside it. The page manages collections only; the browser's Tracks panel adds their tracks
- * to the open session.
+ * one beside it. Tracks chosen there can be added to the open session.
  */
-export function CollectionsPage() {
-  // Until there is more than one assembly to choose from.
-  const assembly = supportedAssemblies[0].id;
+export function CollectionsPage({ assembly, session, view, onSelect }: CollectionsPageProps) {
   return (
     <CollectionsScope assembly={assembly}>
-      <CollectionsLayout />
+      <CollectionsLayout chosen={view} onSelect={onSelect} session={session} />
       <CollectionsNotice />
     </CollectionsScope>
   );
 }
 
-function CollectionsLayout() {
-  const [chosen, setView] = useState<CollectionsView>({ kind: "mine" });
+function CollectionsLayout({
+  chosen,
+  onSelect,
+  session,
+}: {
+  chosen: CollectionsView;
+  onSelect: (view: CollectionsView) => void;
+  session: OpenSession | undefined;
+}) {
+  const assembly = useCollections((state) => state.assembly);
   const status = useCollections((state) => state.status);
   const collections = useCollections((state) => state.collections);
-  const view = shownView(chosen, status, collections);
+  const view = shownView(chosen, assembly, status, collections);
   return (
     <WorkspacePage
       title="Tracks and collections"
-      left={{ title: "Browse", children: <CollectionTree view={view} onSelect={setView} /> }}
+      left={{ title: "Browse", children: <CollectionTree view={view} onSelect={onSelect} /> }}
       surface="plain"
     >
       {/* Each view starts with nothing selected, searched, sorted, or filtered. */}
       <CollectionContent
         key={"id" in view ? `${view.kind}:${view.id}` : view.kind}
         view={view}
-        onSelect={setView}
+        onSelect={onSelect}
+        session={session}
       />
     </WorkspacePage>
   );
@@ -50,14 +70,21 @@ function CollectionsLayout() {
 
 /**
  * The view to show for the one chosen. Signed out, the user has only the Library. A collection
- * deleted elsewhere, or here, shows the user's collections; Undo brings it back.
+ * deleted elsewhere, or here, shows the user's collections; Undo brings it back. A Library
+ * collection or group of another assembly than the session's shows the Library.
  */
 function shownView(
   chosen: CollectionsView,
+  assembly: string,
   status: CollectionsState["status"],
   collections: readonly Collection[],
 ): CollectionsView {
   if (status === "signed-out" && !chosen.kind.startsWith("library")) return { kind: "library" };
+  const library = libraryCollections(assembly);
+  if (chosen.kind === "libraryCollection" && !library.some(({ id }) => id === chosen.id))
+    return { kind: "library" };
+  if (chosen.kind === "libraryGroup" && !library.some(({ group }) => group.id === chosen.id))
+    return { kind: "library" };
   const gone =
     chosen.kind === "collection" &&
     status === "ready" &&

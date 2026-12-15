@@ -7,10 +7,12 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import Link from "next/link";
+import type { MouseEvent } from "react";
 import { ActionMenu, MenuAction } from "../../../shared/ui/ActionMenu";
 import type { SessionState } from "../session";
 import { formatSavedAt, formatTrackCount } from "../sessionDetails";
 import { useSession } from "../SessionProvider";
+import { showsSessionInUrl } from "../shownSession";
 import { itemSx } from "./sessionListStyles";
 
 type SessionRowProps = {
@@ -27,8 +29,11 @@ type SessionRowProps = {
 /**
  * A saved session's link: its name, then its assembly, when it was last saved when `now`
  * is given, and how many tracks it has. The open session is highlighted and checked. Its actions menu copies or deletes it.
+ * The link goes to the session's browser, except that a plain click on a page without a session
+ * in its URL, such as Collections, opens the session there, so the page stays.
  */
 export function SessionRow({ id, now, onOpen }: SessionRowProps) {
+  const open = useSession((session) => session.open);
   const find = ({ sessions }: SessionState) => sessions.find((saved) => saved.id === id);
   const name = useSession((session) => find(session)?.name);
   const savedAt = useSession((session) => find(session)?.updatedAt.getTime());
@@ -51,7 +56,13 @@ export function SessionRow({ id, now, onOpen }: SessionRowProps) {
         href={`/browser/${id}`}
         selected={active}
         aria-current={active ? "page" : undefined}
-        onClick={onOpen}
+        onClick={(event: MouseEvent) => {
+          onOpen?.();
+          if (showsSessionInUrl(window.location.pathname) || opensElsewhere(event)) return;
+          event.preventDefault();
+          // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
+          void open(id);
+        }}
         sx={itemSx}
       >
         <ListItemText
@@ -68,6 +79,10 @@ export function SessionRow({ id, now, onOpen }: SessionRowProps) {
     </ListItem>
   );
 }
+
+/** Whether a click on a link opens it elsewhere, such as in a new tab. */
+const opensElsewhere = (event: MouseEvent) =>
+  event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
 /** A session's more-actions button and the menu it opens: save a copy and delete. */
 function SessionActions({ id, name }: { id: string; name: string | undefined }) {

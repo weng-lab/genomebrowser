@@ -1,93 +1,88 @@
-import type { AnyTrackInstance, TrackSetInput, TrackStoreInstance } from "@weng-lab/genomebrowser";
+import type { AnyTrackInstance, TrackStoreInstance } from "@weng-lab/genomebrowser";
 import type { TrackEntry } from "./schema";
-import { trackFile } from "./views";
+import { trackFile } from "./trackFile";
 import { limitFailure } from "../browser/urlTracks";
 
 /** A collection or Library track to load into the open session. */
 export type TrackToLoad = { entry: TrackEntry; library: boolean };
 
 export type LoadOutcome =
-  | { ok: true; added: string[]; skipped: number; trackSet?: string }
+  | {
+      ok: true;
+      /** The titles of the tracks added, in order. */
+      added: string[];
+      /** The session's IDs for the tracks added, in order. */
+      ids: string[];
+      skipped: number;
+    }
   | { ok: false; code: string; error: string };
 
 /**
+ * Which of `tracks` a session showing `shown` would add: each whose file it doesn't show yet,
+ * once. The rest are skipped. Tracks without a file, such as the ruler, are always added.
+ */
+export function planLoad<T extends { entry: TrackEntry }>(
+  shown: readonly AnyTrackInstance[],
+  tracks: readonly T[],
+): { fresh: T[]; skipped: number } {
+  const files = new Set(shown.map(trackFile));
+  const fresh = tracks.filter(({ entry }) => {
+    const file = trackFile(entry);
+    if (file === undefined) return true;
+    if (files.has(file)) return false;
+    files.add(file);
+    return true;
+  });
+  return { fresh, skipped: tracks.length - fresh.length };
+}
+
+/**
  * Add tracks below the session's own, as new tracks with their own IDs, through the same change
- * as any other add, so it can be undone and saves as edits do. A track whose file the session
- * already shows is reused as a member when adding a set. Adds the tracks and set together.
- * The session owns the tracks from then on; collections never change them.
+ * as any other add, so it saves as edits do. A track whose file the session already shows is
+ * skipped, as is a repeat within the batch. Adds every other track or none. The session owns the
+ * tracks from then on; collections never change them.
  */
 export function loadTracks(
   trackStore: TrackStoreInstance,
   tracks: readonly TrackToLoad[],
-  trackSet?: Pick<TrackSetInput, "id" | "title">,
 ): LoadOutcome {
-  const state = trackStore.getState();
-  const shown = new Map(
-    state.tracks.flatMap((track) => {
-      const file = trackFile(track);
-      return file === undefined ? [] : [[file, track.base.id] as const];
-    }),
-  );
-  const added: AnyTrackInstance[] = [];
-  const trackIds = new Set<string>();
-  for (const { entry, library } of tracks) {
-    const file = trackFile(entry);
-    const existing = file === undefined ? undefined : shown.get(file);
-    if (existing) {
-      trackIds.add(existing);
-      continue;
-    }
-    const { base, config, metadata, type } = entry;
-    const id = crypto.randomUUID();
-    if (file !== undefined) shown.set(file, id);
-    trackIds.add(id);
-    added.push({
+  const { fresh, skipped } = planLoad(trackStore.getState().tracks, tracks);
+  if (fresh.length === 0) return { ok: true, added: [], ids: [], skipped };
+  const refused = limitFailure(trackStore, fresh.length);
+  if (refused) return refused;
+  const added = fresh.map(
+    ({ entry: { type, base, config, metadata }, library }): AnyTrackInstance => ({
       type,
-      base: { ...base, id },
+      base: { ...base, id: crypto.randomUUID() },
       config,
+      // Library tracks keep their data source fixed; collection tracks are the user's.
       source: library ? "host" : "user",
       ...(metadata && { metadata }),
-    });
-  }
-
-  const skipped = tracks.length - added.length;
-  const existingSet = state.trackSets.find(({ id }) => id === trackSet?.id);
-  const alreadyGrouped =
-    existingSet?.trackIds.length === trackIds.size &&
-    existingSet.trackIds.every((id) => trackIds.has(id));
-  if (added.length === 0 && (!trackSet || alreadyGrouped)) {
-    return { ok: true, added: [], skipped };
-  }
-
-  const refused = limitFailure(trackStore, added.length);
-  if (refused) return refused;
-  const applied = state.applyTrackChanges({
-    add: added,
-    ...(trackSet && { addTrackSets: [{ ...trackSet, trackIds: [...trackIds] }] }),
-  });
+    }),
+  );
+  const applied = trackStore.getState().applyTrackChanges({ add: added });
   if (!applied.ok) return applied;
   return {
     ok: true,
     added: added.map(({ base }) => base.title),
+    ids: added.map(({ base }) => base.id),
     skipped,
-    ...(trackSet && { trackSet: trackSet.title }),
   };
 }
 
-/** What loading did, as the panel reports it. */
+/** What loading did, as the panel and the Collections page report it. */
 export function loadMessage(outcome: LoadOutcome) {
   if (!outcome.ok) return outcome.error;
-  const { added, skipped, trackSet } = outcome;
-  if (trackSet && added.length === 0)
-    return `Created the ${trackSet} track set from loaded tracks.`;
+  const { added, skipped } = outcome;
   if (added.length === 0)
-    return skipped === 1 ? "That track is already loaded." : "Those tracks are already loaded.";
-  const what = trackSet
-    ? `the ${trackSet} track set`
-    : added.length === 1
-      ? added[0]
-      : `${added.length} tracks`;
+    return skipped === 1
+      ? "That track is already in session."
+      : "Those tracks are already in session.";
   const already =
-    skipped === 0 ? "" : ` ${skipped} ${skipped === 1 ? "was" : "were"} already loaded.`;
-  return `Added ${what}.${already}`;
+    skipped === 0 ? "" : ` ${skipped} ${skipped === 1 ? "was" : "were"} already in session.`;
+  return `Added ${tracksLabel(added)}.${already}`;
 }
+
+/** One track by its title, or several by their count. */
+export const tracksLabel = (titles: readonly string[]) =>
+  titles.length === 1 ? titles[0] : `${titles.length} tracks`;
