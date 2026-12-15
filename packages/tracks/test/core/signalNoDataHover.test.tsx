@@ -15,12 +15,7 @@ describe("signal renderer no-data hover", () => {
       module: bigWigModule,
       track: {
         base: { id: "signal", title: "Signal", color: "#2266aa", height: 40 },
-        config: {
-          url: "YOUR_URL_HERE",
-          fillWithZero: false,
-          showClampIndicators: true,
-          clampIndicatorColor: "#ff0000",
-        },
+        config: { url: "YOUR_URL_HERE" },
       },
       interaction: { onHover },
       data: [],
@@ -32,6 +27,9 @@ describe("signal renderer no-data hover", () => {
     expect(view.tooltipItem).toEqual({ x: 1, min: null, max: null });
     expect(hoverLine(view)).toBe("1");
     expect(onHover).not.toHaveBeenCalled();
+
+    await view.update({ config: { fillWithZero: true } });
+    expect(await hoverSignal(view, 1, 4)).toBe("Signal0.00");
   });
 
   it("shows a CAVE tooltip with both actual empty channel pixels without firing data callbacks", async () => {

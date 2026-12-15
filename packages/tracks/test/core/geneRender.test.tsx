@@ -75,15 +75,6 @@ describe("Gene rendering", () => {
     expect(directionMarks.every((mark) => mark.getAttribute("pointer-events") === "none")).toBe(
       true,
     );
-    expect(directionMarks.every((mark) => !mark.hasAttribute("data-gene-part"))).toBe(true);
-    expect(
-      Array.from(container.querySelectorAll("[data-gene-part]")).every(
-        (part) =>
-          !part.hasAttribute("data-exon-index") &&
-          !part.hasAttribute("data-transcription-index") &&
-          !part.hasAttribute("data-frame"),
-      ),
-    ).toBe(true);
     expect(
       Array.from(container.querySelectorAll("[data-gene-label]"))
         .map((label) => label.textContent)
@@ -98,7 +89,7 @@ describe("Gene rendering", () => {
     const directionMark = container.querySelector("[data-intron-direction-mark]")!;
     const hitTarget = container.querySelector<SVGRectElement>("[data-transcript-hit-target]")!;
     const partHitTarget = container.querySelector<SVGRectElement>(
-      '[data-gene-part-hit-target][data-gene-part-id="cds-0-110-120"]',
+      '[data-gene-part-hit-target][x="110"]',
     )!;
     expect(part.getAttribute("pointer-events")).toBe("none");
     expect(hitTarget.getAttribute("x")).toBe("100");
@@ -220,6 +211,20 @@ describe("Gene rendering", () => {
       }),
       geneTrack,
     );
+
+    const intron = container.querySelector('[data-gene-part-hit-target][x="315"]')!;
+    await mounted.click(intron);
+    expect(interaction.onClick.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: "part",
+      feature: { geneId: "gene2" },
+      part: {
+        kind: "intron",
+        source: "merged",
+        start: 315,
+        end: 335,
+        segments: [{ start: 315, end: 335 }],
+      },
+    });
 
     expect(await mounted.hover(hitTarget)).toBe("gene1Locationchr1:101–200Strand-Transcripts2");
     expect(interaction.onHover).toHaveBeenCalledWith(

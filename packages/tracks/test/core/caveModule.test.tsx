@@ -3,79 +3,33 @@ import { describe, expect, it } from "vitest";
 import { caveModule } from "@weng-lab/genomebrowser-tracks/cave";
 import { mountTrack } from "../mountTrack";
 
-const region = { chromosome: "chr1", start: 0, end: 1 };
-const data = {
-  top: [{ kind: "value" as const, chromosome: "chr1", start: 0, end: 1, value: 0.5 }],
-  bottom: [{ kind: "value" as const, chromosome: "chr1", start: 0, end: 1, value: 0.5 }],
-};
+const base = { id: "cave", title: "CAVE", color: "#123456", height: 35 };
+const config = { neurotransmitter: "GABA", age: "Adulthood" } as const;
 
 describe("CAVE module", () => {
-  it("parses concrete top and bottom color defaults", () => {
-    const defaultTrack = createTrack();
-    const configuredTrack = createTrack({ topColor: "#123456", bottomColor: "#654321" });
-
-    expect(defaultTrack.config).toMatchObject({ topColor: "#000000", bottomColor: "#000000" });
-    expect(configuredTrack.config).toMatchObject({
-      topColor: "#123456",
-      bottomColor: "#654321",
+  it("colors each channel independently at full opacity", async () => {
+    const region = { chromosome: "chr1", start: 0, end: 1 };
+    const values = [{ kind: "value" as const, ...region, value: 0.5 }];
+    const view = await mountTrack({
+      module: caveModule,
+      track: { base, config: { ...config, bottomColor: "#654321" } },
+      data: { top: values, bottom: values },
+      region,
+      width: 1,
     });
-  });
-
-  it("renders concrete config colors directly", async () => {
-    const defaultMarkup = await renderFull(createTrack().config, "#123456");
-    const bottomOnlyMarkup = await renderFull(
-      createTrack({ bottomColor: "#654321" }).config,
-      "#123456",
-    );
-    const configuredMarkup = await renderFull(
-      createTrack({ topColor: "#112233", bottomColor: "#445566" }).config,
-      "#123456",
-    );
-
-    expect(defaultMarkup.match(/fill="#000000"/g)).toHaveLength(2);
-    expect(defaultMarkup).not.toContain('fill="#123456"');
-    expect(bottomOnlyMarkup).toContain('fill="#000000"');
-    expect(bottomOnlyMarkup).toContain('fill="#654321"');
-    expect(configuredMarkup).toContain('fill="#112233"');
-    expect(configuredMarkup).toContain('fill="#445566"');
-  });
-
-  it("does not alter configured colors with opacity", async () => {
-    const markup = await renderFull(
-      createTrack({ topColor: "#112233", bottomColor: "#445566" }).config,
-      "#123456",
-    );
-
-    expect(markup).toContain('fill="#112233"');
-    expect(markup).toContain('fill="#445566"');
-    expect(markup.match(/<path[^>]*>/g)?.every((path) => !path.includes("fill-opacity"))).toBe(
-      true,
-    );
+    const colors = () =>
+      Array.from(view.content.querySelectorAll("path"), (path) => path.getAttribute("fill"));
+    expect(colors()).toEqual(["#000000", "#654321"]);
+    await view.update({ config: { topColor: "#112233" } });
+    expect(colors()).toEqual(["#112233", "#654321"]);
+    expect(view.content.querySelector('path[fill-opacity]:not([fill-opacity="1"])')).toBeNull();
   });
 
   it("rejects non-hexadecimal signal colors", () => {
-    expect(() => createTrack({ topColor: "rebeccapurple" })).toThrow(/six-digit hexadecimal color/);
-    expect(() => createTrack({ bottomColor: "#abc" })).toThrow(/six-digit hexadecimal color/);
+    for (const colors of [{ topColor: "rebeccapurple" }, { bottomColor: "#abc" }]) {
+      expect(() => caveModule.create({ base, config: { ...config, ...colors } })).toThrow(
+        /six-digit hexadecimal color/,
+      );
+    }
   });
 });
-
-function createTrack(colors: { topColor?: string; bottomColor?: string } = {}) {
-  return caveModule.create({
-    base: {
-      id: "cave",
-      title: "CAVE",
-    },
-    config: { neurotransmitter: "GABA", age: "Adulthood", ...colors },
-  });
-}
-
-async function renderFull(config: ReturnType<typeof createTrack>["config"], color: string) {
-  const view = await mountTrack({
-    module: caveModule,
-    track: { base: { id: "cave", title: "CAVE", color, height: 35 }, config },
-    data,
-    region,
-    width: 1,
-  });
-  return view.content.innerHTML;
-}

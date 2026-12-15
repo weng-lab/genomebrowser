@@ -15,9 +15,10 @@ import {
   type ClinGenConfig,
   type ClinGenDisplay,
 } from "@weng-lab/genomebrowser-tracks/clingen";
-import { clinGenFiles, clinGenResources, serveClinGen } from "../fixtures/clingen";
+import { clinGenFiles, serveClinGen } from "../fixtures/clingen";
 import { mountTrack } from "../mountTrack";
 import { exportTrackSvg } from "../exportTrackSvg";
+import { createResources } from "../trackResources";
 
 const region = { chromosome: "chr17", start: 43_000_000, end: 43_100_000 };
 const zoomed = { ...region, start: 43_050_000, end: 43_051_000 };
@@ -35,7 +36,7 @@ function context(index: number, target = region): TrackFetchContext<ClinGenConfi
       width: 1000,
       basePairDetail: false,
     },
-    resources: clinGenResources(),
+    resources: createResources(),
   };
 }
 

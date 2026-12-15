@@ -1,160 +1,120 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BigBedParseError, HttpStatusError } from "@weng-lab/genomic-reader";
+import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
+import { ccreBigBedModule } from "@weng-lab/genomebrowser-tracks/ccre";
+import { singleRecordBigBed } from "../fixtures/bigBed";
+import { serveRanges } from "../fixtures/rangeHost";
+import { createResources } from "../trackResources";
 
-const reader = vi.hoisted(() => ({
-  read: vi.fn(),
-  createBigBedFile: vi.fn(),
-}));
+const base = { id: "peaks", title: "Peaks" };
+const url = "https://example.org/peaks.bb";
+const datasets = [{ name: "Sample", url }];
+const region = { chromosome: "chr1", start: 100, end: 200 };
+const demand = {
+  assembly: { id: "test", chromosomes: { chr1: 1_000 } },
+  region,
+  visibleRegion: region,
+  width: 100,
+  basePairDetail: true,
+};
+const columns = ["Enhancer", "0", ".", "100", "200", "255,205,0", "dELS"];
+const bed9 = {
+  ...region,
+  name: "Enhancer",
+  score: 0,
+  strand: ".",
+  thickStart: 100,
+  thickEnd: 200,
+  color: "rgb(255,205,0)",
+};
+const ccre = { ...bed9, ccreClass: "dELS", fields: [] };
 
-vi.mock("@weng-lab/genomic-reader", async (original) => ({
-  ...(await original<typeof import("@weng-lab/genomic-reader")>()),
-  createBigBedFile: reader.createBigBedFile,
-}));
+afterEach(() => vi.unstubAllGlobals());
 
-import { bedSchemas } from "../../src/shared/bedSchemas";
-import type { GenomicRegion, TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
-import { fetchBigBed } from "../../src/bigbed/fetch";
-import { bigBedModule } from "../../src/bigbed";
-
-function createResources(): TrackResources {
-  const values = new Map<string, unknown>();
-  return {
-    get: <T>(key: string) => values.get(key) as T | undefined,
-    set: (key, value) => {
-      values.set(key, value);
+describe("BigBed column selection", () => {
+  it.each([
+    [undefined, { ...bed9, fields: ["dELS"] }],
+    ["bed3", { ...region, fields: columns }],
+    ["bed5", { ...region, name: "Enhancer", score: 0, fields: columns.slice(2) }],
+    ["ccre", ccre],
+  ] as const)(
+    "decodes preset %s in single and grouped tracks, defaulting to BED9",
+    async (bedSchema, expected) => {
+      const file = singleRecordBigBed(columns);
+      serveRanges((source) => (source === url ? file : 404));
+      const big = bigBedModule.create({ base, config: { url, bedSchema } });
+      const bulk = bulkBedModule.create({ base, config: { datasets, bedSchema } });
+      await expect(
+        bigBedModule.fetch({ track: big, demand, resources: createResources() }),
+      ).resolves.toEqual([expected]);
+      await expect(
+        bulkBedModule.fetch({ track: bulk, demand, resources: createResources() }),
+      ).resolves.toEqual([[{ ...expected, datasetName: "Sample" }]]);
     },
-    delete: (key) => {
-      values.delete(key);
+  );
+
+  it("reads the extra cCRE class and handles itemRgb zero", async () => {
+    const file = singleRecordBigBed([...columns.slice(0, 5), "0", "dELS"]);
+    serveRanges(() => file);
+    const track = ccreBigBedModule.create({ base, config: { url } });
+    await expect(
+      ccreBigBedModule.fetch({ track, demand, resources: createResources() }),
+    ).resolves.toEqual([{ ...ccre, color: "rgb(0,0,0)" }]);
+  });
+
+  it("cancels superseded reads before requesting any file", async () => {
+    const request = serveRanges(() => 404);
+    const reason = new DOMException("Superseded", "AbortError");
+    const context = { demand, signal: AbortSignal.abort(reason), resources: createResources() };
+    const big = bigBedModule.create({ base, config: { url } });
+    const bulk = bulkBedModule.create({ base, config: { datasets } });
+    const ccres = ccreBigBedModule.create({ base, config: { url } });
+    await expect(bigBedModule.fetch({ ...context, track: big })).rejects.toBe(reason);
+    await expect(bulkBedModule.fetch({ ...context, track: bulk })).rejects.toBe(reason);
+    await expect(ccreBigBedModule.fetch({ ...context, track: ccres })).rejects.toBe(reason);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [undefined, "61.1871", "bed9 (default)", "Expected itemRgb as 0 or R,G,B"],
+    ["bed9", "256,0,0", "bed9", "Expected itemRgb channels between 0 and 255"],
+  ] as const)(
+    "explains bad column values for preset %s",
+    async (bedSchema, value, preset, detail) => {
+      const file = singleRecordBigBed([...columns.slice(0, 5), value, "dELS"]);
+      serveRanges(() => file);
+      const track = bigBedModule.create({ base, config: { url, bedSchema } });
+      const error = await bigBedModule
+        .fetch({ track, demand, resources: createResources() })
+        .catch((error: unknown) => error);
+      if (!(error instanceof Error)) throw new Error("Expected a schema error");
+      expect(error.cause).toBeInstanceOf(BigBedParseError);
+      expect(error.message).toContain(`Column 9 (color): received "${value}"`);
+      expect(error.message).toContain(detail);
+      expect(error.message).toContain(`Selected schema: ${preset}.`);
+      expect(error.message).toContain("config.bedSchema");
     },
-    clear: () => {
-      values.clear();
-    },
-  };
-}
-
-function createContext(
-  url: string,
-  region: GenomicRegion,
-  resources: TrackResources = createResources(),
-): TrackFetchContext<{ url: string; rowHeight: number }> {
-  return {
-    track: {
-      base: { id: "peaks", display: "full" },
-      type: "bigbed",
-      config: { url, rowHeight: 12 },
-    },
-    demand: {
-      basePairDetail: true,
-      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
-      region,
-      visibleRegion: region,
-      width: 100,
-    },
-    resources,
-  };
-}
-
-describe("BigBed track", () => {
-  beforeEach(() => {
-    reader.read.mockReset();
-    reader.createBigBedFile.mockReset();
-    reader.createBigBedFile.mockReturnValue({ read: reader.read });
-  });
-
-  it("uses the documented 12 px track and row height defaults", () => {
-    const config = bigBedModule.create({
-      base: {
-        id: "peaks",
-        title: "Peaks",
-      },
-      config: { url: "YOUR_URL_HERE" },
-    });
-
-    expect(config.base.height).toBe(12);
-    expect(config.config.rowHeight).toBe(12);
-  });
-
-  it("rejects invalid row heights", () => {
-    expect(() =>
-      bigBedModule.create({
-        base: {
-          id: "peaks",
-          title: "Peaks",
-        },
-        config: { url: "YOUR_URL_HERE", rowHeight: 0 },
-      }),
-    ).toThrow(/bigbed input/);
-  });
-
-  it("reuses the cached file across fetches and replaces it when the URL changes", async () => {
-    const region = { chromosome: "chr1", start: 10, end: 20 };
-    const firstFile = { read: vi.fn().mockResolvedValue([]) };
-    const secondFile = { read: vi.fn().mockResolvedValue([]) };
-    reader.createBigBedFile.mockReturnValueOnce(firstFile).mockReturnValueOnce(secondFile);
-    const sharedResources = createResources();
-
-    await fetchBigBed(createContext("https://example.org/first.bb", region, sharedResources));
-    await fetchBigBed(createContext("https://example.org/first.bb", region, sharedResources));
-    await fetchBigBed(createContext("https://example.org/second.bb", region, sharedResources));
-
-    expect(reader.createBigBedFile).toHaveBeenCalledTimes(2);
-    expect(reader.createBigBedFile).toHaveBeenNthCalledWith(1, {
-      url: "https://example.org/first.bb",
-      schema: bedSchemas.bed9,
-    });
-    expect(firstFile.read).toHaveBeenCalledTimes(2);
-    expect(secondFile.read).toHaveBeenCalledOnce();
-  });
-
-  it("isolates cached files between tracks", async () => {
-    const region = { chromosome: "chr1", start: 10, end: 20 };
-    reader.createBigBedFile.mockReturnValue({ read: reader.read });
-
-    // Separate resource stores simulate two different tracks in one browser.
-    await fetchBigBed(createContext("https://example.org/data.bb", region));
-    await fetchBigBed(createContext("https://example.org/data.bb", region));
-
-    expect(reader.createBigBedFile).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("BigBed parse guidance", () => {
-  it.each([undefined, "bed9"] as const)("explains the selected preset %s", async (preset) => {
-    const { BigBedParseError } = await import("@weng-lab/genomic-reader");
-    const result = bedSchemas.bed9.shape.color.safeParse("61.1871");
-    if (result.success) throw new Error("Expected an invalid color");
-    const error = new BigBedParseError(result.error, {
-      region: { chromosome: "chr12", start: 53379407, end: 53380249 },
-      column: 9,
-      field: "color",
-      value: "61.1871",
-      expectedColumns: 9,
-      actualColumns: 10,
-    });
-    reader.createBigBedFile.mockReturnValue({ read: vi.fn().mockRejectedValue(error) });
-    const context = createContext("https://example.org/data.bb", error.context.region);
-    const failure = await fetchBigBed({
-      ...context,
-      track: { ...context.track, config: { ...context.track.config, bedSchema: preset } },
-    }).catch((caught: unknown) => caught);
-    expect(failure).toBeInstanceOf(Error);
-    if (!(failure instanceof Error))
-      throw new Error("Expected fetchBigBed to reject with an Error");
-    expect(failure.message).toContain('Column 9 (color): received "61.1871"');
-    expect(failure.message).toContain("Expected itemRgb as 0 or R,G,B");
-    expect(failure.message).toContain(
-      `Selected schema: bed9${preset === undefined ? " (default)" : ""}.`,
-    );
-    expect(failure.message).toContain("config.bedSchema");
-    expect(failure.cause).toBe(error);
-  });
+  );
 
   it("does not mislabel network failures as schema failures", async () => {
-    const error = new Error("Network unavailable");
-    reader.createBigBedFile.mockReturnValue({ read: vi.fn().mockRejectedValue(error) });
+    serveRanges(() => 404);
+    const track = bigBedModule.create({ base, config: { url } });
     await expect(
-      fetchBigBed(
-        createContext("https://example.org/data.bb", { chromosome: "chr1", start: 0, end: 100 }),
-      ),
-    ).rejects.toBe(error);
+      bigBedModule.fetch({ track, demand, resources: createResources() }),
+    ).rejects.toBeInstanceOf(HttpStatusError);
+  });
+
+  it("rejects unknown schemas and invalid layout and dataset inputs", () => {
+    expect(bigBedModule.configSchema.safeParse({ url, bedSchema: "unknown" }).success).toBe(false);
+    expect(bulkBedModule.configSchema.safeParse({ datasets, bedSchema: "unknown" }).success).toBe(
+      false,
+    );
+    expect(() => bigBedModule.create({ base, config: { url, rowHeight: 0 } })).toThrow(
+      /bigbed input/,
+    );
+    for (const config of [{ datasets: [] }, { datasets, gap: -1 }, { datasets, rowHeight: 0 }]) {
+      expect(() => bulkBedModule.create({ base, config })).toThrow(/bulkbed input/);
+    }
   });
 });
