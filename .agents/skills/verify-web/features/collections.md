@@ -1,6 +1,6 @@
 # Tracks and collections
 
-A signed-in user keeps named collections of tracks. A collection holds its own copies: the same file in two collections is two tracks with their own settings, and collections never change sessions. The **Collections** page (`/collections`) browses and manages collections and the Library; it doesn't know about sessions. The browser's **Tracks** left panel is where collection and Library tracks go into the open session, and where the session's tracks are saved to a collection. The Library holds read-only curated collections that everyone can browse, signed in or not. The Tracks panel is a temporary design until the final one lands.
+A signed-in user keeps named collections of tracks. A collection holds its own copies: the same file in two collections is two tracks with their own settings, and collections never change sessions. The **Collections** page (`/collections`) browses and manages collections and the Library; its title row shows the open session, as on every page, but the page itself doesn't act on sessions yet. The browser's **Tracks** left panel is where collection and Library tracks go into the open session, and where the session's tracks are saved to a collection. The Library holds read-only curated collections that everyone can browse, signed in or not. The Tracks panel is a temporary design until the final one lands.
 
 ## Sub-features
 
@@ -43,7 +43,7 @@ Preconditions:
 
 - The grid needs the MUI X license key (`NEXT_PUBLIC_MUI_X_LICENSE_KEY` in `apps/web/.env.local`). Without it the grid shows MUI's watermark and Next.js shows `1 Issue` (MUI's license error), both expected locally.
 - The rail's entries are buttons on the browser page and links elsewhere: use `find role link click --name "Browser" --exact` from the Collections page.
-- A full load of `/collections` leaves no session open, so `Browser` shows `No session open`; open the session again from the `Session menu`.
+- The title row shows the open session on this page too. A reload of `/collections` reopens the tab's session, but a new tab starts with `No session open`; open one from the `Session menu`, which keeps you on the page.
 - The notice's `Undo` lasts about six seconds and each harness command takes a second or more. Wait for the notice text, then click `Undo` in the very next command. The button's accessible name reads `UNDO` here, so `--exact "Undo"` misses it.
 - Reloading the Collections page during an `Undo` offer sends the deletion as the page closes; the reloaded page can still list the deleted item until a second reload. Wait for the offer to end before reloading.
 - Use the [opening wait](../SKILL.md#wait-for-mui-menus-and-popovers) after opening a track or collection's actions and again after `Copy to collection` or `Move to collection`. For the destination menu, replace the selector in the replay JSON with `.MuiPopover-paper:has([aria-label=\"Copy to\"])` or `.MuiPopover-paper:has([aria-label=\"Move to\"])`.

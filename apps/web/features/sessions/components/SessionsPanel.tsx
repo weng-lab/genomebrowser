@@ -15,27 +15,23 @@ import { useSession } from "../SessionProvider";
 import { NewSessionForm } from "./NewSessionForm";
 import { SessionList, SessionListStatus } from "./SessionList";
 
-type SessionsPanelProps = {
-  /** Whether the New session form is open below the heading. */
-  creating: boolean;
-  onCreatingChange: (creating: boolean) => void;
-};
-
 /**
  * Every saved session, most recently saved first and grouped by when it was saved,
  * narrowed by a search of names and assemblies, for the browser's left panel. The heading's
  * New session opens a form below it that creates a session and opens it. Delete all sessions,
  * at the foot, deletes every one after asking.
  */
-export function SessionsPanel({ creating, onCreatingChange }: SessionsPanelProps) {
+export function SessionsPanel() {
   const [query, setQuery] = useState("");
+  // Whether the New session form is open below the heading.
+  const [creating, setCreating] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   const formId = useId();
   const headingId = useId();
   // Returns focus to the heading's button, which would otherwise be lost with the form.
   const closeForm = () => {
     addButton.current?.focus();
-    onCreatingChange(false);
+    setCreating(false);
   };
   // Groups read relative to when the panel opened.
   const [now] = useState(() => new Date());
@@ -61,7 +57,7 @@ export function SessionsPanel({ creating, onCreatingChange }: SessionsPanelProps
             {
               label: "New session",
               icon: <Add />,
-              onClick: () => onCreatingChange(!creating),
+              onClick: () => setCreating(!creating),
               expanded: creating,
               controls: formId,
               ref: addButton,
@@ -71,7 +67,7 @@ export function SessionsPanel({ creating, onCreatingChange }: SessionsPanelProps
       </Box>
       {creating && (
         <Box sx={{ px: 1.5, pb: 1.5 }}>
-          <NewSessionForm id={formId} onClose={closeForm} />
+          <NewSessionForm id={formId} onCancel={closeForm} onCreate={closeForm} />
         </Box>
       )}
       <Box sx={{ flexGrow: 1, minHeight: 0, overflow: "auto", px: 1, pb: 1 }}>
