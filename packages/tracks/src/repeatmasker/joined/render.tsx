@@ -1,12 +1,18 @@
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useFeatureEvents } from "../../shared/featureEvents";
 import { createGenomicXScale } from "../../shared/coordinates";
-import { useRowLayout } from "../../shared/layout";
-import { packViewportRows } from "../../shared/layout/viewportRows";
+import {
+  fullViewportRows,
+  indexRows,
+  intervalLabelWidth,
+  packViewportRows,
+  useRowLayout,
+} from "../../shared/layout";
 import { repeatColor } from "./presentation";
-import type { BigRmskConfig } from "./schema";
+import type { RepeatMaskerConfig } from "../schema";
 import type { BigRmskData, BigRmskRepeat } from "./types";
 
-type Props = TrackRendererProps<BigRmskConfig, BigRmskData>;
+type Props = TrackRendererProps<RepeatMaskerConfig, BigRmskData>;
 type Mode = "dense" | "pack" | "full";
 
 export function DenseBigRmsk(props: Props) {
@@ -68,7 +74,7 @@ function RepeatRows({
         labelStart,
         bounds: {
           start: start - before,
-          end: Math.max(end + after, labelStart + label.length * fontSize * 0.6),
+          end: Math.max(end + after, labelStart + intervalLabelWidth(label, fontSize, 0.6)),
         },
       };
     })
@@ -79,19 +85,11 @@ function RepeatRows({
     mode === "dense"
       ? { rows: [items], visibleRowCount: 1 }
       : mode === "full"
-        ? {
-            rows: [...items.filter(isVisible), ...items.filter((item) => !isVisible(item))].map(
-              (item) => [item],
-            ),
-            visibleRowCount: items.filter(isVisible).length,
-          }
+        ? fullViewportRows(items, isVisible)
         : packViewportRows(items, (item) => item.bounds, isVisible, { gap: 5 });
-  const rowIndexes = new Map(
-    packed.rows.flatMap((row, index) => row.map((item) => [item, index] as const)),
-  );
+  const rowIndexes = indexRows(packed.rows);
   const { rowHeight, trackHeight } = useRowLayout(id, packed.visibleRowCount, config);
-  const interaction = useInteraction<BigRmskRepeat>();
-  const tooltip = useTooltip<BigRmskRepeat, BigRmskConfig>();
+  const events = useFeatureEvents<BigRmskRepeat, RepeatMaskerConfig>();
   const glyphY = showLabels || mode === "full" ? rowHeight * 0.5 : rowHeight * 0.2;
   const glyphHeight = showLabels || mode === "full" ? rowHeight * 0.4 : rowHeight * 0.6;
   const middle = glyphY + glyphHeight / 2;
@@ -112,16 +110,7 @@ function RepeatRows({
             data-bigrmsk-repeat={repeat.id}
             aria-label={`${repeat.repeatName} ${repeat.repeatClass}${repeat.repeatFamily ? `/${repeat.repeatFamily}` : ""}, strand ${repeat.strand}`}
             transform={`translate(0,${rowIndex * rowHeight})`}
-            style={{ cursor: interaction?.onClick ? "pointer" : "default" }}
-            onClick={() => interaction?.onClick?.(repeat)}
-            onMouseEnter={(event) => {
-              interaction?.onHover?.(repeat);
-              tooltip.show(repeat, event);
-            }}
-            onMouseLeave={() => {
-              interaction?.onLeave?.(repeat);
-              tooltip.hide();
-            }}
+            {...events(repeat)}
           >
             {end > start && (
               <rect

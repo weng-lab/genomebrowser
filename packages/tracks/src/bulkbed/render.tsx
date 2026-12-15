@@ -1,10 +1,9 @@
 import type { TrackRendererProps } from "@weng-lab/genomebrowser";
-import { renderDenseBigBedData } from "../bigbed/helpers";
-import { createGenomicXScale } from "../shared/coordinates";
+import { denseBedRows, renderBedRow } from "../bigbed/rows";
 import { useFeatureEvents } from "../shared/featureEvents";
+import { createGenomicXScale } from "../shared/coordinates";
 import { useRowLayout } from "../shared/layout";
-import { formatGenomicInterval, formatOptionalBedValue } from "../shared/tooltips";
-import { intersectsVisibleRegion } from "../shared/viewport";
+import { intersectsVisibleRegion, partitionByViewport } from "../shared/viewport";
 import type { BulkBedData, BulkBedRect } from "./types";
 import type { BulkBedConfig } from "./schema";
 
@@ -23,42 +22,29 @@ export function FullBulkBed({
     rows,
     name: config.datasets[index]?.name || `Dataset ${index + 1}`,
   }));
-  const visibleDatasets = datasets.filter(({ rows }) =>
+  const { visible, outside } = partitionByViewport(datasets, ({ rows }) =>
     rows.some((row) => intersectsVisibleRegion(row, visibleRegion)),
   );
-  const overscanDatasets = datasets.filter(({ rows }) =>
-    rows.every((row) => !intersectsVisibleRegion(row, visibleRegion)),
-  );
-  const renderData = [...visibleDatasets, ...overscanDatasets];
-  const { rowHeight, trackHeight } = useRowLayout(id, visibleDatasets.length, config);
+  const renderData = [...visible, ...outside];
+  const { rowHeight, trackHeight } = useRowLayout(id, visible.length, config);
   const contentHeight = Math.max(0, rowHeight - gap);
   const events = useFeatureEvents<BulkBedRect, BulkBedConfig>();
   return (
     <g>
       <rect width={width} height={trackHeight} fill="transparent" pointerEvents="none" />
       {renderData.map(({ rows: datasetRows, name: datasetName }, datasetIndex) => {
+        const rows = denseBedRows(datasetRows).map((row) => ({
+          ...row,
+          datasetName: typeof row.datasetName === "string" ? row.datasetName : datasetName,
+        }));
         return (
           <g key={datasetName} transform={`translate(0,${datasetIndex * rowHeight})`}>
-            {renderDenseBigBedData(datasetRows, x).map((rect, rectIndex) => {
-              const row: BulkBedRect = {
-                ...rect.row,
-                datasetName:
-                  typeof rect.row.datasetName === "string" ? rect.row.datasetName : datasetName,
-              };
-              const label =
-                formatOptionalBedValue(row.name) ??
-                `${row.datasetName ?? datasetName} ${formatGenomicInterval(row.start, row.end, row.chromosome)}`;
-              return (
-                <rect
-                  key={`${row.start}-${row.end}-${rectIndex}`}
-                  x={rect.start}
-                  y={0}
-                  width={Math.max(1, rect.end - rect.start)}
-                  height={contentHeight}
-                  fill={rect.color ?? color}
-                  {...events(row, label, intersectsVisibleRegion(row, visibleRegion))}
-                />
-              );
+            {renderBedRow(rows, x, events, {
+              color,
+              visibleRegion,
+              labelPrefix: (row) => `${row.datasetName} `,
+              y: 0,
+              height: contentHeight,
             })}
           </g>
         );

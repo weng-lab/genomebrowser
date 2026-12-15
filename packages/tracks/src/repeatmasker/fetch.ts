@@ -1,53 +1,55 @@
-import { validateRepeatMaskerLayout } from "./layout";
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
-import { fetchStandardRepeatMasker } from "./standard/fetch";
-import { fetchBigRmsk } from "./joined/fetch";
+import type { BigBedFileOptions, BigBedRecord } from "@weng-lab/genomic-reader";
+import type { z } from "zod";
+import { getCachedBigBedFile, readBigBedSummaries } from "../shared/cachedFiles";
+import type { RepeatSummaryData } from "./coverage";
+import { prepareRepeat } from "./joined/prepare";
 import { bigRmskSchema } from "./joined/schema";
-import { getCachedBigBedFile } from "../shared/cachedFiles";
-import { standardConfig, joinedConfig, type RepeatMaskerConfig } from "./schema";
+import { validateRepeatMaskerLayout } from "./layout";
+import type { RepeatMaskerConfig } from "./schema";
+import { repeatCategory } from "./standard/presentation";
+import { standardRepeatMaskerSchema } from "./standard/schema";
 import type { RepeatMaskerData } from "./types";
 
-export async function fetchRepeatMasker(
-  context: TrackFetchContext<RepeatMaskerConfig>,
-): Promise<RepeatMaskerData> {
-  const {
-    track,
-    demand: { region, width },
-    resources,
-    signal,
-  } = context;
-  if (track.config.view === "standard") {
-    return {
-      view: "standard",
-      url: track.config.sources.standard,
-      data: await fetchStandardRepeatMasker({
-        ...context,
-        track: { ...track, config: standardConfig(track.config) },
-      }),
-    };
+export async function fetchRepeatMasker({
+  track: { config },
+  demand: { region, width },
+  resources,
+  signal,
+}: TrackFetchContext<RepeatMaskerConfig>): Promise<RepeatMaskerData> {
+  const view = config.view;
+  const url = config.sources[view];
+
+  async function read<Schema extends z.ZodObject>(
+    schema: BigBedFileOptions<Schema>["schema"],
+  ): Promise<BigBedRecord<Schema>[] | RepeatSummaryData> {
+    const file = getCachedBigBedFile(resources, url, schema);
+    const metadata = await file.getMetadata({ signal });
+    validateRepeatMaskerLayout(metadata, view);
+    if (region.end - region.start <= config.maxDetailBases) return file.read(region, { signal });
+
+    const summaries = await readBigBedSummaries(file, metadata.zoomLevels, region, width, signal);
+    return summaries ? { kind: "summary", summaries } : { kind: "detail-required" };
   }
-  const url = track.config.sources.joined;
-  const file = getCachedBigBedFile(resources, url, bigRmskSchema);
-  const metadata = await file.getMetadata({ signal });
-  validateRepeatMaskerLayout(metadata, "joined");
-  if (region.end - region.start > track.config.maxDetailBases) {
-    if (!metadata.zoomLevels.length)
-      return { view: "joined-summary", url, data: { kind: "detail-required" } };
-    const target = (region.end - region.start) / Math.max(1, width) / 2;
-    const reduction =
-      metadata.zoomLevels.filter((level) => level <= target).at(-1) ?? metadata.zoomLevels[0];
+
+  if (view === "standard") {
+    const rows = await read(standardRepeatMaskerSchema);
+    if (!Array.isArray(rows)) return { view, url, data: rows };
     return {
-      view: "joined-summary",
+      view,
       url,
-      data: { kind: "summary", summaries: await file.readZoomLevel(region, reduction, { signal }) },
+      data: {
+        kind: "repeats",
+        repeats: rows.map((row) => ({
+          ...row,
+          kind: "repeat",
+          category: repeatCategory(row.repClass),
+        })),
+      },
     };
   }
-  return {
-    view: "joined",
-    url,
-    data: await fetchBigRmsk({
-      ...context,
-      track: { ...track, config: joinedConfig(track.config) },
-    }),
-  };
+
+  const rows = await read(bigRmskSchema);
+  if (!Array.isArray(rows)) return { view: "joined-summary", url, data: rows };
+  return { view, url, data: rows.map(prepareRepeat) };
 }

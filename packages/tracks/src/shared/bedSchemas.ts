@@ -17,6 +17,11 @@ const bed9Schema = bed6Schema.extend({
     .transform((value) => (value === "0" ? "rgb(0,0,0)" : `rgb(${value})`)),
 });
 
+/** UCSC uses the name "reserved" for the ninth column in these AutoSQL layouts. */
+export const bed9ReservedSchema = bed9Schema.omit({ color: true }).extend({
+  reserved: bed9Schema.shape.color,
+});
+
 /** Positional schemas for standard BED columns and Registry cCRE BED9+1 records. */
 export const bedSchemas = {
   bed3: bed3Schema,

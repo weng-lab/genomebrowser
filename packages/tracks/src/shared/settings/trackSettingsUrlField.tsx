@@ -1,7 +1,7 @@
 import Button from "@mui/material/Button";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
-import type { TrackMutationResult } from "@weng-lab/genomebrowser";
+import type { TrackMutationResult, TrackSource } from "@weng-lab/genomebrowser";
 import { useDraftController } from "./draftInput";
 
 export type TrackSettingsUrlFieldProps = {
@@ -68,5 +68,26 @@ export function TrackSettingsUrlField({
         Set
       </Button>
     </Box>
+  );
+}
+
+/** Primary URL settings are required and editable only for user-owned sources. */
+export function TrackSourceUrlField({
+  track,
+  updateTrack,
+  label,
+}: {
+  track: { config: { url: string }; source: TrackSource };
+  updateTrack: (update: { config: { url: string } }) => TrackMutationResult;
+  label?: string;
+}) {
+  return (
+    <TrackSettingsUrlField
+      label={label}
+      required
+      disabled={track.source === "host"}
+      value={track.config.url}
+      onCommit={(url) => updateTrack({ config: { url } })}
+    />
   );
 }

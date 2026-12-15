@@ -340,7 +340,10 @@ it("clears selected details on a source change and preserves unknown HTML entiti
   const data = await clinVarModule.fetch(context(0));
   if (data.kind !== "variants") throw new Error("Expected ClinVar variants");
   const { base, config } = tracks[0];
-  const row = { ...data.records[0], origName: "example|A &amp; &constructor; &toString;" };
+  const row = {
+    ...data.records[0],
+    origName: "example|<b>A</b> &amp; &constructor; &toString;<br>&#65; &#x42; &amp;lt;",
+  };
   const view = await mountTrack({
     module: clinVarModule,
     track: { base: { ...base, display: "full" }, config },
@@ -352,7 +355,7 @@ it("clears selected details on a source change and preserves unknown HTML entiti
   if (!feature) throw new Error("Expected a visible variant");
   await view.click(feature);
   expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe(
-    "A & &constructor; &toString;",
+    "A & &constructor; &toString;\nA B &lt;",
   );
   await view.update({ config: { url: "https://example.test/clinvarMain.bb" } });
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
