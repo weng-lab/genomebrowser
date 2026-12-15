@@ -220,6 +220,42 @@ it("asks before removing a file the session shows in several tracks", async () =
   );
 });
 
+it("ends a question about removing when another session opens, removing nothing", async () => {
+  // Both sessions show the GENCODE file in two tracks.
+  const session = defaults();
+  const gencode = session.tracks.find(({ base }) => base.title === gencode50)!;
+  const copy = {
+    ...gencode,
+    base: { ...gencode.base, id: "gencode-red", title: "Red GENCODE", color: "#ff0000" },
+  };
+  const other = server.add("Other", { ...session, tracks: [...session.tracks, copy] });
+  const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
+  await openLibraryCollection("Gene annotations", gencode50);
+  await click(toggle(gencode50));
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    "The session shows this file in 2 tracks",
+  );
+
+  // The question was about the first session, so opening another ends it.
+  await click(document.querySelector('button[aria-label="Session menu"]'));
+  const otherLink = await vi.waitFor(() => {
+    const found = [...document.querySelectorAll("a")].find(
+      (a) => a.querySelector(".MuiListItemText-primary")?.textContent === "Other",
+    );
+    expect(found).toBeDefined();
+    return found;
+  });
+  await click(otherLink);
+  await vi.waitFor(() => expect(document.querySelector("h1")?.textContent).toBe("Other"));
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="dialog"]')?.textContent ?? "").not.toContain(
+      "The session shows this file",
+    ),
+  );
+  expect(savedTitles(other)).toContain("Red GENCODE");
+  expect(savedTitles(id)).toContain("Red GENCODE");
+});
+
 it("says why tracks can't be added: no session open, files it has, or no room", async () => {
   // Without a session there is no column, and nothing to add to.
   await visitCollections();

@@ -57,6 +57,8 @@ type Dialog =
       rows: TrackRow[];
       /** Whether removing clears the selection, as the selection bar's actions do. */
       clearSelection: boolean;
+      /** The session it asks about, which aborts once another replaces it. */
+      signal: AbortSignal;
     } & RemovePlan);
 
 type ContentProps = {
@@ -102,15 +104,20 @@ export function CollectionContent({ view, onSelect, session }: ContentProps) {
   const actions = useTrackActions(own?.id, (tracks) =>
     setDialog({ kind: "newCollection", tracks }),
   );
-  // A question about removing from the session ends when an agent takes control of it.
-  if (dialog?.kind === "removeFromSession" && sessionTracks?.locked) setDialog(undefined);
+  const shownDialog = standingDialog(dialog, session, sessionTracks?.locked ?? false);
   // Remove the rows' files from the session, asking first when one of them has several tracks
   // there, which may have different settings.
   const removeFromSession = (rows: TrackRow[], { clearSelection = false } = {}) => {
     const plan = sessionTracks?.planRemove(rows);
-    if (!plan || plan.tracks === 0) return;
+    if (!session || !plan || plan.tracks === 0) return;
     if (plan.tracks > plan.files)
-      setDialog({ kind: "removeFromSession", rows, clearSelection, ...plan });
+      setDialog({
+        kind: "removeFromSession",
+        rows,
+        clearSelection,
+        signal: session.signal,
+        ...plan,
+      });
     else if (sessionTracks?.remove(rows) && clearSelection) setSelected([]);
   };
   // The Library needs no server, so it shows whatever happened to the user's own.
@@ -200,7 +207,7 @@ export function CollectionContent({ view, onSelect, session }: ContentProps) {
           ))}
       </Box>
       <ContentDialogs
-        dialog={dialog}
+        dialog={shownDialog}
         collectionId={own?.id}
         session={sessionTracks}
         onClose={() => setDialog(undefined)}
@@ -208,6 +215,22 @@ export function CollectionContent({ view, onSelect, session }: ContentProps) {
       />
     </Box>
   );
+}
+
+/**
+ * The dialog to show. A question about removing from the session stands only for the session it
+ * was asked about, while it is open and no agent has control of it, so confirming never removes
+ * tracks from another.
+ */
+function standingDialog(
+  dialog: Dialog | undefined,
+  session: OpenSession | undefined,
+  locked: boolean,
+): Dialog | undefined {
+  if (dialog?.kind !== "removeFromSession") return dialog;
+  return dialog.signal === session?.signal && !dialog.signal.aborted && !locked
+    ? dialog
+    : undefined;
 }
 
 /** Tracks the grouping of a view that lists none, or none to group by. */
