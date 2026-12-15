@@ -115,6 +115,7 @@ function BigWigHoverOverlay({
   const [hoveredPoint, setHoveredPoint] = useState<SignalPoint>();
   const hoveredPointRef = useRef<SignalPoint | undefined>(undefined);
   const interactionPointRef = useRef<SignalPoint | undefined>(undefined);
+  // oxlint-disable-next-line genomebrowser/prefer-feature-events -- continuous mouse-move crosshair overlay has no discrete feature elements
   const interaction = useInteraction<SignalPoint>();
   const tooltip = useTooltip<SignalPoint, BigWigConfig>();
   const handleMouseMove = (event: MouseEvent<SVGRectElement>) => {

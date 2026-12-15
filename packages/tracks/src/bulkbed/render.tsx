@@ -1,7 +1,9 @@
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { renderDenseBigBedData } from "../bigbed/helpers";
 import { createGenomicXScale } from "../shared/coordinates";
+import { useFeatureEvents } from "../shared/featureEvents";
 import { useRowLayout } from "../shared/layout";
+import { formatGenomicInterval, formatOptionalBedValue } from "../shared/tooltips";
 import { intersectsVisibleRegion } from "../shared/viewport";
 import type { BulkBedData, BulkBedRect } from "./types";
 import type { BulkBedConfig } from "./schema";
@@ -30,8 +32,7 @@ export function FullBulkBed({
   const renderData = [...visibleDatasets, ...overscanDatasets];
   const { rowHeight, trackHeight } = useRowLayout(id, visibleDatasets.length, config);
   const contentHeight = Math.max(0, rowHeight - gap);
-  const interaction = useInteraction<BulkBedRect>();
-  const tooltip = useTooltip<BulkBedRect, BulkBedConfig>();
+  const events = useFeatureEvents<BulkBedRect, BulkBedConfig>();
   return (
     <g>
       <rect width={width} height={trackHeight} fill="transparent" pointerEvents="none" />
@@ -44,6 +45,9 @@ export function FullBulkBed({
                 datasetName:
                   typeof rect.row.datasetName === "string" ? rect.row.datasetName : datasetName,
               };
+              const label =
+                formatOptionalBedValue(row.name) ??
+                `${row.datasetName ?? datasetName} ${formatGenomicInterval(row.start, row.end, row.chromosome)}`;
               return (
                 <rect
                   key={`${row.start}-${row.end}-${rectIndex}`}
@@ -52,16 +56,7 @@ export function FullBulkBed({
                   width={Math.max(1, rect.end - rect.start)}
                   height={contentHeight}
                   fill={rect.color ?? color}
-                  style={{ cursor: interaction?.onClick ? "pointer" : "default" }}
-                  onClick={() => interaction?.onClick?.(row)}
-                  onMouseEnter={(event) => {
-                    interaction?.onHover?.(row);
-                    tooltip.show(row, event);
-                  }}
-                  onMouseLeave={() => {
-                    interaction?.onLeave?.(row);
-                    tooltip.hide();
-                  }}
+                  {...events(row, label, intersectsVisibleRegion(row, visibleRegion))}
                 />
               );
             })}

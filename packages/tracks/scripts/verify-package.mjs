@@ -73,6 +73,7 @@ await verifyEntry(
   [
     "TrackBaseSettings",
     "TrackHeightSettings",
+    "TrackRowHeightSettings",
     "TrackRowLayoutSettings",
     "TrackSettingsColorField",
     "TrackSettingsColorFieldProvider",

@@ -10,6 +10,7 @@ import Switch from "@mui/material/Switch";
 import { useId } from "react";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
+import { TrackRowHeightSettings } from "../shared/settings/trackRowHeightSettings";
 import { TrackSettingsFieldRow } from "../shared/settings/trackSettingsFieldGrid";
 import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
 import { TrackSettingsNumberField } from "../shared/settings/trackSettingsNumberField";
@@ -90,7 +91,11 @@ export function ClinVarSettings(props: Settings) {
   );
 }
 
-function VariantSettings({ track: { config }, updateTrack }: Settings) {
+function VariantSettings(props: Settings) {
+  const {
+    track: { config },
+    updateTrack,
+  } = props;
   const snv = config.dataset === "clinvarMain";
   const limits = variantLengthLimits(config.dataset);
   const update = (patch: Partial<ClinVarConfig>) => updateTrack({ config: patch });
@@ -173,15 +178,7 @@ function VariantSettings({ track: { config }, updateTrack }: Settings) {
             }
           />
         )}
-        <TrackSettingsFieldRow>
-          <TrackSettingsNumberField
-            label="Row height"
-            min={1}
-            value={config.rowHeight}
-            validate={(value) => (value >= 1 ? undefined : "Enter at least 1 pixel.")}
-            onCommit={(rowHeight) => update({ rowHeight })}
-          />
-        </TrackSettingsFieldRow>
+        <TrackRowHeightSettings {...props} />
       </TrackSettingsSection>
     </>
   );

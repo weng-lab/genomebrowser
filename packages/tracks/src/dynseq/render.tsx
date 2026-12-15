@@ -1,8 +1,8 @@
-import { useBasePairDetail } from "@weng-lab/genomebrowser";
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useBasePairDetail, type TrackRendererProps } from "@weng-lab/genomebrowser";
 import { DenseBigWig, FullBigWig } from "../bigwig/render";
 import { createYScale, getViewportRange } from "../bigwig/helpers";
 import { createGenomicXScale } from "../shared/coordinates";
+import { useFeatureEvents } from "../shared/featureEvents";
 import { ValueLabels } from "../shared/ValueLabels";
 import { NUCLEOTIDE_COLORS, NUCLEOTIDE_GLYPHS } from "./glyphs";
 import type { DynseqData, DynseqPoint } from "./types";
@@ -56,8 +56,7 @@ export function DenseDynseq(props: Props) {
 }
 
 function SequenceDynseq({ config, data, region, visibleRegion, width, height }: Props) {
-  const tooltip = useTooltip<DynseqPoint, DynseqConfig>();
-  const interaction = useInteraction<DynseqPoint>();
+  const events = useFeatureEvents<DynseqPoint, DynseqConfig>();
   const range = getViewportRange(config, data.signal, visibleRegion, region, width);
   const y = createYScale(range, height);
   const clamp = (value: number) => Math.max(range.min, Math.min(range.max, value));
@@ -93,14 +92,11 @@ function SequenceDynseq({ config, data, region, visibleRegion, width, height }: 
             width={cellWidth}
             height={height}
             fill="transparent"
-            onMouseEnter={(event) => {
-              tooltip.show(point, event);
-              interaction?.onHover?.(point);
-            }}
-            onMouseLeave={() => {
-              tooltip.hide();
-              interaction?.onLeave?.(point);
-            }}
+            {...events(
+              point,
+              `${point.base} at ${region.chromosome}:${point.position + 1}`,
+              point.position >= visibleRegion.start && point.position < visibleRegion.end,
+            )}
           />
         </g>
       ))}
