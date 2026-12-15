@@ -2,10 +2,8 @@ import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { vi } from "vitest";
 import { accountSettingsSchema, agentPreferencesSchema } from "../features/account/settings";
 import { maxSessionBytes } from "../features/browser/limits";
-import { findLibraryOrigins } from "../features/collections/library";
 import {
   defaultCollectionName,
-  libraryOriginsInputSchema,
   type Collection,
   type NewTrack,
 } from "../features/collections/schema";
@@ -303,11 +301,6 @@ export function installSessionServer() {
       return json({ text: server.agentPreferences.get(owner) ?? "" });
     }
     if (url.pathname.startsWith("/api/collections")) return collectionsRoute(url, init);
-    if (url.pathname === "/api/library/origins") {
-      // The Library's files are in the app, so the real lookup answers, as the route does.
-      const { assembly, files } = libraryOriginsInputSchema.parse(JSON.parse(init.body as string));
-      return json({ origins: await findLibraryOrigins(assembly, files) });
-    }
     const settings = url.pathname === "/api/account/settings";
     if (!settings && !url.pathname.startsWith("/api/sessions"))
       throw new Error(`Unexpected request ${input}`);

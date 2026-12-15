@@ -295,21 +295,17 @@ it("saves copies of the session's file tracks to the default collection", async 
   expect(labeled("Coordinates")).toBeNull();
   await click(button("Save 2 tracks"));
 
-  // The server's first lookup of where tracks came from reads every Library file.
-  await vi.waitFor(() => expect(server.collections).toHaveLength(1), { timeout: 4000 });
+  await vi.waitFor(() => expect(server.collections).toHaveLength(1));
   expect(server.collections[0]).toMatchObject({
     name: "Default collection",
     tracks: [
-      {
-        entry: { type: "gene", base: { title: "GENCODE 50 basic" } },
-        origin: "gencode-genes::gencode-50-basic",
-      },
-      {
-        entry: { type: "ccre-bigbed", base: { title: "Human cCREs" } },
-        origin: "ccres::registry",
-      },
+      { entry: { type: "gene", base: { title: "GENCODE 50 basic" } } },
+      { entry: { type: "ccre-bigbed", base: { title: "Human cCREs" } } },
     ],
   });
+  // Copies of Library tracks keep no link to the Library: tracks pair by file.
+  for (const track of server.collections[0].tracks)
+    expect(Object.keys(track).toSorted()).toEqual(["entry", "id"]);
   await vi.waitFor(() => expect(document.body.textContent).toContain("Default collection2 tracks"));
   expect(document.body.textContent).toContain("Added 2 tracks to Default collection");
   expect(labeled("Open Default collection in Collections")?.getAttribute("href")).toBe(

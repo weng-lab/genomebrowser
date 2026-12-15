@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { trackEntrySchema, type TrackEntry } from "./schema";
-import { trackFile } from "./trackFile";
 import { collections as encodeCollections } from "./library/encode/index";
 import { collections as mohdCollections } from "./library/mohd/index";
 
@@ -50,9 +49,9 @@ type IndexEntry = Omit<LibraryCollection, "group"> & {
  * The Library's groups, in the order the tree lists them, and their collections, with what the
  * page shows before a collection's tracks load. Library files are large, so each loads on its own
  * when needed. Groups are only for display: track IDs don't name them, so collections can move
- * between groups. Collection IDs are permanent, since copies record them in their origin. Add a
- * file here; a test checks each entry against its file. Generated collections, in a folder per
- * source, come with their own index, which their script writes.
+ * between groups. Keep collection IDs stable: the Collections page's URLs name them. Add a file
+ * here; a test checks each entry against its file. Generated collections, in a folder per source,
+ * come with their own index, which their script writes.
  */
 const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
   {
@@ -196,81 +195,4 @@ export async function readLibraryCollection(id: string): Promise<LibraryContents
     })),
     grouping,
   };
-}
-
-/** Library collections `findLibraryTracks` has read, by ID, so the server parses each file once. */
-const readCollections = new Map<string, Promise<LibraryContents>>();
-
-function readOnce(id: string) {
-  let read = readCollections.get(id);
-  if (!read) {
-    read = readLibraryCollection(id);
-    readCollections.set(id, read);
-    // Forgotten on failure, so the next lookup tries again.
-    void read.catch(() => readCollections.delete(id));
-  }
-  return read;
-}
-
-/**
- * The Library tracks that qualified track IDs name, with their collection's assembly, reading
- * each collection named once and keeping it for later lookups. IDs that name no Library track are
- * left out.
- */
-export async function findLibraryTracks(
-  ids: readonly string[],
-): Promise<Map<string, LibraryTrack & { assembly: string }>> {
-  const wanted = new Set(ids);
-  const named = new Set(ids.map((id) => id.split("::")[0]));
-  const collections = libraryCollections().filter(({ id }) => named.has(id));
-  const found = new Map<string, LibraryTrack & { assembly: string }>();
-  for (const { id, assembly } of collections) {
-    for (const track of (await readOnce(id)).tracks) {
-      if (wanted.has(track.id)) found.set(track.id, { ...track, assembly });
-    }
-  }
-  return found;
-}
-
-/** Each assembly's Library tracks by the file they show, built once from its Library files. */
-const tracksByFile = new Map<string, Promise<ReadonlyMap<string, string>>>();
-
-async function libraryFiles(assembly: string): Promise<ReadonlyMap<string, string>> {
-  const byFile = new Map<string, string>();
-  for (const { id } of libraryCollections(assembly)) {
-    for (const track of (await readOnce(id)).tracks) {
-      const file = trackFile(track.entry);
-      if (file !== undefined && !byFile.has(file)) byFile.set(file, track.id);
-    }
-  }
-  return byFile;
-}
-
-/**
- * The qualified IDs of the assembly's Library tracks that show `files`, by file as `trackFile`
- * names it: the origin a copy of a session track records. Files no Library track shows are left
- * out; when several do, the first in the index's order. Reads every Library file of the assembly
- * the first time, so the browser never has to.
- */
-export async function findLibraryOrigins(
-  assembly: string,
-  files: readonly string[],
-): Promise<Record<string, string>> {
-  // Assemblies the Library has nothing for find nothing, and aren't kept, so the route's callers
-  // can't grow the cache with names of their own.
-  if (libraryCollections(assembly).length === 0) return {};
-  let built = tracksByFile.get(assembly);
-  if (!built) {
-    built = libraryFiles(assembly);
-    tracksByFile.set(assembly, built);
-    // Forgotten on failure, so the next lookup tries again.
-    void built.catch(() => tracksByFile.delete(assembly));
-  }
-  const byFile = await built;
-  return Object.fromEntries(
-    files.flatMap((file) => {
-      const id = byFile.get(file);
-      return id === undefined ? [] : [[file, id]];
-    }),
-  );
 }

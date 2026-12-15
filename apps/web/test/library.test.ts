@@ -3,8 +3,6 @@ import { validateTrackCollection } from "@weng-lab/genomebrowser";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
 import { describe, expect, it } from "vitest";
 import {
-  findLibraryOrigins,
-  findLibraryTracks,
   libraryCollections,
   libraryTrackSetTitle,
   loadLibraryFile,
@@ -46,24 +44,13 @@ describe("Library", () => {
     }
   });
 
-  it("names each track by its qualified track ID, and finds tracks by it", async () => {
+  it("names each track by its qualified track ID", async () => {
     const { tracks } = await readLibraryCollection("encode-aggregate-signals");
     expect(new Set(tracks.map(({ id }) => id)).size).toBe(tracks.length);
     expect(tracks[0]).toMatchObject({
       id: "encode-aggregate-signals::dnase",
       collectionId: "encode-aggregate-signals",
       entry: { type: "bigwig", base: { title: "Aggregate DNase, all ENCODE biosamples" } },
-    });
-
-    const found = await findLibraryTracks([
-      "encode-aggregate-signals::dnase",
-      "encode-aggregate-signals::missing",
-      "missing::dnase",
-    ]);
-    expect([...found.keys()]).toEqual(["encode-aggregate-signals::dnase"]);
-    expect(found.get("encode-aggregate-signals::dnase")).toMatchObject({
-      assembly: "hg38",
-      entry: { base: { title: "Aggregate DNase, all ENCODE biosamples" } },
     });
   });
 
@@ -86,30 +73,11 @@ describe("Library", () => {
     expect(libraryTrackSetTitle([])).toBeUndefined();
   });
 
-  it("parses a Library file once for every lookup that names it", async () => {
-    const id = "encode-aggregate-signals::dnase";
-    const first = await findLibraryTracks([id]);
-    const second = await findLibraryTracks([id, "encode-aggregate-signals::atac"]);
-    // The same parsed entry, not one parsed again.
-    expect(second.get(id)?.entry).toBe(first.get(id)?.entry);
-  });
-
-  it("finds the Library tracks that show a session's files, matching a methylC track by every file", async () => {
-    const [dnase] = (await readLibraryCollection("encode-aggregate-signals")).tracks;
+  it("names a methylC track's file by all of its files, so swapped strands show other data", async () => {
     const [methylc] = (await readLibraryCollection("mohd-wgbs")).tracks;
     const { plusStrand, minusStrand } = (
       methylc.entry.config as { urls: Record<string, Record<string, { url: string }>> }
     ).urls;
-    const file = (track: { type: string; config: unknown }) => trackFile(track) ?? "";
-
-    expect(
-      await findLibraryOrigins("hg38", [
-        file(dnase.entry),
-        file(methylc.entry),
-        "bigwig https://example.test/other.bw",
-      ]),
-    ).toEqual({ [file(dnase.entry)]: dnase.id, [file(methylc.entry)]: methylc.id });
-    // The same files with the strands' CpG files swapped show other data.
     const swapped = {
       type: "methylc",
       config: {
@@ -119,7 +87,8 @@ describe("Library", () => {
         },
       },
     };
-    expect(await findLibraryOrigins("hg38", [file(swapped)])).toEqual({});
-    expect(await findLibraryOrigins("mm10", [file(dnase.entry)])).toEqual({});
+    expect(trackFile(methylc.entry)).toContain(plusStrand.cpg.url);
+    expect(trackFile(methylc.entry)).toContain(minusStrand.cpg.url);
+    expect(trackFile(swapped)).not.toBe(trackFile(methylc.entry));
   });
 });
