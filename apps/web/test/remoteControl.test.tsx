@@ -7,6 +7,7 @@ import { act, useLayoutEffect } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import { maxSessionTracks } from "../features/browser/limits";
+import type { Collection, TrackEntry } from "../features/collections/schema";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { useSession } from "../features/sessions/SessionProvider";
 import { installSessionServer, type SessionServer } from "./sessionServer";
@@ -371,6 +372,15 @@ it("rejects unknown, server-only, invalid, and expired commands on the tab strea
       params: { region: { chromosome: "chr1", start: 1000, end: 2000 } },
     }),
   );
+  // Account commands run on the server too.
+  await act(async () =>
+    latest().send({
+      commandId,
+      name: "list_collections",
+      expiresAt: Date.now() + 5000,
+      params: {},
+    }),
+  );
   await act(async () =>
     latest().send({
       commandId,
@@ -380,10 +390,11 @@ it("rejects unknown, server-only, invalid, and expired commands on the tab strea
     }),
   );
   await addTracks([{ url: `${dataHost}/signal.bw` }], Date.now() - 1000);
-  expect(server.replies).toHaveBeenCalledTimes(3);
+  expect(server.replies).toHaveBeenCalledTimes(4);
   expect(reply(0).result).toMatchObject({ ok: false, code: "UNKNOWN_COMMAND" });
   expect(reply(1).result).toMatchObject({ ok: false, code: "UNKNOWN_COMMAND" });
-  expect(reply(2).result).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
+  expect(reply(2).result).toMatchObject({ ok: false, code: "UNKNOWN_COMMAND" });
+  expect(reply(3).result).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
   expect(savedTracks().map(({ base }) => base.title)).toEqual(startingTitles);
 });
 
@@ -703,6 +714,121 @@ it("refuses a batch the session has no room for, including batches that finish c
   await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(4));
   expect(reply(3).result).toEqual(refused(maxSessionTracks, 1));
   await vi.waitFor(() => expect(savedTracks()).toHaveLength(maxSessionTracks));
+});
+
+const addFromCollections = (trackIds: string[]) =>
+  act(async () =>
+    latest().send({
+      commandId: crypto.randomUUID(),
+      name: "add_collection_tracks",
+      expiresAt: Date.now() + 5000,
+      params: { trackIds },
+    }),
+  );
+const liverSignal: TrackEntry = {
+  type: "bigwig",
+  base: { title: "Liver H3K27ac", display: "full", height: 50, color: "#06da93" },
+  config: { url: `${dataHost}/liver-h3k27ac.bigWig` },
+  metadata: { Assay: "ChIP-seq", Target: "H3K27ac" },
+};
+function liverWork(): Collection {
+  return {
+    id: crypto.randomUUID(),
+    assembly: "hg38",
+    name: "Liver work",
+    isDefault: false,
+    tracks: [{ id: crypto.randomUUID(), entry: liverSignal }],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+}
+
+it("adds tracks from the user's collections and the Library for the agent, skipping files the session shows", async () => {
+  const mine = liverWork();
+  server.collections = [mine];
+  await enableRemoteControl();
+
+  // The session starts with GENCODE 50 basic, the Library's file.
+  await addFromCollections([
+    mine.tracks[0].id,
+    "gencode-genes::gencode-50-basic",
+    "gencode-genes::gencode-40-comprehensive",
+  ]);
+
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  const { result } = reply();
+  expect(result).toEqual({
+    ok: true,
+    value: {
+      added: [
+        { id: expect.any(String), title: "Liver H3K27ac", type: "bigwig" },
+        { id: expect.any(String), title: "GENCODE 40 comprehensive", type: "gene" },
+      ],
+      skipped: [{ id: "gencode-genes::gencode-50-basic", title: "GENCODE 50 basic", type: "gene" }],
+    },
+  });
+  const [signal, genes] = result.value.added as { id: string }[];
+  // The reply waited for the save, so the saved session has them, below its own tracks.
+  expect(savedTracks().slice(startingTitles.length)).toEqual([
+    {
+      ...liverSignal,
+      base: { ...liverSignal.base, id: signal.id },
+      // The track module fills in the settings the entry leaves out.
+      config: expect.objectContaining(liverSignal.config),
+      source: "user",
+    },
+    expect.objectContaining({
+      type: "gene",
+      base: expect.objectContaining({ id: genes.id, title: "GENCODE 40 comprehensive" }),
+      // Library tracks keep their data source fixed, as they do when the user adds them.
+      source: "host",
+    }),
+  ]);
+});
+
+it("adds no collection tracks when the agent names one the session's assembly doesn't have", async () => {
+  server.collections = [liverWork()];
+  await enableRemoteControl();
+  const unknown = crypto.randomUUID();
+
+  await addFromCollections(["gencode-genes::gencode-40-comprehensive", unknown, "nowhere::track"]);
+
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  expect(reply().result).toEqual({
+    ok: false,
+    code: "TRACK_NOT_FOUND",
+    error: `No hg38 collection track has the ID ${unknown} and nowhere::track. Use IDs from find_collection_tracks.`,
+  });
+  expect(savedTracks().map(({ base }) => base.title)).toEqual(startingTitles);
+});
+
+it("adds every track of NCBI RefSeq for the agent as one track set, as the Collections page does", async () => {
+  await enableRemoteControl();
+  const savedSets = () => server.stored.get(alpha)!.snapshot.trackSets ?? [];
+
+  // One track goes in on its own.
+  await addFromCollections(["ncbi-refseq::curated"]);
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  expect(savedSets()).toEqual([]);
+
+  // The whole collection groups the new track with the one the session shows.
+  await addFromCollections(["ncbi-refseq::curated", "ncbi-refseq::all"]);
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(2));
+  expect(reply(1).result).toMatchObject({
+    ok: true,
+    value: {
+      added: [{ title: "RefSeq All" }],
+      skipped: [{ id: "ncbi-refseq::curated", title: "RefSeq Curated" }],
+    },
+  });
+  const refSeq = savedTracks()
+    .filter(({ base }) => base.title.startsWith("RefSeq"))
+    .map(({ base }) => base.id);
+  expect(refSeq).toHaveLength(2);
+  // The reply waited for the save, so the saved session has the set.
+  expect(savedSets()).toEqual([
+    expect.objectContaining({ title: "NCBI RefSeq", trackIds: refSeq }),
+  ]);
 });
 
 it("keeps saving while the command stream is unavailable, then reconnects", async () => {

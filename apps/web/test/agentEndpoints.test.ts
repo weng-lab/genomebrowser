@@ -11,6 +11,7 @@ import { readCommandStream, testRedisUrl } from "./redis";
 import { issueBindProof } from "../features/agent/server/bindProof";
 import { browserCommands } from "../features/browser/commands";
 import { addTracksFromUrls } from "../features/browser/commands/addTracksFromUrls";
+import { collectionCommands } from "../features/collections/commands";
 import { controlCommands } from "../features/mcp/commands";
 import { issueCommandCredential } from "../features/mcp/server/credential";
 import { createTestDatabase, snapshot, testServerUrl } from "./sessionFixtures";
@@ -19,7 +20,7 @@ import { createTestDatabase, snapshot, testServerUrl } from "./sessionFixtures";
 // Redis are real. An MCP client calls the MCP route; a tab is a reader of the
 // commands route's stream that replies through the same route, as the browser does.
 
-const agentCommands = [...browserCommands, ...controlCommands] as const;
+const agentCommands = [...browserCommands, ...controlCommands, ...collectionCommands] as const;
 
 const mcp = await import("../app/api/mcp/route");
 const agentAuth = await import("../app/api/sessions/[id]/agent-auth/route");
@@ -30,6 +31,7 @@ const eventsRoute = await import("../app/api/sessions/[id]/events/route");
 const sessions = await import("../app/api/sessions/route");
 const sessionById = await import("../app/api/sessions/[id]/route");
 const settings = await import("../app/api/account/settings/route");
+const collections = await import("../app/api/collections/route");
 const preferences = await import("../app/api/account/agent-preferences/route");
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
@@ -285,6 +287,62 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
 
     c1.abort();
     c2.abort();
+    await client.close();
+  });
+
+  it("runs collection tools on the server for the session's assembly, with 0 tabs open", async () => {
+    const id = await createSession("user_alice");
+    await signIn("user_alice");
+    const created = await collections.POST(
+      new Request("http://localhost/api/collections", {
+        method: "POST",
+        body: JSON.stringify({
+          assembly: "hg38",
+          name: "Liver work",
+          tracks: [
+            {
+              entry: {
+                type: "bigwig",
+                base: { title: "Liver H3K27ac", display: "full", height: 50, color: "#06da93" },
+                config: { url: "https://data.example.test/liver-h3k27ac.bigWig" },
+                metadata: { Assay: "ChIP-seq" },
+              },
+            },
+          ],
+        }),
+      }),
+    );
+    const mine = (await created.json()) as { id: string; tracks: { id: string }[] };
+    const client = await agent("user_alice");
+
+    const listed = await client.callTool({
+      name: "list_collections",
+      arguments: { sessionId: id },
+    });
+    expect(listed.structuredContent).toMatchObject({
+      assembly: "hg38",
+      collections: expect.arrayContaining([
+        { id: mine.id, name: "Liver work", source: "mine", trackCount: 1 },
+        expect.objectContaining({ id: "gencode-genes", source: "library", group: "GENCODE" }),
+      ]),
+    });
+    const found = await client.callTool({
+      name: "find_collection_tracks",
+      arguments: { sessionId: id, query: "liver", metadata: { Assay: "ChIP-seq" }, limit: 1 },
+    });
+    // The Library's liver ChIP-seq tracks match too; the user's collections come first.
+    expect(found.structuredContent).toMatchObject({
+      total: expect.any(Number),
+      tracks: [{ id: mine.tracks[0].id, collectionId: mine.id, title: "Liver H3K27ac" }],
+    });
+    expect((found.structuredContent as { total: number }).total).toBeGreaterThan(1);
+
+    // Another user's agent sees neither the session nor the collection.
+    const mallory = await agent("user_mallory");
+    expect(
+      await mallory.callTool({ name: "list_collections", arguments: { sessionId: id } }),
+    ).toMatchObject({ isError: true, content: [{ text: "NOT_FOUND: Session not found" }] });
+    await mallory.close();
     await client.close();
   });
 

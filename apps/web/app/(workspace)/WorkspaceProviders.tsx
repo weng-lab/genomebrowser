@@ -1,19 +1,32 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { RemoteControlProvider } from "../../features/mcp/RemoteControlProvider";
 import { BrowserSvgProvider } from "../../features/browser/BrowserSvg";
 import { CollectionsProvider } from "../../features/collections/CollectionsProvider";
-import { useBrowserCommandRunner } from "../../features/browser/useBrowserCommandRunner";
+import { createCollectionsCommandRunner } from "../../features/collections/commandRunner";
+import {
+  useBrowserCommandRunner,
+  type BrowserCommandRunnerFactory,
+} from "../../features/browser/useBrowserCommandRunner";
+import { composeCommandRunners } from "../../platform/commands";
 import { SessionProvider } from "../../features/sessions/SessionProvider";
 import { WorkspaceSkeleton } from "../../shared/workspace/WorkspaceSkeleton";
 
 function BrowserRemoteControl({ children }: { children: ReactNode }) {
   const { createRunner, dialog } = useBrowserCommandRunner();
+  // Collections commands add tracks to the same session's stores as the browser's commands.
+  const createCommandRunner = useCallback<BrowserCommandRunnerFactory>(
+    (stores) =>
+      composeCommandRunners([createRunner(stores), createCollectionsCommandRunner(stores)]),
+    [createRunner],
+  );
   return (
     <>
-      <RemoteControlProvider createCommandRunner={createRunner}>{children}</RemoteControlProvider>
+      <RemoteControlProvider createCommandRunner={createCommandRunner}>
+        {children}
+      </RemoteControlProvider>
       {dialog}
     </>
   );

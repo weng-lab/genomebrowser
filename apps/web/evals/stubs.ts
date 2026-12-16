@@ -39,6 +39,21 @@ export const browser: ToolStub[] = [
     tool: tool("export_image"),
     outcome: { response: { filename: "view.png", format: "png", width: 2000, height: 800 } },
   },
+  {
+    id: "list-collections",
+    tool: tool("list_collections"),
+    outcome: { response: { assembly: "hg38", collections: [] } },
+  },
+  {
+    id: "find-collection-tracks",
+    tool: tool("find_collection_tracks"),
+    outcome: { response: { total: 0, tracks: [], fields: [] } },
+  },
+  {
+    id: "add-collection-tracks",
+    tool: tool("add_collection_tracks"),
+    outcome: { response: { added: [], skipped: [] } },
+  },
   { id: "take-control", tool: tool("take_control"), outcome: { response: { held: true } } },
   { id: "release-control", tool: tool("release_control"), outcome: { response: { held: false } } },
 ];

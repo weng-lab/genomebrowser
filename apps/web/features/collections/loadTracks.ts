@@ -6,13 +6,15 @@ import { limitFailure } from "../browser/urlTracks";
 /** A collection or Library track to load into the open session. */
 export type TrackToLoad = { entry: TrackEntry; library: boolean };
 
-export type LoadOutcome =
+export type LoadOutcome<T extends TrackToLoad = TrackToLoad> =
   | {
       ok: true;
       /** The titles of the tracks added, in order. */
       added: string[];
       /** The session's IDs for the tracks added, in order. */
       ids: string[];
+      /** The tracks given that were added, in order. */
+      loaded: T[];
       skipped: number;
     }
   | { ok: false; code: string; error: string };
@@ -46,14 +48,14 @@ export function planLoad<T extends { entry: TrackEntry }>(
  * the ones added and the session's tracks of the batch's files that no set holds yet. A set needs
  * two tracks, so with fewer there's none.
  */
-export function loadTracks(
+export function loadTracks<T extends TrackToLoad>(
   trackStore: TrackStoreInstance,
-  tracks: readonly TrackToLoad[],
+  tracks: readonly T[],
   trackSet?: { title: string },
-): LoadOutcome {
+): LoadOutcome<T> {
   const state = trackStore.getState();
   const { fresh, skipped } = planLoad(state.tracks, tracks);
-  if (fresh.length === 0) return { ok: true, added: [], ids: [], skipped };
+  if (fresh.length === 0) return { ok: true, added: [], ids: [], loaded: [], skipped };
   const refused = limitFailure(trackStore, fresh.length);
   if (refused) return refused;
   const added = fresh.map(
@@ -81,6 +83,7 @@ export function loadTracks(
     ok: true,
     added: added.map(({ base }) => base.title),
     ids: added.map(({ base }) => base.id),
+    loaded: fresh,
     skipped,
   };
 }
