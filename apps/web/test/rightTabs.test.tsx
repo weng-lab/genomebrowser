@@ -5,7 +5,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { setTestPathname } from "./workspaceFixture";
-import { useOpenTab, useShownTab } from "../shared/workspace/panels/rightTabs";
+import { useKeepTab, useOpenTab, useShownTab } from "../shared/workspace/panels/rightTabs";
 import { useTabMemory } from "../shared/workspace/panels/tabMemory";
 import { Workspace } from "../shared/workspace/Workspace";
 import { WorkspacePage } from "../shared/workspace/WorkspacePage";
@@ -49,6 +49,20 @@ function RememberedCounter({ name }: { name: string }) {
   return <button onClick={() => setCount(count + 1)}>{`${name} ${count}`}</button>;
 }
 
+/** A draft its tab holds until applied, so editing it keeps the tab, as Sort tracks does. */
+function Draft() {
+  const keepTab = useKeepTab();
+  const [edits, setEdits] = useState(0);
+  return (
+    <button
+      onClick={() => {
+        setEdits(edits + 1);
+        keepTab();
+      }}
+    >{`Draft ${edits}`}</button>
+  );
+}
+
 const TITLES: Record<string, string> = {
   assist: "Assist",
   settings: "Settings",
@@ -63,7 +77,7 @@ function Opener() {
   return (
     <>
       <output>{shownTab ?? "none"}</output>
-      {["settings", "download", "sort", "item/a", "item/b"].map((id) => (
+      {["settings", "download", "sort", "item/a", "item/b", "draft"].map((id) => (
         <button key={id} onClick={() => openTab(id)}>{`Open ${id}`}</button>
       ))}
     </>
@@ -73,6 +87,7 @@ function Opener() {
 /** The items the page builds a tab for, as it would one per track. */
 let items = new Set(["a", "b"]);
 const buildItemTab = (id: string) => {
+  if (id === "draft") return { id, title: "Draft", icon: <span />, children: <Draft /> };
   const item = id.startsWith("item/") ? id.slice("item/".length) : undefined;
   if (!item || !items.has(item)) return undefined;
   return { id, title: `Item ${item}`, icon: <span />, children: <Counter name={`Item ${item}`} /> };
@@ -130,6 +145,27 @@ const clickText = (text: string) =>
       .click(),
   );
 const close = (title: string) => click(`#right-panel [title="Close ${title}"]`);
+const tabElement = (title: string) =>
+  [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
+    (tab) => tab.textContent === title,
+  )!;
+const doubleClick = (element: Element) =>
+  act(() => {
+    element.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  });
+/** The titles of the open tabs that are previews. */
+const previews = () =>
+  [...container.querySelectorAll('#right-panel [role="tab"][data-preview]')].map(
+    (tab) => tab.textContent,
+  );
+/** Keeps the shown tab, as double-clicking it does, so the next tab opens beside it. */
+const keepShown = () =>
+  doubleClick(container.querySelector('#right-panel [role="tab"][aria-selected="true"]')!);
+/** Opens a tab from elsewhere on the page and keeps it. */
+const openKept = (id: string) => {
+  clickText(`Open ${id}`);
+  keepShown();
+};
 const mainButton = "header button[aria-pressed]";
 const panelToggle = 'button[aria-keyshortcuts="Control+Alt+b"]';
 const newTab = '#right-panel button[aria-label="New tab"]';
@@ -182,7 +218,7 @@ it("starts hidden on the launcher, with the main tab's content already mounted",
 it("tells the page which tab shows, and none while the panel is hidden", () => {
   render();
   expect(shownTab()).toBe("none");
-  clickText("Open item/a");
+  openKept("item/a");
   expect(shownTab()).toBe("item/a");
   clickText("Open item/b");
   expect(shownTab()).toBe("item/b");
@@ -200,6 +236,7 @@ it("shows requested tabs once, including when the panel was hidden", () => {
   expect(panelHidden()).toBe(false);
   expect(tabs()).toEqual(["Settings"]);
 
+  keepShown();
   click(mainButton);
   click(panelToggle);
   expect(panelHidden()).toBe(true);
@@ -209,6 +246,124 @@ it("shows requested tabs once, including when the panel was hidden", () => {
   expect(tabs()).toEqual(["Settings", "Assist"]);
   expect(selected()).toBe("Settings");
   expect(shownContent()).toBe("Settings 0");
+});
+
+it("opens a tab as a preview, which the next tab opened while it shows replaces in place", () => {
+  setup();
+  // The main tab is never a preview.
+  expect(previews()).toEqual([]);
+  clickText("Open settings");
+  expect(previews()).toEqual(["Settings"]);
+  clickText("Open download");
+  expect(tabs()).toEqual(["Assist", "Download"]);
+  expect(previews()).toEqual(["Download"]);
+  expect(shownContent()).toBe("Download 0");
+
+  // Double-clicking keeps it, so the next tab opens beside it, as a preview.
+  doubleClick(tabElement("Download"));
+  expect(previews()).toEqual([]);
+  clickText("Open sort");
+  expect(tabs()).toEqual(["Assist", "Download", "Sort"]);
+  expect(previews()).toEqual(["Sort"]);
+  // A tab opened while a kept one shows opens beside it too, so previews can add up.
+  click('#right-panel [role="tab"]:nth-child(2)');
+  clickText("Open settings");
+  expect(tabs()).toEqual(["Assist", "Download", "Sort", "Settings"]);
+  expect(previews()).toEqual(["Sort", "Settings"]);
+  // Opening an open preview shows it and leaves it a preview.
+  clickText("Open sort");
+  expect(selected()).toBe("Sort");
+  expect(previews()).toEqual(["Sort", "Settings"]);
+});
+
+it("opens the tab chosen in the launcher beside the preview that showed, as a second preview", () => {
+  render();
+  clickText("Open settings");
+  click(newTab);
+  expect(tabs()).toEqual(["Settings", "New tab"]);
+  launch("Download");
+  expect(tabs()).toEqual(["Settings", "Download"]);
+  expect(previews()).toEqual(["Settings", "Download"]);
+  // The launcher is no preview itself.
+  click(newTab);
+  expect(previews()).toEqual(["Settings", "Download"]);
+});
+
+it("offers to keep the shown preview under the strip, and moves focus to the kept tab", () => {
+  setup();
+  const keepButton = () =>
+    [...container.querySelectorAll<HTMLButtonElement>("#right-panel button")].find(
+      (button) => button.textContent === "Keep open",
+    );
+  // Only a shown preview has the bar.
+  expect(keepButton()).toBeUndefined();
+  clickText("Open settings");
+  expect(container.querySelector("#right-panel")!.textContent).toContain(
+    "Preview: the next tab replaces it",
+  );
+  click('#right-panel [role="tab"]');
+  expect(keepButton()).toBeUndefined();
+  click('#right-panel [role="tab"]:nth-child(2)');
+
+  act(() => keepButton()!.click());
+  expect(previews()).toEqual([]);
+  expect(keepButton()).toBeUndefined();
+  expect(document.activeElement?.textContent).toBe("Settings");
+});
+
+it("keeps the shown preview with Enter, and describes previews to assistive technology", () => {
+  render();
+  clickText("Open settings");
+  const settings = tabElement("Settings");
+  expect(settings.getAttribute("aria-keyshortcuts")).toContain("Enter");
+  const hint = document.getElementById(settings.getAttribute("aria-describedby")!);
+  expect(hint?.textContent).toContain(
+    "To keep it, double-click it, or press Enter while it shows.",
+  );
+  // Only the tabs it describes read it, not someone reading through the panel.
+  expect(hint?.hidden).toBe(true);
+
+  act(() => {
+    settings.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  expect(previews()).toEqual([]);
+  expect(settings.hasAttribute("aria-describedby")).toBe(false);
+  expect(settings.getAttribute("aria-keyshortcuts")).not.toContain("Enter");
+});
+
+it("keeps a preview once the user edits a draft only the tab holds", () => {
+  render();
+  clickText("Open draft");
+  expect(previews()).toEqual(["Draft"]);
+  clickText("Draft 0");
+  expect(previews()).toEqual([]);
+
+  // The next tab opens beside it rather than discarding the draft.
+  clickText("Open settings");
+  expect(tabs()).toEqual(["Draft", "Settings"]);
+  click('#right-panel [role="tab"]');
+  expect(shownContent()).toBe("Draft 1");
+});
+
+it("opens a closed preview's id again as a preview, and restores a save without previews as kept tabs", () => {
+  render(undefined, "alpha");
+  clickText("Open settings");
+  keepShown();
+  close("Settings");
+  clickText("Open settings");
+  expect(previews()).toEqual(["Settings"]);
+
+  // Tabs saved before previews existed.
+  reload();
+  localStorage.setItem(
+    "workspace:right-panel-tabs",
+    JSON.stringify({
+      beta: { open: ["sort", "download"], active: "sort", visible: true, memory: {}, savedAt: 1 },
+    }),
+  );
+  render(undefined, "beta");
+  expect(tabs()).toEqual(["Sort", "Download"]);
+  expect(previews()).toEqual([]);
 });
 
 it("keeps open tabs' state while another shows, and discards it when a tab closes", () => {
@@ -228,7 +383,7 @@ it("keeps open tabs' state while another shows, and discards it when a tab close
 it("reopens a closed main tab as it was from the title row's button", () => {
   setup();
   clickText("Assist 0");
-  clickText("Open settings");
+  openKept("settings");
   click('#right-panel [role="tab"]');
   close("Assist");
   expect(tabs()).toEqual(["Settings"]);
@@ -240,7 +395,7 @@ it("reopens a closed main tab as it was from the title row's button", () => {
 
 it("shows the next tab when the shown one closes, then the launcher, and hides the panel when it closes", () => {
   setup();
-  clickText("Open settings");
+  openKept("settings");
   clickText("Open download");
   click('#right-panel [role="tab"]:nth-child(2)');
   expect(selected()).toBe("Settings");
@@ -266,8 +421,8 @@ it("shows the next tab when the shown one closes, then the launcher, and hides t
 
 it("shows the closed tab's visible neighbor after another open tab drops out of the page", () => {
   setup();
-  clickText("Open download");
-  clickText("Open settings");
+  openKept("download");
+  openKept("settings");
   clickText("Open sort");
   clickText("Open download");
   expect(tabs()).toEqual(["Assist", "Download", "Settings", "Sort"]);
@@ -287,8 +442,8 @@ it("shows the closed tab's visible neighbor after another open tab drops out of 
 
 it("shows the next tab and moves focus to it when the shown tab drops out with focus inside", () => {
   setup();
-  clickText("Open download");
-  clickText("Open settings");
+  openKept("download");
+  openKept("settings");
   clickText("Open sort");
   click('#right-panel [role="tab"]:nth-child(3)');
   expect(selected()).toBe("Settings");
@@ -463,7 +618,7 @@ it("closes every tab but the main one when the page's scope changes, keeping the
   render(undefined, "alpha");
   click(mainButton);
   clickText("Assist 0");
-  clickText("Open settings");
+  openKept("settings");
   clickText("Open download");
   expect(tabs()).toEqual(["Assist", "Settings", "Download"]);
 
@@ -495,7 +650,7 @@ it("moves focus to a tab opened from elsewhere on the page, but not when its own
 
 it("moves the focused tab with Alt+Shift+Left and Right, keeping its state and the launcher last", () => {
   setup();
-  clickText("Open settings");
+  openKept("settings");
   clickText("Settings 0");
   clickText("Open download");
   click(newTab);
@@ -570,9 +725,9 @@ it("keeps what each tab remembers after it closes, for each scope", () => {
 
 it("restores each scope's tabs, their order, the shown tab, the panel, and what tabs remembered", () => {
   render(undefined, "alpha");
-  clickText("Open sort");
+  openKept("sort");
   clickText("Sort 0");
-  clickText("Open download");
+  openKept("download");
   clickText("Open item/a");
   const sort = [...container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')].find(
     (tab) => tab.textContent === "Sort",
@@ -602,6 +757,8 @@ it("restores each scope's tabs, their order, the shown tab, the panel, and what 
   expect(panelHidden()).toBe(false);
   expect(tabs()).toEqual(["Download", "Sort", "Item a"]);
   expect(selected()).toBe("Download");
+  // Which tabs are previews too.
+  expect(previews()).toEqual(["Item a"]);
 
   // A reload restores them too, and a tab whose item is gone drops out.
   items = new Set(["b"]);
@@ -658,7 +815,7 @@ it("restores nothing without a scope", () => {
 
 it("builds a tab the page does not list from its id, and drops it once it cannot be built", () => {
   render(undefined, "alpha");
-  clickText("Open item/a");
+  openKept("item/a");
   clickText("Open item/b");
   clickText("Item b 0");
   expect(tabs()).toEqual(["Item a", "Item b"]);

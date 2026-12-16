@@ -15,6 +15,7 @@ import {
 import { flushSync } from "react-dom";
 import { usePanelState } from "./panelState";
 import { readSavedTabs, saveTabs, type SavedTabs } from "./savedPanels";
+import { useTabId } from "./tabMemory";
 import { TabLauncher } from "./TabLauncher";
 import type { WorkspaceTab } from "../types";
 
@@ -25,10 +26,22 @@ import type { WorkspaceTab } from "../types";
  */
 const LAUNCHER = "workspace:new-tab";
 
-/** The right panel's open tab ids, in strip order, and the id of the one it shows. */
-type TabState = { open: readonly string[]; active: string | undefined };
+/**
+ * The right panel's open tab ids, in strip order, the id of the one it shows, and the open
+ * ones that are previews. A tab opens as a preview, as a file does in an editor, so browsing
+ * tools does not pile up tabs: while a preview shows, the next tab opens in its place. The user
+ * keeps a preview by double-clicking it.
+ */
+type TabState = {
+  open: readonly string[];
+  active: string | undefined;
+  previews: readonly string[];
+};
 type TabAction =
-  | { type: "open" | "select"; id: string }
+  /** `keep` opens the tab kept rather than as a preview, as the main tab always opens. */
+  | { type: "open"; id: string; keep: boolean }
+  /** `keep` turns a preview into a kept tab. */
+  | { type: "select" | "keep"; id: string }
   /** `available` is the ids the page lists or builds now, so the next tab is one the user can see. */
   | { type: "close"; id: string; available: ReadonlySet<string> }
   /** Moves `id` to the place of `over`, as dropping it there does. */
@@ -37,8 +50,8 @@ type TabAction =
   | { type: "rescope"; keep: string | undefined }
   /** Forgets tabs whose ids the page stopped offering, so they stay closed if offered again. */
   | { type: "forget"; ids: readonly string[] }
-  /** Replaces the tabs with ones saved for a scope. */
-  | { type: "restore"; saved: SavedTabs };
+  /** Replaces the tabs with ones saved for a scope. `main` is never a preview. */
+  | { type: "restore"; saved: SavedTabs; main: string };
 
 /**
  * The open tabs the page can still show, and the one that shows: the chosen one while it is
@@ -55,46 +68,85 @@ function visibleTabs(state: TabState, available: ReadonlySet<string>): TabState 
  */
 function keepOpen(state: TabState, keep: (id: string) => boolean): TabState {
   const open = state.open.filter(keep);
-  if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
+  if (open.length === 0 && state.open.length > 0) {
+    return { open: [LAUNCHER], active: LAUNCHER, previews: [] };
+  }
   if (state.active !== undefined && open.includes(state.active)) {
-    return { open, active: state.active };
+    return { ...state, open, active: state.active };
   }
   const index = state.active === undefined ? -1 : state.open.indexOf(state.active);
   const active =
     index === -1
       ? open[0]
       : (state.open.slice(index + 1).find(keep) ?? state.open.slice(0, index).findLast(keep));
-  return { open, active };
+  return { ...state, open, active };
 }
 
+/** Previews only ever name open tabs, so a closed tab's id opens again as a preview. */
 function reduce(state: TabState, action: TabAction): TabState {
+  const next = reduceTabs(state, action);
+  if (next === state) return state;
+  const open = new Set(next.open);
+  const previews = next.previews.filter((id) => open.has(id));
+  return previews.length === next.previews.length ? next : { ...next, previews };
+}
+
+function reduceTabs(state: TabState, action: TabAction): TabState {
   switch (action.type) {
     case "open": {
-      const { id } = action;
-      // The launcher is always last, so a tab added at the end takes its place.
-      const open = id === LAUNCHER ? state.open : state.open.filter((tab) => tab !== LAUNCHER);
-      return { open: open.includes(id) ? open : [...open, id], active: id };
+      const { id, keep } = action;
+      if (id === LAUNCHER) {
+        // The launcher is always last, and opening it never replaces a preview, so the tab
+        // chosen in it opens beside the one that showed.
+        const open = state.open.includes(id) ? state.open : [...state.open, id];
+        return { ...state, open, active: id };
+      }
+      // The launcher holds the place of the next tab, so whatever opens closes it.
+      const open = state.open.filter((tab) => tab !== LAUNCHER);
+      if (open.includes(id)) {
+        const previews = keep ? state.previews.filter((tab) => tab !== id) : state.previews;
+        return { open, active: id, previews };
+      }
+      const previews = keep ? state.previews : [...state.previews, id];
+      // A shown preview gives its place to the tab that opens next.
+      const replaced =
+        state.active !== undefined && state.previews.includes(state.active)
+          ? state.active
+          : undefined;
+      if (replaced !== undefined) {
+        return { open: open.map((tab) => (tab === replaced ? id : tab)), active: id, previews };
+      }
+      // A tab added at the end takes the launcher's place.
+      return { open: [...open, id], active: id, previews };
     }
     case "select":
       return state.open.includes(action.id) ? { ...state, active: action.id } : state;
+    case "keep":
+      return state.previews.includes(action.id)
+        ? { ...state, previews: state.previews.filter((id) => id !== action.id) }
+        : state;
     case "rescope": {
       const open = state.open.filter((tab) => tab === action.keep || tab === LAUNCHER);
-      if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
+      if (open.length === 0 && state.open.length > 0) {
+        return { open: [LAUNCHER], active: LAUNCHER, previews: [] };
+      }
       const active =
         state.active !== undefined && open.includes(state.active) ? state.active : open[0];
-      return { open, active };
+      return { open, active, previews: [] };
     }
     case "restore": {
-      const { open, active } = action.saved;
+      const { open, active, previews = [] } = action.saved;
       // The launcher stays last, and an open panel is never empty.
       const tabs = [
         ...open.filter((id) => id !== LAUNCHER),
         ...open.filter((id) => id === LAUNCHER),
       ];
-      if (tabs.length === 0) return { open: [LAUNCHER], active: LAUNCHER };
+      if (tabs.length === 0) return { open: [LAUNCHER], active: LAUNCHER, previews: [] };
       return {
         open: tabs,
         active: active !== undefined && tabs.includes(active) ? active : tabs[0],
+        // Tabs saved before previews existed are kept tabs.
+        previews: previews.filter((id) => id !== LAUNCHER && id !== action.main),
       };
     }
     case "forget": {
@@ -109,9 +161,12 @@ function reduce(state: TabState, action: TabAction): TabState {
       if (index === -1) return state;
       const rest = open.filter((tab) => tab !== id);
       // Only closing the launcher itself empties the strip.
-      if (rest.length === 0 && id !== LAUNCHER) return { open: [LAUNCHER], active: LAUNCHER };
+      if (rest.length === 0 && id !== LAUNCHER) {
+        return { open: [LAUNCHER], active: LAUNCHER, previews: [] };
+      }
       // Closing the shown tab shows its neighbor, the one after it when there is one.
       return {
+        ...state,
         open: rest,
         active: active === id ? rest[Math.min(index, rest.length - 1)] : active,
       };
@@ -125,7 +180,7 @@ function reduce(state: TabState, action: TabAction): TabState {
       const to = open.indexOf(over);
       if (from === -1 || to === -1) return state;
       // As the sortable strip places it while dragging.
-      return { open: arrayMove([...open], from, to), active };
+      return { ...state, open: arrayMove([...open], from, to), active };
     }
   }
 }
@@ -142,15 +197,31 @@ export function useShownTab(): string | undefined {
 }
 
 /**
- * Opens the page's right panel tab with `id`, in the launcher's place if it is open, or shows
- * it if it is already open, shows the right panel, and moves focus to the tab, as opening a
- * dialog would. Call it from the control
- * the user chose. The page lists the tabs it can show in `WorkspacePage`'s `right`.
+ * Opens the page's right panel tab with `id` as a preview, in the shown preview's place if one
+ * shows, otherwise in the launcher's place if it is open, or shows it if it is already open,
+ * shows the right panel, and moves focus to the tab, as opening a dialog would. Call it from
+ * the control the user chose. The page lists the tabs it can show in `WorkspacePage`'s `right`.
  */
 export function useOpenTab(): (id: string) => void {
   const openTab = useContext(OpenTabContext);
   if (!openTab) throw new Error("useOpenTab must be called inside a WorkspacePage");
   return openTab;
+}
+
+const KeepTabContext = createContext<((id: string) => void) | null>(null);
+export const KeepTabProvider = KeepTabContext;
+
+/**
+ * Keeps the right panel tab calling it open if it is a preview, so the next tab opens beside it
+ * rather than in its place. Call it when the user starts work in the tab that only the tab
+ * holds, such as a draft it has not applied, so opening another tab cannot discard it.
+ */
+export function useKeepTab(): () => void {
+  const id = useTabId();
+  const keepTab = useContext(KeepTabContext);
+  if (id === null || !keepTab)
+    throw new Error("useKeepTab must be called inside a right panel tab");
+  return useCallback(() => keepTab(id), [keepTab, id]);
 }
 
 type RightTabsOptions = {
@@ -187,7 +258,9 @@ export function useRightTabs(
     reduce,
     main !== undefined,
     (offered): TabState =>
-      offered ? { open: [LAUNCHER], active: LAUNCHER } : { open: [], active: undefined },
+      offered
+        ? { open: [LAUNCHER], active: LAUNCHER, previews: [] }
+        : { open: [], active: undefined, previews: [] },
   );
   // Tool tabs show what they belonged to when they opened, so a new scope closes them and
   // restores the tabs it had. Nothing is restored until a scope arrives, and `WorkspacePage`
@@ -204,7 +277,7 @@ export function useRightTabs(
     const saved = scope === undefined ? undefined : readSavedTabs(scope);
     setTabScope({ scope, visible: saved?.visible });
     setLastShown([]);
-    if (saved && main !== undefined) dispatch({ type: "restore", saved });
+    if (saved && main !== undefined) dispatch({ type: "restore", saved, main: main.id });
     else dispatch({ type: "rescope", keep: main?.id });
   }
   const rightOpen = usePanelState((panels) => panels.rightOpen);
@@ -221,16 +294,25 @@ export function useRightTabs(
   }, [tabScope]);
   useEffect(() => {
     if (scope === undefined || main === undefined) return;
-    saveTabs(scope, { open: [...state.open], active: state.active, visible: rightOpen });
+    saveTabs(scope, {
+      open: [...state.open],
+      active: state.active,
+      previews: [...state.previews],
+      visible: rightOpen,
+    });
   }, [scope, main, state, rightOpen]);
 
-  /** Opens a tab without moving focus, as the panel's own toggles do. */
+  const mainId = main?.id;
+  /**
+   * Opens a tab without moving focus, as the panel's own toggles do. Every tab but the main one
+   * opens as a preview, in the shown preview's place.
+   */
   const openTab = useCallback(
     (id: string) => {
-      dispatch({ type: "open", id });
+      dispatch({ type: "open", id, keep: id === mainId });
       setOpen("right", true);
     },
-    [setOpen],
+    [setOpen, mainId],
   );
   /** Opens a tab for a control elsewhere on the page and moves focus to it. */
   const openTabAndFocus = useCallback(
@@ -300,6 +382,8 @@ export function useRightTabs(
     if (id === LAUNCHER && shown.length === 1) hide();
   };
   const selectTab = (id: string) => dispatch({ type: "select", id });
+  /** Keeps a preview tab open, so the next tab opens beside it rather than in its place. */
+  const keepTab = useCallback((id: string) => dispatch({ type: "keep", id }), []);
   /** Moves an open tab to the place of another, in any order but the launcher's, which stays last. */
   const moveTab = (id: string, over: string) => dispatch({ type: "move", id, over, available });
   /** The open tabs the user can reorder, in strip order: every one but the launcher. */
@@ -325,6 +409,9 @@ export function useRightTabs(
     openLauncher,
     closeTab,
     selectTab,
+    keepTab,
+    /** The open tabs that are previews. */
+    previews: new Set(state.previews),
     moveTab,
     movable,
     hide,

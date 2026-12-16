@@ -18,6 +18,7 @@ import { alpha, type Theme } from "@mui/material/styles";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
 import {
   type ComponentProps,
   type KeyboardEvent,
@@ -32,6 +33,7 @@ import {
 import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
 import { onPrimaryStateSx, primarySurfaceSx, visuallyHidden } from "../../ui/theme";
+import { Button } from "../../ui/Button";
 import { IconButton } from "../../ui/IconButton";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { Resizable } from "./Resizable";
@@ -57,7 +59,11 @@ type TabbedPanelProps = {
   /** Whether the panel shows, which needs an open tab. */
   open: boolean;
   animate: boolean;
+  /** The ids of the open tabs that are previews, which the next tab opened replaces. */
+  previews: ReadonlySet<string>;
   onSelect: (id: string) => void;
+  /** Keeps preview tab `id` open. */
+  onKeep: (id: string) => void;
   onClose: (id: string) => void;
   /** Opens the launcher, or shows it if it is already open. */
   onNewTab: () => void;
@@ -70,9 +76,11 @@ type TabbedPanelProps = {
 /**
  * The right panel: a compact strip of closable tabs in its title row over the shown tab's
  * content. Inactive tabs shrink to their icon, so many fit in a narrow panel. Open tabs stay
- * mounted while another shows, so their state survives. The user can drag the movable tabs
- * into any order, or move the focused one with Alt+Shift+Left and Right. The header's
- * right panel toggle sits over the row's right end.
+ * mounted while another shows, so their state survives. A preview tab has an italic title and a
+ * dashed underline, or a dotted one under its icon while it does not show, and while it shows,
+ * a bar under the strip offers to keep it; double-clicking it, or Enter while it shows, does too. The user can drag the movable tabs into any order, or move
+ * the focused one with Alt+Shift+Left and Right. The header's right panel toggle sits over the
+ * row's right end.
  */
 export function TabbedPanel({
   main,
@@ -81,7 +89,9 @@ export function TabbedPanel({
   active,
   open,
   animate,
+  previews,
   onSelect,
+  onKeep,
   onClose,
   onNewTab,
   movable,
@@ -97,6 +107,7 @@ export function TabbedPanel({
   const baseId = useId();
   const tabId = (id: string) => `${baseId}tab-${id}`;
   const panelId = (id: string) => `${baseId}panel-${id}`;
+  const previewHintId = `${baseId}preview-hint`;
   const width = usePanelState((state) => state.rightWidth);
   const setWidth = usePanelState((state) => state.setWidth);
   const shownMain = main !== undefined && shown.includes(main);
@@ -115,8 +126,10 @@ export function TabbedPanel({
    * rather than leaving focus on the page body. Closing the last tab hides the panel, and
    * hiding moves focus out of it.
    */
-  const closeAndFocusNext = (id: string) => {
-    flushSync(() => onClose(id));
+  const closeAndFocusNext = (id: string) => focusShownAfter(() => onClose(id));
+  /** Commits `change`, then focuses the tab that shows, as the element that had focus may go. */
+  const focusShownAfter = (change: () => void) => {
+    flushSync(change);
     strip.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
   };
   const title = (id: UniqueIdentifier) => shown.find((tab) => tab.id === id)?.title ?? "";
@@ -236,54 +249,54 @@ export function TabbedPanel({
                 >
                   {shown.map((tab) => {
                     const selected = tab === active;
+                    const preview = previews.has(tab.id);
                     return (
                       <CompactTab
                         key={tab.id}
                         value={tab.id}
                         movable={canMove.has(tab.id)}
                         // Inactive tabs show only their icon, so the tooltip names them.
-                        tooltip={selected ? "" : tab.title}
+                        tooltip={selected ? "" : preview ? `${tab.title} (preview)` : tab.title}
                         id={tabId(tab.id)}
                         aria-controls={panelId(tab.id)}
-                        aria-keyshortcuts={
-                          canMove.has(tab.id)
-                            ? "Delete Backspace Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
-                            : "Delete Backspace"
-                        }
+                        {...(preview && { "aria-describedby": previewHintId })}
+                        aria-keyshortcuts={tabShortcuts(canMove.has(tab.id), preview && selected)}
+                        data-preview={preview || undefined}
                         icon={
                           <Box component="span" aria-hidden sx={{ display: "flex" }}>
                             {tab.icon}
                           </Box>
                         }
                         iconPosition="start"
+                        // As in an editor, double-clicking a preview keeps it.
+                        onDoubleClick={preview ? () => onKeep(tab.id) : undefined}
                         label={
                           <>
-                            <Box component="span" sx={selected ? titleSx : visuallyHidden}>
+                            <Box
+                              component="span"
+                              sx={
+                                selected
+                                  ? [titleSx, preview && { fontStyle: "italic" }]
+                                  : visuallyHidden
+                              }
+                            >
                               {tab.title}
                             </Box>
                             {selected && (
-                              // A pointer target only, so the tab holds no control of its own:
-                              // the keyboard closes the focused tab with Delete, which the tab
-                              // announces.
-                              <Box
-                                component="span"
-                                aria-hidden
-                                title={`Close ${tab.title}`}
-                                // Pressing the close target never starts moving the tab.
-                                onMouseDown={stopDragStart}
-                                onTouchStart={stopDragStart}
-                                onClick={(event: MouseEvent) => {
-                                  event.stopPropagation();
-                                  closeAndFocusNext(tab.id);
-                                }}
-                                sx={closeSx}
-                              >
-                                <Close sx={{ fontSize: 16 }} />
-                              </Box>
+                              <CloseTarget
+                                title={tab.title}
+                                onClose={() => closeAndFocusNext(tab.id)}
+                              />
                             )}
                           </>
                         }
                         onKeyDown={(event: KeyboardEvent) => {
+                          // Enter selects a tab, so on the shown preview it keeps it instead.
+                          if (event.key === "Enter" && selected && preview) {
+                            event.preventDefault();
+                            onKeep(tab.id);
+                            return;
+                          }
                           // Backspace too: a Mac keyboard's delete key sends it.
                           if (event.key === "Delete" || event.key === "Backspace") {
                             event.preventDefault();
@@ -326,9 +339,15 @@ export function TabbedPanel({
             <Add sx={{ fontSize: 20 }} />
           </IconButton>
         </Box>
+        {active &&
+          previews.has(active.id) && (
+            // The bar goes with the preview, so focus moves to the kept tab rather than the body.
+            <PreviewBar onKeep={() => focusShownAfter(() => onKeep(active.id))} />
+          )}
         <Box role="status" sx={visuallyHidden}>
           {moved}
         </Box>
+        <PreviewHint id={previewHintId} />
         <Box ref={panels} sx={{ position: "relative", flexGrow: 1, minHeight: 0 }}>
           {mounted.map((tab) => {
             const inStrip = tab !== main || shownMain;
@@ -394,6 +413,83 @@ function CompactTab({ tooltip, movable, ...props }: CompactTabProps) {
       />
     </Tooltip>
   );
+}
+
+/**
+ * The shown tab's close button. A pointer target only, so the tab holds no control of its own:
+ * the keyboard closes the focused tab with Delete, which the tab announces.
+ */
+function CloseTarget({ title, onClose }: { title: string; onClose: () => void }) {
+  return (
+    <Box
+      component="span"
+      aria-hidden
+      title={`Close ${title}`}
+      // Pressing the close target never starts moving the tab.
+      onMouseDown={stopDragStart}
+      onTouchStart={stopDragStart}
+      onClick={(event: MouseEvent) => {
+        event.stopPropagation();
+        onClose();
+      }}
+      sx={closeSx}
+    >
+      <Close sx={{ fontSize: 16 }} />
+    </Box>
+  );
+}
+
+/**
+ * How a preview tab behaves, which describes each preview tab. Hidden, so only the tabs it
+ * describes read it, not someone reading through the panel.
+ */
+function PreviewHint({ id }: { id: string }) {
+  return (
+    <Box id={id} hidden>
+      Preview: the next tab you open replaces it. To keep it, double-click it, or press Enter while
+      it shows.
+    </Box>
+  );
+}
+
+/**
+ * Says under the strip that the shown tab is a preview, with a button that keeps it, so the user
+ * finds the way to keep it without knowing to double-click.
+ */
+function PreviewBar({ onKeep }: { onKeep: () => void }) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 1,
+        py: 0.75,
+        pl: 2,
+        pr: 1,
+        bgcolor: "background.subtle",
+        borderBottom: 1,
+        borderColor: "divider",
+      }}
+    >
+      <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 0 }}>
+        Preview: the next tab replaces it
+      </Typography>
+      <Button variant="secondary" size="small" onClick={onKeep} sx={{ flexShrink: 0 }}>
+        Keep open
+      </Button>
+    </Box>
+  );
+}
+
+/** The keys a tab answers to: `keepable` is the shown preview, which Enter keeps. */
+function tabShortcuts(movable: boolean, keepable: boolean): string {
+  return [
+    "Delete Backspace",
+    movable && "Alt+Shift+ArrowLeft Alt+Shift+ArrowRight",
+    keepable && "Enter",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**
@@ -507,6 +603,22 @@ const tabSx = {
   opacity: 0.72,
   "&:hover": { opacity: 1 },
   "& .MuiTab-icon": { m: 0, "& svg": { fontSize: 18 } },
+  // A preview's underline is dashed while it shows, and dotted under its icon while it does not,
+  // as kept tabs have none then.
+  "&[data-preview]:not(.Mui-selected)::after": {
+    content: '""',
+    position: "absolute",
+    left: 9,
+    right: 9,
+    bottom: 5,
+    height: 2,
+    backgroundImage: "repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 5px)",
+  },
+  "&[data-preview].Mui-selected::after": {
+    bgcolor: "transparent",
+    backgroundImage: ({ palette }: Theme) =>
+      `repeating-linear-gradient(90deg, ${palette.secondary.light} 0 6px, transparent 6px 10px)`,
+  },
   "&.Mui-selected": {
     opacity: 1,
     fontWeight: 500,

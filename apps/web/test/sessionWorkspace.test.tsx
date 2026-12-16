@@ -1153,7 +1153,12 @@ it("opens each track's settings in a right panel tab of its own, which closes on
     await click(document.querySelector(`button[aria-label="Settings for ${title}"]`));
   };
 
+  // Each opens as a preview, in the shown preview's place, until double-clicking keeps it.
+  await openSettings("Human cCREs");
   await openSettings("GENCODE 50 basic");
+  expect(rightTabs()).toEqual(["GENCODE 50 basic"]);
+  const gencodeTab = withText('#right-panel [role="tab"]', "GENCODE 50 basic")!;
+  await act(async () => gencodeTab.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
   await openSettings("Human cCREs");
   await openSettings("GENCODE 50 basic");
   expect(rightTabs()).toEqual(["GENCODE 50 basic", "Human cCREs"]);
