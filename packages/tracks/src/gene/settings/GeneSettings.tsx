@@ -1,5 +1,3 @@
-import { TrackBaseSettings } from "../../shared/settings/trackBaseSettings";
-import { TrackRowLayoutSettings } from "../../shared/settings/trackRowLayoutSettings";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -10,16 +8,18 @@ import IconButton from "@mui/material/IconButton";
 import SvgIcon from "@mui/material/SvgIcon";
 import TextField from "@mui/material/TextField";
 import { useGenomeBrowser, type TrackSettingsProps } from "@weng-lab/genomebrowser";
-import { useState, type ComponentProps } from "react";
-import { TrackSettingsColorField } from "../../shared/settings/trackSettingsColorField";
 import {
+  TrackBaseSettings,
+  TrackRowLayoutSettings,
+  TrackSettingsColorField,
   TrackSettingsFieldGrid,
   TrackSettingsFieldRow,
   TrackSettingsFullRow,
-} from "../../shared/settings/trackSettingsFieldGrid";
-import { TrackSettingsLayout } from "../../shared/settings/trackSettingsLayout";
-import { TrackSettingsSection } from "../../shared/settings/trackSettingsSection";
-import { TrackSettingsUrlField } from "../../shared/settings/trackSettingsUrlField";
+  TrackSettingsLayout,
+  TrackSettingsSection,
+  TrackSourceUrlField,
+} from "../../shared/settings";
+import { useState, type ComponentProps } from "react";
 import { useObservedGeneTags } from "../data/tagCatalog";
 import {
   getGeneDatasetsForAssembly,
@@ -34,7 +34,8 @@ type GeneSettingsProps = TrackSettingsProps<GeneConfig, GeneInteractionTarget>;
 
 const maneSourceUrl = "https://hgdownload.soe.ucsc.edu/gbdb/hg38/mane/mane.bb";
 
-export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsProps) {
+export function GeneSettings(settings: GeneSettingsProps) {
+  const { track, updateTrack } = settings;
   const observedTags = useObservedGeneTags(track.config.url);
   const tagColors = track.config.tagColors;
   // MANE was available before source restoration was saved with a dataset selection.
@@ -71,12 +72,8 @@ export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsPr
 
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={settings.displayOptions}
-      >
-        <TrackRowLayoutSettings track={track} updateTrack={updateTrack} {...settings} />
+      <TrackBaseSettings {...settings}>
+        <TrackRowLayoutSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="BigGenePred">
         <TrackSettingsFieldGrid>
@@ -111,12 +108,7 @@ export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsPr
             </TrackSettingsFullRow>
           ) : null}
           <TrackSettingsFullRow>
-            <TrackSettingsUrlField
-              disabled={track.source === "host"}
-              required
-              value={track.config.url}
-              onCommit={(url) => updateTrack({ config: { url } })}
-            />
+            <TrackSourceUrlField {...settings} />
           </TrackSettingsFullRow>
         </TrackSettingsFieldGrid>
       </TrackSettingsSection>

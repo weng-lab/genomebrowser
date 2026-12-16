@@ -1,8 +1,14 @@
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useMemo } from "react";
+import { useFeatureEvents } from "../../shared/featureEvents";
 import { createGenomicXScale } from "../../shared/coordinates";
-import { useRowLayout } from "../../shared/layout";
-import { packViewportRows } from "../../shared/layout/viewportRows";
+import {
+  indexRows,
+  labeledBounds,
+  packViewportRows,
+  placeIntervalLabel,
+  useRowLayout,
+} from "../../shared/layout";
 import { intersectsVisibleRegion } from "../../shared/viewport";
 import type { GeneInteractionTarget } from "../interactions";
 import type { GeneData, GeneFeature } from "../types";
@@ -12,7 +18,6 @@ import { GeneLabel } from "./GeneLabel";
 import { GenePartHitTargets } from "./GenePartHitTargets";
 import { GeneGlyph } from "./glyph/GeneGlyph";
 import { prepareGeneTranscriptGlyph, prepareMergedGeneGlyph } from "./glyph/preparation";
-import { createGeneLabelLayout } from "./labels";
 
 const maximumLabelFontSize = 10;
 
@@ -46,16 +51,16 @@ export function GeneRows({
   const items = useMemo(
     () =>
       features
-        .filter((feature) => feature.end > region.start && feature.start < region.end)
+        .filter((feature) => intersectsVisibleRegion(feature, region))
         .map((feature) => {
           const start = x(feature.start);
           const end = x(feature.end);
-          const label = createGeneLabelLayout(
+          const label = placeIntervalLabel(
             featureLabel(feature),
-            start,
-            end,
-            width,
             labelFontSize,
+            { start, end },
+            { start: 0, end: width },
+            { prefer: "right", gap: 5, averageCharacterWidth: 0.6 },
           );
           return { feature, label, prepared: preparedFeatures.get(feature)!, start, end };
         }),
@@ -63,41 +68,13 @@ export function GeneRows({
   );
   const packed = packViewportRows(
     items,
-    (item) => ({
-      start: Math.min(item.start, item.label?.start ?? item.start),
-      end: Math.max(item.end, item.label?.end ?? item.end),
-    }),
+    labeledBounds,
     (item) => intersectsVisibleRegion(item.feature, visibleRegion),
     { gap: 4 },
   );
   const { rowHeight, trackHeight } = useRowLayout(id, packed.visibleRowCount, config);
-  const rowIndexes = new Map(
-    packed.rows.flatMap((row, rowIndex) => row.map((item) => [item, rowIndex] as const)),
-  );
-  const interaction = useInteraction<GeneInteractionTarget>();
-  const tooltip = useTooltip<GeneInteractionTarget, GeneConfig>();
-  // Handlers read the latest interaction and tooltip, so their identity can stay stable.
-  // The cursor is visible output, so it comes from this render and changes the identity.
-  const handlersRef = useRef({ interaction, tooltip });
-  useLayoutEffect(() => {
-    handlersRef.current = { interaction, tooltip };
-  });
-  const clickable = Boolean(interaction?.onClick);
-  const interactionProps = useCallback(
-    (target: GeneInteractionTarget) => ({
-      style: { cursor: clickable ? "pointer" : "default" },
-      onClick: () => handlersRef.current.interaction?.onClick?.(target),
-      onMouseEnter: (event: React.MouseEvent<SVGElement>) => {
-        handlersRef.current.interaction?.onHover?.(target);
-        handlersRef.current.tooltip.show(target, event);
-      },
-      onMouseLeave: () => {
-        handlersRef.current.interaction?.onLeave?.(target);
-        handlersRef.current.tooltip.hide();
-      },
-    }),
-    [clickable],
-  );
+  const rowIndexes = indexRows(packed.rows);
+  const events = useFeatureEvents<GeneInteractionTarget, GeneConfig>();
 
   return (
     <g>
@@ -121,7 +98,6 @@ export function GeneRows({
           feature.kind === "transcript"
             ? { kind: "transcript", feature }
             : { kind: "gene", feature };
-        const featureInteractionProps = interactionProps(featureTarget);
         const key = `${feature.kind}-${feature.chromosome}-${feature.start}-${feature.end}-${feature.kind === "gene" ? feature.geneId : feature.transcriptId}`;
 
         return (
@@ -137,10 +113,7 @@ export function GeneRows({
               height={rowHeight}
               fill="transparent"
               pointerEvents="all"
-              style={featureInteractionProps.style}
-              onClick={featureInteractionProps.onClick}
-              onMouseEnter={featureInteractionProps.onMouseEnter}
-              onMouseLeave={featureInteractionProps.onMouseLeave}
+              {...events(featureTarget)}
             />
             <GeneGlyph
               geometry={prepared.geometry}
@@ -164,7 +137,7 @@ export function GeneRows({
               width={width}
               rowTop={0}
               rowHeight={rowHeight}
-              interactionProps={interactionProps}
+              events={events}
             />
           </g>
         );

@@ -1,51 +1,38 @@
 import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import TextField from "@mui/material/TextField";
-import MenuItem from "@mui/material/MenuItem";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
-import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackRowLayoutSettings } from "../shared/settings/trackRowLayoutSettings";
-import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
-import { TrackSettingsSection } from "../shared/settings/trackSettingsSection";
-import { TrackSettingsUrlField } from "../shared/settings/trackSettingsUrlField";
-import { TrackSettingsNumberField } from "../shared/settings/trackSettingsNumberField";
+import {
+  TrackBaseSettings,
+  TrackRowLayoutSettings,
+  TrackSettingsLayout,
+  TrackSettingsNumberField,
+  TrackSettingsSection,
+  TrackSettingsSelectField,
+  TrackSettingsUrlField,
+} from "../shared/settings";
 import type { RepeatMaskerConfig } from "./schema";
 import type { RepeatMaskerItem } from "./types";
 
-export function RepeatMaskerSettings({
-  track,
-  updateTrack,
-  ...settings
-}: TrackSettingsProps<RepeatMaskerConfig, RepeatMaskerItem>) {
+export function RepeatMaskerSettings(
+  settings: TrackSettingsProps<RepeatMaskerConfig, RepeatMaskerItem>,
+) {
+  const { track, updateTrack } = settings;
   const { config } = track;
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={settings.displayOptions}
-        showColor={false}
-      >
-        <TrackRowLayoutSettings track={track} updateTrack={updateTrack} {...settings} />
+      <TrackBaseSettings {...settings} showColor={false}>
+        <TrackRowLayoutSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="RepeatMasker">
-        <TextField
-          select
-          fullWidth
-          size="small"
+        <TrackSettingsSelectField
           label="Annotation view"
           sx={{ mt: 1.5 }}
           value={config.view}
-          onChange={(event) =>
-            updateTrack({
-              config: { view: event.target.value === "joined" ? "joined" : "standard" },
-            })
-          }
-        >
-          <MenuItem value="standard">Standard annotations</MenuItem>
-          <MenuItem value="joined">Joined repeats</MenuItem>
-        </TextField>
+          options={["standard", "joined"]}
+          labels={{ standard: "Standard annotations", joined: "Joined repeats" }}
+          onChange={(view) => updateTrack({ config: { view } })}
+        />
         <FormControlLabel
           label="Show repeat names"
           control={

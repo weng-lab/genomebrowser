@@ -1,32 +1,30 @@
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
+  BasePairDetailSettings,
   TrackBaseSettings,
+  TrackHeightSettings,
   TrackSettingsFieldGrid,
   TrackSettingsFullRow,
   TrackSettingsLayout,
   TrackSettingsSection,
   TrackSettingsUrlField,
+  TrackSourceUrlField,
 } from "../shared/settings";
-import { TrackHeightSettings } from "../shared/settings/trackHeightSettings";
 import { SignalSettings } from "../bigwig/signalSettings";
-import { BasePairDetailSettings } from "../shared/settings/basePairDetailSettings";
 import type { DynseqItem } from "./types";
 import type { DynseqConfig } from "./schema";
 
 type Props = TrackSettingsProps<DynseqConfig, DynseqItem>;
 
-export function DynseqSettings({ track, updateTrack, ...settings }: Props) {
+export function DynseqSettings(settings: Props) {
+  const { track, updateTrack } = settings;
   const { config } = track;
   const hosted = track.source === "host";
 
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={settings.displayOptions}
-      >
-        <TrackHeightSettings track={track} updateTrack={updateTrack} {...settings} />
+      <TrackBaseSettings {...settings}>
+        <TrackHeightSettings {...settings} />
       </TrackBaseSettings>
 
       <BasePairDetailSettings
@@ -40,13 +38,7 @@ export function DynseqSettings({ track, updateTrack, ...settings }: Props) {
       <TrackSettingsSection title="Sources">
         <TrackSettingsFieldGrid>
           <TrackSettingsFullRow>
-            <TrackSettingsUrlField
-              label="Scores BigWig URL"
-              disabled={hosted}
-              required
-              value={config.url}
-              onCommit={(url) => updateTrack({ config: { url } })}
-            />
+            <TrackSourceUrlField {...settings} label="Scores BigWig URL" />
           </TrackSettingsFullRow>
           <TrackSettingsFullRow>
             <TrackSettingsUrlField

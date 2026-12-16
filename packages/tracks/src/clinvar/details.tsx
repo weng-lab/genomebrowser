@@ -1,15 +1,11 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
-import { TrackTooltip } from "../shared/tooltips/trackTooltip";
-import { formatGenomicInterval } from "../shared/tooltips/trackTooltipFormatters";
+import { FeatureDetailsDialog } from "../shared/FeatureDetailsDialog";
+import { formatGenomicInterval, sourceText, TrackTooltip } from "../shared/tooltips";
 import type {
   ClinVarSubmissionLoader,
   ClinVarInterpretation,
@@ -19,33 +15,10 @@ import type {
 } from "./fetch";
 import { significanceLabels } from "./schema";
 
-const entities: Record<string, string> = {
-  amp: "&",
-  apos: "'",
-  gt: ">",
-  lt: "<",
-  nbsp: " ",
-  quot: '"',
-};
-
-/** UCSC includes formatting tags and entities. Render their text as React content. */
-function sourceText(value: string) {
-  return value
-    .replace(/<br\s*\/?\s*>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (entity: string, name: string) => {
-      if (!name.startsWith("#")) return Object.hasOwn(entities, name) ? entities[name] : entity;
-      const digitStart = name[1]?.toLowerCase() === "x" ? 2 : 1;
-      const code = Number.parseInt(name.slice(digitStart), digitStart === 2 ? 16 : 10);
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
-    })
-    .trim();
-}
-
 function title(item: ClinVarItem) {
   if (item.kind === "merged") return `Merged ${item.variants.length} ClinVar variants`;
   if (item.kind === "interpretation") return item.changes || item.name;
-  return sourceText(item.origName.split("|").slice(1).join("|")) || item.name;
+  return sourceText(item.origName.split("|").slice(1).join("|"), "multiline") || item.name;
 }
 
 function location(item: ClinVarItem) {
@@ -59,7 +32,7 @@ function category(score: number) {
 }
 
 export function ClinVarTooltip({ item }: { item: ClinVarItem }) {
-  const source = "_mouseOver" in item ? sourceText(item._mouseOver) : "";
+  const source = "_mouseOver" in item ? sourceText(item._mouseOver, "multiline") : "";
   const rows = [{ label: "Location", value: location(item) }];
   if (item.kind === "merged")
     rows.push({ label: "Variants", value: "Select to inspect the merged annotations." });
@@ -112,49 +85,40 @@ export function ClinVarDialog({
   onClose: () => void;
 }) {
   const { item } = selection;
-  const heading = useId();
   const [selectedVariant, setSelectedVariant] = useState<ClinVarVariant>();
   return (
-    <Dialog open onClose={onClose} aria-labelledby={heading} fullWidth maxWidth="md">
-      <DialogTitle id={heading}>{title(item)}</DialogTitle>
-      <DialogContent dividers>
-        <Stack spacing={2}>
-          <Typography variant="body2">{location(item)}</Typography>
-          {item.kind === "merged" &&
-            (selectedVariant ? (
-              <>
-                <Button onClick={() => setSelectedVariant(undefined)}>
-                  Back to merged annotations
-                </Button>
-                <VariantDetails variant={selectedVariant} />
-              </>
-            ) : (
-              <Stack alignItems="flex-start">
-                {item.variants.map((variant) => (
-                  <Button
-                    key={`${variant._variantId}:${variant.name}:${variant.start}:${variant.end}`}
-                    onClick={() => setSelectedVariant(variant)}
-                  >
-                    {variant.name} · {variant.type} ·{" "}
-                    {formatGenomicInterval(variant.start, variant.end, variant.chromosome)}
-                  </Button>
-                ))}
-              </Stack>
+    <FeatureDetailsDialog title={title(item)} maxWidth="md" onClose={onClose}>
+      <Typography variant="body2">{location(item)}</Typography>
+      {item.kind === "merged" &&
+        (selectedVariant ? (
+          <>
+            <Button onClick={() => setSelectedVariant(undefined)}>
+              Back to merged annotations
+            </Button>
+            <VariantDetails variant={selectedVariant} />
+          </>
+        ) : (
+          <Stack alignItems="flex-start">
+            {item.variants.map((variant) => (
+              <Button
+                key={`${variant._variantId}:${variant.name}:${variant.start}:${variant.end}`}
+                onClick={() => setSelectedVariant(variant)}
+              >
+                {variant.name} · {variant.type} ·{" "}
+                {formatGenomicInterval(variant.start, variant.end, variant.chromosome)}
+              </Button>
             ))}
-          {item.kind === "variant" && <VariantDetails variant={item} />}
-          {"loadSubmissions" in selection && (
-            <InterpretationDetails
-              item={selection.item}
-              url={submissionUrl}
-              loadSubmissions={selection.loadSubmissions}
-            />
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Close</Button>
-      </DialogActions>
-    </Dialog>
+          </Stack>
+        ))}
+      {item.kind === "variant" && <VariantDetails variant={item} />}
+      {"loadSubmissions" in selection && (
+        <InterpretationDetails
+          item={selection.item}
+          url={submissionUrl}
+          loadSubmissions={selection.loadSubmissions}
+        />
+      )}
+    </FeatureDetailsDialog>
   );
 }
 
@@ -278,7 +242,7 @@ function DetailsFields({ rows }: { rows: [string, string][] }) {
       }}
     >
       {rows.map(([label, raw]) => {
-        const value = sourceText(raw);
+        const value = sourceText(raw, "multiline");
         return (
           value &&
           value !== "-" && (

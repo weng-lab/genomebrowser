@@ -14,6 +14,8 @@ import { mountTrack } from "../mountTrack";
 import { exportTrackSvg } from "../exportTrackSvg";
 import * as filters from "../../src/clinvar/filters";
 import * as viewportVariants from "../../src/clinvar/viewportVariants";
+import { requestUrl, serveNamedBigBeds } from "../fixtures/rangeHost";
+import { createResources } from "../trackResources";
 
 const region = { chromosome: "chr17", start: 43_049_999, end: 43_051_000 };
 const wide = { ...region, start: 36_000_000, end: 50_000_000 };
@@ -25,32 +27,11 @@ const sources = Object.fromEntries(
   ]),
 );
 
-function requestUrl(input: RequestInfo | URL) {
-  return typeof input === "string" ? input : "url" in input ? input.url : input.href;
-}
-
 function serveClinVar(files = sources) {
-  const request = vi.fn<typeof fetch>(async (input, init) => {
-    init?.signal?.throwIfAborted();
-    const url = requestUrl(input);
-    const source = /([^/]+)\.bb$/.exec(url)?.[1];
-    const file = source && files[source];
-    if (!file) return new Response(null, { status: 404 });
-    const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get("Range") ?? "");
-    if (!range) throw new Error("Expected an indexed byte-range request");
-    const start = Number(range[1]);
-    const end = Math.min(Number(range[2]), file.length - 1);
-    return new Response(new Uint8Array(file.slice(start, end + 1)), {
-      status: 206,
-      headers: { "Content-Range": `bytes ${start}-${end}/${file.length}` },
-    });
-  });
-  vi.stubGlobal("fetch", request);
-  return request;
+  return serveNamedBigBeds(files);
 }
 
 function context(index: number, target = region): TrackFetchContext<ClinVarConfig> {
-  const values = new Map<string, unknown>();
   return {
     track: tracks[index],
     demand: {
@@ -60,16 +41,7 @@ function context(index: number, target = region): TrackFetchContext<ClinVarConfi
       width: 1000,
       basePairDetail: false,
     },
-    resources: {
-      get: <T,>(key: string) => values.get(key) as T | undefined,
-      set: (key, value) => {
-        values.set(key, value);
-      },
-      delete: (key) => {
-        values.delete(key);
-      },
-      clear: () => values.clear(),
-    },
+    resources: createResources(),
   };
 }
 
@@ -368,7 +340,10 @@ it("clears selected details on a source change and preserves unknown HTML entiti
   const data = await clinVarModule.fetch(context(0));
   if (data.kind !== "variants") throw new Error("Expected ClinVar variants");
   const { base, config } = tracks[0];
-  const row = { ...data.records[0], origName: "example|A &amp; &constructor; &toString;" };
+  const row = {
+    ...data.records[0],
+    origName: "example|<b>A</b> &amp; &constructor; &toString;<br>&#65; &#x42; &amp;lt;",
+  };
   const view = await mountTrack({
     module: clinVarModule,
     track: { base: { ...base, display: "full" }, config },
@@ -380,7 +355,7 @@ it("clears selected details on a source change and preserves unknown HTML entiti
   if (!feature) throw new Error("Expected a visible variant");
   await view.click(feature);
   expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe(
-    "A & &constructor; &toString;",
+    "A & &constructor; &toString;\nA B &lt;",
   );
   await view.update({ config: { url: "https://example.test/clinvarMain.bb" } });
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());

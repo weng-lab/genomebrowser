@@ -1,54 +1,8 @@
 import { TrackLabel, type GenomicRegion } from "@weng-lab/genomebrowser";
 import type { BigBedSummaryRecord } from "@weng-lab/genomic-reader";
+import { bigBedCoverage, binCoverageRuns, coverageRuns } from "../shared/coverage";
 import { bed12Blocks } from "../bigbed/bed12";
-import { bigBedCoverage, type CoveragePart } from "../shared/layout/bigBedCoverage";
 import type { ClinVarVariant } from "./fetch";
-
-function intervalCoverage(records: ClinVarVariant[], viewport: GenomicRegion): CoveragePart[] {
-  const events = records
-    .flatMap((record) =>
-      bed12Blocks(record).flatMap((block) => {
-        const start = Math.max(block.start, viewport.start);
-        const end = Math.min(block.end, viewport.end);
-        return start < end
-          ? [
-              { base: start, delta: 1 },
-              { base: end, delta: -1 },
-            ]
-          : [];
-      }),
-    )
-    .sort((a, b) => a.base - b.base);
-
-  const parts: CoveragePart[] = [];
-  let depth = 0;
-  let last = viewport.start;
-  for (const { base, delta } of events) {
-    if (base > last && depth > 0) parts.push({ start: last, end: base, value: depth });
-    depth += delta;
-    last = base;
-  }
-  return parts;
-}
-
-function pixelMeans(parts: CoveragePart[], viewport: GenomicRegion, bins: number) {
-  const means = new Float64Array(bins);
-  const span = viewport.end - viewport.start;
-  let first = 0;
-  for (let index = 0; index < bins; index++) {
-    const start = viewport.start + Math.floor((index * span) / bins);
-    const end = viewport.start + Math.floor(((index + 1) * span) / bins);
-    while (first < parts.length && parts[first].end <= start) first++;
-    let sum = 0;
-    for (let part = first; part < parts.length && parts[part].start < end; part++) {
-      const segment = parts[part];
-      const bases = Math.max(0, Math.min(end, segment.end) - Math.max(start, segment.start));
-      sum += bases * segment.value;
-    }
-    means[index] = sum / (end - start);
-  }
-  return means;
-}
 
 export const coverageHeight = 64;
 
@@ -65,17 +19,16 @@ export function ClinVarCoverage({
 }) {
   const start = x(viewport.start);
   const width = x(viewport.end) - start;
-  const bins = Math.max(1, Math.min(Math.floor(width), viewport.end - viewport.start));
-  const parts =
+  const runs =
     "records" in source
-      ? intervalCoverage(source.records, viewport)
+      ? coverageRuns(source.records.flatMap(bed12Blocks), viewport)
       : bigBedCoverage(source.summaries);
-  const means = pixelMeans(parts, viewport, bins);
-  const maximum = means.reduce((max, value) => Math.max(max, value), 0);
-  const binWidth = width / bins;
+  const bins = binCoverageRuns(runs, viewport, width);
+  const maximum = bins.reduce((max, bin) => Math.max(max, bin.mean), 0);
+  const binWidth = width / bins.length;
   const graphHeight = coverageHeight - 18;
   let path = "";
-  for (const [index, value] of means.entries()) {
+  for (const [index, { mean: value }] of bins.entries()) {
     if (value <= 0) continue;
     const height = Math.max(1, (value / maximum) * graphHeight);
     path += `M${start + binWidth * index},${coverageHeight}v-${height}h${binWidth}v${height}Z`;

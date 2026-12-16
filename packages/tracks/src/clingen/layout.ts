@@ -1,18 +1,23 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
-import { intervalLabelGap, placeIntervalLabel } from "../shared/layout/intervalLabel";
-import { packViewportRows } from "../shared/layout/viewportRows";
+import {
+  fullViewportRows,
+  intervalLabelGap,
+  labeledBounds,
+  packViewportRows,
+  placeIntervalLabel,
+  type IntervalLabel,
+} from "../shared/layout";
 import { intersectsVisibleRegion } from "../shared/viewport";
 import type { ClinGenItem } from "./fetch";
 import type { ClinGenDisplay } from "./schema";
 
-type Label = { x: number; anchor: "start" | "end"; width: number };
 type Feature = {
   item: ClinGenItem;
   start: number;
   end: number;
   visible: boolean;
-  label?: Label;
+  label?: IntervalLabel;
 };
 
 export function layoutClinGen(
@@ -34,33 +39,15 @@ export function layoutClinGen(
       const visible = intersectsVisibleRegion(item, visibleRegion);
       const label =
         visible && display !== "dense" && fontSize >= 7 && item.name
-          ? placeIntervalLabel(item.name, fontSize, { start, end }, viewport, "right")
+          ? placeIntervalLabel(item.name, fontSize, { start, end }, viewport, { prefer: "right" })
           : undefined;
       return { item, start, end, visible, label };
     });
 
   if (display === "dense") return { rows: [features], visibleRowCount: 1, hiddenCount: 0 };
-  if (display === "full") {
-    const visible = features.filter((feature) => feature.visible);
-    const shown = visible.slice(0, maxRows);
-    const overscan = features
-      .filter((feature) => !feature.visible)
-      .slice(0, maxRows - shown.length);
-    return {
-      rows: [...shown, ...overscan].map((feature) => [feature]),
-      visibleRowCount: shown.length,
-      hiddenCount: visible.length - shown.length,
-    };
-  }
+  const visible = (feature: Feature) => feature.visible;
+  if (display === "full") return fullViewportRows(features, visible, maxRows);
 
-  const packed = packViewportRows(
-    features,
-    ({ start, end, label }) => ({
-      start: label?.anchor === "end" ? label.x - label.width : start,
-      end: label?.anchor === "start" ? label.x + label.width : end,
-    }),
-    (feature) => feature.visible,
-    { gap: intervalLabelGap },
-  );
+  const packed = packViewportRows(features, labeledBounds, visible, { gap: intervalLabelGap });
   return { ...packed, hiddenCount: 0 };
 }

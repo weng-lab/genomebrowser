@@ -1,5 +1,5 @@
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
-import { useMemo, useState, type MouseEvent } from "react";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useMemo } from "react";
 import {
   condenseMethylCChannels,
   generateLineGraph,
@@ -7,8 +7,7 @@ import {
   getMethylCRange,
 } from "./helpers";
 import { MirroredValueLabels } from "./MirroredValueLabels";
-import { clientXToTrackX } from "../shared/coordinates";
-import type { SignalPoint } from "../shared/signal";
+import { SignalHoverOverlay } from "../shared/signal";
 import type { MethylCData, MethylCShowRows, MethylCTooltipItem } from "./types";
 import type { MethylCConfig } from "./schema";
 
@@ -81,6 +80,10 @@ export function SplitMethylC({
     }),
     [config.urls],
   );
+  const itemAt = (index: number | undefined) => ({
+    tooltipValues: index === undefined ? [] : rendered.map((channel) => channel[index]),
+    showRows,
+  });
   return (
     <g>
       <rect width={width} height={height} fill="transparent" pointerEvents="none" />
@@ -116,56 +119,16 @@ export function SplitMethylC({
         align="right"
         prefix="Depth "
       />
-      <MethylCHoverOverlay data={rendered} showRows={showRows} width={width} height={height} />
-    </g>
-  );
-}
-function MethylCHoverOverlay({
-  data,
-  showRows,
-  width,
-  height,
-}: {
-  data: SignalPoint[][];
-  showRows: MethylCShowRows;
-  width: number;
-  height: number;
-}) {
-  const [index, setIndex] = useState<number>();
-  // oxlint-disable-next-line genomebrowser/prefer-feature-events -- continuous mouse-move crosshair overlay has no discrete feature elements
-  const interaction = useInteraction<MethylCTooltipItem>();
-  const tooltip = useTooltip<MethylCTooltipItem, MethylCConfig>();
-  const values = useMemo(
-    () => (index === undefined ? [] : data.map((channel) => channel[index])),
-    [data, index],
-  );
-  const move = (event: MouseEvent<SVGRectElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    const localX = clientXToTrackX(event.clientX, box, width);
-    const next = Math.max(0, Math.min(Math.max(0, Math.floor(width) - 1), Math.floor(localX)));
-    const item = { tooltipValues: data.map((channel) => channel[next]), showRows };
-    setIndex(next);
-    interaction?.onHover?.(item);
-    tooltip.show(item, event);
-  };
-  const out = () => {
-    interaction?.onLeave?.({ tooltipValues: values, showRows });
-    setIndex(undefined);
-    tooltip.hide();
-  };
-  return (
-    <>
-      {index !== undefined && (
-        <line stroke="#000000" x1={index} x2={index} y1={0} y2={height} pointerEvents="none" />
-      )}
-      <rect
+      <SignalHoverOverlay<MethylCTooltipItem, MethylCConfig>
         width={width}
         height={height}
-        fill="transparent"
-        pointerEvents="all"
-        onMouseMove={move}
-        onMouseOut={out}
+        pointAt={(localX) => {
+          const x = Math.max(0, Math.min(Math.floor(width) - 1, Math.floor(localX)));
+          const item = itemAt(x);
+          return { x, tooltip: item, interaction: item };
+        }}
+        itemOnLeave={itemAt}
       />
-    </>
+    </g>
   );
 }

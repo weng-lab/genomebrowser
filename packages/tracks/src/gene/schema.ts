@@ -1,11 +1,11 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
 import { z } from "zod";
-import { defaultRowHeight, rowHeightSchema } from "../shared/layout/rowLayout";
-import { hexColorSchema } from "../shared/schemas";
+import { hexColorSchema, sourceUrlSchema } from "../shared/schemas";
+import { defaultRowHeight, rowHeightSchema } from "../shared/layout";
 
 export const configSchema = z.object({
-  url: fetchOnChange(z.string().min(1)),
-  originalSourceUrl: z.string().min(1).optional(),
+  url: fetchOnChange(sourceUrlSchema),
+  originalSourceUrl: sourceUrlSchema.optional(),
   geneName: z.string().optional(),
   tagColors: z
     .array(

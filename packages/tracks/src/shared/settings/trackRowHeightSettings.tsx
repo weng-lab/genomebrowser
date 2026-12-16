@@ -1,6 +1,6 @@
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
-import { minimumRowHeight, type RowLayoutConfig } from "../layout/rowLayout";
-import { TrackDimensionField } from "./trackDimensionField";
+import type { RowLayoutConfig } from "../layout";
+import { RowHeightField } from "./rowFields";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";
 
 export function TrackRowHeightSettings<Config extends RowLayoutConfig, Item>({
@@ -10,15 +10,8 @@ export function TrackRowHeightSettings<Config extends RowLayoutConfig, Item>({
 }: TrackSettingsProps<Config, Item>) {
   return (
     <TrackSettingsFieldRow>
-      <TrackDimensionField
-        label="Row height"
-        min={minimumRowHeight}
+      <RowHeightField
         value={track.config.rowHeight}
-        validate={(rowHeight) =>
-          rowHeight >= minimumRowHeight
-            ? undefined
-            : `Enter a row height of at least ${minimumRowHeight}.`
-        }
         onCommit={(rowHeight) => updateTrack({ config: { rowHeight } as Partial<Config> })}
         onApplyToAll={(rowHeight) =>
           updateTracksOfType(() => ({ config: { rowHeight } as Partial<Config> }))

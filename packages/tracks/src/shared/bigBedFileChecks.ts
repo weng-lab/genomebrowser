@@ -1,36 +1,31 @@
 import { bed3Schema, createBigBedFile, type BigBedHeader } from "@weng-lab/genomic-reader";
+import { bigBedFieldNames } from "./autoSql";
 import { bedSchemas, type BedSchemaKey } from "./bedSchemas";
-import { TrackFileError, openTrackFile, readTrackFile, type TrackFile } from "./fileChecks";
+import { TrackFileError, openTrackFile, readTrackFile } from "./fileChecks";
 
-/** Reads a BigBed file's header, which holds its column counts. */
-export async function readBigBedHeader(
-  file: TrackFile,
-  url: string,
-  signal?: AbortSignal,
-): Promise<BigBedHeader> {
-  const bigBed = openTrackFile(file, () => createBigBedFile({ url, schema: bed3Schema }));
-  return readTrackFile(file, () => bigBed.getHeader({ signal }), signal);
+export const bigBedFile = { field: "url", name: "BigBed file" };
+
+/** Opens a BigBed file for format checks. */
+export function openBigBedFile(url: string) {
+  return openTrackFile(bigBedFile, () => createBigBedFile({ url, schema: bed3Schema }));
 }
 
-/** Every column in each record, counting the three coordinate columns. */
-function bedSchemaColumns(key: BedSchemaKey): number {
-  return 3 + Object.keys(bedSchemas[key].shape).length;
+/** Reads a BigBed file's header, which holds its column counts. */
+export async function readBigBedHeader(url: string, signal?: AbortSignal): Promise<BigBedHeader> {
+  const bigBed = openBigBedFile(url);
+  return readTrackFile(bigBedFile, () => bigBed.getHeader({ signal }), signal);
 }
 
 /**
  * Rejects a BigBed file whose header declares too few columns for a preset. Only the total
  * counts: tracks read columns by position, whether the file declares them standard or custom.
  */
-export function checkBedSchemaColumns(
-  file: TrackFile,
-  header: BigBedHeader,
-  key: BedSchemaKey,
-): void {
-  const columns = bedSchemaColumns(key);
+export function checkBedSchemaColumns(header: BigBedHeader, key: BedSchemaKey): void {
+  const columns = bigBedFieldNames(bedSchemas[key]).length;
   if (header.fieldCount < columns)
     throw new TrackFileError(
       "UNREADABLE",
-      file.field,
-      `The ${file.name} has ${header.fieldCount} columns; ${key} needs ${columns}.`,
+      bigBedFile.field,
+      `The ${bigBedFile.name} has ${header.fieldCount} columns; ${key} needs ${columns}.`,
     );
 }

@@ -6,9 +6,9 @@ import {
   getGeneDatasetTitle,
   type GeneCreateInput,
 } from "@weng-lab/genomebrowser-tracks/gene";
-import { describe, expect, it } from "vitest";
-import { reorderTagColors } from "../../src/gene/settings/reorderTagColors";
-import { publishObservedGeneTags } from "../../src/gene/data/tagCatalog";
+import { describe, expect, it, vi } from "vitest";
+import { transcriptFile } from "../fixtures/gene";
+import { serveRanges } from "../fixtures/rangeHost";
 import { mountTrack, type MountedTrack } from "../mountTrack";
 
 let view: MountedTrack;
@@ -239,16 +239,24 @@ describe("Gene settings", () => {
     expect(stored().config.url).toBe("YOUR_URL_HERE");
   });
 
-  it("adds an observed tag with its own color", async () => {
-    const url = "https://example.org/settings-tags.bb";
-    const stored = await openGeneSettings({
-      base: {
-        id: "genes",
-        title: "Genes",
-      },
-      config: { url },
+  it("offers newly observed transcript tags in the open settings when panning", async ({
+    onTestFinished,
+  }) => {
+    const file = transcriptFile();
+    serveRanges(() => file);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
     });
-    await settle(() => publishObservedGeneTags(url, ["Ensembl_canonical", "MANE_Select"]));
+    view = await mountTrack({
+      module: geneModule,
+      track: {
+        base: { id: "genes", title: "Genes" },
+        config: { url: "https://example.org/settings-tags.bb" },
+      },
+      region: { chromosome: "chr1", start: 50_000, end: 50_120 },
+    });
+    container = await view.openSettings();
+    await view.setView({ region: { chromosome: "chr1", start: 90, end: 210 } });
     const addButton = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent === "Add tag",
     );
@@ -271,13 +279,13 @@ describe("Gene settings", () => {
     if (!option) throw new Error("Could not find the observed Ensembl_canonical option");
     await settle(() => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
-    expect(stored().config.tagColors).toEqual([
+    expect(view.trackStore.getState().getTrack("genes")?.config.tagColors).toEqual([
       { tag: "MANE_Select", color: "#000000" },
       { tag: "Ensembl_canonical", color: "#000000" },
     ]);
   });
 
-  it("renders pointer drag handles and reorders tag color priority", async () => {
+  it("changes tag color priority when a handle is dragged onto another tag", async () => {
     const stored = await openGeneSettings({
       base: {
         id: "genes",
@@ -293,9 +301,21 @@ describe("Gene settings", () => {
     });
     const firstHandle = container.querySelector('[data-tag-drag-handle="MANE_Select"]');
     const secondHandle = container.querySelector('[data-tag-drag-handle="basic"]');
-    if (!firstHandle || !secondHandle) throw new Error("Could not find tag drag handles");
-    expect(firstHandle.hasAttribute("draggable")).toBe(false);
-    expect(reorderTagColors(stored().config.tagColors, "MANE_Select", "basic")).toEqual([
+    if (!firstHandle?.parentElement || !secondHandle?.parentElement)
+      throw new Error("Could not find tag rows");
+    // jsdom has no layout, so give the two sortable rows adjacent hit areas.
+    firstHandle.parentElement.getBoundingClientRect = () => new DOMRect(0, 0, 180, 32);
+    secondHandle.parentElement.getBoundingClientRect = () => new DOMRect(0, 32, 180, 32);
+    const pointer = (target: EventTarget, type: string, clientY: number) => {
+      const event = new MouseEvent(type, { clientX: 10, clientY, bubbles: true });
+      Object.assign(event, { pointerId: 1, isPrimary: true });
+      return settle(() => target.dispatchEvent(event));
+    };
+    await pointer(firstHandle, "pointerdown", 16);
+    await pointer(document, "pointermove", 24);
+    await pointer(document, "pointermove", 48);
+    await pointer(document, "pointerup", 48);
+    expect(stored().config.tagColors).toEqual([
       { tag: "basic", color: "#445566" },
       { tag: "MANE_Select", color: "#112233" },
     ]);

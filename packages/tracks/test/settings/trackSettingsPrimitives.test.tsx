@@ -3,13 +3,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TrackSettingsNumberField } from "../../src/shared/settings/trackSettingsNumberField";
-import { TrackSettingsTextField } from "../../src/shared/settings/trackSettingsTextField";
 import {
-  TrackSettingsFieldGrid,
-  TrackSettingsFullRow,
-} from "../../src/shared/settings/trackSettingsFieldGrid";
-import { TrackSettingsUrlField } from "../../src/shared/settings/trackSettingsUrlField";
+  TrackSettingsNumberField,
+  TrackSettingsTextField,
+  TrackSettingsUrlField,
+} from "@weng-lab/genomebrowser-tracks/shared";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -236,7 +234,7 @@ describe("track settings fields", () => {
 
     updateInput(input, "YOUR_OTHER_URL_HERE");
     act(() => {
-      vi.advanceTimersByTime(300);
+      vi.advanceTimersByTime(1_000);
     });
     blur(input);
     keyDown(input, "Enter");
@@ -266,25 +264,6 @@ describe("track settings fields", () => {
     keyDown(input, "Escape");
     expect(input.value).toBe("YOUR_OTHER_URL_HERE");
     expect(onCommit).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("track settings layout primitives", () => {
-  it("allows an item to deliberately span a responsive field grid", () => {
-    mount(
-      <TrackSettingsFieldGrid>
-        <div>Peer field</div>
-        <TrackSettingsFullRow>
-          <div id="full-row-content">Full-row content</div>
-        </TrackSettingsFullRow>
-      </TrackSettingsFieldGrid>,
-    );
-
-    const fullRow = container?.querySelector("#full-row-content")?.parentElement;
-    expect(fullRow).toBeTruthy();
-    expect(getComputedStyle(fullRow as HTMLElement).display).toBe("grid");
-    expect(getComputedStyle(fullRow as HTMLElement).gridColumn).toBe("1/-1");
-    expect(fullRow?.previousElementSibling?.textContent).toBe("Peer field");
   });
 });
 

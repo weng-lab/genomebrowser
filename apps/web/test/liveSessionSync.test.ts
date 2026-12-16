@@ -10,17 +10,8 @@ import {
 } from "../features/sessions/server/bus";
 import { openSessionEventStream } from "../features/sessions/server/http";
 import { createSessionService } from "../features/sessions/server/service";
-import {
-  maxRecentSaveIds,
-  SessionError,
-  type Sessions,
-} from "../features/sessions/server/sessions";
-import type {
-  SavedSession,
-  Session,
-  SessionInput,
-  SessionUpdate,
-} from "../features/sessions/schema";
+import { SessionError, type Sessions } from "../features/sessions/server/sessions";
+import type { SavedSession, SessionInput, SessionUpdate } from "../features/sessions/schema";
 import { sessionSnapshotSchema, type SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { applyRemoteSnapshot, snapshot } from "../features/sessions/storeSnapshot";
 import { diffSessionPatch, syncKey, type SessionEvent } from "../features/sessions/syncSchema";
@@ -40,61 +31,34 @@ const runStateCommand = (
   return runServerStateCommand(service, sessionId, command, params, signal);
 };
 
-/** Pure in-memory `Sessions` repository matching PostgreSQL's `recent_save_ids` contract. */
-function createMemorySessions(): Sessions & { loadCount: number } {
-  const rows = new Map<string, SavedSession & { recentSaveIds: string[] }>();
-  let loadCount = 0;
+// Exercise live subscribers and revision conflicts offline. The PostgreSQL tests cover save-ID retries.
+function createMemorySessions(): Sessions {
+  const rows = new Map<string, SavedSession>();
+  const meta = ({ snapshot: _snapshot, ...session }: SavedSession) => session;
 
-  const meta = (row: SavedSession): Session => ({
-    id: row.id,
-    name: row.name,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-    revision: row.revision,
-    assembly: row.assembly,
-    trackCount: row.trackCount,
-  });
-
-  const strip = ({
-    recentSaveIds: _recent,
-    ...saved
-  }: SavedSession & { recentSaveIds: string[] }) => saved;
-
-  function writeUpdate(
-    id: string,
-    input: SessionUpdate,
-    { allowInterveningRetry }: { allowInterveningRetry: boolean },
-  ): { session: SavedSession; applied: boolean } {
+  function write(id: string, input: SessionUpdate): SavedSession {
     const row = rows.get(id);
     if (!row) throw new SessionError("NOT_FOUND", "Session not found");
-    const duplicate = allowInterveningRetry
-      ? row.recentSaveIds.includes(input.saveId)
-      : row.recentSaveIds.at(-1) === input.saveId && row.revision === input.revision + 1;
-    if (duplicate) return { session: strip(row), applied: false };
     if (row.revision !== input.revision) throw new SessionError("CONFLICT", "Conflict");
     const parsed = sessionSnapshotSchema.parse(input.snapshot);
-    const next: SavedSession & { recentSaveIds: string[] } = {
+    const next: SavedSession = {
       ...row,
       name: input.name,
       snapshot: parsed,
       revision: row.revision + 1,
       trackCount: parsed.tracks.length,
       updatedAt: new Date(),
-      recentSaveIds: [...row.recentSaveIds, input.saveId].slice(-maxRecentSaveIds),
     };
     rows.set(id, next);
-    return { session: strip(next), applied: true };
+    return next;
   }
 
   return {
-    get loadCount() {
-      return loadCount;
-    },
     async create(input: SessionInput) {
       const id = crypto.randomUUID();
       const now = new Date();
       const parsed = sessionSnapshotSchema.parse(input.snapshot);
-      const row: SavedSession & { recentSaveIds: string[] } = {
+      const row: SavedSession = {
         id,
         name: input.name,
         createdAt: now,
@@ -103,7 +67,6 @@ function createMemorySessions(): Sessions & { loadCount: number } {
         assembly: parsed.browser.assembly,
         trackCount: parsed.tracks.length,
         snapshot: parsed,
-        recentSaveIds: [],
       };
       rows.set(id, row);
       return meta(row);
@@ -112,17 +75,15 @@ function createMemorySessions(): Sessions & { loadCount: number } {
       return [...rows.values()].map(meta).sort((a, b) => a.name.localeCompare(b.name));
     },
     async load(id) {
-      loadCount += 1;
       const row = rows.get(id);
       if (!row) throw new SessionError("NOT_FOUND", "Session not found");
-      return strip(row);
+      return row;
     },
     async update(id, input: SessionUpdate) {
-      const { session } = writeUpdate(id, input, { allowInterveningRetry: false });
-      return meta(session);
+      return meta(write(id, input));
     },
     async commit(id, input: SessionUpdate) {
-      return writeUpdate(id, input, { allowInterveningRetry: true });
+      return { session: write(id, input), applied: true };
     },
     async remove(id) {
       if (!rows.delete(id)) throw new SessionError("NOT_FOUND", "Session not found");
@@ -157,7 +118,7 @@ function createEventCollector() {
 }
 
 describe("live session sync (SessionService + MemorySessionBus)", () => {
-  it("reads from PostgreSQL, merges concurrent patches cleanly, and broadcasts lightweight revision hints", async () => {
+  it("merges concurrent patches and broadcasts lightweight revision hints", async () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();
     const service = createSessionService({ sessions, bus });
@@ -165,7 +126,6 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     const created = await service.create({ name: "Live test", snapshot: defaultSnapshot() });
     const loaded = await service.load(created.id);
     expect(loaded.revision).toBe(1);
-    expect(sessions.loadCount).toBe(1);
 
     // Subscribe two tabs at revision 1.
     const tabA = new AbortController();
@@ -686,58 +646,6 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
       "No track module registered for type: not-a-track-type",
     );
     expect(snapshot(stores)).toEqual(before);
-  });
-
-  it("ignores a retried PATCH saveId after an intervening write from another tab", async () => {
-    const sessions = createMemorySessions();
-    const bus = createMemorySessionBus();
-    const service = createSessionService({ sessions, bus });
-
-    const created = await service.create({ name: "Retry ordering", snapshot: defaultSnapshot() });
-    const clientA = crypto.randomUUID();
-    const clientB = crypto.randomUUID();
-    const saveA = crypto.randomUUID();
-    const saveB = crypto.randomUUID();
-
-    // 1) Tab A saves region A, but its HTTP response is lost.
-    const regionA = { chromosome: "chr1", start: 1_000, end: 2_000 };
-    const first = await service.patch(created.id, {
-      clientId: clientA,
-      saveId: saveA,
-      patch: { browser: { region: regionA } },
-    });
-    expect(first.revision).toBe(2);
-
-    // 2) Tab B then saves region B.
-    const regionB = { chromosome: "chr2", start: 3_000, end: 4_000 };
-    const second = await service.patch(created.id, {
-      clientId: clientB,
-      saveId: saveB,
-      patch: { browser: { region: regionB } },
-    });
-    expect(second.revision).toBe(3);
-
-    // Listen for any spurious broadcast during Tab A's retry.
-    const events: SessionEvent[] = [];
-    const listenerAbort = new AbortController();
-    await bus.subscribe(created.id, (event) => events.push(event), listenerAbort.signal);
-
-    // 3) Tab A retries its original PATCH with the same saveId.
-    const retried = await service.patch(created.id, {
-      clientId: clientA,
-      saveId: saveA,
-      patch: { browser: { region: regionA } },
-    });
-
-    expect(retried.revision).toBe(3);
-    expect(retried.snapshot.browser.region).toEqual(regionB);
-    const stored = await service.load(created.id);
-    expect(stored.revision).toBe(3);
-    expect(stored.snapshot.browser.region).toEqual(regionB);
-    expect(events).toEqual([]);
-
-    listenerAbort.abort();
-    await bus.close();
   });
 
   it("returns a closed SSE stream cleanly when the request aborts before or during authorization", async () => {

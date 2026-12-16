@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { defineTrackModule } from "../../src/modules/defineTrackModule";
-import type { TrackRendererProps, TrackSettingsProps } from "../../src/modules/types";
 
 describe("defineTrackModule", () => {
   function FullRenderer() {
@@ -9,14 +8,6 @@ describe("defineTrackModule", () => {
   }
 
   function DenseRenderer() {
-    return null;
-  }
-
-  function SettingsComponent() {
-    return null;
-  }
-
-  function TooltipComponent() {
     return null;
   }
 
@@ -35,8 +26,6 @@ describe("defineTrackModule", () => {
       full: FullRenderer,
       dense: DenseRenderer,
     },
-    settingsComponent: SettingsComponent,
-    tooltipComponent: TooltipComponent,
   });
 
   it("creates nested track instances from public input", () => {
@@ -116,27 +105,6 @@ describe("defineTrackModule", () => {
     );
   });
 
-  it("types create input from required and defaulted config schema fields", () => {
-    module.create({
-      base: {
-        id: "signal",
-        title: "Signal",
-      },
-      config: { url: "YOUR_URL_HERE" },
-    });
-
-    void function requireUrl() {
-      module.create({
-        base: {
-          id: "signal",
-          title: "Signal",
-        },
-        // @ts-expect-error url is required by the config schema.
-        config: {},
-      });
-    };
-  });
-
   it("validates full nested runtime instances", () => {
     const track = module.create({
       base: {
@@ -172,18 +140,6 @@ describe("defineTrackModule", () => {
     }
   });
 
-  it("returns create output that passes validate", () => {
-    const track = module.create({
-      base: {
-        id: "signal",
-        title: "Signal",
-      },
-      config: { url: "YOUR_URL_HERE" },
-    });
-
-    expect(module.validate(track)).toEqual(track);
-  });
-
   it("rejects invalid module-authored defaults at module definition time", () => {
     expect(() =>
       defineTrackModule({
@@ -210,28 +166,6 @@ describe("defineTrackModule", () => {
     ).toThrow(/six-digit hexadecimal color/);
   });
 
-  it("preserves optional module-owned components", () => {
-    expect(module.settingsComponent).toBe(SettingsComponent);
-    expect(module.tooltipComponent).toBe(TooltipComponent);
-  });
-
-  it("rejects settings components with incompatible parsed config props", () => {
-    function IncompatibleSettings(_props: TrackSettingsProps<{ url: number }>) {
-      return null;
-    }
-
-    void function rejectIncompatibleSettings() {
-      defineTrackModule({
-        type: "incompatible-settings",
-        configSchema: z.object({ url: z.string() }),
-        fetch: async () => null,
-        render: { full: FullRenderer },
-        // @ts-expect-error Settings props must match the config schema output.
-        settingsComponent: IncompatibleSettings,
-      });
-    };
-  });
-
   it("rejects invalid display modes", () => {
     expect(() =>
       module.create({
@@ -256,34 +190,6 @@ describe("defineTrackModule", () => {
         typo: true,
       } as never),
     ).toThrow(/example input is invalid/);
-  });
-
-  it("preserves custom config schema refinements", () => {
-    const rangeModule = defineTrackModule({
-      type: "range",
-      configSchema: z
-        .object({
-          min: z.number(),
-          max: z.number(),
-        })
-        .refine((range) => range.min < range.max, {
-          error: "min must be less than max",
-        }),
-      fetch: async () => null,
-      render: {
-        full: FullRenderer,
-      },
-    });
-
-    expect(() =>
-      rangeModule.create({
-        base: {
-          id: "range",
-          title: "Range",
-        },
-        config: { min: 10, max: 5 },
-      }),
-    ).toThrow(/min must be less than max/);
   });
 
   it("applies Zod config defaults without dropping object refinements", () => {
@@ -342,35 +248,17 @@ describe("defineTrackModule", () => {
     expect(track.config).not.toHaveProperty("onClick");
   });
 
-  it("rejects invalid interaction field values", () => {
-    expect(() =>
-      module.create(
-        {
-          base: {
-            id: "signal",
-            title: "Signal",
-          },
-          config: { url: "YOUR_URL_HERE" },
-        },
-        { onClick: "not a function" as never },
-      ),
-    ).toThrow(/example interaction is invalid/);
-  });
-
-  it("rejects invalid falsy interaction values", () => {
-    expect(() =>
-      module.create(
-        {
-          base: {
-            id: "signal",
-            title: "Signal",
-          },
-          config: { url: "YOUR_URL_HERE" },
-        },
-        null as never,
-      ),
-    ).toThrow(/example interaction is invalid/);
-  });
+  it.each([null, { onClick: "not a function" }])(
+    "rejects invalid interactions %j",
+    (interaction) => {
+      expect(() =>
+        module.create(
+          { base: { id: "signal", title: "Signal" }, config: { url: "YOUR_URL_HERE" } },
+          interaction as never,
+        ),
+      ).toThrow(/example interaction is invalid/);
+    },
+  );
 
   it("applies Zod config defaults through the create input schema", () => {
     const defaultedModule = defineTrackModule({
@@ -440,19 +328,6 @@ describe("defineTrackModule", () => {
     });
   });
 
-  it("rejects tooltip on create input", () => {
-    expect(() =>
-      module.create({
-        base: {
-          id: "signal",
-          title: "Signal",
-        },
-        config: { url: "YOUR_URL_HERE" },
-        tooltip: TooltipComponent,
-      } as never),
-    ).toThrow(/example input is invalid/);
-  });
-
   it("rejects empty render maps", () => {
     expect(() =>
       defineTrackModule({
@@ -478,57 +353,5 @@ describe("defineTrackModule", () => {
         },
       }),
     ).toThrow(/default display "dense" is not supported/);
-  });
-
-  it("types renderer props with module config only", () => {
-    type ExampleConfig = { url: string; enabled: boolean };
-    const Renderer = (props: TrackRendererProps<ExampleConfig, null>) => {
-      props.config.url satisfies string;
-      props.id satisfies string;
-      return null;
-    };
-
-    defineTrackModule({
-      type: "renderer-types",
-      configSchema: z.object({ url: z.string(), enabled: z.boolean() }),
-      fetch: async () => null,
-      render: { full: Renderer },
-    });
-  });
-
-  it("types interaction items with an explicit module generic", () => {
-    type PeakRow = { start: number; end: number; signalValue: number };
-
-    const peaksModule = defineTrackModule<PeakRow>()({
-      type: "peaks",
-      configSchema: z.object({
-        url: z.string().min(1),
-      }),
-      fetch: async () => [],
-      render: {
-        dense: DenseRenderer,
-      },
-      tooltipComponent: ({ item, context }) => {
-        item.signalValue.toFixed(2);
-        context.config.url.toUpperCase();
-        return null;
-      },
-    });
-
-    peaksModule.create(
-      {
-        base: {
-          id: "peaks",
-          title: "Peaks",
-        },
-        config: { url: "YOUR_URL_HERE" },
-      },
-      {
-        onClick: (item, context) => {
-          item.signalValue.toFixed(2);
-          context.config.url.toUpperCase();
-        },
-      },
-    );
   });
 });

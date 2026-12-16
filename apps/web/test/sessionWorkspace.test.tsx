@@ -482,12 +482,18 @@ it("renames the open session from its title and saves the name", async () => {
   expect(server.writes().map(({ method }) => method)).toEqual(["PATCH"]);
 });
 
+function saveSessionsByDate() {
+  return ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((name, index) => {
+    const saved = defaults();
+    if (name === "Epsilon") saved.tracks = saved.tracks.slice(0, 1);
+    const id = server.add(name, saved);
+    server.stored.get(id)!.updatedAt = new Date(Date.UTC(2026, 0, index + 1));
+    return id;
+  });
+}
+
 it("lists the open session and the three most recently saved others", async () => {
-  const day = (n: number) => new Date(Date.UTC(2026, 0, n));
-  const ids = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((name) =>
-    server.add(name, defaults()),
-  );
-  ids.forEach((id, index) => (server.stored.get(id)!.updatedAt = day(index + 1)));
+  const ids = saveSessionsByDate();
   await visit(`/browser/${ids[0]}`);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
   // The left panel's session card shows the same details from its info button.
@@ -516,11 +522,7 @@ it("lists the open session and the three most recently saved others", async () =
 });
 
 it("lists every saved session to search in the left panel, and creates one", async () => {
-  const day = (n: number) => new Date(Date.UTC(2026, 0, n));
-  const ids = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((name) =>
-    server.add(name, defaults()),
-  );
-  ids.forEach((id, index) => (server.stored.get(id)!.updatedAt = day(index + 1)));
+  const ids = saveSessionsByDate();
   // From another page, Sessions goes to the browser with the Sessions panel shown.
   await visit("/settings");
   await click(document.querySelector('nav a[aria-label="Sessions"]'));
@@ -541,7 +543,7 @@ it("lists every saved session to search in the left panel, and creates one", asy
   // The heading says when each was saved; rows show the assembly and track count.
   expect(
     document.querySelector("#left-panel section .MuiListItemText-secondary")?.textContent,
-  ).toBe("hg38 • 3 tracks");
+  ).toBe("hg38 • 1 track");
 
   const search = document.querySelector<HTMLInputElement>('input[aria-label="Search sessions"]')!;
   await type(search, "ta");

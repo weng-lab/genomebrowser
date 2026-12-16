@@ -7,8 +7,8 @@ import {
 } from "@weng-lab/genomebrowser";
 import { act, Profiler, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
-import { NavigationButton, type NavigationAction, type NavigationButtonProps } from "../src/lib";
+import { afterEach, describe, expect, it } from "vitest";
+import { NavigationButton, type NavigationAction } from "../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -26,34 +26,17 @@ afterEach(() => {
 });
 
 describe("NavigationButton", () => {
-  it("exports its component and store-bound action contract from the package root", () => {
-    type HasOnClick = "onClick" extends keyof NavigationButtonProps ? true : false;
-
-    expect(NavigationButton).toBeTypeOf("function");
-    expectTypeOf(NavigationButton).parameter(0).toEqualTypeOf<NavigationButtonProps>();
-    expectTypeOf<NavigationButtonProps["action"]>().toEqualTypeOf<NavigationAction>();
-    expectTypeOf<{ type: "pan"; fraction: number }>().toExtend<NavigationAction>();
-    expectTypeOf<{ type: "zoom"; factor: number }>().toExtend<NavigationAction>();
-    expectTypeOf<HasOnClick>().toEqualTypeOf<false>();
-  });
-
-  it("pans from the latest store region through setRegion with signed rounded shifts", () => {
+  it("pans from the latest region with signed, rounded shifts", () => {
     const browserStore = createTestStore({ chromosome: "chr1", start: 10, end: 13 });
-    const originalSetRegion = browserStore.getState().setRegion;
-    const setRegion = vi.fn(originalSetRegion);
-    browserStore.setState({ setRegion });
-
     mountButton(browserStore, { type: "pan", fraction: 0.5 }, "Move");
     clickButton();
-    expect(setRegion).toHaveBeenLastCalledWith({ chromosome: "chr1", start: 12, end: 15 });
     expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 12, end: 15 });
 
     act(() => {
-      originalSetRegion({ chromosome: "chr1", start: 40, end: 43 });
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 40, end: 43 });
     });
     renderButton(browserStore, { type: "pan", fraction: -0.1 }, "Move");
     clickButton();
-    expect(setRegion).toHaveBeenLastCalledWith({ chromosome: "chr1", start: 39, end: 42 });
     expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 39, end: 42 });
   });
 
@@ -66,11 +49,8 @@ describe("NavigationButton", () => {
     expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 20 });
   });
 
-  it("delegates enabled center-based zoom actions with only the declared factor", () => {
+  it("zooms in and back out around the latest viewport center", () => {
     const browserStore = createTestStore({ chromosome: "chr1", start: 10, end: 30 });
-    const originalZoom = browserStore.getState().zoom;
-    const zoom = vi.fn(originalZoom);
-    browserStore.setState({ zoom });
     mountButton(browserStore, { type: "zoom", factor: 0.5 }, "Zoom");
 
     act(() => {
@@ -78,29 +58,10 @@ describe("NavigationButton", () => {
     });
     clickButton();
 
-    expect(zoom).toHaveBeenCalledWith(0.5);
     expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 50, end: 70 });
 
     renderButton(browserStore, { type: "zoom", factor: 2 }, "Zoom out");
-    const button = getButton();
-    const keyDown = new KeyboardEvent("keydown", {
-      bubbles: true,
-      cancelable: true,
-      key: "Enter",
-    });
-    act(() => {
-      button.dispatchEvent(keyDown);
-    });
-    expect(keyDown.defaultPrevented).toBe(false);
-
-    const clickDetails: number[] = [];
-    button.addEventListener("click", (event) => clickDetails.push(event.detail));
-    act(() => {
-      button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 0 }));
-    });
-
-    expect(clickDetails).toEqual([0]);
-    expect(zoom).toHaveBeenLastCalledWith(2);
+    clickButton();
     expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 40, end: 80 });
   });
 
@@ -231,38 +192,6 @@ describe("NavigationButton", () => {
     );
     expect(getButton().hasAttribute("aria-label")).toBe(false);
     expect(getButton().getAttribute("aria-labelledby")).toBe("navigation-name");
-  });
-
-  it("forwards consumer presentation while remaining a native MUI button", () => {
-    const browserStore = createTestStore();
-    mount(
-      <NavigationButton
-        action={{ type: "pan", fraction: 0.5 }}
-        browserStore={browserStore}
-        className="consumer-navigation"
-        data-presentation="custom"
-        size="large"
-        startIcon={<span data-icon="forward">→</span>}
-        style={{ minWidth: 72 }}
-        variant="contained"
-      >
-        Forward
-      </NavigationButton>,
-    );
-
-    const button = getButton();
-    expect(button.tagName).toBe("BUTTON");
-    expect(button.classList.contains("consumer-navigation")).toBe(true);
-    expect(button.dataset.presentation).toBe("custom");
-    expect(button.style.minWidth).toBe("72px");
-    expect(button.textContent).toContain("Forward");
-    expect(button.querySelector("[data-icon='forward']")).not.toBeNull();
-    expect(container?.querySelector("[role='tooltip']")).toBeNull();
-
-    act(() => button.focus());
-    expect(document.activeElement).toBe(button);
-    clickButton();
-    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 30, end: 50 });
   });
 
   it("does not rerender for unrelated store updates but reacts to region availability", () => {

@@ -1,15 +1,10 @@
-import { bed3Schema, createBigBedFile } from "@weng-lab/genomic-reader";
-import {
-  TrackFileError,
-  openTrackFile,
-  readTrackFile,
-  type TrackFileCheckOptions,
-} from "../shared/fileChecks";
+import { bigBedFieldNames } from "../shared/autoSql";
+import { bigBedFile, openBigBedFile } from "../shared/bigBedFileChecks";
+import { TrackFileError, readTrackFile, type TrackFileCheckOptions } from "../shared/fileChecks";
 import { isManeSchema, maneColumnCount, maneSchemaError } from "./data/mane";
 import { bigGenePredSchema } from "./data/schema";
 
-const bigBedFile = { field: "url", name: "BigBed file" };
-const bigGenePredColumns = 3 + Object.keys(bigGenePredSchema.shape).length;
+const bigGenePredColumns = bigBedFieldNames(bigGenePredSchema).length;
 
 /**
  * Checks that a URL serves a BigBed file with the BigGenePred columns, by reading its header.
@@ -19,10 +14,8 @@ export async function checkGeneFiles(
   source: { url: string },
   options?: TrackFileCheckOptions,
 ): Promise<{ url: string }> {
-  const { signal } = options ?? {};
-  const file = openTrackFile(bigBedFile, () =>
-    createBigBedFile({ url: source.url, schema: bed3Schema }),
-  );
+  const signal = options?.signal;
+  const file = openBigBedFile(source.url);
   const header = await readTrackFile(bigBedFile, () => file.getHeader({ signal }), signal);
   // Gene files often declare every column standard, so only the total is meaningful.
   if (header.fieldCount < bigGenePredColumns)

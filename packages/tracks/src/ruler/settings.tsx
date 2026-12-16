@@ -1,30 +1,25 @@
-import { BasePairDetailSettings } from "../shared/settings/basePairDetailSettings";
-import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackHeightSettings } from "../shared/settings/trackHeightSettings";
 import Box from "@mui/material/Box";
 import Switch from "@mui/material/Switch";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Typography from "@mui/material/Typography";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
-import { TrackSettingsColorField } from "../shared/settings/trackSettingsColorField";
-import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
-import { TrackSettingsSection } from "../shared/settings/trackSettingsSection";
-import { TrackSettingsUrlField } from "../shared/settings/trackSettingsUrlField";
+import {
+  BasePairDetailSettings,
+  TrackBaseSettings,
+  TrackHeightSettings,
+  TrackSettingsColorField,
+  TrackSettingsLayout,
+  TrackSettingsSection,
+  TrackSettingsUrlField,
+} from "../shared/settings";
 import type { RulerConfig } from "./schema";
 
-export function RulerSettings({
-  track,
-  updateTrack,
-  ...settings
-}: TrackSettingsProps<RulerConfig>) {
+export function RulerSettings(settings: TrackSettingsProps<RulerConfig>) {
+  const { track, updateTrack } = settings;
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={settings.displayOptions}
-      >
-        <TrackHeightSettings track={track} updateTrack={updateTrack} {...settings} />
+      <TrackBaseSettings {...settings}>
+        <TrackHeightSettings {...settings} />
       </TrackBaseSettings>
       <BasePairDetailSettings
         unavailableReason={

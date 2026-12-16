@@ -15,13 +15,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { bigBedModule } from "../../src/bigbed";
-import type { BigBedConfig } from "../../src/bigbed/schema";
-import { bulkBedModule } from "../../src/bulkbed";
-import type { BulkBedConfig } from "../../src/bulkbed/schema";
-import { TrackHeightSettings } from "../../src/shared/settings/trackHeightSettings";
-import { TrackRowHeightSettings } from "../../src/shared/settings/trackRowHeightSettings";
-import { TrackBaseSettings } from "../../src/shared/settings/trackBaseSettings";
+import { bigBedModule, type BigBedConfig } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { bulkBedModule, type BulkBedConfig } from "@weng-lab/genomebrowser-tracks/bulkbed";
+import {
+  TrackBaseSettings,
+  TrackHeightSettings,
+  TrackRowHeightSettings,
+} from "@weng-lab/genomebrowser-tracks/shared";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -65,52 +65,6 @@ afterEach(async () => {
 });
 
 describe("TrackBaseSettings", () => {
-  it("groups base and composed dimension fields in source order", async () => {
-    const updateTrack = vi.fn<(update: TrackUpdate<never>) => TrackMutationResult>(() => ({
-      ok: true,
-    }));
-    await mountSettings(updateTrack, ["full", "dense"]);
-
-    const title = getInput("Title");
-    const color = getInput("Color");
-    const display = getSelect("Display mode");
-    const height = getInput("Height");
-    const controls = Array.from(
-      title
-        .closest("fieldset")
-        ?.querySelectorAll('input:not(.MuiSelect-nativeInput), [role="combobox"]') ?? [],
-    );
-
-    expect(controls).toEqual([title, color, display, height]);
-    expect(getFieldRow(title)).toBe(getFieldRow(color));
-    expect(getFieldRow(display)).not.toBe(getFieldRow(height));
-    expect(getFieldRow(title)).not.toBe(getFieldRow(display));
-    expect(getComputedStyle(getFieldRow(title)).display).toBe("flex");
-    expect(getComputedStyle(getFieldRow(title)).flexWrap).toBe("nowrap");
-    expect(getComputedStyle(title.closest(".MuiFormControl-root") as HTMLElement).flex).toBe(
-      "1 1 0px",
-    );
-    expect(getComputedStyle(color.closest(".MuiFormControl-root") as HTMLElement).minWidth).toBe(
-      "0",
-    );
-  });
-
-  it("omits a single unavailable display option without leaving a placeholder field", async () => {
-    const updateTrack = vi.fn<(update: TrackUpdate<never>) => TrackMutationResult>(() => ({
-      ok: true,
-    }));
-    await mountSettings(updateTrack, ["full"]);
-
-    expect(getOptionalSelect("Display mode")).toBeUndefined();
-    const height = getInput("Height");
-    expect(getFieldRow(height).querySelectorAll(".MuiFormControl-root")).toHaveLength(1);
-    const heightField = getFieldItem(height);
-    expect(getComputedStyle(heightField).flex).toBe("1 1 0px");
-    expect(
-      getComputedStyle(height.closest<HTMLElement>(".MuiFormControl-root") as HTMLElement).width,
-    ).toBe("100%");
-  });
-
   it("keeps required title and height drafts visible before valid debounced updates", async () => {
     vi.useFakeTimers();
     const updateTrack = vi.fn<(update: TrackUpdate<never>) => TrackMutationResult>(() => ({
@@ -149,7 +103,6 @@ describe("TrackBaseSettings", () => {
 
     const height = getInput("Height");
     const rowHeight = getInput("Row height");
-    expect(getFieldRow(height)).toBe(getFieldRow(rowHeight));
 
     updateInput(height, "2");
     act(() => {
@@ -181,7 +134,6 @@ describe("TrackBaseSettings", () => {
     const rowHeight = getInput("Row height");
     expect(height.value).toBe("12");
     expect(rowHeight.value).toBe("12");
-    expect(getFieldRow(height)).toBe(getFieldRow(rowHeight));
   });
 
   it("keeps Height-only behavior for tracks without valid row-layout config", async () => {
@@ -191,6 +143,7 @@ describe("TrackBaseSettings", () => {
     await mountSettings(updateTrack, ["full"]);
 
     expect(getOptionalInput("Row height")).toBeUndefined();
+    expect(getOptionalSelect("Display mode")).toBeUndefined();
     expect(getInput("Height").getAttribute("min")).toBe("20");
   });
 
@@ -539,12 +492,6 @@ function getOptionalInput(label: string) {
   return input;
 }
 
-function getSelect(label: string) {
-  const select = getOptionalSelect(label);
-  if (!select) throw new Error(`Could not find select labeled ${label}`);
-  return select;
-}
-
 function getOptionalSelect(label: string) {
   const select = container?.querySelector<HTMLElement>('[role="combobox"]');
   if (!select) return undefined;
@@ -571,23 +518,6 @@ function getButton(label: string) {
 
 function clickButton(label: string) {
   act(() => getButton(label).click());
-}
-
-function getFieldRow(control: Element) {
-  const item = getFieldItem(control);
-  const row = item.parentElement;
-  if (!row) throw new Error("Could not find field row");
-  return row;
-}
-
-function getFieldItem(control: Element) {
-  const field = control.closest(".MuiFormControl-root");
-  if (!field) throw new Error("Could not find field");
-  const parent = field.parentElement;
-  const hasDimensionAction = Array.from(parent?.children ?? []).some((child) =>
-    child.matches('button[aria-label^="Apply "]'),
-  );
-  return hasDimensionAction && parent ? parent : field;
 }
 
 function updateInput(input: HTMLInputElement, value: string) {

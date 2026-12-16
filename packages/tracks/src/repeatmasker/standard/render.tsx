@@ -1,12 +1,17 @@
-import { coverageCells } from "../coverage";
-import type { MouseEvent } from "react";
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import { RepeatCoverage } from "../coverage";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useFeatureEvents, type FeatureEventProps } from "../../shared/featureEvents";
 import { createGenomicXScale } from "../../shared/coordinates";
-import { useRowLayout } from "../../shared/layout";
-import { packViewportRows } from "../../shared/layout/viewportRows";
+import {
+  intervalLabelWidth,
+  packViewportRows,
+  trackHeightFromRowCount,
+  useRowLayout,
+} from "../../shared/layout";
+import { intersectsVisibleRegion } from "../../shared/viewport";
 import { repeatShade } from "./presentation";
 import { RepeatClassLabel, REPEAT_CLASS_LABEL_WIDTH } from "./classLabel";
-import type { StandardRepeatMaskerConfig } from "./schema";
+import type { RepeatMaskerConfig } from "../schema";
 import {
   repeatCategories,
   type StandardRepeatMaskerData,
@@ -14,20 +19,15 @@ import {
   type StandardRepeatMaskerRepeat,
 } from "./types";
 
-type Props = TrackRendererProps<StandardRepeatMaskerConfig, StandardRepeatMaskerData>;
+type Props = TrackRendererProps<RepeatMaskerConfig, StandardRepeatMaskerData>;
 type Mode = "full" | "pack" | "dense";
-type ItemEvents = {
-  onClick: () => void;
-  onMouseEnter: (event: MouseEvent<SVGGElement>) => void;
-  onMouseLeave: () => void;
-};
 type LayoutItem = {
   key: string;
   repeat: StandardRepeatMaskerRepeat;
   start: number;
   end: number;
   label: string;
-  bounds: { start: number; end: number };
+  labelWidth: number;
 };
 type LayoutInput = Pick<Props, "config" | "data" | "region" | "visibleRegion" | "width">;
 
@@ -42,20 +42,22 @@ export function DenseStandardRepeatMasker(props: Props) {
 }
 
 function layoutRepeats({ config, data, region, visibleRegion, width }: LayoutInput, mode: Mode) {
+  const fontSize = Math.min(10, config.rowHeight * 0.4);
+  if (data.kind !== "repeats" || mode === "dense") {
+    return { layouts: [], rowCount: 1, summary: true, fontSize };
+  }
   const x = createGenomicXScale(region, width);
   const viewportLeft = Math.max(0, x(visibleRegion.start));
-  const fontSize = Math.min(10, config.rowHeight * 0.4);
-  const repeats = data.kind === "repeats" ? data.repeats : [];
   const occurrences = new Map<string, number>();
-  const items: LayoutItem[] = repeats
+  const items: LayoutItem[] = data.repeats
     .map((repeat) => {
       const start = Math.max(0, x(repeat.start));
       const end = Math.min(width, x(repeat.end));
+      const labelWidth = intervalLabelWidth(repeat.name, fontSize, 0.6);
       const label =
         config.showLabels &&
-        mode !== "dense" &&
         (mode !== "full" || start > viewportLeft + REPEAT_CLASS_LABEL_WIDTH) &&
-        end - start > repeat.name.length * fontSize * 0.6 + 4
+        end - start > labelWidth + 4
           ? repeat.name
           : "";
       const identity = `${repeat.chromosome}:${repeat.repeatId}:${repeat.start}:${repeat.end}`;
@@ -67,47 +69,35 @@ function layoutRepeats({ config, data, region, visibleRegion, width }: LayoutInp
         start,
         end,
         label,
-        bounds: { start, end },
+        labelWidth,
       };
     })
     .filter((item) => item.end > item.start);
-  const visible = (item: LayoutItem) =>
-    item.repeat.end > visibleRegion.start && item.repeat.start < visibleRegion.end;
+  const visible = (item: LayoutItem) => intersectsVisibleRegion(item.repeat, visibleRegion);
   const pack = (values: LayoutItem[]) =>
-    packViewportRows(values, (item) => item.bounds, visible, { gap: 4 }).rows;
+    packViewportRows(values, (item) => item, visible, { gap: 4 }).rows;
   const bands =
     mode === "full"
       ? repeatCategories.map((category) => ({
           category,
           rows: pack(items.filter((item) => item.repeat.category === category)),
         }))
-      : [{ category: "", rows: mode === "dense" ? [items] : pack(items) }];
+      : [{ category: "", rows: pack(items) }];
   let rowCount = 0;
   const layouts = bands.map((band) => {
     const first = rowCount;
     rowCount += Math.max(1, band.rows.length);
     return { ...band, first };
   });
-  const summary = data.kind !== "repeats" || mode === "dense";
-  return { layouts, rowCount: summary ? 1 : rowCount, summary, fontSize, viewportLeft };
+  return { layouts, rowCount, summary: false, fontSize };
 }
 
 function RepeatRows(props: Props & { mode: Mode }) {
-  const { id, config, data, region, width, mode } = props;
-  const { layouts, rowCount, summary, fontSize, viewportLeft } = layoutRepeats(props, mode);
+  const { id, config, width, mode } = props;
+  const { layouts, rowCount, summary, fontSize } = layoutRepeats(props, mode);
   const { rowHeight, trackHeight } = useRowLayout(id, rowCount, config);
-  const interaction = useInteraction<StandardRepeatMaskerItem>();
-  const tooltip = useTooltip<StandardRepeatMaskerItem, StandardRepeatMaskerConfig>();
-  const events = (item: StandardRepeatMaskerItem): ItemEvents => ({
-    onClick: () => interaction?.onClick?.(item),
-    onMouseEnter: (event) => {
-      interaction?.onHover?.(item);
-      tooltip.show(item, event);
-    },
-    onMouseLeave: () => {
-      interaction?.onLeave?.(item);
-      tooltip.hide();
-    },
+  const events = useFeatureEvents<StandardRepeatMaskerItem, RepeatMaskerConfig>({
+    cursor: "inherit",
   });
   return (
     <g data-repeatmasker-mode={mode}>
@@ -120,24 +110,7 @@ function RepeatRows(props: Props & { mode: Mode }) {
       )}
       <rect width={width} height={trackHeight} fill="transparent" pointerEvents="none" />
       {summary ? (
-        <>
-          {coverageCells(data, region, width).map((cell) => (
-            <g key={cell.key} data-repeatmasker-summary="" {...events(cell.item)}>
-              <rect
-                x={cell.x}
-                y={rowHeight * 0.45}
-                width={cell.width}
-                height={rowHeight * 0.45}
-                fill={cell.fill}
-              />
-            </g>
-          ))}
-          <text x={viewportLeft + 3} y={rowHeight * 0.35} fontSize={fontSize}>
-            {data.kind === "repeats"
-              ? "Use Full or Pack for individual repeats"
-              : "Zoom in for individual repeats"}
-          </text>
-        </>
+        <RepeatCoverage {...props} events={events} />
       ) : (
         layouts.map((band) => (
           <g key={band.category} data-repeatmasker-category={band.category}>
@@ -145,7 +118,7 @@ function RepeatRows(props: Props & { mode: Mode }) {
               <RepeatClassLabel
                 category={band.category}
                 top={band.first * rowHeight}
-                height={Math.max(1, band.rows.length) * rowHeight}
+                height={trackHeightFromRowCount(band.rows.length, rowHeight)}
                 highlightOnHover={config.highlightClassOnHover}
               />
             )}
@@ -194,7 +167,7 @@ function RepeatGlyph({
   rowHeight: number;
   fontSize: number;
   mode: Mode;
-  events: ItemEvents;
+  events: FeatureEventProps;
 }) {
   const top = y + rowHeight * 0.52;
   const height = rowHeight * 0.4;
@@ -227,7 +200,7 @@ function RepeatGlyph({
       {item.label && (
         <text
           data-repeatmasker-label=""
-          textLength={item.label.length * fontSize * 0.6}
+          textLength={item.labelWidth}
           lengthAdjust="spacingAndGlyphs"
           x={item.start + 2}
           y={y + rowHeight * 0.42}

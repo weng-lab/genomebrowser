@@ -1,11 +1,14 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
 import {
+  fullViewportRows,
   intervalLabelGap,
   intervalLabelWidth,
+  labeledBounds,
+  packViewportRows,
   placeIntervalLabel,
-} from "../shared/layout/intervalLabel";
-import { packViewportRows } from "../shared/layout/viewportRows";
+  type IntervalLabel,
+} from "../shared/layout";
 import { intersectsRegionIncludingInsertions } from "../shared/viewport";
 import type { ClinVarItem, ClinVarVariant } from "./fetch";
 import { mergesSpanningCnvs, spansViewport } from "./filters";
@@ -18,7 +21,7 @@ type Glyph = {
   end: number;
   color: string;
   visible: boolean;
-  label?: { text: string; x: number; width: number; anchor: "start" | "end"; fill?: string };
+  label?: IntervalLabel & { fill?: string };
 };
 
 export function layoutClinVarIntervals(
@@ -73,7 +76,7 @@ export function layoutClinVarIntervals(
           fontSize,
           { start, end },
           { start: viewLeft, end: viewRight },
-          "left",
+          { prefer: "left" },
         );
       }
     }
@@ -81,27 +84,11 @@ export function layoutClinVarIntervals(
   });
 
   if (display === "dense") return { rows: [glyphs], visibleRowCount: 1, rowHeight, fontSize, x };
-  if (display === "full") {
-    const shown = glyphs.filter((glyph) => glyph.visible);
-    const outside = glyphs.filter((glyph) => !glyph.visible);
-    return {
-      rows: [...shown, ...outside].map((glyph) => [glyph]),
-      visibleRowCount: shown.length,
-      rowHeight,
-      fontSize,
-      x,
-    };
-  }
-
-  const packed = packViewportRows(
-    glyphs,
-    ({ start, end, label }) => ({
-      start: label?.anchor === "end" ? label.x - label.width : start,
-      end: label?.anchor === "start" ? Math.max(end, label.x + label.width) : end,
-    }),
-    (glyph) => glyph.visible,
-    { gap: intervalLabelGap },
-  );
+  const visible = (glyph: Glyph) => glyph.visible;
+  const packed =
+    display === "full"
+      ? fullViewportRows(glyphs, visible)
+      : packViewportRows(glyphs, labeledBounds, visible, { gap: intervalLabelGap });
   return { ...packed, rowHeight, fontSize, x };
 }
 

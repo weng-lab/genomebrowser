@@ -1,39 +1,28 @@
-import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackRowLayoutSettings } from "../shared/settings/trackRowLayoutSettings";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
+  TrackBaseSettings,
+  TrackRowLayoutSettings,
   TrackSettingsFieldGrid,
   TrackSettingsFullRow,
-} from "../shared/settings/trackSettingsFieldGrid";
-import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
-import { TrackSettingsSection } from "../shared/settings/trackSettingsSection";
-import { TrackSettingsUrlField } from "../shared/settings/trackSettingsUrlField";
+  TrackSettingsLayout,
+  TrackSettingsSection,
+  TrackSourceUrlField,
+} from "../shared/settings";
 import type { BigBedRow } from "./types";
 import type { BigBedConfig } from "./schema";
 
-export function BigBedSettings<Row extends BigBedRow = BigBedRow>({
-  track,
-  updateTrack,
-  ...settings
-}: TrackSettingsProps<BigBedConfig, Row>) {
+export function BigBedSettings<Row extends BigBedRow = BigBedRow>(
+  settings: TrackSettingsProps<BigBedConfig, Row>,
+) {
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={settings.displayOptions}
-      >
-        <TrackRowLayoutSettings track={track} updateTrack={updateTrack} {...settings} />
+      <TrackBaseSettings {...settings}>
+        <TrackRowLayoutSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="BigBed">
         <TrackSettingsFieldGrid>
           <TrackSettingsFullRow>
-            <TrackSettingsUrlField
-              disabled={track.source === "host"}
-              required
-              value={track.config.url}
-              onCommit={(url) => updateTrack({ config: { url } })}
-            />
+            <TrackSourceUrlField {...settings} />
           </TrackSettingsFullRow>
         </TrackSettingsFieldGrid>
       </TrackSettingsSection>

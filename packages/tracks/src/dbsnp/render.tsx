@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { TrackLabel, type TrackRendererProps } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
 import { useFeatureEvents } from "../shared/featureEvents";
-import { bigBedCoverage } from "../shared/layout/bigBedCoverage";
+import { useFeatureSelection } from "../shared/featureSelection";
+import { bigBedCoverage } from "../shared/coverage";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
 import { DbSnpDetails } from "./details";
 import type { DbSnpData } from "./fetch";
@@ -61,10 +62,8 @@ function VariantRows({
     .join(" · ");
   const rowTotal = trackHeightFromRowCount(visibleRowCount, rowHeight);
   useTrackHeight(id, rowTotal + (message ? statusHeight : 0));
-  const { url } = config;
-  const [selection, setSelection] = useState<{ url: string; item?: DbSnpVariant }>({ url });
-  if (selection.url !== url) setSelection({ url });
-  const events = useFeatureEvents<DbSnpVariant, DbSnpConfig>((item) => setSelection({ url, item }));
+  const { selected, select, close } = useFeatureSelection<DbSnpVariant>(config.url);
+  const events = useFeatureEvents<DbSnpVariant, DbSnpConfig>({ openDetails: select });
 
   return (
     <g>
@@ -120,9 +119,7 @@ function VariantRows({
           {message}
         </TrackLabel>
       )}
-      {selection.url === url && selection.item && (
-        <DbSnpDetails item={selection.item} config={config} onClose={() => setSelection({ url })} />
-      )}
+      {selected && <DbSnpDetails item={selected} config={config} onClose={close} />}
     </g>
   );
 }
@@ -154,15 +151,15 @@ function DensityGraph({
   const x = createGenomicXScale(region, width);
   const bars = bigBedCoverage(data.bins, config.graphAggregation);
   const max =
-    config.graphMaximum || bars.reduce((peak, { value }) => Math.max(peak, value), 0) || 1;
+    config.graphMaximum || bars.reduce((peak, { depth }) => Math.max(peak, depth), 0) || 1;
   const measure = config.graphAggregation === "max" ? "Peak" : "Mean";
   const graphHeight = height - statusHeight / 2;
 
   return (
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- This is an inline SVG graph.
     <g role="img" aria-label={`${measure} dbSNP mapping depth`}>
-      {bars.map(({ start, end, value }) => {
-        const h = Math.min(1, value / max) * graphHeight;
+      {bars.map(({ start, end, depth }) => {
+        const h = Math.min(1, depth / max) * graphHeight;
         return (
           <rect
             key={`${start}:${end}`}

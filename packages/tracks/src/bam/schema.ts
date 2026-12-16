@@ -1,7 +1,12 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
 import { z } from "zod";
-import { hexColorSchema } from "../shared/schemas";
-import { rowHeightSchema } from "../shared/layout/rowLayout";
+import {
+  clampIndicatorSchema,
+  hexColorSchema,
+  httpUrlSchema,
+  sourceUrlSchema,
+} from "../shared/schemas";
+import { maxRowsSchema, rowHeightSchema } from "../shared/layout";
 
 const sectionHeightSchema = z.number().int().min(10).max(1000);
 
@@ -20,9 +25,9 @@ export const bamCoverageScaleSchema = z.discriminatedUnion("mode", [
 
 export const configSchema = z
   .object({
-    url: fetchOnChange(z.string().min(1)),
-    indexUrl: fetchOnChange(z.string().min(1)),
-    sequenceUrl: fetchOnChange(z.url({ protocol: /^https?$/ }).optional()),
+    url: fetchOnChange(sourceUrlSchema),
+    indexUrl: fetchOnChange(sourceUrlSchema),
+    sequenceUrl: fetchOnChange(httpUrlSchema.optional()),
     maxWindow: fetchOnChange(z.number().int().min(1).max(100_000).default(50_000)),
     filters: z
       .object({
@@ -40,7 +45,7 @@ export const configSchema = z
       .object({
         show: z.boolean().default(true),
         rowHeight: rowHeightSchema.default(14),
-        maxRows: z.number().int().min(1).max(10_000).default(100),
+        maxRows: maxRowsSchema.default(100),
       })
       .prefault({}),
     coverage: z
@@ -50,8 +55,7 @@ export const configSchema = z
         scale: bamCoverageScaleSchema.default({ mode: "auto" }),
         graph: z.enum(["bars", "line"]).default("bars"),
         aggregation: z.enum(["mean", "max"]).default("mean"),
-        showClampIndicators: z.boolean().default(true),
-        clampIndicatorColor: hexColorSchema.default("#ff0000"),
+        ...clampIndicatorSchema.shape,
       })
       .prefault({}),
     junctions: z

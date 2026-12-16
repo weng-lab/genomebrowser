@@ -1,6 +1,5 @@
 import type { TrackTooltipComponent } from "@weng-lab/genomebrowser";
-import { TrackTooltip, type TrackTooltipRow } from "../shared/tooltips/trackTooltip";
-import { formatSignalValue } from "../shared/tooltips/trackTooltipFormatters";
+import { formatSignalValue, TrackTooltip, type TrackTooltipRow } from "../shared/tooltips";
 import type { CaveTooltipItem } from "./types";
 import type { CaveConfig } from "./schema";
 export const CaveTooltip: TrackTooltipComponent<CaveTooltipItem, CaveConfig> = ({

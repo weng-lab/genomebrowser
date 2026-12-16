@@ -1,63 +1,46 @@
-import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackRowLayoutSettings } from "../shared/settings/trackRowLayoutSettings";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
+  TrackBaseSettings,
+  TrackRowLayoutSettings,
   TrackSettingsFieldGrid,
   TrackSettingsFieldRow,
-} from "../shared/settings/trackSettingsFieldGrid";
-import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
-import { TrackSettingsNumberField } from "../shared/settings/trackSettingsNumberField";
-import { TrackSettingsSection } from "../shared/settings/trackSettingsSection";
-import { TrackSettingsTextField } from "../shared/settings/trackSettingsTextField";
-import { TrackSettingsUrlField } from "../shared/settings/trackSettingsUrlField";
-import { useRef, useState } from "react";
+  TrackSettingsLayout,
+  TrackSettingsNumberField,
+  TrackSettingsSection,
+  TrackSettingsTextField,
+  TrackSettingsUrlField,
+  useSettingsEditor,
+} from "../shared/settings";
+import { useState } from "react";
 import type { BulkBedRect } from "./types";
 import type { BulkBedConfig, BulkBedDataset } from "./schema";
 
 type DatasetField = keyof BulkBedDataset;
 
 type DatasetRow = {
-  key: string;
+  key: number;
   values: BulkBedDataset;
 };
 
 type BulkBedSettingsProps = TrackSettingsProps<BulkBedConfig, BulkBedRect>;
-type DatasetEdit =
-  | { type: "add"; dataset: BulkBedDataset }
-  | { type: "remove"; index: number }
-  | { type: "field"; index: number; field: DatasetField; value: string };
+type DatasetEditorState = { rows: DatasetRow[]; nextKey: number };
 
-type DatasetEditorState = {
-  // This version prevents stale accepted edits replaying after controlled datasets change A -> B -> A.
-  baselineVersion: number;
-  acceptedEdits: DatasetEdit[];
-  baseDatasets: BulkBedDataset[];
-  nextDatasetKey: number;
-  rows: DatasetRow[];
-  trackId: string;
-};
-
-type CommitDatasetEdit = (edit: DatasetEdit) => ReturnType<BulkBedSettingsProps["updateTrack"]>;
-
-export function BulkBedSettings({ track, updateTrack, ...settings }: BulkBedSettingsProps) {
+export function BulkBedSettings(settings: BulkBedSettingsProps) {
+  const { track, updateTrack } = settings;
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={settings.displayOptions}
-      >
-        <TrackRowLayoutSettings track={track} updateTrack={updateTrack} {...settings} />
+      <TrackBaseSettings {...settings}>
+        <TrackRowLayoutSettings {...settings} />
       </TrackBaseSettings>
       <GapSettings gap={track.config.gap} updateTrack={updateTrack} />
       <BulkBedDatasetsEditor
         datasets={track.config.datasets}
         disableUrls={track.source === "host"}
-        id={track.base.id}
+        key={track.base.id}
         updateTrack={updateTrack}
       />
     </TrackSettingsLayout>
@@ -90,70 +73,44 @@ function GapSettings({
 function BulkBedDatasetsEditor({
   datasets,
   disableUrls,
-  id,
   updateTrack,
 }: {
   datasets: BulkBedDataset[];
   disableUrls: boolean;
-  id: string;
   updateTrack: BulkBedSettingsProps["updateTrack"];
 }) {
-  const [editorState, setEditorState] = useState(() => createDatasetEditorState(datasets, id));
-  const latestEditorState = useRef(editorState);
-  const renderedEditorState = reconcileDatasetEditorState(editorState, datasets, id);
-  if (renderedEditorState !== editorState) {
-    setEditorState(renderedEditorState);
-  }
-
-  const currentDatasets = getCurrentDatasets(renderedEditorState);
-  const datasetCount = currentDatasets.length;
+  const editor = useSettingsEditor(datasets, reconcileDatasetRows);
   const [topologyError, setTopologyError] = useState<string>();
+  const cannotRemove = editor.value.rows.length === 1;
 
-  const getCommittableEditorState = () =>
-    getCommittableEditorStateForProps(latestEditorState.current, renderedEditorState);
-
-  const commitDatasetEdit = (
-    edit: DatasetEdit,
-    currentEditorState = getCommittableEditorState(),
-  ) => {
-    const currentDatasets = getCurrentDatasets(currentEditorState);
-    const nextDatasets = applyDatasetEdit(currentDatasets, edit);
-    const result = updateTrack({ config: { datasets: nextDatasets } });
-    if (result.ok) {
-      const nextEditorState = applyAcceptedDatasetEdit(currentEditorState, edit);
-      // Compose accepted edits even when React batches multiple input commits.
-      latestEditorState.current = nextEditorState;
-      setEditorState(nextEditorState);
-    }
+  const commit = (next: DatasetEditorState) => {
+    const result = updateTrack({ config: { datasets: next.rows.map((row) => row.values) } });
+    if (result.ok) editor.accept(next);
     return result;
   };
 
-  const addDataset = () => {
-    const currentEditorState = getCommittableEditorState();
-    const currentDatasets = getCurrentDatasets(currentEditorState);
-    const nextDataset: BulkBedDataset = {
-      name: `Dataset ${currentDatasets.length + 1}`,
-      url: "YOUR_URL_HERE",
-    };
-    const result = commitDatasetEdit({ type: "add", dataset: nextDataset }, currentEditorState);
-    if (result.ok) {
-      setTopologyError(undefined);
-    } else {
-      setTopologyError(result.error);
-    }
+  const updateField = (key: number, field: DatasetField, value: string) => {
+    const { rows, nextKey } = editor.read();
+    return commit({
+      nextKey,
+      rows: rows.map((row) =>
+        row.key === key ? { key, values: { ...row.values, [field]: value } } : row,
+      ),
+    });
   };
 
-  const removeDataset = (key: string) => {
-    const currentEditorState = getCommittableEditorState();
-    const datasetIndex = currentEditorState.rows.findIndex((dataset) => dataset.key === key);
-    if (datasetIndex === -1 || getCurrentDatasets(currentEditorState).length <= 1) return;
+  const addDataset = () => {
+    const { rows, nextKey } = editor.read();
+    const values = { name: `Dataset ${rows.length + 1}`, url: "YOUR_URL_HERE" };
+    const result = commit({ rows: [...rows, { key: nextKey, values }], nextKey: nextKey + 1 });
+    setTopologyError(result.ok ? undefined : result.error);
+  };
 
-    const result = commitDatasetEdit({ type: "remove", index: datasetIndex }, currentEditorState);
-    if (result.ok) {
-      setTopologyError(undefined);
-    } else {
-      setTopologyError(result.error);
-    }
+  const removeDataset = (key: number) => {
+    const { rows, nextKey } = editor.read();
+    if (rows.length <= 1 || !rows.some((row) => row.key === key)) return;
+    const result = commit({ rows: rows.filter((row) => row.key !== key), nextKey });
+    setTopologyError(result.ok ? undefined : result.error);
   };
 
   return (
@@ -162,66 +119,73 @@ function BulkBedDatasetsEditor({
 
       <TrackSettingsSection title="Datasets">
         <Box sx={{ display: "grid", gap: 1.5, minWidth: 0 }}>
-          {renderedEditorState.rows.map((dataset, index) => {
-            const cannotRemove = datasetCount === 1;
-
-            return (
+          {editor.value.rows.map((dataset, index) => (
+            <Box
+              key={dataset.key}
+              aria-label={`Dataset ${index + 1}`}
+              component="section"
+              sx={{
+                border: 1,
+                borderColor: "divider",
+                borderRadius: 1,
+                display: "grid",
+                gap: 1.5,
+                minWidth: 0,
+                p: 1.5,
+              }}
+            >
               <Box
-                key={dataset.key}
-                aria-label={`Dataset ${index + 1}`}
-                component="section"
                 sx={{
-                  border: 1,
-                  borderColor: "divider",
-                  borderRadius: 1,
-                  display: "grid",
-                  gap: 1.5,
+                  alignItems: "center",
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 1,
+                  justifyContent: "space-between",
                   minWidth: 0,
-                  p: 1.5,
                 }}
               >
-                <Box
-                  sx={{
-                    alignItems: "center",
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 1,
-                    justifyContent: "space-between",
-                    minWidth: 0,
-                  }}
+                <Typography component="h3" variant="subtitle2">
+                  Dataset {index + 1}
+                </Typography>
+                <Button
+                  aria-label={`Remove dataset ${index + 1}`}
+                  color="error"
+                  disabled={cannotRemove}
+                  size="small"
+                  sx={{ textTransform: "none" }}
+                  type="button"
+                  variant="outlined"
+                  onClick={() => removeDataset(dataset.key)}
                 >
-                  <Typography component="h3" variant="subtitle2">
-                    Dataset {index + 1}
-                  </Typography>
-                  <Button
-                    aria-label={`Remove dataset ${index + 1}`}
-                    color="error"
-                    disabled={cannotRemove}
-                    size="small"
-                    sx={{ textTransform: "none" }}
-                    type="button"
-                    variant="outlined"
-                    onClick={() => removeDataset(dataset.key)}
-                  >
-                    Remove
-                  </Button>
-                </Box>
-
-                {cannotRemove ? (
-                  <Typography color="text.secondary" variant="caption">
-                    At least one dataset is required.
-                  </Typography>
-                ) : null}
-
-                <DatasetFields
-                  commitDatasetEdit={commitDatasetEdit}
-                  datasets={currentDatasets}
-                  disableUrl={disableUrls}
-                  index={index}
-                />
+                  Remove
+                </Button>
               </Box>
-            );
-          })}
+
+              {cannotRemove ? (
+                <Typography color="text.secondary" variant="caption">
+                  At least one dataset is required.
+                </Typography>
+              ) : null}
+
+              <TrackSettingsFieldRow>
+                <TrackSettingsTextField
+                  label="Name"
+                  required
+                  value={dataset.values.name}
+                  validate={(value) => (value.trim() === "" ? "Enter a dataset name." : undefined)}
+                  onCommit={(value) => updateField(dataset.key, "name", value)}
+                />
+                <TrackSettingsUrlField
+                  label="URL"
+                  placeholder="YOUR_URL_HERE"
+                  disabled={disableUrls}
+                  required
+                  value={dataset.values.url}
+                  onCommit={(value) => updateField(dataset.key, "url", value)}
+                />
+              </TrackSettingsFieldRow>
+            </Box>
+          ))}
 
           <Button
             size="small"
@@ -238,182 +202,18 @@ function BulkBedDatasetsEditor({
   );
 }
 
-function DatasetFields({
-  commitDatasetEdit,
-  datasets,
-  disableUrl,
-  index,
-}: {
-  commitDatasetEdit: CommitDatasetEdit;
-  datasets: BulkBedDataset[];
-  disableUrl: boolean;
-  index: number;
-}) {
-  return (
-    <TrackSettingsFieldRow>
-      <DatasetNameField commitDatasetEdit={commitDatasetEdit} datasets={datasets} index={index} />
-      <DatasetUrlField
-        commitDatasetEdit={commitDatasetEdit}
-        datasets={datasets}
-        disabled={disableUrl}
-        index={index}
-      />
-    </TrackSettingsFieldRow>
-  );
-}
-
-function DatasetNameField({
-  commitDatasetEdit,
-  datasets,
-  index,
-}: {
-  commitDatasetEdit: CommitDatasetEdit;
-  datasets: BulkBedDataset[];
-  index: number;
-}) {
-  return (
-    <TrackSettingsTextField
-      label="Name"
-      required
-      value={datasets[index]?.name ?? ""}
-      validate={(value) => (value.trim() === "" ? "Enter a dataset name." : undefined)}
-      onCommit={(value) => updateDatasetField(commitDatasetEdit, index, "name", value)}
-    />
-  );
-}
-
-function DatasetUrlField({
-  commitDatasetEdit,
-  datasets,
-  disabled,
-  index,
-}: {
-  commitDatasetEdit: CommitDatasetEdit;
-  datasets: BulkBedDataset[];
-  disabled: boolean;
-  index: number;
-}) {
-  return (
-    <TrackSettingsUrlField
-      label="URL"
-      placeholder="YOUR_URL_HERE"
-      disabled={disabled}
-      required
-      value={datasets[index]?.url ?? ""}
-      onCommit={(value) => updateDatasetField(commitDatasetEdit, index, "url", value)}
-    />
-  );
-}
-
-function updateDatasetField(
-  commitDatasetEdit: CommitDatasetEdit,
-  index: number,
-  field: DatasetField,
-  value: string,
-) {
-  return commitDatasetEdit({ type: "field", index, field, value });
-}
-
-function applyDatasetEdits(datasets: BulkBedDataset[], edits: DatasetEdit[]) {
-  return edits.reduce(applyDatasetEdit, datasets);
-}
-
-function getCurrentDatasets(state: DatasetEditorState) {
-  return applyDatasetEdits(state.baseDatasets, state.acceptedEdits);
-}
-
-function applyDatasetEdit(datasets: BulkBedDataset[], edit: DatasetEdit): BulkBedDataset[] {
-  switch (edit.type) {
-    case "add":
-      return [...datasets, edit.dataset];
-    case "remove":
-      return datasets.filter((_, index) => index !== edit.index);
-    case "field":
-      return datasets.map((dataset, index) =>
-        index === edit.index ? { ...dataset, [edit.field]: edit.value } : dataset,
-      );
-  }
-}
-
-function createDatasetEditorState(datasets: BulkBedDataset[], id: string): DatasetEditorState {
-  return {
-    baselineVersion: 0,
-    acceptedEdits: [],
-    baseDatasets: datasets,
-    nextDatasetKey: datasets.length,
-    rows: datasets.map((dataset, index) => makeDatasetRow(datasetKey(id, index), dataset)),
-    trackId: id,
-  };
-}
-
-function reconcileDatasetEditorState(
-  state: DatasetEditorState,
+/** Keep each dataset's draft fields mounted across host updates and reordering. */
+function reconcileDatasetRows(
   datasets: BulkBedDataset[],
-  id: string,
+  previous?: DatasetEditorState,
 ): DatasetEditorState {
-  if (state.baseDatasets === datasets && state.trackId === id) return state;
-  if (state.trackId !== id) {
-    return {
-      ...createDatasetEditorState(datasets, id),
-      baselineVersion: state.baselineVersion + 1,
-    };
-  }
-
-  const matchedRows = matchDatasetRows(state.rows, datasets);
-  let nextDatasetKey = state.nextDatasetKey;
-  const rows = datasets.map((dataset, index) => {
-    const row = matchedRows[index];
-    if (row !== undefined) return { ...row, values: dataset };
-
-    const nextRow = makeDatasetRow(datasetKey(id, nextDatasetKey), dataset);
-    nextDatasetKey += 1;
-    return nextRow;
-  });
-
-  return {
-    baselineVersion: state.baselineVersion + 1,
-    acceptedEdits: [],
-    baseDatasets: datasets,
-    nextDatasetKey,
-    rows,
-    trackId: id,
-  };
-}
-
-function getCommittableEditorStateForProps(
-  latestState: DatasetEditorState,
-  renderedState: DatasetEditorState,
-) {
-  return latestState.baselineVersion === renderedState.baselineVersion
-    ? latestState
-    : renderedState;
-}
-
-function applyAcceptedDatasetEdit(
-  state: DatasetEditorState,
-  edit: DatasetEdit,
-): DatasetEditorState {
-  const acceptedEdits = [...state.acceptedEdits, edit];
-  switch (edit.type) {
-    case "add":
-      return {
-        ...state,
-        acceptedEdits,
-        nextDatasetKey: state.nextDatasetKey + 1,
-        rows: [
-          ...state.rows,
-          makeDatasetRow(datasetKey(state.trackId, state.nextDatasetKey), edit.dataset),
-        ],
-      };
-    case "remove":
-      return {
-        ...state,
-        acceptedEdits,
-        rows: state.rows.filter((_, index) => index !== edit.index),
-      };
-    case "field":
-      return { ...state, acceptedEdits };
-  }
+  const matches = matchDatasetRows(previous?.rows ?? [], datasets);
+  let nextKey = previous?.nextKey ?? 0;
+  const rows = datasets.map((values, index) => ({
+    key: matches[index]?.key ?? nextKey++,
+    values,
+  }));
+  return { rows, nextKey };
 }
 
 function matchDatasetRows(rows: DatasetRow[], datasets: BulkBedDataset[]) {
@@ -438,14 +238,6 @@ function matchDatasetRows(rows: DatasetRow[], datasets: BulkBedDataset[]) {
     if (firstUnusedRow !== undefined) unusedRows.delete(firstUnusedRow);
     return firstUnusedRow;
   });
-}
-
-function makeDatasetRow(key: string, values: BulkBedDataset): DatasetRow {
-  return { key, values };
-}
-
-function datasetKey(id: string, sequence: number) {
-  return `bulkbed-dataset-${id}-${sequence}`;
 }
 
 function datasetsAreEqual(left: BulkBedDataset, right: BulkBedDataset) {

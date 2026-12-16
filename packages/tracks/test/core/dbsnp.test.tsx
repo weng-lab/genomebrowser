@@ -445,13 +445,23 @@ it("automatically scales sparse summaries and ignores invalid bins", async () =>
     region: apoe,
     data: {
       kind: "density",
-      bins: [valid, { ...valid, end: valid.start }, { ...valid, validCount: 0, sum: 999_999 }],
+      bins: [
+        valid,
+        { ...valid, end: valid.start },
+        { ...valid, validCount: 0, sum: 999_999 },
+        { ...valid, sum: -1, max: -1 },
+        { ...valid, sum: Infinity, max: NaN },
+      ],
     },
   });
   expect(view.container.textContent).toContain("scale 0–0.25");
   const bars = view.content.querySelectorAll('[role="img"] rect');
   expect(bars).toHaveLength(1);
   expect(bars[0].getAttribute("height")).toBe("28");
+
+  await view.update({ config: { graphAggregation: "max" } });
+  expect(view.container.textContent).toContain("Peak mapping depth · scale 0–3");
+  expect(view.content.querySelectorAll('[role="img"] rect')).toHaveLength(1);
 });
 
 it("edits graph height independently of variant row height", async () => {
