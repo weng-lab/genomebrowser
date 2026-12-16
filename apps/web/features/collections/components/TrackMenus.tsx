@@ -8,7 +8,7 @@ import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { useCollections } from "../CollectionsProvider";
 import { defaultCollectionName, type NewTrack } from "../schema";
 import { addLabel, type SessionTracks } from "../sessionTracks";
-import { newTrack, type TrackRow } from "../views";
+import type { TrackRow } from "../views";
 
 type Anchor = HTMLElement | null;
 
@@ -29,13 +29,14 @@ export function useTrackActions(
   const moveTracks = useCollections((state) => state.moveTracks);
   const removeTracks = useCollections((state) => state.removeTracks);
   const ids = (rows: readonly TrackRow[]) => rows.map(({ id }) => id);
+  const copies = (rows: readonly TrackRow[]): NewTrack[] => rows.map(({ entry }) => ({ entry }));
   return {
     copy(rows: readonly TrackRow[], target: Target) {
-      if (target.kind === "new") return onNewCollection(rows.map(newTrack));
+      if (target.kind === "new") return onNewCollection(copies(rows));
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
       void (target.kind === "collection" && sourceId
         ? copyTracks(sourceId, target.id, ids(rows))
-        : addTracks(target.kind === "collection" ? target.id : undefined, rows.map(newTrack)));
+        : addTracks(target.kind === "collection" ? target.id : undefined, copies(rows)));
     },
     move(rows: readonly TrackRow[], targetId: string) {
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.

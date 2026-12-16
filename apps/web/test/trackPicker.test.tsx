@@ -295,21 +295,17 @@ it("saves copies of the session's file tracks to the default collection", async 
   expect(labeled("Coordinates")).toBeNull();
   await click(button("Save 2 tracks"));
 
-  // The server's first lookup of where tracks came from reads every Library file.
-  await vi.waitFor(() => expect(server.collections).toHaveLength(1), { timeout: 4000 });
+  await vi.waitFor(() => expect(server.collections).toHaveLength(1));
   expect(server.collections[0]).toMatchObject({
     name: "Default collection",
     tracks: [
-      {
-        entry: { type: "gene", base: { title: "GENCODE 50 basic" } },
-        origin: "gencode-genes::gencode-50-basic",
-      },
-      {
-        entry: { type: "ccre-bigbed", base: { title: "Human cCREs" } },
-        origin: "ccres::registry",
-      },
+      { entry: { type: "gene", base: { title: "GENCODE 50 basic" } } },
+      { entry: { type: "ccre-bigbed", base: { title: "Human cCREs" } } },
     ],
   });
+  // Copies of Library tracks keep no link to the Library: tracks pair by file.
+  for (const track of server.collections[0].tracks)
+    expect(Object.keys(track).toSorted()).toEqual(["entry", "id"]);
   await vi.waitFor(() => expect(document.body.textContent).toContain("Default collection2 tracks"));
   expect(document.body.textContent).toContain("Added 2 tracks to Default collection");
   expect(labeled("Open Default collection in Collections")?.getAttribute("href")).toBe(
@@ -325,4 +321,36 @@ it("saves copies of the session's file tracks to the default collection", async 
   await vi.waitFor(() =>
     expect(document.body.textContent).not.toContain("Added 2 tracks to Default collection"),
   );
+});
+
+it("keeps the save dialog open until its save settles, since a sent save can't be called back", async () => {
+  await openTracksPanel();
+  // Hold the save: the session server holds only session requests.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const serve = globalThis.fetch;
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+    if (input === "/api/collections/default/tracks") await held;
+    return serve(input, init);
+  });
+  const dialog = () => document.querySelector('[role="dialog"]');
+
+  await click(button("Save session tracks"));
+  await click(button("Save 2 tracks"));
+  // Neither Cancel nor Escape closes it while the tracks are saving.
+  expect(button("Cancel")).toHaveProperty("disabled", true);
+  await act(async () => {
+    dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    // Longer than the dialog's fade-out, after which a closed dialog is gone.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300);
+    });
+  });
+  expect(dialog()).not.toBeNull();
+
+  await act(async () => release());
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  expect(server.collections[0].tracks).toHaveLength(2);
 });

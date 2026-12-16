@@ -1,13 +1,7 @@
 import { trackMetadataFields, type AnyTrackInstance } from "@weng-lab/genomebrowser";
 import type { LibraryLoad } from "./collectionsStore";
 import type { LibraryTrack } from "./library";
-import {
-  trackEntrySchema,
-  type Collection,
-  type CollectionTrack,
-  type NewTrack,
-  type TrackEntry,
-} from "./schema";
+import { trackEntrySchema, type Collection, type CollectionTrack, type TrackEntry } from "./schema";
 import { trackFile } from "./trackFile";
 
 /**
@@ -28,11 +22,7 @@ export type TrackRow = {
   /** What the track shows, such as Signal. */
   kind: string;
   fileType: string;
-  /** Library, for Library tracks and tracks copied from them; Custom for the rest. */
-  source: "Library" | "Custom";
   entry: TrackEntry;
-  /** The Library track it is or was copied from. */
-  origin?: string;
   /** Whether the open session shows its file, when a session is open. */
   inSession?: boolean;
 };
@@ -48,22 +38,11 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   methylc: { kind: "Methylation", fileType: "BigWig" },
 };
 
-function trackRow(id: string, entry: TrackEntry, origin: string | undefined): TrackRow {
+/** A track of the user's collections or the Library, as the page lists it. */
+export function trackRow({ id, entry }: CollectionTrack | LibraryTrack): TrackRow {
   const { kind, fileType } = trackKinds[entry.type] ?? { kind: entry.type, fileType: entry.type };
-  return {
-    id,
-    title: entry.base.title,
-    kind,
-    fileType,
-    source: origin ? "Library" : "Custom",
-    entry,
-    ...(origin && { origin }),
-  };
+  return { id, title: entry.base.title, kind, fileType, entry };
 }
-
-export const collectionTrackRow = ({ id, entry, origin }: CollectionTrack) =>
-  trackRow(id, entry, origin);
-export const libraryTrackRow = ({ id, entry }: LibraryTrack) => trackRow(id, entry, id);
 
 /**
  * The tracks a view lists: one of the user's collections, or a Library collection once loaded.
@@ -76,10 +55,10 @@ export function viewTracks(
 ): TrackRow[] | undefined {
   switch (view.kind) {
     case "collection":
-      return (collections.find(({ id }) => id === view.id)?.tracks ?? []).map(collectionTrackRow);
+      return (collections.find(({ id }) => id === view.id)?.tracks ?? []).map(trackRow);
     case "libraryCollection": {
       const load = library[view.id];
-      return load?.status === "ready" ? load.tracks.map(libraryTrackRow) : undefined;
+      return load?.status === "ready" ? load.tracks.map(trackRow) : undefined;
     }
     default:
       return undefined;
@@ -151,12 +130,6 @@ export function metadataColumns(
       : { name, type: "text" };
   });
 }
-
-/** A row as a track to add to a collection: a copy of its entry, keeping where it came from. */
-export const newTrack = ({ entry, origin }: TrackRow): NewTrack => ({
-  entry,
-  ...(origin && { origin }),
-});
 
 /** A session track as an entry to save in a collection, or one checked and created from a URL. */
 export function entryFromTrack({ type, base, config, metadata }: AnyTrackInstance): TrackEntry {

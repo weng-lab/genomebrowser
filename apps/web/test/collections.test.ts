@@ -13,6 +13,7 @@ import {
   maxTracksPerRequest,
   type TrackEntry,
 } from "../features/collections/schema";
+import { readLibraryCollection } from "../features/collections/library";
 import { createTestDatabase, testServerUrl } from "./sessionFixtures";
 
 // Real PostgreSQL with the committed migrations; see sessionFixtures.ts.
@@ -33,7 +34,6 @@ const entry = (title: string, color = "#2266aa"): TrackEntry => ({
 });
 const track = (title: string) => ({ entry: entry(title) });
 const titles = (tracks: { entry: TrackEntry }[]) => tracks.map(({ entry }) => entry.base.title);
-const dnase = "encode-aggregate-signals::dnase";
 
 describe.skipIf(!testServerUrl)("collections", () => {
   beforeAll(async () => {
@@ -97,26 +97,16 @@ describe.skipIf(!testServerUrl)("collections", () => {
     expect(copy.tracks[0].id).not.toBe(first.tracks[0].id);
   });
 
-  it("keeps the Library origin of copied tracks, and refuses unknown or other-assembly ones", async () => {
-    const { id } = await alice().create({ assembly: "hg38", name: "Signals" });
+  it("saves a copy of a Library track like any other track, keeping no link to the Library", async () => {
+    const [library] = (await readLibraryCollection("encode-aggregate-signals")).tracks;
+    // As the Collections page sends a Library row copied to a new or the default collection.
+    const copy = { entry: library.entry };
 
-    const { collection } = await alice().addTracks(id, {
-      tracks: [{ entry: entry("DNase"), origin: dnase }],
-    });
+    const created = await alice().create({ assembly: "hg38", name: "Copies", tracks: [copy] });
+    const { collection: saved } = await alice().saveTracks({ assembly: "hg38", tracks: [copy] });
 
-    expect(collection.tracks).toMatchObject([{ entry: entry("DNase"), origin: dnase }]);
-    await expect(
-      alice().addTracks(id, {
-        tracks: [{ entry: entry("Gone"), origin: "encode-aggregate-signals::missing" }],
-      }),
-    ).rejects.toMatchObject({ code: "TRACK_NOT_FOUND" });
-    await expect(
-      alice().create({
-        assembly: "mm10",
-        name: "Mouse",
-        tracks: [{ entry: entry("DNase"), origin: dnase }],
-      }),
-    ).rejects.toMatchObject({ code: "ASSEMBLY_MISMATCH" });
+    for (const { tracks } of [created, saved])
+      expect(tracks).toEqual([{ id: expect.any(String), entry: library.entry }]);
   });
 
   it("saves to one default collection per assembly, made on first use, kept through a rename, and made again after a delete", async () => {

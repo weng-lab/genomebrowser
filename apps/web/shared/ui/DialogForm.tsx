@@ -7,6 +7,7 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import type { ReactNode, SyntheticEvent } from "react";
 import { Button } from "./Button";
+import { useDialogBusy } from "./ModalDialog";
 import { dialogActionsSx, dialogFieldsSx } from "./tokens";
 
 export type DialogFormProps = {
@@ -16,7 +17,10 @@ export type DialogFormProps = {
   /** The primary submit button's label, such as "Create collection". */
   submitLabel: string;
   submitDisabled?: boolean;
-  /** Shows a spinner on the submit button and disables it while saving. */
+  /**
+   * Shows a spinner on the submit button while saving. Until it settles, nothing closes the
+   * dialog: Submit and Cancel are disabled, and the dialog ignores Escape and its backdrop.
+   */
   submitting?: boolean;
   /** Defaults to "Cancel". */
   cancelLabel?: string;
@@ -43,6 +47,8 @@ export function DialogForm({
   onCancel,
   children,
 }: DialogFormProps) {
+  // A save can't be called back once sent, so closing the dialog would leave it running unseen.
+  useDialogBusy(submitting);
   function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     onSubmit();
@@ -55,7 +61,7 @@ export function DialogForm({
         {children}
       </DialogContent>
       <DialogActions disableSpacing sx={dialogActionsSx}>
-        <Button variant="neutral" onClick={onCancel}>
+        <Button variant="neutral" disabled={submitting} onClick={onCancel}>
           {cancelLabel}
         </Button>
         <Button type="submit" variant="primary" disabled={submitDisabled} loading={submitting}>

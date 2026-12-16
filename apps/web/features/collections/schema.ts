@@ -57,22 +57,17 @@ const storedEntrySchema = trackEntrySchema
 export const collectionIdSchema = z.uuid();
 export const collectionTrackIdSchema = z.uuid();
 
-/** A Library track's qualified track ID (`collection::entry`). */
-export const libraryTrackIdSchema = z
-  .string()
-  .regex(/^[^:]+::[^:]+$/, "Expected a Library track ID, such as collection::entry");
-
 export const collectionNameSchema = z.string().trim().min(1).max(200);
 const assemblySchema = z.string().min(1);
 
 /**
  * One track of a collection, held by value: the same file in two collections is two tracks, each
- * with its own settings. A track copied from the Library records it as its `origin`.
+ * with its own settings. A copy of a Library track keeps no link to it: tracks pair by the file
+ * they show.
  */
 export const collectionTrackSchema = z.strictObject({
   id: collectionTrackIdSchema,
   entry: trackEntrySchema,
-  origin: libraryTrackIdSchema.optional(),
 });
 export type CollectionTrack = z.infer<typeof collectionTrackSchema>;
 
@@ -97,11 +92,8 @@ export const collectionsOverviewSchema = z.strictObject({
 });
 export type CollectionsOverview = z.infer<typeof collectionsOverviewSchema>;
 
-/** A track to add: its entry, and the Library track it was copied from, if any. */
-export const newTrackSchema = z.strictObject({
-  entry: storedEntrySchema,
-  origin: libraryTrackIdSchema.optional(),
-});
+/** A track to add, by its entry. */
+export const newTrackSchema = z.strictObject({ entry: storedEntrySchema });
 export type NewTrack = z.infer<typeof newTrackSchema>;
 
 const newTracksSchema = z.array(newTrackSchema).min(1).max(maxTracksPerRequest);
@@ -140,17 +132,6 @@ export const collectionTracksInputSchema = z.strictObject({ trackIds: trackIdsSc
 export const transferTracksInputSchema = z.strictObject({
   to: collectionIdSchema,
   trackIds: trackIdsSchema,
-});
-
-/** The files of a session's tracks, as `trackFile` names them, to look for in the Library. */
-export const libraryOriginsInputSchema = z.strictObject({
-  assembly: assemblySchema,
-  files: z.array(z.string().min(1)).max(maxSessionTracks),
-});
-
-/** The qualified IDs of the Library tracks that show the files asked about, by file. */
-export const libraryOriginsSchema = z.strictObject({
-  origins: z.record(z.string(), libraryTrackIdSchema),
 });
 
 /** A collection after tracks were added to it, and the IDs of the added tracks. */

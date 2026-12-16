@@ -8,7 +8,7 @@ import { CollectionsProvider, CollectionsScope } from "../features/collections/C
 import { TrackGrid } from "../features/collections/components/CollectionGrids";
 import type { TrackActions } from "../features/collections/components/TrackMenus";
 import type { MetadataRecord } from "../features/browser/trackMetadata";
-import { libraryTrackRow, metadataColumns, type TrackRow } from "../features/collections/views";
+import { trackRow, metadataColumns, type TrackRow } from "../features/collections/views";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 const track = (id: string, metadata: MetadataRecord): TrackRow =>
-  libraryTrackRow({
+  trackRow({
     id: `signals::${id}`,
     collectionId: "signals",
     entry: {
@@ -160,10 +160,10 @@ it("filters metadata of a few text values by a list of them, and numbers as numb
   ]);
 });
 
-it("shows where a user's tracks came from, and their metadata A–Z", () => {
+it("shows a user's tracks with their metadata A–Z", () => {
   renderGrid(uneven, { sourceId: "8f0b6a3e-0e5f-4d6b-9c55-1d2a3b4c5d6e" });
-  // Saved tracks don't keep the order of their fields. The Library's keep it, and need no Origin.
-  expect(headers()).toEqual(["Name", "Type", "File type", "Origin", "Assay", "Source"]);
+  // Saved tracks don't keep the order of their fields. The Library's keep it.
+  expect(headers()).toEqual(["Name", "Type", "File type", "Assay", "Source"]);
 });
 
 it("opens grouped by the collection's grouping, and a group's checkbox selects its tracks", () => {
