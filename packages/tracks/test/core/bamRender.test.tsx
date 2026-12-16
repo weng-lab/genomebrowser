@@ -65,13 +65,15 @@ async function markup(display: BamDisplay, data: BamData, overrides: Partial<typ
 /** The text cells of the tooltip a hovered element shows, in reading order. */
 async function hoverTooltip(view: MountedTrack, target: Element) {
   const text = await view.hover(target);
-  const cells = (selector: string) =>
-    [...(view.tooltip?.querySelectorAll(selector) ?? [])].map((node) => node.textContent ?? "");
+  const cells = (selector: string) => [...(view.tooltip?.querySelectorAll(selector) ?? [])];
+  const content = (nodes: Element[]) => nodes.map((node) => node.textContent ?? "");
+  const valueCells = cells("[data-tooltip-label] + text");
   return {
     text,
-    texts: cells("text"),
-    labels: cells('text[x="0"]'),
-    values: cells('text[x="84"]'),
+    texts: content(cells("text")),
+    labels: content(cells("[data-tooltip-label]")),
+    values: content(valueCells),
+    valueColumns: new Set(valueCells.map((node) => node.getAttribute("x"))),
   };
 }
 const letters = (element: Element, op = "M") =>
@@ -321,10 +323,11 @@ describe("BAM displays", () => {
       sequenceOffset: index * 123,
     }));
     const view = await mount("pack", { records: [read({ sequence, cigar })], reference: [] });
-    const { labels, values } = await hoverTooltip(
+    const { labels, values, valueColumns } = await hoverTooltip(
       view,
       view.content.querySelector("[data-bam-read]")!,
     );
+    expect(valueColumns.size).toBe(1);
     expect(values.every((value) => value.length <= 32)).toBe(true);
     expect(values).toContain(sequence.slice(0, 32));
     expect(values).toContain(sequence.slice(64));
