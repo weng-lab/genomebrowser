@@ -1,36 +1,35 @@
-import { BasePairDetailSettings } from "../shared/settings/basePairDetailSettings";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import MenuItem from "@mui/material/MenuItem";
 import Switch from "@mui/material/Switch";
-import TextField from "@mui/material/TextField";
 import type { TrackMutationResult, TrackSettingsProps } from "@weng-lab/genomebrowser";
-import type { BamRecord } from "@weng-lab/genomic-reader";
-import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
-import { TrackSettingsSection } from "../shared/settings/trackSettingsSection";
 import {
+  BasePairDetailSettings,
+  ClampIndicatorSettings,
+  MaxRowsField,
+  TrackBaseSettings,
+  TrackSettingsColorField,
   TrackSettingsFieldGrid,
   TrackSettingsFieldRow,
   TrackSettingsFullRow,
-} from "../shared/settings/trackSettingsFieldGrid";
-import { TrackSettingsUrlField } from "../shared/settings/trackSettingsUrlField";
-import { TrackSettingsColorField } from "../shared/settings/trackSettingsColorField";
-import { TrackSettingsNumberField } from "../shared/settings/trackSettingsNumberField";
-import { TrackSettingsTextField } from "../shared/settings/trackSettingsTextField";
+  TrackSettingsLayout,
+  TrackSettingsNumberField,
+  TrackSettingsSection,
+  TrackSettingsSelectField,
+  TrackSettingsTextField,
+  TrackSettingsUrlField,
+  TrackSourceUrlField,
+  parseFiniteNumber,
+} from "../shared/settings";
+import type { BamRecord } from "@weng-lab/genomic-reader";
 import type { BamConfig } from "./schema";
-import { parseFiniteNumber } from "../shared/settings/draftInput";
 
 const validateSectionHeight = (value: number) =>
   Number.isInteger(value) && value >= 10 && value <= 1000
     ? undefined
     : "Enter an integer from 10 to 1000.";
 
-export function BamSettings({
-  track,
-  updateTrack,
-  displayOptions,
-}: TrackSettingsProps<BamConfig, BamRecord>) {
+export function BamSettings(settings: TrackSettingsProps<BamConfig, BamRecord>) {
+  const { track, updateTrack } = settings;
   const config = track.config;
   // Track patches are shallow, so nested groups are sent whole.
   const updateStrandColors = (strandColors: Partial<BamConfig["strandColors"]>) =>
@@ -71,12 +70,7 @@ export function BamSettings({
   );
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={displayOptions}
-        showColor={false}
-      />
+      <TrackBaseSettings {...settings} showColor={false} />
       <TrackSettingsSection title="Sections">
         <TrackSettingsFieldRow>
           {sectionSwitch("Coverage", config.coverage.show, (show) => updateCoverage({ show }))}
@@ -169,15 +163,8 @@ export function BamSettings({
             />
           </TrackSettingsFieldRow>
           <TrackSettingsFieldRow>
-            <TrackSettingsNumberField
-              label="Maximum rows"
-              min={1}
+            <MaxRowsField
               value={config.alignments.maxRows}
-              validate={(value) =>
-                Number.isInteger(value) && value >= 1 && value <= 10_000
-                  ? undefined
-                  : "Enter an integer from 1 to 10000."
-              }
               onCommit={(maxRows) => updateAlignments({ maxRows })}
             />
           </TrackSettingsFieldRow>
@@ -221,13 +208,7 @@ export function BamSettings({
       <TrackSettingsSection title="BAM source">
         <TrackSettingsFieldGrid>
           <TrackSettingsFullRow>
-            <TrackSettingsUrlField
-              label="BAM URL"
-              required
-              disabled={track.source === "host"}
-              value={config.url}
-              onCommit={(url) => updateTrack({ config: { url } })}
-            />
+            <TrackSourceUrlField {...settings} label="BAM URL" />
           </TrackSettingsFullRow>
           <TrackSettingsFullRow>
             <TrackSettingsUrlField
@@ -288,13 +269,13 @@ function CoverageSettings({
         />
       </TrackSettingsFieldRow>
       <TrackSettingsFieldRow>
-        <SelectField
+        <TrackSettingsSelectField
           label="Graph"
           value={coverage.graph}
           options={["bars", "line"]}
           onChange={(graph) => updateCoverage({ graph })}
         />
-        <SelectField
+        <TrackSettingsSelectField
           label="Summarize each pixel by"
           value={coverage.aggregation}
           options={["mean", "max"]}
@@ -330,57 +311,7 @@ function CoverageSettings({
           />
         ))}
       </TrackSettingsFieldRow>
-      <TrackSettingsFieldRow>
-        <FormControlLabel
-          label="Show clamp indicators"
-          sx={{ m: 0 }}
-          control={
-            <Switch
-              size="small"
-              checked={coverage.showClampIndicators}
-              onChange={(_, showClampIndicators) => updateCoverage({ showClampIndicators })}
-            />
-          }
-        />
-        <TrackSettingsColorField
-          label="Clamp indicator color"
-          value={coverage.clampIndicatorColor}
-          disabled={!coverage.showClampIndicators}
-          onCommit={(clampIndicatorColor) => updateCoverage({ clampIndicatorColor })}
-        />
-      </TrackSettingsFieldRow>
+      <ClampIndicatorSettings config={coverage} onChange={updateCoverage} />
     </TrackSettingsSection>
-  );
-}
-
-function SelectField<Option extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: Option;
-  options: readonly Option[];
-  onChange: (value: Option) => TrackMutationResult;
-}) {
-  return (
-    <TextField
-      select
-      fullWidth
-      size="small"
-      label={label}
-      value={value}
-      onChange={(event) => {
-        const option = options.find((candidate) => candidate === event.target.value);
-        if (option !== undefined) onChange(option);
-      }}
-    >
-      {options.map((option) => (
-        <MenuItem key={option} value={option}>
-          {option}
-        </MenuItem>
-      ))}
-    </TextField>
   );
 }

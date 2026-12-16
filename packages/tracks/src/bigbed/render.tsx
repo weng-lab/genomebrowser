@@ -1,45 +1,28 @@
 import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
 import { useFeatureEvents } from "../shared/featureEvents";
-import { useRowLayout } from "../shared/layout";
-import { formatGenomicInterval, formatOptionalBedValue } from "../shared/tooltips";
+import { packViewportRows, useRowLayout } from "../shared/layout";
 import { intersectsVisibleRegion } from "../shared/viewport";
-import { renderDenseBigBedData, renderSquishBigBedData } from "./helpers";
+import { denseBedRows, renderBedRow } from "./rows";
 import type { BigBedRow } from "./types";
 import type { BigBedConfig } from "./schema";
-
-function featureLabel(row: BigBedRow) {
-  return (
-    formatOptionalBedValue(row.name) ?? formatGenomicInterval(row.start, row.end, row.chromosome)
-  );
-}
 
 export function DenseBigBed<
   Row extends BigBedRow = BigBedRow,
   Config extends BigBedConfig = BigBedConfig,
 >({ id, config, color, data, visibleRegion, region, width }: TrackRendererProps<Config, Row[]>) {
   const x = createGenomicXScale(region, width);
-  const rects = renderDenseBigBedData(data, x);
   const { rowHeight, trackHeight } = useRowLayout(id, 1, config);
   const events = useFeatureEvents<Row, Config>();
   return (
     <g>
       <rect width={width} height={trackHeight} fill="transparent" pointerEvents="none" />
-      {rects.map((rect, index) => (
-        <rect
-          key={`${rect.row.start}-${rect.row.end}-${index}`}
-          x={rect.start}
-          y={rowHeight * 0.2}
-          width={Math.max(1, rect.end - rect.start)}
-          height={rowHeight * 0.6}
-          fill={rect.color ?? color}
-          {...events(
-            rect.row,
-            featureLabel(rect.row),
-            intersectsVisibleRegion(rect.row, visibleRegion),
-          )}
-        />
-      ))}
+      {renderBedRow(denseBedRows(data), x, events, {
+        color,
+        visibleRegion,
+        y: rowHeight * 0.2,
+        height: rowHeight * 0.6,
+      })}
     </g>
   );
 }
@@ -48,8 +31,11 @@ export function SquishBigBed<
   Row extends BigBedRow = BigBedRow,
   Config extends BigBedConfig = BigBedConfig,
 >({ id, config, color, data, visibleRegion, region, width }: TrackRendererProps<Config, Row[]>) {
-  const packed = renderSquishBigBedData(data, createGenomicXScale(region, width), (row) =>
-    intersectsVisibleRegion(row, visibleRegion),
+  const x = createGenomicXScale(region, width);
+  const packed = packViewportRows(
+    data,
+    (row) => ({ start: x(row.start), end: x(row.end) }),
+    (row) => intersectsVisibleRegion(row, visibleRegion),
   );
   const { rowHeight, trackHeight } = useRowLayout(id, packed.visibleRowCount, config);
   const events = useFeatureEvents<Row, Config>();
@@ -58,21 +44,12 @@ export function SquishBigBed<
       <rect width={width} height={trackHeight} fill="transparent" pointerEvents="none" />
       {packed.rows.map((row, rowIndex) => (
         <g key={rowIndex} transform={`translate(0,${rowIndex * rowHeight})`}>
-          {row.map((rect, rectIndex) => (
-            <rect
-              key={`${rect.row.start}-${rect.row.end}-${rectIndex}`}
-              x={rect.start}
-              y={rowHeight * 0.2}
-              width={Math.max(1, rect.end - rect.start)}
-              height={rowHeight * 0.6}
-              fill={rect.color ?? color}
-              {...events(
-                rect.row,
-                featureLabel(rect.row),
-                intersectsVisibleRegion(rect.row, visibleRegion),
-              )}
-            />
-          ))}
+          {renderBedRow(row, x, events, {
+            color,
+            visibleRegion,
+            y: rowHeight * 0.2,
+            height: rowHeight * 0.6,
+          })}
         </g>
       ))}
     </g>

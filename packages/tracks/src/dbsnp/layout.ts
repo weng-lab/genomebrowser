@@ -1,11 +1,13 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
 import {
+  fullViewportRows,
   intervalLabelGap,
+  labeledBounds,
+  packViewportRows,
   placeIntervalLabel,
   type IntervalLabel,
-} from "../shared/layout/intervalLabel";
-import { packViewportRows } from "../shared/layout/viewportRows";
+} from "../shared/layout";
 import { intersectsRegionIncludingInsertions } from "../shared/viewport";
 import { consequence, variantLabel, variantPasses } from "./presentation";
 import type { DbSnpConfig, DbSnpDisplay, DbSnpVariant } from "./schema";
@@ -90,12 +92,9 @@ export function layoutVariants(
           ? variantLabel(item, config)
           : "";
       const label = text
-        ? placeIntervalLabel(text, fontSize, { start, end }, viewport, "left")
+        ? placeIntervalLabel(text, fontSize, { start, end }, viewport, { prefer: "left" })
         : undefined;
-      const bounds = {
-        start: label?.anchor === "end" ? label.x - label.width : start,
-        end: label?.anchor === "start" ? label.x + label.width : end,
-      };
+      const bounds = labeledBounds({ start, end, label });
       const identity = `${item.chromosome}:${item.start}:${item.end}:${item.name}:${item._dataOffset}`;
       const occurrence = occurrences.get(identity) ?? 0;
       occurrences.set(identity, occurrence + 1);
@@ -121,31 +120,18 @@ export function layoutVariants(
     };
   }
 
+  const visible = (feature: Feature) => feature.visible;
   if (display === "full") {
-    const visible = features.filter((feature) => feature.visible);
-    const shown = visible.slice(0, config.maxRows);
-    const overscan = features
-      .filter((feature) => !feature.visible)
-      .slice(0, config.maxRows - shown.length);
-    return {
-      rows: [...shown, ...overscan].map((feature) => [feature]),
-      visibleRowCount: shown.length,
-      omitted: visible.length - shown.length,
-    };
+    const { hiddenCount, ...layout } = fullViewportRows(features, visible, config.maxRows);
+    return { ...layout, omitted: hiddenCount };
   }
 
-  const packed = packViewportRows(
-    features,
-    (feature) => feature.bounds,
-    (feature) => feature.visible,
-    { gap: intervalLabelGap },
-  );
+  const packed = packViewportRows(features, (feature) => feature.bounds, visible, {
+    gap: intervalLabelGap,
+  });
   return {
     rows: packed.rows.slice(0, config.maxRows),
     visibleRowCount: Math.min(packed.visibleRowCount, config.maxRows),
-    omitted: packed.rows
-      .slice(config.maxRows)
-      .flat()
-      .filter((feature) => feature.visible).length,
+    omitted: packed.rows.slice(config.maxRows).flat().filter(visible).length,
   };
 }

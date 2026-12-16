@@ -19,7 +19,7 @@ export function ClinVarInterpretations({
 }: {
   records: ClinVarInterpretation[];
   display: ClinVarDisplay;
-  events: (item: ClinVarItem, label: string, focusable: boolean) => FeatureEvents;
+  events: FeatureEvents<ClinVarItem>;
 } & Pick<
   TrackRendererProps<ClinVarConfig, unknown>,
   "region" | "visibleRegion" | "width" | "config"

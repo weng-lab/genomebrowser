@@ -6,17 +6,19 @@ import FormControl from "@mui/material/FormControl";
 import InputLabel from "@mui/material/InputLabel";
 import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
-import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackRowHeightSettings } from "../shared/settings/trackRowHeightSettings";
-import { TrackSettingsColorField } from "../shared/settings/trackSettingsColorField";
-import { TrackSettingsFieldRow } from "../shared/settings/trackSettingsFieldGrid";
-import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
-import { TrackSettingsNumberField } from "../shared/settings/trackSettingsNumberField";
-import { TrackSettingsSection } from "../shared/settings/trackSettingsSection";
-import { TrackSettingsUrlField } from "../shared/settings/trackSettingsUrlField";
+import {
+  TrackBaseSettings,
+  TrackRowHeightSettings,
+  TrackSettingsColorField,
+  TrackSettingsFieldRow,
+  TrackSettingsLayout,
+  TrackSettingsNumberField,
+  TrackSettingsSection,
+  TrackSettingsSelectField,
+  TrackSourceUrlField,
+} from "../shared/settings";
 import { classLabels, consequenceInfo, propertyLabels } from "./presentation";
 import {
   dbSnpConfigSchema,
@@ -50,7 +52,7 @@ const legend = [
 ] as const;
 
 export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVariant>) {
-  const { track, updateTrack, displayOptions } = settings;
+  const { track, updateTrack } = settings;
   const { config } = track;
   const [error, setError] = useState<string>();
   const change = (config: Partial<DbSnpConfig>) => {
@@ -74,12 +76,7 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
 
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={displayOptions}
-        showColor={false}
-      >
+      <TrackBaseSettings {...settings} showColor={false}>
         <TrackRowHeightSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="Labels and frequency">
@@ -91,22 +88,12 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
             change({ labels: labels.map((label) => labelParts.parse(label)) });
           }}
         />
-        <TextField
-          select
-          fullWidth
-          size="small"
+        <TrackSettingsSelectField
           label="Frequency source"
           value={config.frequencySource}
-          onChange={(event) =>
-            change({ frequencySource: frequencySources.parse(event.target.value) })
-          }
-        >
-          {frequencySources.options.map((source) => (
-            <MenuItem key={source} value={source}>
-              {source}
-            </MenuItem>
-          ))}
-        </TextField>
+          options={frequencySources.options}
+          onChange={(frequencySource) => change({ frequencySource })}
+        />
       </TrackSettingsSection>
       <TrackSettingsSection title="Filters">
         <TrackSettingsNumberField
@@ -210,19 +197,13 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
           />
         </TrackSettingsFieldRow>
         <TrackSettingsFieldRow>
-          <TextField
-            select
-            fullWidth
-            size="small"
+          <TrackSettingsSelectField
             label="Mapping depth per bin"
             value={config.graphAggregation}
-            onChange={(event) =>
-              change({ graphAggregation: densityAggregations.parse(event.target.value) })
-            }
-          >
-            <MenuItem value="mean">Mean</MenuItem>
-            <MenuItem value="max">Peak</MenuItem>
-          </TextField>
+            options={densityAggregations.options}
+            labels={{ mean: "Mean", max: "Peak" }}
+            onChange={(graphAggregation) => change({ graphAggregation })}
+          />
           <TrackSettingsColorField
             label="Graph color"
             value={track.base.color}
@@ -251,12 +232,7 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
         </Typography>
       </TrackSettingsSection>
       <TrackSettingsSection title="BigBed">
-        <TrackSettingsUrlField
-          disabled={track.source === "host"}
-          required
-          value={config.url}
-          onCommit={(url) => change({ url })}
-        />
+        <TrackSourceUrlField track={track} updateTrack={({ config }) => change(config)} />
       </TrackSettingsSection>
       <Button sx={{ justifySelf: "start" }} onClick={reset}>
         Reset dbSNP settings

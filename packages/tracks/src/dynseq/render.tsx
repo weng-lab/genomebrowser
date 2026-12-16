@@ -1,8 +1,9 @@
 import { useBasePairDetail, type TrackRendererProps } from "@weng-lab/genomebrowser";
-import { DenseBigWig, FullBigWig } from "../bigwig/render";
-import { createYScale, getViewportRange } from "../bigwig/helpers";
-import { createGenomicXScale } from "../shared/coordinates";
 import { useFeatureEvents } from "../shared/featureEvents";
+import { DenseBigWig, FullBigWig } from "../bigwig/render";
+import { createSignalScale } from "../shared/signal";
+import { getViewportRange } from "../bigwig/helpers";
+import { createGenomicXScale } from "../shared/coordinates";
 import { ValueLabels } from "../shared/ValueLabels";
 import { NUCLEOTIDE_COLORS, NUCLEOTIDE_GLYPHS } from "./glyphs";
 import type { DynseqData, DynseqPoint } from "./types";
@@ -58,9 +59,7 @@ export function DenseDynseq(props: Props) {
 function SequenceDynseq({ config, data, region, visibleRegion, width, height }: Props) {
   const events = useFeatureEvents<DynseqPoint, DynseqConfig>();
   const range = getViewportRange(config, data.signal, visibleRegion, region, width);
-  const y = createYScale(range, height);
-  const clamp = (value: number) => Math.max(range.min, Math.min(range.max, value));
-  const baseline = y(clamp(0));
+  const { y, baseline, ticks } = createSignalScale(range, height);
   const toX = createGenomicXScale(region, width);
   const cellWidth = width / (region.end - region.start);
   const points = getSequencePoints(data, region);
@@ -73,7 +72,7 @@ function SequenceDynseq({ config, data, region, visibleRegion, width, height }: 
             base={point.base}
             x={toX(point.position)}
             cellWidth={cellWidth}
-            pixelHeight={Math.abs(y(clamp(point.score)) - baseline)}
+            pixelHeight={Math.abs(y(point.score) - baseline)}
             baseline={baseline}
             negative={point.score < 0}
           />
@@ -100,14 +99,7 @@ function SequenceDynseq({ config, data, region, visibleRegion, width, height }: 
           />
         </g>
       ))}
-      <ValueLabels
-        height={height}
-        ticks={[
-          { value: range.max, y: 0 },
-          { value: range.min, y: height },
-          ...(range.min < 0 && range.max > 0 ? [{ value: 0, y: baseline }] : []),
-        ]}
-      />
+      <ValueLabels height={height} ticks={ticks} />
     </g>
   );
 }

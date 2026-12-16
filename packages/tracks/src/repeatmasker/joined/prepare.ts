@@ -1,26 +1,8 @@
-import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import type { BigBedRecord } from "@weng-lab/genomic-reader";
-import { fetchBigBedRows } from "../../bigbed/fetch";
-import { bigRmskSchema, type BigRmskConfig } from "./schema";
-import type { BigRmskData, BigRmskRepeat } from "./types";
+import type { bigRmskSchema } from "./schema";
+import type { BigRmskRepeat } from "./types";
 
-export async function fetchBigRmsk({
-  track: { config },
-  demand: { region },
-  resources,
-  signal,
-}: TrackFetchContext<BigRmskConfig>): Promise<BigRmskData> {
-  const rows = await fetchBigBedRows({
-    url: config.url,
-    schema: bigRmskSchema,
-    region,
-    resources,
-    signal,
-  });
-  return rows.map(prepareRepeat);
-}
-
-function prepareRepeat(row: BigBedRecord<typeof bigRmskSchema>): BigRmskRepeat {
+export function prepareRepeat(row: BigBedRecord<typeof bigRmskSchema>): BigRmskRepeat {
   const fail = (reason: string): never => {
     throw new Error(
       `Invalid bigRmsk record "${row.name}" at ${row.chromosome}:${row.start}-${row.end}: ${reason}`,

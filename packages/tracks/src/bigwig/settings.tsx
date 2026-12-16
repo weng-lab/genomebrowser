@@ -1,38 +1,30 @@
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
   TrackBaseSettings,
+  TrackHeightSettings,
   TrackSettingsFieldGrid,
   TrackSettingsFullRow,
   TrackSettingsLayout,
   TrackSettingsSection,
-  TrackSettingsUrlField,
+  TrackSourceUrlField,
 } from "../shared/settings";
-import { TrackHeightSettings } from "../shared/settings/trackHeightSettings";
 import type { SignalPoint } from "../shared/signal";
 import type { BigWigConfig } from "./schema";
 import { SignalSettings } from "./signalSettings";
 
 type Props = TrackSettingsProps<BigWigConfig, SignalPoint>;
-export function BigWigSettings({ track, updateTrack, ...settings }: Props) {
+export function BigWigSettings(settings: Props) {
+  const { track, updateTrack } = settings;
   const { config } = track;
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={settings.displayOptions}
-      >
-        <TrackHeightSettings track={track} updateTrack={updateTrack} {...settings} />
+      <TrackBaseSettings {...settings}>
+        <TrackHeightSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="BigWig source">
         <TrackSettingsFieldGrid>
           <TrackSettingsFullRow>
-            <TrackSettingsUrlField
-              disabled={track.source === "host"}
-              required
-              value={config.url}
-              onCommit={(url) => updateTrack({ config: { url } })}
-            />
+            <TrackSourceUrlField {...settings} />
           </TrackSettingsFullRow>
         </TrackSettingsFieldGrid>
       </TrackSettingsSection>

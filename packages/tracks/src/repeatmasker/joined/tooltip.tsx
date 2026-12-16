@@ -1,16 +1,8 @@
-import type { TrackRuntimeContext } from "@weng-lab/genomebrowser";
-import { TrackTooltip } from "../../shared/tooltips/trackTooltip";
-import { formatGenomicInterval } from "../../shared/tooltips/trackTooltipFormatters";
+import { formatGenomicInterval, TrackTooltip } from "../../shared/tooltips";
 import { repeatColor } from "./presentation";
-import type { BigRmskConfig } from "./schema";
 import type { BigRmskRepeat, BigRmskSummaryItem } from "./types";
 
-export function BigRmskTooltip({
-  item,
-}: {
-  item: BigRmskRepeat;
-  context: TrackRuntimeContext<BigRmskConfig>;
-}) {
+export function BigRmskTooltip({ item }: { item: BigRmskRepeat }) {
   return (
     <TrackTooltip
       title={item.repeatName}
@@ -31,12 +23,7 @@ export function BigRmskTooltip({
   );
 }
 
-export function BigRmskSummaryTooltip({
-  item,
-}: {
-  item: BigRmskSummaryItem;
-  context: TrackRuntimeContext<BigRmskConfig>;
-}) {
+export function BigRmskSummaryTooltip({ item }: { item: BigRmskSummaryItem }) {
   return (
     <TrackTooltip
       title="Joined repeat coverage summary"

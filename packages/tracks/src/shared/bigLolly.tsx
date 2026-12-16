@@ -41,7 +41,7 @@ export function BigLolly<T>({
   sizeScale?: number;
   stems?: boolean;
   showAxisLabels?: boolean;
-  events: (item: T, label: string, focusable: boolean) => FeatureEvents;
+  events: FeatureEvents<T>;
 }) {
   const x = createGenomicXScale(region, width);
   const left = x(viewport.start);
@@ -70,7 +70,7 @@ export function BigLolly<T>({
             width={1}
             height={height}
             fill={glyph.color}
-            {...(interactive ? events(glyph.item, glyph.label, true) : {})}
+            {...(interactive ? events(glyph.item, glyph.label) : {})}
           />
         ))}
       </g>
@@ -122,7 +122,7 @@ export function BigLolly<T>({
           r={Math.max(0.5, glyph.radius)}
           fill={glyph.color}
           stroke={display === "squish" ? undefined : "black"}
-          {...(interactive ? events(glyph.item, glyph.label, true) : {})}
+          {...(interactive ? events(glyph.item, glyph.label) : {})}
         />
       ))}
       {!interactive && (

@@ -34,3 +34,12 @@ export type { TrackBaseSettingsProps } from "./trackBaseSettings";
 export { TrackHeightSettings } from "./trackHeightSettings";
 export { TrackRowHeightSettings } from "./trackRowHeightSettings";
 export { TrackRowLayoutSettings } from "./trackRowLayoutSettings";
+
+// First-party controls. The public shared entry point lists its exports explicitly.
+export { BasePairDetailSettings } from "./basePairDetailSettings";
+export { ClampIndicatorSettings } from "./clampIndicatorSettings";
+export { parseFiniteNumber } from "./draftInput";
+export { MaxRowsField } from "./rowFields";
+export { TrackSettingsSelectField } from "./trackSettingsSelectField";
+export { TrackSourceUrlField } from "./trackSettingsUrlField";
+export { useSettingsEditor } from "./useSettingsEditor";

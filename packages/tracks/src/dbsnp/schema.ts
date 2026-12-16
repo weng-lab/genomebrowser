@@ -1,7 +1,9 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
 import type { bed3Schema, BigBedRecord } from "@weng-lab/genomic-reader";
 import { z } from "zod";
-import { rowHeightSchema } from "../shared/layout/rowLayout";
+import { bigBedFieldNames } from "../shared/autoSql";
+import { rowHeightSchema } from "../shared/layout";
+import { httpUrlSchema } from "../shared/schemas";
 
 const source = "https://hgdownload3.gi.ucsc.edu/gbdb/hg38/snp";
 const datasetSchema = z.enum(["dbSnp155", "dbSnp155Common"]);
@@ -66,7 +68,7 @@ export const densityAggregations = z.enum(["mean", "max"]);
 
 export const dbSnpConfigSchema = z.object({
   dataset: fetchOnChange(datasetSchema),
-  url: fetchOnChange(z.url({ protocol: /^https?$/ })),
+  url: fetchOnChange(httpUrlSchema),
   rowHeight: rowHeightSchema.default(16),
   maxRows: maxRowsSchema.default(100),
   detailSpan: fetchOnChange(detailSpanSchema.optional()),
@@ -126,8 +128,8 @@ export const bigDbSnpSchema = z.object({
 
 export type DbSnpVariant = BigBedRecord<typeof bigDbSnpSchema>;
 
-const variantFields = Object.keys(bigDbSnpSchema.shape);
-export const dbSnpFieldNames = ["chrom", "chromStart", "chromEnd", ...variantFields];
+export const dbSnpFieldNames = bigBedFieldNames(bigDbSnpSchema);
+const variantFields = dbSnpFieldNames.slice(3);
 
 export function decodeDbSnpRecord(
   record: BigBedRecord<typeof bed3Schema>,

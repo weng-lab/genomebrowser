@@ -21,3 +21,21 @@ export function intersectsRegionIncludingInsertions(feature: Interval, region: G
   }
   return intersectsVisibleRegion(feature, region);
 }
+
+export function partitionByViewport<T>(
+  items: readonly T[],
+  intersectsViewport: (item: T) => boolean,
+) {
+  const visible: T[] = [];
+  const outside: T[] = [];
+  for (const item of items) {
+    if (intersectsViewport(item)) visible.push(item);
+    else outside.push(item);
+  }
+  return { visible, outside };
+}
+
+export function viewportWidth(region: GenomicRegion, visibleRegion: GenomicRegion, width: number) {
+  const span = region.end - region.start;
+  return span > 0 ? width * ((visibleRegion.end - visibleRegion.start) / span) : width;
+}

@@ -1,9 +1,15 @@
-import { TrackLabel, useBasePairDetail } from "@weng-lab/genomebrowser";
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
+import {
+  TrackLabel,
+  useBasePairDetail,
+  useTooltip,
+  type TrackRendererProps,
+} from "@weng-lab/genomebrowser";
+import { useFeatureActions } from "../shared/featureEvents";
 import type { BamRecord, TwoBitRecord } from "@weng-lab/genomic-reader";
 import { memo, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import { clientXToTrackX, createGenomicXScale } from "../shared/coordinates";
-import { useTrackHeight } from "../shared/layout";
+import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
+import { viewportWidth } from "../shared/viewport";
 import { ValueLabels } from "../shared/ValueLabels";
 import { binCoverage, computeCoverageRuns, findCoverageBin, type BamCoverageBin } from "./coverage";
 import { buildCigarPaths, roundPixel } from "./cigarPaths";
@@ -110,7 +116,7 @@ function BamRenderer({
         config,
         status,
         layout &&
-          Math.max(1, layout.visibleRowCount) * layout.rowHeight +
+          trackHeightFromRowCount(layout.visibleRowCount, layout.rowHeight) +
             (layout.hiddenCount > 0 ? STATUS_HEIGHT : 0),
       );
   useTrackHeight(id, trackHeight);
@@ -192,9 +198,7 @@ function CoverageSection({
   if (scale.mode === "auto" || scale.forwardMax === undefined || scale.reverseMax === undefined) {
     // Like BigWig, retain overscan for drawing but bin the viewport separately
     // for scaling. A render bin can contain a peak just outside the viewport.
-    const regionSpan = region.end - region.start;
-    const visibleSpan = visibleRegion.end - visibleRegion.start;
-    const visibleWidth = regionSpan > 0 ? width * (visibleSpan / regionSpan) : width;
+    const visibleWidth = viewportWidth(region, visibleRegion, width);
     for (const { runs, strand } of series) {
       for (const bin of binCoverage(runs, visibleRegion, visibleWidth, strand)) {
         autoMax = Math.max(autoMax, bin[aggregation]);
@@ -528,9 +532,7 @@ function AlignmentSection({
   top: number;
 }) {
   const { rowHeight } = layout;
-  // oxlint-disable-next-line genomebrowser/prefer-feature-events -- delegated container handlers keep memoized alignment glyphs free of per-read closures
-  const interaction = useInteraction<BamRecord>();
-  const tooltip = useTooltip<BamTooltipItem, BamConfig>();
+  const actions = useFeatureActions<BamRecord, BamConfig>();
   const hoveredRef = useRef<BamRecord | undefined>(undefined);
   const basePairDetail = useBasePairDetail();
   const showBases = (display === "pack" || display === "full") && basePairDetail && rowHeight >= 10;
@@ -545,16 +547,15 @@ function AlignmentSection({
     const previous = hoveredRef.current;
     if (!previous) return;
     hoveredRef.current = undefined;
-    interaction?.onLeave?.(previous);
-    tooltip.hide();
+    actions.leave(previous);
   };
   return (
     <g
       data-bam-section="alignments"
-      style={{ cursor: interaction?.onClick ? "pointer" : "default" }}
+      style={{ cursor: actions.click ? "pointer" : "default" }}
       onClick={(event) => {
         const record = recordAt(event.target);
-        if (record) interaction?.onClick?.(record);
+        if (record) actions.click?.(record);
       }}
       onMouseOver={(event) => {
         const record = recordAt(event.target);
@@ -562,8 +563,7 @@ function AlignmentSection({
         leave();
         if (!record) return;
         hoveredRef.current = record;
-        interaction?.onHover?.(record);
-        tooltip.show(record, event);
+        actions.enter(record, event);
       }}
       onMouseOut={(event) => {
         if (recordAt(event.relatedTarget) !== hoveredRef.current) leave();
@@ -572,7 +572,7 @@ function AlignmentSection({
       {layout.hiddenCount > 0 && (
         <TrackLabel
           anchor="center"
-          y={top + Math.max(1, layout.visibleRowCount) * rowHeight + STATUS_HEIGHT / 2}
+          y={top + trackHeightFromRowCount(layout.visibleRowCount, rowHeight) + STATUS_HEIGHT / 2}
           overflow="truncate"
         >
           {`${layout.hiddenCount.toLocaleString("en-US")} more alignments not drawn (row limit ${config.alignments.maxRows}). Coverage and junctions include them.`}

@@ -13,12 +13,4 @@ export type BigBedRow = {
   color?: string;
   [key: string]: unknown;
 };
-export type RenderedBigBedRect<Row extends BigBedRow = BigBedRow> = {
-  row: Row;
-  start: number;
-  end: number;
-  color?: string;
-  name?: string;
-  score?: number | string;
-};
 export type BigBedInteraction = TrackInteraction<BigBedRow, BigBedConfig>;

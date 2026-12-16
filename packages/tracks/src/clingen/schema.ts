@@ -1,7 +1,8 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
 import { z } from "zod";
-import { bedSchemas } from "../shared/bedSchemas";
-import { rowHeightSchema } from "../shared/layout/rowLayout";
+import { httpUrlSchema } from "../shared/schemas";
+import { bed9ReservedSchema, bedSchemas } from "../shared/bedSchemas";
+import { maxRowsSchema, rowHeightSchema } from "../shared/layout";
 
 const source = "https://hgdownload.soe.ucsc.edu/gbdb/hg38/bbi/clinGen";
 export const clinGenDatasetSchema = z.enum([
@@ -20,10 +21,7 @@ export const clinGenDatasets = {
   clinGenCspec: { title: "ClinGen VCEP Specifications", url: `${source}/clinGenCspec.bb` },
 } satisfies Record<z.infer<typeof clinGenDatasetSchema>, { title: string; url: string }>;
 
-const bed9 = bedSchemas.bed9.omit({ color: true });
-const rgb = bedSchemas.bed9.shape.color;
-const dosagePrefix = bed9.extend({
-  reserved: rgb,
+const dosagePrefix = bed9ReservedSchema.extend({
   url: z.string(),
   geneSymbol: z.string(),
   geneId: z.string(),
@@ -53,8 +51,8 @@ export const triploSchema = dosagePrefix.extend({
   triploDescription: z.string(),
   ...dosageSuffix,
 });
-export const geneDiseaseSchema = bed9.extend({
-  itemRgb: rgb,
+export const geneDiseaseSchema = bedSchemas.bed9.omit({ color: true }).extend({
+  itemRgb: bedSchemas.bed9.shape.color,
   geneSymbol: z.string(),
   HGNCid: z.string(),
   MONDOid: z.string(),
@@ -65,20 +63,17 @@ export const geneDiseaseSchema = bed9.extend({
   DateCurated: z.string(),
   Mouseover: z.string(),
 });
-export const cspecSchema = bed9.extend({
-  reserved: rgb,
+export const cspecSchema = bed9ReservedSchema.extend({
   disease: z.string(),
   panel: z.string(),
   status: z.string(),
 });
 
-export const clinGenMaxRowsSchema = z.number().int().min(1).max(10_000);
-
 export const clinGenConfigSchema = z.object({
   dataset: fetchOnChange(clinGenDatasetSchema),
-  url: fetchOnChange(z.url({ protocol: /^https?$/ })),
+  url: fetchOnChange(httpUrlSchema),
   rowHeight: rowHeightSchema.default(18),
-  maxRows: clinGenMaxRowsSchema.default(100),
+  maxRows: maxRowsSchema.default(100),
 });
 export type ClinGenConfig = z.output<typeof clinGenConfigSchema>;
 export type ClinGenDisplay = "dense" | "pack" | "full";
