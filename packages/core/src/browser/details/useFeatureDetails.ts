@@ -1,10 +1,10 @@
-import { createFetchSignature } from "../../modules/fetchOnChange";
 import { useTrackRuntime } from "../../modules/trackRuntimeState";
 import {
   useFeatureDetailsStore,
   useGenomeBrowser,
   useRegistry,
 } from "../state/browserContextState";
+import { detailsSignature } from "./detailsSignature";
 import type { FeatureDetailsTarget } from "./types";
 
 /**
@@ -21,10 +21,15 @@ export function useFeatureDetails<DetailsItem>(): FeatureDetailsTarget<DetailsIt
   if (!hosted || !registry.get(runtime.type).detailsComponent) return null;
   return {
     show: (item) => {
-      const { base } = runtime.getContext();
-      const track = useTrackStore.getState().getTrack(base.id);
+      // The track as its renderer drew it, which the feature came from.
+      const drawn = runtime.getContext();
+      const track = useTrackStore.getState().getTrack(drawn.base.id);
       if (!track) return;
-      show(base.id, item, createFetchSignature(registry.get(track.type), track));
+      const signature = detailsSignature(registry.get(track.type), track);
+      // The track has replaced the data the feature came from and is about to draw the new data,
+      // so the feature may not be in it.
+      if (detailsSignature(registry.get(drawn.type), drawn) !== signature) return;
+      show(drawn.base.id, item, signature);
     },
   };
 }

@@ -51,7 +51,7 @@ When it returns `null`, show the details yourself, such as in a dialog, or leave
 
 `show(item: DetailsItem): void` shows `item` with the module's `detailsComponent` in the host's container and calls the host's `onOpen` with the track's ID. It replaces the item the track showed before, and the details start afresh, even for an equal item. The browser keeps `item`, not the renderer, so the details stay while the track shows its loading state and mounts again; include anything they need from the fetched data, such as a loader, in the item.
 
-The browser renders `detailsComponent` outside the track's renderer, within the browser's stores and theme, with `context` as of now, so it follows edits to the track's title, configuration, and metadata. Once a [fetch-affecting](../03-trackDefinition/fetchOnChange.md) configuration value changes, the selected feature may no longer be in the track's data, so the container asks the user to select a feature again, even if the value changes back.
+The browser renders `detailsComponent` outside the track's renderer, within the browser's stores and theme, with `context` as of now, so it follows edits to the track's title, configuration, and metadata. Once a [fetch-affecting](../03-trackDefinition/fetchOnChange.md) configuration value changes, the selected feature may no longer be in the track's data, so the container asks the user to select a feature again, even if the value changes back. The same happens when the track is replaced by one of another type under the same ID. A `show` call for a feature the renderer drew before such a change, while the track has yet to draw its new data, does nothing.
 
 `show` may be a different function object on later renders.
 

@@ -43,7 +43,14 @@ type Config = z.output<typeof configSchema>;
 
 async function mount(
   host: (trackId: string) => FeatureDetailsHost | undefined,
-  { withDetails = true } = {},
+  {
+    withDetails = true,
+    changeOnClick,
+  }: {
+    withDetails?: boolean;
+    /** Changes the clicked track before it shows the feature, as the track's data moves on. */
+    changeOnClick?: { config: Partial<Config> };
+  } = {},
 ) {
   const windowOpened = vi.fn();
   function Renderer({ id }: { id: string }) {
@@ -52,7 +59,11 @@ async function mount(
       <rect
         data-testid={id}
         data-hosted={details ? "yes" : "no"}
-        onClick={() => (details ? details.show(id) : windowOpened(id))}
+        onClick={() => {
+          if (changeOnClick) useTrackStore.getState().updateTrack(id, changeOnClick);
+          if (details) details.show(id);
+          else windowOpened(id);
+        }}
       />
     );
   }
@@ -63,10 +74,20 @@ async function mount(
     render: { full: Renderer },
     ...(withDetails ? { detailsComponent: Details } : {}),
   });
+  // Another type, with details of its own, for a track replaced under the same ID.
+  const otherModule = defineTrackModule<never, string>()({
+    type: "other",
+    configSchema,
+    fetch: async () => null,
+    render: { full: Renderer },
+    detailsComponent: ({ item }: { item: string }) => <span>other {item}</span>,
+  });
   const create = (id: string) =>
     module.create({ base: { id, title: id }, config: { url: "a", color: "red" } });
+  const createOther = (id: string) =>
+    otherModule.create({ base: { id, title: id }, config: { url: "a", color: "red" } });
   const useTrackStore = createTrackStore({
-    modules: [module],
+    modules: [module, otherModule],
     tracks: ["first", "second"].map(create),
   });
   const useBrowserStore = createBrowserStore({
@@ -87,7 +108,7 @@ async function mount(
       />,
     ),
   );
-  return { useTrackStore, windowOpened, create };
+  return { useTrackStore, windowOpened, create, createOther };
 }
 
 async function click(target: Element | null) {
@@ -159,4 +180,34 @@ it("follows edits to the track, and drops the feature for good once its data cha
 
   await click(container.querySelector('[data-testid="first"]'));
   expect(pane.textContent).toBe("first collapsed in Renamed");
+});
+
+it("drops the feature once its track is replaced by one of another type under the same ID", async () => {
+  const pane = document.createElement("div");
+  const t = await mount((id) => ({ onOpen: vi.fn(), containers: new Map([[id, pane]]) }));
+  await click(container.querySelector('[data-testid="first"]'));
+  expect(pane.textContent).toBe("first collapsed in first");
+
+  // In one update, as restoring a snapshot does, with the same fetch signature.
+  await act(async () =>
+    t.useTrackStore.getState().setTracks([t.createOther("first"), t.create("second")]),
+  );
+  expect(pane.textContent).toBe(
+    "The track's data changed. Select a feature in this track to see its details.",
+  );
+});
+
+it("does not show a feature from data the track has replaced since it was drawn", async () => {
+  const pane = document.createElement("div");
+  const onOpen = vi.fn();
+  await mount((id) => ({ onOpen, containers: new Map([[id, pane]]) }), {
+    changeOnClick: { config: { url: "b" } },
+  });
+  await click(container.querySelector('[data-testid="first"]'));
+  expect(onOpen).not.toHaveBeenCalled();
+  expect(pane.textContent).toBe("Select a feature in this track to see its details.");
+
+  // Once drawn from the new data, its features show.
+  await click(container.querySelector('[data-testid="first"]'));
+  expect(pane.textContent).toBe("first collapsed in first");
 });

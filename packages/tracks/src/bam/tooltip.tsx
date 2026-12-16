@@ -52,14 +52,19 @@ function JunctionTooltip({ item }: { item: BamJunction }) {
   );
 }
 
+/** The fields that can run to thousands of characters, which the tooltip shortens. */
+const shortened = new Set(["CIGAR", "Sequence"]);
+const short = (value: string) => (value.length > 80 ? value.slice(0, 77) + "…" : value);
+
 function AlignmentTooltip({ item }: { item: BamRecord }) {
   const { title, rows } = alignmentFields(item);
-  const short = (value: string) => (value.length > 80 ? value.slice(0, 77) + "…" : value);
   return (
     <TrackTooltip
       title={title}
       rows={rows.flatMap(({ label, value }) =>
-        (short(value).match(/.{1,32}(?:\s|$)|.{1,32}/g) ?? [""]).map((line, index) => ({
+        (
+          (shortened.has(label) ? short(value) : value).match(/.{1,32}(?:\s|$)|.{1,32}/g) ?? [""]
+        ).map((line, index) => ({
           label: index === 0 ? label : "",
           value: line.trim(),
         })),

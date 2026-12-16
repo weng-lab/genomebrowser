@@ -1,8 +1,8 @@
 import { memo, useEffect, useLayoutEffect, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import Typography from "@mui/material/Typography";
-import { createFetchSignature } from "../../modules/fetchOnChange";
 import type { TrackRuntimeContext } from "../../modules/types";
+import { detailsSignature } from "../details/detailsSignature";
 import type { FeatureDetailsHost } from "../details/types";
 import {
   useFeatureDetailsStore,
@@ -16,9 +16,9 @@ type DetailsComponent = ComponentType<{ item: unknown; context: TrackRuntimeCont
  * Shows each track's feature details in the host's containers while `featureDetails` is given.
  * Without a host, tracks show details themselves. Details go with their track: a removed
  * track's are forgotten, as is every track's when the browser gets another track store, so a
- * track added later with the same ID starts with none, and a change to what the track fetches
- * replaces them with a prompt. Memoized, so the canvas's renders, such as on every pan, skip it
- * while the host is unchanged.
+ * track added later with the same ID starts with none, and a change to what the track fetches,
+ * or to its type, replaces them with a prompt. Memoized, so the canvas's renders, such as on
+ * every pan, skip it while the host is unchanged.
  */
 export const FeatureDetailsController = memo(function FeatureDetailsController({
   host,
@@ -39,7 +39,7 @@ export const FeatureDetailsController = memo(function FeatureDetailsController({
     return useTrackStore.subscribe((state) =>
       sync((trackId) => {
         const track = state.getTrack(trackId);
-        return track && createFetchSignature(state.registry.get(track.type), track);
+        return track && detailsSignature(state.registry.get(track.type), track);
       }),
     );
   }, [useTrackStore, sync]);

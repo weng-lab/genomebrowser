@@ -252,7 +252,7 @@ Both actions do nothing while interactions are blocked, and return an `INTERACTI
 
 ## Feature details
 
-A track whose module has a `detailsComponent` can show more about a feature the user selects, such as a ClinVar variant or a gene, by clicking it or pressing Enter or Space on it. Without a host, only tracks with a window of their own, such as ClinVar's, show details. A track's [`interaction.onClick`](../04-rendererIntegration/useInteraction.md#instance-callbacks) replaces the details entirely.
+A track whose module has a `detailsComponent` can show more about a feature the user selects, such as a ClinVar variant or a gene, by clicking it, or by pressing Enter or Space on it when the track makes its features focusable. Without a host, only tracks with a window of their own, such as ClinVar's, show details. A track's [`interaction.onClick`](../04-rendererIntegration/useInteraction.md#instance-callbacks) replaces the details entirely.
 
 Pass `featureDetails` to show them in your own layout instead, such as a side panel or tabs. `FeatureDetailsHost` takes:
 
