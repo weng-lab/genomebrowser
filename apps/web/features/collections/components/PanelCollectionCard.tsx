@@ -42,13 +42,21 @@ export type PanelCollection = {
   count: number;
   /** Its tracks, marked with whether the session shows them, once loaded. */
   rows: TrackRow[] | undefined;
-  /** Those of `rows` the search finds, or all of them while nothing is searched. */
+  /**
+   * Those of `rows` the search finds, or all of them while nothing is searched. A search of the
+   * Library gives the tracks it finds alone, without the rest.
+   */
   matches: TrackRow[] | undefined;
+  /** How many of its tracks the search finds, while searching. */
+  found?: number;
   /** How loading a Library collection's tracks went, if it was asked for. */
   status?: LibraryLoad["status"];
   /** The open session, to add its tracks to: a Library collection's keep their data source fixed. */
   session: SessionTracks | undefined;
-  /** Whether the panel lists its tracks, or only the Collections page does. */
+  /**
+   * Whether the panel lists its tracks, or only the Collections page does; while searching,
+   * whether it lists those the search finds.
+   */
   listed: boolean;
   /** Load a Library collection's tracks, resolving them, or undefined if they couldn't load. */
   load?: () => Promise<TrackRow[] | undefined>;
@@ -169,7 +177,7 @@ export function PanelCollectionCard({
               {name}
             </Typography>
             <Typography variant="caption" component="p" color="text.secondary" sx={oneLineSx}>
-              {cardDetail(collection, searching)}
+              {cardDetail(collection)}
             </Typography>
           </Box>
         </ButtonBase>
@@ -183,10 +191,10 @@ export function PanelCollectionCard({
 }
 
 /** What a card's second line says: how many tracks, how many the session shows or the search finds. */
-function cardDetail({ count, rows, matches, status, listed }: PanelCollection, searching: boolean) {
+function cardDetail({ count, rows, found, status }: PanelCollection) {
   if (status === "failed") return "Couldn’t load its tracks";
   const tracks = counted(count, "track");
-  if (searching && listed && matches) return `${matches.length} of ${tracks} match`;
+  if (found !== undefined) return `${found} of ${tracks} match`;
   const shown = rows?.filter(({ inSession }) => inSession).length ?? 0;
   return shown > 0 ? `${tracks} · ${shown} in session` : tracks;
 }
@@ -288,8 +296,14 @@ function CardContents({
           icon={false}
           sx={{ px: 1, py: 0.5, borderRadius: 1, typography: "caption" }}
         >
-          {collection.description && <Box component="span">{collection.description} </Box>}
-          Too many tracks to list here.{" "}
+          {collection.found === undefined ? (
+            <>
+              {collection.description && <Box component="span">{collection.description} </Box>}
+              Too many tracks to list here.{" "}
+            </>
+          ) : (
+            `The search finds ${collection.found} tracks, too many to list here. `
+          )}
           <Link
             component={NextLink}
             href={href}

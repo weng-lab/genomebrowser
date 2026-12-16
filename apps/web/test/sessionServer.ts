@@ -7,6 +7,8 @@ import {
   type Collection,
   type NewTrack,
 } from "../features/collections/schema";
+import { readLibraryCollection } from "../features/collections/library";
+import { searchLibrary } from "../features/collections/librarySearch";
 import { sessionInputSchema, sessionUpdateSchema } from "../features/sessions/schema";
 import {
   applySessionPatch,
@@ -301,6 +303,15 @@ export function installSessionServer() {
       return json({ text: server.agentPreferences.get(owner) ?? "" });
     }
     if (url.pathname.startsWith("/api/collections")) return collectionsRoute(url, init);
+    // The Library is open to everyone; its search reads the real Library files.
+    if (url.pathname === "/api/library/search")
+      return json(
+        await searchLibrary(
+          url.searchParams.get("assembly") ?? "",
+          url.searchParams.get("query") ?? "",
+          readLibraryCollection,
+        ),
+      );
     const settings = url.pathname === "/api/account/settings";
     if (!settings && !url.pathname.startsWith("/api/sessions"))
       throw new Error(`Unexpected request ${input}`);

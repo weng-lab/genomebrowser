@@ -8,7 +8,9 @@ import {
   loadLibraryFile,
   readLibraryCollection,
 } from "../features/collections/library";
+import { librarySearchSchema } from "../features/collections/librarySearch";
 import { trackFile } from "../features/collections/trackFile";
+import { GET as searchLibraryRoute } from "../app/api/library/search/route";
 
 type LibraryFile = {
   id: string;
@@ -94,5 +96,35 @@ describe("Library", () => {
     expect(trackFile(methylc.entry)).toContain(plusStrand.cpg.url);
     expect(trackFile(methylc.entry)).toContain(minusStrand.cpg.url);
     expect(trackFile(swapped)).not.toBe(trackFile(methylc.entry));
+  });
+});
+
+describe("Library search", () => {
+  const search = (query: string) =>
+    searchLibraryRoute(
+      new Request(
+        `http://localhost/api/library/search?${new URLSearchParams({ assembly: "hg38", query })}`,
+      ),
+    );
+
+  it("finds tracks in every Library collection, with no account, listing them when a session could take them", async () => {
+    const found = librarySearchSchema.parse(await (await search("MOHD_ER100001")).json());
+    // One sample's four RNA tracks, out of MOHD RNA's 3,688.
+    expect(found.collections).toEqual([{ id: "mohd-rna", matches: 4, tracks: expect.any(Array) }]);
+    expect(found.collections[0].tracks?.map(({ entry }) => entry.base.title)).toContain(
+      "RNA MOHD_ER100001 Signal file all reads, plus strand",
+    );
+
+    // More than a session holds are only counted.
+    const many = librarySearchSchema.parse(await (await search("MOHD RNA plus")).json());
+    const rna = many.collections.find(({ id }) => id === "mohd-rna");
+    expect(rna?.matches).toBeGreaterThan(50);
+    expect(rna?.tracks).toBeUndefined();
+  });
+
+  it("refuses an empty search", async () => {
+    const response = await search("  ");
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "INVALID_INPUT" });
   });
 });

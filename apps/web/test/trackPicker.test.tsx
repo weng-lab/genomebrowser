@@ -319,23 +319,26 @@ it("links every collection and Library group to the Collections page", async () 
   expect(labeled("Too many tracks to add here")).not.toBeNull();
   expect(document.querySelector('[aria-label^="Add MOHD_"]')).toBeNull();
 
-  // A search finds it by name, but doesn't look through its tracks.
-  await search("MOHD R");
-  await vi.waitFor(() => expect(pageLink("MOHD RNA")).toBeDefined());
-  expect(document.body.textContent).not.toContain("Aggregate signals");
+  // A search looks through a big collection's tracks too, on the server, and lists what it
+  // finds when a session could take it.
   await search("MOHD_ER100001");
-  await vi.waitFor(() =>
-    expect(document.body.textContent).toContain(
-      "No tracks in My collections or the Library match “MOHD_ER100001”.",
-    ),
-  );
-  expect(pageLink("MOHD RNA")).toBeUndefined();
+  await vi.waitFor(() => expect(document.body.textContent).toContain("4 of 3688 tracks match"));
+  const plus = "RNA MOHD_ER100001 Signal file all reads, plus strand";
+  await click(labeled(`Add ${plus} to the session`));
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, plus]));
+  expect(document.body.textContent).not.toContain("Aggregate signals");
 
-  await search("MOHD R");
-  await vi.waitFor(() => expect(pageLink("MOHD RNA")).toBeDefined());
+  // One that finds more than a session holds links to the collection, searched the same way.
+  await search("MOHD RNA plus");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("too many to list here"));
+  expect(labeled("Too many tracks to add here")).not.toBeNull();
   await click(pageLink("MOHD RNA"));
   expect(route.pathname()).toBe("/collections/library/mohd/mohd-rna");
+  expect(route.search()).toBe("search=MOHD+RNA+plus");
   await vi.waitFor(() => expect(document.querySelector("main h2")?.textContent).toBe("MOHD RNA"));
+  expect(document.querySelector<HTMLInputElement>('main input[type="search"]')?.value).toBe(
+    "MOHD RNA plus",
+  );
   // The tree's groups start closed, but the one holding the collection opens to show it.
   const group = (name: string) =>
     [...document.querySelectorAll('[role="treeitem"][aria-expanded]')].find(
@@ -374,7 +377,9 @@ it("searches both tabs, pointing to the other when one finds nothing, and adds w
   // Every word must match, wherever it is; adding a collection the search found adds only the
   // tracks that match.
   await search("dnase aggregate");
-  await vi.waitFor(() => expect(labeled("Add 1 matching track to the session")).not.toBeNull());
+  // Until the Library answers, the last search's results stay, dimmed, and take no clicks.
+  await vi.waitFor(() => expect(document.body.textContent).toContain("1 of 5 tracks match"));
+  expect(document.querySelector('[role="tabpanel"] [inert]')).toBeNull();
   await click(labeled("Add 1 matching track to the session"));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, dnase]));
 

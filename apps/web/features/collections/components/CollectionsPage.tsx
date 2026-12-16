@@ -24,16 +24,29 @@ type CollectionsPageProps = {
   view: CollectionsView;
   /** Show another view, by going to its URL. */
   onSelect: (view: CollectionsView) => void;
+  /** What the view starts searched for, as its URL says. */
+  initialSearch?: string;
 };
 
 /**
  * Tracks and collections: the user's collections and the Library's, in a tree, with the chosen
  * one beside it. Tracks chosen there can be added to the open session.
  */
-export function CollectionsPage({ assembly, session, view, onSelect }: CollectionsPageProps) {
+export function CollectionsPage({
+  assembly,
+  session,
+  view,
+  onSelect,
+  initialSearch,
+}: CollectionsPageProps) {
   return (
     <CollectionsScope assembly={assembly}>
-      <CollectionsLayout chosen={view} onSelect={onSelect} session={session} />
+      <CollectionsLayout
+        chosen={view}
+        onSelect={onSelect}
+        session={session}
+        initialSearch={initialSearch}
+      />
       <CollectionsNotice />
     </CollectionsScope>
   );
@@ -43,10 +56,12 @@ function CollectionsLayout({
   chosen,
   onSelect,
   session,
+  initialSearch,
 }: {
   chosen: CollectionsView;
   onSelect: (view: CollectionsView) => void;
   session: OpenSession | undefined;
+  initialSearch: string | undefined;
 }) {
   const assembly = useCollections((state) => state.assembly);
   const status = useCollections((state) => state.status);
@@ -58,12 +73,13 @@ function CollectionsLayout({
       left={{ title: "Browse", children: <CollectionTree view={view} onSelect={onSelect} /> }}
       surface="plain"
     >
-      {/* Each view starts with nothing selected, searched, sorted, or filtered. */}
+      {/* Each view starts with nothing selected, sorted, or filtered, searched as its URL says. */}
       <CollectionContent
         key={"id" in view ? `${view.kind}:${view.id}` : view.kind}
         view={view}
         onSelect={onSelect}
         session={session}
+        initialSearch={initialSearch}
       />
     </WorkspacePage>
   );

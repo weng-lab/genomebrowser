@@ -27,7 +27,7 @@ import { maxSessionTracks } from "../../browser/limits";
 import { addTracksFromUrls } from "../../browser/urlTracks";
 import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState } from "../collectionsStore";
-import { libraryCollections, libraryGroups } from "../library";
+import { libraryGroups } from "../library";
 import { collectionsPageName, viewPath } from "../routes";
 import {
   asksBeforeRemoving,
@@ -36,6 +36,7 @@ import {
   type RemovePlan,
   type SessionTracks,
 } from "../sessionTracks";
+import type { LibrarySearch } from "../librarySearch";
 import { markInSession, searchTracks, trackRow, type TrackRow } from "../views";
 import {
   PanelCardSkeleton,
@@ -238,12 +239,20 @@ type PanelLists = {
   shelves: Shelf[];
   /** The Library group open in the Library tab, if one is and the assembly has it. */
   group: Shelf | undefined;
-  /** Whether the search is still loading Library collections to look through. */
-  searchingLibrary: boolean;
-  /** What the search finds in each tab: its tracks, and big collections found by name. */
-  found: Record<PanelTab, number>;
+  /** How searching the Library is going. */
+  library: LibrarySearchStatus;
+  /**
+   * How many tracks the search finds in each tab; in the Library, unknown until the server
+   * answers.
+   */
+  found: { mine: number; library: number | undefined };
+  /** Load the user's collections again. */
   retry: () => void;
+  /** Search the Library again, after a search failed. */
+  retrySearch: () => void;
 };
+
+type LibrarySearchStatus = "idle" | "loading" | "ready" | "failed";
 
 /**
  * Whether the panel lists a collection's tracks. One with more tracks than a session holds
@@ -280,72 +289,84 @@ function usePanelLists({
   const load = useCollections((state) => state.load);
   const query = search.trim();
   const searching = query !== "";
+  const librarySearch = useLibrarySearch(query);
   const groups = libraryGroups(assembly);
   const openGroup = groups.find(({ id }) => id === groupId);
-  // A search looks through the tracks of the Library collections the panel lists, and an open
-  // group shows whether the session has its collections' tracks, so both load them.
-  const wanted = (
-    searching ? libraryCollections(assembly) : (openGroup?.collections ?? [])
-  ).flatMap(({ id, trackCount }) => (fitsSession(trackCount) ? [id] : []));
-  const wantedKey = wanted.join("\n");
+  // An open group shows whether the session has its collections' tracks, so it loads them.
+  const wantedKey = (openGroup?.collections ?? [])
+    .flatMap(({ id, trackCount }) => (fitsSession(trackCount) ? [id] : []))
+    .join("\n");
   useEffect(() => {
     if (wantedKey === "") return;
     // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
     void loadLibrary(wantedKey.split("\n"));
   }, [wantedKey, loadLibrary]);
+  // Links carry the search, so the Collections page opens searched the same way.
+  const link = (path: string) =>
+    searching ? `${path}?${new URLSearchParams({ search: query })}` : path;
 
   const mine: PanelCollection[] = collections.map(({ id, name, tracks }) => {
     const rows = markInSession(tracks.map(trackRow), own?.files);
+    const matches = searchTracks(rows, query);
     return {
       id,
       name,
       count: tracks.length,
       rows,
-      matches: searchTracks(rows, query),
+      matches,
+      ...(searching && { found: matches.length }),
       session: own,
-      listed: fitsSession(tracks.length),
-      href: viewPath({ kind: "collection", id }),
+      // While searching, what the search finds is listed when a session could take it.
+      listed: fitsSession(searching ? matches.length : tracks.length),
+      href: link(viewPath({ kind: "collection", id })),
     };
   });
+  const hits = new Map(
+    (librarySearch.result?.collections ?? []).map((collection) => [collection.id, collection]),
+  );
   const shelves: Shelf[] = groups.map((shelf) => ({
     id: shelf.id,
     name: shelf.name,
     collections: shelf.collections.map(({ id, name, description, trackCount }) => {
-      const listed = fitsSession(trackCount);
-      const loaded = listed ? library[id] : undefined;
-      const rows =
-        loaded?.status === "ready"
-          ? markInSession(loaded.tracks.map(trackRow), shared?.files)
-          : undefined;
-      return {
+      const loadable = fitsSession(trackCount);
+      const common = {
         id: `library:${id}`,
         name,
         description,
         count: trackCount,
-        rows,
-        matches: rows && searchTracks(rows, query),
-        status: loaded?.status,
         session: shared,
-        listed,
-        load: async () => (await loadLibrary([id]))?.map(trackRow),
-        href: viewPath({ kind: "libraryCollection", id }),
+        // Only a collection small enough to list loads its file here; the search reads the big ones.
+        load: loadable ? async () => (await loadLibrary([id]))?.map(trackRow) : undefined,
+        href: link(viewPath({ kind: "libraryCollection", id })),
       };
+      const hit = searching ? hits.get(id) : undefined;
+      if (hit) {
+        const rows = hit.tracks && markInSession(hit.tracks.map(trackRow), shared?.files);
+        return { ...common, rows, matches: rows, found: hit.matches, listed: rows !== undefined };
+      }
+      const loaded = loadable ? library[id] : undefined;
+      const rows =
+        loaded?.status === "ready"
+          ? markInSession(loaded.tracks.map(trackRow), shared?.files)
+          : undefined;
+      return { ...common, rows, matches: rows, status: loaded?.status, listed: loadable };
     }),
   }));
-  // A search leaves out the collections it finds nothing in. One that couldn't load stays, to
-  // try again. One whose tracks only the Collections page lists is found by name.
-  const visible = (shown: PanelCollection[]) =>
-    searching
-      ? shown.filter(({ name, matches, status: loadStatus, listed }) =>
-          listed ? (matches?.length ?? 0) > 0 || loadStatus === "failed" : nameMatches(name, query),
-        )
-      : shown;
-  const found = (shown: PanelCollection[]) =>
-    shown.reduce((sum, { listed, matches }) => sum + (listed ? (matches?.length ?? 0) : 1), 0);
-  const shownMine = visible(mine);
+  // A search shows the collections it finds tracks in, and Library collections it finds by name,
+  // as they were.
+  const shownMine = searching ? mine.filter(({ found }) => (found ?? 0) > 0) : mine;
   const shownShelves = shelves
-    .map((shelf) => ({ ...shelf, collections: visible(shelf.collections) }))
+    .map((shelf) => ({
+      ...shelf,
+      collections: searching
+        ? shelf.collections.filter(
+            ({ found, name }) => found !== undefined || nameMatches(name, query),
+          )
+        : shelf.collections,
+    }))
     .filter(({ collections: shown }) => !searching || shown.length > 0);
+  const foundIn = (shown: PanelCollection[]) =>
+    shown.reduce((sum, { found }) => sum + (found ?? 0), 0);
   return {
     searching,
     query,
@@ -353,13 +374,63 @@ function usePanelLists({
     mine: shownMine,
     shelves: shownShelves,
     group: shelves.find(({ id }) => id === groupId),
-    searchingLibrary:
-      searching && wanted.some((id) => (library[id]?.status ?? "loading") === "loading"),
+    library: librarySearch.status,
     found: {
-      mine: status === "ready" ? found(shownMine) : 0,
-      library: found(shownShelves.flatMap(({ collections: shown }) => shown)),
+      mine: status === "ready" ? foundIn(shownMine) : 0,
+      library:
+        librarySearch.status === "ready"
+          ? foundIn(shownShelves.flatMap(({ collections: shown }) => shown))
+          : undefined,
     },
     retry: () => void load(),
+    retrySearch: librarySearch.retry,
+  };
+}
+
+/** How long typing pauses before the Library is searched, in milliseconds. */
+const searchDelay = 250;
+
+/**
+ * Searches the Library on the server once typing pauses, as its big collections are too large to
+ * load in the browser. A new search cancels the one before. Until it answers, the last answer for
+ * the assembly stands, so results don't blink while typing.
+ */
+function useLibrarySearch(query: string) {
+  const assembly = useCollections((state) => state.assembly);
+  const searchLibrary = useCollections((state) => state.searchLibrary);
+  const [attempt, setAttempt] = useState(0);
+  const key = `${assembly}\n${attempt}\n${query}`;
+  const [answer, setAnswer] = useState<{
+    key: string;
+    assembly: string;
+    status: "ready" | "failed";
+    result?: LibrarySearch;
+  }>();
+  useEffect(() => {
+    if (!query) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      searchLibrary(query, controller.signal).then(
+        (result) => setAnswer({ key, assembly, status: "ready", result }),
+        () => {
+          if (!controller.signal.aborted) setAnswer({ key, assembly, status: "failed" });
+        },
+      );
+    }, searchDelay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [key, query, assembly, searchLibrary]);
+  const status: LibrarySearchStatus = !query
+    ? "idle"
+    : answer?.key === key
+      ? answer.status
+      : "loading";
+  return {
+    status,
+    result: answer?.assembly === assembly ? answer.result : undefined,
+    retry: () => setAttempt((count) => count + 1),
   };
 }
 
@@ -414,31 +485,52 @@ function LibraryTab({
   onTab,
   onClear,
 }: TabProps & { group: string | undefined; onGroup: (group: string | undefined) => void }) {
-  const { shelves, searching, searchingLibrary } = lists;
+  const { shelves, searching } = lists;
   if (searching) {
+    const progress = lists.library === "loading" && (
+      <LinearProgress aria-label="Searching the Library" sx={{ my: 1 }} />
+    );
+    const failed = lists.library === "failed" && (
+      <InlineAlert
+        severity="error"
+        actionLabel="Try again"
+        onAction={lists.retrySearch}
+        sx={{ mb: 1 }}
+      >
+        Couldn’t search the Library.
+      </InlineAlert>
+    );
     if (shelves.length === 0)
-      return searchingLibrary ? (
-        <LinearProgress aria-label="Searching the Library" sx={{ my: 1 }} />
-      ) : (
-        <NoMatches lists={lists} tab="library" onTab={onTab} onClear={onClear} />
+      return (
+        progress ||
+        failed || <NoMatches lists={lists} tab="library" onTab={onTab} onClear={onClear} />
       );
     return (
       <>
-        {searchingLibrary && <LinearProgress aria-label="Searching the Library" sx={{ mb: 1 }} />}
-        {shelves.map((shelf) => (
-          <Box key={shelf.id} component="section" aria-label={shelf.name} sx={{ mb: 1.5 }}>
-            <Typography
-              variant="caption"
-              component="h3"
-              color="text.secondary"
-              sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}
-            >
-              <Folder sx={{ fontSize: 14 }} />
-              {shelf.name}
-            </Typography>
-            <CardList>{shelf.collections.map(card)}</CardList>
-          </Box>
-        ))}
+        {progress}
+        {failed}
+        {/* What the last search found stays in place while the next one runs, so results don't
+            blink while typing, but it takes no clicks, as it may not match what is typed now. */}
+        <Box
+          inert={lists.library === "loading"}
+          aria-busy={lists.library === "loading" || undefined}
+          sx={[{ transition: "opacity 150ms" }, lists.library === "loading" && { opacity: 0.6 }]}
+        >
+          {shelves.map((shelf) => (
+            <Box key={shelf.id} component="section" aria-label={shelf.name} sx={{ mb: 1.5 }}>
+              <Typography
+                variant="caption"
+                component="h3"
+                color="text.secondary"
+                sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}
+              >
+                <Folder sx={{ fontSize: 14 }} />
+                {shelf.name}
+              </Typography>
+              <CardList>{shelf.collections.map(card)}</CardList>
+            </Box>
+          ))}
+        </Box>
       </>
     );
   }
@@ -542,7 +634,7 @@ function PanelMessage({ message, actions }: { message: string; actions?: ReactNo
 
 /** How many tracks the search finds in each tab. */
 function SearchSummary({ lists, signedOut }: { lists: PanelLists; signedOut: boolean }) {
-  const library = lists.searchingLibrary ? "…" : String(lists.found.library);
+  const library = lists.found.library === undefined ? "…" : String(lists.found.library);
   return (
     <Typography variant="caption" component="output" color="text.secondary">
       {signedOut
@@ -559,7 +651,7 @@ function SearchSummary({ lists, signedOut }: { lists: PanelLists; signedOut: boo
 function NoMatches({ lists, tab, onTab, onClear }: Omit<TabProps, "card"> & { tab: PanelTab }) {
   const other: PanelTab = tab === "mine" ? "library" : "mine";
   const names: Record<PanelTab, string> = { mine: "My collections", library: "the Library" };
-  const elsewhere = lists.found[other];
+  const elsewhere = lists.found[other] ?? 0;
   const quoted = `“${lists.query}”`;
   const clear = (
     <Button variant="secondary" size="small" onClick={onClear}>
@@ -580,7 +672,13 @@ function NoMatches({ lists, tab, onTab, onClear }: Omit<TabProps, "card"> & { ta
         }
       />
     );
-  const where = lists.status === "signed-out" ? "the Library" : "My collections or the Library";
+  // Until the Library answers, or if it couldn't, only this tab is known to find nothing.
+  const where =
+    tab === "mine" && lists.found.library === undefined
+      ? "My collections"
+      : lists.status === "signed-out"
+        ? "the Library"
+        : "My collections or the Library";
   return <PanelMessage message={`No tracks in ${where} match ${quoted}.`} actions={clear} />;
 }
 
