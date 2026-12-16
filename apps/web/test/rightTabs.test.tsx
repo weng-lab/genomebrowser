@@ -331,6 +331,50 @@ it("keeps the shown preview with Enter, and describes previews to assistive tech
   expect(settings.getAttribute("aria-keyshortcuts")).not.toContain("Enter");
 });
 
+it("describes a preview that does not show as replaced only while it shows", () => {
+  setup();
+  clickText("Open settings");
+  click('#right-panel [role="tab"]');
+  const settings = tabElement("Settings");
+  const hint = document.getElementById(settings.getAttribute("aria-describedby")!);
+  expect(hint?.textContent).toContain("if it shows when you open another tab");
+  expect(hint?.hidden).toBe(true);
+});
+
+it("replaces the preview the strip shows when the chosen tab is one the page cannot show", () => {
+  localStorage.setItem(
+    "workspace:right-panel-tabs",
+    JSON.stringify({
+      alpha: {
+        open: ["item/c", "sort"],
+        active: "item/c",
+        previews: ["sort"],
+        visible: true,
+        memory: {},
+        savedAt: 1,
+      },
+    }),
+  );
+  render(undefined, "alpha");
+  expect(tabs()).toEqual(["Sort"]);
+  expect(previews()).toEqual(["Sort"]);
+  clickText("Open download");
+  expect(tabs()).toEqual(["Download"]);
+  expect(previews()).toEqual(["Download"]);
+});
+
+it("leaves focus in place when the main tab's button replaces a built preview", () => {
+  render();
+  clickText("Open item/a");
+  act(() => (document.activeElement as HTMLElement).blur());
+  click(mainButton);
+  expect(tabs()).toEqual(["Assist"]);
+  expect(document.activeElement).toBe(document.body);
+  // Offering it again opens it, since it was replaced rather than dropped.
+  clickText("Open item/a");
+  expect(tabs()).toEqual(["Assist", "Item a"]);
+});
+
 it("keeps a preview once the user edits a draft only the tab holds", () => {
   render();
   clickText("Open draft");

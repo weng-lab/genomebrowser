@@ -132,8 +132,15 @@ export function TrackSortFormParts({
     return option ? [{ ...option, direction }] : [];
   });
 
+  // The levels the last edit left until they commit, so edits in the same event build on one
+  // another rather than on the levels this render read.
+  const pendingLevels = useRef<TrackSortLevel[]>(undefined);
+  useLayoutEffect(() => {
+    pendingLevels.current = undefined;
+  });
   const edit = (update: (current: TrackSortLevel[]) => TrackSortLevel[]) => {
-    const next = update(levels);
+    const next = update(pendingLevels.current ?? levels);
+    pendingLevels.current = next;
     setLevels(next);
     onChange?.(next);
     setAppliedOrder(undefined);

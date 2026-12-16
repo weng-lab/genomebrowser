@@ -10,6 +10,7 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useReducer,
+  useRef,
   useState,
 } from "react";
 import { flushSync } from "react-dom";
@@ -38,8 +39,11 @@ type TabState = {
   previews: readonly string[];
 };
 type TabAction =
-  /** `keep` opens the tab kept rather than as a preview, as the main tab always opens. */
-  | { type: "open"; id: string; keep: boolean }
+  /**
+   * `keep` opens the tab kept rather than as a preview, as the main tab always opens.
+   * `available` tells which preview the strip shows, the one the tab replaces.
+   */
+  | { type: "open"; id: string; keep: boolean; available: ReadonlySet<string> }
   /** `keep` turns a preview into a kept tab. */
   | { type: "select" | "keep"; id: string }
   /** `available` is the ids the page lists or builds now, so the next tab is one the user can see. */
@@ -108,11 +112,10 @@ function reduceTabs(state: TabState, action: TabAction): TabState {
         return { open, active: id, previews };
       }
       const previews = keep ? state.previews : [...state.previews, id];
-      // A shown preview gives its place to the tab that opens next.
-      const replaced =
-        state.active !== undefined && state.previews.includes(state.active)
-          ? state.active
-          : undefined;
+      // A shown preview gives its place to the tab that opens next. The strip shows a neighbor
+      // when the chosen tab is not available, such as a restored one whose track is gone.
+      const shown = visibleTabs(state, action.available).active;
+      const replaced = shown !== undefined && state.previews.includes(shown) ? shown : undefined;
       if (replaced !== undefined) {
         return { open: open.map((tab) => (tab === replaced ? id : tab)), active: id, previews };
       }
@@ -303,13 +306,16 @@ export function useRightTabs(
   }, [scope, main, state, rightOpen]);
 
   const mainId = main?.id;
+  // The ids available at the last commit, so a tab opened from a stable callback replaces the
+  // preview the strip shows.
+  const availableRef = useRef<ReadonlySet<string>>(new Set());
   /**
    * Opens a tab without moving focus, as the panel's own toggles do. Every tab but the main one
    * opens as a preview, in the shown preview's place.
    */
   const openTab = useCallback(
     (id: string) => {
-      dispatch({ type: "open", id, keep: id === mainId });
+      dispatch({ type: "open", id, keep: id === mainId, available: availableRef.current });
       setOpen("right", true);
     },
     [setOpen, mainId],
@@ -335,13 +341,18 @@ export function useRightTabs(
     }),
   );
   const available = new Set([...listed, ...built.keys()]);
+  useLayoutEffect(() => {
+    availableRef.current = available;
+  });
   const visible = visibleTabs(state, available);
   // A tab that showed and whose id the page stops offering, such as a removed track's settings,
   // is closed for good, not just hidden, so offering the id again does not bring it back, after
   // a reload too. An id that never showed, such as a saved one whose track has not loaded yet,
-  // stays open.
+  // stays open. A tab the user closed or replaced is no longer open, so it neither needs
+  // forgetting nor takes focus with it.
   if (visible.open.join("\n") !== lastShown.join("\n")) {
-    const gone = lastShown.filter((id) => id !== LAUNCHER && !available.has(id));
+    const open = new Set(state.open);
+    const gone = lastShown.filter((id) => id !== LAUNCHER && !available.has(id) && open.has(id));
     setLastShown(visible.open);
     if (gone.length > 0) {
       dispatch({ type: "forget", ids: gone });

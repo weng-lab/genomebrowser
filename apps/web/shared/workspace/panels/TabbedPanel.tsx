@@ -259,7 +259,9 @@ export function TabbedPanel({
                         tooltip={selected ? "" : preview ? `${tab.title} (preview)` : tab.title}
                         id={tabId(tab.id)}
                         aria-controls={panelId(tab.id)}
-                        {...(preview && { "aria-describedby": previewHintId })}
+                        {...(preview && {
+                          "aria-describedby": `${previewHintId}-${selected ? "shown" : "hidden"}`,
+                        })}
                         aria-keyshortcuts={tabShortcuts(canMove.has(tab.id), preview && selected)}
                         data-preview={preview || undefined}
                         icon={
@@ -347,7 +349,7 @@ export function TabbedPanel({
         <Box role="status" sx={visuallyHidden}>
           {moved}
         </Box>
-        <PreviewHint id={previewHintId} />
+        <PreviewHints id={previewHintId} />
         <Box ref={panels} sx={{ position: "relative", flexGrow: 1, minHeight: 0 }}>
           {mounted.map((tab) => {
             const inStrip = tab !== main || shownMain;
@@ -440,15 +442,22 @@ function CloseTarget({ title, onClose }: { title: string; onClose: () => void })
 }
 
 /**
- * How a preview tab behaves, which describes each preview tab. Hidden, so only the tabs it
- * describes read it, not someone reading through the panel.
+ * How a preview tab behaves, which describes each preview tab: `${id}-shown` the shown one, which
+ * the next tab replaces, and `${id}-hidden` one that does not show. Hidden, so only the tabs they
+ * describe read them, not someone reading through the panel.
  */
-function PreviewHint({ id }: { id: string }) {
+function PreviewHints({ id }: { id: string }) {
   return (
-    <Box id={id} hidden>
-      Preview: the next tab you open replaces it. To keep it, double-click it, or press Enter while
-      it shows.
-    </Box>
+    <>
+      <Box id={`${id}-shown`} hidden>
+        Preview: the next tab you open replaces it. To keep it, double-click it, or press Enter
+        while it shows.
+      </Box>
+      <Box id={`${id}-hidden`} hidden>
+        Preview: if it shows when you open another tab, that tab replaces it. To keep it,
+        double-click it.
+      </Box>
+    </>
   );
 }
 
