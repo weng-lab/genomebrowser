@@ -4,8 +4,9 @@
 import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
+import { libraryCollections, loadLibraryFile } from "../features/collections/library";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
 
@@ -16,6 +17,12 @@ let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 let server: SessionServer;
 let id: string;
+
+// The Library search reads every Library file, which a server keeps once read. Read them before
+// the tests, as a running server has, so the first search answers as quickly as later ones.
+beforeAll(async () => {
+  await Promise.all(libraryCollections("hg38").map(({ id }) => loadLibraryFile(id)));
+}, 30_000);
 
 beforeEach(() => {
   server = installSessionServer();
