@@ -12,6 +12,7 @@ import { dbSnpModule } from "./dbsnp";
 import { clinVarModule } from "./clinvar";
 import { geneModule } from "./gene";
 import { methylCModule } from "./methylc";
+import { ucscAnnotationModule } from "./ucsc-annotations";
 
 export const firstPartyTrackModules = [
   rulerModule,
@@ -28,4 +29,5 @@ export const firstPartyTrackModules = [
   clinGenModule,
   clinVarModule,
   dbSnpModule,
+  ucscAnnotationModule,
 ] as const;

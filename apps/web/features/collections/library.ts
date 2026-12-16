@@ -91,6 +91,14 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
     name: "UCSC",
     collections: [
       {
+        id: "ucsc-assembly-repeats",
+        assembly: "hg38",
+        name: "Repeat annotations",
+        description: "UCSC hg38 Simple Repeats, Gaps, and Segmental Duplications.",
+        trackCount: 3,
+        load: () => import("./library/ucsc-assembly-repeats.json"),
+      },
+      {
         id: "mane",
         assembly: "hg38",
         name: "MANE",

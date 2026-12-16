@@ -124,6 +124,17 @@ const settingsFixtures: Record<
         (track.config as { alignments: { rowHeight: number } }).alignments.rowHeight,
     },
   },
+  "ucsc-annotations": {
+    input: {
+      base: { id: "gaps", title: "Gaps" },
+      config: { dataset: "gap", url: "https://example.test/gap.bb", rowHeight: 14 },
+    },
+    contract: {
+      kind: "variable-row",
+      nextRowHeight: 20,
+      readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
+    },
+  },
   repeatmasker: {
     input: {
       base: { id: "repeatmasker", title: "RepeatMasker", height: 48 },

@@ -24,6 +24,10 @@ Use [the BigWig tests](../../packages/tracks/test/core/bigwigModule.test.tsx) as
 
 After changing the registry or a module schema, run `pnpm schema:tracks` from the repo root. It rebuilds the modules and regenerates [the collection schema](../../packages/tracks/schemas/trackCollection.schema.json) shipped with the tracks package. Never edit that file by hand. Review the diff and run `pnpm verify`. For custom modules in a generated app, follow the [starter instructions](../../packages/create/template/AGENTS.md#verification).
 
+## UCSC assembly and repeat annotations
+
+[Generate the hg38 BigBeds for Simple Repeats, Gaps, and Segmental Duplications](../../tools/ucsc-annotations-to-bigbed/README.md) from the UCSC annotation tables.
+
 ## RefSeq data
 
 [Generate the hg38 RefSeq BigGenePred files](../../tools/refseq-to-biggenepred/README.md) from the UCSC genePred tables used by the NCBI RefSeq track set.

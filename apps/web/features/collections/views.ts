@@ -43,6 +43,7 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   bigbed: { kind: "Regions", fileType: "BigBed" },
   "ccre-bigbed": { kind: "Regions", fileType: "BigBed" },
   gene: { kind: "Gene annotation", fileType: "BigGenePred" },
+  "ucsc-annotations": { kind: "Repeat annotations", fileType: "BigBed" },
   bam: { kind: "Alignments", fileType: "BAM" },
   methylc: { kind: "Methylation", fileType: "BigWig" },
 };

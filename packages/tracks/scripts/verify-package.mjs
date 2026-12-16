@@ -30,6 +30,7 @@ const tracks = [
   { name: "clingen", module: "clinGenModule", helpers: ["createClinGenTrackSet"] },
   { name: "clinvar", module: "clinVarModule", helpers: ["createClinVarTrackSet"] },
   { name: "dbsnp", module: "dbSnpModule", helpers: ["createDbSnpTrackSet"] },
+  { name: "ucsc-annotations", module: "ucscAnnotationModule" },
 ];
 const trackNames = tracks.map(({ name }) => name);
 
