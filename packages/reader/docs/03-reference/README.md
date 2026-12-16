@@ -4,7 +4,7 @@ Import all runtime APIs and types from `@weng-lab/genomic-reader`. The package h
 
 ## Browse by area
 
-- [Regional reading](regionalReading/README.md)
+- [Regional reading](regionalReading/README.md) and [HTTP byte ranges and caching](regionalReading/genomicFile.md#http-byte-ranges-and-caching)
 - [BigWig signal](bigWig/README.md)
 - [BigBed annotations](bigBed/README.md)
 - [BAM alignments](bam/README.md)
@@ -28,12 +28,16 @@ Every public export has a canonical destination below. File methods are document
 
 ### BigWig signal
 
+Reuse one file object for [zoom discovery and regional reads](bigWig/bigWig.md#lifecycle-caching-and-failures) to share chromosome index bytes.
+
 | Exports                                                                         | Reference                                                  |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `createBigWigFile`, `BigWigFile`                                                | [BigWig signal](bigWig/bigWig.md#factory-and-file-methods) |
 | `BigWigFileOptions`, `BigWigRecord`, `BigWigValueRecord`, `BigWigSummaryRecord` | [BigWig signal](bigWig/bigWig.md#public-bigwig-types)      |
 
 ### BigBed annotations
+
+[BigBed metadata and regional reads](bigBed/bigBed.md#lifecycle-and-failures) can share chromosome index bytes on the same file object.
 
 | Exports                                     | Reference                                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------- |

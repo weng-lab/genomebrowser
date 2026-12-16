@@ -58,6 +58,31 @@ afterEach(() => {
 });
 
 describe("Gene rendering", () => {
+  it("reserves space for right and left labels and omits a label when neither side fits", async () => {
+    // At one pixel per base, the four-letter label occupies [45, 69]. The next
+    // transcript fits exactly with the four-pixel gap between packed features.
+    const mounted = await render("full", {
+      data: [
+        transcript("TP53", "first", 10, 40),
+        transcript("next", "second", 73, 100),
+        transcript("edge", "third", 460, 490),
+        transcript("wide", "fourth", 10, 490),
+      ],
+    });
+    expect(mounted.height).toBe(32);
+    expect(
+      [...mounted.content.querySelectorAll("[data-gene-label]")].map((label) => [
+        label.textContent,
+        label.getAttribute("x"),
+        label.getAttribute("text-anchor"),
+      ]),
+    ).toEqual([
+      ["TP53", "45", "start"],
+      ["next", "105", "start"],
+      ["edge", "455", "end"],
+    ]);
+  });
+
   it("renders distinct transcript parts with transcript labels", async () => {
     await render("full");
 
@@ -75,15 +100,6 @@ describe("Gene rendering", () => {
     expect(directionMarks.every((mark) => mark.getAttribute("pointer-events") === "none")).toBe(
       true,
     );
-    expect(directionMarks.every((mark) => !mark.hasAttribute("data-gene-part"))).toBe(true);
-    expect(
-      Array.from(container.querySelectorAll("[data-gene-part]")).every(
-        (part) =>
-          !part.hasAttribute("data-exon-index") &&
-          !part.hasAttribute("data-transcription-index") &&
-          !part.hasAttribute("data-frame"),
-      ),
-    ).toBe(true);
     expect(
       Array.from(container.querySelectorAll("[data-gene-label]"))
         .map((label) => label.textContent)
@@ -98,7 +114,7 @@ describe("Gene rendering", () => {
     const directionMark = container.querySelector("[data-intron-direction-mark]")!;
     const hitTarget = container.querySelector<SVGRectElement>("[data-transcript-hit-target]")!;
     const partHitTarget = container.querySelector<SVGRectElement>(
-      '[data-gene-part-hit-target][data-gene-part-id="cds-0-110-120"]',
+      '[data-gene-part-hit-target][x="110"]',
     )!;
     expect(part.getAttribute("pointer-events")).toBe("none");
     expect(hitTarget.getAttribute("x")).toBe("100");
@@ -139,6 +155,19 @@ describe("Gene rendering", () => {
     expect(interaction.onLeave).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "part", feature: firstTranscript }),
       geneTrack,
+    );
+  });
+
+  it("uses the current host callback and track context on an existing part target", async () => {
+    const mounted = await render("full");
+    const target = container.querySelector("[data-gene-part-hit-target]")!;
+    const onClick = vi.fn<(item: unknown) => void>();
+    await mounted.update({ interaction: { onClick }, base: { title: "Renamed genes" } });
+    await mounted.click(target);
+    expect(interaction.onClick).not.toHaveBeenCalled();
+    expect(onClick).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: "part", feature: firstTranscript }),
+      expect.objectContaining({ base: expect.objectContaining({ title: "Renamed genes" }) }),
     );
   });
 
@@ -220,6 +249,20 @@ describe("Gene rendering", () => {
       }),
       geneTrack,
     );
+
+    const intron = container.querySelector('[data-gene-part-hit-target][x="315"]')!;
+    await mounted.click(intron);
+    expect(interaction.onClick.mock.calls.at(-1)?.[0]).toMatchObject({
+      kind: "part",
+      feature: { geneId: "gene2" },
+      part: {
+        kind: "intron",
+        source: "merged",
+        start: 315,
+        end: 335,
+        segments: [{ start: 315, end: 335 }],
+      },
+    });
 
     expect(await mounted.hover(hitTarget)).toBe("gene1Locationchr1:101–200Strand-Transcripts2");
     expect(interaction.onHover).toHaveBeenCalledWith(

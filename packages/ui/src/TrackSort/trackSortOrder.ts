@@ -41,16 +41,24 @@ export function trackSortValueTypes(
  * Sorts standalone tracks and whole track sets. Each set uses its first child in
  * the current order, and keeps its internal order. A pinned item stays at the top.
  * Missing values sort last in either direction, and ties keep the current order.
- * Returns the result of committing the full order with `reorderTracks`.
  */
+export function getTrackSortOrder(state: SortState, rules: readonly TrackSortRule[]) {
+  const { byId, pinnedIds, sortable } = getSortBlocks(state);
+  const ordered = sortTrackItems(sortable, rules, ({ firstTrack }) => firstTrack);
+  return {
+    ids: [...pinnedIds, ...ordered.flatMap(({ trackIds }) => trackIds)],
+    byId,
+    pinnedCount: pinnedIds.length,
+  };
+}
+
+/** Commit the same order as the preview, using the store's current tracks. */
 export function applyTrackSort(
   trackStore: TrackStoreInstance,
   rules: readonly TrackSortRule[],
 ): TrackMutationResult {
   const state = trackStore.getState();
-  const { pinnedIds, sortable } = getSortBlocks(state);
-  const ordered = sortTrackItems(sortable, rules, ({ firstTrack }) => firstTrack);
-  return state.reorderTracks([...pinnedIds, ...ordered.flatMap(({ trackIds }) => trackIds)]);
+  return state.reorderTracks(getTrackSortOrder(state, rules).ids);
 }
 
 function getSortBlocks(state: SortState) {
@@ -61,5 +69,5 @@ function getSortBlocks(state: SortState) {
     if (pinned) pinnedIds.push(...trackIds);
     else sortable.push({ trackIds, firstTrack: byId.get(trackIds[0])! });
   }
-  return { pinnedIds, sortable };
+  return { byId, pinnedIds, sortable };
 }

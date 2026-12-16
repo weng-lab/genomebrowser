@@ -96,6 +96,18 @@ pnpm web test
 
 The endpoint is `http://localhost:3000/api/mcp`. Send the session owner's Clerk session token as `Authorization: Bearer <token>`, and pass the session ID from the browser URL as `sessionId`. Remote control must be on in Settings; browser-only tools also need a tab with the session open.
 
+### Navigate with `set_region`
+
+Pass the hg38 session's `sessionId` and one `region` value. Copy coordinates from the browser directly into a string. Use an object for coordinates that are already zero-based and half-open.
+
+| `region` input                                  | Convention                 | Saved and returned interval |
+| ----------------------------------------------- | -------------------------- | --------------------------- |
+| `"chr1:1,001-2,000"`                            | One-based, inclusive range | chr1 `[1000, 2000)`         |
+| `"chr1:1"`                                      | One-based single position  | chr1 `[0, 1)`               |
+| `{"chromosome":"chr1","start":1000,"end":2000}` | Zero-based, half-open      | chr1 `[1000, 2000)`         |
+
+Commas are optional in display text. The tool rejects whitespace-separated BED text and mixed inputs. It returns the saved numeric `region` and a `clamped` flag indicating whether the range was clipped to the chromosome. A range entirely outside the chromosome fails without changing the session.
+
 ## Deploy
 
 [Deployment](docs/deployment.md) lists the services each environment uses and how to connect them.

@@ -13,15 +13,13 @@ import { SessionTitle } from "./SessionTitle";
 type SessionSwitcherProps = {
   /** Called when the menu's All sessions is chosen, to show every saved session. */
   onAllSessions: () => void;
-  /** Called when the menu's New session is chosen, to ask for the session's name and assembly. */
-  onNewSession: () => void;
 };
 
 /**
- * The browser's title: the open session's name, which renames it when clicked,
- * and an arrow that opens the menu of recent sessions.
+ * The open session's name, which renames it when clicked, and an arrow that opens the menu of
+ * recent sessions, where a new one can be created too.
  */
-export function SessionSwitcher({ onAllSessions, onNewSession }: SessionSwitcherProps) {
+export function SessionSwitcher({ onAllSessions }: SessionSwitcherProps) {
   // The whole title, so the menu lines up with the name's left edge. Set only while the
   // menu is open: Popover reads its anchor's document, which the server render lacks.
   const title = useRef<HTMLDivElement>(null);
@@ -60,14 +58,7 @@ export function SessionSwitcher({ onAllSessions, onNewSession }: SessionSwitcher
           },
         }}
       >
-        <SessionMenu
-          onDone={close}
-          onNewSession={() => {
-            close();
-            onNewSession();
-          }}
-          onAllSessions={onAllSessions}
-        />
+        <SessionMenu onDone={close} onAllSessions={onAllSessions} />
       </Popover>
     </Box>
   );

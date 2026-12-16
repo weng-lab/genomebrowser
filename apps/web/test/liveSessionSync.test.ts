@@ -1,8 +1,6 @@
-import { hg38, normalizeRegion } from "@weng-lab/genomebrowser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
 import { createStores } from "../features/browser/assemblies";
-import { assemblyChromosomes, normalizeAssemblyRegion } from "../features/browser/assemblyRegions";
 import { browserCommands } from "../features/browser/commands";
 import { runServerStateCommand } from "../features/mcp/server/stateCommands";
 import {
@@ -12,17 +10,8 @@ import {
 } from "../features/sessions/server/bus";
 import { openSessionEventStream } from "../features/sessions/server/http";
 import { createSessionService } from "../features/sessions/server/service";
-import {
-  maxRecentSaveIds,
-  SessionError,
-  type Sessions,
-} from "../features/sessions/server/sessions";
-import type {
-  SavedSession,
-  Session,
-  SessionInput,
-  SessionUpdate,
-} from "../features/sessions/schema";
+import { SessionError, type Sessions } from "../features/sessions/server/sessions";
+import type { SavedSession, SessionInput, SessionUpdate } from "../features/sessions/schema";
 import { sessionSnapshotSchema, type SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { applyRemoteSnapshot, snapshot } from "../features/sessions/storeSnapshot";
 import { diffSessionPatch, syncKey, type SessionEvent } from "../features/sessions/syncSchema";
@@ -42,61 +31,34 @@ const runStateCommand = (
   return runServerStateCommand(service, sessionId, command, params, signal);
 };
 
-/** Pure in-memory `Sessions` repository matching PostgreSQL's `recent_save_ids` contract. */
-function createMemorySessions(): Sessions & { loadCount: number } {
-  const rows = new Map<string, SavedSession & { recentSaveIds: string[] }>();
-  let loadCount = 0;
+// Exercise live subscribers and revision conflicts offline. The PostgreSQL tests cover save-ID retries.
+function createMemorySessions(): Sessions {
+  const rows = new Map<string, SavedSession>();
+  const meta = ({ snapshot: _snapshot, ...session }: SavedSession) => session;
 
-  const meta = (row: SavedSession): Session => ({
-    id: row.id,
-    name: row.name,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-    revision: row.revision,
-    assembly: row.assembly,
-    trackCount: row.trackCount,
-  });
-
-  const strip = ({
-    recentSaveIds: _recent,
-    ...saved
-  }: SavedSession & { recentSaveIds: string[] }) => saved;
-
-  function writeUpdate(
-    id: string,
-    input: SessionUpdate,
-    { allowInterveningRetry }: { allowInterveningRetry: boolean },
-  ): { session: SavedSession; applied: boolean } {
+  function write(id: string, input: SessionUpdate): SavedSession {
     const row = rows.get(id);
     if (!row) throw new SessionError("NOT_FOUND", "Session not found");
-    const duplicate = allowInterveningRetry
-      ? row.recentSaveIds.includes(input.saveId)
-      : row.recentSaveIds.at(-1) === input.saveId && row.revision === input.revision + 1;
-    if (duplicate) return { session: strip(row), applied: false };
     if (row.revision !== input.revision) throw new SessionError("CONFLICT", "Conflict");
     const parsed = sessionSnapshotSchema.parse(input.snapshot);
-    const next: SavedSession & { recentSaveIds: string[] } = {
+    const next: SavedSession = {
       ...row,
       name: input.name,
       snapshot: parsed,
       revision: row.revision + 1,
       trackCount: parsed.tracks.length,
       updatedAt: new Date(),
-      recentSaveIds: [...row.recentSaveIds, input.saveId].slice(-maxRecentSaveIds),
     };
     rows.set(id, next);
-    return { session: strip(next), applied: true };
+    return next;
   }
 
   return {
-    get loadCount() {
-      return loadCount;
-    },
     async create(input: SessionInput) {
       const id = crypto.randomUUID();
       const now = new Date();
       const parsed = sessionSnapshotSchema.parse(input.snapshot);
-      const row: SavedSession & { recentSaveIds: string[] } = {
+      const row: SavedSession = {
         id,
         name: input.name,
         createdAt: now,
@@ -105,7 +67,6 @@ function createMemorySessions(): Sessions & { loadCount: number } {
         assembly: parsed.browser.assembly,
         trackCount: parsed.tracks.length,
         snapshot: parsed,
-        recentSaveIds: [],
       };
       rows.set(id, row);
       return meta(row);
@@ -114,17 +75,15 @@ function createMemorySessions(): Sessions & { loadCount: number } {
       return [...rows.values()].map(meta).sort((a, b) => a.name.localeCompare(b.name));
     },
     async load(id) {
-      loadCount += 1;
       const row = rows.get(id);
       if (!row) throw new SessionError("NOT_FOUND", "Session not found");
-      return strip(row);
+      return row;
     },
     async update(id, input: SessionUpdate) {
-      const { session } = writeUpdate(id, input, { allowInterveningRetry: false });
-      return meta(session);
+      return meta(write(id, input));
     },
     async commit(id, input: SessionUpdate) {
-      return writeUpdate(id, input, { allowInterveningRetry: true });
+      return { session: write(id, input), applied: true };
     },
     async remove(id) {
       if (!rows.delete(id)) throw new SessionError("NOT_FOUND", "Session not found");
@@ -159,7 +118,7 @@ function createEventCollector() {
 }
 
 describe("live session sync (SessionService + MemorySessionBus)", () => {
-  it("reads from PostgreSQL, merges concurrent patches cleanly, and broadcasts lightweight revision hints", async () => {
+  it("merges concurrent patches and broadcasts lightweight revision hints", async () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();
     const service = createSessionService({ sessions, bus });
@@ -167,7 +126,6 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     const created = await service.create({ name: "Live test", snapshot: defaultSnapshot() });
     const loaded = await service.load(created.id);
     expect(loaded.revision).toBe(1);
-    expect(sessions.loadCount).toBe(1);
 
     // Subscribe two tabs at revision 1.
     const tabA = new AbortController();
@@ -267,6 +225,34 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     await bus.close();
   });
 
+  it("lists every member of a pinned set as pinned without changing the saved pins", async () => {
+    const bus = createMemorySessionBus();
+    const service = createSessionService({ sessions: createMemorySessions(), bus });
+    const { id } = await service.create({
+      name: "Pinned annotations",
+      snapshot: {
+        ...defaultSnapshot(),
+        pinnedTrackIds: ["ccres", "reserved"],
+        trackSets: [
+          { id: "annotations", title: "Annotations", trackIds: ["genes", "ccres"], visible: true },
+        ],
+      },
+    });
+
+    expect(await runStateCommand(service, id, "list_tracks", {})).toMatchObject({
+      ok: true,
+      value: {
+        tracks: [
+          { id: "ruler", pinned: false },
+          { id: "genes", pinned: true },
+          { id: "ccres", pinned: true },
+        ],
+      },
+    });
+    expect((await service.load(id)).snapshot.pinnedTrackIds).toEqual(["ccres", "reserved"]);
+    await bus.close();
+  });
+
   it("sorts track sets as a unit when an agent sorts without an open tab", async () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();
@@ -295,38 +281,75 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     await bus.close();
   });
 
-  it("runs server-side state MCP commands with 0 tabs open (set_region, sort_tracks, list_tracks, set_track_metadata)", async () => {
+  it.each([
+    ["hg38", "chr1:0-10", "INVALID_PARAMS"],
+    ["hg38", "chr1:10-5", "INVALID_PARAMS"],
+    ["hg38", "chr1:1,00-200", "INVALID_PARAMS"],
+    ["hg38", "chr1:100-", "INVALID_PARAMS"],
+    ["hg38", "chr1:1-9007199254740992", "INVALID_PARAMS"],
+    ["hg38", "chr1 100 200", "INVALID_PARAMS"],
+    ["hg38", "chr1\t0\t10", "INVALID_PARAMS"],
+    ["hg38", "chr99:1-10", "UNKNOWN_CHROMOSOME"],
+    ["hg38", "chrM:16,570", "OUTSIDE_CHROMOSOME"],
+    ["mm10", "chr1:1-10", "UNSUPPORTED_ASSEMBLY"],
+    ["hg38", { chromosome: "chr1", start: 10, end: 5 }, "INVALID_PARAMS"],
+    ["hg38", { chromosome: "chr99", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
+    ["hg38", { chromosome: "", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
+    ["hg38", { chromosome: "chrM", start: 16_569, end: 20_000 }, "OUTSIDE_CHROMOSOME"],
+    ["mm10", { chromosome: "chr1", start: 0, end: 10 }, "UNSUPPORTED_ASSEMBLY"],
+  ] as const)(
+    "rejects set_region on %s for %j with %s and leaves the session unchanged",
+    async (assembly, region, code) => {
+      const bus = createMemorySessionBus();
+      const service = createSessionService({ sessions: createMemorySessions(), bus });
+      const initial = defaultSnapshot();
+      initial.browser.assembly = assembly;
+      const { id } = await service.create({ name: "Rejected region", snapshot: initial });
+
+      expect(await runStateCommand(service, id, "set_region", { region })).toMatchObject({
+        ok: false,
+        code,
+      });
+      expect((await service.load(id)).revision).toBe(1);
+      await bus.close();
+    },
+  );
+
+  it.each([
+    ["chr1:1,001-2,000", { chromosome: "chr1", start: 1000, end: 2000 }, false],
+    ["chr1:1", { chromosome: "chr1", start: 0, end: 1 }, false],
+    ["chrM:16,569-20,000", { chromosome: "chrM", start: 16_568, end: 16_569 }, true],
+    [
+      { chromosome: "chr7", start: 100, end: 500 },
+      { chromosome: "chr7", start: 100, end: 500 },
+      false,
+    ],
+    [
+      { chromosome: "chrM", start: 16_568, end: 20_000 },
+      { chromosome: "chrM", start: 16_568, end: 16_569 },
+      true,
+    ],
+  ] as const)(
+    "saves and returns %j as %j with clamped=%s without an open tab",
+    async (region, expected, clamped) => {
+      const bus = createMemorySessionBus();
+      const service = createSessionService({ sessions: createMemorySessions(), bus });
+      const { id } = await service.create({ name: "Navigation", snapshot: defaultSnapshot() });
+
+      expect(await runStateCommand(service, id, "set_region", { region })).toEqual({
+        ok: true,
+        value: { region: expected, clamped },
+      });
+      expect((await service.load(id)).snapshot.browser.region).toEqual(expected);
+      await bus.close();
+    },
+  );
+
+  it("lists, sorts, and edits track metadata without an open tab", async () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();
     const service = createSessionService({ sessions, bus });
     const created = await service.create({ name: "Headless MCP", snapshot: defaultSnapshot() });
-
-    const beforeRegion = (await service.load(created.id)).snapshot.browser.region;
-    expect(
-      await runStateCommand(service, created.id, "set_region", {
-        region: { chromosome: "chr1", start: 10, end: 5 },
-      }),
-    ).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
-    expect(
-      await runStateCommand(service, created.id, "set_region", {
-        region: { chromosome: "not-a-chromosome", start: 1000, end: 2000 },
-      }),
-    ).toMatchObject({ ok: false, code: "UNKNOWN_CHROMOSOME" });
-    expect((await service.load(created.id)).snapshot.browser.region).toEqual(beforeRegion);
-
-    expect(
-      await runStateCommand(service, created.id, "set_region", {
-        region: { chromosome: "chr7", start: 100, end: 500 },
-      }),
-    ).toEqual({
-      ok: true,
-      value: { region: { chromosome: "chr7", start: 100, end: 500 }, clamped: false },
-    });
-    expect((await service.load(created.id)).snapshot.browser.region).toEqual({
-      chromosome: "chr7",
-      start: 100,
-      end: 500,
-    });
 
     // Listing initial tracks.
     expect(await runStateCommand(service, created.id, "list_tracks", {})).toEqual({
@@ -453,6 +476,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
       ["genes", { Interesting: true, Status: "abnormal", Replicate: 10 }],
       ["ccres", { Status: "normal", Replicate: 2 }],
     ]);
+    await bus.close();
   });
 
   it("changes no track's metadata when a server state command names a missing track or invalid change", async () => {
@@ -473,7 +497,9 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
       ],
       [{ trackIds: ["genes", "genes"], set: { Interesting: true } }, { code: "INVALID_PARAMS" }],
       [{ trackIds: ["genes"], set: { Cells: ["K562"] } }, { code: "INVALID_PARAMS" }],
+      [{ trackIds: ["genes"], set: { id: "mine" } }, { code: "INVALID_PARAMS" }],
       [{ trackIds: ["genes"], set: { title: "Mine" } }, { code: "INVALID_PARAMS" }],
+      [{ trackIds: ["genes"], set: { type: "gene" } }, { code: "INVALID_PARAMS" }],
       [
         // Each value is within its own limit; together they pass the track's.
         {
@@ -622,58 +648,6 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     expect(snapshot(stores)).toEqual(before);
   });
 
-  it("ignores a retried PATCH saveId after an intervening write from another tab", async () => {
-    const sessions = createMemorySessions();
-    const bus = createMemorySessionBus();
-    const service = createSessionService({ sessions, bus });
-
-    const created = await service.create({ name: "Retry ordering", snapshot: defaultSnapshot() });
-    const clientA = crypto.randomUUID();
-    const clientB = crypto.randomUUID();
-    const saveA = crypto.randomUUID();
-    const saveB = crypto.randomUUID();
-
-    // 1) Tab A saves region A, but its HTTP response is lost.
-    const regionA = { chromosome: "chr1", start: 1_000, end: 2_000 };
-    const first = await service.patch(created.id, {
-      clientId: clientA,
-      saveId: saveA,
-      patch: { browser: { region: regionA } },
-    });
-    expect(first.revision).toBe(2);
-
-    // 2) Tab B then saves region B.
-    const regionB = { chromosome: "chr2", start: 3_000, end: 4_000 };
-    const second = await service.patch(created.id, {
-      clientId: clientB,
-      saveId: saveB,
-      patch: { browser: { region: regionB } },
-    });
-    expect(second.revision).toBe(3);
-
-    // Listen for any spurious broadcast during Tab A's retry.
-    const events: SessionEvent[] = [];
-    const listenerAbort = new AbortController();
-    await bus.subscribe(created.id, (event) => events.push(event), listenerAbort.signal);
-
-    // 3) Tab A retries its original PATCH with the same saveId.
-    const retried = await service.patch(created.id, {
-      clientId: clientA,
-      saveId: saveA,
-      patch: { browser: { region: regionA } },
-    });
-
-    expect(retried.revision).toBe(3);
-    expect(retried.snapshot.browser.region).toEqual(regionB);
-    const stored = await service.load(created.id);
-    expect(stored.revision).toBe(3);
-    expect(stored.snapshot.browser.region).toEqual(regionB);
-    expect(events).toEqual([]);
-
-    listenerAbort.abort();
-    await bus.close();
-  });
-
   it("returns a closed SSE stream cleanly when the request aborts before or during authorization", async () => {
     const baseSessions = createMemorySessions();
     let releaseAuth!: () => void;
@@ -713,23 +687,6 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     expect(await reader.read()).toEqual({ done: true, value: undefined });
     reader.releaseLock();
     await bus.close();
-  });
-
-  it("keeps server assembly bounds and region normalization in parity with @weng-lab/genomebrowser", () => {
-    expect(assemblyChromosomes.hg38).toEqual(hg38.chromosomes);
-    for (const region of [
-      { chromosome: "chr1", start: -10, end: 500 },
-      { chromosome: "chr1", start: 100, end: 200 },
-      { chromosome: "chr99", start: 0, end: 10 },
-      { chromosome: "chr1", start: 200, end: 100 },
-      { chromosome: "chr1", start: 100, end: 100 },
-      { chromosome: "chrM", start: 20_000, end: 30_000 },
-    ]) {
-      expect(normalizeAssemblyRegion("hg38", region)).toEqual(normalizeRegion(region, hg38));
-    }
-    expect(
-      normalizeAssemblyRegion("mm10", { chromosome: "chr1", start: 0, end: 10 }),
-    ).toMatchObject({ ok: false, code: "UNSUPPORTED_ASSEMBLY" });
   });
 });
 

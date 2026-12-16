@@ -229,16 +229,32 @@ export function ungroupReducedTrackSets(previous: readonly TrackSet[], next: Tra
   };
 }
 
-/** The same ordering path handles standalone tracks, track sets and reserved pin IDs. */
-export function orderTrackSets(
-  tracks: AnyTrackInstance[],
+/** A track ID must identify exactly one track before it can be used for ordering or updates. */
+export function validateTrackIds(tracks: readonly AnyTrackInstance[]): TrackMutationResult {
+  const ids = new Set<string>();
+  for (const track of tracks) {
+    const id = track.base.id;
+    if (ids.has(id))
+      return { ok: false, code: "DUPLICATE_TRACK_ID", error: `Duplicate track id: ${id}` };
+    ids.add(id);
+  }
+  return { ok: true };
+}
+
+/** Order whole blocks by their earliest pin, preserving member order and track identities. */
+export function getOrderedTracks<T extends AnyTrackInstance>(
+  tracks: readonly T[],
   pinnedTrackIds: readonly string[],
   trackSets: readonly TrackSet[],
 ) {
   const byId = new Map(tracks.map((track) => [track.base.id, track]));
-  const pinOrder = new Map(pinnedTrackIds.map((id, index) => [id, index]));
+  if (byId.size !== tracks.length) {
+    const result = validateTrackIds(tracks);
+    if (!result.ok) throw new Error(result.error);
+  }
+  const pinOrder = new Map([...new Set(pinnedTrackIds)].map((id, index) => [id, index]));
   const blocks = getTrackBlocks({
-    order: tracks.map((track) => track.base.id),
+    order: [...byId.keys()],
     trackSets,
     pinnedTrackIds,
   });
@@ -252,7 +268,8 @@ export function orderTrackSets(
   blocks.sort((a, b) =>
     priority.get(a) === priority.get(b) ? 0 : priority.get(a)! - priority.get(b)!,
   );
-  return blocks.flatMap((block) => block.trackIds.map((id) => byId.get(id)!));
+  const order = blocks.flatMap((block) => block.trackIds);
+  return { tracks: order.map((id) => byId.get(id)!), order };
 }
 
 export function isContiguousOrder(ids: readonly string[], trackSets: readonly TrackSet[]) {

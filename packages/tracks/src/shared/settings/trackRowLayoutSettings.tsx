@@ -4,7 +4,8 @@ import {
   rowCountFromTrackHeight,
   trackHeightFromRowCount,
   type RowLayoutConfig,
-} from "../layout/rowLayout";
+} from "../layout";
+import { RowHeightField } from "./rowFields";
 import { TrackDimensionField } from "./trackDimensionField";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";
 
@@ -34,15 +35,8 @@ export function TrackRowLayoutSettings<Config extends RowLayoutConfig, Item>({
           )
         }
       />
-      <TrackDimensionField
-        label="Row height"
-        min={minimumRowHeight}
+      <RowHeightField
         value={track.config.rowHeight}
-        validate={(rowHeight) =>
-          rowHeight >= minimumRowHeight
-            ? undefined
-            : `Enter a row height of at least ${minimumRowHeight}.`
-        }
         onCommit={(rowHeight) =>
           updateTrack(dimensions<Config>(trackHeightFromRowCount(rowCount, rowHeight), rowHeight))
         }

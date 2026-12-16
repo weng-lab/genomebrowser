@@ -13,12 +13,17 @@ const DEFAULT_NAME = "New session";
 
 type NewSessionFormProps = {
   id: string;
-  /** Called once creating the session has started, or on Cancel or Escape, to close the form. */
-  onClose: () => void;
+  /** Called on Cancel or Escape, to close the form. */
+  onCancel: () => void;
+  /** Called once creating the session has started, to close the form. */
+  onCreate: () => void;
 };
 
-/** The Sessions section's form for a new session: its name and assembly. Create opens it. */
-export function NewSessionForm({ id, onClose }: NewSessionFormProps) {
+/**
+ * A form for a new session: its name and assembly. Create opens it. Shown below what opened it,
+ * in the Sessions panel or the session menu.
+ */
+export function NewSessionForm({ id, onCancel, onCreate }: NewSessionFormProps) {
   const create = useSession((session) => session.create);
   const disabled = useCreateDisabled();
   const [name, setName] = useState("");
@@ -26,13 +31,13 @@ export function NewSessionForm({ id, onClose }: NewSessionFormProps) {
 
   const submit = () => {
     if (disabled) return;
-    onClose();
+    onCreate();
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
     void create({ name: name.trim() || DEFAULT_NAME, assembly });
   };
 
   return (
-    <FormCard id={id} label="New session" onSubmit={submit} onCancel={onClose}>
+    <FormCard id={id} label="New session" onSubmit={submit} onCancel={onCancel}>
       <TextField
         label="Session name"
         placeholder={DEFAULT_NAME}
@@ -48,7 +53,7 @@ export function NewSessionForm({ id, onClose }: NewSessionFormProps) {
         options={supportedAssemblies.map(({ id, label }) => ({ value: id, label }))}
         onChange={setAssembly}
       />
-      <FormCardActions submitLabel="Create" submitDisabled={disabled} onCancel={onClose} />
+      <FormCardActions submitLabel="Create" submitDisabled={disabled} onCancel={onCancel} />
     </FormCard>
   );
 }

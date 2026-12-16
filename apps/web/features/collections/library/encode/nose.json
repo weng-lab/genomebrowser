@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "encode-nose",
+  "label": "Nose",
+  "description": "Signals and cCREs from 1 ENCODE nose biosample.",
+  "grouping": [
+    "Biosample"
+  ],
+  "tracks": [
+    {"type":"ccre-bigbed","base":{"id":"ENCFF382IJE-ccres","title":"cCREs: C803","display":"dense","height":20,"color":"#000000"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF382IJE.bigBed"},"metadata":{"Biosample":"C803","Tissue":"Nose","Sample type":"Cell line","Life stage":"Adult","Assay":"cCREs","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF382IJE","title":"DNase-seq: C803","display":"full","height":50,"color":"#06da93"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF382IJE.bigWig"},"metadata":{"Biosample":"C803","Tissue":"Nose","Sample type":"Cell line","Life stage":"Adult","Assay":"DNase-seq","Experiment":"ENCSR000ELI","Source":"ENCODE"}}
+  ]
+}

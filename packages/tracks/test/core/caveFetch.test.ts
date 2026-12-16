@@ -11,8 +11,8 @@ vi.mock("@weng-lab/genomic-reader", () => ({
   createBigWigFile: reader.createBigWigFile,
 }));
 
-import type { TrackResources } from "@weng-lab/genomebrowser";
-import { fetchCave } from "../../src/cave/fetch";
+import { caveModule } from "@weng-lab/genomebrowser-tracks/cave";
+import { createResources } from "../trackResources";
 
 describe("CAVE track fetching", () => {
   beforeEach(() => {
@@ -33,7 +33,7 @@ describe("CAVE track fetching", () => {
     const region = { chromosome: "chr1", start: 0, end: 100_000 };
 
     await expect(
-      fetchCave({
+      caveModule.fetch({
         track: {
           base: {
             id: "cave",
@@ -64,13 +64,3 @@ describe("CAVE track fetching", () => {
     expect(reader.read).not.toHaveBeenCalled();
   });
 });
-
-function createResources(): TrackResources {
-  const values = new Map<string, unknown>();
-  return {
-    get: <T>(key: string) => values.get(key) as T | undefined,
-    set: (key, value) => values.set(key, value),
-    delete: (key) => values.delete(key),
-    clear: () => values.clear(),
-  };
-}

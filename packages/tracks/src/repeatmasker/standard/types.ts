@@ -1,4 +1,5 @@
-import type { BigBedRecord, BigBedSummaryRecord } from "@weng-lab/genomic-reader";
+import type { BigBedRecord } from "@weng-lab/genomic-reader";
+import type { CoverageSummary, RepeatSummaryData } from "../coverage";
 import type { standardRepeatMaskerSchema } from "./schema";
 export const repeatCategories = [
   "SINE",
@@ -17,10 +18,7 @@ export type StandardRepeatMaskerRepeat = BigBedRecord<typeof standardRepeatMaske
   kind: "repeat";
   category: RepeatCategory;
 };
-export type StandardRepeatMaskerItem =
-  | StandardRepeatMaskerRepeat
-  | Pick<BigBedSummaryRecord, "kind" | "chromosome" | "start" | "end" | "validCount" | "mean">;
+export type StandardRepeatMaskerItem = StandardRepeatMaskerRepeat | CoverageSummary;
 export type StandardRepeatMaskerData =
   | { kind: "repeats"; repeats: StandardRepeatMaskerRepeat[] }
-  | { kind: "summary"; summaries: BigBedSummaryRecord[] }
-  | { kind: "detail-required" };
+  | RepeatSummaryData;

@@ -3,8 +3,10 @@ import {
   createBigBedFile,
   createBigWigFile,
   createTwoBitFile,
+  type BigBedFile,
   type BigBedFileOptions,
   type BigBedRecord,
+  type BigBedSummaryRecord,
   type BigWigFile,
   type BigWigRecord,
   type BigWigValueRecord,
@@ -32,29 +34,34 @@ export async function readCachedBigWigRecords(
   width: number,
   signal?: AbortSignal,
 ): Promise<BigWigRecord[]> {
+  const file = getCachedBigWigFile(resources, url);
+
+  const reductionLevel = selectZoomLevel(
+    await file.getZoomLevels({ signal }),
+    region.end - region.start,
+    Math.floor(width),
+  );
+  if (reductionLevel !== undefined) return file.readZoomLevel(region, reductionLevel, { signal });
+  return file.read(region, { signal });
+}
+
+function getCachedBigWigFile(resources: TrackResources, url: string) {
   const files = cachedFiles<BigWigFile>(resources, BIG_WIG_FILES);
   let file = files.get(url);
   if (!file) {
     file = createBigWigFile({ url });
     files.set(url, file);
   }
-
-  const reductionLevel = selectZoomLevel(
-    await file.getZoomLevels({ signal }),
-    region.end - region.start,
-    width,
-  );
-  if (reductionLevel !== undefined) return file.readZoomLevel(region, reductionLevel, { signal });
-  return file.read(region, { signal });
+  return file;
 }
 
+// Target two samples per pixel, preferring the coarsest level that still fits.
 function selectZoomLevel(
   zoomLevels: readonly number[],
   regionWidth: number,
   viewportWidth: number,
 ): number | undefined {
-  const pixelWidth = Math.max(1, Math.floor(viewportWidth));
-  const targetReduction = regionWidth / pixelWidth / 2;
+  const targetReduction = regionWidth / Math.max(1, viewportWidth) / 2;
   let selected: number | undefined;
   for (const zoomLevel of zoomLevels) {
     if (zoomLevel <= targetReduction && (selected === undefined || zoomLevel > selected)) {
@@ -101,6 +108,22 @@ export function getCachedBigBedFile<Schema extends z.ZodObject>(
   return file;
 }
 
+/**
+ * Read indexed BigBed coverage only. A detail limit rules out a raw read, so
+ * use the finest available summary as a fallback, or let the track request a zoom.
+ */
+export async function readBigBedSummaries(
+  file: Pick<BigBedFile<z.ZodObject>, "readZoomLevel">,
+  zoomLevels: readonly number[],
+  region: GenomicRegion,
+  width: number,
+  signal?: AbortSignal,
+): Promise<BigBedSummaryRecord[] | undefined> {
+  const reduction = selectZoomLevel(zoomLevels, region.end - region.start, width) ?? zoomLevels[0];
+  if (reduction === undefined) return undefined;
+  return file.readZoomLevel(region, reduction, { signal });
+}
+
 function cachedFiles<F>(resources: TrackResources, key: string): Map<string, F> {
   const files = resources.get<Map<string, F>>(key) ?? new Map<string, F>();
   resources.set(key, files);
@@ -117,12 +140,7 @@ export async function readCachedBigWigValues(
   region: GenomicRegion,
   signal?: AbortSignal,
 ): Promise<BigWigValueRecord[]> {
-  const files = cachedFiles<BigWigFile>(resources, BIG_WIG_FILES);
-  let file = files.get(url);
-  if (!file) {
-    file = createBigWigFile({ url });
-    files.set(url, file);
-  }
+  const file = getCachedBigWigFile(resources, url);
   return file.read(region, { signal });
 }
 

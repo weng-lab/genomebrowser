@@ -1,17 +1,16 @@
-import { useInteraction, useTooltip, type TrackRendererProps } from "@weng-lab/genomebrowser";
-import { useRef, useState, type MouseEvent } from "react";
-import {
-  createYScale,
-  getPointAtMouseX,
-  hasBigWigData,
-  lighten,
-  getRenderedPoints,
-  getViewportRange,
-} from "./helpers";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { getRenderedPoints, getViewportRange } from "./helpers";
 import { ValueLabels } from "../shared/ValueLabels";
-import { clientXToTrackX } from "../shared/coordinates";
-import type { SignalPoint } from "../shared/signal";
-import type { BigWigData, YRange } from "./types";
+import {
+  createSignalScale,
+  getPointAtMouseX,
+  hasSignalData,
+  lighten,
+  SignalHoverOverlay,
+  signalIntensity,
+  type SignalPoint,
+} from "../shared/signal";
+import type { BigWigData } from "./types";
 import type { BigWigConfig } from "./schema";
 
 export function FullBigWig({
@@ -25,16 +24,16 @@ export function FullBigWig({
 }: TrackRendererProps<BigWigConfig, BigWigData>) {
   const points = getRenderedPoints(config, data, region, width);
   const range = getViewportRange(config, data, visibleRegion, region, width);
-  const y = createYScale(range, height);
-  const paths = createSignalPaths(points, range, height);
+  const scale = createSignalScale(range, height);
+  const paths = createSignalPaths(points, scale);
   return (
     <g>
       <rect width={width} height={height} fill="transparent" pointerEvents="none" />
       <line
         x1={0}
         x2={width}
-        y1={y(clamp(0, range))}
-        y2={y(clamp(0, range))}
+        y1={scale.baseline}
+        y2={scale.baseline}
         stroke="#dddddd"
         strokeWidth={1}
       />
@@ -56,15 +55,12 @@ export function FullBigWig({
           />
         </>
       )}
-      <ValueLabels
+      <ValueLabels height={height} ticks={scale.ticks} />
+      <SignalHoverOverlay<SignalPoint, BigWigConfig>
+        width={width}
         height={height}
-        ticks={[
-          { value: range.max, y: 0 },
-          { value: range.min, y: height },
-          ...(range.min < 0 && range.max > 0 ? [{ value: 0, y: y(0) }] : []),
-        ]}
+        pointAt={(x) => signalHover(points, x, width)}
       />
-      <BigWigHoverOverlay points={points} width={width} height={height} />
     </g>
   );
 }
@@ -85,8 +81,7 @@ export function DenseBigWig({
       <rect width={width} height={height} fill="transparent" pointerEvents="none" />
       {points.map((point) => {
         const value = point.max ?? point.min;
-        const intensity =
-          value === null ? 0 : (clamp(value, range) - range.min) / (range.max - range.min || 1);
+        const intensity = value === null ? 0 : signalIntensity(value, range);
         return (
           <rect
             key={point.x}
@@ -98,89 +93,31 @@ export function DenseBigWig({
           />
         );
       })}
-      <BigWigHoverOverlay points={points} width={width} height={height} />
+      <SignalHoverOverlay<SignalPoint, BigWigConfig>
+        width={width}
+        height={height}
+        pointAt={(x) => signalHover(points, x, width)}
+      />
     </g>
   );
 }
 
-function BigWigHoverOverlay({
-  points,
-  width,
-  height,
-}: {
-  points: SignalPoint[];
-  width: number;
-  height: number;
-}) {
-  const [hoveredPoint, setHoveredPoint] = useState<SignalPoint>();
-  const hoveredPointRef = useRef<SignalPoint | undefined>(undefined);
-  const interactionPointRef = useRef<SignalPoint | undefined>(undefined);
-  const interaction = useInteraction<SignalPoint>();
-  const tooltip = useTooltip<SignalPoint, BigWigConfig>();
-  const handleMouseMove = (event: MouseEvent<SVGRectElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    const point = getPointAtMouseX(points, clientXToTrackX(event.clientX, box, width), width);
-    if (!point) {
-      if (!hoveredPointRef.current) return;
-      if (interactionPointRef.current) interaction?.onLeave?.(interactionPointRef.current);
-      interactionPointRef.current = undefined;
-      hoveredPointRef.current = undefined;
-      setHoveredPoint(undefined);
-      tooltip.hide();
-      return;
-    }
-    if (point === hoveredPointRef.current) return;
-    if (!hasBigWigData(point) && interactionPointRef.current)
-      interaction?.onLeave?.(interactionPointRef.current);
-    interactionPointRef.current = hasBigWigData(point) ? point : undefined;
-    hoveredPointRef.current = point;
-    setHoveredPoint(point);
-    if (interactionPointRef.current) interaction?.onHover?.(interactionPointRef.current);
-    tooltip.show(point, event);
-  };
-  const handleMouseOut = () => {
-    if (interactionPointRef.current) interaction?.onLeave?.(interactionPointRef.current);
-    interactionPointRef.current = undefined;
-    hoveredPointRef.current = undefined;
-    setHoveredPoint(undefined);
-    tooltip.hide();
-  };
-  return (
-    <>
-      {hoveredPoint && (
-        <line
-          x1={hoveredPoint.x}
-          x2={hoveredPoint.x}
-          y1={0}
-          y2={height}
-          stroke="#000000"
-          strokeWidth={1}
-          pointerEvents="none"
-        />
-      )}
-      <rect
-        width={width}
-        height={height}
-        fill="transparent"
-        pointerEvents="all"
-        onMouseMove={handleMouseMove}
-        onMouseOut={handleMouseOut}
-      />
-    </>
-  );
+function signalHover(points: SignalPoint[], x: number, width: number) {
+  const point = getPointAtMouseX(points, x, width);
+  if (!point) return undefined;
+  return { x: point.x, tooltip: point, interaction: hasSignalData(point) ? point : undefined };
 }
 
-function createSignalPaths(points: SignalPoint[], range: YRange, height: number) {
-  const y = createYScale(range, height);
-  const zeroY = y(clamp(0, range));
+function createSignalPaths(points: SignalPoint[], scale: ReturnType<typeof createSignalScale>) {
+  const { y, baseline: zeroY, height, range } = scale;
   let minPath = `M 0 ${zeroY}`;
   let maxPath = `M 0 ${zeroY}`;
   let clampHighPath = "";
   let clampLowPath = "";
   for (const point of points) {
     if (point.min === null || point.max === null) continue;
-    const minY = y(clamp(point.min, range));
-    const maxY = y(clamp(point.max, range));
+    const minY = y(point.min);
+    const maxY = y(point.max);
     const x2 = point.x + 1;
     const centerX = point.x + 0.5;
     minPath += ` L ${point.x} ${zeroY} L ${point.x} ${minY} L ${x2} ${minY} L ${x2} ${zeroY}`;
@@ -189,7 +126,4 @@ function createSignalPaths(points: SignalPoint[], range: YRange, height: number)
     if (point.min < range.min) clampLowPath += `M ${centerX} ${height} l 0 -2 `;
   }
   return { minPath, maxPath, clampHighPath, clampLowPath };
-}
-function clamp(value: number, range: YRange) {
-  return Math.max(range.min, Math.min(range.max, value));
 }

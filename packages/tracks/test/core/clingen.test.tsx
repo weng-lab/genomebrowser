@@ -15,9 +15,10 @@ import {
   type ClinGenConfig,
   type ClinGenDisplay,
 } from "@weng-lab/genomebrowser-tracks/clingen";
-import { clinGenFiles, clinGenResources, serveClinGen } from "../fixtures/clingen";
+import { clinGenFiles, serveClinGen } from "../fixtures/clingen";
 import { mountTrack } from "../mountTrack";
 import { exportTrackSvg } from "../exportTrackSvg";
+import { createResources } from "../trackResources";
 
 const region = { chromosome: "chr17", start: 43_000_000, end: 43_100_000 };
 const zoomed = { ...region, start: 43_050_000, end: 43_051_000 };
@@ -35,7 +36,7 @@ function context(index: number, target = region): TrackFetchContext<ClinGenConfi
       width: 1000,
       basePairDetail: false,
     },
-    resources: clinGenResources(),
+    resources: createResources(),
   };
 }
 
@@ -179,6 +180,29 @@ it("opens source-specific details and external links from a selected feature", a
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
 });
 
+it("opens details from the keyboard and discards them when the source changes", async () => {
+  serveClinGen();
+  const { base, config } = tracks[3];
+  const view = await mountTrack({
+    module: clinGenModule,
+    track: { base: { ...base, display: "dense" }, config },
+    data: await clinGenModule.fetch(context(3, zoomed)),
+    region: zoomed,
+    assembly: hg38,
+  });
+  const feature = view.content.querySelector('rect[role="button"]')!;
+  const key = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  await view.hover(feature);
+  await view.settle(() => feature.dispatchEvent(key));
+  expect(key.defaultPrevented).toBe(true);
+  expect(view.tooltip).toBeNull();
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("ENIGMA");
+  await view.update({ config: { url: "https://example.test/replacement.bb" } });
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  await view.update({ config: { url: config.url } });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
 it("keeps overscan rectangles for panning without adding labels or tab stops", async () => {
   serveClinGen();
   const [first] = await clinGenModule.fetch(context(2));
@@ -294,6 +318,16 @@ it("dispatches a host click handler in place of opening ClinGen details", async 
     item,
     expect.objectContaining({ type: "clingen" }),
   );
+  onClick.mockClear();
+  const press = (key: string) =>
+    view.settle(() => feature.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+  await press("a");
+  expect(onClick).not.toHaveBeenCalled();
+  await press(" ");
+  expect(onClick).toHaveBeenCalledExactlyOnceWith(
+    item,
+    expect.objectContaining({ type: "clingen" }),
+  );
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
@@ -312,14 +346,14 @@ it.each([
   const view = await mountTrack({
     module: clinGenModule,
     track: { base: { ...base, display: "dense" }, config },
-    data: [{ ...item, disease: `<a href="${url}">Example disease</a>` }],
+    data: [{ ...item, disease: `<a href="${url}">Example disease &amp; O&#39;Brien<br>&#65;</a>` }],
     region: zoomed,
     assembly: hg38,
   });
 
   await view.click(view.content.querySelector('rect[role="button"]')!);
   const dialog = document.querySelector('[role="dialog"]')!;
-  expect(dialog.textContent).toContain("Example disease");
+  expect(dialog.textContent).toContain("Example disease & O'Brien&#65;");
   expect([...dialog.querySelectorAll("a")].map((link) => link.href)).toEqual([
     "http://clinicalgenome.org/affiliation/50087",
   ]);

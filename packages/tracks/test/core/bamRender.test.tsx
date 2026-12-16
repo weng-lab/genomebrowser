@@ -253,6 +253,34 @@ describe("BAM displays", () => {
     expect(rowCount(await markup("squish", labels))).toBe(1);
     expect(rowCount(await markup("pack", labels))).toBe(2);
   });
+  it("fills spare Full rows from overscan without counting them as visible or hidden", async () => {
+    const config = { ...track.config, alignments: { ...track.config.alignments, maxRows: 2 } };
+    const records = [
+      read({ readName: "left", start: 10, end: 20 }),
+      read({ readName: "visible", start: 30, end: 40 }),
+      read({ readName: "right", start: 50, end: 60 }),
+      read({ readName: "far right", start: 70, end: 80 }),
+    ];
+    const view = await mount(
+      "full",
+      { records, reference: [] },
+      {
+        config,
+        visibleRegion: { chromosome: "chr1", start: 20, end: 50 },
+      },
+    );
+    expect(
+      [...view.content.querySelectorAll("[data-bam-read]")].map((item) =>
+        item.getAttribute("data-bam-read"),
+      ),
+    ).toEqual(["visible", "left"]);
+    expect(view.height).toBe(14);
+    expect(view.container.textContent).not.toContain("more alignments");
+    await view.setView({ visibleRegion: props.region });
+    expect(view.height).toBe(42);
+    expect(view.container.textContent).toContain("2 more alignments not drawn");
+  });
+
   it("reserves space for a reference warning without hiding alignments", async () => {
     const element = await markup("squish", {
       records: [read()],

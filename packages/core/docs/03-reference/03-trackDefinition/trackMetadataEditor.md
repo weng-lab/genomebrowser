@@ -84,7 +84,7 @@ Every track's settings dialog has a **Metadata** section between the module's se
 
 ### builtInTrackFields
 
-`builtInTrackFields` is `["id", "title", "type"]`, exported from the package root. Collection grids and sorting use these names for a track's own ID, title, and type, so a metadata field with one of them would be hidden there. `metadataFromRows` refuses them, [collection validation](../05-collectionsAndSchemas/validateTrackCollection.md) refuses them in a collection's `grouping`, and [`trackMetadataFields`](../05-collectionsAndSchemas/trackCollection.md#trackmetadatafields) leaves them out.
+`builtInTrackFields` is `["id", "title", "type"]`. Import it from the package root or use `@weng-lab/genomebrowser/genome` to read it without loading React. Collection grids and sorting use these names for a track's own ID, title, and type, so a metadata field with one of them would be hidden there. `metadataFromRows` refuses them, [collection validation](../05-collectionsAndSchemas/validateTrackCollection.md) refuses them in a collection's `grouping`, and [`trackMetadataFields`](../05-collectionsAndSchemas/trackCollection.md#trackmetadatafields) leaves them out.
 
 ## Accessibility
 

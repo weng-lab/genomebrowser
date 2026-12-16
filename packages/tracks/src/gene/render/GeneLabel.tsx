@@ -1,5 +1,5 @@
 import { memo } from "react";
-import type { GeneLabelLayout } from "./labels";
+import type { IntervalLabel } from "../../shared/layout";
 
 export const GeneLabel = memo(function GeneLabel({
   label,
@@ -8,7 +8,7 @@ export const GeneLabel = memo(function GeneLabel({
   rowTop,
   rowHeight,
 }: {
-  label: GeneLabelLayout | null;
+  label?: IntervalLabel;
   color: string;
   fontSize: number;
   rowTop: number;

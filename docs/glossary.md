@@ -15,6 +15,7 @@ Domain terms for code, issues, and docs. Add new domain concepts here when two n
 
 - **Track (track instance)**: One configured visualization in a browser. A **pinned** track is excluded from drag reordering and sorting (it is not sticky on scroll).
 - **Track set**: A runtime parent grouping configured tracks while each child keeps its own data, rendering, and settings (distinct from a track collection catalog).
+- **Track block**: A standalone track or a track set treated as a single unit for ordering and pinning.
 - **Track module / module registry**: Reusable implementation of a track type (fetching, rendering, validation, optional settings/tooltips), mapped by type ID.
 - **Track configuration / source ownership / track metadata**: Base settings plus module-specific config. Source ownership records whether host or user controls a track's data source. Track metadata (assay, cell type, user tags) is descriptive and never changes fetching or drawing.
 - **Display mode / collection grouping**: Display mode is how a track module draws its data; a collection's grouping organizes a track catalog.

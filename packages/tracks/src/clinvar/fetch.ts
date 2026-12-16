@@ -7,8 +7,8 @@ import {
   type BigBedSummaryRecord,
 } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
-import { getCachedBigBedFile } from "../shared/cachedFiles";
-import { bigBedLayoutMismatch } from "../shared/autoSql";
+import { getCachedBigBedFile, readBigBedSummaries } from "../shared/cachedFiles";
+import { bigBedFieldNames, bigBedLayoutMismatch } from "../shared/autoSql";
 import {
   interpretationSchema,
   snvWindowCoverage,
@@ -108,16 +108,8 @@ export async function fetchClinVar({
   }
 
   async function readCoverage(reason: "window" | "items"): Promise<ClinVarData> {
-    // UCSC targets two samples per pixel and chooses an indexed reduction at or below that size.
-    const target = (region.end - region.start) / Math.max(1, width) / 2;
-    const reduction =
-      metadata.zoomLevels.filter((level) => level <= target).at(-1) ?? metadata.zoomLevels[0];
-    if (reduction === undefined) return { kind: "zoom-in", reason };
-    return {
-      kind: "coverage",
-      reason,
-      summaries: await file.readZoomLevel(region, reduction, { signal }),
-    };
+    const summaries = await readBigBedSummaries(file, metadata.zoomLevels, region, width, signal);
+    return summaries ? { kind: "coverage", reason, summaries } : { kind: "zoom-in", reason };
   }
 }
 
@@ -156,7 +148,7 @@ function validateClinVarLayout<Schema extends z.ZodObject>(
   definedFieldCount: number,
   source: string,
 ) {
-  const expected = ["chrom", "chromStart", "chromEnd", ...Object.keys(schema.shape)];
+  const expected = bigBedFieldNames(schema);
   if (bigBedLayoutMismatch(metadata, definedFieldCount, expected)) {
     throw new Error(`The BigBed AutoSQL layout does not match UCSC ${source}.`);
   }

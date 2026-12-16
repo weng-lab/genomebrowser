@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { trackEntrySchema, type TrackEntry } from "./schema";
+import { trackFile } from "./trackFile";
+import { collections as encodeCollections } from "./library/encode/index";
+import { collections as mohdCollections } from "./library/mohd/index";
 
 /**
  * A curated collection in the track collection format, with every entry complete as a saved
@@ -11,6 +14,7 @@ const libraryCollectionSchema = z.object({
   id: z.string().regex(/^[^:]+$/),
   label: z.string().min(1),
   description: z.string().min(1).optional(),
+  grouping: z.array(z.string().min(1)).optional(),
   tracks: z.array(
     trackEntrySchema.extend({
       base: trackEntrySchema.shape.base.extend({ id: z.string().regex(/^[^:]+$/) }),
@@ -42,7 +46,8 @@ type IndexEntry = Omit<LibraryCollection, "group"> & {
  * page shows before a collection's tracks load. Library files are large, so each loads on its own
  * when needed. Groups are only for display: track IDs don't name them, so collections can move
  * between groups. Collection IDs are permanent, since copies record them in their origin. Add a
- * file here; a test checks each entry against its file.
+ * file here; a test checks each entry against its file. Generated collections, in a folder per
+ * source, come with their own index, which their script writes.
  */
 const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
   {
@@ -57,6 +62,7 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         trackCount: 5,
         load: () => import("./library/encode-aggregate-signals.json"),
       },
+      ...encodeCollections,
     ],
   },
   {
@@ -74,6 +80,7 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
       },
     ],
   },
+  { id: "mohd", name: "MOHD", collections: mohdCollections },
   {
     id: "screen",
     name: "SCREEN",
@@ -127,18 +134,27 @@ export async function loadLibraryFile(id: string): Promise<unknown> {
   return (await entry.load()).default;
 }
 
-/** A Library collection's tracks, loading its file. Rejects when the file can't load. */
-export async function readLibraryCollection(id: string): Promise<LibraryTrack[]> {
-  const { tracks } = libraryCollectionSchema.parse(await loadLibraryFile(id));
-  return tracks.map(({ base: { id: entryId, ...base }, ...entry }) => ({
-    id: libraryTrackId(id, entryId),
-    collectionId: id,
-    entry: { ...entry, base },
-  }));
+/**
+ * A Library collection's tracks, and the metadata fields that group them when it opens,
+ * outermost first.
+ */
+export type LibraryContents = { tracks: LibraryTrack[]; grouping: string[] };
+
+/** A Library collection's tracks and grouping, loading its file. Rejects when the file can't load. */
+export async function readLibraryCollection(id: string): Promise<LibraryContents> {
+  const { tracks, grouping = [] } = libraryCollectionSchema.parse(await loadLibraryFile(id));
+  return {
+    tracks: tracks.map(({ base: { id: entryId, ...base }, ...entry }) => ({
+      id: libraryTrackId(id, entryId),
+      collectionId: id,
+      entry: { ...entry, base },
+    })),
+    grouping,
+  };
 }
 
 /** Library collections `findLibraryTracks` has read, by ID, so the server parses each file once. */
-const readCollections = new Map<string, Promise<LibraryTrack[]>>();
+const readCollections = new Map<string, Promise<LibraryContents>>();
 
 function readOnce(id: string) {
   let read = readCollections.get(id);
@@ -164,9 +180,52 @@ export async function findLibraryTracks(
   const collections = libraryCollections().filter(({ id }) => named.has(id));
   const found = new Map<string, LibraryTrack & { assembly: string }>();
   for (const { id, assembly } of collections) {
-    for (const track of await readOnce(id)) {
+    for (const track of (await readOnce(id)).tracks) {
       if (wanted.has(track.id)) found.set(track.id, { ...track, assembly });
     }
   }
   return found;
+}
+
+/** Each assembly's Library tracks by the file they show, built once from its Library files. */
+const tracksByFile = new Map<string, Promise<ReadonlyMap<string, string>>>();
+
+async function libraryFiles(assembly: string): Promise<ReadonlyMap<string, string>> {
+  const byFile = new Map<string, string>();
+  for (const { id } of libraryCollections(assembly)) {
+    for (const track of (await readOnce(id)).tracks) {
+      const file = trackFile(track.entry);
+      if (file !== undefined && !byFile.has(file)) byFile.set(file, track.id);
+    }
+  }
+  return byFile;
+}
+
+/**
+ * The qualified IDs of the assembly's Library tracks that show `files`, by file as `trackFile`
+ * names it: the origin a copy of a session track records. Files no Library track shows are left
+ * out; when several do, the first in the index's order. Reads every Library file of the assembly
+ * the first time, so the browser never has to.
+ */
+export async function findLibraryOrigins(
+  assembly: string,
+  files: readonly string[],
+): Promise<Record<string, string>> {
+  // Assemblies the Library has nothing for find nothing, and aren't kept, so the route's callers
+  // can't grow the cache with names of their own.
+  if (libraryCollections(assembly).length === 0) return {};
+  let built = tracksByFile.get(assembly);
+  if (!built) {
+    built = libraryFiles(assembly);
+    tracksByFile.set(assembly, built);
+    // Forgotten on failure, so the next lookup tries again.
+    void built.catch(() => tracksByFile.delete(assembly));
+  }
+  const byFile = await built;
+  return Object.fromEntries(
+    files.flatMap((file) => {
+      const id = byFile.get(file);
+      return id === undefined ? [] : [[file, id]];
+    }),
+  );
 }

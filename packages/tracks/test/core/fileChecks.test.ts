@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import { checkBamFiles } from "@weng-lab/genomebrowser-tracks/bam";
 import { checkBigBedFiles } from "@weng-lab/genomebrowser-tracks/bigbed";
@@ -10,18 +9,14 @@ import {
   type TrackFileCheckOptions,
   type TrackFileErrorCode,
 } from "@weng-lab/genomebrowser-tracks/shared";
+import { readerFixture, serveRanges } from "../fixtures/rangeHost";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function fixture(path: string) {
-  return new Uint8Array(
-    readFileSync(new URL(`../../../reader/test/fixtures/${path}`, import.meta.url)),
-  );
-}
-const bigWig = fixture("bigwig/basic.bw");
-const bed6 = fixture("bigbed/basic.bb");
-const bam = fixture("bam/bamExample.bam");
-const bai = fixture("bam/bamExample.bam.bai");
+const bigWig = readerFixture("bigwig/basic.bw");
+const bed6 = readerFixture("bigbed/basic.bb");
+const bam = readerFixture("bam/bamExample.bam");
+const bai = readerFixture("bam/bamExample.bam.bai");
 
 // A copy of the BED6 fixture whose header declares other column counts, standing in for the
 // layouts of other BigBed files. Checks read only the header.
@@ -35,43 +30,46 @@ function bigBedWithColumns(fieldCount: number, definedFieldCount: number) {
 
 type HostedFiles = Record<string, Uint8Array | number>;
 
-function requestUrl(input: RequestInfo | URL): string {
-  return typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-}
-
-// Serves each file as a host that supports byte-range requests would, answering 416 to a range that
-// starts past its end. A number answers with that status instead; an unlisted URL fails as fetch
-// does when a host is unreachable or CORS blocks it.
-function host(files: HostedFiles) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn<typeof fetch>(async (input, init) => {
-      init?.signal?.throwIfAborted();
-      const file = files[requestUrl(input)];
-      if (file === undefined) throw new TypeError("Failed to fetch");
-      if (typeof file === "number") return new Response(null, { status: file });
-      const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get("Range") ?? "");
-      if (!range) return new Response(file.slice(), { status: 200 });
-      const start = Number(range[1]);
-      if (start >= file.length) return new Response(null, { status: 416 });
-      const end = Math.min(Number(range[2]), file.length - 1);
-      return new Response(file.slice(start, end + 1), {
-        status: 206,
-        headers: { "Content-Range": `bytes ${start}-${end}/${file.length}` },
-      });
-    }),
-  );
-}
-
 const url = "https://example.test/data/file";
 const indexUrl = `${url}.bai`;
 
 function failure(code: TrackFileErrorCode, field: string, status?: number) {
-  return expect.objectContaining({ name: "TrackFileError", code, field, status });
+  return { error: expect.objectContaining({ code, field, status }) };
 }
 
 // Each row is a file someone might add as a track of some type, and whether that track can read it.
 it.each<{ added: string; files: HostedFiles; check: () => Promise<unknown>; outcome: unknown }>([
+  // All formats use the same URL and transport error mapping.
+  {
+    added: "a missing BigWig file",
+    files: { [url]: 404 },
+    check: () => checkBigWigFiles({ url }),
+    outcome: failure("UNREACHABLE", "url", 404),
+  },
+  {
+    added: "a BigBed host that ignores range requests",
+    files: { [url]: 200 },
+    check: () => checkBigBedFiles({ url }),
+    outcome: failure("NO_RANGE_SUPPORT", "url", 200),
+  },
+  {
+    added: "an unreachable cCRE host",
+    files: {},
+    check: () => checkCcreBigBedFiles({ url }),
+    outcome: failure("UNREACHABLE", "url"),
+  },
+  {
+    added: "a relative gene URL",
+    files: {},
+    check: () => checkGeneFiles({ url: "data/file" }),
+    outcome: failure("INVALID_URL", "url"),
+  },
+  {
+    added: "a relative BAM URL with a valid index URL",
+    files: { [indexUrl]: bai },
+    check: () => checkBamFiles({ url: "data/file", indexUrl }),
+    outcome: failure("INVALID_URL", "url"),
+  },
   {
     added: "a BigWig file as BigWig",
     files: { [url]: bigWig },
@@ -187,9 +185,13 @@ it.each<{ added: string; files: HostedFiles; check: () => Promise<unknown>; outc
     outcome: failure("UNREADABLE", "url"),
   },
 ])("checks $added", async ({ files, check, outcome }) => {
-  host(files);
+  // BAI indexes are downloaded in full.
+  serveRanges((url) => files[url], { allowWholeFiles: true });
 
-  const result = await check().catch((error: unknown) => error);
+  const result = await check().catch((error: unknown) => {
+    if (!(error instanceof TrackFileError)) throw error;
+    return { error };
+  });
 
   expect(result).toEqual(outcome);
 });
@@ -217,38 +219,6 @@ const checks = [
       checkBamFiles({ url, indexUrl: `${url}.bai` }, options),
   },
 ];
-
-const unreadableUrls: {
-  given: string;
-  url: string;
-  files: HostedFiles;
-  code: TrackFileErrorCode;
-  status?: number;
-}[] = [
-  { given: "a missing file", url, files: { [url]: 404 }, code: "UNREACHABLE", status: 404 },
-  {
-    given: "a host that ignores range requests",
-    url,
-    files: { [url]: 200 },
-    code: "NO_RANGE_SUPPORT",
-    status: 200,
-  },
-  { given: "an unreachable host", url, files: {}, code: "UNREACHABLE" },
-  { given: "a relative URL", url: "data/file", files: {}, code: "INVALID_URL" },
-];
-
-// Each row is a URL whose file cannot be read at all, which every track type reports the same way.
-it.each(unreadableUrls.flatMap((row) => checks.map((check) => ({ ...row, ...check }))))(
-  "reports $given as the URL of a $track track",
-  async ({ url, files, check, code, status }) => {
-    host(files);
-
-    const error = await check(url, {}).catch((caught: unknown) => caught);
-
-    expect(error).toBeInstanceOf(TrackFileError);
-    expect(error).toMatchObject({ code, field: "url", status });
-  },
-);
 
 it.each(checks)(
   "rejects with the signal's reason when a $track check is aborted",

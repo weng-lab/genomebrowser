@@ -65,9 +65,15 @@ Pinning any child makes its entire set a pinned block. The browser's pin toggle 
 
 Import `getTrackBlocks` from `@weng-lab/genomebrowser` and pass the track store's current state. It returns one `TrackBlock` per standalone track or set, in display order. Each block contains its `id`, its ordered `trackIds`, its effective `pinned` flag, and `trackSet` for a grouped block. Any pinned member pins the whole block. Hidden tracks remain in the result.
 
-For server code, import `getTrackBlocks`, `getTrackSortFields`, `sortTrackItems`, or `retainTrackMembership` from `@weng-lab/genomebrowser/track-order`. This entry point loads without React or the browser UI. `retainTrackMembership(tracks, membership)` removes references to deleted tracks from track sets and hidden track IDs and ungroups any set reduced to one child.
-
 The `TrackSetOrder` input contains `order`, `trackSets`, and `pinnedTrackIds`. This supports consumers that need to compute an order without splitting sets. Flatten the resulting block order to track IDs before calling [reorderTracks](trackStore.md#reordertracks).
+
+## Server-side track order
+
+Import `getTrackBlocks`, `getTrackSortFields`, `sortTrackItems`, and `retainTrackMembership` from `@weng-lab/genomebrowser/track-order` to work with saved state without loading React. These functions leave their inputs unchanged.
+
+- `getTrackSortFields(tracks)` returns sort options for title, track type, and each metadata field present in the tracks.
+- `sortTrackItems(items, rules, getTrack)` returns a new array sorted by the [rules](#sort-tracks-within-a-set) in priority order. Supply a function that returns the track representing each item. For track blocks, choose one child to provide the sort values. Ties keep their input order and missing values sort last in either direction.
+- `retainTrackMembership(tracks, membership)` takes the remaining tracks and an object containing `trackSets`, `hiddenTrackIds`, and `pinnedTrackIds`. It returns those three fields with deleted tracks removed from sets and hidden IDs. It drops empty sets and [ungroups sets reduced to one child](#visibility-pinning-and-membership-reduction). Pins can reserve IDs for absent tracks.
 
 ## Settings UI
 
@@ -152,6 +158,13 @@ useTrackStore.getState().moveTrackItem({ kind: "set", id: "regulatory" }, {});
 ```
 
 Check each returned result before assuming the move succeeded. All pin and transfer restrictions apply. Whole sets may target only root positions. A hidden destination suppresses its new member's fetch demand without overwriting that member's independent visibility.
+
+## Restoring track order
+
+Import `validateTrackIds` and `getOrderedTracks` from `@weng-lab/genomebrowser/track-order` to check and order saved tracks without creating a store.
+
+- `validateTrackIds(tracks)` returns `{ ok: true }` or a failure with code `DUPLICATE_TRACK_ID` and the repeated ID in the error message.
+- `getOrderedTracks(tracks, pinnedTrackIds, trackSets)` returns `{ tracks, order }`, where `order` contains the ordered IDs. Pass validated tracks and sets. Duplicate track IDs throw. Each set moves as a unit at its first pin, missing pins reserve no space, and the tracks keep their original object identities. The input arrays stay unchanged.
 
 ## Persistence and supported scope
 

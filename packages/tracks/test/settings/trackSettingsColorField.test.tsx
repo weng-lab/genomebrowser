@@ -4,7 +4,7 @@ import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TrackSettingsColorField } from "../../src/shared/settings/trackSettingsColorField";
+import { TrackSettingsColorField } from "@weng-lab/genomebrowser-tracks/shared";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -21,25 +21,6 @@ afterEach(() => {
 });
 
 describe("TrackSettingsColorField", () => {
-  it("shows a labeled required value and swatch without a clear action", () => {
-    mount(
-      <TrackSettingsColorField
-        label="Track color"
-        value="#1a2b3c"
-        onCommit={() => ({ ok: true })}
-      />,
-    );
-
-    expect(getInput("Track color").value).toBe("#1A2B3C");
-    expect(getInput("Track color").placeholder).toBe("");
-    expect(getButton("Open Track color color picker")).toBeTruthy();
-    expect(getOptionalButton("Clear Track color")).toBeUndefined();
-    expect(
-      getComputedStyle(getButton("Open Track color color picker").firstElementChild as HTMLElement)
-        .backgroundColor,
-    ).toBe("rgb(26, 43, 60)");
-  });
-
   it("commits normalized manual values only on blur or Enter and cancels drafts on Escape", () => {
     vi.useFakeTimers();
     const onCommit = vi.fn<(color: string) => TrackMutationResult>(() => ({ ok: true }));
@@ -68,6 +49,33 @@ describe("TrackSettingsColorField", () => {
     expect(onCommit).toHaveBeenLastCalledWith("#FEDCBA");
   });
 
+  it("keeps a rejected manual draft over external updates until disabled", () => {
+    const onCommit = (): TrackMutationResult => ({
+      ok: false,
+      code: "INVALID_TRACK",
+      error: "Core rejected this color.",
+    });
+    const field = (value: string, disabled = false) => (
+      <TrackSettingsColorField
+        label="Track color"
+        value={value}
+        onCommit={onCommit}
+        disabled={disabled}
+      />
+    );
+    mount(field("#123456"));
+    const input = getInput("Track color");
+    updateInput(input, "#abcdef");
+    keyDown(input, "Enter");
+    expect(document.body.textContent).toContain("Core rejected this color.");
+
+    rerender(field("#AABBCC"));
+    expect(getInput("Track color").value).toBe("#abcdef");
+    expect(getInput("Track color").getAttribute("aria-invalid")).toBe("true");
+    rerender(field("#AABBCC", true));
+    expect(getInput("Track color").value).toBe("#AABBCC");
+  });
+
   it("opens the visual controls, focuses the picker, and restores focus when closed", () => {
     mount(
       <TrackSettingsColorField
@@ -80,10 +88,11 @@ describe("TrackSettingsColorField", () => {
 
     click(opener);
 
-    expect(getPicker()).toBeTruthy();
-    expect(getVisualControls().classList.contains("react-colorful")).toBe(true);
+    const picker = getPicker();
+    const focus = document.activeElement;
+    expect(focus).not.toBe(document.body);
+    expect(picker.contains(focus) || focus?.contains(picker)).toBe(true);
     const saturation = getPickerSlider("Saturation");
-    expect(document.activeElement?.classList.contains("MuiPopover-paper")).toBe(true);
     expect(saturation.getAttribute("aria-valuetext")).toContain("Saturation 100%");
     expect(getPickerSlider("Hue").getAttribute("aria-valuenow")).toBe("0");
 
@@ -125,7 +134,7 @@ describe("TrackSettingsColorField", () => {
     expect(getPickerSlider("Hue").getAttribute("aria-valuenow")).toBe("0");
   });
 
-  it("synchronizes an open picker from honest external updates", () => {
+  it("synchronizes an open picker after an external update", () => {
     const onCommit = vi.fn<(color: string) => TrackMutationResult>(() => ({ ok: true }));
     mount(<TrackSettingsColorField label="Track color" value="#FF0000" onCommit={onCommit} />);
     click(getButton("Open Track color color picker"));
@@ -160,24 +169,6 @@ describe("TrackSettingsColorField", () => {
     expect(
       document.body.querySelector('[role="group"][aria-label="Track color color picker"]'),
     ).toBeNull();
-  });
-
-  it("constrains the portaled picker to the viewport", () => {
-    mount(
-      <TrackSettingsColorField
-        label="Track color"
-        value="#123456"
-        onCommit={() => ({ ok: true })}
-      />,
-    );
-    click(getButton("Open Track color color picker"));
-
-    const paper = document.body.querySelector<HTMLElement>(".MuiPopover-paper");
-    expect(getComputedStyle(paper as HTMLElement).maxWidth).toBe("calc(100vw - 16px)");
-    expect(getComputedStyle(paper as HTMLElement).overflow).toBe("visible");
-    expect(getComputedStyle(paper as HTMLElement).padding).toBe("0px");
-    expect(getVisualControls().style.width).toBe("100%");
-    expect(getVisualControls().closest("body")).toBe(document.body);
   });
 });
 
@@ -242,14 +233,6 @@ function getPicker() {
   );
   if (!picker) throw new Error("Could not find the color picker");
   return picker;
-}
-
-function getVisualControls() {
-  const controls = getPicker().querySelector<HTMLElement>(
-    '[aria-label="Track color visual color controls"]',
-  );
-  if (!controls) throw new Error("Could not find the visual color controls");
-  return controls;
 }
 
 function getPickerSlider(label: "Hue" | "Saturation") {

@@ -8,6 +8,19 @@ Use `parseRegion` to read text and `normalizeRegion` to validate a region agains
 
 A sequence name identifies a chromosome or another assembled piece of DNA, such as a contig or scaffold. It is the key in the assembly's `chromosomes` map and the value of a region's `chromosome` field. For example, `chr1` and `Chr1` are different names; use the spelling found in both your assembly definition and data source.
 
+## Server-side validation
+
+Use `@weng-lab/genomebrowser/genome` in a server route or script to load the [assembly presets](assemblies.md#built-in-assemblies), `parseDisplayRegion`, and `normalizeRegion` without React. They use the same coordinates and validation rules as the browser.
+
+```ts
+import { hg38, normalizeRegion, parseDisplayRegion } from "@weng-lab/genomebrowser/genome";
+
+const result = normalizeRegion(parseDisplayRegion("chrM:16,569-20,000"), hg38);
+// { ok: true, region: { chromosome: "chrM", start: 16568, end: 16569 }, clamped: true }
+```
+
+For text from a user, handle [parsing errors](#display-regions) before checking the [normalization result](#regionresult-and-regionerrorcode).
+
 ## parseRegion
 
 `parseRegion(input: string): GenomicRegion` parses either `chromosome:start-end` or exactly three whitespace-delimited fields:

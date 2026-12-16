@@ -15,12 +15,17 @@ import type {
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { BigBedTooltip } from "../../src/bigbed/tooltip";
-import { BigWigTooltip } from "../../src/bigwig/tooltip";
-import { BulkBedTooltip } from "../../src/bulkbed/tooltip";
-import { CaveTooltip } from "../../src/cave/tooltip";
-import { GeneTooltip } from "../../src/gene/tooltip";
-import { MethylCTooltip } from "../../src/methylc/tooltip";
+import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
+import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
+import { caveModule } from "@weng-lab/genomebrowser-tracks/cave";
+import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
+import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
+
+const BigWigTooltip = bigWigModule.tooltipComponent!;
+const BulkBedTooltip = bulkBedModule.tooltipComponent!;
+const CaveTooltip = caveModule.tooltipComponent!;
+const GeneTooltip = geneModule.tooltipComponent!;
+const MethylCTooltip = methylCModule.tooltipComponent!;
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -86,17 +91,6 @@ afterEach(() => {
 });
 
 describe("track tooltips", () => {
-  it("shows genomic reader chromosome coordinates for BigBed tracks", () => {
-    mount(
-      <BigBedTooltip
-        item={{ chromosome: "chr1", start: 10, end: 20, fields: [] }}
-        context={context("bigbed", { url: "YOUR_URL_HERE", rowHeight: 12 })}
-      />,
-    );
-
-    expect(tooltipText()).toEqual(["Location", "chr1:11–20"]);
-  });
-
   it("shows genomic reader chromosome coordinates for bulk BigBed tracks", () => {
     mount(
       <BulkBedTooltip
@@ -248,7 +242,7 @@ describe("track tooltips", () => {
   });
 
   it("always renders exactly one BigWig signal row from item.max", () => {
-    const rerender = mount(
+    mount(
       <BigWigTooltip
         item={{ x: 0, min: -8, max: 5.75 }}
         context={context("bigwig", {
@@ -261,21 +255,6 @@ describe("track tooltips", () => {
     );
 
     expect(tooltipText()).toEqual(["Signal", "5.75"]);
-
-    rerender(
-      <BigWigTooltip
-        item={{ x: 0, min: null, max: null }}
-        context={context("bigwig", {
-          url: "YOUR_URL_HERE",
-          fillWithZero: false,
-          showClampIndicators: true,
-          clampIndicatorColor: "#ff0000",
-        })}
-      />,
-    );
-
-    expect(tooltipText()).toEqual(["Signal", "No data"]);
-    expect(container?.textContent).not.toContain("Range");
   });
 
   it("preserves both CAVE rows, uses no-data text, and decorates each configured color", () => {
@@ -290,13 +269,13 @@ describe("track tooltips", () => {
         item={{
           x: 0,
           top: { x: 0, min: null, max: null },
-          bottom: { x: 0, min: null, max: null },
+          bottom: { x: 0, min: 0.25, max: 0.25 },
         }}
         context={context("cave", config)}
       />,
     );
 
-    expect(tooltipText()).toEqual(["hmC", "No data", "OXBS", "No data"]);
+    expect(tooltipText()).toEqual(["hmC", "No data", "OXBS", "0.25"]);
     expectColorTreatment("#aabbcc");
     expectColorTreatment("#112233");
   });

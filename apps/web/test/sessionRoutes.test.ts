@@ -55,7 +55,7 @@ describe.skipIf(!testServerUrl)("session routes", () => {
       ],
       hiddenTrackIds: ["signal"],
     };
-    const created = await create({ name: "Promoter scan", snapshot: grouped });
+    const created = await create({ name: "  Promoter scan ", snapshot: grouped });
     expect(created.status).toBe(200);
     expect(created.headers.get("cache-control")).toBe("no-store");
     const session = await created.json();
@@ -72,11 +72,18 @@ describe.skipIf(!testServerUrl)("session routes", () => {
     expect(await (await collection.GET()).json()).toEqual([session]);
     expect(await (await load(session.id)).json()).toEqual({ ...session, snapshot: grouped });
 
-    const edited = snapshot({ region: { chromosome: "chr3", start: 10, end: 20 } });
+    const edited = snapshot({ region: { chromosome: "chr3", start: 10, end: 20 }, highlights: [] });
+    edited.tracks.reverse();
+    edited.pinnedTrackIds = [];
     const write = { name: "Renamed", snapshot: edited, revision: 1, saveId: crypto.randomUUID() };
     const saved = await update(session.id, write);
     expect(saved.status).toBe(200);
-    expect(await saved.json()).toMatchObject({ revision: 2 });
+    expect(await saved.json()).toMatchObject({
+      id: session.id,
+      name: "Renamed",
+      revision: 2,
+      createdAt: session.createdAt,
+    });
     expect(await (await load(session.id)).json()).toMatchObject({
       name: "Renamed",
       snapshot: edited,
@@ -91,7 +98,35 @@ describe.skipIf(!testServerUrl)("session routes", () => {
     const missing = await update(session.id, { ...write, revision: 2 });
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ code: "NOT_FOUND", message: "Session not found" });
+    expect((await load(session.id)).status).toBe(404);
+    expect((await remove(session.id)).status).toBe(404);
     expect(await (await collection.GET()).json()).toEqual([]);
+  });
+
+  it("rejects duplicate track IDs on create, replace and patch without saving a revision", async () => {
+    await as("user_alice");
+    const original = snapshot();
+    const tracks = [...original.tracks, original.tracks[0]];
+    const invalid = { name: "Duplicate", snapshot: { ...original, tracks } };
+    const { id } = await (await create({ name: "Original", snapshot: original })).json();
+
+    for (const response of [
+      await create(invalid),
+      await update(id, { ...invalid, revision: 1, saveId: crypto.randomUUID() }),
+      await patch(id, {
+        clientId: crypto.randomUUID(),
+        saveId: crypto.randomUUID(),
+        patch: { tracks },
+      }),
+    ]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: "INVALID_INPUT" });
+    }
+    expect(await (await load(id)).json()).toMatchObject({
+      revision: 1,
+      name: "Original",
+      snapshot: original,
+    });
   });
 
   it("keeps each user's sessions private and rejects signed-out requests", async () => {
@@ -108,6 +143,11 @@ describe.skipIf(!testServerUrl)("session routes", () => {
         revision: 1,
         saveId: crypto.randomUUID(),
       }),
+      await patch(id, {
+        clientId: crypto.randomUUID(),
+        saveId: crypto.randomUUID(),
+        patch: { name: "Taken" },
+      }),
       await remove(id),
     ])
       expect(response.status).toBe(404);
@@ -121,7 +161,11 @@ describe.skipIf(!testServerUrl)("session routes", () => {
     expect(await signedOutPatch.json()).toMatchObject({ code: "UNAUTHENTICATED" });
 
     await as("user_alice");
-    expect(await (await load(id)).json()).toMatchObject({ name: "Private" });
+    expect(await (await load(id)).json()).toMatchObject({
+      name: "Private",
+      revision: 1,
+      snapshot: snapshot(),
+    });
   });
 
   it("rejects an owner in the request, invalid bodies, oversized bodies, and assembly changes", async () => {
@@ -161,6 +205,13 @@ describe.skipIf(!testServerUrl)("session routes", () => {
     const { id } = await (await create({ name: "Human", snapshot: snapshot() })).json();
     const unversioned = await update(id, { name: "Human", snapshot: snapshot() });
     expect(unversioned.status).toBe(400);
+    const invalid = await update(id, {
+      name: "Invalid region",
+      revision: 1,
+      saveId: crypto.randomUUID(),
+      snapshot: { ...snapshot(), browser: { ...snapshot().browser, region: null } },
+    });
+    expect(invalid.status).toBe(400);
     const changed = await update(id, {
       name: "Human",
       snapshot: snapshot({ assembly: "mm10" }),
@@ -169,6 +220,7 @@ describe.skipIf(!testServerUrl)("session routes", () => {
     });
     expect(changed.status).toBe(409);
     expect(await changed.json()).toMatchObject({ code: "ASSEMBLY_CHANGED" });
+    expect(await (await load(id)).json()).toMatchObject({ name: "Human", revision: 1 });
     expect((await load("not-a-uuid")).status).toBe(404);
   });
 });

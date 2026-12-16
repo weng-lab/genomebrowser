@@ -16,6 +16,8 @@ import { installSessionServer, type SessionServer } from "./sessionServer";
 
 let server: SessionServer;
 let probe: Probe | undefined;
+/** The app `visit` is mounting, or last mounted. */
+let mounting: Promise<Probe> | undefined;
 
 const defaults = () => snapshot(createStores("hg38")!);
 const tabTitles = () =>
@@ -107,7 +109,19 @@ async function account(action: string) {
 
 async function visit(pathname: string) {
   route.reset(pathname);
-  probe = await renderWithProbe(<WorkspaceApp />);
+  mounting = renderWithProbe(<WorkspaceApp />);
+  probe = await mounting;
+}
+
+/**
+ * Loads `pathname` again, in the same tab or a new one. A test that times out keeps running after
+ * the next one starts, so `signal` stops it here, before it unmounts or mounts that test's app.
+ */
+async function reload(pathname: string, signal: AbortSignal, { newTab = false } = {}) {
+  signal.throwIfAborted();
+  probe?.unmount();
+  if (newTab) sessionStorage.clear();
+  await visit(pathname);
 }
 
 beforeEach(() => {
@@ -117,7 +131,10 @@ beforeEach(() => {
   stubLayout();
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // A test that timed out may still be mounting its app. Unmount it once it has.
+  (await mounting?.catch(() => undefined))?.unmount();
+  mounting = undefined;
   probe?.unmount();
   probe = undefined;
   vi.unstubAllGlobals();
@@ -133,10 +150,13 @@ it("creates a session, saves edits, and keeps it open across workspace pages", a
   await openSessions();
   await vi.waitFor(() => expect(text()).toContain("No saved sessions yet."));
 
-  // New session shows the Sessions panel with a form asking for a name and an assembly,
-  // starting at the only supported one.
+  // New session opens a form in the menu asking for a name and an assembly, starting at the
+  // only supported one. The left panel stays as it was.
   await click(menuItem("New session"));
-  expect(leftPanelTitle()).toBe("Sessions");
+  expect(document.querySelector('[role="presentation"] form[aria-label="New session"]')).toBe(
+    newSessionForm(),
+  );
+  expect(leftPanelTitle()).toBe("Genome Browser");
   const name = () => newSessionForm()?.querySelector<HTMLInputElement>("input:not([aria-hidden])");
   await vi.waitFor(() => expect(name()).toBeTruthy());
   expect(name()!.placeholder).toBe("New session");
@@ -195,6 +215,88 @@ it("opens the session in the URL, from links, and from history", async () => {
   await act(async () => route.back());
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
   expect(route.pathname()).toBe(`/browser/${a}`);
+});
+
+it("switches and creates sessions from any page, which stays on that page", async () => {
+  const a = server.add("Alpha", defaults());
+  await visit("/collections");
+  expect(heading()).toBe("No session open");
+  await openSessions();
+  await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
+  await click(link("Alpha"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  expect(route.pathname()).toBe("/collections");
+
+  // Escape closes the form, not the menu, and returns to New session.
+  await openSessions();
+  await click(menuItem("New session"));
+  const name = () => newSessionForm()?.querySelector<HTMLInputElement>("input:not([aria-hidden])");
+  await vi.waitFor(() => expect(document.activeElement).toBe(name()));
+  await act(async () => {
+    name()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(newSessionForm()).toBeNull();
+  expect(button("Session menu")?.getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement).toBe(menuItem("New session"));
+
+  await click(menuItem("New session"));
+  await vi.waitFor(() => expect(name()).toBeTruthy());
+  await type(name()!, "Enhancer scan");
+  await click(withText('form[aria-label="New session"] button', "Create"));
+  await vi.waitFor(() => expect(heading()).toBe("Enhancer scan"));
+  expect(route.pathname()).toBe("/collections");
+  expect(button("Session menu")?.getAttribute("aria-expanded")).toBe("false");
+  const created = [...server.stored.keys()].find((id) => id !== a);
+  expect(server.stored.get(created!)).toMatchObject({ name: "Enhancer scan" });
+
+  // All sessions goes to the browser, showing every saved session.
+  await openSessions();
+  await click(withText('[role="presentation"] button', "All sessions"));
+  await vi.waitFor(() => expect(route.pathname()).toBe(`/browser/${created}`));
+  expect(leftPanelTitle()).toBe("Sessions");
+});
+
+it("reopens the tab's session when a page without one reloads", async ({ signal }) => {
+  const a = server.add("Alpha", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  await click(document.querySelector('nav a[aria-label="Collections"]'));
+  expect(route.pathname()).toBe("/collections");
+  expect(heading()).toBe("Alpha");
+
+  // A reload keeps the tab's storage.
+  await reload("/collections", signal);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  expect(route.pathname()).toBe("/collections");
+});
+
+it("opens no session in a new tab", async ({ signal }) => {
+  const a = server.add("Alpha", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const loads = sessionLoads().length;
+
+  await reload("/collections", signal, { newTab: true });
+  await openSessions();
+  await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
+  expect(heading()).toBe("No session open");
+  expect(sessionLoads()).toHaveLength(loads);
+});
+
+it("keeps a session deleted since the tab showed it closed, without trying to open it", async ({
+  signal,
+}) => {
+  const a = server.add("Alpha", defaults());
+  await visit(`/browser/${a}`);
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const loads = sessionLoads().length;
+
+  server.stored.delete(a);
+  await reload("/collections", signal);
+  await openSessions();
+  await vi.waitFor(() => expect(text()).toContain("No saved sessions yet."));
+  expect(heading()).toBe("No session open");
+  expect(sessionLoads()).toHaveLength(loads);
 });
 
 /** Sessions Alpha, Beta, and Gamma with Alpha open, and a way to hold the open session. */
@@ -380,12 +482,18 @@ it("renames the open session from its title and saves the name", async () => {
   expect(server.writes().map(({ method }) => method)).toEqual(["PATCH"]);
 });
 
+function saveSessionsByDate() {
+  return ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((name, index) => {
+    const saved = defaults();
+    if (name === "Epsilon") saved.tracks = saved.tracks.slice(0, 1);
+    const id = server.add(name, saved);
+    server.stored.get(id)!.updatedAt = new Date(Date.UTC(2026, 0, index + 1));
+    return id;
+  });
+}
+
 it("lists the open session and the three most recently saved others", async () => {
-  const day = (n: number) => new Date(Date.UTC(2026, 0, n));
-  const ids = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((name) =>
-    server.add(name, defaults()),
-  );
-  ids.forEach((id, index) => (server.stored.get(id)!.updatedAt = day(index + 1)));
+  const ids = saveSessionsByDate();
   await visit(`/browser/${ids[0]}`);
   await vi.waitFor(() => expect(heading()).toBe("Alpha"));
   // The left panel's session card shows the same details from its info button.
@@ -414,11 +522,7 @@ it("lists the open session and the three most recently saved others", async () =
 });
 
 it("lists every saved session to search in the left panel, and creates one", async () => {
-  const day = (n: number) => new Date(Date.UTC(2026, 0, n));
-  const ids = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((name) =>
-    server.add(name, defaults()),
-  );
-  ids.forEach((id, index) => (server.stored.get(id)!.updatedAt = day(index + 1)));
+  const ids = saveSessionsByDate();
   // From another page, Sessions goes to the browser with the Sessions panel shown.
   await visit("/settings");
   await click(document.querySelector('nav a[aria-label="Sessions"]'));
@@ -439,7 +543,7 @@ it("lists every saved session to search in the left panel, and creates one", asy
   // The heading says when each was saved; rows show the assembly and track count.
   expect(
     document.querySelector("#left-panel section .MuiListItemText-secondary")?.textContent,
-  ).toBe("hg38 • 3 tracks");
+  ).toBe("hg38 • 1 track");
 
   const search = document.querySelector<HTMLInputElement>('input[aria-label="Search sessions"]')!;
   await type(search, "ta");
@@ -1008,14 +1112,21 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
       ["Track type", "Text"],
       ["Replicate", "Number"],
     ]);
+    const original = titles();
     await click(offered[2]);
-    await click(withText("button", "Apply order"));
-    await vi.waitFor(() => expect(closeTab()).toBe(false));
-    expect(titles()).toEqual(
+    const preview = Array.from(
+      document.querySelectorAll('#right-panel [aria-label="Track order preview"] li'),
+      (item) => item.textContent,
+    );
+    expect(preview).toEqual(
       grouped
         ? ["GENCODE 50 basic", "Human cCREs", "Coordinates"]
         : ["Coordinates", "GENCODE 50 basic", "Human cCREs"],
     );
+    expect(titles()).toEqual(original);
+    await click(withText("button", "Apply order"));
+    await vi.waitFor(() => expect(closeTab()).toBe(false));
+    expect(titles()).toEqual(preview);
     // The tab stays open beside the sorted browser.
     expect(text()).toContain("Order applied.");
     // Closing it and opening it again starts from the sort last applied.

@@ -1,6 +1,5 @@
 import type { TrackTooltipComponent } from "@weng-lab/genomebrowser";
-import { TrackTooltip, type TrackTooltipRow } from "../shared/tooltips/trackTooltip";
-import { formatGenomicInterval } from "../shared/tooltips/trackTooltipFormatters";
+import { formatGenomicInterval, TrackTooltip, type TrackTooltipRow } from "../shared/tooltips";
 import type {
   GeneInteractionTarget,
   GenePart,

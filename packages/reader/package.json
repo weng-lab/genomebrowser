@@ -31,7 +31,7 @@
     "tag": "latest"
   },
   "scripts": {
-    "build": "vite build && node scripts/verify-package.mjs",
+    "build": "vite build && tsc -p tsconfig.build.json && node scripts/verify-package.mjs",
     "build:checked": "pnpm typecheck && pnpm build",
     "typecheck": "tsc -b",
     "test": "vitest run",
@@ -46,10 +46,8 @@
     "fflate": "catalog:"
   },
   "devDependencies": {
-    "@typescript/native": "catalog:",
-    "typescript": "catalog:",
+    "typescript": "catalog:native",
     "vite": "catalog:",
-    "vite-plugin-dts": "catalog:",
     "vitest": "catalog:",
     "zod": "catalog:"
   },
