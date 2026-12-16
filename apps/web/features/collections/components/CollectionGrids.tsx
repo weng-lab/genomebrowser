@@ -225,7 +225,7 @@ type TrackGridProps = {
 };
 
 /**
- * Tracks with whether the open session has them, their type, file, origin, and metadata, to
+ * Tracks with whether the open session has them, their type, file, and metadata, to
  * select and act on, one or many at a time, and to sort, filter, and group from the column menus.
  * A group's checkbox selects its tracks. Signed out, there is nothing to act with, so they are
  * only listed.
@@ -282,16 +282,6 @@ export function TrackGrid({
         valueOptions: valuesOf(tracks, ({ fileType }) => fileType),
       },
     ];
-    // The Library's tracks all come from it.
-    if (sourceId)
-      columns.push({
-        field: "source",
-        headerName: "Origin",
-        flex: 1,
-        minWidth: 110,
-        type: "singleSelect",
-        valueOptions: ["Custom", "Library"],
-      });
     columns.push(...fields.map(metadataColumn));
     if (signedIn)
       columns.push({
@@ -307,7 +297,7 @@ export function TrackGrid({
           ),
       });
     return columns.map((column) => ({ ...column, pinnable: false }));
-  }, [session, onRemoveFromSession, tracks, sourceId, fields, signedIn, menuRow, menuId]);
+  }, [session, onRemoveFromSession, tracks, fields, signedIn, menuRow, menuId]);
   // The grid's own selection, which adds the groups whose tracks are all selected, so their
   // checkboxes show it. It stands while it selects the page's tracks. Otherwise, as when the page
   // clears the selection or the grid regroups, the grid gets the tracks and adds the groups again.

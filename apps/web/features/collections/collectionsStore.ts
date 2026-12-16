@@ -56,15 +56,6 @@ export type CollectionsState = {
    * Resolves their tracks in order, or undefined when any of them couldn't load.
    */
   loadLibrary(ids: readonly string[]): Promise<LibraryTrack[] | undefined>;
-  /**
-   * The qualified IDs of the Library tracks that show `files`, as `trackFile` names them, by
-   * file; or undefined when the server couldn't say. The server reads the Library, so the tab
-   * never loads all of it.
-   */
-  findLibraryOrigins(
-    files: readonly string[],
-    signal?: AbortSignal,
-  ): Promise<Readonly<Record<string, string>> | undefined>;
   /** Create a collection, with tracks when given, resolving it once saved. */
   createCollection(name: string, tracks?: NewTrack[]): Promise<Collection | undefined>;
   renameCollection(id: string, name: string): Promise<boolean>;
@@ -317,15 +308,6 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         const loads = await Promise.all(ids.map(loadLibraryCollection));
         if (loads.some((tracks) => tracks === undefined)) return undefined;
         return loads.flatMap((tracks) => tracks ?? []);
-      },
-
-      async findLibraryOrigins(files, signal) {
-        if (files.length === 0) return {};
-        try {
-          return (await client.libraryOrigins(assembly, [...files], signal)).origins;
-        } catch {
-          return undefined;
-        }
       },
 
       async createCollection(name, tracks) {
