@@ -38,7 +38,7 @@ type TrackDownload = {
   isDownloading: boolean;
   error: string | null;
   rulerTrackId: string | null;
-  download(this: void, format: TrackImageFormat, options?: TrackDownloadOptions): Promise<boolean>;
+  download(format: TrackImageFormat, options?: TrackDownloadOptions): Promise<boolean>;
 };
 
 function useTrackDownload(trackId: string): TrackDownload;

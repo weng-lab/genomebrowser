@@ -60,11 +60,7 @@ type BrowserDownload = {
   isDownloading: boolean;
   error: string | null;
   defaultFilename: string;
-  download(
-    this: void,
-    format: TrackImageFormat,
-    options?: BrowserDownloadOptions,
-  ): Promise<boolean>;
+  download(format: TrackImageFormat, options?: BrowserDownloadOptions): Promise<boolean>;
 };
 
 function useBrowserDownload(
