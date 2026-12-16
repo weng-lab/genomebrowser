@@ -1,0 +1,1 @@
+ALTER TABLE "collection_tracks" DROP COLUMN "origin";

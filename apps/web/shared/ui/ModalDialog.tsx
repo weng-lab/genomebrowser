@@ -6,7 +6,15 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import type { SxProps, Theme } from "@mui/material/styles";
-import { useId, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { IconButton } from "./IconButton";
 import { dialogActionsSx, dialogFieldsSx, tokens } from "./tokens";
 
@@ -35,6 +43,25 @@ export type ModalDialogProps = {
   contentSx?: SxProps<Theme>;
   children: ReactNode;
 };
+
+/** Whether the form inside a `ModalDialog` is busy, which `useDialogBusy` sets. */
+const DialogBusyContext = createContext<RefObject<boolean> | undefined>(undefined);
+
+/**
+ * Keeps the `ModalDialog` around the caller open while `busy`: Escape and backdrop clicks leave it
+ * as it is, as while a save that can't be called back is in flight. `DialogForm` uses it while
+ * submitting.
+ */
+export function useDialogBusy(busy: boolean) {
+  const busyRef = useContext(DialogBusyContext);
+  useEffect(() => {
+    if (!busyRef) return;
+    busyRef.current = busy;
+    return () => {
+      busyRef.current = false;
+    };
+  }, [busyRef, busy]);
+}
 
 /**
  * Standard title, stacked content, and action row rendered inside a `ModalDialog` when the
@@ -97,11 +124,15 @@ export function ModalDialog({
   const generatedTitleId = useId();
   const titleId = explicitTitleId ?? generatedTitleId;
   const primaryHeader = headerTone === "primary";
+  const busy = useRef(false);
+  const close = () => {
+    if (!busy.current) onClose();
+  };
 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={close}
       maxWidth={maxWidth}
       fullWidth={fullWidth}
       aria-labelledby={title ? titleId : undefined}
@@ -110,49 +141,51 @@ export function ModalDialog({
         ...(onExited ? { transition: { onExited } } : {}),
       }}
     >
-      {title ? (
-        <>
-          <DialogTitle
-            id={titleId}
-            sx={
-              primaryHeader
-                ? {
-                    alignItems: "center",
-                    bgcolor: "primary.dark",
-                    color: "primary.contrastText",
-                    display: "flex",
-                    fontWeight: 700,
-                    justifyContent: "space-between",
-                    py: 1.25,
-                    pr: 1,
-                  }
-                : undefined
-            }
-          >
-            {title}
-            {primaryHeader && (
-              <IconButton label={closeLabel} tone="onPrimary" onClick={onClose}>
-                <CloseIcon />
-              </IconButton>
+      <DialogBusyContext value={busy}>
+        {title ? (
+          <>
+            <DialogTitle
+              id={titleId}
+              sx={
+                primaryHeader
+                  ? {
+                      alignItems: "center",
+                      bgcolor: "primary.dark",
+                      color: "primary.contrastText",
+                      display: "flex",
+                      fontWeight: 700,
+                      justifyContent: "space-between",
+                      py: 1.25,
+                      pr: 1,
+                    }
+                  : undefined
+              }
+            >
+              {title}
+              {primaryHeader && (
+                <IconButton label={closeLabel} tone="onPrimary" onClick={close}>
+                  <CloseIcon />
+                </IconButton>
+              )}
+            </DialogTitle>
+            <DialogContent
+              sx={[
+                ...(stackedContent ? [dialogFieldsSx] : []),
+                ...(Array.isArray(contentSx) ? contentSx : contentSx ? [contentSx] : []),
+              ]}
+            >
+              {children}
+            </DialogContent>
+            {actions && (
+              <DialogActions disableSpacing sx={dialogActionsSx}>
+                {actions}
+              </DialogActions>
             )}
-          </DialogTitle>
-          <DialogContent
-            sx={[
-              ...(stackedContent ? [dialogFieldsSx] : []),
-              ...(Array.isArray(contentSx) ? contentSx : contentSx ? [contentSx] : []),
-            ]}
-          >
-            {children}
-          </DialogContent>
-          {actions && (
-            <DialogActions disableSpacing sx={dialogActionsSx}>
-              {actions}
-            </DialogActions>
-          )}
-        </>
-      ) : (
-        children
-      )}
+          </>
+        ) : (
+          children
+        )}
+      </DialogBusyContext>
     </Dialog>
   );
 }
