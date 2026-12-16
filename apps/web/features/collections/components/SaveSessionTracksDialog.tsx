@@ -29,13 +29,10 @@ export function SaveSessionTracksDialog({
   trackStore,
   onClose,
 }: SaveSessionTracksDialogProps) {
-  // A save can't be called back once sent, so the dialog stays open until it settles: closing it
-  // sooner would leave the tracks saving anyway, and the save then closing a later opening.
-  const [saving, setSaving] = useState(false);
   return (
-    <ModalDialog open={open} onClose={saving ? () => {} : onClose}>
+    <ModalDialog open={open} onClose={onClose}>
       {/* The dialog unmounts its content once closed, so each opening starts afresh. */}
-      <SaveForm trackStore={trackStore} saving={saving} setSaving={setSaving} onClose={onClose} />
+      <SaveForm trackStore={trackStore} onClose={onClose} />
     </ModalDialog>
   );
 }
@@ -43,12 +40,7 @@ export function SaveSessionTracksDialog({
 const newTarget = "new";
 const defaultTarget = "default";
 
-type SaveFormProps = Omit<SaveSessionTracksDialogProps, "open"> & {
-  saving: boolean;
-  setSaving: (saving: boolean) => void;
-};
-
-function SaveForm({ trackStore, saving, setSaving, onClose }: SaveFormProps) {
+function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "open">) {
   const collections = useCollections((state) => state.collections);
   const createCollection = useCollections((state) => state.createCollection);
   const addTracks = useCollections((state) => state.addTracks);
@@ -58,6 +50,7 @@ function SaveForm({ trackStore, saving, setSaving, onClose }: SaveFormProps) {
   const existingDefault = collections.find(({ isDefault }) => isDefault);
   const [target, setTarget] = useState(existingDefault?.id ?? defaultTarget);
   const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
   const chosen = tracks.filter(({ base }) => !unchecked.has(base.id));
   const naming = target === newTarget;
 
@@ -95,7 +88,6 @@ function SaveForm({ trackStore, saving, setSaving, onClose }: SaveFormProps) {
         // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
         void save();
       }}
-      cancelDisabled={saving}
       onCancel={onClose}
     >
       <SelectField label="Collection" value={target} options={options} onChange={setTarget} />
