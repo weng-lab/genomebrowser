@@ -326,26 +326,9 @@ it("links every collection and Library group to the Collections page", async () 
   expect(labeled("Too many tracks to add here")).not.toBeNull();
   expect(document.querySelector('[aria-label^="Add MOHD_"]')).toBeNull();
 
-  // A search looks through a big collection's tracks too, on the server, and lists what it
-  // finds when a session could take it.
-  await search("MOHD_ER100001");
-  await vi.waitFor(() => expect(document.body.textContent).toContain("4 of 3688 tracks match"));
-  const plus = "RNA MOHD_ER100001 Signal file all reads, plus strand";
-  await click(labeled(`Add ${plus} to the session`));
-  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, plus]));
-  expect(document.body.textContent).not.toContain("Aggregate signals");
-
-  // One that finds more than a session holds links to the collection, searched the same way.
-  await search("MOHD RNA plus");
-  await vi.waitFor(() => expect(document.body.textContent).toContain("too many to list here"));
-  expect(labeled("Too many tracks to add here")).not.toBeNull();
   await click(pageLink("MOHD RNA"));
   expect(route.pathname()).toBe("/collections/library/mohd/mohd-rna");
-  expect(route.search()).toBe("search=MOHD+RNA+plus");
   await vi.waitFor(() => expect(document.querySelector("main h2")?.textContent).toBe("MOHD RNA"));
-  expect(document.querySelector<HTMLInputElement>('main input[type="search"]')?.value).toBe(
-    "MOHD RNA plus",
-  );
   // The tree's groups start closed, but the one holding the collection opens to show it.
   const group = (name: string) =>
     [...document.querySelectorAll('[role="treeitem"][aria-expanded]')].find(
@@ -367,6 +350,32 @@ it("links every collection and Library group to the Collections page", async () 
   await act(async () => route.back());
   expect(route.pathname()).toBe("/collections/library/mohd/mohd-rna");
   await vi.waitFor(() => expect(document.querySelector("main h2")?.textContent).toBe("MOHD RNA"));
+});
+
+it("searches a big Library collection's tracks, and links to it searched when it finds too many", async () => {
+  await openTracksPanel();
+  await showTab("Library");
+
+  // The search looks through a big collection's tracks too, on the server, and lists what it
+  // finds when a session could take it.
+  await search("MOHD_ER100001");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("4 of 3688 tracks match"));
+  const plus = "RNA MOHD_ER100001 Signal file all reads, plus strand";
+  await click(labeled(`Add ${plus} to the session`));
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, plus]));
+  expect(document.body.textContent).not.toContain("Aggregate signals");
+
+  // One that finds more than a session holds links to the collection, searched the same way.
+  await search("MOHD RNA plus");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("too many to list here"));
+  expect(labeled("Too many tracks to add here")).not.toBeNull();
+  await click(pageLink("MOHD RNA"));
+  expect(route.pathname()).toBe("/collections/library/mohd/mohd-rna");
+  expect(route.search()).toBe("search=MOHD+RNA+plus");
+  await vi.waitFor(() => expect(document.querySelector("main h2")?.textContent).toBe("MOHD RNA"));
+  expect(document.querySelector<HTMLInputElement>('main input[type="search"]')?.value).toBe(
+    "MOHD RNA plus",
+  );
 });
 
 it("searches both tabs, pointing to the other when one finds nothing, and adds what it finds", async () => {
