@@ -1,6 +1,5 @@
 import type { BamRecord } from "@weng-lab/genomic-reader";
-import { TrackTooltip } from "../shared/tooltips/trackTooltip";
-import { formatGenomicInterval } from "../shared/tooltips/trackTooltipFormatters";
+import { formatGenomicInterval, TrackTooltip } from "../shared/tooltips";
 import type { BamCoverageBin, BamJunction, BamTooltipItem } from "./types";
 
 const flags: [number, string][] = [

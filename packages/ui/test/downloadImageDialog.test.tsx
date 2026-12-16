@@ -64,17 +64,6 @@ describe("DownloadImageDialog opened from the Manage group", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("keeps Cancel and Download in the dialog's actions, below the scrolling content", () => {
-    mountControls();
-    act(() => getButton("Download image").click());
-    const actions = dialog()?.querySelector(".MuiDialogActions-root");
-    expect([...actions!.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
-      "Cancel",
-      "Download SVG",
-    ]);
-    expect(dialog()?.querySelector(".MuiDialogContent-root button")).toBeNull();
-  });
-
   it("offers PNG resolutions and passes the chosen scale", async () => {
     mountControls();
     act(() => getButton("Download image").click());

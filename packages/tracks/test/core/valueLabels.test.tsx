@@ -5,13 +5,7 @@ import { mountTrack } from "../mountTrack";
 import type { MountedTrack } from "../mountTrack";
 
 const region = { chromosome: "chr1", start: 0, end: 300 };
-const config = bigWigModule.create({
-  base: {
-    id: "signal",
-    title: "Signal",
-  },
-  config: { url: "YOUR_URL_HERE", yRange: { min: -2 } },
-}).config;
+const config = { url: "YOUR_URL_HERE", yRange: { min: -2 } };
 const data = [
   { kind: "value" as const, ...region, start: 0, end: 100, value: 1000 },
   { kind: "value" as const, ...region, start: 100, end: 200, value: 5 },
@@ -54,11 +48,27 @@ async function mountSymmetric(height: number) {
 
 describe("renderer value labels", () => {
   it("labels the effective viewport range rather than overscanned data", async () => {
-    const text = labels(await mountSignal("full")).map((label) => label.textContent);
-    expect(text).toContain("5");
-    expect(text).toContain("-2");
-    expect(text).toContain("0");
-    expect(text).not.toContain("1000");
+    const view = await mountSignal("full");
+    const values = () =>
+      labels(view)
+        .map((label) => label.textContent)
+        .toSorted();
+    expect(values()).toEqual(["-2", "0", "5"]);
+    await view.update({ config: { yRange: { max: 8 } } });
+    expect(values()).toEqual(["0", "8"]);
+    // A minimum equal to the visible maximum must fall back to the automatic range.
+    await view.update({ config: { yRange: { min: 5 } } });
+    expect(values()).toEqual(["0", "5"]);
+  });
+
+  it("keeps a constant negative signal visible", async () => {
+    const view = await mountTrack({
+      module: bigWigModule,
+      track: { base: { id: "negative", title: "Negative" }, config: { url: config.url } },
+      data: [{ kind: "value", ...region, value: -2 }],
+      region,
+    });
+    expect(labels(view).map((label) => label.textContent)).toEqual(["0", "-2"]);
   });
 
   it("omits vertical labels for an intensity display", async () => {

@@ -80,6 +80,10 @@
       "types": "./dist/src/clingen/index.d.ts",
       "import": "./dist/clingen.js"
     },
+    "./dbsnp": {
+      "types": "./dist/src/dbsnp/index.d.ts",
+      "import": "./dist/dbsnp.js"
+    },
     "./repeatmasker": {
       "types": "./dist/src/repeatmasker/index.d.ts",
       "import": "./dist/repeatmasker.js"
@@ -90,8 +94,8 @@
     "tag": "latest"
   },
   "scripts": {
-    "build": "vite build && node scripts/verify-package.mjs",
-    "schema": "vite build && genomebrowser schema --from @weng-lab/genomebrowser-tracks#firstPartyTrackModules --out schemas/trackCollection.schema.json && oxfmt schemas/trackCollection.schema.json",
+    "build": "vite build && tsc -p tsconfig.build.json && node scripts/verify-package.mjs",
+    "schema": "vite build && tsc -p tsconfig.build.json && genomebrowser schema --from @weng-lab/genomebrowser-tracks#firstPartyTrackModules --out schemas/trackCollection.schema.json && oxfmt schemas/trackCollection.schema.json",
     "build:checked": "pnpm typecheck && pnpm build",
     "typecheck": "tsc -b",
     "test": "vitest run",
@@ -118,16 +122,14 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@typescript/native": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@weng-lab/genomebrowser": "workspace:^2.0.0",
     "@weng-lab/render-probe": "workspace:*",
     "jsdom": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "typescript": "catalog:",
+    "typescript": "catalog:native",
     "vite": "catalog:",
-    "vite-plugin-dts": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {

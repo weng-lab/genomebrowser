@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
+import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import { repeatMaskerModule as module } from "@weng-lab/genomebrowser-tracks/repeatmasker";
 import type {
   RepeatMaskerConfig,
@@ -9,6 +9,7 @@ import type {
 import { sources } from "../fixtures/repeatMasker";
 import { mountTrack } from "../mountTrack";
 import { joinedRepeatColumns, serveBigRmsk, singleRepeatFile } from "../fixtures/bigRmsk";
+import { createResources } from "../trackResources";
 
 const region = { chromosome: "chr1", start: 8889, end: 35_190 };
 function createTrack() {
@@ -21,17 +22,6 @@ function createTrack() {
   });
 }
 function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
-  const values = new Map<string, unknown>();
-  const resources: TrackResources = {
-    get: <T,>(key: string) => values.get(key) as T | undefined,
-    set: (key, value) => {
-      values.set(key, value);
-    },
-    delete: (key) => {
-      values.delete(key);
-    },
-    clear: () => values.clear(),
-  };
   return {
     track: createTrack(),
     demand: {
@@ -41,7 +31,7 @@ function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
       width: 1000,
       basePairDetail: false,
     },
-    resources,
+    resources: createResources(),
   };
 }
 type JoinedData = Extract<RepeatMaskerData, { view: "joined" }>["data"];

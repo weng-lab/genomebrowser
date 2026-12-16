@@ -1,13 +1,17 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
 import {
+  fullViewportRows,
   intervalLabelGap,
   intervalLabelWidth,
+  labeledBounds,
+  packViewportRows,
   placeIntervalLabel,
-} from "../shared/layout/intervalLabel";
-import { packViewportRows } from "../shared/layout/viewportRows";
+} from "../shared/layout";
+import type { IntervalLabel } from "../shared/layout";
+import { intersectsRegionIncludingInsertions } from "../shared/viewport";
 import type { ClinVarItem, ClinVarVariant } from "./fetch";
-import { mergesSpanningCnvs, overlapsClinVar, spansViewport } from "./filters";
+import { mergesSpanningCnvs, spansViewport } from "./filters";
 import type { ClinVarConfig, ClinVarDisplay } from "./schema";
 
 type Variant = Extract<ClinVarItem, { kind: "variant" | "merged" }>;
@@ -17,8 +21,10 @@ type Glyph = {
   end: number;
   color: string;
   visible: boolean;
-  label?: { text: string; x: number; width: number; anchor: "start" | "end"; fill?: string };
+  label?: IntervalLabel & { fill?: string };
 };
+
+const isVisible = (glyph: Glyph) => glyph.visible;
 
 export function layoutClinVarIntervals(
   records: ClinVarVariant[],
@@ -38,10 +44,10 @@ export function layoutClinVarIntervals(
   const viewLeft = x(viewport.start);
   const viewRight = x(viewport.end);
   const glyphs = source.flatMap(({ item, color }): Glyph[] => {
-    if (!overlapsClinVar(item, region)) {
+    if (!intersectsRegionIncludingInsertions(item, region)) {
       return [];
     }
-    const visible = overlapsClinVar(item, viewport);
+    const visible = intersectsRegionIncludingInsertions(item, viewport);
     const start =
       item.start === viewport.end && item.start === item.end
         ? Math.max(0, viewRight - 1)
@@ -74,7 +80,7 @@ export function layoutClinVarIntervals(
           fontSize,
           { start, end },
           { start: viewLeft, end: viewRight },
-          "left",
+          { prefer: "left" },
         );
       }
     }
@@ -84,27 +90,10 @@ export function layoutClinVarIntervals(
   if (display === "dense") {
     return { rows: [glyphs], visibleRowCount: 1, rowHeight, fontSize, x };
   }
-  if (display === "full") {
-    const shown = glyphs.filter((glyph) => glyph.visible);
-    const outside = glyphs.filter((glyph) => !glyph.visible);
-    return {
-      rows: [...shown, ...outside].map((glyph) => [glyph]),
-      visibleRowCount: shown.length,
-      rowHeight,
-      fontSize,
-      x,
-    };
-  }
-
-  const packed = packViewportRows(
-    glyphs,
-    ({ start, end, label }) => ({
-      start: label?.anchor === "end" ? label.x - label.width : start,
-      end: label?.anchor === "start" ? Math.max(end, label.x + label.width) : end,
-    }),
-    (glyph) => glyph.visible,
-    { gap: intervalLabelGap },
-  );
+  const packed =
+    display === "full"
+      ? fullViewportRows(glyphs, isVisible)
+      : packViewportRows(glyphs, labeledBounds, isVisible, { gap: intervalLabelGap });
   return { ...packed, rowHeight, fontSize, x };
 }
 

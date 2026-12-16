@@ -1,40 +1,34 @@
-import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackHeightSettings } from "../shared/settings/trackHeightSettings";
-import MenuItem from "@mui/material/MenuItem";
-import TextField from "@mui/material/TextField";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
-import { TrackSettingsColorField } from "../shared/settings/trackSettingsColorField";
-import { TrackSettingsFieldRow } from "../shared/settings/trackSettingsFieldGrid";
-import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
-import { TrackSettingsSection } from "../shared/settings/trackSettingsSection";
+import {
+  TrackBaseSettings,
+  TrackHeightSettings,
+  TrackSettingsColorField,
+  TrackSettingsFieldRow,
+  TrackSettingsLayout,
+  TrackSettingsSection,
+  TrackSettingsSelectField,
+} from "../shared/settings";
 import type { CaveTooltipItem } from "./types";
-import type { CaveAge, CaveConfig, CaveNeurotransmitter } from "./schema";
+import { configSchema } from "./schema";
+import type { CaveAge, CaveConfig } from "./schema";
 
-const neurotransmitterOptions = [
-  { label: "GABA", value: "GABA" },
-  { label: "GLU", value: "GLU" },
-] as const satisfies readonly { label: string; value: CaveNeurotransmitter }[];
-
-const ageOptions = [
-  { label: "Infancy", value: "Infancy" },
-  { label: "Early childhood", value: "Early_Childhood" },
-  { label: "Late childhood", value: "Late_Childhood" },
-  { label: "Adolescence", value: "Adolescence" },
-  { label: "Early adulthood", value: "Early_Adulthood" },
-  { label: "Adulthood", value: "Adulthood" },
-] as const satisfies readonly { label: string; value: CaveAge }[];
+const ageLabels: Record<CaveAge, string> = {
+  Infancy: "Infancy",
+  Early_Childhood: "Early childhood",
+  Late_Childhood: "Late childhood",
+  Adolescence: "Adolescence",
+  Early_Adulthood: "Early adulthood",
+  Adulthood: "Adulthood",
+};
 
 type CaveSettingsProps = TrackSettingsProps<CaveConfig, CaveTooltipItem>;
 
-export function CaveSettings({ track, updateTrack, ...settings }: CaveSettingsProps) {
+export function CaveSettings(settings: CaveSettingsProps) {
+  const { track, updateTrack } = settings;
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={settings.displayOptions}
-      >
-        <TrackHeightSettings track={track} updateTrack={updateTrack} {...settings} />
+      <TrackBaseSettings {...settings}>
+        <TrackHeightSettings {...settings} />
       </TrackBaseSettings>
       <CaveDatasetSettings config={track.config} updateTrack={updateTrack} />
       <CaveColorSettings config={track.config} updateTrack={updateTrack} />
@@ -52,38 +46,19 @@ function CaveDatasetSettings({
   return (
     <TrackSettingsSection title="CAVE dataset">
       <TrackSettingsFieldRow>
-        <TextField
-          select
-          fullWidth
+        <TrackSettingsSelectField
           label="Neurotransmitter"
-          size="small"
           value={config.neurotransmitter}
-          onChange={(event) =>
-            updateTrack({
-              config: { neurotransmitter: event.target.value as CaveNeurotransmitter },
-            })
-          }
-        >
-          {neurotransmitterOptions.map((option) => (
-            <MenuItem key={option.value} value={option.value}>
-              {option.label}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          fullWidth
+          options={configSchema.shape.neurotransmitter.options}
+          onChange={(neurotransmitter) => updateTrack({ config: { neurotransmitter } })}
+        />
+        <TrackSettingsSelectField
           label="Age"
-          size="small"
           value={config.age}
-          onChange={(event) => updateTrack({ config: { age: event.target.value as CaveAge } })}
-        >
-          {ageOptions.map((option) => (
-            <MenuItem key={option.value} value={option.value}>
-              {option.label}
-            </MenuItem>
-          ))}
-        </TextField>
+          options={configSchema.shape.age.options}
+          labels={ageLabels}
+          onChange={(age) => updateTrack({ config: { age } })}
+        />
       </TrackSettingsFieldRow>
     </TrackSettingsSection>
   );
@@ -99,39 +74,17 @@ function CaveColorSettings({
   return (
     <TrackSettingsSection title="Signal colors">
       <TrackSettingsFieldRow>
-        <CaveColorField
-          configKey="topColor"
+        <TrackSettingsColorField
           label="Top color"
-          updateTrack={updateTrack}
           value={config.topColor}
+          onCommit={(topColor) => updateTrack({ config: { topColor } })}
         />
-        <CaveColorField
-          configKey="bottomColor"
+        <TrackSettingsColorField
           label="Bottom color"
-          updateTrack={updateTrack}
           value={config.bottomColor}
+          onCommit={(bottomColor) => updateTrack({ config: { bottomColor } })}
         />
       </TrackSettingsFieldRow>
     </TrackSettingsSection>
-  );
-}
-
-function CaveColorField({
-  configKey,
-  label,
-  updateTrack,
-  value,
-}: {
-  configKey: "topColor" | "bottomColor";
-  label: string;
-  updateTrack: CaveSettingsProps["updateTrack"];
-  value: string;
-}) {
-  return (
-    <TrackSettingsColorField
-      label={label}
-      value={value}
-      onCommit={(color) => updateTrack({ config: { [configKey]: color } })}
-    />
   );
 }

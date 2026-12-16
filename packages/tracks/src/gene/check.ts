@@ -1,10 +1,10 @@
-import { readBigBedHeader } from "../shared/bigBedFileChecks";
+import { bigBedFieldNames } from "../shared/autoSql";
+import { bigBedFile, readBigBedHeader } from "../shared/bigBedFileChecks";
 import { TrackFileError } from "../shared/fileChecks";
 import type { TrackFileCheckOptions } from "../shared/fileChecks";
 import { bigGenePredSchema } from "./data/schema";
 
-const bigBedFile = { field: "url", name: "BigBed file" };
-const bigGenePredColumns = 3 + Object.keys(bigGenePredSchema.shape).length;
+const bigGenePredColumns = bigBedFieldNames(bigGenePredSchema).length;
 
 /**
  * Checks that a URL serves a BigBed file with the BigGenePred columns, by reading its header.
@@ -14,7 +14,7 @@ export async function checkGeneFiles(
   source: { url: string },
   options?: TrackFileCheckOptions,
 ): Promise<{ url: string }> {
-  const header = await readBigBedHeader(bigBedFile, source.url, options?.signal);
+  const header = await readBigBedHeader(source.url, options?.signal);
   // Gene files often declare every column standard, so only the total is meaningful.
   if (header.fieldCount < bigGenePredColumns) {
     throw new TrackFileError(

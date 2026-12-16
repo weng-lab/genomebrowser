@@ -1,9 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  formatSavedAt,
-  formatSavedPeriod,
-  formatTrackCount,
-} from "../features/sessions/sessionDetails";
+import { formatSavedAt, formatSavedPeriod } from "../features/sessions/sessionDetails";
 
 // Tuesday, 3 November 2026, 15:30 local time.
 const now = new Date(2026, 10, 3, 15, 30);
@@ -42,10 +38,4 @@ it("groups saves by today, weekday this week, then last week, last month, and be
   expect(formatSavedPeriod(new Date(2026, 1, 27, 23, 59), march, "en-US")).toBe(
     "More than a month ago",
   );
-});
-
-it("counts tracks", () => {
-  expect(formatTrackCount(0)).toBe("0 tracks");
-  expect(formatTrackCount(1)).toBe("1 track");
-  expect(formatTrackCount(4)).toBe("4 tracks");
 });

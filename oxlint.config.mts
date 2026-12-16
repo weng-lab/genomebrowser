@@ -451,6 +451,11 @@ export default {
   overrides: [
     ...libraries.map(libraryOverride),
     {
+      files: ["packages/tracks/src/*/render.tsx"],
+      excludeFiles: ["packages/tracks/src/shared/**"],
+      rules: { "genomebrowser/prefer-feature-events": "error" },
+    },
+    {
       // JavaScript files have no types to narrow, so every value is any.
       files: ["**/*.{js,jsx,mjs,cjs}"],
       rules: {

@@ -1,9 +1,13 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
-import { createTrackStore, defineTrackModule, trackMetadataFields } from "../src/lib";
+import {
+  createTrackStore,
+  defineTrackModule,
+  trackMetadataFields,
+  generateTrackCollectionJsonSchema,
+  validateTrackCollection,
+} from "../src/lib";
 import type { TrackCollection } from "../src/lib";
-import { generateTrackCollectionJsonSchema } from "../src/lib";
-import { validateTrackCollection } from "../src/lib";
 
 describe("TrackSelect collection schemas", () => {
   function Renderer() {
@@ -44,21 +48,6 @@ describe("TrackSelect collection schemas", () => {
       },
     ],
   };
-
-  it("validates registry-derived collection entries", () => {
-    expect(validateTrackCollection(validCollection, registry.modules).tracks[0]).toEqual({
-      base: {
-        id: "signal-1",
-        title: "Signal 1",
-        display: "dense",
-      },
-      type: "signal",
-      config: {
-        url: "YOUR_URL_HERE",
-      },
-      metadata: { assay: "signal" },
-    });
-  });
 
   it("accepts grouping by metadata that only some tracks have", () => {
     const second = { ...validCollection.tracks[0], base: { id: "signal-2", title: "Signal 2" } };
@@ -152,7 +141,6 @@ describe("TrackSelect collection schemas", () => {
     const validated = validateTrackCollection(authored, modules);
     expectTypeOf(validated.tracks).toEqualTypeOf<Entry[]>();
     expectTypeOf(validated.grouping).toEqualTypeOf<string[] | undefined>();
-    expect(validated.tracks).toBe(authored.tracks);
     const entry = validated.tracks[0];
     if (entry.type !== "transformed") {
       throw new Error("Unexpected module");
@@ -183,18 +171,39 @@ describe("TrackSelect collection schemas", () => {
       },
     });
 
-    // These invalid authored values must fail TypeScript even without runtime validation.
-    const mismatched: Entry = {
+    expectTypeOf({
       type: "transformed",
       base: { id: "one", title: "One" },
-      // @ts-expect-error A signal config cannot be paired with the transformed module.
       config: { url: "YOUR_URL_HERE" },
-    };
-    // @ts-expect-error Config values must use the transform's input type.
-    const resolved: TransformedEntry["config"] = { value: 5, offset: 1 };
-    // @ts-expect-error Unknown modules cannot be authored with this module tuple.
-    const unknownType: Entry["type"] = "missing";
-    expectTypeOf([mismatched, resolved, unknownType]).toBeArray();
+    } as const).not.toExtend<Entry>();
+    expectTypeOf<{ value: number; offset: number }>().not.toExtend<TransformedEntry["config"]>();
+    expectTypeOf<"missing">().not.toExtend<Entry["type"]>();
+  });
+
+  it("round-trips a configured track with metadata through an authored collection", () => {
+    const original = signalModule.create({
+      base: { id: "one", title: "Custom", height: 125, color: "#abcdef" },
+      config: { url: "example.bw", scale: "fixed" },
+      metadata: { assay: "ChIP-seq", reviewed: true },
+    });
+    const { type, base, config, metadata } = original;
+    const collection = { ...validCollection, tracks: [{ type, base, config, metadata }] };
+    const [entry] = validateTrackCollection(JSON.parse(JSON.stringify(collection)), [
+      signalModule,
+    ] as const).tracks;
+    expect(
+      signalModule.create({ base: entry.base, config: entry.config, metadata: entry.metadata }),
+    ).toEqual(original);
+  });
+
+  it("rejects missing assemblies, duplicate track IDs and entries without a base", () => {
+    const invalid = (patch: object) => () =>
+      validateTrackCollection({ ...validCollection, ...patch }, registry.modules);
+    expect(invalid({ assembly: undefined })).toThrow(/assembly/);
+    expect(invalid({ assembly: "" })).toThrow(/assembly/);
+    const [entry] = validCollection.tracks;
+    expect(invalid({ tracks: [entry, entry] })).toThrow(/duplicates/);
+    expect(invalid({ tracks: [{ ...entry, base: undefined }] })).toThrow(/base/);
   });
 
   it("requires the collection format version", () => {
@@ -207,7 +216,7 @@ describe("TrackSelect collection schemas", () => {
     ).toThrow(formatError);
     expect(generateTrackCollectionJsonSchema(registry.modules)).toMatchObject({
       properties: { version: { const: 1 } },
-      required: expect.arrayContaining(["version"]),
+      required: ["version", "assembly", "id", "tracks"],
     });
   });
 
@@ -252,7 +261,7 @@ describe("TrackSelect collection schemas", () => {
     expect(schema.properties?.tracks?.items?.oneOf?.[0]?.properties).not.toHaveProperty("source");
   });
 
-  it("generates display enum values in JSON schema", () => {
+  it("describes required track fields and selectable displays in JSON Schema", () => {
     const schema = generateTrackCollectionJsonSchema(registry.modules);
 
     expect(schema).toMatchObject({
@@ -261,8 +270,12 @@ describe("TrackSelect collection schemas", () => {
           items: {
             oneOf: [
               {
+                required: ["base", "config", "type"],
                 properties: {
-                  base: { properties: { display: { enum: ["full", "dense"] } } },
+                  base: {
+                    required: ["id", "title"],
+                    properties: { display: { enum: ["full", "dense"] } },
+                  },
                 },
               },
             ],
@@ -299,15 +312,11 @@ describe("TrackSelect collection schemas", () => {
       ],
     };
 
-    expect(validateTrackCollection(collection, defaultedRegistry.modules).tracks[0]).toEqual({
-      base: {
-        id: "signal-1",
-        title: "Signal 1",
+    expect(validateTrackCollection(collection, defaultedRegistry.modules).tracks[0].config).toEqual(
+      {
+        assembly: "hg38",
       },
-      type: "defaulted-signal",
-      config: { assembly: "hg38" },
-      metadata: { assay: "signal" },
-    });
+    );
     expect(() =>
       validateTrackCollection(
         {
@@ -318,23 +327,11 @@ describe("TrackSelect collection schemas", () => {
       ),
     ).toThrow(/Track collection is invalid/);
 
-    const schema = generateTrackCollectionJsonSchema(defaultedRegistry.modules) as {
-      properties?: {
-        tracks?: {
-          items?: {
-            oneOf?: {
-              properties?: {
-                config?: { required?: string[] };
-              };
-            }[];
-          };
-        };
-      };
-    };
-    const configRequired =
-      schema.properties?.tracks?.items?.oneOf?.[0]?.properties?.config?.required ?? [];
-    expect(configRequired).toContain("assembly");
-    expect(configRequired).not.toContain("url");
+    expect(generateTrackCollectionJsonSchema(defaultedRegistry.modules)).toMatchObject({
+      properties: {
+        tracks: { items: { oneOf: [{ properties: { config: { required: ["assembly"] } } }] } },
+      },
+    });
   });
 
   it("rejects duplicate module types before building or using a collection schema", () => {

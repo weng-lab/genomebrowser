@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTrackStore } from "@weng-lab/genomebrowser";
-import type { TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
+import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import { repeatMaskerModule as module } from "@weng-lab/genomebrowser-tracks/repeatmasker";
 import type {
   RepeatMaskerConfig,
@@ -12,6 +12,7 @@ import { mountTrack } from "../mountTrack";
 import { standardRepeatFile } from "../fixtures/repeatMaskerStandard";
 import { exampleBigRmsk } from "../fixtures/bigRmsk";
 import { requestUrl, sources, serveRepeatMasker } from "../fixtures/repeatMasker";
+import { createResources } from "../trackResources";
 
 const region = { chromosome: "chr1", start: 0, end: 3000 };
 function track(config: Partial<RepeatMaskerConfig> = {}) {
@@ -24,20 +25,9 @@ function context(
   config: Partial<RepeatMaskerConfig> = {},
   testRegion = region,
 ): TrackFetchContext<RepeatMaskerConfig> {
-  const values = new Map<string, unknown>();
-  const resources: TrackResources = {
-    get: <T,>(key: string) => values.get(key) as T | undefined,
-    set: (key, value) => {
-      values.set(key, value);
-    },
-    delete: (key) => {
-      values.delete(key);
-    },
-    clear: () => values.clear(),
-  };
   return {
     track: track(config),
-    resources,
+    resources: createResources(),
     demand: {
       region: testRegion,
       visibleRegion: testRegion,

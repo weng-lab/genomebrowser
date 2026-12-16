@@ -17,7 +17,7 @@ export function ClinVarIntervals({
   layout: ReturnType<typeof layoutClinVarIntervals>;
   region: GenomicRegion;
   dataset: ClinVarConfig["dataset"];
-  events: (item: ClinVarItem, label: string, focusable: boolean) => FeatureEvents;
+  events: FeatureEvents<ClinVarItem>;
   empty: boolean;
 }) {
   const { rows, rowHeight, fontSize, x } = layout;

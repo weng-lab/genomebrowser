@@ -1,6 +1,11 @@
 import type { BigWigSummaryRecord, BigWigValueRecord } from "@weng-lab/genomic-reader";
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 
+import { intersectsVisibleRegion } from "../viewport";
+
+export { SignalHoverOverlay } from "./SignalHoverOverlay";
+export { createSignalScale, signalExtent, signalIntensity, type YRange } from "./scale";
+
 export type SignalPoint = { x: number; min: number | null; max: number | null };
 
 export function condenseSignalRecords(
@@ -20,11 +25,7 @@ export function condenseSignalRecords(
   }
 
   for (const record of records) {
-    if (
-      record.chromosome !== region.chromosome ||
-      record.start >= region.end ||
-      record.end <= region.start
-    ) {
+    if (!intersectsVisibleRegion(record, region)) {
       continue;
     }
 
@@ -53,4 +54,37 @@ export function condenseSignalRecords(
   }
 
   return points;
+}
+
+export function getPointAtMouseX(points: readonly SignalPoint[], mouseX: number, width: number) {
+  if (points.length === 0 || width <= 0) {
+    return undefined;
+  }
+  return points[
+    Math.max(0, Math.min(points.length - 1, Math.floor(mouseX * (points.length / width))))
+  ];
+}
+export function hasSignalData(point: SignalPoint | undefined) {
+  return point !== undefined && (point.min !== null || point.max !== null);
+}
+
+export function lighten(color: string, amount: number) {
+  let hex = color.replaceAll(/[^0-9a-f]/gi, "");
+  if (hex.length === 3) {
+    hex = hex
+      .split("")
+      .map((value) => value + value)
+      .join("");
+  }
+  if (hex.length < 6) {
+    hex = "000000";
+  }
+  let next = "#";
+  for (let i = 0; i < 3; i += 1) {
+    const value = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+    next += Math.round(Math.min(Math.max(0, value + amount * 255), 255))
+      .toString(16)
+      .padStart(2, "0");
+  }
+  return next;
 }

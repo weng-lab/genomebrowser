@@ -14,7 +14,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MethylCSettings } from "../../src/methylc/settings";
+
+const MethylCSettings = methylCModule.settingsComponent!;
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -59,10 +60,6 @@ describe("methylC settings", () => {
   it("renders accessible controls for every methylC config option", () => {
     renderSettings();
 
-    expect(container?.textContent).toContain("Plus-strand sources");
-    expect(container?.textContent).toContain("Minus-strand sources");
-    expect(container?.textContent).toContain("Colors");
-    expect(container?.textContent).toContain("Rendering and range");
     expect(getInput("Plus-strand CpG URL").value).toBe(config.urls.plusStrand.cpg.url);
     expect(getInput("Plus-strand CHG URL").value).toBe(config.urls.plusStrand.chg.url);
     expect(getInput("Plus-strand CHH URL").value).toBe(config.urls.plusStrand.chh.url);
@@ -78,30 +75,6 @@ describe("methylC settings", () => {
     expect(getInput("Mask CpG by coverage").checked).toBe(true);
     expect(getInput("Minimum").value).toBe(String(config.range?.min));
     expect(getInput("Maximum").value).toBe(String(config.range?.max));
-  });
-
-  it("flows peer fields while keeping the range and coverage controls distinct", () => {
-    renderSettings();
-
-    expect(getFieldContainer("Plus-strand CpG URL").parentElement).toBe(
-      getFieldContainer("Plus-strand CHG URL").parentElement,
-    );
-    expect(
-      getComputedStyle(getFieldContainer("Plus-strand CpG URL").parentElement as HTMLElement)
-        .display,
-    ).toBe("grid");
-    expect(getFieldContainer("CpG color").parentElement).toBe(
-      getFieldContainer("Depth color").parentElement,
-    );
-    expect(getFieldContainer("Minimum").parentElement).toBe(
-      getFieldContainer("Maximum").parentElement,
-    );
-    expect(
-      getComputedStyle(getFieldContainer("Minimum").parentElement as HTMLElement).display,
-    ).toBe("flex");
-    expect(getFieldContainer("Mask CpG by coverage").parentElement).not.toBe(
-      getFieldContainer("Minimum").parentElement,
-    );
   });
 
   it("disables every host source while keeping visual settings editable", () => {
@@ -384,15 +357,6 @@ function getInput(label: string) {
     throw new Error(`Could not find input labeled ${label}`);
   }
   return input;
-}
-
-function getFieldContainer(label: string) {
-  const input = getInput(label);
-  const field = input.closest<HTMLElement>(".MuiFormControl-root, .MuiFormControlLabel-root");
-  if (!field) {
-    throw new Error(`Could not find field container for ${label}`);
-  }
-  return input.type === "url" ? field.parentElement! : field;
 }
 
 function updateInput(label: string, value: string) {

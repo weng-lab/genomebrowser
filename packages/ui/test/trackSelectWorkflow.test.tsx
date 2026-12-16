@@ -1,887 +1,511 @@
 // @vitest-environment jsdom
-
 import { act } from "react";
-import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
-import {
-  validateTrackCollection,
-  createTrackStore,
-  defineTrackModule,
-} from "@weng-lab/genomebrowser";
-import type { TrackInteraction, TrackRuntimeContext, TrackStore } from "@weng-lab/genomebrowser";
-import type { TrackSelectInteraction, TrackSelectInteractionResolver } from "../src/lib";
-import TrackSelect from "../src/TrackSelect/TrackSelect";
-import { compileTrackCollections } from "../src/TrackSelect/collection/collectionCompilation";
-import type { TrackCollection } from "@weng-lab/genomebrowser";
-import { useTrackSelectState } from "../src/TrackSelect/session/useTrackSelectState";
-import type { TrackSelectState } from "../src/TrackSelect/session/useTrackSelectState";
-
-const trackSelectContentProbe = vi.hoisted(() => ({
-  current: undefined as TrackSelectState | undefined,
-}));
-
-// oxlint-disable-next-line genomebrowser/no-own-source-mock -- These cases read TrackSelect's internal state through this stub; move them to the user workflow.
-vi.mock("../src/TrackSelect/layout/trackSelectContent", async () => {
-  const { useTrackSelectState } = await import("../src/TrackSelect/session/useTrackSelectState");
-
-  return {
-    TrackSelectContent: (props: Parameters<typeof useTrackSelectState>[0]) => {
-      trackSelectContentProbe.current = useTrackSelectState(props);
-      return null;
-    },
-  };
-});
+import { createTrackStore, defineTrackModule } from "@weng-lab/genomebrowser";
+import type { TrackCollection, TrackInteraction } from "@weng-lab/genomebrowser";
+import { TrackSelect, withValueMarkers } from "../src/lib";
+import type {
+  TrackSelectProps,
+  TrackSelectInteraction,
+  TrackSelectInteractionResolver,
+} from "../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-type SignalItem = { id: string };
-type SignalConfig = { url: string };
-
-function Renderer() {
-  return null;
-}
-
-const signalModule = defineTrackModule<SignalItem>()({
+const signal = defineTrackModule<{ id: string }>()({
   type: "signal",
   configSchema: z.object({ url: z.string().min(1) }),
   fetch: async () => null,
-  render: { full: Renderer },
+  render: { full: () => null },
 });
 
-const annotationModule = defineTrackModule({
-  type: "annotation",
-  configSchema: z.object({ url: z.string().min(1) }),
-  fetch: async () => null,
-  render: { full: Renderer },
-});
-
-function collectionTrack(id: string, group: string): TrackCollection["tracks"][number] {
-  return {
-    base: {
-      id,
-      title: id,
-    },
-    type: "signal",
-    config: { url: id },
-    metadata: { group },
-  };
+function entry(id: string, group: string) {
+  return { base: { id, title: id }, type: "signal", config: { url: id }, metadata: { group } };
 }
 
-const collections: TrackCollection[] = [
-  {
-    version: 1,
-    assembly: "hg38",
-    id: "alpha",
-    label: "Alpha",
-    tracks: [
-      collectionTrack("one", "A"),
-      collectionTrack("two", "B"),
-      collectionTrack("three", "A"),
-    ],
-  },
-  {
-    version: 1,
-    assembly: "hg38",
-    id: "beta",
-    label: "Beta",
-    tracks: [collectionTrack("one", "A")],
-  },
-];
+const alpha = {
+  version: 1,
+  assembly: "hg38",
+  id: "alpha",
+  label: "Alpha",
+  grouping: ["group"],
+  tracks: [entry("one", "First"), entry("two", "Second"), entry("three", "First")],
+} satisfies TrackCollection;
+const beta = {
+  version: 1,
+  assembly: "hg38",
+  id: "beta",
+  label: "Beta",
+  tracks: [entry("four", "Second")],
+} satisfies TrackCollection;
 
-type StateOptions = Parameters<typeof useTrackSelectState>[0];
-
-let container: HTMLDivElement | undefined;
-let root: Root | undefined;
-
-afterEach(async () => {
-  if (root) {
-    await act(async () => root?.unmount());
-  }
-  container?.remove();
-  container = undefined;
-  root = undefined;
-  trackSelectContentProbe.current = undefined;
-});
-
-function createTrack(id: string) {
-  return signalModule.create({ base: { id, title: id }, config: { url: id } });
+function track(id: string) {
+  return signal.create({ base: { id, title: id }, config: { url: id } });
 }
 
-function createStore(trackIds: string[] = [], tracks?: TrackStore["tracks"]) {
-  return createTrackStore({
-    modules: [signalModule, annotationModule],
-    tracks: tracks ?? trackIds.map(createTrack),
-  });
+function createStore(...ids: string[]) {
+  return createTrackStore({ modules: [signal], tracks: ids.map(track) });
 }
 
-async function renderUi(ui: ReactNode) {
-  container = document.createElement("div");
+async function mountPicker(
+  store: ReturnType<typeof createStore>,
+  options: Partial<TrackSelectProps> = {},
+) {
+  const container = document.createElement("div");
   document.body.append(container);
-  root = createRoot(container);
-  await act(async () => root?.render(ui));
-}
-
-async function rerenderUi(ui: ReactNode) {
-  await act(async () => root?.render(ui));
-}
-
-async function renderState(options: StateOptions) {
-  let current: TrackSelectState | undefined;
-
-  function Harness() {
-    current = useTrackSelectState(options);
-    return null;
-  }
-
-  await renderUi(<Harness />);
-  return {
-    get current() {
-      if (!current) {
-        throw new Error("TrackSelect state did not render");
-      }
-      return current;
-    },
-  };
-}
-
-function createStateOptions({
-  trackIds = [],
-  defaultTrackIds,
-  maxTracks = 10,
-  setTracks,
-  tracks,
-  onCommittedTrackIds = vi.fn(),
-  trackCollections = collections,
-  resolveTrackInteraction,
-}: {
-  trackIds?: string[];
-  defaultTrackIds?: readonly string[];
-  maxTracks?: number;
-  setTracks?: TrackStore["setTracks"];
-  tracks?: TrackStore["tracks"];
-  onCommittedTrackIds?: (trackIds: readonly string[]) => void;
-  trackCollections?: TrackCollection[];
-  resolveTrackInteraction?: TrackSelectInteractionResolver;
-} = {}) {
-  const store = createStore(trackIds, tracks);
-  const onClose = vi.fn();
-  const commitTracks = setTracks ?? vi.fn(store.getState().setTracks);
-
-  return {
-    store,
+  const root = createRoot(container);
+  onTestFinished(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  });
+  const onCommittedTrackIds = vi.fn<NonNullable<TrackSelectProps["onCommittedTrackIds"]>>();
+  const onClose = vi.fn<TrackSelectProps["onClose"]>();
+  let props: TrackSelectProps = {
+    open: true,
+    trackCollections: [alpha, beta],
+    useTrackStore: store,
     onClose,
     onCommittedTrackIds,
-    setTracks: commitTracks,
-    options: {
-      compiledCollections: compileTrackCollections(
-        trackCollections.map((collection) =>
-          validateTrackCollection(collection, store.getState().registry.modules),
-        ),
-      ),
-      tracks: store.getState().tracks,
-      registry: store.getState().registry,
-      setTracks: commitTracks,
-      defaultTrackIds,
-      onCommittedTrackIds,
-      maxTracks,
-      onClose,
-      resolveTrackInteraction,
-    } satisfies StateOptions,
+    ...options,
   };
-}
-
-function selectedIds(state: TrackSelectState, collectionId: string) {
-  return Array.from(state.state.selectedByCollection.get(collectionId) ?? []);
-}
-
-function getTrackSelectContentState() {
-  if (!trackSelectContentProbe.current) {
-    throw new Error("TrackSelect content did not render");
+  async function rerender(changes: Partial<TrackSelectProps>, key?: string) {
+    props = { ...props, ...changes };
+    await act(async () => root.render(<TrackSelect key={key} {...props} />));
   }
-  return trackSelectContentProbe.current;
+  await rerender({});
+  return { onCommittedTrackIds, onClose, rerender };
 }
 
-describe("TrackSelect session workflow", () => {
-  it("keeps draft edits out of the store", async () => {
-    const setup = createStateOptions({ trackIds: ["unmanaged", "alpha::one"] });
-    const result = await renderState(setup.options);
+async function click(name: string | RegExp, scope: ParentNode = document) {
+  const button = Array.from(scope.querySelectorAll("button")).find((button) => {
+    const text = button.textContent?.trim() ?? "";
+    return typeof name === "string" ? text === name : name.test(text);
+  });
+  if (!button) {
+    throw new Error(`No button named ${name}`);
+  }
+  await act(async () => button.click());
+}
 
-    expect(selectedIds(result.current, "alpha")).toEqual(["alpha::one"]);
+function checkbox(label: string) {
+  const row = Array.from(document.querySelectorAll('[role="row"]')).find((row) =>
+    row.textContent?.includes(label),
+  );
+  const input = row?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  if (!input) {
+    throw new Error(`No checkbox in row ${label}`);
+  }
+  return input;
+}
 
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(new Set(["alpha::two"]));
+async function confirm(action: "Reset" | "Clear") {
+  await click(action);
+  const dialogs = document.querySelectorAll('[role="dialog"]');
+  expect(dialogs.length).toBeGreaterThan(1);
+  await click(action, dialogs.at(-1));
+}
+
+describe("TrackSelect draft", () => {
+  it("commits grouped rows in display order, keeping prior selections and unmanaged tracks", async () => {
+    const store = createStore("outside", "beta::four");
+    const { onCommittedTrackIds, onClose } = await mountPicker(store);
+    await click(/^Alpha/);
+    await act(async () => checkbox("First").click());
+    await act(async () => checkbox("Second").click());
+    expect(checkbox("First").checked).toBe(true);
+    expect(store.getState().order).toEqual(["outside", "beta::four"]);
+    expect(onCommittedTrackIds).not.toHaveBeenCalled();
+
+    const ids = ["beta::four", "alpha::one", "alpha::three", "alpha::two"];
+    let orderAtCommit: string[] | undefined;
+    onCommittedTrackIds.mockImplementation(() => {
+      orderAtCommit = [...store.getState().order];
     });
-
-    expect(selectedIds(result.current, "alpha")).toEqual(["alpha::two"]);
-    expect(setup.store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-    expect(setup.setTracks).not.toHaveBeenCalled();
+    await click("Submit");
+    expect(orderAtCommit).toEqual(["outside", ...ids]);
+    expect(onCommittedTrackIds).toHaveBeenCalledExactlyOnceWith(ids);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("keeps synthetic grid group IDs out of the draft, commit callback, and store", async () => {
-    const setup = createStateOptions();
-    const result = await renderState(setup.options);
-
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(
-        new Set(["alpha::one", "auto-generated-grid-group-id"]),
-      );
-    });
-
-    expect(selectedIds(result.current, "alpha")).toEqual(["alpha::one"]);
-    expect(result.current.state.selectedTrackCount).toBe(1);
-
-    await act(async () => result.current.actions.submitSelection());
-
-    expect(setup.store.getState().order).toEqual(["alpha::one"]);
-    expect(setup.onCommittedTrackIds).toHaveBeenCalledWith(["alpha::one"]);
-  });
-
-  it("drops a grouping field once a replaced collection's tracks no longer have it", async () => {
-    let options = createStateOptions().options;
-    let current: TrackSelectState | undefined;
-    function Harness() {
-      current = useTrackSelectState(options);
-      return null;
-    }
-    await renderUi(<Harness />);
-    await act(async () => current?.actions.setGrouping(["group"]));
-    expect(current?.state.activeGrouping).toEqual(["group"]);
-
-    // The host replaces the collections, keeping their IDs, without the field.
-    const withoutGroup = collections.map((collection) => ({
-      ...collection,
-      tracks: collection.tracks.map((track) => ({ ...track, metadata: {} })),
-    }));
-    options = {
-      ...options,
-      compiledCollections: createStateOptions({ trackCollections: withoutGroup }).options
-        .compiledCollections,
-    };
-    await rerenderUi(<Harness />);
-    expect(current?.state.activeGrouping).toEqual([]);
-  });
-
-  it("submits once in the grouping's order and preserves non-collection tracks", async () => {
-    const setup = createStateOptions({ trackIds: ["unmanaged"] });
-    const result = await renderState(setup.options);
-
-    await act(async () => {
-      result.current.actions.selectCollection("alpha");
-      result.current.actions.setGrouping(["group"]);
-    });
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(
-        new Set(["alpha::one", "alpha::two", "alpha::three"]),
-      );
-      result.current.actions.selectCollection("beta");
-    });
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(new Set(["beta::one"]));
-    });
-    vi.mocked(setup.onCommittedTrackIds).mockImplementation(() => {
-      expect(setup.store.getState().order).toEqual([
-        "unmanaged",
-        "alpha::one",
-        "alpha::three",
-        "alpha::two",
-        "beta::one",
-      ]);
-    });
-    await act(async () => result.current.actions.submitSelection());
-
-    expect(setup.setTracks).toHaveBeenCalledOnce();
-    expect(setup.store.getState().order).toEqual([
-      "unmanaged",
-      "alpha::one",
-      "alpha::three",
-      "alpha::two",
-      "beta::one",
-    ]);
-    expect(setup.onCommittedTrackIds).toHaveBeenCalledOnce();
-    expect(setup.onCommittedTrackIds).toHaveBeenCalledWith([
-      "alpha::one",
-      "alpha::three",
-      "alpha::two",
-      "beta::one",
-    ]);
-    expect(setup.onClose).toHaveBeenCalledOnce();
-  });
-
-  it("resets the draft to the exact configured default order", async () => {
-    const setup = createStateOptions({
-      trackIds: ["unmanaged", "alpha::one"],
-      defaultTrackIds: ["beta::one", "alpha::two"],
-    });
-    const result = await renderState(setup.options);
-
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(new Set(["alpha::three"]));
-      result.current.actions.resetDraftSelection();
-    });
-
-    expect(setup.store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-    await act(async () => result.current.actions.submitSelection());
-    expect(setup.store.getState().order).toEqual(["unmanaged", "beta::one", "alpha::two"]);
-  });
-
-  it("resets to an empty collection selection when defaults are absent", async () => {
-    const setup = createStateOptions({ trackIds: ["unmanaged", "alpha::one"] });
-    const result = await renderState(setup.options);
-
-    await act(async () => result.current.actions.resetDraftSelection());
-
-    expect(result.current.state.selectedTrackCount).toBe(0);
-    expect(setup.store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-
-    await act(async () => result.current.actions.submitSelection());
-
-    expect(setup.store.getState().order).toEqual(["unmanaged"]);
-    expect(setup.onCommittedTrackIds).toHaveBeenCalledWith([]);
-  });
-
-  it("does not report draft changes or cancellation as a commit", async () => {
-    const setup = createStateOptions({
-      trackIds: ["alpha::one"],
-      defaultTrackIds: ["beta::one"],
-    });
-    const result = await renderState(setup.options);
-
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(new Set(["alpha::two"]));
-      result.current.actions.clearDraftSelection();
-      result.current.actions.resetDraftSelection();
-      result.current.actions.cancel();
-    });
-
-    expect(setup.store.getState().order).toEqual(["alpha::one"]);
-    expect(setup.onCommittedTrackIds).not.toHaveBeenCalled();
-    expect(setup.onClose).toHaveBeenCalledOnce();
-  });
-
-  it("does not resolve interactions for draft actions or cancellation", async () => {
+  it("discards edits on Cancel and opens with the saved selection without resolving draft interactions", async () => {
+    const store = createStore("alpha::two");
     const resolveTrackInteraction = vi.fn<TrackSelectInteractionResolver>();
-    const setup = createStateOptions({
-      trackIds: ["alpha::one"],
-      defaultTrackIds: ["beta::one"],
+    const { onCommittedTrackIds, onClose, rerender } = await mountPicker(store, {
       resolveTrackInteraction,
     });
-    const result = await renderState(setup.options);
-
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(new Set(["alpha::two"]));
-      result.current.actions.clearDraftSelection();
-      result.current.actions.resetDraftSelection();
-      result.current.actions.cancel();
-    });
-
+    await click(/^Alpha/);
+    await act(async () => checkbox("First").click());
+    expect(checkbox("First").checked).toBe(true);
+    await click("Cancel");
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onCommittedTrackIds).not.toHaveBeenCalled();
     expect(resolveTrackInteraction).not.toHaveBeenCalled();
-    expect(setup.setTracks).not.toHaveBeenCalled();
+    expect(store.getState().order).toEqual(["alpha::two"]);
+
+    await rerender({ open: false });
+    await rerender({ open: true });
+    await click(/^Alpha/);
+    expect(checkbox("First").checked).toBe(false);
+    expect(checkbox("Second").checked).toBe(true);
   });
 
-  it("clears either the active collection or the complete draft", async () => {
-    const setup = createStateOptions({ trackIds: ["alpha::one", "beta::one"] });
-    const result = await renderState(setup.options);
-
-    await act(async () => result.current.actions.selectCollection("alpha"));
-    await act(async () => result.current.actions.clearDraftSelection());
-
-    expect(selectedIds(result.current, "alpha")).toEqual([]);
-    expect(selectedIds(result.current, "beta")).toEqual(["beta::one"]);
-
-    await act(async () => result.current.actions.backToCollections());
-    await act(async () => result.current.actions.clearDraftSelection());
-
-    expect(result.current.state.selectedTrackCount).toBe(0);
-    expect(setup.store.getState().order).toEqual(["alpha::one", "beta::one"]);
-
-    await act(async () => result.current.actions.submitSelection());
-
-    expect(setup.store.getState().order).toEqual([]);
-    expect(setup.onClose).toHaveBeenCalledOnce();
+  it("clears one collection in its grid and all selections on the collections screen", async () => {
+    const store = createStore("alpha::two", "beta::four", "outside");
+    const { onCommittedTrackIds } = await mountPicker(store);
+    await click(/^Alpha/);
+    await confirm("Clear");
+    expect(checkbox("Second").checked).toBe(false);
+    await click("Back to Collections");
+    expect(document.querySelector('[role="tree"]')?.textContent).toBe("Beta");
+    await confirm("Clear");
+    expect(document.body.textContent).toContain("No selected tracks");
+    expect(store.getState().order).toEqual(["alpha::two", "beta::four", "outside"]);
+    await click("Submit");
+    expect(store.getState().order).toEqual(["outside"]);
+    expect(onCommittedTrackIds).toHaveBeenCalledExactlyOnceWith([]);
   });
 
-  it("forces a reused reserved track to use the host source", async () => {
-    const existingTrack = annotationModule.create({
-      base: {
-        id: "alpha::one",
-        title: "Unrelated annotation",
-      },
-      config: { url: "annotation" },
+  it("uses the latest defaults for Reset without overriding the explicit initial selection", async () => {
+    const store = createStore("outside", "alpha::one");
+    const { rerender, onCommittedTrackIds } = await mountPicker(store, {
+      initialTrackIds: ["alpha::two"],
+      defaultTrackIds: ["alpha::one"],
     });
-    const setup = createStateOptions({ tracks: [existingTrack] });
-    const result = await renderState(setup.options);
-
-    expect(selectedIds(result.current, "alpha")).toEqual(["alpha::one"]);
-
-    await act(async () => result.current.actions.submitSelection());
-
-    expect(setup.store.getState().tracks).toEqual([{ ...existingTrack, source: "host" }]);
-    expect(setup.onClose).toHaveBeenCalledOnce();
+    const defaults = ["beta::four", "alpha::three"];
+    await rerender({ defaultTrackIds: defaults });
+    await confirm("Reset");
+    expect(store.getState().order).toEqual(["outside", "alpha::two"]);
+    expect(onCommittedTrackIds).not.toHaveBeenCalled();
+    await click("Submit");
+    expect(store.getState().order).toEqual(["outside", ...defaults]);
   });
 
-  it("rejects draft growth beyond the track limit", async () => {
-    const setup = createStateOptions({ trackIds: ["beta::one"], maxTracks: 1 });
-    const result = await renderState(setup.options);
-
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(new Set(["alpha::one"]));
-    });
-
-    expect(selectedIds(result.current, "alpha")).toEqual([]);
-    expect(selectedIds(result.current, "beta")).toEqual(["beta::one"]);
-    expect(result.current.state.limitDialogOpen).toBe(true);
-    expect(setup.setTracks).not.toHaveBeenCalled();
+  it("resets to an empty selection when the host has no defaults", async () => {
+    const store = createStore("outside", "beta::four");
+    await mountPicker(store);
+    await confirm("Reset");
+    await click("Submit");
+    expect(store.getState().order).toEqual(["outside"]);
   });
 
-  it("surfaces a store rejection without closing", async () => {
-    const rejectedSetTracks: TrackStore["setTracks"] = () => ({
-      ok: false,
-      error: "Store rejected the update",
-    });
-    const setup = createStateOptions({
-      trackIds: ["unmanaged"],
-      setTracks: vi.fn(rejectedSetTracks),
-    });
-    const result = await renderState(setup.options);
-
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(new Set(["alpha::one"]));
-    });
-    await act(async () => result.current.actions.submitSelection());
-
-    expect(result.current.state.submitError).toBe("Store rejected the update");
-    expect(setup.setTracks).toHaveBeenCalledOnce();
-    expect(setup.onCommittedTrackIds).not.toHaveBeenCalled();
-    expect(setup.onClose).not.toHaveBeenCalled();
+  it("rejects an entire group that would exceed the track limit", async () => {
+    const store = createStore("beta::four");
+    await mountPicker(store, { maxTracks: 2 });
+    await click(/^Alpha/);
+    await act(async () => checkbox("First").click());
+    expect(document.body.textContent).toContain("Track limit reached");
+    expect(checkbox("First").checked).toBe(false);
+    await click("OK");
+    await click("Submit");
+    expect(store.getState().order).toEqual(["beta::four"]);
   });
 
-  it("does not report a commit when track creation fails", async () => {
-    const trackCollections = structuredClone(collections);
-    const setup = createStateOptions({ trackCollections });
-    const result = await renderState(setup.options);
-
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(new Set(["alpha::one"]));
-    });
-    trackCollections[0].tracks[0].config = { url: "" };
-    await act(async () => result.current.actions.submitSelection());
-
-    expect(result.current.state.submitError).toMatch(/signal input is invalid/);
-    expect(setup.setTracks).not.toHaveBeenCalled();
-    expect(setup.onCommittedTrackIds).not.toHaveBeenCalled();
-    expect(setup.onClose).not.toHaveBeenCalled();
-  });
-
-  it("forwards current runtime state and collection context without rerunning the resolver", async () => {
-    const onClick = vi.fn();
-    const interaction: TrackSelectInteraction<SignalItem, SignalConfig> = { onClick };
-    const resolveTrackInteraction: TrackSelectInteractionResolver = vi.fn(() => interaction);
-    const setup = createStateOptions({ trackIds: ["unmanaged"], resolveTrackInteraction });
-    const result = await renderState(setup.options);
-
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(new Set(["alpha::one"]));
-    });
-    await act(async () => result.current.actions.submitSelection());
-
-    expect(resolveTrackInteraction).toHaveBeenCalledOnce();
-    expect(
-      setup.store
-        .getState()
-        .updateTrack<SignalConfig>("alpha::one", { config: { url: "updated-url" } }),
-    ).toEqual({ ok: true });
-    expect(
-      setup.store.getState().updateTrack("alpha::one", { base: { color: "#abcdef" } }),
-    ).toEqual({ ok: true });
-
-    const track = setup.store.getState().getTrack("alpha::one")!;
-    const runtime: TrackRuntimeContext<SignalConfig> = {
-      type: track.type,
-      base: track.base,
-      config: track.config as SignalConfig,
+  it("applies host column labels and markers to formatted values, leaving unmatched text readable", async () => {
+    const catalog = {
+      ...beta,
+      tracks: [
+        entry("one", "atac"),
+        entry("two", "rna"),
+        entry("three", "other"),
+        entry("four", "count"),
+      ],
     };
-    const coreInteraction = track.interaction as TrackInteraction<SignalItem, SignalConfig>;
-    coreInteraction.onClick?.({ id: "semantic-item" }, runtime);
-
-    expect(onClick).toHaveBeenCalledWith({ id: "semantic-item" }, runtime, {
-      collectionId: "alpha",
-      authoredTrackId: "one",
-      metadata: { group: "A" },
-    });
-    expect(runtime.config.url).toBe("updated-url");
-    expect(runtime.base.color).toBe("#abcdef");
-    expect(resolveTrackInteraction).toHaveBeenCalledOnce();
-    expect(track.metadata).toEqual({ group: "A" });
-  });
-
-  it("keeps resolver failures atomic and visible", async () => {
-    const setup = createStateOptions({
-      trackIds: ["unmanaged"],
-      resolveTrackInteraction: () => {
-        throw new Error("Resolver failed");
+    await mountPicker(createStore(), {
+      trackCollections: [catalog],
+      columnOverrides: {
+        beta: {
+          group: {
+            headerName: "Assay",
+            width: 160,
+            valueFormatter: (value: string) => {
+              if (value === "count") {
+                return 42n;
+              }
+              return value === "other" ? undefined : value.toUpperCase();
+            },
+            ...withValueMarkers({ ATAC: "#02c7b9", RNA: { color: "#00aa00" }, "42": "#123456" }),
+          },
+        },
       },
     });
-    const originalTracks = setup.store.getState().tracks;
-    const result = await renderState(setup.options);
+    const headers = Array.from(
+      document.querySelectorAll('[role="columnheader"]'),
+      (el) => el.textContent,
+    );
+    expect(headers).toContain("Assay");
+    function markerColor(text: string) {
+      const cell = Array.from(document.querySelectorAll('[role="gridcell"]')).find(
+        (el) => el.textContent === text,
+      );
+      if (!cell) {
+        throw new Error(`No cell for ${text}`);
+      }
+      const marker = cell.querySelector('[aria-hidden="true"]');
+      return marker && getComputedStyle(marker).backgroundColor;
+    }
+    expect(markerColor("ATAC")).toBe("rgb(2, 199, 185)");
+    expect(markerColor("RNA")).toBe("rgb(0, 170, 0)");
+    expect(markerColor("42")).toBe("rgb(18, 52, 86)");
+    expect(markerColor("other")).toBeNull();
+  });
 
-    await act(async () => {
-      result.current.actions.selectActiveCollectionTracks(new Set(["alpha::one"]));
+  it("drops stale grouping and still lets the user select a minimal track after the catalog changes", async () => {
+    const store = createStore();
+    const { rerender } = await mountPicker(store, {
+      trackCollections: [{ ...alpha, grouping: [] }],
     });
-    await act(async () => result.current.actions.submitSelection());
+    const grouping = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    await act(async () => {
+      grouping.focus();
+      grouping.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    const option = document.querySelector<HTMLElement>('[role="option"]')!;
+    expect(option.textContent).toBe("group");
+    await act(async () => option.click());
+    expect(checkbox("First").checked).toBe(false);
+    const minimal = {
+      version: 1,
+      assembly: "lab/custom-v1",
+      id: "alpha",
+      tracks: alpha.tracks.map(({ base, type, config }) => ({ base, type, config })),
+    };
+    await rerender({ trackCollections: [minimal] });
+    expect(document.body.textContent).toContain("alpha · lab/custom-v1");
+    await act(async () => checkbox("one").click());
+    await click("Submit");
+    expect(store.getState().order).toEqual(["alpha::one"]);
+    expect(minimal.tracks[0].base.id).toBe("one");
+    expect(minimal).not.toHaveProperty("grouping");
+  });
+});
 
-    expect(result.current.state.submitError).toBe("Resolver failed");
-    expect(setup.store.getState().tracks).toBe(originalTracks);
-    expect(setup.setTracks).not.toHaveBeenCalled();
-    expect(setup.onCommittedTrackIds).not.toHaveBeenCalled();
-    expect(setup.onClose).not.toHaveBeenCalled();
+describe("TrackSelect submission", () => {
+  it("removes a group from the selected tree without reordering the remaining tracks", async () => {
+    const store = createStore("alpha::two", "alpha::one", "beta::four", "alpha::three");
+    await mountPicker(store);
+    const alphaLabel = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="treeitem"] *'),
+    ).find((element) => !element.children.length && element.textContent === "Alpha");
+    await act(async () => alphaLabel!.click());
+    const remove = document.querySelector<HTMLButtonElement>('button[aria-label="Remove First"]');
+    await act(async () => remove!.click());
+    await click("Submit");
+    expect(store.getState().order).toEqual(["alpha::two", "beta::four"]);
+  });
+
+  it.each(["store", "resolver"])(
+    "keeps a rejected %s update visible without committing",
+    async (failure) => {
+      const store = createStore("outside", "beta::four");
+      const error = "Selection rejected";
+      if (failure === "store") {
+        store.setState({ setTracks: () => ({ ok: false, code: "INVALID_TRACK", error }) });
+      }
+      const { onClose, onCommittedTrackIds } = await mountPicker(store, {
+        resolveTrackInteraction: () => {
+          if (failure === "resolver") {
+            throw new Error(error);
+          }
+          return undefined;
+        },
+      });
+      await click("Submit");
+      expect(document.querySelector('[role="alert"]')?.textContent).toContain(error);
+      expect(store.getState().getTrack("beta::four")?.source).toBe("user");
+      expect(onCommittedTrackIds).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    },
+  );
+
+  it("forwards the latest track and the owning collection to interactions without resolving again", async () => {
+    const store = createStore("outside");
+    const onClick = vi.fn<NonNullable<TrackSelectInteraction<{ id: string }>["onClick"]>>();
+    const resolveTrackInteraction = vi.fn<TrackSelectInteractionResolver>(() => ({ onClick }));
+    await mountPicker(store, { resolveTrackInteraction });
+    await click(/^Beta/);
+    await act(async () => checkbox("four").click());
+    await click("Submit");
+    expect(resolveTrackInteraction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collectionId: "beta",
+        qualifiedTrackId: "beta::four",
+        track: beta.tracks[0],
+      }),
+    );
+    await act(async () => {
+      store
+        .getState()
+        .updateTrack("beta::four", { config: { url: "edited" }, base: { color: "#abcdef" } });
+    });
+    const { type, base, config, interaction, metadata } = store.getState().getTrack("beta::four")!;
+    const callbacks = interaction as TrackInteraction<{ id: string }, unknown>;
+    callbacks.onClick?.({ id: "peak" }, { type, base, config, metadata: metadata ?? {} });
+    expect(onClick).toHaveBeenCalledWith(
+      { id: "peak" },
+      expect.objectContaining({
+        config: { url: "edited" },
+        base: expect.objectContaining({ color: "#abcdef" }),
+      }),
+      { collectionId: "beta", authoredTrackId: "four", metadata: { group: "Second" } },
+    );
+    expect(resolveTrackInteraction).toHaveBeenCalledOnce();
   });
 });
 
 describe("TrackSelect initialization", () => {
-  it("leaves the store unchanged when initial tracks and defaults are undefined", async () => {
-    const store = createStore(["unmanaged", "alpha::one"]);
-    const setTracks = vi.fn(store.getState().setTracks);
-    store.setState({ setTracks });
+  it.each([
+    { initialTrackIds: undefined, defaultTrackIds: undefined, expected: ["outside", "alpha::one"] },
+    { initialTrackIds: [], defaultTrackIds: ["alpha::two"], expected: ["outside"] },
+    { initialTrackIds: undefined, defaultTrackIds: [], expected: ["outside"] },
+    {
+      initialTrackIds: undefined,
+      defaultTrackIds: ["beta::four", "alpha::two"],
+      expected: ["outside", "beta::four", "alpha::two"],
+    },
+  ])(
+    "uses initial $initialTrackIds and defaults $defaultTrackIds",
+    async ({ initialTrackIds, defaultTrackIds, expected }) => {
+      const store = createStore("outside", "alpha::one");
+      const { onCommittedTrackIds } = await mountPicker(store, {
+        open: false,
+        initialTrackIds,
+        defaultTrackIds,
+      });
+      expect(store.getState().order).toEqual(expected);
+      expect(onCommittedTrackIds).not.toHaveBeenCalled();
+    },
+  );
 
-    await renderUi(
-      <TrackSelect open onClose={vi.fn()} trackCollections={collections} useTrackStore={store} />,
+  it("retains edited values and interactions on reused tracks and takes metadata from new entries", async () => {
+    const store = createStore("outside");
+    const onHover = () => undefined;
+    const existing = signal.create(
+      {
+        base: { id: "alpha::one", title: "Edited" },
+        config: { url: "custom" },
+        metadata: { group: "Edited" },
+      },
+      { onHover },
     );
+    store.getState().addTrack(existing);
+    const { rerender } = await mountPicker(store, {
+      open: false,
+      defaultTrackIds: ["beta::four", "alpha::one"],
+    });
+    expect(store.getState().getTrack("beta::four")).toMatchObject({
+      source: "host",
+      metadata: { group: "Second" },
+    });
+    expect(store.getState().getTrack("alpha::one")).toMatchObject({
+      source: "host",
+      base: { title: "Edited" },
+      config: { url: "custom" },
+      metadata: { group: "Edited" },
+      interaction: { onHover },
+    });
 
-    expect(store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-    expect(setTracks).not.toHaveBeenCalled();
+    const replacement = vi.fn<TrackSelectInteractionResolver>(({ collectionId }) =>
+      collectionId === "alpha" ? { onClick: () => undefined } : undefined,
+    );
+    await rerender({
+      defaultTrackIds: ["alpha::one", "beta::four"],
+      resolveTrackInteraction: replacement,
+    });
+    expect(replacement).toHaveBeenCalledTimes(2);
+    expect(store.getState().getTrack("alpha::one")?.interaction).toEqual({
+      onClick: expect.any(Function),
+    });
+    expect(store.getState().getTrack("beta::four")?.interaction).toBeUndefined();
+    await rerender({ defaultTrackIds: ["alpha::one"], resolveTrackInteraction: () => undefined });
+    expect(store.getState().getTrack("alpha::one")?.interaction).toBeUndefined();
   });
 
-  it("uses explicit initial tracks instead of defaults", async () => {
-    const store = createStore(["unmanaged"]);
-    const setTracks = vi.fn(store.getState().setTracks);
-    const onCommittedTrackIds = vi.fn();
-    store.setState({ setTracks });
-
-    await renderUi(
-      <TrackSelect
-        open
-        onClose={vi.fn()}
-        trackCollections={collections}
-        useTrackStore={store}
-        initialTrackIds={["alpha::one"]}
-        defaultTrackIds={["beta::one"]}
-        onCommittedTrackIds={onCommittedTrackIds}
-      />,
-    );
-
-    expect(store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-    expect(onCommittedTrackIds).not.toHaveBeenCalled();
-
-    await act(async () => getTrackSelectContentState().actions.resetDraftSelection());
-    expect(selectedIds(getTrackSelectContentState(), "alpha")).toEqual([]);
-    expect(selectedIds(getTrackSelectContentState(), "beta")).toEqual(["beta::one"]);
-  });
-
-  it("resolves interactions for new and reused initial tracks", async () => {
-    const existingInteraction = { onHover: vi.fn() };
-    const existingTrack = signalModule.create(
-      { base: { id: "alpha::one", title: "Existing" }, config: { url: "existing" } },
-      existingInteraction,
-    );
-    const store = createStore([], [createTrack("unmanaged"), existingTrack]);
-    const setTracks = vi.fn(store.getState().setTracks);
-    store.setState({ setTracks });
-    const replacement = { onClick: vi.fn() };
-    const resolveTrackInteraction = vi.fn<TrackSelectInteractionResolver>(() => replacement);
-
-    await renderUi(
-      <TrackSelect
-        open
-        onClose={vi.fn()}
-        trackCollections={collections}
-        useTrackStore={store}
-        defaultTrackIds={["alpha::one", "beta::one"]}
-        resolveTrackInteraction={resolveTrackInteraction}
-      />,
-    );
-
-    expect(resolveTrackInteraction).toHaveBeenCalledTimes(2);
-    expect(resolveTrackInteraction.mock.calls.map(([entry]) => entry.qualifiedTrackId)).toEqual([
-      "alpha::one",
-      "beta::one",
-    ]);
-    expect(store.getState().getTrack("alpha::one")).not.toBe(existingTrack);
-    expect(store.getState().getTrack("alpha::one")?.interaction).toHaveProperty("onClick");
-    expect(store.getState().getTrack("alpha::one")?.interaction).not.toHaveProperty("onHover");
-    expect(store.getState().getTrack("beta::one")?.interaction).toHaveProperty("onClick");
-    expect(store.getState().getTrack("unmanaged")).toBeDefined();
-  });
-
-  it("does not reinitialize when only resolver identity changes", async () => {
-    const store = createStore(["unmanaged"]);
-    const setTracks = vi.fn(store.getState().setTracks);
-    store.setState({ setTracks });
-    const firstResolver = vi.fn<TrackSelectInteractionResolver>(() => ({ onClick: vi.fn() }));
-    const secondResolver = vi.fn<TrackSelectInteractionResolver>(() => ({ onHover: vi.fn() }));
-    const props = {
-      open: true,
-      onClose: vi.fn(),
-      trackCollections: collections,
-      useTrackStore: store,
+  it("leaves later edits intact across equivalent inputs and reapplies changed or restored defaults", async () => {
+    const store = createStore("outside");
+    const { rerender } = await mountPicker(store, { open: false, defaultTrackIds: ["alpha::one"] });
+    await act(async () => {
+      store.getState().removeTrack("alpha::one");
+    });
+    await rerender({
+      trackCollections: [alpha, beta],
       defaultTrackIds: ["alpha::one"],
-    };
+      resolveTrackInteraction: () => ({}),
+    });
+    expect(store.getState().order).toEqual(["outside"]);
+    await rerender({ defaultTrackIds: ["alpha::two"] });
+    expect(store.getState().order).toEqual(["outside", "alpha::two"]);
 
-    await renderUi(<TrackSelect {...props} resolveTrackInteraction={firstResolver} />);
-    const initializedTrack = store.getState().getTrack("alpha::one");
-
-    await rerenderUi(<TrackSelect {...props} resolveTrackInteraction={secondResolver} />);
-
-    expect(firstResolver).toHaveBeenCalledOnce();
-    expect(secondResolver).not.toHaveBeenCalled();
-    expect(setTracks).toHaveBeenCalledOnce();
-    expect(store.getState().getTrack("alpha::one")).toBe(initializedTrack);
+    await rerender({ defaultTrackIds: undefined });
+    await act(async () => {
+      store.getState().removeTrack("alpha::two");
+    });
+    await rerender({ defaultTrackIds: ["alpha::two"] });
+    expect(store.getState().order).toEqual(["outside", "alpha::two"]);
   });
 
-  it("validates defaults when explicit initial tracks take precedence", async () => {
-    const store = createStore(["unmanaged"]);
+  it("initializes a replacement store and reapplies defaults on remount", async () => {
+    const first = createStore("first");
+    const second = createStore("second");
+    const { rerender } = await mountPicker(first, { open: false, defaultTrackIds: ["alpha::one"] });
+    await rerender({ useTrackStore: second });
+    expect(first.getState().order).toEqual(["first", "alpha::one"]);
+    expect(second.getState().order).toEqual(["second", "alpha::one"]);
+    await act(async () => {
+      second.getState().removeTrack("alpha::one");
+    });
+    await rerender({}, "remounted");
+    expect(second.getState().order).toEqual(["second", "alpha::one"]);
+  });
 
+  it.each([
+    {
+      options: { defaultTrackIds: ["alpha::one", "alpha::one"] },
+      error: /Duplicate track selection/,
+    },
+    { options: { initialTrackIds: ["missing"] }, error: /Unknown track selection/ },
+    {
+      options: { initialTrackIds: [], defaultTrackIds: ["missing"] },
+      error: /Unknown track selection/,
+    },
+    {
+      options: { initialTrackIds: ["alpha::one", "beta::four"], maxTracks: 1 },
+      error: /exceeds the maximum/,
+    },
+    { options: { trackCollections: [alpha, alpha] }, error: /Duplicate track collection/ },
+    {
+      options: {
+        trackCollections: [
+          { ...alpha, tracks: [entry("overlap::one", "First")] },
+          { ...alpha, id: "alpha::overlap" },
+        ],
+      },
+      error: /Duplicate collection track/,
+    },
+  ])(
+    "rejects invalid host input matching $error before changing the store",
+    async ({ options, error }) => {
+      const store = createStore("outside");
+      await expect(mountPicker(store, { open: false, ...options })).rejects.toThrow(error);
+      expect(store.getState().order).toEqual(["outside"]);
+    },
+  );
+
+  it.each([
+    [null, /interaction must be an object/],
+    [{ onClick: "invalid" }, /onClick must be a function/],
+    [{ onDoubleClick: () => undefined }, /unknown callback/],
+  ] as const)("rejects invalid interaction %j", async (interaction, error) => {
+    const store = createStore("outside");
     await expect(
-      renderUi(
-        <TrackSelect
-          open
-          onClose={vi.fn()}
-          trackCollections={collections}
-          useTrackStore={store}
-          initialTrackIds={["alpha::one"]}
-          defaultTrackIds={["alpha::missing"]}
-        />,
-      ),
-    ).rejects.toThrow("Unknown track selection id: alpha::missing");
-  });
-
-  it("reports invalid explicit initial tracks as an initial selection error", async () => {
-    const store = createStore(["unmanaged"]);
-
-    await expect(
-      renderUi(
-        <TrackSelect
-          open
-          onClose={vi.fn()}
-          trackCollections={collections}
-          useTrackStore={store}
-          initialTrackIds={["alpha::missing"]}
-        />,
-      ),
-    ).rejects.toThrow("Unknown track selection id: alpha::missing");
-  });
-
-  it("treats an empty initial list as explicit initialization", async () => {
-    const store = createStore(["unmanaged", "alpha::one"]);
-    const setTracks = vi.fn(store.getState().setTracks);
-    store.setState({ setTracks });
-
-    await renderUi(
-      <TrackSelect
-        open
-        onClose={vi.fn()}
-        trackCollections={collections}
-        useTrackStore={store}
-        initialTrackIds={[]}
-        defaultTrackIds={["beta::one"]}
-      />,
-    );
-
-    expect(store.getState().order).toEqual(["unmanaged"]);
-    expect(setTracks).toHaveBeenCalledOnce();
-  });
-
-  it("treats an empty default list as explicit initialization", async () => {
-    const store = createStore(["unmanaged", "alpha::one", "beta::one"]);
-    const setTracks = vi.fn(store.getState().setTracks);
-    store.setState({ setTracks });
-
-    await renderUi(
-      <TrackSelect
-        open
-        onClose={vi.fn()}
-        trackCollections={collections}
-        useTrackStore={store}
-        defaultTrackIds={[]}
-      />,
-    );
-
-    expect(store.getState().order).toEqual(["unmanaged"]);
-    expect(setTracks).toHaveBeenCalledOnce();
-  });
-
-  it("treats reserved IDs as collection-owned during initialization", async () => {
-    const store = createStore(["unmanaged", "alpha::one"]);
-    const reservedTrack = store.getState().getTrack("alpha::one");
-    const setTracks = vi.fn(store.getState().setTracks);
-    store.setState({ setTracks });
-    const defaults = ["beta::one", "alpha::two"];
-    const onClose = vi.fn();
-    const props = {
-      open: true,
-      onClose,
-      trackCollections: collections,
-      useTrackStore: store,
-      defaultTrackIds: defaults,
-    };
-
-    await renderUi(<TrackSelect {...props} />);
-
-    expect(store.getState().order).toEqual(["unmanaged", ...defaults]);
-    expect(store.getState().tracks).not.toContain(reservedTrack);
-    expect(setTracks).toHaveBeenCalledOnce();
-    expect(selectedIds(getTrackSelectContentState(), "alpha")).toEqual(["alpha::two"]);
-    expect(selectedIds(getTrackSelectContentState(), "beta")).toEqual(["beta::one"]);
-
-    await rerenderUi(<TrackSelect {...props} trackCollections={[...collections]} />);
-    expect(setTracks).toHaveBeenCalledOnce();
-
-    await act(async () => {
-      store.getState().addTrack(createTrack("later"));
-    });
-    expect(store.getState().order).toEqual(["unmanaged", ...defaults, "later"]);
-    expect(setTracks).toHaveBeenCalledOnce();
-
-    await act(async () => {
-      getTrackSelectContentState().actions.selectActiveCollectionTracks(new Set(["alpha::three"]));
-      getTrackSelectContentState().actions.cancel();
-    });
-
-    expect(selectedIds(getTrackSelectContentState(), "alpha")).toEqual(["alpha::three"]);
-    expect(onClose).toHaveBeenCalledOnce();
-
-    await rerenderUi(<TrackSelect {...props} open={false} />);
-    await rerenderUi(<TrackSelect {...props} />);
-
-    expect(selectedIds(getTrackSelectContentState(), "alpha")).toEqual(["alpha::two"]);
-    expect(selectedIds(getTrackSelectContentState(), "beta")).toEqual(["beta::one"]);
-    expect(store.getState().order).toEqual(["unmanaged", ...defaults, "later"]);
-    expect(setTracks).toHaveBeenCalledOnce();
-  });
-
-  it("reinitializes when defaults change by value", async () => {
-    const store = createStore(["unmanaged"]);
-    const setTracks = vi.fn(store.getState().setTracks);
-    store.setState({ setTracks });
-    const props = {
-      open: true,
-      onClose: vi.fn(),
-      trackCollections: collections,
-      useTrackStore: store,
-    };
-
-    await renderUi(<TrackSelect {...props} defaultTrackIds={["alpha::one"]} />);
-    expect(store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-
-    await rerenderUi(<TrackSelect {...props} defaultTrackIds={["alpha::one"]} />);
-    expect(setTracks).toHaveBeenCalledOnce();
-
-    await rerenderUi(<TrackSelect {...props} defaultTrackIds={["beta::one", "alpha::two"]} />);
-
-    expect(store.getState().order).toEqual(["unmanaged", "beta::one", "alpha::two"]);
-    expect(setTracks).toHaveBeenCalledTimes(2);
-  });
-
-  it("changes the reset target without reinitializing explicit initial tracks", async () => {
-    const store = createStore(["unmanaged"]);
-    const setTracks = vi.fn(store.getState().setTracks);
-    store.setState({ setTracks });
-    const props = {
-      open: true,
-      onClose: vi.fn(),
-      trackCollections: collections,
-      useTrackStore: store,
-      initialTrackIds: ["alpha::one"],
-    };
-
-    await renderUi(<TrackSelect {...props} defaultTrackIds={["beta::one"]} />);
-    expect(store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-
-    await rerenderUi(<TrackSelect {...props} defaultTrackIds={["alpha::two"]} />);
-
-    expect(store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-    expect(setTracks).toHaveBeenCalledOnce();
-
-    await act(async () => getTrackSelectContentState().actions.resetDraftSelection());
-    expect(selectedIds(getTrackSelectContentState(), "alpha")).toEqual(["alpha::two"]);
-  });
-
-  it("reinitializes when the same defaults return after being removed", async () => {
-    const store = createStore(["unmanaged"]);
-    const commitTracks = store.getState().setTracks;
-    const setTracks = vi.fn(commitTracks);
-    store.setState({ setTracks });
-    const props = {
-      open: true,
-      onClose: vi.fn(),
-      trackCollections: collections,
-      useTrackStore: store,
-    };
-
-    await renderUi(<TrackSelect {...props} defaultTrackIds={["alpha::one"]} />);
-    await rerenderUi(<TrackSelect {...props} />);
-    await act(async () => {
-      commitTracks([createTrack("unmanaged"), createTrack("beta::one")]);
-    });
-
-    await rerenderUi(<TrackSelect {...props} defaultTrackIds={["alpha::one"]} />);
-
-    expect(store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-    expect(setTracks).toHaveBeenCalledTimes(2);
-  });
-
-  it("initializes a replacement store with the same defaults", async () => {
-    const defaults = ["beta::one", "alpha::two"];
-    const firstStore = createStore(["first"]);
-    const secondStore = createStore(["second"]);
-    const firstSetTracks = vi.fn(firstStore.getState().setTracks);
-    const secondSetTracks = vi.fn(secondStore.getState().setTracks);
-    firstStore.setState({ setTracks: firstSetTracks });
-    secondStore.setState({ setTracks: secondSetTracks });
-    const props = {
-      open: true,
-      onClose: vi.fn(),
-      trackCollections: collections,
-      defaultTrackIds: defaults,
-    };
-
-    await renderUi(<TrackSelect {...props} useTrackStore={firstStore} />);
-    expect(firstStore.getState().order).toEqual(["first", ...defaults]);
-
-    await rerenderUi(<TrackSelect {...props} useTrackStore={secondStore} />);
-
-    expect(secondStore.getState().order).toEqual(["second", ...defaults]);
-    expect(firstSetTracks).toHaveBeenCalledOnce();
-    expect(secondSetTracks).toHaveBeenCalledOnce();
-  });
-
-  it("reinitializes the same store after a component remount", async () => {
-    const store = createStore(["unmanaged"]);
-    const commitTracks = store.getState().setTracks;
-    const setTracks = vi.fn(commitTracks);
-    store.setState({ setTracks });
-    const props = {
-      open: true,
-      onClose: vi.fn(),
-      trackCollections: collections,
-      useTrackStore: store,
-      defaultTrackIds: ["alpha::one"],
-    };
-
-    await renderUi(<TrackSelect key="first" {...props} />);
-    expect(store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-
-    await act(async () => {
-      commitTracks([createTrack("unmanaged"), createTrack("alpha::three")]);
-    });
-    expect(store.getState().order).toEqual(["unmanaged", "alpha::three"]);
-
-    await rerenderUi(<TrackSelect key="second" {...props} />);
-
-    expect(store.getState().order).toEqual(["unmanaged", "alpha::one"]);
-    expect(setTracks).toHaveBeenCalledTimes(2);
+      mountPicker(store, {
+        open: false,
+        initialTrackIds: ["alpha::one"],
+        resolveTrackInteraction: () => interaction as never,
+      }),
+    ).rejects.toThrow(error);
+    expect(store.getState().order).toEqual(["outside"]);
   });
 });

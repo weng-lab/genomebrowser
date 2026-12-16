@@ -1,8 +1,6 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
-import { lighten } from "../bigwig/helpers";
-import { condenseSignalRecords } from "../shared/signal";
-import type { SignalPoint } from "../shared/signal";
-import type { YRange } from "../bigwig/types";
+import { condenseSignalRecords, lighten, signalExtent, signalIntensity } from "../shared/signal";
+import type { SignalPoint, YRange } from "../shared/signal";
 import type { MethylCData } from "./types";
 export function condenseMethylCChannels(data: MethylCData, region: GenomicRegion, width: number) {
   return data.map((channel) =>
@@ -10,30 +8,14 @@ export function condenseMethylCChannels(data: MethylCData, region: GenomicRegion
   );
 }
 export function getMethylCRange(channels: SignalPoint[][]): YRange {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const channel of channels) {
-    for (const point of channel) {
-      if (point.min !== null) {
-        min = Math.min(min, point.min);
-      }
-      if (point.max !== null) {
-        max = Math.max(max, point.max);
-      }
-    }
-  }
-  if (min === Infinity || max === -Infinity) {
-    return { min: 0, max: 1 };
-  }
+  const { min, max } = signalExtent(channels);
   if (min === max) {
     return { min: Math.min(0, min), max: max === 0 ? 1 : max };
   }
   return { min, max };
 }
 function normalize(point: SignalPoint, range: YRange, height: number, inverted: boolean) {
-  const normalized =
-    (Math.max(range.min, Math.min(range.max, point.max ?? range.min)) - range.min) /
-    (range.max - range.min);
+  const normalized = signalIntensity(point.max ?? range.min, range);
   return { x: point.x, y: inverted ? normalized * height : height - normalized * height };
 }
 export function generateSignal2(

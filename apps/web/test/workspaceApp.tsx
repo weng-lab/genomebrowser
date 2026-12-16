@@ -3,12 +3,14 @@ import type { MouseEventHandler, ReactNode } from "react";
 import { beforeEach, vi } from "vitest";
 import { WorkspaceAccountControls } from "../app/(workspace)/WorkspaceAccountControls";
 import { WorkspaceProviders } from "../app/(workspace)/WorkspaceProviders";
+import { WorkspaceSessionSwitcher } from "../app/(workspace)/WorkspaceSessionSwitcher";
 import { BrowserPage } from "../app/(workspace)/browser/BrowserPage";
 import { BrowserSessionView } from "../app/(workspace)/browser/BrowserSessionView";
 import BrowserIndexPage from "../app/(workspace)/browser/page";
-import CollectionsPage from "../app/(workspace)/collections/page";
+import { SessionCollectionsPage } from "../app/(workspace)/collections/SessionCollectionsPage";
 import { navigation } from "../app/(workspace)/navigation";
 import SettingsPage from "../app/(workspace)/settings/page";
+import { SaveStatus } from "../features/sessions/components/SaveStatus";
 import { Workspace } from "../shared/workspace/Workspace";
 
 const history = vi.hoisted(() => {
@@ -58,7 +60,7 @@ vi.mock("next/navigation", async () => {
   };
 });
 vi.mock("next/link", () => ({
-  // Like Next's, it calls the link's own `onClick` before navigating.
+  // Like Next's, it calls the link's own `onClick` before navigating, unless that prevents it.
   default: ({
     href,
     children,
@@ -74,6 +76,9 @@ vi.mock("next/link", () => ({
       href={href}
       onClick={(event) => {
         onClick?.(event);
+        if (event.defaultPrevented) {
+          return;
+        }
         event.preventDefault();
         history.push(href);
       }}
@@ -120,6 +125,8 @@ vi.mock("@clerk/nextjs", async () => {
   };
 });
 beforeEach(() => {
+  // Each test is a new tab, which remembers no session.
+  sessionStorage.clear();
   clerk.signIn("user_alice");
   clerk.signOut.mockClear();
   clerk.openUserProfile.mockClear();
@@ -147,7 +154,8 @@ function Page() {
   if (pathname === "/settings") {
     return <SettingsPage />;
   }
-  return <CollectionsPage />;
+  // As the Collections layout does, for every Collections URL.
+  return <SessionCollectionsPage />;
 }
 
 /**
@@ -157,7 +165,12 @@ function Page() {
 export function WorkspaceApp({ children }: { children?: ReactNode }) {
   return (
     <WorkspaceProviders>
-      <Workspace navigation={navigation} footer={<WorkspaceAccountControls />}>
+      <Workspace
+        navigation={navigation}
+        footer={<WorkspaceAccountControls />}
+        heading={<WorkspaceSessionSwitcher />}
+        actions={<SaveStatus />}
+      >
         <Page />
       </Workspace>
       {children}
@@ -176,4 +189,10 @@ export function stubLayout() {
     },
   );
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+  // As wide outside as inside, so MUI's data grid measures no scrollbar. With jsdom's 0 here, it
+  // measures one -1000px wide, and its viewport can flip between two sizes on every remeasure
+  // until React gives up, as happened on slower machines.
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(1000);
+  // The Collections page's tree scrolls what it shows into view.
+  Element.prototype.scrollIntoView = () => {};
 }

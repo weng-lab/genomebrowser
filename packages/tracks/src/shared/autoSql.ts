@@ -1,4 +1,10 @@
 import type { BigBedMetadata } from "@weng-lab/genomic-reader";
+import type { z } from "zod";
+
+/** Reader schemas describe the columns that follow the three genomic coordinates. */
+export function bigBedFieldNames(schema: z.ZodObject) {
+  return ["chrom", "chromStart", "chromEnd", ...Object.keys(schema.shape)];
+}
 
 /** Returns ordered field names from the BED AutoSQL types supported by our typed readers. */
 export function getAutoSqlFieldNames(autoSql: string) {
@@ -6,7 +12,7 @@ export function getAutoSqlFieldNames(autoSql: string) {
   const declarations = autoSql.replaceAll(/"(?:\\[^\r\n]|[^"\\\r\n])*(?:"|(?=[\r\n]|$))/g, "");
   return [
     ...declarations.matchAll(
-      /\b(?:uint|int|string|lstring|char)(?:\s*\[\s*\w+\s*\])?\s+(\w+)\s*;/g,
+      /\b(?:uint|int|string|lstring|char|bigint|double|enum\s*\([^)]*\))(?:\s*\[\s*\w+\s*\])?\s+(\w+)\s*;/g,
     ),
   ].map((match) => match[1]);
 }

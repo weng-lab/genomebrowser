@@ -1,7 +1,8 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
 import { z } from "zod";
-import { bedSchemas } from "../shared/bedSchemas";
-import { rowHeightSchema } from "../shared/layout/rowLayout";
+import { httpUrlSchema } from "../shared/schemas";
+import { bed9ReservedSchema } from "../shared/bedSchemas";
+import { rowHeightSchema } from "../shared/layout";
 
 const hg38 = "https://hgdownload.soe.ucsc.edu/gbdb/hg38";
 export const clinVarDatasets = {
@@ -30,11 +31,8 @@ const integerList = z
   .string()
   .transform((text) => text.replace(/,$/, "").split(",").filter(Boolean).map(Number))
   .pipe(z.array(z.number().int().nonnegative()));
-const bed9 = bedSchemas.bed9
-  .omit({ color: true })
-  .extend({ reserved: bedSchemas.bed9.shape.color });
 
-export const variantSchema = bed9.extend({
+export const variantSchema = bed9ReservedSchema.extend({
   blockCount: unsigned,
   blockSizes: integerList,
   chromStarts: integerList,
@@ -78,7 +76,7 @@ export const variantSchema = bed9.extend({
   _label: z.string(),
 });
 
-export const interpretationSchema = bed9.extend({
+export const interpretationSchema = bed9ReservedSchema.extend({
   score: z.coerce.number().int().min(0).max(5),
   lollySize: unsigned,
   changes: z.string(),
@@ -92,7 +90,7 @@ export const interpretationSchema = bed9.extend({
   _mouseOver: z.string(),
 });
 
-export const submissionSchema = bed9.extend({
+export const submissionSchema = bed9ReservedSchema.extend({
   origName: z.string(),
   subGeneSymbol: z.string(),
   molConseq: z.string(),
@@ -171,7 +169,6 @@ export const consequences = [
   "initiator codon variant",
 ] as const;
 
-const url = z.url({ protocol: /^https?$/ });
 const filterSchema = z.object({
   significance: z
     .array(z.enum(["BN", "LB", "CF", "PG", "LP", "RF", "OT", "VUS", "UC"]))
@@ -187,8 +184,8 @@ const filterSchema = z.object({
 
 export const clinVarConfigSchema = z.object({
   dataset: fetchOnChange(clinVarDatasetSchema),
-  url: fetchOnChange(url),
-  submissionUrl: url.default(submissionUrl),
+  url: fetchOnChange(httpUrlSchema),
+  submissionUrl: httpUrlSchema.default(submissionUrl),
   showLabels: z.boolean().default(true),
   mergeSpannedItems: z.boolean().default(true),
   rowHeight: rowHeightSchema.default(14),

@@ -93,6 +93,21 @@ const inputFor = (name: string) => {
   return document.getElementById(label.htmlFor) as HTMLInputElement;
 };
 
+it("allows fractional row heights while enforcing the integer alignment row limit", async () => {
+  const config = await setup("user");
+  const rowHeight = inputFor("Row height");
+  const maxRows = inputFor("Maximum rows");
+  await enter(rowHeight, "12.5");
+  await enter(maxRows, "12.5");
+  expect(maxRows.getAttribute("aria-invalid")).toBe("true");
+  expect(config().alignments).toEqual({ ...defaults.alignments, rowHeight: 12.5 });
+  await enter(maxRows, "10001");
+  expect(maxRows.getAttribute("aria-invalid")).toBe("true");
+  await enter(maxRows, "10000");
+  expect(maxRows.getAttribute("aria-invalid")).toBe("false");
+  expect(config().alignments).toEqual({ ...defaults.alignments, rowHeight: 12.5, maxRows: 10_000 });
+});
+
 it("uses explicit strand controls and commits whole strand color groups for host tracks", async () => {
   const config = await setup("host");
   const labels = [...container.querySelectorAll("label")];

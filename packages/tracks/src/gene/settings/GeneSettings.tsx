@@ -1,5 +1,3 @@
-import { TrackBaseSettings } from "../../shared/settings/trackBaseSettings";
-import { TrackRowLayoutSettings } from "../../shared/settings/trackRowLayoutSettings";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -11,17 +9,19 @@ import SvgIcon from "@mui/material/SvgIcon";
 import TextField from "@mui/material/TextField";
 import { useGenomeBrowser } from "@weng-lab/genomebrowser";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
-import { useState } from "react";
-import type { ComponentProps } from "react";
-import { TrackSettingsColorField } from "../../shared/settings/trackSettingsColorField";
 import {
+  TrackBaseSettings,
+  TrackRowLayoutSettings,
+  TrackSettingsColorField,
   TrackSettingsFieldGrid,
   TrackSettingsFieldRow,
   TrackSettingsFullRow,
-} from "../../shared/settings/trackSettingsFieldGrid";
-import { TrackSettingsLayout } from "../../shared/settings/trackSettingsLayout";
-import { TrackSettingsSection } from "../../shared/settings/trackSettingsSection";
-import { TrackSettingsUrlField } from "../../shared/settings/trackSettingsUrlField";
+  TrackSettingsLayout,
+  TrackSettingsSection,
+  TrackSourceUrlField,
+} from "../../shared/settings";
+import { useState } from "react";
+import type { ComponentProps } from "react";
 import { useObservedGeneTags } from "../data/tagCatalog";
 import { getGeneDatasetsForAssembly, getGeneDatasetTitle } from "../data/datasets";
 import type { GeneDataset } from "../data/datasets";
@@ -31,7 +31,8 @@ import type { GeneConfig, GeneTagColor } from "../schema";
 
 type GeneSettingsProps = TrackSettingsProps<GeneConfig, GeneInteractionTarget>;
 
-export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsProps) {
+export function GeneSettings(settings: GeneSettingsProps) {
+  const { track, updateTrack } = settings;
   const observedTags = useObservedGeneTags(track.config.url);
   const tagColors = track.config.tagColors;
   const tagOptions = normalizeTags([...tagColors.map(({ tag }) => tag), ...observedTags]);
@@ -67,12 +68,8 @@ export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsPr
 
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={settings.displayOptions}
-      >
-        <TrackRowLayoutSettings track={track} updateTrack={updateTrack} {...settings} />
+      <TrackBaseSettings {...settings}>
+        <TrackRowLayoutSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="BigGenePred">
         <TrackSettingsFieldGrid>
@@ -95,12 +92,7 @@ export function GeneSettings({ track, updateTrack, ...settings }: GeneSettingsPr
             </TrackSettingsFullRow>
           ) : null}
           <TrackSettingsFullRow>
-            <TrackSettingsUrlField
-              disabled={track.source === "host"}
-              required
-              value={track.config.url}
-              onCommit={(url) => updateTrack({ config: { url } })}
-            />
+            <TrackSourceUrlField {...settings} />
           </TrackSettingsFullRow>
         </TrackSettingsFieldGrid>
       </TrackSettingsSection>
@@ -394,7 +386,7 @@ function TagField({
       value={value}
       onChange={(_event, tag) => onChange(tag)}
       renderInput={(params) => (
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- Forwarded from the caller, which decides when the field starts focused.
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- Only the newly added tag starts focused.
         <TextField {...params} autoFocus={autoFocus} label="Transcript tag" />
       )}
     />

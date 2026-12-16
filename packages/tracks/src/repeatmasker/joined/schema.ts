@@ -1,4 +1,3 @@
-import type { RepeatMaskerConfig } from "../schema";
 import { z } from "zod";
 
 const unsignedInteger = z.coerce.number().int().min(0).max(0xffff_ffff);
@@ -29,8 +28,3 @@ export const bigRmskSchema = z.object({
   id: unsignedInteger,
   description: z.string(),
 });
-
-export type BigRmskConfig = Pick<
-  RepeatMaskerConfig,
-  "rowHeight" | "showLabels" | "showUnalignedExtents"
-> & { url: string };

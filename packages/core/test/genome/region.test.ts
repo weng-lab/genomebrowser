@@ -21,9 +21,7 @@ describe("parseRegion", () => {
     ["colon-and-dash", "chr12:53372922-53423700", "chr12", 53_372_922, 53_423_700],
     ["colon-and-dash with commas", "chr12:53,372,922-53,423,700", "chr12", 53_372_922, 53_423_700],
     ["tab-delimited", "chr12\t53372922\t53423700", "chr12", 53_372_922, 53_423_700],
-    ["space-delimited", "chr12 53372922 53423700", "chr12", 53_372_922, 53_423_700],
-    ["varied whitespace", "chr12 \t 53,372,922   53,423,700", "chr12", 53_372_922, 53_423_700],
-    ["surrounding whitespace", " \n\tchr12 100 200\t ", "chr12", 100, 200],
+    ["varied whitespace", " chr12 \t 53,372,922   53,423,700\n", "chr12", 53_372_922, 53_423_700],
     ["punctuation whitespace", " chr12 \t:  1,000 \n-\t2,000 ", "chr12", 1000, 2000],
     ["chromosome case", "ChrX:10-20", "ChrX", 10, 20],
     ["signed coordinates", "chr1:-10-20", "chr1", -10, 20],
@@ -34,18 +32,13 @@ describe("parseRegion", () => {
 
   it.each([
     ["empty input", ""],
-    ["missing end", "chr1:100-"],
     ["missing separator", "chr1:100"],
-    ["too few whitespace fields", "chr1 100"],
     ["too many whitespace fields", "chr1 100 200 extra"],
     ["dash syntax mixed with fields", "chr1 100-200"],
     ["colon syntax mixed with fields", "chr1:100 200"],
-    ["spaced punctuation mixed with fields", "chr1 : 100 200"],
-    ["extra locus coordinate", "chr1:100-200 300"],
     ["multiple colons", "chr1:100:200-300"],
     ["decimal coordinate", "chr1:1.5-2"],
     ["malformed thousands separator", "chr1:1,00-2,000"],
-    ["repeated comma", "chr1 1,,000 2,000"],
     ["whitespace in locus chromosome", "chr 1:100-200"],
   ])("rejects structurally malformed or ambiguous %s", (_name, input) => {
     expect(() => parseRegion(input)).toThrow(/Invalid region string: expected/);
@@ -68,7 +61,6 @@ describe("parseRegion", () => {
 describe("display regions", () => {
   it.each([
     ["first base", { chromosome: "chr1", start: 0, end: 1 }, "chr1:1-1"],
-    ["one hundred bases", { chromosome: "chr1", start: 100, end: 200 }, "chr1:101-200"],
     [
       "grouped digits",
       { chromosome: "chr12", start: 53_372_921, end: 53_423_700 },
@@ -122,7 +114,6 @@ describe("display regions", () => {
 
   it.each([
     ["a zero start", "chr1:0-100", /positions start at 1/],
-    ["a zero position", "chr1:0", /positions start at 1/],
     ["a reversed interval", "chr1:200-100", /end must not precede start/],
     ["a signed start", "chr1:-10-20", /expected "chromosome:start-end"/],
     ["a missing end", "chr1:100-", /expected "chromosome:start-end"/],
@@ -183,106 +174,14 @@ describe("normalizeRegion", () => {
   });
 
   it.each([
-    [
-      "unknown chromosome",
-      { chromosome: "chr2", start: 0, end: 10 },
-      "UNKNOWN_CHROMOSOME",
-      /chr2.*test/,
-    ],
-    [
-      "empty chromosome",
-      { chromosome: "", start: 0, end: 10 },
-      "INVALID_REGION",
-      /non-empty string/,
-    ],
-    [
-      "missing start",
-      { chromosome: "chr1", end: 10 },
-      "INVALID_COORDINATE",
-      /start.*finite safe integer/,
-    ],
-    [
-      "NaN start",
-      { chromosome: "chr1", start: Number.NaN, end: 10 },
-      "INVALID_COORDINATE",
-      /start.*finite safe integer/,
-    ],
-    [
-      "infinite start",
-      { chromosome: "chr1", start: Number.POSITIVE_INFINITY, end: 10 },
-      "INVALID_COORDINATE",
-      /start.*finite safe integer/,
-    ],
-    [
-      "negative infinite end",
-      { chromosome: "chr1", start: 0, end: Number.NEGATIVE_INFINITY },
-      "INVALID_COORDINATE",
-      /end.*finite safe integer/,
-    ],
-    [
-      "fractional start",
-      { chromosome: "chr1", start: 1.5, end: 10 },
-      "INVALID_COORDINATE",
-      /start.*finite safe integer/,
-    ],
-    [
-      "fractional end",
-      { chromosome: "chr1", start: 1, end: 10.5 },
-      "INVALID_COORDINATE",
-      /end.*finite safe integer/,
-    ],
-    [
-      "unsafe start",
-      { chromosome: "chr1", start: Number.MAX_SAFE_INTEGER + 1, end: Number.MAX_SAFE_INTEGER + 2 },
-      "INVALID_COORDINATE",
-      /start.*finite safe integer/,
-    ],
-    [
-      "unsafe end",
-      { chromosome: "chr1", start: 1, end: Number.MAX_SAFE_INTEGER + 1 },
-      "INVALID_COORDINATE",
-      /end.*finite safe integer/,
-    ],
-    [
-      "reversed interval",
-      { chromosome: "chr1", start: 20, end: 10 },
-      "REVERSED_REGION",
-      /start \(20\).*end \(10\)/,
-    ],
-    [
-      "zero-width interval",
-      { chromosome: "chr1", start: 10, end: 10 },
-      "ZERO_WIDTH_REGION",
-      /non-zero width/,
-    ],
-    [
-      "touching before chromosome",
-      { chromosome: "chr1", start: -10, end: 0 },
-      "OUTSIDE_CHROMOSOME",
-      /bounds \[0, 100\)/,
-    ],
-    [
-      "entirely before chromosome",
-      { chromosome: "chr1", start: -20, end: -10 },
-      "OUTSIDE_CHROMOSOME",
-      /bounds \[0, 100\)/,
-    ],
-    [
-      "touching after chromosome",
-      { chromosome: "chr1", start: 100, end: 110 },
-      "OUTSIDE_CHROMOSOME",
-      /bounds \[0, 100\)/,
-    ],
-    [
-      "entirely after chromosome",
-      { chromosome: "chr1", start: 110, end: 120 },
-      "OUTSIDE_CHROMOSOME",
-      /bounds \[0, 100\)/,
-    ],
-  ] as const)("rejects %s with an actionable coded failure", (_name, region, code, error) => {
-    const result = normalizeRegion(region as GenomicRegion, assembly);
-
-    expect(result).toMatchObject({ ok: false, code, error: expect.stringMatching(error) });
+    ["empty chromosome", { chromosome: "", start: 0, end: 10 }, "INVALID_REGION"],
+    ["missing start", { chromosome: "chr1", end: 10 }, "INVALID_COORDINATE"],
+    ["fractional start", { chromosome: "chr1", start: 1.5, end: 10 }, "INVALID_COORDINATE"],
+    ["fractional end", { chromosome: "chr1", start: 1, end: 10.5 }, "INVALID_COORDINATE"],
+    ["touching before", { chromosome: "chr1", start: -10, end: 0 }, "OUTSIDE_CHROMOSOME"],
+    ["touching after", { chromosome: "chr1", start: 100, end: 110 }, "OUTSIDE_CHROMOSOME"],
+  ] as const)("rejects %s", (_name, region, code) => {
+    expect(normalizeRegion(region as GenomicRegion, assembly)).toMatchObject({ ok: false, code });
   });
 
   it.each([

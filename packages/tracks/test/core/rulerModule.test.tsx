@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createTrackStore, hg38 } from "@weng-lab/genomebrowser";
-import type { TrackResources } from "@weng-lab/genomebrowser";
+import { hg38 } from "@weng-lab/genomebrowser";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
 import type { RulerData } from "@weng-lab/genomebrowser-tracks/ruler";
 import { tickStep } from "../../src/ruler/helpers";
 import { mountTrack } from "../mountTrack";
+import { createResources } from "../trackResources";
+
 const { read, createFile } = vi.hoisted(() => ({ read: vi.fn(), createFile: vi.fn() }));
 // Only the fetch cases reach the reader; rendering cases pass literal data.
 vi.mock("@weng-lab/genomic-reader", () => ({ createTwoBitFile: createFile }));
@@ -15,19 +16,6 @@ const url = "https://example.test/reference.2bit";
 afterEach(async () => {
   vi.resetAllMocks();
 });
-function resources(): TrackResources {
-  const map = new Map();
-  return {
-    get: (key) => map.get(key),
-    set: (key, value) => {
-      map.set(key, value);
-    },
-    delete: (key) => {
-      map.delete(key);
-    },
-    clear: () => map.clear(),
-  };
-}
 /** The ruler's markup in a mounted browser whose span and width decide base-pair detail. */
 async function render(
   width: number,
@@ -49,22 +37,13 @@ async function render(
   return view.content.innerHTML;
 }
 describe("ruler module", () => {
-  it("creates, validates and mutates a normal track", () => {
-    const track = rulerModule.create(input);
-    expect(track.config.sequenceHighlightColor).toBe("#64748b");
+  it("rejects invalid highlight colors and non-HTTP reference URLs", () => {
     expect(() =>
       rulerModule.create({ ...input, config: { sequenceHighlightColor: "invalid" } }),
     ).toThrow("ruler input is invalid: config.sequenceHighlightColor");
-    expect(track.base.height).toBe(22);
-    expect(track.config.distinguishMaskedBases).toBe(false);
     expect(() =>
       rulerModule.create({ ...input, config: { sequenceUrl: "file:///ref.2bit" } }),
     ).toThrow("ruler input is invalid: config.sequenceUrl");
-    const useTracks = createTrackStore({ modules: [rulerModule], tracks: [track] });
-    expect(useTracks.getState().updateTrack("ruler", { config: { sequenceUrl: url } }).ok).toBe(
-      true,
-    );
-    expect(useTracks.getState().tracks[0]?.config.sequenceUrl).toBe(url);
   });
   it("uses readable tick intervals at chromosome and base scale", async () => {
     expect(tickStep(1000, 1000)).toBe(200);
@@ -99,7 +78,7 @@ describe("ruler module", () => {
     );
   });
   it("avoids broad sequence reads, caches the reader and changes sources", async () => {
-    const cached = resources();
+    const cached = createResources();
     read.mockResolvedValue([{ ...region, sequence: "ACGTNacgtn" }]);
     createFile.mockReturnValue({ read });
     const fetch = (width: number, sequenceUrl?: string, viewportSpan = 10) =>
@@ -152,7 +131,7 @@ describe("ruler module", () => {
         config: { ...rulerModule.create(input).config, sequenceUrl: url },
       },
       demand: { basePairDetail: true, region, visibleRegion: region, width: 1000, assembly: hg38 },
-      resources: resources(),
+      resources: createResources(),
       signal: controller.signal,
     });
 

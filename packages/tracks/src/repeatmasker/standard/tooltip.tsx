@@ -1,14 +1,6 @@
-import type { TrackRuntimeContext } from "@weng-lab/genomebrowser";
-import { TrackTooltip } from "../../shared/tooltips/trackTooltip";
-import { formatGenomicInterval } from "../../shared/tooltips/trackTooltipFormatters";
-import type { StandardRepeatMaskerConfig } from "./schema";
+import { formatGenomicInterval, TrackTooltip } from "../../shared/tooltips";
 import type { StandardRepeatMaskerItem } from "./types";
-export function StandardRepeatMaskerTooltip({
-  item,
-}: {
-  item: StandardRepeatMaskerItem;
-  context: TrackRuntimeContext<StandardRepeatMaskerConfig>;
-}) {
+export function StandardRepeatMaskerTooltip({ item }: { item: StandardRepeatMaskerItem }) {
   const location = formatGenomicInterval(item.start, item.end, item.chromosome);
   if (item.kind === "summary") {
     return (

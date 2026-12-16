@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "encode-lymphoid-tissue",
+  "label": "Lymphoid tissue",
+  "description": "Signals and cCREs from 2 ENCODE lymphoid tissue biosamples.",
+  "grouping": [
+    "Biosample"
+  ],
+  "tracks": [
+    {"type":"ccre-bigbed","base":{"id":"ENCFF435JDA-ccres","title":"cCREs: Germinal center","display":"dense","height":20,"color":"#000000"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF435JDA.bigBed"},"metadata":{"Biosample":"Germinal center","Tissue":"Lymphoid tissue","Sample type":"Tissue","Life stage":"Adult","Assay":"cCREs","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF435JDA","title":"DNase-seq: Germinal center","display":"full","height":50,"color":"#06da93"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF435JDA.bigWig"},"metadata":{"Biosample":"Germinal center","Tissue":"Lymphoid tissue","Sample type":"Tissue","Life stage":"Adult","Assay":"DNase-seq","Experiment":"ENCSR000EIZ","Source":"ENCODE"}},
+    {"type":"ccre-bigbed","base":{"id":"ENCFF103RZR-ccres","title":"cCREs: GM18507","display":"dense","height":20,"color":"#000000"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF103RZR.bigBed"},"metadata":{"Biosample":"GM18507","Tissue":"Lymphoid tissue","Sample type":"Cell line","Life stage":"Adult","Assay":"cCREs","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF103RZR","title":"DNase-seq: GM18507","display":"full","height":50,"color":"#06da93"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF103RZR.bigWig"},"metadata":{"Biosample":"GM18507","Tissue":"Lymphoid tissue","Sample type":"Cell line","Life stage":"Adult","Assay":"DNase-seq","Experiment":"ENCSR000EJI","Source":"ENCODE"}}
+  ]
+}

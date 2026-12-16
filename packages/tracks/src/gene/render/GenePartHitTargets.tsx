@@ -1,13 +1,7 @@
 import { memo } from "react";
+import type { FeatureEvents } from "../../shared/featureEvents";
 import type { GeneInteractionTarget } from "../interactions";
 import type { PreparedGeneGlyph } from "./glyph/preparation";
-
-export type GeneInteractionProps = (target: GeneInteractionTarget) => {
-  style: { cursor: string };
-  onClick: () => void;
-  onMouseEnter: (event: React.MouseEvent<SVGElement>) => void;
-  onMouseLeave: () => void;
-};
 
 /** Invisible rects over each intron and exon part, so hovering a part reports that part. */
 export const GenePartHitTargets = memo(function GenePartHitTargets({
@@ -16,14 +10,14 @@ export const GenePartHitTargets = memo(function GenePartHitTargets({
   width,
   rowTop,
   rowHeight,
-  interactionProps,
+  events,
 }: {
   prepared: PreparedGeneGlyph;
   x: (position: number) => number;
   width: number;
   rowTop: number;
   rowHeight: number;
-  interactionProps: GeneInteractionProps;
+  events: FeatureEvents<GeneInteractionTarget>;
 }) {
   return [...prepared.geometry.introns, ...prepared.geometry.exonParts].map((part) => {
     const start = Math.max(0, x(part.start));
@@ -35,7 +29,6 @@ export const GenePartHitTargets = memo(function GenePartHitTargets({
     if (!target) {
       return null;
     }
-    const handlers = interactionProps(target);
     return (
       <rect
         key={part.id}
@@ -47,10 +40,7 @@ export const GenePartHitTargets = memo(function GenePartHitTargets({
         height={rowHeight}
         fill="transparent"
         pointerEvents="all"
-        style={handlers.style}
-        onClick={handlers.onClick}
-        onMouseEnter={handlers.onMouseEnter}
-        onMouseLeave={handlers.onMouseLeave}
+        {...events(target)}
       />
     );
   });

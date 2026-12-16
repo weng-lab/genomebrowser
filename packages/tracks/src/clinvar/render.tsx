@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { TrackLabel } from "@weng-lab/genomebrowser";
 import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { bigLollyHeight } from "../shared/bigLollyLayout";
 import { createGenomicXScale } from "../shared/coordinates";
 import { useFeatureEvents } from "../shared/featureEvents";
 import type { FeatureEvents } from "../shared/featureEvents";
-import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout/rowLayout";
+import { useFeatureSelection } from "../shared/featureSelection";
+import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
 import { ClinVarCoverage, coverageHeight } from "./coverage";
 import { ClinVarDialog } from "./details";
 import type { ClinVarSelection } from "./details";
@@ -22,7 +23,6 @@ import {
 } from "./viewportVariants";
 
 type Props = TrackRendererProps<ClinVarConfig, ClinVarData>;
-type ItemEvents = (item: ClinVarItem, label: string, focusable: boolean) => FeatureEvents;
 
 const messageHeight = 24;
 
@@ -42,19 +42,15 @@ export function FullClinVar(props: Props) {
 function ClinVarTrack(props: Props & { display: ClinVarDisplay }) {
   const { id, width, config, display, data, region, visibleRegion } = props;
   const { url, dataset, filters } = config;
-  const [selection, setSelection] = useState<{ url: string; selected?: ClinVarSelection }>({ url });
-  if (selection.url !== url) {
-    setSelection({ url });
-  }
-
-  const events = useFeatureEvents<ClinVarItem, ClinVarConfig>((item) => {
-    if (item.kind === "interpretation") {
-      if (data.kind === "interpretations") {
-        setSelection({ url, selected: { item, loadSubmissions: data.loadSubmissions } });
+  const { selected, select, close } = useFeatureSelection<ClinVarSelection>(url);
+  const events = useFeatureEvents<ClinVarItem, ClinVarConfig>({
+    openDetails(item) {
+      if (item.kind !== "interpretation") {
+        select({ item });
+      } else if (data.kind === "interpretations") {
+        select({ item, loadSubmissions: data.loadSubmissions });
       }
-    } else {
-      setSelection({ url, selected: { item } });
-    }
+    },
   });
 
   const index = useMemo(
@@ -76,12 +72,12 @@ function ClinVarTrack(props: Props & { display: ClinVarDisplay }) {
     <g>
       <rect width={width} height={height} fill="transparent" pointerEvents="none" />
       {content}
-      {selection.url === url && selection.selected && (
+      {selected && (
         <ClinVarDialog
           key={config.submissionUrl}
-          selection={selection.selected}
+          selection={selected}
           submissionUrl={config.submissionUrl}
-          onClose={() => setSelection({ url })}
+          onClose={close}
         />
       )}
     </g>
@@ -125,7 +121,7 @@ function variantViewport(
 function clinVarPlot(
   props: Props,
   display: ClinVarDisplay,
-  events: ItemEvents,
+  events: FeatureEvents<ClinVarItem>,
   variants: ReturnType<typeof variantViewport> | undefined,
 ) {
   const { data, config, region, visibleRegion, width } = props;

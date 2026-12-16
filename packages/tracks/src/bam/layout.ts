@@ -1,6 +1,7 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import type { BamRecord } from "@weng-lab/genomic-reader";
 import { createGenomicXScale } from "../shared/coordinates";
+import { fullViewportRows, intervalLabelWidth } from "../shared/layout";
 import { intersectsVisibleRegion } from "../shared/viewport";
 import type { BamDisplay } from "./types";
 import type { BamConfig } from "./schema";
@@ -51,7 +52,8 @@ export function layoutBam(
     // Labels always sit to the right so a read's footprint does not change with the viewport.
     // The renderer fits the inherited font to this reserved width using SVG textLength.
     if (labeled) {
-      glyph.label = { x: end + 5, end: end + 5 + record.readName.length * fontSize * 0.65 };
+      const labelX = end + 5;
+      glyph.label = { x: labelX, end: labelX + intervalLabelWidth(record.readName, fontSize) };
     }
     return glyph;
   });
@@ -63,11 +65,8 @@ export function layoutBam(
   // Rows past the limit are not drawn. Coverage and junctions still count their reads.
   const maxRows = config.alignments.maxRows;
   if (display === "full") {
-    const { rows, visibleRowCount } = fullRows(glyphs, visible);
     return {
-      rows: rows.slice(0, maxRows),
-      visibleRowCount: Math.min(visibleRowCount, maxRows),
-      hiddenCount: Math.max(0, visibleRowCount - maxRows),
+      ...fullViewportRows(glyphs, visible, maxRows),
       rowHeight,
       fontSize,
       assignment,
@@ -146,14 +145,6 @@ function packStableRows(
     }
   }
   return rows;
-}
-
-function fullRows(glyphs: BamGlyph[], visible: (glyph: BamGlyph) => boolean) {
-  const onScreen = glyphs.filter(visible);
-  return {
-    rows: [...onScreen, ...glyphs.filter((glyph) => !visible(glyph))].map((glyph) => [glyph]),
-    visibleRowCount: onScreen.length,
-  };
 }
 
 export function darkenBamColor(color: string): string {

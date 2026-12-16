@@ -1,6 +1,5 @@
 import type { TrackRuntimeContext } from "@weng-lab/genomebrowser";
-import { formatGenomicInterval } from "../shared/tooltips/trackTooltipFormatters";
-import { TrackTooltip } from "../shared/tooltips/trackTooltip";
+import { formatGenomicInterval, TrackTooltip } from "../shared/tooltips";
 import type { CcreBigBedConfig } from "./schema";
 import type { CcreBigBedRow } from "./types";
 

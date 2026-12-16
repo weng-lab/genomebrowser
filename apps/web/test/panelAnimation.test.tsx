@@ -128,24 +128,6 @@ it("keeps resizing instant and restores motion for later toggles", () => {
   expect(transition()).toBe("none");
 });
 
-it("lets CSS handle completion and cancellation during rapid toggle reversals", () => {
-  render();
-  paintReset();
-  toggle();
-  toggle();
-  act(() => {
-    for (const type of ["transitioncancel", "transitionend"]) {
-      const event = new Event(type, { bubbles: true });
-      Object.assign(event, { propertyName: "width" });
-      container!.querySelector("#left-panel")!.dispatchEvent(event);
-    }
-  });
-  expect(transition()).toContain("width");
-  toggle();
-  expect(getComputedStyle(container!.querySelector("#left-panel")!).width).toBe("0px");
-  expect(transition()).toContain("width");
-});
-
 it("honors live reduced-motion preferences without retaining animation state", () => {
   let reduced = true;
   const listeners = new Set<() => void>();

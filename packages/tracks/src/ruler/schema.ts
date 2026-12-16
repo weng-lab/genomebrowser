@@ -1,11 +1,9 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
 import { z } from "zod";
+import { hexColorSchema, httpUrlSchema } from "../shared/schemas";
 export const configSchema = z.object({
-  sequenceHighlightColor: z
-    .string()
-    .regex(/^#[0-9a-f]{6}$/i)
-    .default("#64748b"),
+  sequenceHighlightColor: hexColorSchema.default("#64748b"),
   distinguishMaskedBases: z.boolean().default(false),
-  sequenceUrl: fetchOnChange(z.url({ protocol: /^https?$/ }).optional()),
+  sequenceUrl: fetchOnChange(httpUrlSchema.optional()),
 });
 export type RulerConfig = z.output<typeof configSchema>;

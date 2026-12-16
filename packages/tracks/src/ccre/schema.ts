@@ -1,9 +1,10 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
 import { z } from "zod";
-import { defaultRowHeight, rowHeightSchema } from "../shared/layout/rowLayout";
+import { sourceUrlSchema } from "../shared/schemas";
+import { defaultRowHeight, rowHeightSchema } from "../shared/layout";
 
 export const configSchema = z.object({
-  url: fetchOnChange(z.string().min(1)),
+  url: fetchOnChange(sourceUrlSchema),
   rowHeight: rowHeightSchema.default(defaultRowHeight),
 });
 

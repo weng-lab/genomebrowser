@@ -1,0 +1,2 @@
+# Library collections that scripts generate: GitHub collapses them in diffs.
+apps/web/features/collections/library/*/** linguist-generated

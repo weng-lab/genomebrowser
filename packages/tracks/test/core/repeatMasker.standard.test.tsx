@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
+import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import { repeatMaskerModule as module } from "@weng-lab/genomebrowser-tracks/repeatmasker";
 import type {
   RepeatMaskerConfig,
@@ -9,6 +9,7 @@ import type {
 import { sources } from "../fixtures/repeatMasker";
 import { mountTrack } from "../mountTrack";
 import { standardRepeatFile, serveRepeats } from "../fixtures/repeatMaskerStandard";
+import { createResources } from "../trackResources";
 
 const region = { chromosome: "chr1", start: 0, end: 3000 };
 function createTrack() {
@@ -21,17 +22,6 @@ function createTrack() {
   });
 }
 function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
-  const values = new Map<string, unknown>();
-  const resources: TrackResources = {
-    get: <T,>(key: string) => values.get(key) as T | undefined,
-    set: (key, value) => {
-      values.set(key, value);
-    },
-    delete: (key) => {
-      values.delete(key);
-    },
-    clear: () => values.clear(),
-  };
   return {
     track: createTrack(),
     demand: {
@@ -41,7 +31,7 @@ function context(testRegion = region): TrackFetchContext<RepeatMaskerConfig> {
       width: 1000,
       basePairDetail: false,
     },
-    resources,
+    resources: createResources(),
   };
 }
 type StandardData = Extract<RepeatMaskerData, { view: "standard" }>["data"];
@@ -182,6 +172,61 @@ describe("standard RepeatMasker BED6+11", () => {
     const view = await markup(data, "dense", { chromosome: "chr1", start: 0, end: 248_956_422 });
     expect(view.querySelectorAll("[data-repeatmasker-summary]").length).toBeLessThanOrEqual(1000);
     expect(view.textContent).toContain("Zoom in");
+  });
+  it("uses the finest indexed level when even that level is coarser than the target", async () => {
+    serveRepeats(standardRepeatFile);
+    const request = context();
+    // At 3 bases per pixel the file's only zoom (1000) exceeds the target.
+    const data = await fetchView({
+      ...request,
+      track: { ...request.track, config: { ...request.track.config, maxDetailBases: 1000 } },
+    });
+    expect(data).toMatchObject({
+      kind: "summary",
+      summaries: [expect.objectContaining({ validCount: 1800, mean: 1.1 })],
+    });
+  });
+
+  it("estimates covered bases and mean overlap separately for indexed summaries", async () => {
+    const summary = {
+      kind: "summary" as const,
+      chromosome: "chr1",
+      start: 0,
+      end: 20,
+      validCount: 7,
+      min: 2,
+      max: 2,
+      sum: 14,
+      sumSquares: 28,
+      mean: 2,
+    };
+    const onClick = vi.fn<(item: unknown) => void>();
+    const view = await mount(
+      {
+        kind: "summary",
+        summaries: [
+          summary,
+          { ...summary, start: 200, end: 300, validCount: 0 },
+          { ...summary, start: 300, end: 300 },
+        ],
+      },
+      "dense",
+      region,
+      { onClick },
+    );
+    const cells = view.content.querySelectorAll("[data-repeatmasker-summary]");
+    // 3 bases per pixel. Rounding the covered fraction before multiplying changes the shade.
+    expect(cells).toHaveLength(7);
+    await view.click(cells[1]);
+    expect(onClick.mock.calls[0][0]).toEqual({
+      kind: "summary",
+      chromosome: "chr1",
+      start: 3,
+      end: 6,
+      validCount: 1.05,
+      mean: 2,
+    });
+    expect(cells[1].querySelector("rect")!.getAttribute("fill")).toBe("rgb(149,149,149)");
   });
   it("uses the known mapping when AutoSQL is absent and avoids huge raw reads without zooms", async () => {
     const bytes = standardRepeatFile.slice();

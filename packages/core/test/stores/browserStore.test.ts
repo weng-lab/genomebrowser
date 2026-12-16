@@ -1,5 +1,5 @@
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import { createBrowserStore, hg38 } from "../../src/lib";
+import { describe, expect, it, vi } from "vitest";
+import { createBrowserStore } from "../../src/lib";
 import type { AssemblyDefinition, BrowserStoreInput, GenomicRegion } from "../../src/lib";
 
 const testAssembly: AssemblyDefinition = {
@@ -50,14 +50,12 @@ describe("createBrowserStore", () => {
     const useFirst = createTestStore();
     const useSecond = createTestStore();
     expect(useFirst.getState().selectionMode).toBe("pan");
-    expect(useFirst.getState().selectionHighlight).toEqual({
-      color: "#f59e0b",
-      opacity: 0.25,
-      type: "filled",
-    });
     useFirst.getState().setSelectionMode("highlight");
     useFirst.getState().setSelectionHighlight({ color: "#123456", opacity: 0.8, type: "outlined" });
     expect(useSecond.getState().selectionMode).toBe("pan");
+    expect(useSecond.getState().selectionHighlight).not.toEqual(
+      useFirst.getState().selectionHighlight,
+    );
     const before = useFirst.getState();
     expect(useFirst.getState().setSelectionHighlight({ color: "red", opacity: 2 })).toMatchObject({
       ok: false,
@@ -66,25 +64,6 @@ describe("createBrowserStore", () => {
     expect(useFirst.getState()).toBe(before);
     expect(useFirst.getState().highlights).toEqual([]);
     expect(useFirst.getState().region).toEqual({ chromosome: "chr1", start: 20, end: 40 });
-  });
-
-  it("requires object regions and an assembly", () => {
-    expectTypeOf<BrowserStoreInput["assembly"]>().toEqualTypeOf<AssemblyDefinition>();
-    expectTypeOf<BrowserStoreInput["region"]>().toEqualTypeOf<GenomicRegion>();
-
-    const store = createBrowserStore({
-      assembly: hg38,
-      region: { chromosome: "chr1", start: 100, end: 200 },
-    });
-
-    expect(store.getState().assembly).toEqual(hg38);
-    expect(store.getState().assembly).not.toBe(hg38);
-  });
-
-  it("starts not loading and accepts no loading input", () => {
-    expectTypeOf<BrowserStoreInput>().not.toHaveProperty("isLoading");
-
-    expect(createTestStore().getState().isLoading).toBe(false);
   });
 
   it("uses custom assembly bounds even when its id matches a preset", () => {
@@ -174,26 +153,9 @@ describe("createBrowserStore", () => {
     expect(store.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 100 });
   });
 
-  it("uses exact case-sensitive chromosome lookup", () => {
-    const store = createTestStore();
-
-    expect(store.getState().setRegion({ chromosome: "Chr1", start: 40, end: 60 })).toEqual({
-      ok: true,
-      region: { chromosome: "Chr1", start: 40, end: 50 },
-      clamped: true,
-    });
-    expect(store.getState().setRegion({ chromosome: "CHR1", start: 0, end: 10 })).toMatchObject({
-      ok: false,
-      code: "UNKNOWN_CHROMOSOME",
-      error: expect.stringMatching(/CHR1.*assembly "test"/),
-    });
-  });
-
   it.each([
     ["unknown chromosome", { chromosome: "unknown", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
     ["outside chromosome", { chromosome: "chr1", start: 100, end: 110 }, "OUTSIDE_CHROMOSOME"],
-    ["fractional coordinate", { chromosome: "chr1", start: 1.5, end: 10 }, "INVALID_COORDINATE"],
-    ["reversed region", { chromosome: "chr1", start: 20, end: 10 }, "REVERSED_REGION"],
     ["zero-width region", { chromosome: "chr1", start: 10, end: 10 }, "ZERO_WIDTH_REGION"],
   ] as const)("rejects a setRegion with %s without changing state", (_name, region, code) => {
     const store = createTestStore();

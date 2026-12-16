@@ -1,102 +1,38 @@
-import type { GenomicRegion, TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
+import { transcriptFile } from "../fixtures/gene";
+import { serveRanges } from "../fixtures/rangeHost";
+import { createResources } from "../trackResources";
 
-const reader = vi.hoisted(() => ({ createBigBedFile: vi.fn() }));
+const base = { id: "genes", title: "Genes" };
+const url = "https://example.org/genes.bb";
+const region = { chromosome: "chr1", start: 90, end: 210 };
 
-vi.mock("@weng-lab/genomic-reader", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@weng-lab/genomic-reader")>()),
-  createBigBedFile: reader.createBigBedFile,
-}));
-
-import { fetchGene, parseBigGenePredRecord } from "../../src/gene/data/fetch";
-import { geneModule } from "../../src/gene";
-import { bigGenePredSchema } from "../../src/gene/data/schema";
-import { getObservedGeneTags } from "../../src/gene/data/tagCatalog";
-import type { GeneConfig } from "../../src/gene/schema";
-
-const rawFields = {
-  name: "ENST000001",
-  score: "960",
-  strand: "+",
-  thickStart: "110",
-  thickEnd: "190",
-  reserved: "255,0,0",
-  blockCount: "2",
-  blockSizes: "20,50,",
-  chromStarts: "0,50,",
-  name2: "TP53-201",
-  cdsStartStat: "cmpl",
-  cdsEndStat: "cmpl",
-  exonFrames: "0,1,",
-  type: "coding",
-  geneName: "ENSG000001",
-  geneName2: "TP53",
-  geneType: "protein_coding",
-  tags: "MANE_Select,Ensembl_canonical,MANE_Select",
-  attributes: '{"havana_transcript":"OTTHUMT000001"}',
-} as const;
-
-function record(overrides: Record<string, unknown> = {}) {
-  const { tags, attributes, ...standardFields } = rawFields;
-  return {
-    chromosome: "chr17",
-    start: 100,
-    end: 200,
-    ...bigGenePredSchema.parse(standardFields),
-    fields: [tags, attributes],
-    ...overrides,
-  };
-}
-
-function createResources(): TrackResources {
-  const values = new Map<string, unknown>();
-  return {
-    get: <T>(key: string) => values.get(key) as T | undefined,
-    set: (key, value) => void values.set(key, value),
-    delete: (key) => void values.delete(key),
-    clear: () => values.clear(),
-  };
-}
-
-function context(
-  url: string,
-  resources: TrackResources,
-  region: GenomicRegion,
-): TrackFetchContext<GeneConfig> {
-  return {
-    track: {
-      base: {
-        id: "genes",
-        display: "full",
-      },
-      type: "gene",
-      config: {
-        url,
-        tagColors: [{ tag: "MANE_Select", color: "#000000" }],
-        highlightColor: "#000000",
-        rowHeight: 12,
-      },
-    },
+async function readTranscript(file: Uint8Array) {
+  serveRanges(() => file);
+  const [transcript] = await geneModule.fetch({
+    track: geneModule.create({ base, config: { url } }),
     demand: {
-      basePairDetail: true,
-      assembly: { id: "test", chromosomes: { chr17: 1000 } },
       region,
       visibleRegion: region,
       width: 100,
+      basePairDetail: true,
+      assembly: { id: "test", chromosomes: { chr1: 1000 } },
     },
-    resources,
-  };
+    resources: createResources(),
+  });
+  return transcript;
 }
 
-describe("Gene module", () => {
-  beforeEach(() => reader.createBigBedFile.mockReset());
+afterEach(() => vi.unstubAllGlobals());
 
-  it("normalizes BigGenePredPlusV1 metadata while retaining the source record", () => {
-    const transcript = parseBigGenePredRecord(record());
+describe("Gene module", () => {
+  it("normalizes BigGenePredPlusV1 metadata while retaining the source record", async () => {
+    const transcript = await readTranscript(transcriptFile());
 
     expect(transcript).toMatchObject({
       kind: "transcript",
-      chromosome: "chr17",
+      chromosome: "chr1",
       start: 100,
       end: 200,
       transcriptId: "ENST000001",
@@ -122,8 +58,8 @@ describe("Gene module", () => {
     });
   });
 
-  it("accepts standard BigGenePred records without tag metadata", () => {
-    const transcript = parseBigGenePredRecord(record({ fields: [] }));
+  it("accepts standard BigGenePred records without tag metadata", async () => {
+    const transcript = await readTranscript(transcriptFile({}, []));
 
     expect(transcript).toMatchObject({
       transcriptId: "ENST000001",
@@ -141,8 +77,8 @@ describe("Gene module", () => {
     expect(transcript.source).not.toHaveProperty("attributes");
   });
 
-  it("maps transcription-ordered negative-strand frames onto genomic-order exons", () => {
-    const transcript = parseBigGenePredRecord(record({ strand: "-", exonFrames: [2, 0] }));
+  it("maps transcription-ordered negative-strand frames onto genomic-order exons", async () => {
+    const transcript = await readTranscript(transcriptFile({ strand: "-", exonFrames: "2,0," }));
 
     expect(transcript.exons).toEqual([
       { start: 100, end: 120, frame: 0 },
@@ -150,13 +86,12 @@ describe("Gene module", () => {
     ]);
   });
 
-  it("normalizes display names and tag whitespace without changing the source fields", () => {
-    const transcript = parseBigGenePredRecord(
-      record({
-        name2: "  ",
-        geneName2: " TP53 ",
-        fields: [" MANE_Select, basic,MANE_Select ", '{"support":["1","2"]}'],
-      }),
+  it("normalizes display names and tag whitespace without changing the source fields", async () => {
+    const transcript = await readTranscript(
+      transcriptFile({ name2: "  ", geneName2: " TP53 " }, [
+        " MANE_Select, basic,MANE_Select ",
+        '{"support":["1","2"]}',
+      ]),
     );
 
     expect(transcript).toMatchObject({
@@ -172,94 +107,43 @@ describe("Gene module", () => {
     });
   });
 
-  it("rejects attributes that are not a string-valued JSON object", () => {
-    expect(() => parseBigGenePredRecord(record({ fields: ["", '{"level":2}'] }))).toThrow(
-      /attribute values must be strings or string arrays/,
-    );
-  });
-
-  it("rejects incomplete expanded metadata", () => {
-    expect(() => parseBigGenePredRecord(record({ fields: ["MANE_Select"] }))).toThrow(
-      /standard fields or the tags and attributes extension/,
-    );
-  });
-
-  it("rejects invalid item-RGB source values", () => {
-    expect(() => bigGenePredSchema.parse({ ...rawFields, reserved: "256,0,0" })).toThrow(/R,G,B/);
-  });
-
   it.each([
-    ["mismatched block arrays", { blockCount: 3 }, /blockCount must match/],
-    ["blocks outside the transcript", { blockSizes: [20, 60] }, /inside the transcript interval/],
-    ["an invalid transcript interval", { end: 100 }, /end must be greater than start/],
-    ["an invalid coding interval", { thickStart: 99 }, /thickStart must be inside/],
-  ])("rejects %s", (_name, overrides, message) => {
-    expect(() => parseBigGenePredRecord(record(overrides))).toThrow(message);
-  });
-
-  it("reuses the cached genomic reader for repeated file reads", async () => {
-    const read = vi.fn().mockResolvedValue([record()]);
-    reader.createBigBedFile.mockReturnValue({ read });
-    const resources = createResources();
-    const region = { chromosome: "chr17", start: 90, end: 210 };
-
-    await fetchGene(context("https://example.org/genes.bb", resources, region));
-    await fetchGene(context("https://example.org/genes.bb", resources, region));
-
-    expect(reader.createBigBedFile).toHaveBeenCalledOnce();
-    expect(reader.createBigBedFile).toHaveBeenCalledWith({
-      url: "https://example.org/genes.bb",
-      schema: bigGenePredSchema,
-    });
-    expect(read).toHaveBeenCalledTimes(2);
-    expect(read).toHaveBeenCalledWith(region, { signal: undefined });
-  });
-
-  it("accumulates tags observed across successful reads of the same source", async () => {
-    const read = vi
-      .fn()
-      .mockResolvedValueOnce([record({ fields: ["MANE_Select", "{}"] })])
-      .mockResolvedValueOnce([record({ fields: ["Ensembl_canonical,basic", "{}"] })]);
-    reader.createBigBedFile.mockReturnValue({ read });
-    const resources = createResources();
-    const region = { chromosome: "chr17", start: 90, end: 210 };
-    const url = "https://example.org/observed-tags.bb";
-
-    await fetchGene(context(url, resources, region));
-    await fetchGene(context(url, resources, region));
-
-    expect(getObservedGeneTags(url)).toEqual(["basic", "Ensembl_canonical", "MANE_Select"]);
-  });
-
-  it("creates full tracks with shared row-layout and color defaults", () => {
-    const track = geneModule.create({
-      base: {
-        id: "genes",
-        title: "Genes",
-      },
-      config: { url: "YOUR_URL_HERE" },
-    });
-
-    expect(track).toMatchObject({
-      type: "gene",
-      base: { display: "full", height: 12, color: "#4b9560" },
-      config: {
-        url: "YOUR_URL_HERE",
-        tagColors: [{ tag: "MANE_Select", color: "#000000" }],
-        highlightColor: "#000000",
-        rowHeight: 12,
-      },
-    });
+    [
+      "non-string attributes",
+      transcriptFile({}, ["", '{"level":2}']),
+      /attribute values must be strings or string arrays/,
+    ],
+    [
+      "incomplete expanded metadata",
+      transcriptFile({}, ["MANE_Select"]),
+      /standard fields or the tags and attributes extension/,
+    ],
+    ["an invalid item RGB", transcriptFile({ reserved: "256,0,0" }), /R,G,B/],
+    ["mismatched block arrays", transcriptFile({ blockCount: "3" }), /blockCount must match/],
+    [
+      "blocks outside the transcript",
+      transcriptFile({ blockSizes: "20,60," }),
+      /inside the transcript interval/,
+    ],
+    [
+      "an invalid transcript interval",
+      transcriptFile({}, [], 100),
+      /end must be greater than start/,
+    ],
+    [
+      "an invalid coding interval",
+      transcriptFile({ thickStart: "99" }),
+      /thickStart must be inside/,
+    ],
+  ] as const)("rejects %s", async (_name, file, message) => {
+    await expect(readTranscript(file)).rejects.toThrow(message);
   });
 
   it("normalizes configured tag colors and keeps the first duplicate", () => {
     const track = geneModule.create({
-      base: {
-        id: "genes",
-        title: "Genes",
-      },
+      base,
       config: {
-        url: "YOUR_URL_HERE",
+        url,
         tagColors: [
           { tag: " Ensembl_canonical ", color: "#112233" },
           { tag: "MANE_Select", color: "#445566" },
@@ -280,11 +164,8 @@ describe("Gene module", () => {
   ])("rejects %s in tag color configuration", (_name, tagColor) => {
     expect(() =>
       geneModule.create({
-        base: {
-          id: "genes",
-          title: "Genes",
-        },
-        config: { url: "YOUR_URL_HERE", tagColors: [tagColor] },
+        base,
+        config: { url, tagColors: [tagColor] },
       }),
     ).toThrow("gene input is invalid: config.tagColors");
   });

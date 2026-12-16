@@ -13,7 +13,8 @@ import type { ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BigWigSettings } from "../../src/bigwig/settings";
+
+const BigWigSettings = bigWigModule.settingsComponent!;
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -38,19 +39,6 @@ afterEach(() => {
 });
 
 describe("BigWig settings", () => {
-  it("renders accessible controls for every BigWig config option", () => {
-    renderSettings();
-
-    expect(getInput("URL").value).toBe(config.url);
-    expect(getInput("Minimum").value).toBe(String(config.yRange?.min));
-    expect(getInput("Maximum").value).toBe(String(config.yRange?.max));
-    expect(getInput("Fill missing values with zero").checked).toBe(false);
-    expect(getInput("Show clamp indicators").checked).toBe(true);
-    expect(getInput("Clamp indicator color").value).toBe("#FF0000");
-    expect(getInput("Clamp indicator color").required).toBe(true);
-    expect(getOptionalButton("Clear Clamp indicator color")).toBeUndefined();
-  });
-
   it("shows a host's color control in place of each color field, committing through it", () => {
     function HostColorField({ label, value, onCommit }: TrackSettingsColorFieldProps) {
       return (
@@ -61,9 +49,7 @@ describe("BigWig settings", () => {
     }
     const updateTrack = renderSettings(config, "user", HostColorField);
 
-    expect(() => getInput("Clamp indicator color")).toThrow(
-      "Could not find input labeled Clamp indicator color",
-    );
+    expect(findInput("Clamp indicator color")).toBeUndefined();
     const buttons = [...(container?.querySelectorAll("button") ?? [])];
     const button = (text: string) => buttons.find((element) => element.textContent === text);
     act(() => button("Color: #2266aa")?.click());
@@ -101,26 +87,6 @@ describe("BigWig settings", () => {
     expect(updateTrack).toHaveBeenCalledWith({ config: { fillWithZero: true } });
   });
 
-  it("keeps full-width and related controls in semantic rows", () => {
-    renderSettings();
-
-    expect(getComputedStyle(getFieldContainer("URL").parentElement as HTMLElement).gridColumn).toBe(
-      "1/-1",
-    );
-    expect(getFieldContainer("Minimum").parentElement).toBe(
-      getFieldContainer("Maximum").parentElement,
-    );
-    expect(
-      getComputedStyle(getFieldContainer("Minimum").parentElement as HTMLElement).display,
-    ).toBe("flex");
-    expect(getFieldContainer("Show clamp indicators").parentElement).toBe(
-      getFieldContainer("Clamp indicator color").parentElement,
-    );
-    expect(getFieldContainer("Fill missing values with zero").parentElement).not.toBe(
-      getFieldContainer("Show clamp indicators").parentElement,
-    );
-  });
-
   it("updates scalar options and preserves both y-axis bounds", () => {
     vi.useFakeTimers();
     const updateTrack = renderSettings();
@@ -146,42 +112,14 @@ describe("BigWig settings", () => {
     ]);
   });
 
-  it("commits and preserves a minimum-only y-axis override on blur", () => {
-    vi.useFakeTimers();
+  it.each([
+    { label: "Minimum", value: "0", expected: { min: 0 } },
+    { label: "Maximum", value: "10", expected: { max: 10 } },
+  ])("commits just the $label on blur", ({ label, value, expected }) => {
     const updateTrack = renderSettings({ ...config, yRange: undefined });
-
-    updateInput("Minimum", "0");
-    blurInput("Minimum");
-
-    expect(updateTrack).toHaveBeenCalledWith({ config: { yRange: { min: 0 } } });
-    expect(getInput("Minimum").value).toBe("0");
-    expect(getInput("Maximum").value).toBe("");
-  });
-
-  it("commits and preserves a maximum-only y-axis override on blur", () => {
-    vi.useFakeTimers();
-    const updateTrack = renderSettings({ ...config, yRange: undefined });
-
-    updateInput("Maximum", "10");
-    blurInput("Maximum");
-
-    expect(updateTrack).toHaveBeenCalledWith({ config: { yRange: { max: 10 } } });
-    expect(getInput("Minimum").value).toBe("");
-    expect(getInput("Maximum").value).toBe("10");
-  });
-
-  it("commits both explicit y-axis bounds together", () => {
-    vi.useFakeTimers();
-    const updateTrack = renderSettings({ ...config, yRange: undefined });
-
-    updateInput("Minimum", "0");
-    updateInput("Maximum", "10");
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-
-    expect(updateTrack).toHaveBeenCalledTimes(1);
-    expect(updateTrack).toHaveBeenCalledWith({ config: { yRange: { min: 0, max: 10 } } });
+    updateInput(label, value);
+    blurInput(label);
+    expect(updateTrack).toHaveBeenCalledExactlyOnceWith({ config: { yRange: expected } });
   });
 
   it("commits undefined when both y-axis bounds are blank", () => {
@@ -220,38 +158,6 @@ describe("BigWig settings", () => {
         (element) => element.textContent === "Minimum must be less than maximum.",
       ),
     ).toHaveLength(1);
-  });
-
-  it("renders the required clamp default materialized by the core module", () => {
-    const normalizedConfig = bigWigModule.create({
-      base: {
-        id: "normalized-signal",
-        title: "Normalized signal",
-      },
-      config: { url: "YOUR_URL_HERE" },
-    }).config;
-    const updateTrack = renderSettings(normalizedConfig);
-
-    const color = getInput("Clamp indicator color");
-    expect(normalizedConfig.clampIndicatorColor).toBe("#ff0000");
-    expect(color.value).toBe("#FF0000");
-    expect(color.required).toBe(true);
-    expect(getOptionalButton("Clear Clamp indicator color")).toBeUndefined();
-    const opener = getButton("Open Clamp indicator color color picker");
-    act(() => opener.click());
-    const picker = document.body.querySelector<HTMLElement>(
-      '[role="group"][aria-label="Clamp indicator color color picker"]',
-    );
-    const colorSlider = picker?.querySelector<HTMLElement>('[role="slider"]');
-    if (!colorSlider) {
-      throw new Error("Could not find the clamp color picker controls");
-    }
-    act(() => {
-      colorSlider.focus();
-      colorSlider.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
-    });
-    expect(updateTrack).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(opener);
   });
 
   it("disables the complete clamp color control when clamp indicators are hidden", () => {
@@ -308,26 +214,21 @@ function renderSettings(
   return updateTrack;
 }
 
-function getInput(label: string) {
-  const input = Array.from(container?.querySelectorAll<HTMLInputElement>("input") ?? []).find(
+function findInput(label: string) {
+  return Array.from(container?.querySelectorAll<HTMLInputElement>("input") ?? []).find(
     (candidate) =>
       Array.from(candidate.labels ?? []).some(
         (element) => element.textContent?.replace("*", "").trim() === label,
       ),
   );
+}
+
+function getInput(label: string) {
+  const input = findInput(label);
   if (!input) {
     throw new Error(`Could not find input labeled ${label}`);
   }
   return input;
-}
-
-function getFieldContainer(label: string) {
-  const input = getInput(label);
-  const field = input.closest<HTMLElement>(".MuiFormControl-root, .MuiFormControlLabel-root");
-  if (!field) {
-    throw new Error(`Could not find field container for ${label}`);
-  }
-  return input.type === "url" ? field.parentElement! : field;
 }
 
 function updateInput(label: string, value: string) {

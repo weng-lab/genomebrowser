@@ -1,3 +1,4 @@
+import { sourceText } from "../shared/tooltips";
 import type { ClinGenItem } from "./fetch";
 
 type Field = { label: string; value: string };
@@ -70,23 +71,6 @@ function fields(...entries: [label: string, value: string][]): Field[] {
   return entries
     .map(([label, value]) => ({ label, value: sourceText(value) }))
     .filter(({ value }) => value !== "");
-}
-
-const entities: Record<string, string> = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&apos;": "'",
-  "&nbsp;": " ",
-  "&#39;": "'",
-};
-
-function sourceText(html: string) {
-  return html
-    .replaceAll(/<[^>]*>/g, "")
-    .replaceAll(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (entity) => entities[entity] ?? entity)
-    .trim();
 }
 
 function sourceLinks(html: string, label: string): Link[] {

@@ -2,14 +2,13 @@ import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import Box from "@mui/material/Box";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
-import { TrackSettingsColorField } from "../shared/settings/trackSettingsColorField";
 import {
+  ClampIndicatorSettings,
   TrackSettingsFieldGrid,
-  TrackSettingsFieldRow,
   TrackSettingsFullRow,
-} from "../shared/settings/trackSettingsFieldGrid";
-import { TrackSettingsRangeFields } from "../shared/settings/trackSettingsRangeFields";
-import { TrackSettingsSection } from "../shared/settings/trackSettingsSection";
+  TrackSettingsRangeFields,
+  TrackSettingsSection,
+} from "../shared/settings";
 import type { BigWigConfig } from "./schema";
 
 export function SignalSettings({
@@ -43,25 +42,7 @@ export function SignalSettings({
           />
           <TrackSettingsFullRow>
             <Box sx={{ borderLeft: 2, borderColor: "divider", pl: 1 }}>
-              <TrackSettingsFieldRow>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={config.showClampIndicators ?? true}
-                      size="small"
-                      onChange={(event) => onChange({ showClampIndicators: event.target.checked })}
-                    />
-                  }
-                  label="Show clamp indicators"
-                  sx={{ m: 0, minWidth: 0 }}
-                />
-                <TrackSettingsColorField
-                  disabled={!(config.showClampIndicators ?? true)}
-                  label="Clamp indicator color"
-                  value={config.clampIndicatorColor}
-                  onCommit={(clampIndicatorColor) => onChange({ clampIndicatorColor })}
-                />
-              </TrackSettingsFieldRow>
+              <ClampIndicatorSettings config={config} onChange={onChange} />
             </Box>
           </TrackSettingsFullRow>
         </TrackSettingsFieldGrid>

@@ -1,16 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { createBigWigFile } from "../src/lib";
-import type {
-  BigWigFile,
-  BigWigFileOptions,
-  BigWigSummaryRecord,
-  BigWigValueRecord,
-  GenomicFile,
-  GenomicRecord,
-  GenomicRegion,
-  ReadOptions,
-} from "../src/lib";
+import type { BigWigValueRecord, GenomicFile } from "../src/lib";
 import { parseBbiHeader } from "../src/internal/bbi/commonHeader";
 import { parseBbiZoomHeaders } from "../src/internal/bbi/zoomHeaders";
 
@@ -84,40 +75,8 @@ function recordsForRegion(chromosome: string, start: number, end: number): BigWi
 }
 
 describe("createBigWigFile", () => {
-  it("exposes the exact structural public API and creates a request-free reusable file", () => {
-    const fetchMock = vi.fn<typeof fetch>();
-    vi.stubGlobal("fetch", fetchMock);
-    const options: BigWigFileOptions = { url };
-    const file = createBigWigFile(options);
-
-    expectTypeOf(file).toEqualTypeOf<BigWigFile>();
-    expectTypeOf(file).toMatchTypeOf<GenomicFile<BigWigValueRecord>>();
-    expectTypeOf(file.read).toEqualTypeOf<
-      (region: GenomicRegion, options?: ReadOptions) => Promise<BigWigValueRecord[]>
-    >();
-    expectTypeOf(file.readZoomLevel).toEqualTypeOf<
-      (
-        region: Parameters<BigWigFile["read"]>[0],
-        reductionLevel: number,
-        options?: ReadOptions,
-      ) => Promise<BigWigSummaryRecord[]>
-    >();
-    expectTypeOf<BigWigValueRecord>().toEqualTypeOf<
-      GenomicRecord & { kind: "value"; value: number }
-    >();
-    expectTypeOf<BigWigSummaryRecord>().toEqualTypeOf<
-      GenomicRecord & {
-        kind: "summary";
-        validCount: number;
-        min: number;
-        max: number;
-        sum: number;
-        sumSquares: number;
-        mean: number;
-      }
-    >();
-    expect(fetchMock).not.toHaveBeenCalled();
-
+  it("rejects invalid file options and URLs before fetching", () => {
+    const fetchMock = installFixtureFetch();
     for (const invalidOptions of [null, undefined, "url", 1]) {
       expect(() => createBigWigFile(invalidOptions as never)).toThrow(TypeError);
     }
@@ -132,8 +91,10 @@ describe("createBigWigFile", () => {
     expect(parseBbiHeader(uncompressedFixture).uncompressBufferSize).toBe(0);
 
     for (const bytes of [fixture, uncompressedFixture]) {
-      installFixtureFetch(bytes);
+      const fetchMock = installFixtureFetch(bytes);
       const file = createBigWigFile({ url });
+      expectTypeOf(file).toMatchTypeOf<GenomicFile<BigWigValueRecord>>();
+      expect(fetchMock).not.toHaveBeenCalled();
       const observed = [
         ...(await file.read({ chromosome: "chr1", start: 0, end: 12_000 })),
         ...(await file.read({ chromosome: "chr2", start: 0, end: 9000 })),
@@ -165,14 +126,14 @@ describe("createBigWigFile", () => {
     await expect(file.readZoomLevel(region, 657)).rejects.toThrow("is not available");
   });
 
-  it("preserves every stored zoom statistic and the exact query chromosome", async () => {
+  it("reads zoom statistics after level discovery with only index and data requests", async () => {
     for (const bytes of [fixture, uncompressedFixture]) {
-      installFixtureFetch(bytes);
-      const records = await createBigWigFile({ url }).readZoomLevel(
-        { chromosome: "chr1", start: 0, end: 1969 },
-        656,
-      );
-
+      const fetchMock = installFixtureFetch(bytes);
+      const file = createBigWigFile({ url });
+      await file.getZoomLevels();
+      fetchMock.mockClear();
+      const records = await file.readZoomLevel({ chromosome: "chr1", start: 0, end: 1969 }, 656);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(records).toEqual([
         {
           kind: "summary",
@@ -280,9 +241,8 @@ describe("createBigWigFile", () => {
 
     const coldUnzoomedResult = await file.read(region);
     const firstUnzoomedRanges = requestedRanges(fetchMock);
-    const unzoomedIndexPosition = firstUnzoomedRanges.indexOf(unzoomedIndexRange);
-    expect(unzoomedIndexPosition).toBeGreaterThan(0);
-    const unzoomedQueryRanges = firstUnzoomedRanges.slice(unzoomedIndexPosition + 1);
+    expect(firstUnzoomedRanges[0]).toBe(unzoomedIndexRange);
+    const unzoomedQueryRanges = firstUnzoomedRanges.slice(1);
     expect(unzoomedQueryRanges.length).toBeGreaterThan(1);
     fetchMock.mockClear();
     const firstResult = await file.read(region);
@@ -303,6 +263,12 @@ describe("createBigWigFile", () => {
     const zoomQueryRanges = firstZoomRanges.slice(1);
     expect(zoomQueryRanges.length).toBeGreaterThan(0);
     fetchMock.mockClear();
+    await expect(createBigWigFile({ url }).readZoomLevel(region, 656)).resolves.toEqual(
+      coldZoomResult,
+    );
+    expect(requestedRanges(fetchMock)).toEqual([prefixRange, ...firstZoomRanges]);
+
+    fetchMock.mockClear();
     const warmZoomResult = await file.readZoomLevel(region, 656);
     const warmZoomRanges = requestedRanges(fetchMock);
     expect(warmZoomResult).toEqual(coldZoomResult);
@@ -315,20 +281,46 @@ describe("createBigWigFile", () => {
     expect(requestedRanges(fetchMock)).toEqual(warmUnzoomedRanges);
 
     fetchMock.mockClear();
-    await expect(file.read({ chromosome: "missing", start: 0, end: 100 })).resolves.toEqual([]);
-    expect(fetchMock).toHaveBeenCalled();
-    fetchMock.mockClear();
-    await expect(file.read({ chromosome: "missing", start: 0, end: 100 })).resolves.toEqual([]);
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    await createBigWigFile({ url }).readZoomLevel(region, 656);
-    expect(requestedRanges(fetchMock)).toEqual([prefixRange, ...firstZoomRanges]);
-
-    fetchMock.mockClear();
     await expect(
       createBigWigFile({ url }).readZoomLevel({ chromosome: "missing", start: 0, end: 100 }, 656),
     ).resolves.toEqual([]);
     expect(requestedRanges(fetchMock)).toEqual([prefixRange]);
+  });
+
+  it("retries only the missing chromosome tree suffix after cancellation", async () => {
+    const fetchMock = installFixtureFetch();
+    const treeEnd = Number(parseBbiHeader(fixture).unzoomedDataOffset);
+    const prefixEnd = treeEnd - 8;
+    fetchMock.mockResolvedValueOnce(new Response(fixture.slice(0, prefixEnd), { status: 206 }));
+    const file = createBigWigFile({ url });
+    await file.getZoomLevels();
+    fetchMock.mockClear();
+
+    const region = { chromosome: "chr2", start: 0, end: 100 };
+    const controller = new AbortController();
+    const reason = new DOMException("cancelled during chromosome lookup", "AbortError");
+    const serve = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementationOnce((input, init) => {
+      controller.abort(reason);
+      return serve(input, init);
+    });
+    await expect(file.read(region, { signal: controller.signal })).rejects.toBe(reason);
+    await expect(file.read(region)).resolves.toEqual(recordsForRegion("chr2", 0, 100));
+    const suffix = `bytes=${prefixEnd}-${treeEnd - 1}`;
+    expect(requestedRanges(fetchMock).slice(0, 2)).toEqual([suffix, suffix]);
+  });
+
+  it("can retry a lookup if the metadata response contained a corrupt chromosome tree", async () => {
+    const fetchMock = installFixtureFetch();
+    const prefix = Uint8Array.from(fixture.subarray(0, 2048));
+    prefix[Number(parseBbiHeader(fixture).chromosomeTreeOffset)] ^= 1;
+    fetchMock.mockResolvedValueOnce(new Response(prefix, { status: 206 }));
+    const file = createBigWigFile({ url });
+    await file.getZoomLevels();
+    const region = { chromosome: "chr1", start: 0, end: 100 };
+    await expect(file.read(region)).rejects.toThrow("Invalid chromosome B+ tree magic");
+    expect(requestedRanges(fetchMock)).toEqual(["bytes=0-2047"]);
+    await expect(file.read(region)).resolves.toEqual(recordsForRegion("chr1", 0, 100));
   });
 
   it("retries failed or aborted root bootstraps without poisoning the root cache", async () => {

@@ -551,7 +551,7 @@ describe("browser settings workflows", () => {
     }
   });
 
-  it("shades the track whose settings show, in the window or where the host says", async () => {
+  it("shades a track on control hover or while its settings are open", async () => {
     const tracks = ["first", "second"].map((id) =>
       signalModule.create({
         base: { id, title: id === "first" ? "First" : "Second" },
@@ -565,7 +565,16 @@ describe("browser settings workflows", () => {
         .filter((track) => track.querySelector(':scope > rect[fill-opacity="0.25"]'))
         .map((track) => track.getAttribute("data-track-id"));
 
+    // jsdom does not synthesize enter and leave when crossing the controls.
+    const controls = container!.querySelector(
+      '[aria-label="Move or configure track First"]',
+    )!.parentElement!;
     expect(shaded()).toEqual([]);
+    await act(async () => controls.dispatchEvent(new MouseEvent("mouseenter")));
+    expect(shaded()).toEqual(["first"]);
+    await act(async () => controls.dispatchEvent(new MouseEvent("mouseleave")));
+    expect(shaded()).toEqual([]);
+
     await openSettings("Second");
     expect(shaded()).toEqual(["second"]);
     await act(async () =>

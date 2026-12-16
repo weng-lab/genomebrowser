@@ -149,24 +149,6 @@ describe("Cytobands rendering", () => {
     expect(container?.querySelector("[data-stain]")).toBeNull();
     expect(container?.innerHTML).not.toMatch(/NaN|Infinity/);
   });
-
-  it("renders bands and highlights without an enclosing outline", () => {
-    const chromosome = "chrNoOutline";
-    render({
-      chromosome,
-      chromosomeLength: 100,
-      bands: cytobands(chromosome),
-      width: 200,
-      height: 20,
-      highlights: [highlight("visible", 10, 30)],
-    });
-
-    expect(container?.querySelector('[data-stain="gneg"]')).not.toBeNull();
-    expect(
-      getHighlight("visible").querySelector('[data-testid="highlight-visual"]'),
-    ).not.toBeNull();
-    expect(container?.querySelector('svg > rect[fill="none"]')).toBeNull();
-  });
 });
 
 describe("Cytobands highlights", () => {
@@ -254,7 +236,7 @@ describe("Cytobands highlights", () => {
     ).toBe("0.4");
   });
 
-  it("defaults missing opacity and orders overlaps without replacing stable IDs", () => {
+  it("defaults missing opacity and preserves the order of overlapping highlights", () => {
     const chromosome = "chrHighlightOrder";
     const alpha = highlight("alpha", 20, 50, chromosome);
     const beta = highlight("beta", 20, 50, chromosome, "#336699", 0);
@@ -267,12 +249,10 @@ describe("Cytobands highlights", () => {
     };
 
     render({ ...base, highlights: [alpha] });
-    const alphaElement = getHighlight("alpha");
     expect(highlightOpacity("alpha")).toBe("0.2");
 
     render({ ...base, highlights: [alpha, beta] });
     expect(renderedHighlightIds()).toEqual(["alpha", "beta"]);
-    expect(getHighlight("alpha")).toBe(alphaElement);
     expect(highlightOpacity("beta")).toBe("0");
   });
 

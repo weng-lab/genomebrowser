@@ -1,4 +1,4 @@
-import type { GenomicRegion, TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
+import type { GenomicRegion, TrackFetchContext } from "@weng-lab/genomebrowser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const reader = vi.hoisted(() => ({
@@ -13,19 +13,9 @@ vi.mock("@weng-lab/genomic-reader", () => ({
   createTwoBitFile: reader.createTwoBitFile,
 }));
 
-import { dynseqModule } from "../../src/dynseq";
-import { fetchDynseq } from "../../src/dynseq/fetch";
-import type { DynseqConfig } from "../../src/dynseq/schema";
-
-function createResources(): TrackResources {
-  const map = new Map<string, unknown>();
-  return {
-    get: <T>(key: string) => map.get(key) as T | undefined,
-    set: (key, value) => void map.set(key, value),
-    delete: (key) => void map.delete(key),
-    clear: () => map.clear(),
-  };
-}
+import { dynseqModule } from "@weng-lab/genomebrowser-tracks/dynseq";
+import type { DynseqConfig } from "@weng-lab/genomebrowser-tracks/dynseq";
+import { createResources } from "../trackResources";
 
 const region: GenomicRegion = { chromosome: "chr1", start: 100, end: 110 };
 
@@ -62,17 +52,6 @@ beforeEach(() => {
 });
 
 describe("dynseq module", () => {
-  it("creates with documented defaults", () => {
-    const track = dynseqModule.create({
-      base: { id: "phylop", title: "phyloP" },
-      config: {
-        url: "https://example.test/scores.bw",
-        twoBitUrl: "https://example.test/genome.2bit",
-      },
-    });
-    expect(track.base).toMatchObject({ display: "full", height: 80, color: "#2266aa" });
-  });
-
   it("requires both a score file and a reference", () => {
     expect(() =>
       dynseqModule.create({
@@ -89,9 +68,8 @@ describe("dynseq fetching", () => {
     const sequences = [{ chromosome: "chr1", start: 100, end: 110, sequence: "ACGTacgtAC" }];
     reader.readBigWig.mockResolvedValue(scores);
     reader.readTwoBit.mockResolvedValue(sequences);
-    const data = await fetchDynseq(createContext());
-    expect(data.signal).toBe(scores);
-    expect(data.sequence).toBe(sequences);
+    const data = await dynseqModule.fetch(createContext());
+    expect(data).toEqual({ signal: scores, sequence: sequences });
   });
 
   it("reads source values rather than a zoom summary", async () => {
@@ -102,7 +80,7 @@ describe("dynseq fetching", () => {
     const file = { read: reader.readBigWig, readZoomLevel: vi.fn(), getZoomLevels: vi.fn() };
     reader.createBigWigFile.mockReturnValue(file);
 
-    await fetchDynseq(createContext());
+    await dynseqModule.fetch(createContext());
     expect(file.read).toHaveBeenCalledWith(region, { signal: undefined });
     expect(file.readZoomLevel).not.toHaveBeenCalled();
     expect(file.getZoomLevels).not.toHaveBeenCalled();
@@ -112,7 +90,7 @@ describe("dynseq fetching", () => {
     const scores = [{ kind: "value", chromosome: "chr1", start: 100, end: 101, value: 1 }];
     reader.readBigWig.mockResolvedValue(scores);
     reader.readTwoBit.mockResolvedValue([]);
-    expect(await fetchDynseq(createContext())).toEqual({ signal: scores, sequence: [] });
+    expect(await dynseqModule.fetch(createContext())).toEqual({ signal: scores, sequence: [] });
   });
 
   it.each(["wide", "dense"])(
@@ -134,7 +112,7 @@ describe("dynseq fetching", () => {
         readZoomLevel: vi.fn().mockResolvedValue(summaries),
       };
       reader.createBigWigFile.mockReturnValue(file);
-      const data = await fetchDynseq({
+      const data = await dynseqModule.fetch({
         ...context,
         demand,
         track: {
@@ -169,23 +147,14 @@ describe("dynseq fetching", () => {
     for (let request = 0; request < 2; request++) {
       abortedReads.length = 0;
       const controller = new AbortController();
-      const fetching = fetchDynseq({ ...createContext(resources), signal: controller.signal });
+      const fetching = dynseqModule.fetch({
+        ...createContext(resources),
+        signal: controller.signal,
+      });
       controller.abort();
       await expect(fetching).rejects.toMatchObject({ name: "AbortError" });
       expect(abortedReads).toEqual([controller.signal, controller.signal]);
     }
-    expect(reader.createBigWigFile).toHaveBeenCalledTimes(1);
-    expect(reader.createTwoBitFile).toHaveBeenCalledTimes(1);
-  });
-
-  it("reuses one reader per source across reads", async () => {
-    reader.readBigWig.mockResolvedValue([]);
-    reader.readTwoBit.mockResolvedValue([
-      { chromosome: "chr1", start: 100, end: 110, sequence: "ACGTACGTAC" },
-    ]);
-    const resources = createResources();
-    await fetchDynseq(createContext(resources));
-    await fetchDynseq(createContext(resources));
     expect(reader.createBigWigFile).toHaveBeenCalledTimes(1);
     expect(reader.createTwoBitFile).toHaveBeenCalledTimes(1);
   });

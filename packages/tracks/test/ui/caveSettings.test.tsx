@@ -7,7 +7,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CaveSettings } from "../../src/cave/settings";
+
+const CaveSettings = caveModule.settingsComponent!;
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -30,34 +31,12 @@ afterEach(() => {
 });
 
 describe("CAVE settings", () => {
-  it("renders controlled inputs for every CAVE config option", () => {
-    renderSettings();
-
-    expect(container?.textContent).toContain("CAVE dataset");
-    expect(container?.textContent).toContain("Signal colors");
-    expect(getSelect("Neurotransmitter").textContent).toBe("GABA");
-    expect(getSelect("Age").textContent).toBe("Early adulthood");
-    expect(getInput("Top color").value).toBe("#D9D9FF");
-    expect(getInput("Bottom color").value).toBe("#3333FF");
-  });
-
-  it("groups dataset selectors and signal colors into semantic rows", () => {
-    renderSettings();
-
-    expect(getFieldContainer(getSelect("Neurotransmitter")).parentElement).toBe(
-      getFieldContainer(getSelect("Age")).parentElement,
-    );
-    expect(getFieldContainer(getInput("Top color")).parentElement).toBe(
-      getFieldContainer(getInput("Bottom color")).parentElement,
-    );
-    const colorRow = getFieldContainer(getInput("Top color")).parentElement as HTMLElement;
-    expect(getComputedStyle(colorRow).display).toBe("flex");
-    expect(getComputedStyle(colorRow).flexWrap).toBe("nowrap");
-  });
-
   it("updates dataset selections and validated concrete colors", async () => {
     const updateTrack = renderSettings();
 
+    expect(getSelect("Age").textContent).toBe("Early adulthood");
+    expect(getInput("Top color").value).toBe("#D9D9FF");
+    expect(getInput("Bottom color").value).toBe("#3333FF");
     await chooseOption("Neurotransmitter", "GLU");
     await chooseOption("Age", "Late childhood");
     updateInput("Top color", "#112233");
@@ -129,14 +108,6 @@ function getSelect(label: string) {
     throw new Error(`Could not find select labeled ${label}`);
   }
   return select;
-}
-
-function getFieldContainer(control: Element) {
-  const field = control.closest<HTMLElement>(".MuiFormControl-root");
-  if (!field) {
-    throw new Error("Could not find field container");
-  }
-  return field;
 }
 
 async function chooseOption(label: string, optionLabel: string) {

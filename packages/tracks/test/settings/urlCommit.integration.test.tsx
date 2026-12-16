@@ -1,72 +1,65 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
-import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
+import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
+import { hoverSignal } from "../core/signalHover";
+import { mountTrack } from "../mountTrack";
+import type { MountedTrack } from "../mountTrack";
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
+const region = { chromosome: "chr1", start: 0, end: 100 };
+const track = { base: { id: "track", title: "Track" }, config: { url: "first" } };
 
-it("keeps URL drafts out of the active source and fetcher until Set is clicked", async () => {
-  vi.useFakeTimers();
-  const fetch = vi.fn(async () => ({ records: [] }));
-  const useBrowserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 0, end: 1000 },
-    trackWidth: 800,
-  });
-  const useTrackStore = createTrackStore({
-    modules: [{ ...bigWigModule, fetch }],
-    tracks: [
-      bigWigModule.create({
-        base: { id: "signal", title: "Signal" },
-        config: { url: "YOUR_URL_HERE" },
-      }),
-    ],
-  });
-  const settingsTrackId = "signal";
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  try {
-    await act(async () =>
-      root.render(
-        <GenomeBrowser sizing="fixed" browserStore={useBrowserStore} trackStore={useTrackStore} />,
-      ),
+async function changeSource(view: MountedTrack, fetch: Mock) {
+  const dialog = await view.openSettings();
+  const input = dialog.querySelector<HTMLInputElement>('input[type="url"]')!;
+  const source = () => view.trackStore.getState().getTrack("track")?.config.url;
+  await view.settle(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      input,
+      "second",
     );
-    await act(async () => {
-      container
-        .querySelector(
-          `[aria-label="Settings for ${useTrackStore.getState().getTrack(settingsTrackId)!.base.title}"]`,
-        )
-        ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
-    const input = document.querySelector<HTMLInputElement>('input[type="url"]')!;
-    const set = document.querySelector<HTMLButtonElement>('button[aria-label="Set URL"]')!;
-    const initialFetchCount = fetch.mock.calls.length;
-    expect(initialFetchCount).toBeGreaterThan(0);
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
-        input,
-        "YOUR_OTHER_URL_HERE",
-      );
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => {
-      input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      await vi.advanceTimersByTimeAsync(1000);
-    });
-    expect(input.value).toBe("YOUR_OTHER_URL_HERE");
-    expect(useTrackStore.getState().getTrack("signal")?.config.url).toBe("YOUR_URL_HERE");
-    expect(fetch).toHaveBeenCalledTimes(initialFetchCount);
-    await act(async () => set.click());
-    expect(useTrackStore.getState().getTrack("signal")?.config.url).toBe("YOUR_OTHER_URL_HERE");
-    expect(fetch).toHaveBeenCalledTimes(initialFetchCount + 1);
-  } finally {
-    await act(async () => root.unmount());
-    container.remove();
-    vi.useRealTimers();
-  }
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await view.settle(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  });
+  expect(input.value).toBe("second");
+  expect(source()).toBe("first");
+  expect(fetch).toHaveBeenCalledOnce();
+
+  await view.settle(() =>
+    dialog.querySelector<HTMLButtonElement>('button[aria-label="Set URL"]')!.click(),
+  );
+  expect(source()).toBe("second");
+}
+
+it("keeps a BigWig draft out of the fetcher until Set, then shows the new signal", async () => {
+  const fetch = vi.fn<typeof bigWigModule.fetch>(async ({ track }) => [
+    { kind: "value", ...region, value: track.config.url === "first" ? 2 : 7 },
+  ]);
+  const view = await mountTrack({ module: { ...bigWigModule, fetch }, track, region, width: 100 });
+  expect(await hoverSignal(view, 10, 100)).toBe("Signal2.00");
+  await changeSource(view, fetch);
+  expect(fetch.mock.calls.map(([{ track }]) => track.config.url)).toEqual(["first", "second"]);
+  expect(await hoverSignal(view, 10, 100)).toBe("Signal7.00");
+});
+
+it("applies a BigBed source change to the plotted intervals", async () => {
+  const fetch = vi.fn<typeof bigBedModule.fetch>(async ({ track }) => [
+    {
+      ...region,
+      fields: [],
+      name: track.config.url,
+      score: track.config.url === "first" ? undefined : 2.5,
+    },
+  ]);
+  const view = await mountTrack({ module: { ...bigBedModule, fetch }, track, region });
+  const hoverInterval = () =>
+    view.hover(view.content.querySelector('rect:not([fill="transparent"])')!);
+  expect(await hoverInterval()).toBe("firstLocationchr1:1–100");
+  await changeSource(view, fetch);
+  expect(fetch.mock.calls.map(([{ track }]) => track.config.url)).toEqual(["first", "second"]);
+  expect(await hoverInterval()).toBe("secondLocationchr1:1–100Score2.5");
 });

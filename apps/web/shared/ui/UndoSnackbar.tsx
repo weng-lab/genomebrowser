@@ -31,6 +31,8 @@ type UndoSnackbarProps = {
   focusAfterUndo?: () => HTMLElement | null | undefined;
   /** Where along the bottom the offer sits, such as clear of a side panel's buttons. */
   horizontal?: "left" | "center";
+  /** Another action offered before Undo, such as going to what was changed. It ends the offer. */
+  action?: { label: string; onClick: () => void };
 };
 
 /**
@@ -45,6 +47,7 @@ export function UndoSnackbar({
   onClose,
   focusAfterUndo,
   horizontal = "left",
+  action,
 }: UndoSnackbarProps) {
   // The last offer stays while it fades out.
   const [shown, setShown] = useState({ id, message });
@@ -80,11 +83,18 @@ export function UndoSnackbar({
         onClose={close}
         anchorOrigin={{ vertical: "bottom", horizontal }}
         action={
-          <UndoButton
-            onUndo={onUndo}
-            onKeyboardFocus={setFocused}
-            focusAfterUndo={focusAfterUndo}
-          />
+          <>
+            {action && (
+              <Button size="small" onClick={action.onClick}>
+                {action.label}
+              </Button>
+            )}
+            <UndoButton
+              onUndo={onUndo}
+              onKeyboardFocus={setFocused}
+              focusAfterUndo={focusAfterUndo}
+            />
+          </>
         }
       />
     </Portal>

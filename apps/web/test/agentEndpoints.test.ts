@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // Import first: it configures Clerk offline before the app's server modules load.
 import { authenticate, sessionToken, signIn } from "./clerkServer";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import type { JsonSchemaType } from "@modelcontextprotocol/client";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/client/validators/ajv";
 import { readCommandStream, testRedisUrl } from "./redis";
 import { issueBindProof } from "../features/agent/server/bindProof";
 import { browserCommands } from "../features/browser/commands";
@@ -145,6 +147,30 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
     await client.close();
   });
 
+  it("requires one set_region input and rejects mixed coordinates and BED text", async () => {
+    const sessionId = await createSession("user_alice");
+    const client = await agent("user_alice");
+    const { tools } = await client.listTools();
+    const tool = tools.find(({ name }) => name === "set_region")!;
+    const validate = new AjvJsonSchemaValidator().getValidator(tool.inputSchema as JsonSchemaType);
+    const numeric = { chromosome: "chr1", start: 1000, end: 2000 };
+    const display = "chr1:1,001-2,000";
+    expect(validate({ sessionId, region: display }).valid).toBe(true);
+    expect(validate({ sessionId, region: numeric }).valid).toBe(true);
+    for (const args of [
+      { sessionId },
+      { sessionId, region: display, ...numeric },
+      { sessionId, region: { ...numeric, display } },
+      { sessionId, region: "chr1 1000 2000" },
+    ]) {
+      expect(validate(args).valid).toBe(false);
+      expect(await client.callTool({ name: tool.name, arguments: args })).toMatchObject({
+        isError: true,
+      });
+    }
+    await client.close();
+  });
+
   it("runs browser-only tools in the owner's tab and returns the tab's result", async () => {
     const id = await createSession("user_alice");
     const tab = await openTab("user_alice", id);
@@ -242,7 +268,7 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
 
     const updated = await client.callTool({
       name: "set_region",
-      arguments: { sessionId: id, region: { chromosome: "chr2", start: 500, end: 1500 } },
+      arguments: { sessionId: id, region: "chr2:501-1,500" },
     });
     expect(updated).toMatchObject({
       structuredContent: {

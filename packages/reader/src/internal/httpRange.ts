@@ -61,21 +61,61 @@ function parseContentRange(contentRange: string | null): ParsedContentRange | un
 function validateContentRange(
   contentRange: ParsedContentRange | undefined,
   offset: bigint,
-  end: bigint,
-): bigint | undefined {
+  minEnd: bigint,
+  maxEnd = minEnd,
+): void {
   if (contentRange === undefined) {
-    return undefined;
+    return;
   }
-  if (contentRange.start !== offset || contentRange.end !== end) {
+  if (contentRange.start !== offset || contentRange.end < minEnd || contentRange.end > maxEnd) {
     throw new Error("Partial response does not match the requested byte range");
   }
-  return contentRange.completeLength;
 }
 
 function retainResourceSize(resourceSize: bigint | undefined, options?: ExactRangeOptions): void {
   if (resourceSize !== undefined && options?.metadata !== undefined) {
     options.metadata.resourceSize ??= resourceSize;
   }
+}
+
+async function fetchRange(
+  url: string,
+  { offset, end, minEnd = end }: { offset: bigint; end: bigint; minEnd?: bigint },
+  signal?: AbortSignal,
+): Promise<{ body: ArrayBuffer; contentRange: ParsedContentRange | undefined }> {
+  signal?.throwIfAborted();
+  const response = await fetch(url, {
+    headers: { Range: `bytes=${offset}-${end}` },
+    // Cached 206 responses can contain corrupt bytes even when status and length match.
+    cache: "no-store",
+    signal,
+  });
+
+  let contentRange: ParsedContentRange | undefined;
+  try {
+    signal?.throwIfAborted();
+    if (response.status !== 206) {
+      throw new HttpStatusError(
+        `Expected a 206 Partial Content response, received ${response.status}`,
+        response.status,
+      );
+    }
+    if (response.headers.has("Content-Encoding")) {
+      throw new Error("Partial response must not use Content-Encoding");
+    }
+    contentRange = parseContentRange(response.headers.get("Content-Range"));
+    validateContentRange(contentRange, offset, minEnd, end);
+    signal?.throwIfAborted();
+  } catch (error) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // A failed cancellation must not replace the original response or abort error.
+    }
+    throw error;
+  }
+
+  return { body: await response.arrayBuffer(), contentRange };
 }
 
 export async function readExactRange(
@@ -86,30 +126,7 @@ export async function readExactRange(
 ): Promise<Uint8Array> {
   const signal = options?.signal;
   const { end, byteLength } = validateRange(offset, length);
-  signal?.throwIfAborted();
-
-  const response = await fetch(url, {
-    headers: { Range: `bytes=${offset}-${end}` },
-    // Cached 206 responses can contain corrupt bytes even when status and length match.
-    cache: "no-store",
-    signal,
-  });
-  signal?.throwIfAborted();
-
-  if (response.status !== 206) {
-    throw new HttpStatusError(
-      `Expected a 206 Partial Content response, received ${response.status}`,
-      response.status,
-    );
-  }
-  if (response.headers.has("Content-Encoding")) {
-    throw new Error("Partial response must not use Content-Encoding");
-  }
-  const contentRange = parseContentRange(response.headers.get("Content-Range"));
-  const resourceSize = validateContentRange(contentRange, offset, end);
-
-  signal?.throwIfAborted();
-  const body = await response.arrayBuffer();
+  const { body, contentRange } = await fetchRange(url, { offset, end }, signal);
   signal?.throwIfAborted();
 
   if (body.byteLength !== byteLength) {
@@ -118,7 +135,7 @@ export async function readExactRange(
     );
   }
 
-  retainResourceSize(resourceSize, options);
+  retainResourceSize(contentRange?.completeLength, options);
 
   return new Uint8Array(body);
 }
@@ -140,28 +157,8 @@ export async function readBoundedRange(
   }
 
   const signal = options?.signal;
-  signal?.throwIfAborted();
-  const response = await fetch(url, {
-    headers: { Range: `bytes=${offset}-${end}` },
-    // Cached 206 responses can contain corrupt bytes even when status and length match.
-    cache: "no-store",
-    signal,
-  });
-  signal?.throwIfAborted();
-
-  if (response.status !== 206) {
-    throw new HttpStatusError(
-      `Expected a 206 Partial Content response, received ${response.status}`,
-      response.status,
-    );
-  }
-  if (response.headers.has("Content-Encoding")) {
-    throw new Error("Partial response must not use Content-Encoding");
-  }
-  const contentRange = parseContentRange(response.headers.get("Content-Range"));
-
-  signal?.throwIfAborted();
-  const body = await response.arrayBuffer();
+  const minEnd = offset + minLength - 1n;
+  const { body, contentRange } = await fetchRange(url, { offset, end, minEnd }, signal);
   signal?.throwIfAborted();
 
   if (body.byteLength < minimumByteLength || body.byteLength > maximumByteLength) {
@@ -170,8 +167,9 @@ export async function readBoundedRange(
     );
   }
 
+  // A bounded response can end early at EOF, but its header must still match the body.
   const responseEnd = offset + BigInt(body.byteLength) - 1n;
-  const resourceSize = validateContentRange(contentRange, offset, responseEnd);
-  retainResourceSize(resourceSize, options);
+  validateContentRange(contentRange, offset, responseEnd);
+  retainResourceSize(contentRange?.completeLength, options);
   return new Uint8Array(body);
 }

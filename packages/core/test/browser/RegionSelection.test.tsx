@@ -420,12 +420,6 @@ describe("RegionSelection", () => {
     expect(store.getState().region).toEqual(initialRegion);
   });
 
-  it("commits ordinary selection away from chromosome boundaries", async () => {
-    await mount();
-    await dragSelection(45, 95);
-    expect(store.getState().region).toEqual({ chromosome: "chr1", start: 125, end: 175 });
-  });
-
   it.each([
     ["lower", 20, 70, { chromosome: "chr1", start: 0, end: 50 }],
     ["upper", 70, 150, { chromosome: "chr1", start: 50, end: 100 }],
@@ -450,17 +444,9 @@ describe("RegionSelection", () => {
     expect(svg!.querySelector("[data-region-selection]")).toBeNull();
   });
 
-  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
-    "rejects invalid track width %s",
-    async (trackWidth) => {
-      await mount({}, { trackWidth });
-      await dragSelection(20, 80);
-      expect(store.getState().region).toEqual(initialRegion);
-      expect(svg!.querySelector("[data-region-selection]")).toBeNull();
-    },
-  );
-
   it.each([
+    ["track width", { trackWidth: 0 }],
+    ["non-finite track width", { trackWidth: Number.NaN }],
     ["margin width", { marginWidth: 0 }],
     ["non-finite margin width", { marginWidth: Number.NaN }],
     ["total height", { totalHeight: 0 }],

@@ -1,32 +1,14 @@
-import type { TrackRuntimeContext } from "@weng-lab/genomebrowser";
-import { StandardRepeatMaskerTooltip } from "./standard/tooltip";
 import { BigRmskTooltip, BigRmskSummaryTooltip } from "./joined/tooltip";
-import { standardConfig, joinedConfig } from "./schema";
-import type { RepeatMaskerConfig } from "./schema";
+import { StandardRepeatMaskerTooltip } from "./standard/tooltip";
 import type { RepeatMaskerItem } from "./types";
 
-export function RepeatMaskerTooltip({
-  item,
-  context,
-}: {
-  item: RepeatMaskerItem;
-  context: TrackRuntimeContext<RepeatMaskerConfig>;
-}) {
-  if ("kind" in item && item.kind === "joined-summary") {
-    return (
-      <BigRmskSummaryTooltip
-        item={item}
-        context={{ ...context, config: joinedConfig(context.config) }}
-      />
-    );
-  }
+export function RepeatMaskerTooltip({ item }: { item: RepeatMaskerItem }) {
   // Identify the hovered result itself, even if the view changed since hover began.
-  return "alignedBlocks" in item ? (
-    <BigRmskTooltip item={item} context={{ ...context, config: joinedConfig(context.config) }} />
-  ) : (
-    <StandardRepeatMaskerTooltip
-      item={item}
-      context={{ ...context, config: standardConfig(context.config) }}
-    />
-  );
+  if ("alignedBlocks" in item) {
+    return <BigRmskTooltip item={item} />;
+  }
+  if (item.kind === "joined-summary") {
+    return <BigRmskSummaryTooltip item={item} />;
+  }
+  return <StandardRepeatMaskerTooltip item={item} />;
 }

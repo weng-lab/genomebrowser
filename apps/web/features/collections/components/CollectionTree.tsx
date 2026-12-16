@@ -7,8 +7,10 @@ import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import Divider from "@mui/material/Divider";
 import Typography from "@mui/material/Typography";
+import { useSimpleTreeViewApiRef } from "@mui/x-tree-view/hooks";
 import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
-import { TreeItem } from "@mui/x-tree-view/TreeItem";
+import { TreeItem, treeItemClasses } from "@mui/x-tree-view/TreeItem";
+import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { useCollections } from "../CollectionsProvider";
 import { libraryGroups } from "../library";
@@ -58,7 +60,12 @@ export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
     })),
   }));
   return (
-    <Box component="nav" aria-label="Tracks and collections" sx={{ px: 1, py: 1 }}>
+    // The panel leaves scrolling to its content; an open group can be taller than the page.
+    <Box
+      component="nav"
+      aria-label="Tracks and collections"
+      sx={{ px: 1, py: 1, flexGrow: 1, minHeight: 0, overflowY: "auto" }}
+    >
       {status !== "signed-out" && (
         <>
           <TreeSection
@@ -86,7 +93,9 @@ export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
 
 /**
  * A section's header, which shows the whole section, then its collections as a tree, or groups
- * of them. Groups start open; their arrows close and open them, and their names show them.
+ * of them. Groups start closed, as the Library has dozens of collections; their arrows close and
+ * open them, and their names show them. Whatever the page shows, however it was chosen, opens
+ * the group it's in and scrolls into view.
  */
 function TreeSection({
   header,
@@ -105,6 +114,33 @@ function TreeSection({
 }) {
   const selected = itemId(view);
   const all = items.flatMap((item) => [item, ...(item.children ?? [])]);
+  const apiRef = useSimpleTreeViewApiRef();
+  // Its own ID from the first render, so items can be found to scroll to when the page opens.
+  const treeId = useId();
+  /** The group to open so `id` shows: its own group, or itself when it is a group. */
+  const groupFor = (id: string) =>
+    items.find(
+      (item) =>
+        item.children &&
+        (itemId(item.view) === id || item.children.some((child) => itemId(child.view) === id)),
+    );
+  // The groups as the user last left them open, and what the page showed then. Whatever the
+  // page shows since, however it was chosen, opens its group too, until the user opens or closes
+  // one; closing it keeps it closed.
+  const [opened, setOpened] = useState<{ groups: readonly string[]; at?: string }>({
+    groups: [],
+  });
+  const group = groupFor(selected);
+  const revealed = opened.at === selected || !group ? undefined : itemId(group.view);
+  const expanded =
+    revealed && !opened.groups.includes(revealed) ? [...opened.groups, revealed] : opened.groups;
+  const shown = all.some((item) => itemId(item.view) === selected);
+  useEffect(() => {
+    const tree = apiRef.current;
+    if (shown) {
+      tree?.getItemDOMElement(selected)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [apiRef, selected, shown]);
   return (
     <>
       <ButtonBase
@@ -132,16 +168,22 @@ function TreeSection({
       </ButtonBase>
       <SimpleTreeView
         aria-label={title}
-        selectedItems={all.some((item) => itemId(item.view) === selected) ? selected : null}
-        onSelectedItemsChange={(_, id) => {
+        selectedItems={shown ? selected : null}
+        onSelectedItemsChange={(event, id) => {
+          // A group's arrow only opens and closes it; its click reaches the item too.
+          const target = event?.target;
+          if (target instanceof Element && target.closest(`.${treeItemClasses.iconContainer}`)) {
+            return;
+          }
           const item = all.find((each) => itemId(each.view) === id);
           if (item) {
             onSelect(item.view);
           }
         }}
-        defaultExpandedItems={items
-          .filter(({ children }) => children)
-          .map(({ view }) => itemId(view))}
+        apiRef={apiRef}
+        id={treeId}
+        expandedItems={expanded}
+        onExpandedItemsChange={(_, ids) => setOpened({ groups: ids, at: selected })}
         expansionTrigger="iconContainer"
       >
         {items.map((item) => (

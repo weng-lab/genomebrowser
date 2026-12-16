@@ -1,3 +1,6 @@
+import type { GenomicRegion } from "@weng-lab/genomebrowser";
+import type { TrackTooltipRow } from "./trackTooltip";
+
 const signalFormatter = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -39,4 +42,25 @@ export function formatOptionalBedValue(value: number | string | undefined) {
 export function formatGenomicInterval(start: number, end: number, chromosome?: string) {
   const interval = `${coordinateFormatter.format(start + 1)}–${coordinateFormatter.format(end)}`;
   return chromosome ? `${chromosome}:${interval}` : interval;
+}
+
+/** Common BED fields, omitting missing strand and score values. */
+export function bedTooltipRows(
+  item: GenomicRegion & { strand?: string; score?: number | string },
+): TrackTooltipRow[] {
+  const location = formatGenomicInterval(
+    item.start,
+    item.end,
+    formatOptionalBedValue(item.chromosome),
+  );
+  const strand = formatOptionalBedValue(item.strand);
+  const score = formatOptionalBedValue(item.score);
+  const rows = [{ label: "Location", value: location }];
+  if (strand) {
+    rows.push({ label: "Strand", value: strand });
+  }
+  if (score) {
+    rows.push({ label: "Score", value: score });
+  }
+  return rows;
 }

@@ -1,5 +1,3 @@
-import MenuItem from "@mui/material/MenuItem";
-import TextField from "@mui/material/TextField";
 import type {
   TrackBaseUpdate,
   TrackMutationResult,
@@ -8,6 +6,7 @@ import type {
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { TrackSettingsColorField } from "./trackSettingsColorField";
+import { TrackSettingsSelectField } from "./trackSettingsSelectField";
 import { TrackSettingsTextField } from "./trackSettingsTextField";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";
 import { TrackSettingsSection } from "./trackSettingsSection";
@@ -48,25 +47,16 @@ export function TrackBaseSettings({
       </TrackSettingsFieldRow>
       {displayOptions.length > 1 && (
         <TrackSettingsFieldRow>
-          <TextField
-            select
-            fullWidth
+          <TrackSettingsSelectField
             label="Display mode"
-            size="small"
             value={track.base.display}
-            error={displayError !== undefined}
-            helperText={displayError}
-            onChange={(event) => {
-              const result = updateTrack({ base: { display: event.target.value } });
+            options={displayOptions}
+            error={displayError}
+            onChange={(display) => {
+              const result = updateTrack({ base: { display } });
               setDisplayError(result.ok ? undefined : result.error);
             }}
-          >
-            {displayOptions.map((option) => (
-              <MenuItem key={option} value={option}>
-                {option}
-              </MenuItem>
-            ))}
-          </TextField>
+          />
         </TrackSettingsFieldRow>
       )}
       {children}

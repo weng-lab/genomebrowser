@@ -10,7 +10,6 @@ import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import * as publicApi from "../../src/lib";
 import {
   createBrowserStore,
   createTrackStore,
@@ -65,10 +64,7 @@ async function render(content: ReactNode) {
 }
 
 describe("useGenomeBrowser", () => {
-  it("replaces the three context exports and reports a missing provider", () => {
-    expect(publicApi).not.toHaveProperty("useBrowserStore");
-    expect(publicApi).not.toHaveProperty("useTrackStore");
-    expect(publicApi).not.toHaveProperty("useTrackStoreApi");
+  it("reports a missing provider", () => {
     function Orphan() {
       useGenomeBrowser();
       return null;

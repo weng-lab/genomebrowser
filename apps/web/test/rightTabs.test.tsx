@@ -205,32 +205,21 @@ it("tells the page which tab shows, and none while the panel is hidden", () => {
   expect(shownTab()).toBe("item/a");
 });
 
-it("opens a tab in the hidden panel's launcher place and shows the panel", () => {
+it("shows requested tabs once, including when the panel was hidden", () => {
   render();
   clickText("Open settings");
   expect(panelHidden()).toBe(false);
   expect(tabs()).toEqual(["Settings"]);
-});
 
-it("opens another tab once however often it is asked", () => {
-  setup();
-  expect(tabs()).toEqual(["Assist"]);
-  expect(shownContent()).toBe("Assist 0");
-
-  clickText("Open settings");
-  clickText("Open settings");
-  expect(tabs()).toEqual(["Assist", "Settings"]);
-  expect(selected()).toBe("Settings");
-  expect(shownContent()).toBe("Settings 0");
-});
-
-it("opens a tab and shows the panel after the panel was hidden", () => {
-  setup();
+  click(mainButton);
   click(panelToggle);
   expect(panelHidden()).toBe(true);
   clickText("Open settings");
+  clickText("Open settings");
   expect(panelHidden()).toBe(false);
+  expect(tabs()).toEqual(["Settings", "Assist"]);
   expect(selected()).toBe("Settings");
+  expect(shownContent()).toBe("Settings 0");
 });
 
 it("keeps open tabs' state while another shows, and discards it when a tab closes", () => {
@@ -286,18 +275,6 @@ it("shows the next tab when the shown one closes, then the launcher, and hides t
   expect(tabs()).toEqual(["Assist"]);
 });
 
-it("closes the focused tab with Delete and focuses the tab that shows next", () => {
-  setup();
-  clickText("Open settings");
-  const settings = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
-  settings.focus();
-  act(() => {
-    settings.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
-  });
-  expect(tabs()).toEqual(["Assist"]);
-  expect(document.activeElement?.textContent).toBe("Assist");
-});
-
 it("shows the closed tab's visible neighbor after another open tab drops out of the page", () => {
   setup();
   clickText("Open download");
@@ -349,30 +326,25 @@ it("keeps a tab closed whose id the page stopped offering, when it offers it aga
   expect(tabs()).toEqual(["Assist"]);
 });
 
-it("closes one tab while Delete is held, not each tab that takes focus after it", () => {
-  setup();
-  clickText("Open settings");
-  const settings = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
-  settings.focus();
-  pressDelete(settings);
-  act(() => {
-    document.activeElement!.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Delete", repeat: true, bubbles: true }),
-    );
-  });
-  expect(tabs()).toEqual(["Assist"]);
-});
-
-it("closes a tab with Backspace, as a Mac keyboard's delete key sends", () => {
-  setup();
-  clickText("Open settings");
-  const settings = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
-  settings.focus();
-  act(() => {
-    settings.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
-  });
-  expect(tabs()).toEqual(["Assist"]);
-});
+it.each(["Delete", "Backspace"])(
+  "closes one tab on %s, focusing its neighbor even while held",
+  (key) => {
+    setup();
+    clickText("Open settings");
+    const settings = container.querySelectorAll<HTMLElement>('#right-panel [role="tab"]')[1];
+    settings.focus();
+    act(() => {
+      settings.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    expect(document.activeElement?.textContent).toBe("Assist");
+    act(() => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key, repeat: true, bubbles: true }),
+      );
+    });
+    expect(tabs()).toEqual(["Assist"]);
+  },
+);
 
 /** Middle-clicks the tab titled `title`. */
 function middleClick(title: string) {

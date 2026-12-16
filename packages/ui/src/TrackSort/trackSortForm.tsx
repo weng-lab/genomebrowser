@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { TrackSortOptionPicker } from "./trackSortOptionPicker";
 import { applyTrackSort, trackSortValueTypes } from "./trackSortOrder";
 import type { TrackSortDirection, TrackSortOption, TrackSortValueType } from "./trackSortOrder";
+import { TrackSortPreview } from "./trackSortPreview";
 import { TrackSortPriorityList } from "./trackSortPriorityList";
 
 /** One level of a sort, naming its option by ID, so it outlives the option objects. */
@@ -117,9 +118,10 @@ export function TrackSortFormParts({
   });
 
   const valueTypes = JSON.parse(valueTypesKey) as TrackSortValueType[][];
-  const described = options.map(({ id, label }, index) => ({
-    id,
-    label,
+  const described = options.map((option, index) => ({
+    option,
+    id: option.id,
+    label: option.label,
     types: valueTypes[index] ?? [],
   }));
   const rows = levels.flatMap(({ id, direction }) => {
@@ -149,11 +151,7 @@ export function TrackSortFormParts({
     edit((current) => current.map((level) => (level.id === id ? { ...level, direction } : level)));
 
   const apply = () => {
-    const rules = levels.flatMap(({ id, direction }) => {
-      const option = options.find((candidate) => candidate.id === id);
-      return option ? [{ option, direction }] : [];
-    });
-    const result = applyTrackSort(trackStore, rules);
+    const result = applyTrackSort(trackStore, rows);
     // `reorderTracks` can refuse an invalid order; nothing is applied then.
     if (!result.ok) {
       setAppliedOrder(undefined);
@@ -162,19 +160,17 @@ export function TrackSortFormParts({
     }
     setError(undefined);
     setAppliedOrder(trackStore.getState().order);
-    onApplied?.(rules.map(({ option, direction }) => ({ id: option.id, direction })));
+    onApplied?.(rows.map(({ id, direction }) => ({ id, direction })));
   };
 
   const fields = (
     <Stack ref={fieldsRef} spacing={1.5}>
       <Typography variant="body2" color="text.secondary">
-        Add the options to sort by, then drag them to set their priority — tracks group by the top
-        option first, breaking ties with the option below it. Tracks without a value go last.
+        Drag options to set priority. Lower options break ties. Tracks without a value go last.
       </Typography>
       {hasTrackSets && (
         <Typography variant="body2" color="text.secondary">
-          Track sets move together using their first track's values. The order within each set stays
-          the same.
+          Track sets move together using their first track's values.
         </Typography>
       )}
       <TrackSortOptionPicker
@@ -189,6 +185,7 @@ export function TrackSortFormParts({
         onRemove={remove}
         onMovingChange={onMovingChange}
       />
+      <TrackSortPreview trackStore={trackStore} rules={rows} />
       {applied && (
         <Typography component="output" variant="caption" color="text.secondary">
           Order applied.

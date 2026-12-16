@@ -6,7 +6,6 @@ import {
   DenseStandardRepeatMasker,
 } from "./standard/render";
 import { FullBigRmsk, PackedBigRmsk, DenseBigRmsk } from "./joined/render";
-import { standardConfig, joinedConfig } from "./schema";
 import type { RepeatMaskerConfig } from "./schema";
 import type { RepeatMaskerData } from "./types";
 
@@ -44,15 +43,11 @@ function RepeatMaskerRows({ mode, ...props }: Props & { mode: Mode }) {
         [data-repeatmasker-view][data-repeatmasker-arrows="false"] [data-bigrmsk-strand] { display: none; }
       `}</style>
       {data.view === "joined" ? (
-        <Joined {...props} config={joinedConfig(config)} data={data.data} />
+        <Joined {...props} data={data.data} />
       ) : data.view === "joined-summary" ? (
-        <BigRmskSummary {...props} config={joinedConfig(config)} data={data.data} />
+        <BigRmskSummary {...props} data={data.data} />
       ) : (
-        <Standard
-          {...props}
-          config={{ ...standardConfig(config), url: data.url }}
-          data={data.data}
-        />
+        <Standard {...props} data={data.data} />
       )}
     </g>
   );

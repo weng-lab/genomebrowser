@@ -23,12 +23,7 @@ it("reports the BigWig base under the pointer near its right edge", async () => 
     module: bigWigModule,
     track: {
       base: { id: "signal", title: "Signal", color: "#2266aa", height: 40 },
-      config: {
-        url: "YOUR_URL_HERE",
-        fillWithZero: false,
-        showClampIndicators: true,
-        clampIndicatorColor: "#ff0000",
-      },
+      config: { url: "YOUR_URL_HERE" },
     },
     data: records,
     region,
@@ -38,6 +33,8 @@ it("reports the BigWig base under the pointer near its right edge", async () => 
   expect(await hoverSignal(view, 9.6, width)).toBe("Signal1.00");
   expect(view.tooltipItem).toMatchObject({ x: 9, max: 1 });
   expect(hoverLine(view)).toBe("9");
+  expect(await hoverSignal(view, -1, width)).toBe("Signal1.00");
+  expect(await hoverSignal(view, width, width)).toBe("Signal4.00");
 });
 
 it("reports the MethylC base under the pointer near its right edge", async () => {

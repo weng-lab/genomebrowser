@@ -217,4 +217,19 @@ describe("collections store", () => {
     await store.getState().undo();
     expect(titles(store.getState().collections.find(({ isDefault }) => isDefault))).toEqual([]);
   });
+
+  it("lists the default collection last, after collections made after it", async () => {
+    const saved: Collection = {
+      ...study,
+      id: "1c3e9d6b-3b8c-4a9e-8f88-5a6b7c8d9e01",
+      name: defaultCollectionName,
+      isDefault: true,
+    };
+    const later: Collection = { ...study, id: "2d4fae7c-4c9d-4bae-9a99-6b7c8d9e0f12" };
+    server = installCollectionsServer([saved, later]);
+    const store = storeFor();
+    await store.getState().load();
+
+    expect(store.getState().collections.map(({ id }) => id)).toEqual([later.id, saved.id]);
+  });
 });

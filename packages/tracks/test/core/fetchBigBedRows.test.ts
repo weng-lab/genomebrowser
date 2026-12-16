@@ -1,10 +1,11 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 import { defineTrackModule } from "@weng-lab/genomebrowser";
-import type { TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
+import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import type { BigBedRecord } from "@weng-lab/genomic-reader";
 import { bigBedModule, fetchBigBedRows } from "@weng-lab/genomebrowser-tracks/bigbed";
 import type { BigBedData } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { createResources } from "../trackResources";
 
 const reader = vi.hoisted(() => ({ create: vi.fn() }));
 vi.mock("@weng-lab/genomic-reader", async (original) => ({
@@ -44,20 +45,6 @@ const narrowPeakModule = defineTrackModule<NarrowPeakRow>()({
     return null;
   },
 });
-
-function createResources(): TrackResources {
-  const values = new Map<string, unknown>();
-  return {
-    get: <T>(key: string) => values.get(key) as T | undefined,
-    set: (key, value) => {
-      values.set(key, value);
-    },
-    delete: (key) => {
-      values.delete(key);
-    },
-    clear: () => values.clear(),
-  };
-}
 
 describe("fetchBigBedRows", () => {
   it("reuses readers across views and isolates URLs, schema identities, and track resources", async () => {

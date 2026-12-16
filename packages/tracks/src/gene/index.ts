@@ -1,4 +1,4 @@
-import { defaultRowHeight } from "../shared/layout/rowLayout";
+import { defaultRowHeight } from "../shared/layout";
 import { configSchema } from "./schema";
 import type { ModuleCreateInput } from "@weng-lab/genomebrowser";
 import { defineTrackModule } from "@weng-lab/genomebrowser";

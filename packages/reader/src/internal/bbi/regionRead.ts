@@ -1,6 +1,7 @@
 import type { GenomicRegion } from "../../genomicFile";
 import type { ExactRangeMetadata, ExactRangeOptions } from "../httpRange";
 import { RequestRangeReader } from "../requestRangeReader";
+import type { BufferedRange } from "../requestRangeReader";
 import { lookupChromosome } from "./chromosomeTree";
 import type { Chromosome } from "./chromosomeTree";
 import { readBbiHeader } from "./commonHeader";
@@ -16,6 +17,7 @@ export type BbiCache = {
   format: BbiFormat;
   header?: BbiHeader;
   zoomHeaders?: readonly BbiZoomHeader[];
+  chromosomeTreePrefix?: BufferedRange;
   chromosomes: Map<string, Chromosome | undefined>;
   indexes: Map<bigint, PrimaryRTreeBootstrap>;
   rangeMetadata: ExactRangeMetadata;
@@ -50,13 +52,19 @@ export async function loadHeader(
 export async function prepareBbi(url: string, cache: BbiCache, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const rangeOptions = { signal, metadata: cache.rangeMetadata };
-  const requestReader =
-    cache.header === undefined
-      ? await RequestRangeReader.withPrefix(url, 64n, 2n * 1024n, rangeOptions)
-      : new RequestRangeReader(url, rangeOptions);
+  if (cache.header) {
+    const requestReader = new RequestRangeReader(url, rangeOptions, cache.chromosomeTreePrefix);
+    return { header: cache.header, requestReader, rangeOptions };
+  }
+
+  const requestReader = await RequestRangeReader.withPrefix(url, 64n, 2n * 1024n, rangeOptions);
+  const header = await loadHeader(url, cache, rangeOptions, requestReader);
   signal?.throwIfAborted();
-  const header = cache.header ?? (await loadHeader(url, cache, rangeOptions, requestReader));
-  signal?.throwIfAborted();
+  // The same prefix can also contain data blocks. Keep only the bytes of the chromosome tree.
+  cache.chromosomeTreePrefix ??= requestReader.copyBufferedRange(
+    header.chromosomeTreeOffset,
+    header.unzoomedDataOffset,
+  );
   return { header, requestReader, rangeOptions };
 }
 
@@ -107,13 +115,21 @@ export async function readBbiRegion(
   signal?.throwIfAborted();
   let chromosome = cache.chromosomes.get(region.chromosome);
   if (!cache.chromosomes.has(region.chromosome)) {
-    chromosome = await lookupChromosome(
-      url,
-      header,
-      region.chromosome,
-      rangeOptions,
-      requestReader,
-    );
+    try {
+      chromosome = await lookupChromosome(
+        url,
+        header,
+        region.chromosome,
+        rangeOptions,
+        requestReader,
+      );
+    } catch (error) {
+      // A valid header can precede a corrupt tree. Let a retry fetch fresh bytes.
+      if (!signal?.aborted) {
+        cache.chromosomeTreePrefix = undefined;
+      }
+      throw error;
+    }
     signal?.throwIfAborted();
     cache.chromosomes.set(region.chromosome, chromosome);
   }

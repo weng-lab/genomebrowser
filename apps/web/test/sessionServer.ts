@@ -2,7 +2,8 @@ import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { vi } from "vitest";
 import { accountSettingsSchema, agentPreferencesSchema } from "../features/account/settings";
 import { maxSessionBytes } from "../features/browser/limits";
-import { defaultCollectionName } from "../features/collections/schema";
+import { findLibraryOrigins } from "../features/collections/library";
+import { defaultCollectionName, libraryOriginsInputSchema } from "../features/collections/schema";
 import type { Collection, NewTrack } from "../features/collections/schema";
 import { sessionInputSchema, sessionUpdateSchema } from "../features/sessions/schema";
 import { applySessionPatch, sessionPatchRequestSchema } from "../features/sessions/syncSchema";
@@ -134,7 +135,7 @@ export function installSessionServer() {
     },
   };
 
-  // Listing collections, and saving tracks to the default collection. The Library needs no server.
+  // Listing collections, and saving tracks to the default collection.
   function collectionsRoute(url: URL, init: RequestInit) {
     if (!server.user) {
       return rejected("UNAUTHENTICATED", 401);
@@ -341,6 +342,11 @@ export function installSessionServer() {
     }
     if (url.pathname.startsWith("/api/collections")) {
       return collectionsRoute(url, init);
+    }
+    if (url.pathname === "/api/library/origins") {
+      // The Library's files are in the app, so the real lookup answers, as the route does.
+      const { assembly, files } = libraryOriginsInputSchema.parse(JSON.parse(init.body as string));
+      return json({ origins: await findLibraryOrigins(assembly, files) });
     }
     const settings = url.pathname === "/api/account/settings";
     if (!settings && !url.pathname.startsWith("/api/sessions")) {

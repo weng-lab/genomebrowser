@@ -1,4 +1,4 @@
-import type { YRange } from "../bigwig/types";
+import type { YRange } from "../shared/signal";
 import { ValueLabels } from "../shared/ValueLabels";
 
 /** Labels the enabled strands of a scale mirrored around the track midpoint. */

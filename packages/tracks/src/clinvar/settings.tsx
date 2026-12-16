@@ -9,13 +9,17 @@ import Select from "@mui/material/Select";
 import Switch from "@mui/material/Switch";
 import { useId } from "react";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
-import { TrackBaseSettings } from "../shared/settings/trackBaseSettings";
-import { TrackSettingsFieldRow } from "../shared/settings/trackSettingsFieldGrid";
-import { TrackSettingsLayout } from "../shared/settings/trackSettingsLayout";
-import { TrackSettingsNumberField } from "../shared/settings/trackSettingsNumberField";
-import { TrackSettingsRangeFields } from "../shared/settings/trackSettingsRangeFields";
-import { TrackSettingsSection } from "../shared/settings/trackSettingsSection";
-import { TrackSettingsUrlField } from "../shared/settings/trackSettingsUrlField";
+import {
+  TrackBaseSettings,
+  TrackRowHeightSettings,
+  TrackSettingsFieldRow,
+  TrackSettingsLayout,
+  TrackSettingsNumberField,
+  TrackSettingsRangeFields,
+  TrackSettingsSection,
+  TrackSettingsUrlField,
+  TrackSourceUrlField,
+} from "../shared/settings";
 import type { ClinVarItem } from "./fetch";
 import {
   clinVarConfigSchema,
@@ -40,28 +44,17 @@ const integerInRange = (value: number, min: number, max: number) =>
   Number.isInteger(value) && value >= min && value <= max;
 
 export function ClinVarSettings(props: Settings) {
-  const { track, updateTrack, displayOptions } = props;
+  const { track, updateTrack } = props;
   const { config } = track;
   const interpretations = config.dataset === "clinvarSubLolly";
   const update = (patch: Partial<ClinVarConfig>) => updateTrack({ config: patch });
 
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings
-        track={track}
-        updateTrack={updateTrack}
-        displayOptions={displayOptions}
-        showColor={false}
-      />
+      <TrackBaseSettings {...props} showColor={false} />
       {interpretations ? <InterpretationSettings {...props} /> : <VariantSettings {...props} />}
       <TrackSettingsSection title="Data sources">
-        <TrackSettingsUrlField
-          label="BigBed URL"
-          value={config.url}
-          required
-          disabled={track.source === "host"}
-          onCommit={(url) => update({ url })}
-        />
+        <TrackSourceUrlField {...props} label="BigBed URL" />
         {interpretations && (
           <TrackSettingsUrlField
             label="Submission details URL"
@@ -90,7 +83,11 @@ export function ClinVarSettings(props: Settings) {
   );
 }
 
-function VariantSettings({ track: { config }, updateTrack }: Settings) {
+function VariantSettings(props: Settings) {
+  const {
+    track: { config },
+    updateTrack,
+  } = props;
   const snv = config.dataset === "clinvarMain";
   const limits = variantLengthLimits(config.dataset);
   const update = (patch: Partial<ClinVarConfig>) => updateTrack({ config: patch });
@@ -173,15 +170,7 @@ function VariantSettings({ track: { config }, updateTrack }: Settings) {
             }
           />
         )}
-        <TrackSettingsFieldRow>
-          <TrackSettingsNumberField
-            label="Row height"
-            min={1}
-            value={config.rowHeight}
-            validate={(value) => (value >= 1 ? undefined : "Enter at least 1 pixel.")}
-            onCommit={(rowHeight) => update({ rowHeight })}
-          />
-        </TrackSettingsFieldRow>
+        <TrackRowHeightSettings {...props} />
       </TrackSettingsSection>
     </>
   );

@@ -1,6 +1,6 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
 import { z } from "zod";
-import { hexColorSchema } from "../shared/schemas";
+import { clampIndicatorSchema, sourceUrlSchema } from "../shared/schemas";
 
 const yRangeSchema = z
   .object({ min: z.number().optional(), max: z.number().optional() })
@@ -9,11 +9,10 @@ const yRangeSchema = z
     path: ["min"],
   });
 export const configSchema = z.object({
-  url: fetchOnChange(z.string().min(1)),
+  url: fetchOnChange(sourceUrlSchema),
   fillWithZero: z.boolean().default(false),
   yRange: yRangeSchema.optional(),
-  showClampIndicators: z.boolean().default(true),
-  clampIndicatorColor: hexColorSchema.default("#ff0000"),
+  ...clampIndicatorSchema.shape,
 });
 
 export type BigWigConfig = z.output<typeof configSchema>;

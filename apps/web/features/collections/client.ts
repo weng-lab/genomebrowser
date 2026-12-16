@@ -4,6 +4,7 @@ import {
   collectionSchema,
   collectionsErrorSchema,
   collectionsOverviewSchema,
+  libraryOriginsSchema,
   movedTracksSchema,
   removedTracksSchema,
 } from "./schema";
@@ -100,6 +101,9 @@ export function createCollectionsClient(base = "/api") {
       request(`${collection(id)}/tracks/copy`, addedTracksSchema, { body: { to, trackIds } }),
     moveTracks: (id: string, to: string, trackIds: string[]) =>
       request(`${collection(id)}/tracks/move`, movedTracksSchema, { body: { to, trackIds } }),
+    /** The Library tracks that show a session's `files`, by file, as a copy's origin. */
+    libraryOrigins: (assembly: string, files: string[], signal?: AbortSignal) =>
+      request("/library/origins", libraryOriginsSchema, { body: { assembly, files }, signal }),
   };
 }
 

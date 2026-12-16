@@ -14,7 +14,7 @@ Review pull requests for `genomebrowser` for repository conformity, code quality
 
 ## What to review
 
-- **Conformity & quality:** Check responsibility placement, existing owners/utilities, contracts, lifecycles, and React/embedded-UI/agent invariants in `docs/design/code-standards.md` and `REVIEW.md`. Distinguish violated requirements from style preferences; report only concrete costs introduced or worsened by the PR.
+- **Conformity & quality:** Check responsibility placement, existing owners/utilities, contracts, lifecycles, and React/embedded-UI/agent invariants in `docs/design/code-standards.md` and `REVIEW.md`. Distinguish violated requirements from style preferences; report only concrete costs introduced or worsened by the PR. When reviewing a branch that merged `main` mid-flight, inspect helpers added under `shared/` on `main` since the branch diverged and flag hand-rolled duplicates in the PR.
 - **Focus & blast radius:** Flag independent concerns or avoidable shared-code expansion (dependencies, behavior, public contracts) as **Blocking**. An independent concern has its own purpose and could be omitted without preventing the main change from working correctly (for example, adding a track plus an unrelated core refactor). Do not equate focus with file count; accept complexity the task requires. If the PR's goal is ambiguous, note the limitation instead of inventing a blocker.
 - **Evidence:** Read enough callers and tests to substantiate each finding. Skip diagnostics already reported by automated checks and anything `REVIEW.md` marks to skip.
 

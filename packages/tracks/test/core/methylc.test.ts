@@ -11,8 +11,9 @@ vi.mock("@weng-lab/genomic-reader", () => ({
   createBigWigFile: reader.createBigWigFile,
 }));
 
-import { fetchMethylC } from "../../src/methylc/fetch";
-import type { MethylCConfig } from "../../src/methylc/schema";
+import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
+import type { MethylCConfig, MethylCCreateInput } from "@weng-lab/genomebrowser-tracks/methylc";
+import { createResources } from "../trackResources";
 
 describe("MethylC track fetching", () => {
   beforeEach(() => {
@@ -31,11 +32,23 @@ describe("MethylC track fetching", () => {
     ]);
   });
 
-  it("reads every configured BigWig channel through the new genomic reader", async () => {
+  it("rejects inverted ranges and invalid channel colors", () => {
+    const base = { id: "methylc", title: "MethylC" };
+    const config = createConfig(() => "");
+    expect(() =>
+      methylCModule.create({ base, config: { ...config, range: { min: 1, max: 0 } } }),
+    ).toThrow(/methylc input/);
+    const colors = { ...config.colors, cpg: "rebeccapurple" };
+    expect(() => methylCModule.create({ base, config: { ...config, colors } })).toThrow(
+      /hexadecimal color/,
+    );
+  });
+
+  it("reads each configured channel from its own BigWig file", async () => {
     const region = { chromosome: "chr1", start: 10, end: 20 };
     const config = createConfig((channel) => `https://example.org/${channel}.bw`);
 
-    const result = await fetchMethylC(createContext(config, region));
+    const result = await methylCModule.fetch(createContext(config, region));
 
     expect(reader.createBigWigFile).toHaveBeenCalledTimes(8);
     expect(reader.createBigWigFile).toHaveBeenNthCalledWith(1, {
@@ -53,10 +66,14 @@ describe("MethylC track fetching", () => {
   });
 
   it("does not create a reader for empty channel URLs", async () => {
-    const config = createConfig(() => "");
+    const input: MethylCCreateInput = {
+      base: { id: "methylc", title: "MethylC" },
+      config: { urls: createConfig(() => "").urls },
+    };
+    const { config } = methylCModule.create(input);
 
     await expect(
-      fetchMethylC(createContext(config, { chromosome: "chr1", start: 10, end: 20 })),
+      methylCModule.fetch(createContext(config, { chromosome: "chr1", start: 10, end: 20 })),
     ).resolves.toEqual([[], [], [], [], [], [], [], []]);
     expect(reader.createBigWigFile).not.toHaveBeenCalled();
   });
@@ -67,7 +84,7 @@ describe("MethylC track fetching", () => {
     reader.getZoomLevels.mockResolvedValue([100, 400, 1600]);
     reader.readZoomLevel.mockResolvedValue([]);
 
-    await fetchMethylC(createContext(config, region));
+    await methylCModule.fetch(createContext(config, region));
 
     expect(reader.readZoomLevel).toHaveBeenCalledTimes(8);
     expect(reader.readZoomLevel).toHaveBeenCalledWith(region, 400, { signal: undefined });
@@ -78,9 +95,9 @@ describe("MethylC track fetching", () => {
     const config = createConfig((channel) => `https://example.org/${channel}.bw`);
     const context = createContext(config, { chromosome: "chr1", start: 10, end: 20 });
 
-    await fetchMethylC(context);
-    await fetchMethylC(context);
-    await fetchMethylC(context);
+    await methylCModule.fetch(context);
+    await methylCModule.fetch(context);
+    await methylCModule.fetch(context);
 
     expect(reader.createBigWigFile).toHaveBeenCalledTimes(8);
     expect(reader.read).toHaveBeenCalledTimes(24);
@@ -117,7 +134,6 @@ function createContext(
   config: MethylCConfig,
   region: { chromosome: string; start: number; end: number },
 ) {
-  const values = new Map<string, unknown>();
   return {
     track: { base: { id: "methylc", display: "full" }, type: "methylc", config },
     demand: {
@@ -127,17 +143,6 @@ function createContext(
       visibleRegion: region,
       width: 100,
     },
-    resources: {
-      get: <T>(key: string) => values.get(key) as T | undefined,
-      set: (key: string, value: unknown) => {
-        values.set(key, value);
-      },
-      delete: (key: string) => {
-        values.delete(key);
-      },
-      clear: () => {
-        values.clear();
-      },
-    },
+    resources: createResources(),
   };
 }

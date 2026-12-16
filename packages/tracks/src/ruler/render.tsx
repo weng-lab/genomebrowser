@@ -1,9 +1,10 @@
-import { useBasePairDetail } from "@weng-lab/genomebrowser";
+import { useAutoTrackHeight, useBasePairDetail } from "@weng-lab/genomebrowser";
+import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { createGenomicXScale } from "../shared/coordinates";
+import { intersectsVisibleRegion } from "../shared/viewport";
 import { SequenceBase } from "./SequenceBase";
 import { useRulerHoverHighlight } from "./useRulerHoverHighlight";
 import { tickStep } from "./helpers";
-import { useAutoTrackHeight } from "@weng-lab/genomebrowser";
-import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import type { RulerConfig } from "./schema";
 import type { RulerData } from "./fetch";
 
@@ -19,17 +20,17 @@ export function Ruler({
 }: TrackRendererProps<RulerConfig, RulerData>) {
   const span = region.end - region.start;
   const pixelsPerBase = width / span;
-  const x = (base: number) => (base - region.start) * pixelsPerBase;
+  const x = createGenomicXScale(region, width);
   const axisY = 20;
   const basePairDetail = useBasePairDetail();
   const showSequence =
     Boolean(config.sequenceUrl) &&
     basePairDetail &&
-    data.records.some(
-      (record) =>
-        record.chromosome === visibleRegion.chromosome &&
-        record.start < visibleRegion.end &&
-        record.start + record.sequence.length > visibleRegion.start,
+    data.records.some((record) =>
+      intersectsVisibleRegion(
+        { ...record, end: record.start + record.sequence.length },
+        visibleRegion,
+      ),
     );
   useAutoTrackHeight(id, 1, { rowHeight: showSequence ? 48 : 22, minHeight: 22 });
   const hoverHighlight = useRulerHoverHighlight(
@@ -108,7 +109,7 @@ function RulerTicks({
   axisY: number;
 }) {
   const span = region.end - region.start;
-  const x = (base: number) => ((base - region.start) * width) / span;
+  const x = createGenomicXScale(region, width);
   const step = tickStep(span, width);
   // Retained data can span a huge region during zoom. Keep one viewport of
   // ticks on each side without generating offscreen ticks across that old region.

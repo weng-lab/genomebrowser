@@ -29,6 +29,7 @@ const tracks = [
   { name: "repeatmasker", module: "repeatMaskerModule" },
   { name: "clingen", module: "clinGenModule", helpers: ["createClinGenTrackSet"] },
   { name: "clinvar", module: "clinVarModule", helpers: ["createClinVarTrackSet"] },
+  { name: "dbsnp", module: "dbSnpModule", helpers: ["createDbSnpTrackSet"] },
 ];
 const trackNames = tracks.map(({ name }) => name);
 
@@ -72,6 +73,7 @@ await verifyEntry(
   [
     "TrackBaseSettings",
     "TrackHeightSettings",
+    "TrackRowHeightSettings",
     "TrackRowLayoutSettings",
     "TrackSettingsColorField",
     "TrackSettingsColorFieldProvider",

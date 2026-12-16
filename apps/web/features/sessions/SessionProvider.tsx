@@ -10,18 +10,22 @@ import { createStores } from "../browser/assemblies";
 import { sessionIdSchema } from "./schema";
 import { createSession } from "./session";
 import type { SessionState, SessionStore } from "./session";
+import { readShownSession, rememberShownSession, showsSessionInUrl } from "./shownSession";
 import { createSessionTransport } from "./transport";
 
 const SessionContext = createContext<SessionStore | null>(null);
+
 // Outside a SessionProvider there is no session switch to hold back.
 const HoldContext = createContext<(reason: string | undefined) => void>(() => {});
 
 /**
  * Owns saved sessions and the open session for as long as the workspace stays
  * mounted for one account, across its pages. A session URL opens that session,
- * whether it was typed, linked, or reached through history. While the open
- * session is held, the user confirms before another one replaces it, however
- * that was requested: a session URL, a new session, or a copy.
+ * whether it was typed, linked, or reached through history. A page without one
+ * opens the session the tab showed before it loaded, such as before a reload,
+ * if it is still saved. While the open session is held, the user confirms before
+ * another one replaces it, however that was requested: a session URL, a new
+ * session, or a copy.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -39,9 +43,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       createStores,
       navigation: {
         show(id) {
+          rememberShownSession(id);
           // Pages without a session, such as Settings, keep their URL.
           const { pathname } = window.location;
-          if (pathname !== "/browser" && !pathname.startsWith("/browser/")) {
+          if (!showsSessionInUrl(pathname)) {
             return;
           }
           const href = id ? `/browser/${id}` : "/browser";
@@ -68,8 +73,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
   const { sessionId } = useParams<{ sessionId?: string }>();
   const requested = sessionIdSchema.safeParse(sessionId).success ? sessionId : undefined;
+  const listed = useStore(session.store, (state) => state.status === "ready");
+  // Whether this load has had its one chance to open the session the tab showed before.
+  const reopened = useRef(false);
 
   useEffect(() => session.start(), [session]);
+  // Once sessions are listed, so one deleted since is left closed rather than failing to open.
+  useEffect(() => {
+    if (!listed || reopened.current) {
+      return;
+    }
+    reopened.current = true;
+    const id = readShownSession();
+    const { active, pending, sessions, open } = session.store.getState();
+    // The session in the URL, or one already open or opening, comes first.
+    if (!id || requested || active || pending) {
+      return;
+    }
+    if (!sessions.some((saved) => saved.id === id)) {
+      return rememberShownSession(undefined);
+    }
+    // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
+    void open(id);
+  }, [session, listed, requested]);
   /** Give the waiting request the user's choice. Told to stay, it restores the URL. */
   const answer = useCallback((replace: boolean) => {
     setPrompt(undefined);
@@ -83,9 +109,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!requested) {
       return;
     }
-    // Returning to the open session's URL, as with Back, answers a question still open.
     if (requested === session.store.getState().active?.id) {
-      // oxlint-disable-next-line react/set-state-in-effect -- Navigating back to the open session answers its pending question and settles the caller's promise.
+      // oxlint-disable-next-line react/set-state-in-effect -- Going back to the open session settles the pending navigation prompt.
       answer(false);
     }
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.

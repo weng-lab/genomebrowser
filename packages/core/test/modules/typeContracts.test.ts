@@ -48,36 +48,13 @@ describe("track module type contracts", () => {
   const registry = createModuleRegistry([moduleA, moduleB]);
 
   it("derives create input from each module config schema", () => {
-    expectTypeOf<ModuleCreateInput<typeof moduleA>>().toEqualTypeOf<{
-      base: {
-        id: string;
-        title: string;
-        display?: "full" | undefined;
-        height?: number | undefined;
-        color?: string | undefined;
-      };
-      source?: "host" | "user" | undefined;
-      config: {
-        url: string;
-        scale?: "auto" | "fixed" | undefined;
-      };
-      metadata?: Record<string, string | number | boolean | null> | undefined;
+    expectTypeOf<ModuleCreateInput<typeof moduleA>["config"]>().toEqualTypeOf<{
+      url: string;
+      scale?: "auto" | "fixed" | undefined;
     }>();
-
-    expectTypeOf<ModuleCreateInput<typeof moduleB>>().toEqualTypeOf<{
-      base: {
-        id: string;
-        title: string;
-        display?: "dense" | undefined;
-        height?: number | undefined;
-        color?: string | undefined;
-      };
-      source?: "host" | "user" | undefined;
-      config: {
-        endpoint: string;
-        enabled?: boolean | undefined;
-      };
-      metadata?: Record<string, string | number | boolean | null> | undefined;
+    expectTypeOf<ModuleCreateInput<typeof moduleB>["config"]>().toEqualTypeOf<{
+      endpoint: string;
+      enabled?: boolean | undefined;
     }>();
   });
 

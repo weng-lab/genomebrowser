@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "encode-gallbladder",
+  "label": "Gallbladder",
+  "description": "Signals and cCREs from 1 ENCODE gallbladder biosample.",
+  "grouping": [
+    "Biosample"
+  ],
+  "tracks": [
+    {"type":"ccre-bigbed","base":{"id":"ENCFF040OJC-ccres","title":"cCREs: Mucosa of gallbladder, female child (16 years)","display":"dense","height":20,"color":"#000000"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF040OJC.bigBed"},"metadata":{"Biosample":"Mucosa of gallbladder, female child (16 years)","Tissue":"Gallbladder","Sample type":"Tissue","Life stage":"Adult","Assay":"cCREs","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF040OJC","title":"DNase-seq: Mucosa of gallbladder, female child (16 years)","display":"full","height":50,"color":"#06da93"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF040OJC.bigWig"},"metadata":{"Biosample":"Mucosa of gallbladder, female child (16 years)","Tissue":"Gallbladder","Sample type":"Tissue","Life stage":"Adult","Assay":"DNase-seq","Experiment":"ENCSR011SAG","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF840RIZ","title":"ATAC-seq: Mucosa of gallbladder, female child (16 years)","display":"full","height":50,"color":"#02c7b9"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF840RIZ.bigWig"},"metadata":{"Biosample":"Mucosa of gallbladder, female child (16 years)","Tissue":"Gallbladder","Sample type":"Tissue","Life stage":"Adult","Assay":"ATAC-seq","Experiment":"ENCSR695FLC","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF905ARA","title":"RNA-seq, plus strand: Mucosa of gallbladder, female child (16 years)","display":"full","height":50,"color":"#00aa00"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF905ARA.bigWig"},"metadata":{"Biosample":"Mucosa of gallbladder, female child (16 years)","Tissue":"Gallbladder","Sample type":"Tissue","Life stage":"Adult","Assay":"RNA-seq","Strand":"Plus","Experiment":"ENCSR343XXH","Source":"ENCODE"}},
+    {"type":"bigwig","base":{"id":"ENCFF969TXR","title":"RNA-seq, minus strand: Mucosa of gallbladder, female child (16 years)","display":"full","height":50,"color":"#00aa00"},"config":{"url":"https://downloads.wenglab.org/Registry-V4/ENCFF969TXR.bigWig"},"metadata":{"Biosample":"Mucosa of gallbladder, female child (16 years)","Tissue":"Gallbladder","Sample type":"Tissue","Life stage":"Adult","Assay":"RNA-seq","Strand":"Minus","Experiment":"ENCSR343XXH","Source":"ENCODE"}}
+  ]
+}

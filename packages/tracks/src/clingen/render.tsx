@@ -1,7 +1,8 @@
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { TrackLabel } from "@weng-lab/genomebrowser";
 import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { useFeatureEvents } from "../shared/featureEvents";
+import { useFeatureSelection } from "../shared/featureSelection";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
 import { ClinGenDetails } from "./details";
 import type { ClinGenItem } from "./fetch";
@@ -48,8 +49,8 @@ function ClinGenTrack({
   const featureHeight = trackHeightFromRowCount(visibleRowCount, rowHeight);
   const trackHeight = featureHeight + (hiddenCount > 0 ? statusRowHeight : 0);
   useTrackHeight(id, trackHeight);
-  const [selected, setSelected] = useState<ClinGenItem>();
-  const events = useFeatureEvents<ClinGenItem, ClinGenConfig>(setSelected);
+  const { selected, select, close } = useFeatureSelection<ClinGenItem>(config.url);
+  const events = useFeatureEvents<ClinGenItem, ClinGenConfig>({ openDetails: select });
 
   const occurrences = new Map<string, number>();
   const shapes = rows.map((row) =>
@@ -111,7 +112,7 @@ function ClinGenTrack({
           {`${hiddenCount.toLocaleString("en-US")} more ${hiddenCount === 1 ? "annotation" : "annotations"} not drawn (row limit ${maxRows.toLocaleString("en-US")})`}
         </TrackLabel>
       )}
-      {selected && <ClinGenDetails item={selected} onClose={() => setSelected(undefined)} />}
+      {selected && <ClinGenDetails item={selected} onClose={close} />}
     </g>
   );
 }

@@ -19,7 +19,8 @@
       "persistent": true
     },
     "transit": {
-      "dependsOn": ["^transit"]
+      "dependsOn": ["^transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!README.md", "!docs/**/*.md"]
     },
     "@weng-lab/genomebrowser-tracks#schema": {
       "dependsOn": ["^build"],
@@ -27,7 +28,7 @@
     },
     "build": {
       "dependsOn": ["^build", "typecheck"],
-      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*", "!README.md", "!docs/**/*.md"],
       "outputs": [
         "dist/**",
         ".next/**",
@@ -39,17 +40,20 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*", "!README.md", "!docs/**/*.md"],
       "env": ["NEXT_PUBLIC_MUI_X_LICENSE_KEY", "VITE_MUI_X_LICENSE_KEY"]
     },
     "typecheck": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!README.md", "!docs/**/*.md"],
       "outputs": ["node_modules/.tmp/**", "tsconfig.tsbuildinfo"]
     },
     "lint": {
       "dependsOn": ["transit", "^build"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!README.md",
+        "!docs/**/*.md",
         "$TURBO_ROOT$/oxlint.config.mts",
         "$TURBO_ROOT$/lint/oxlint-plugin.mjs",
         "$TURBO_ROOT$/lint/rules/**"
@@ -62,6 +66,8 @@
     "lint:policy": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "!README.md",
+        "!docs/**/*.md",
         "$TURBO_ROOT$/oxlint.config.mts",
         "$TURBO_ROOT$/lint/oxlint-plugin.mjs",
         "$TURBO_ROOT$/lint/rules/**"
@@ -77,10 +83,16 @@
       "cache": false
     },
     "//#format:check:root": {},
+    "//#lint:repo": {
+      "cache": false
+    },
     "//#lint:policy": {
       "inputs": [
         "lint/**",
+        ".agents/skills/github-contribution/scripts/**",
         "oxlint.config.mts",
+        "apps/web/oxlint.config.mts",
+        "apps/web/lint/**",
         "package.json",
         "pnpm-workspace.yaml",
         "pnpm-lock.yaml"
