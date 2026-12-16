@@ -3,6 +3,12 @@ packages:
   - packages/*
   - packages/create/template
 
+# Test the starter against local sources even when their versions lag the published collection format.
+overrides:
+  "genomebrowser-app>@weng-lab/genomebrowser": "workspace:*"
+  "genomebrowser-app>@weng-lab/genomebrowser-tracks": "workspace:*"
+  "genomebrowser-app>@weng-lab/genomebrowser-ui": "workspace:*"
+
 catalog:
   "react": "19.3.0"
   "react-dom": "19.3.0"
