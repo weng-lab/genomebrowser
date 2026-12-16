@@ -1,6 +1,7 @@
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import type { BigBedRecord } from "@weng-lab/genomic-reader";
-import { readCachedBigBedRows } from "../../shared/cachedFiles";
+import { getCachedBigBedFile } from "../../shared/cachedFiles";
+import { isManeSchema, maneExtensionCount, maneSchemaError, parseManeFields } from "./mane";
 import { bigGenePredSchema } from "./schema";
 import { publishObservedGeneTags } from "./tagCatalog";
 import type {
@@ -21,8 +22,13 @@ export async function fetchGene({
   resources,
   signal,
 }: TrackFetchContext<GeneConfig>): Promise<GeneData> {
-  const rows = await readCachedBigBedRows(resources, config.url, bigGenePredSchema, region, signal);
-  const transcripts = rows.map(parseBigGenePredRecord);
+  const file = getCachedBigBedFile(resources, config.url, bigGenePredSchema);
+  const rows = await file.read(region, { signal });
+  const hasManeExtension = rows.some((row) => row.fields.length === maneExtensionCount);
+  if (hasManeExtension && !isManeSchema(await file.getMetadata({ signal }))) {
+    throw new Error(maneSchemaError);
+  }
+  const transcripts = rows.map((row) => parseBigGenePredRecord(row, hasManeExtension));
   publishObservedGeneTags(
     config.url,
     transcripts.flatMap((transcript) => transcript.tags),
@@ -30,7 +36,7 @@ export async function fetchGene({
   return transcripts;
 }
 
-export function parseBigGenePredRecord(row: BigGenePredRecord): GeneTranscript {
+export function parseBigGenePredRecord(row: BigGenePredRecord, isMane = false): GeneTranscript {
   const label = row.name || "unnamed transcript";
   assertCoordinate(
     Number.isInteger(row.start) && row.start >= 0,
@@ -105,13 +111,16 @@ export function parseBigGenePredRecord(row: BigGenePredRecord): GeneTranscript {
     "the last block must end at the transcript end",
   );
 
-  const expanded = parseExpandedFields(row.fields, label);
+  const mane = isMane ? parseManeFields(row.fields, label) : undefined;
+  const expanded = isMane ? undefined : parseExpandedFields(row.fields, label);
+  const geneName = row.geneName2.trim() || row.geneName;
+  const transcriptName = row.name2.trim() || row.name;
   const source: BigGenePredSource | BigGenePredPlusV1Source = {
     ...row,
     blockSizes: [...row.blockSizes],
     chromStarts: [...row.chromStarts],
     exonFrames: [...row.exonFrames],
-    fields: [],
+    fields: mane ? [...row.fields] : [],
     ...expanded,
   };
   return {
@@ -121,23 +130,25 @@ export function parseBigGenePredRecord(row: BigGenePredRecord): GeneTranscript {
     end: row.end,
     strand: row.strand,
     transcriptId: row.name,
-    transcriptName: row.name2.trim() || row.name,
+    transcriptName: mane ? geneName || transcriptName : transcriptName,
     geneId: row.geneName,
-    geneName: row.geneName2.trim() || row.geneName,
-    tags: expanded
-      ? [
-          ...new Set(
-            expanded.tags
-              .split(",")
-              .map((tag) => tag.trim())
-              .filter(Boolean),
-          ),
-        ]
-      : [],
-    attributes: expanded ? parseAttributes(expanded.attributes, label) : {},
+    geneName,
+    tags: mane ? [mane.maneStat] : parseTags(expanded?.tags ?? ""),
+    attributes: mane ?? (expanded ? parseAttributes(expanded.attributes, label) : {}),
     exons,
     source,
   };
+}
+
+function parseTags(tags: string) {
+  return [
+    ...new Set(
+      tags
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 function parseExpandedFields(

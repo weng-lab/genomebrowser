@@ -6,6 +6,7 @@ import {
   findLibraryOrigins,
   findLibraryTracks,
   libraryCollections,
+  libraryTrackSetTitle,
   loadLibraryFile,
   readLibraryCollection,
 } from "../features/collections/library";
@@ -64,6 +65,25 @@ describe("Library", () => {
       assembly: "hg38",
       entry: { base: { title: "Aggregate DNase, all ENCODE biosamples" } },
     });
+  });
+
+  it("names a track set only for every track of a collection that adds as one", () => {
+    const curated = "ncbi-refseq::curated";
+    const all = "ncbi-refseq::all";
+    expect(libraryTrackSetTitle([curated, all])).toBe("NCBI RefSeq");
+    expect(libraryTrackSetTitle([all, curated])).toBe("NCBI RefSeq");
+    // One of its tracks, or its tracks with another collection's, stay plain tracks.
+    expect(libraryTrackSetTitle([curated])).toBeUndefined();
+    expect(libraryTrackSetTitle([curated, curated])).toBeUndefined();
+    expect(libraryTrackSetTitle([curated, all, "mane::select-plus-clinical"])).toBeUndefined();
+    // Collections not marked add their tracks as plain tracks.
+    expect(
+      libraryTrackSetTitle([
+        "gencode-genes::gencode-50-basic",
+        "gencode-genes::gencode-40-comprehensive",
+      ]),
+    ).toBeUndefined();
+    expect(libraryTrackSetTitle([])).toBeUndefined();
   });
 
   it("parses a Library file once for every lookup that names it", async () => {

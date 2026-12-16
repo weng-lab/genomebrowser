@@ -47,3 +47,6 @@ storybook-static
 
 # Generated test coverage
 coverage/
+
+# Generated UCSC RefSeq track data
+/apps/web/public/refseq/hg38/

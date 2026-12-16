@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
+import { checkGeneFiles, geneModule } from "@weng-lab/genomebrowser-tracks/gene";
 import { transcriptFile } from "../fixtures/gene";
 import { serveRanges } from "../fixtures/rangeHost";
 import { createResources } from "../trackResources";
@@ -7,6 +7,25 @@ import { createResources } from "../trackResources";
 const base = { id: "genes", title: "Genes" };
 const url = "https://example.org/genes.bb";
 const region = { chromosome: "chr1", start: 90, end: 210 };
+
+const maneAutoSql =
+  "chrom chromStart chromEnd name score strand thickStart thickEnd reserved blockCount blockSizes chromStarts name2 cdsStartStat cdsEndStat exonFrames type geneName geneName2 geneType ensemblProtAcc ncbiId ncbiGene ncbiProtAcc maneStat"
+    .split(" ")
+    .map((field) => `string ${field};`)
+    .join("\n");
+
+function maneFile(
+  status: "MANE Select" | "MANE Plus Clinical",
+  refSeqId: string,
+  autoSql = maneAutoSql,
+) {
+  return transcriptFile(
+    {},
+    ["ENSP000001", refSeqId, "GeneID:4595", "NP_001121897.1", status],
+    200,
+    autoSql,
+  );
+}
 
 async function readTranscript(file: Uint8Array) {
   serveRanges(() => file);
@@ -75,6 +94,32 @@ describe("Gene module", () => {
     });
     expect(transcript.source).not.toHaveProperty("tags");
     expect(transcript.source).not.toHaveProperty("attributes");
+  });
+
+  it.each([
+    ["MANE Select", "NM_001048174.2"],
+    ["MANE Plus Clinical", "NM_001128425.2"],
+  ] as const)("checks and reads %s with its paired transcript IDs", async (status, ncbiId) => {
+    const transcript = await readTranscript(maneFile(status, ncbiId));
+
+    await expect(checkGeneFiles({ url })).resolves.toEqual({ url });
+    expect(transcript).toMatchObject({
+      transcriptId: "ENST000001",
+      transcriptName: "TP53",
+      tags: [status],
+      attributes: { ncbiId, maneStat: status },
+    });
+  });
+
+  it("rejects another 25-column file with different extension fields", async () => {
+    const file = maneFile(
+      "MANE Plus Clinical",
+      "NM_001128425.2",
+      maneAutoSql.replace("ncbiId", "otherId"),
+    );
+
+    await expect(readTranscript(file)).rejects.toThrow(/MANE BigGenePred schema/);
+    await expect(checkGeneFiles({ url })).rejects.toMatchObject({ code: "UNREADABLE" });
   });
 
   it("maps transcription-ordered negative-strand frames onto genomic-order exons", async () => {

@@ -27,9 +27,11 @@ export function transcriptFile(
   overrides: Columns = {},
   extra = ["MANE_Select,Ensembl_canonical,MANE_Select", '{"havana_transcript":"OTTHUMT000001"}'],
   end = 200,
+  autoSql?: string,
 ) {
   return singleRecordBigBed([...Object.values({ ...rawFields, ...overrides }), ...extra], {
     end,
     standardColumns: 12,
+    autoSql,
   });
 }

@@ -121,6 +121,38 @@ it("adds Library tracks to the open session from the Tracks panel, skipping file
   );
 });
 
+it("adds every track of NCBI RefSeq as one track set, joining a member the session shows", async () => {
+  const savedSets = () => server.stored.get(id)!.snapshot.trackSets ?? [];
+  const savedIds = (titles: string[]) =>
+    server.stored
+      .get(id)!
+      .snapshot.tracks.filter(({ base }) => titles.includes(base.title))
+      .map(({ base }) => base.id);
+  await openTracksPanel();
+  await expand("UCSC");
+  await expand("NCBI RefSeq");
+
+  // One track goes in on its own.
+  await click(labeled("Add RefSeq Curated to the session"));
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, "RefSeq Curated"]));
+  expect(savedSets()).toEqual([]);
+
+  // Adding the whole collection groups the new track with the one the session shows.
+  await click(button("Add all 2 tracks"));
+  const refSeq = ["RefSeq Curated", "RefSeq All"];
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, ...refSeq]));
+  await vi.waitFor(() =>
+    expect(savedSets()).toEqual([
+      expect.objectContaining({ title: "NCBI RefSeq", trackIds: savedIds(refSeq) }),
+    ]),
+  );
+
+  // Undo takes back the track it added, which leaves too few for a set.
+  await click(button("Undo"));
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, "RefSeq Curated"]));
+  expect(savedSets()).toEqual([]);
+});
+
 it("removes a track from the session with its check, as the Collections page does", async () => {
   // The starter GENCODE track, and a copy of it in another color.
   const session = snapshot(createStores("hg38")!);

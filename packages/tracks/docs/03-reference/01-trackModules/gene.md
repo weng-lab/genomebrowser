@@ -1,6 +1,6 @@
 # Gene
 
-Use `geneModule` for transcript annotations stored in a standard BigGenePred or expanded BigGenePredPlusV1 BigBed file. The track can draw every transcript, transcripts matching configured tags, or one merged structure per gene.
+Use `geneModule` for transcript annotations stored in a standard BigGenePred, expanded BigGenePredPlusV1, or UCSC MANE BigBed file. The track can draw every transcript, transcripts matching configured tags, or one merged structure per gene.
 
 ## Usage
 
@@ -46,19 +46,20 @@ All displays derive total height from rows needed by features that intersect the
 
 ## Config
 
-| Option           | Type             | Default                                      | Description                                                                                         |
-| ---------------- | ---------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `url`            | `string`         | Required                                     | Non-empty BigGenePred or BigGenePredPlusV1 BigBed URL. Changing it requests new data.               |
-| `geneName`       | `string`         | None                                         | Case-insensitive gene name or identifier substring to highlight.                                    |
-| `tagColors`      | `GeneTagColor[]` | `[{ tag: "MANE_Select", color: "#000000" }]` | Ordered exact source tags and colors. The first matching entry supplies the transcript color.       |
-| `highlightColor` | `string`         | `"#000000"`                                  | Six-digit hexadecimal color for matching glyphs and labels. Gene highlighting overrides tag colors. |
-| `rowHeight`      | `number`         | `12`                                         | Complete vertical row slot. Must be finite and at least 1 pixel.                                    |
+| Option              | Type             | Default                                      | Description                                                                                         |
+| ------------------- | ---------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `url`               | `string`         | Required                                     | BigGenePred, BigGenePredPlusV1, or UCSC MANE BigBed URL. Changing it requests new data.             |
+| `originalSourceUrl` | `string`         | None                                         | Source to restore when clearing a preset selected for a host-owned track.                           |
+| `geneName`          | `string`         | None                                         | Case-insensitive gene name or identifier substring to highlight.                                    |
+| `tagColors`         | `GeneTagColor[]` | `[{ tag: "MANE_Select", color: "#000000" }]` | Ordered exact source tags and colors. The first matching entry supplies the transcript color.       |
+| `highlightColor`    | `string`         | `"#000000"`                                  | Six-digit hexadecimal color for matching glyphs and labels. Gene highlighting overrides tag colors. |
+| `rowHeight`         | `number`         | `12`                                         | Complete vertical row slot. Must be finite and at least 1 pixel.                                    |
 
 ## Settings
 
 The form edits the source URL, gene highlighting, and ordered tag colors, along with title, display, color, height, and row height.
 
-Host-owned tracks show annotation dataset and version selectors for the current assembly. Selecting either changes the URL while the URL field remains disabled. User-owned tracks show an editable URL field without those selectors.
+Host-owned tracks show annotation dataset and version selectors for the current assembly. Selecting either changes the URL while the URL field remains disabled. When you select a preset from an unlisted source such as UCSC MANE, the settings remember that URL. Use **Restore original source** (the clear button) to switch back and leave **Annotation dataset** blank. User-owned tracks show an editable URL field without those selectors.
 
 Drag a tag row's handle with a pointer to change its priority. Tag fields accept typed values and suggest tags observed in regions fetched from the current URL during this page session. The suggestions cover only those fetched regions.
 
@@ -107,6 +108,17 @@ Settings change the existing track's URL, preserving its display configuration. 
 
 The catalog lists sources for known assemblies. For a custom URL, the application must match the file to the browser assembly.
 
+## UCSC MANE
+
+For hg38, point a Gene track at [UCSC's MANE BigBed](https://hgdownload.soe.ucsc.edu/gbdb/hg38/mane/mane.bb). Use Full display and these `tagColors` entries to distinguish MANE Select from MANE Plus Clinical.
+
+| Tag                  | Color     |
+| -------------------- | --------- |
+| `MANE Select`        | `#08519c` |
+| `MANE Plus Clinical` | `#de2d26` |
+
+The file's AutoSQL defines five columns after the standard BigGenePred fields: `ensemblProtAcc`, `ncbiId`, `ncbiGene`, `ncbiProtAcc`, and `maneStat`. All five are available in `attributes`. The status is also a transcript tag. Transcript and transcript-part tooltips show the status and both transcript accessions.
+
 ## Source requirements
 
 The source must be an absolute public HTTP or HTTPS BigBed URL. To check a URL before creating a track, call `checkGeneFiles({ url })`; see [Check source files](trackCreation.md#check-source-files). Standard BigGenePred has these columns in order:
@@ -117,7 +129,7 @@ BigGenePredPlusV1 appends `tags` as column 21 and `attributes` as column 22.
 
 In the expanded format, `tags` is a comma-separated string. The track trims entries and removes empty and duplicate entries while preserving first-seen order. `attributes` is compact JSON whose top level is an object and whose values are strings or string arrays. The track parses these fields into `GeneTranscript.tags` and `GeneTranscript.attributes`. Standard records receive an empty tag list and attribute object.
 
-The track exposes trimmed `name2` as `transcriptName`, falling back to the transcript identifier when `name2` is blank. The complete source record remains available as `source`.
+The track exposes trimmed `name2` as `transcriptName`, falling back to the transcript identifier when `name2` is blank. The complete source record remains available as `source`. MANE uses the gene symbol as its transcript label and keeps the Ensembl accession as `transcriptId`.
 
 The reader rejects malformed coordinates and block arrays, invalid JSON, and unsupported attribute value types. The server must support byte-range responses and cross-origin browser requests. See [Data source troubleshooting](../../04-troubleshooting.md).
 

@@ -1,13 +1,15 @@
 /** One uncompressed record on chr1 with a chromosome tree and regional index. */
 export function singleRecordBigBed(
   columns: string[],
-  { start = 100, end = 200, standardColumns = 9 } = {},
+  { start = 100, end = 200, standardColumns = 9, autoSql = "" } = {},
 ) {
   const payload = new TextEncoder().encode(columns.join("\t") + "\0");
   const recordSize = 12 + payload.length;
   const dataOffset = 124;
   const indexOffset = dataOffset + recordSize;
-  const bytes = new Uint8Array(indexOffset + 84);
+  const autoSqlOffset = indexOffset + 84;
+  const schema = autoSql ? new TextEncoder().encode(autoSql + "\0") : new Uint8Array(0);
+  const bytes = new Uint8Array(autoSqlOffset + schema.length);
   const view = new DataView(bytes.buffer);
   const u16 = (offset: number, value: number) => view.setUint16(offset, value, true);
   const u32 = (offset: number, value: number) => view.setUint32(offset, value, true);
@@ -19,6 +21,7 @@ export function singleRecordBigBed(
   u64(24, indexOffset);
   u16(32, 3 + columns.length);
   u16(34, standardColumns);
+  if (autoSql) u64(36, autoSqlOffset);
   u32(64, 0x78ca8c91);
   u32(68, 1);
   u32(72, 8);
@@ -47,5 +50,6 @@ export function singleRecordBigBed(
   u32(indexOffset + 64, end);
   u64(indexOffset + 68, dataOffset);
   u64(indexOffset + 76, recordSize);
+  bytes.set(schema, autoSqlOffset);
   return bytes;
 }
