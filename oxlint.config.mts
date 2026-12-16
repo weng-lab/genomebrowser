@@ -12,13 +12,32 @@ const libraries = Object.keys(libraryPackages) as Library[];
 
 const testFiles = ["**/*.test.*", "**/*.spec.*", "**/__tests__/**"];
 
-/** Tests reach other packages through their public exports. Shared with apps/web. */
-export const testImportRestriction = {
+const testImportRestriction = {
   regex:
     "^@weng-lab/[^/]+/(?:src|dist|test)(?:/|$)|^(?:\\.\\./)+(?:packages/)?(?:core|create|reader|render-probe|tracks|ui)/(?:src|dist|test)(?:/|$)",
   message:
     "Tests reach other packages through their public exports, not their src, dist, or test directories.",
 };
+
+const untypedRules = {
+  "typescript/no-unsafe-argument": "off",
+  "typescript/no-unsafe-assignment": "off",
+  "typescript/no-unsafe-call": "off",
+  "typescript/no-unsafe-member-access": "off",
+  "typescript/no-unsafe-return": "off",
+} satisfies OxlintOverride["rules"];
+
+// The web app also applies these to helpers in its local test directory.
+export const testRules = {
+  // Vitest matchers, mock calls and JSON.parse expose untyped values.
+  ...untypedRules,
+  "typescript/no-non-null-assertion": "off",
+  // Keep helpers next to their tests. DOM tests call prototype setters with explicit receivers.
+  "unicorn/consistent-function-scoping": "off",
+  "typescript/unbound-method": "off",
+  "genomebrowser/no-arbitrary-snapshots": "error",
+  "no-restricted-imports": ["error", { patterns: [testImportRestriction] }],
+} satisfies OxlintOverride["rules"];
 
 // Packages render inside host sites, so they never set global styles or a theme.
 const hostStyleRestrictions = [
@@ -175,8 +194,7 @@ export default {
     "vitest/require-to-throw-message": "error",
     // Off: table-driven tests branch per case on purpose, and every branch runs for some case.
     "vitest/no-conditional-expect": "off",
-    // Off for now: 251 untyped vi.fn() calls and no autofix. Typing them would let
-    // toHaveBeenCalledWith check arguments; that belongs in its own change.
+    // Existing test doubles rely on vi.fn() inferring its signature from the implementation.
     "vitest/require-mock-type-parameters": "off",
     // Tests also assert through expect-named helpers such as expectResult.
     "vitest/expect-expect": ["error", { assertFunctionNames: ["expect", "expect*", "**.expect*"] }],
@@ -242,13 +260,9 @@ export default {
     "unicorn/no-array-fill-with-reference-type": "error",
     "react/jsx-no-target-blank": "error",
     "react/jsx-no-script-url": "error",
-    // Every block gets braces, so adding a line to an if body cannot fall outside it.
     curly: "error",
-    // Type imports are whole `import type` statements, never inline `type` specifiers.
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
-    // Genomic coordinates read as 248_956_422, not 248956422. Hex constants such as file-format
-    // magic numbers stay whole so they match their specs and stay searchable; hex that already
-    // has separators groups 16-bit words.
+    // Group decimal coordinates by thousands but keep file-format magic numbers searchable.
     "unicorn/numeric-separators-style": [
       "error",
       {
@@ -256,47 +270,26 @@ export default {
         binary: { onlyIfContainsSeparator: true },
       },
     ],
-    // Arrays are written T[] and readonly T[], the form the code already uses almost everywhere,
-    // including for unions and object types.
     "typescript/array-type": ["error", { default: "array" }],
-    // Caught errors are named error, so catch blocks read the same everywhere, or cause where
-    // error already names something in scope, such as a component's error state.
     "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
-    // replaceAll says it replaces every match; a global regex hides that in a flag.
     "unicorn/prefer-string-replace-all": "error",
-    // Index from the end with .at(-1) instead of length arithmetic.
     "unicorn/prefer-at": "error",
-    // Use Number.isNaN and friends; the global versions coerce their argument first.
     "unicorn/prefer-number-properties": "error",
-    // Strings full of backslashes are written String.raw so they read as they match.
     "unicorn/prefer-string-raw": "error",
-    // Use import.meta.dirname and import.meta.filename instead of rebuilding them from the URL.
     "unicorn/prefer-import-meta-properties": "error",
-    // Pass String, Number, or Boolean directly instead of wrapping them in an arrow.
     "unicorn/prefer-native-coercion-functions": "error",
-    // Off: every JSON.parse(JSON.stringify(x)) here models what storage sees, dropping keys cleared
-    // to undefined, rather than cloning; structuredClone would keep them.
+    // Storage tests need JSON to drop undefined fields. structuredClone would preserve them.
     "unicorn/prefer-structured-clone": "off",
-    // Use append, which takes several nodes and strings, instead of appendChild.
     "unicorn/prefer-dom-node-append": "error",
-    // A button without a type submits its form; every button states its type.
     "react/button-has-type": "error",
-    // ES modules await at the top level instead of wrapping the entry point in a promise chain.
     "unicorn/prefer-top-level-await": "error",
-    // console.error and console.warn report failures; console.log, info, and debug are leftovers,
-    // except in CLIs and scripts, which print their output (see overrides).
     "no-console": ["error", { allow: ["error", "warn"] }],
-    // Functions that use nothing from their enclosing function move to module scope, where they are
-    // created once and can be tested alone.
     "unicorn/consistent-function-scoping": "error",
-    // An any value is narrowed before it reaches a typed boundary, instead of spreading.
     "typescript/no-unsafe-argument": "error",
     "typescript/no-unsafe-assignment": "error",
     "typescript/no-unsafe-call": "error",
     "typescript/no-unsafe-member-access": "error",
     "typescript/no-unsafe-return": "error",
-    // Values the state guarantees go through existing(map, key) or defined(value), which throw
-    // if the guarantee breaks, instead of a ! that lets undefined through.
     "typescript/no-non-null-assertion": "error",
 
     // Correctness rules Oxlint turned on by default, as warnings.
@@ -458,13 +451,7 @@ export default {
     {
       // JavaScript files have no types to narrow, so every value is any.
       files: ["**/*.{js,jsx,mjs,cjs}"],
-      rules: {
-        "typescript/no-unsafe-argument": "off",
-        "typescript/no-unsafe-assignment": "off",
-        "typescript/no-unsafe-call": "off",
-        "typescript/no-unsafe-member-access": "off",
-        "typescript/no-unsafe-return": "off",
-      },
+      rules: untypedRules,
     },
     {
       // Command-line tools and build scripts print their results.
@@ -483,21 +470,7 @@ export default {
         "react/globals": "off",
         // Tests cast module components to render them with hand-built props.
         "typescript/no-explicit-any": "off",
-        // Vitest's matchers (expect.objectContaining, expect.any), mock.calls, and JSON.parse return
-        // any; tests read them directly, and a wrong shape fails the assertion.
-        "typescript/no-unsafe-argument": "off",
-        "typescript/no-unsafe-assignment": "off",
-        "typescript/no-unsafe-call": "off",
-        "typescript/no-unsafe-member-access": "off",
-        "typescript/no-unsafe-return": "off",
-        "typescript/no-non-null-assertion": "off",
-        // A helper defined inside a test stays next to the only test that uses it.
-        "unicorn/consistent-function-scoping": "off",
-        // Tests take DOM prototype members, such as the input value setter, and call them
-        // with an explicit receiver to drive controlled inputs.
-        "typescript/unbound-method": "off",
-        "genomebrowser/no-arbitrary-snapshots": "error",
-        "no-restricted-imports": ["error", { patterns: [testImportRestriction] }],
+        ...testRules,
       },
     },
   ],

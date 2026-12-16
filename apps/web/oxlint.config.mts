@@ -1,5 +1,5 @@
 import type { OxlintConfig } from "oxlint";
-import root, { testImportRestriction } from "../../oxlint.config.mts";
+import root, { testRules } from "../../oxlint.config.mts";
 
 const testFiles = ["test/**", "**/*.test.*", "**/*.spec.*"];
 
@@ -35,23 +35,6 @@ export default {
       excludeFiles: ["**/*.test.*", "**/*.spec.*"],
       rules: { "web/use-ui-primitives": "error" },
     },
-    {
-      files: ["test/**"],
-      rules: {
-        // As in the root config's test override: test doubles hand their members to hooks.
-        "typescript/unbound-method": "off",
-        // As in the root config's test override: helpers stay next to the test that uses them.
-        "unicorn/consistent-function-scoping": "off",
-        // As in the root config's test override: Vitest matchers, mocks, and JSON.parse return any.
-        "typescript/no-unsafe-argument": "off",
-        "typescript/no-unsafe-assignment": "off",
-        "typescript/no-unsafe-call": "off",
-        "typescript/no-unsafe-member-access": "off",
-        "typescript/no-unsafe-return": "off",
-        "typescript/no-non-null-assertion": "off",
-        "genomebrowser/no-arbitrary-snapshots": "error",
-        "no-restricted-imports": ["error", { patterns: [testImportRestriction] }],
-      },
-    },
+    { files: ["test/**"], rules: testRules },
   ],
 } satisfies OxlintConfig;
