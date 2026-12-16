@@ -3,7 +3,7 @@ packages:
   - packages/*
   - packages/create/template
 
-# Test the starter against local sources even when their versions lag the published collection format.
+# Use local sources until the workspace versions satisfy the starter's 3.x ranges, then remove these overrides.
 overrides:
   "genomebrowser-app>@weng-lab/genomebrowser": "workspace:*"
   "genomebrowser-app>@weng-lab/genomebrowser-tracks": "workspace:*"
