@@ -14,7 +14,6 @@ import {
   type TrackEntry,
 } from "../features/collections/schema";
 import { readLibraryCollection } from "../features/collections/library";
-import { newTrack, trackRow } from "../features/collections/views";
 import { createTestDatabase, testServerUrl } from "./sessionFixtures";
 
 // Real PostgreSQL with the committed migrations; see sessionFixtures.ts.
@@ -101,7 +100,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
   it("saves a copy of a Library track like any other track, keeping no link to the Library", async () => {
     const [library] = (await readLibraryCollection("encode-aggregate-signals")).tracks;
     // As the Collections page sends a Library row copied to a new or the default collection.
-    const copy = newTrack(trackRow(library));
+    const copy = { entry: library.entry };
 
     const created = await alice().create({ assembly: "hg38", name: "Copies", tracks: [copy] });
     const { collection: saved } = await alice().saveTracks({ assembly: "hg38", tracks: [copy] });

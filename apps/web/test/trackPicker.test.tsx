@@ -322,3 +322,35 @@ it("saves copies of the session's file tracks to the default collection", async 
     expect(document.body.textContent).not.toContain("Added 2 tracks to Default collection"),
   );
 });
+
+it("keeps the save dialog open until its save settles, since a sent save can't be called back", async () => {
+  await openTracksPanel();
+  // Hold the save: the session server holds only session requests.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const serve = globalThis.fetch;
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+    if (input === "/api/collections/default/tracks") await held;
+    return serve(input, init);
+  });
+  const dialog = () => document.querySelector('[role="dialog"]');
+
+  await click(button("Save session tracks"));
+  await click(button("Save 2 tracks"));
+  // Neither Cancel nor Escape closes it while the tracks are saving.
+  expect(button("Cancel")).toHaveProperty("disabled", true);
+  await act(async () => {
+    dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    // Longer than the dialog's fade-out, after which a closed dialog is gone.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300);
+    });
+  });
+  expect(dialog()).not.toBeNull();
+
+  await act(async () => release());
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  expect(server.collections[0].tracks).toHaveLength(2);
+});

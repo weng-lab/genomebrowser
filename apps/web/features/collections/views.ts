@@ -1,13 +1,7 @@
 import { trackMetadataFields, type AnyTrackInstance } from "@weng-lab/genomebrowser";
 import type { LibraryLoad } from "./collectionsStore";
 import type { LibraryTrack } from "./library";
-import {
-  trackEntrySchema,
-  type Collection,
-  type CollectionTrack,
-  type NewTrack,
-  type TrackEntry,
-} from "./schema";
+import { trackEntrySchema, type Collection, type CollectionTrack, type TrackEntry } from "./schema";
 import { trackFile } from "./trackFile";
 
 /**
@@ -135,9 +129,6 @@ export function metadataColumns(
       : { name, type: "text" };
   });
 }
-
-/** A row as a track to add to a collection: a copy of its entry. */
-export const newTrack = ({ entry }: TrackRow): NewTrack => ({ entry });
 
 /** A session track as an entry to save in a collection, or one checked and created from a URL. */
 export function entryFromTrack({ type, base, config, metadata }: AnyTrackInstance): TrackEntry {

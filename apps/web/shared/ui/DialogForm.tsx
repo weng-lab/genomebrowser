@@ -20,6 +20,8 @@ export type DialogFormProps = {
   submitting?: boolean;
   /** Defaults to "Cancel". */
   cancelLabel?: string;
+  /** Disables Cancel, as while a save that can't be called back is in flight. */
+  cancelDisabled?: boolean;
   onSubmit: () => void;
   onCancel: () => void;
   /** Form fields, stacked with consistent spacing. */
@@ -39,6 +41,7 @@ export function DialogForm({
   submitDisabled = false,
   submitting = false,
   cancelLabel = "Cancel",
+  cancelDisabled = false,
   onSubmit,
   onCancel,
   children,
@@ -55,7 +58,7 @@ export function DialogForm({
         {children}
       </DialogContent>
       <DialogActions disableSpacing sx={dialogActionsSx}>
-        <Button variant="neutral" onClick={onCancel}>
+        <Button variant="neutral" disabled={cancelDisabled} onClick={onCancel}>
           {cancelLabel}
         </Button>
         <Button type="submit" variant="primary" disabled={submitDisabled} loading={submitting}>
