@@ -103,7 +103,7 @@ function checkbox(label: string) {
 
 async function confirm(action: "Reset" | "Clear") {
   await click(action);
-  const dialogs = document.querySelectorAll('[role="dialog"]');
+  const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
   expect(dialogs.length).toBeGreaterThan(1);
   await click(action, dialogs.at(-1));
 }
