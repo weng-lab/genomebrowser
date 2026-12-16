@@ -76,15 +76,20 @@ export function markInSession(rows: TrackRow[], files: ReadonlySet<string> | und
   });
 }
 
-/** Rows whose title, kind, file type, or metadata contain the search. */
+/**
+ * Rows that hold every word of the search, ignoring case, each in their title, kind, file type,
+ * or a metadata value, as agents search collections.
+ */
 export function searchTracks(rows: readonly TrackRow[], search: string) {
-  const query = search.trim().toLowerCase();
-  if (!query) return [...rows];
-  return rows.filter((row) =>
-    [row.title, row.kind, row.fileType, ...Object.values(row.entry.metadata ?? {})].some((value) =>
-      String(value).toLowerCase().includes(query),
-    ),
-  );
+  const words = search.toLocaleLowerCase("en-US").split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...rows];
+  return rows.filter((row) => {
+    const text = [row.title, row.kind, row.fileType, ...Object.values(row.entry.metadata ?? {})]
+      .map(String)
+      .join("\n")
+      .toLocaleLowerCase("en-US");
+    return words.every((word) => text.includes(word));
+  });
 }
 
 /** The most text values a metadata column lists to filter by; one with more filters by text. */

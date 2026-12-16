@@ -12,6 +12,8 @@ export type InlineAlertProps = {
   /** Optional inline recovery button shown at the right edge (such as "Retry" or "Try again"). */
   actionLabel?: string;
   onAction?: () => void;
+  /** `false` leaves out the severity's icon, for a short notice in a narrow space. */
+  icon?: false;
   children: ReactNode;
   sx?: SxProps<Theme>;
 };
@@ -21,10 +23,18 @@ export type InlineAlertProps = {
  * optional recovery button. For quiet one-line loading/signed-out status, use `StatusMessage`;
  * for transient toast notices with Undo, use `UndoSnackbar`.
  */
-export function InlineAlert({ severity, actionLabel, onAction, children, sx }: InlineAlertProps) {
+export function InlineAlert({
+  severity,
+  actionLabel,
+  onAction,
+  icon,
+  children,
+  sx,
+}: InlineAlertProps) {
   return (
     <Alert
       severity={severity}
+      icon={icon}
       action={
         actionLabel && onAction ? (
           <Button variant="neutral" size="small" onClick={onAction} sx={{ color: "inherit" }}>

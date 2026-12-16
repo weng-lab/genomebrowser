@@ -4,6 +4,7 @@ import { WorkspacePage } from "../../../shared/workspace/WorkspacePage";
 import { CollectionsScope, useCollections } from "../CollectionsProvider";
 import type { CollectionsState } from "../collectionsStore";
 import { libraryCollections } from "../library";
+import { collectionsPageName } from "../routes";
 import type { Collection } from "../schema";
 import type { OpenSession } from "../sessionTracks";
 import type { CollectionsView } from "../views";
@@ -53,7 +54,7 @@ function CollectionsLayout({
   const view = shownView(chosen, assembly, status, collections);
   return (
     <WorkspacePage
-      title="Tracks and collections"
+      title={collectionsPageName}
       left={{ title: "Browse", children: <CollectionTree view={view} onSelect={onSelect} /> }}
       surface="plain"
     >

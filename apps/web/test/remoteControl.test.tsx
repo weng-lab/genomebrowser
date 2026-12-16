@@ -284,7 +284,13 @@ it("locks the browser while an agent holds control, until it releases it or the 
     document.querySelector('#right-panel [role="tabpanel"]:not([inert]) [aria-busy="true"]');
   expect(document.querySelector("#right-panel")?.textContent).toContain("Apply order");
   expect(sortTab()).toBeNull();
-  await act(async () => toolbarButton("Add tracks").click());
+  // The Add tracks panel's dialog for tracks from URLs.
+  await act(async () =>
+    document
+      .querySelector<HTMLElement>('nav[aria-label="Workspace"] button[aria-label="Add tracks"]')!
+      .click(),
+  );
+  await act(async () => toolbarButton("Add custom tracks").click());
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
 
   await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e03");

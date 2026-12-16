@@ -218,7 +218,7 @@ function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormPro
   const failed = rows?.filter((row) => row.failure).length ?? 0;
   return (
     <ModalDialogLayout
-      title="Add tracks"
+      title="Add custom tracks"
       actions={
         <>
           {rows === undefined ? (

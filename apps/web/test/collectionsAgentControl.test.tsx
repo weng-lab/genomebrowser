@@ -108,7 +108,7 @@ it("keeps collection tracks out of the session while an agent holds control", as
   await vi.waitFor(() => expect(lockedParts()).toBeGreaterThan(0));
 
   // The browser's Tracks panel adds to the session, so it locks with the browser.
-  await click('nav[aria-label="Workspace"] button[aria-label="Tracks"]');
+  await click('nav[aria-label="Workspace"] button[aria-label="Add tracks"]');
   await vi.waitFor(() =>
     expect(document.querySelector('#left-panel [inert][aria-busy="true"]')?.textContent).toContain(
       "Save session tracks",
@@ -225,8 +225,16 @@ it("asks in the Tracks panel about removing the tracks the session shows when it
     await vi.waitFor(() => expect(labeled(`Loading ${name}`)).toBeNull());
   }
   server.files.set(url, trackFiles.bigWig);
-  await click('nav[aria-label="Workspace"] button[aria-label="Tracks"]');
-  await expand("ENCODE");
+  await click('nav[aria-label="Workspace"] button[aria-label="Add tracks"]');
+  // The Library tab lists its groups, which open to their collections.
+  const press = (selector: string, text: string) =>
+    act(async () =>
+      [...document.querySelectorAll<HTMLElement>(selector)]
+        .find((element) => element.textContent?.startsWith(text))!
+        .click(),
+    );
+  await press('#left-panel [role="tab"]', "Library");
+  await press('#left-panel [role="tabpanel"] button', "ENCODE");
   await expand("Aggregate signals");
   const add = await vi.waitFor(() => labeled(`Add ${dnase} to the session`)!);
   await act(async () => add.click());
