@@ -146,10 +146,15 @@ Start the proxy and leave it running:
 cloud-sql-proxy --address=127.0.0.1 --port=55433 INSTANCE_CONNECTION_NAME
 ```
 
-One running proxy serves both databases on the instance. In another terminal, from the repository root, run the migrations with a login allowed to change the schema. The prompts keep the password out of your shell history. URL-encode special characters in the password, such as `@` as `%40`, because it becomes part of a URL. Setting `DATABASE_URL` on the command overrides `.env.local`, so the migration cannot reach your local database by mistake:
+One running proxy serves both databases on the instance. In another terminal, from the repository root, run the migrations with a login allowed to change the schema. First answer the prompts, which keep the password out of your shell history and work in zsh, the macOS default, and bash. Run this line on its own: pasted with the lines after it, `read` takes the next line as its answer. URL-encode special characters in the password, such as `@` as `%40`, because it becomes part of a URL:
 
 ```sh
-read -rp 'Database: ' DBNAME; read -rp 'DB user: ' DBUSER; read -rsp 'DB password: ' DBPW; echo
+printf 'Database: '; read -r DBNAME; printf 'DB user: '; read -r DBUSER; printf 'DB password: '; read -rs DBPW; echo
+```
+
+Then migrate, and forget the answers. Setting `DATABASE_URL` on the command overrides `.env.local`, so the migration cannot reach your local database by mistake:
+
+```sh
 DATABASE_URL="postgres://${DBUSER}:${DBPW}@127.0.0.1:55433/${DBNAME}" pnpm web db:migrate
 unset DBNAME DBUSER DBPW
 ```
