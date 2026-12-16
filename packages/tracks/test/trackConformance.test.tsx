@@ -173,6 +173,17 @@ const settingsFixtures: Record<
       readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
     },
   },
+  gwas: {
+    input: {
+      base: { id: "gwas", title: "GWAS Catalog", height: 34 },
+      config: { url: "https://example.test/gwasCatalog.bb", rowHeight: 14 },
+    },
+    contract: {
+      kind: "variable-row",
+      nextRowHeight: 16,
+      readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
+    },
+  },
 };
 
 let container: HTMLDivElement | undefined;
