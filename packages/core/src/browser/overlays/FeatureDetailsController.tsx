@@ -1,15 +1,24 @@
-import { Fragment, memo, useEffect, useLayoutEffect } from "react";
+import { memo, useEffect, useLayoutEffect, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import Typography from "@mui/material/Typography";
+import { createFetchSignature } from "../../modules/fetchOnChange";
+import type { TrackRuntimeContext } from "../../modules/types";
 import type { FeatureDetailsHost } from "../details/types";
-import { useFeatureDetailsStore, useGenomeBrowser } from "../state/browserContextState";
+import {
+  useFeatureDetailsStore,
+  useGenomeBrowser,
+  useRegistry,
+} from "../state/browserContextState";
+
+type DetailsComponent = ComponentType<{ item: unknown; context: TrackRuntimeContext }>;
 
 /**
  * Shows each track's feature details in the host's containers while `featureDetails` is given.
- * Without a host, tracks show details in their own windows. Details go with their track: a
- * removed track's are forgotten, as is every track's when the browser gets another track store,
- * so a track added later with the same ID starts with none. Memoized, so the canvas's renders,
- * such as on every pan, skip it while the host is unchanged.
+ * Without a host, tracks show details themselves. Details go with their track: a removed
+ * track's are forgotten, as is every track's when the browser gets another track store, so a
+ * track added later with the same ID starts with none, and a change to what the track fetches
+ * replaces them with a prompt. Memoized, so the canvas's renders, such as on every pan, skip it
+ * while the host is unchanged.
  */
 export const FeatureDetailsController = memo(function FeatureDetailsController({
   host,
@@ -24,13 +33,16 @@ export const FeatureDetailsController = memo(function FeatureDetailsController({
     return () => setOpenInHost(undefined);
   }, [onOpen, setOpenInHost]);
   const { useTrackStore } = useGenomeBrowser();
-  const forget = useFeatureDetailsStore((state) => state.forget);
+  const sync = useFeatureDetailsStore((state) => state.sync);
   useEffect(() => {
-    forget();
+    sync(() => undefined);
     return useTrackStore.subscribe((state) =>
-      forget((trackId) => state.getTrack(trackId) !== undefined),
+      sync((trackId) => {
+        const track = state.getTrack(trackId);
+        return track && createFetchSignature(state.registry.get(track.type), track);
+      }),
     );
-  }, [useTrackStore, forget]);
+  }, [useTrackStore, sync]);
 
   if (!host) return null;
   return [...host.containers].map(([trackId, container]) =>
@@ -38,17 +50,33 @@ export const FeatureDetailsController = memo(function FeatureDetailsController({
   );
 });
 
-/** A host container's content: the track's last shown details, while the track exists. */
+/** A host container's content: the track's last selected feature, while the track exists. */
 function HostDetails({ trackId }: { trackId: string }) {
   const { useTrackStore } = useGenomeBrowser();
-  const exists = useTrackStore((state) => state.getTrack(trackId) !== undefined);
+  const registry = useRegistry();
+  const track = useTrackStore((state) => state.getTrack(trackId));
   const details = useFeatureDetailsStore((state) => state.details.get(trackId));
-  if (!exists) return null;
-  if (!details)
+  if (!track) return null;
+  const Details = registry.get(track.type).detailsComponent as DetailsComponent | undefined;
+  if (!details || !Details)
+    return <Prompt>Select a feature in this track to see its details.</Prompt>;
+  if (details.stale)
     return (
-      <Typography variant="body2" color="text.secondary">
-        Select a feature in this track to see its details.
-      </Typography>
+      <Prompt>The track's data changed. Select a feature in this track to see its details.</Prompt>
     );
-  return <Fragment key={details.version}>{details.content}</Fragment>;
+  const context = {
+    type: track.type,
+    base: track.base,
+    config: track.config,
+    metadata: track.metadata ?? {},
+  };
+  return <Details key={details.version} item={details.item} context={context} />;
+}
+
+function Prompt({ children }: { children: string }) {
+  return (
+    <Typography variant="body2" color="text.secondary">
+      {children}
+    </Typography>
+  );
 }

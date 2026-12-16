@@ -12,7 +12,7 @@ const useTrackStore = createTrackStore({
 });
 ```
 
-Mount the track store with an hg38 browser store. Select a feature for details, or supply an `interaction.onClick` handler on the instance to handle the selection in the host.
+Mount the track store with an hg38 browser store. Select a feature for details, shown in the host's [feature details](README.md#feature-details) container or the track's own dialog, or supply an `interaction.onClick` handler on the instance to handle the selection in the host.
 
 ## Sources
 

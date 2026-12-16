@@ -134,6 +134,7 @@ export type {
   TrackInteractionCallback,
   TrackRuntimeContext,
   TrackTooltipComponent,
+  TrackDetailsComponent,
 } from "./modules/types";
 export { useInteraction } from "./modules/trackRuntimeState";
 export { useTooltip } from "./browser/tooltip/useTooltip";

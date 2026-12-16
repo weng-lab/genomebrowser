@@ -252,17 +252,17 @@ Both actions do nothing while interactions are blocked, and return an `INTERACTI
 
 ## Feature details
 
-Some tracks show more about a feature the user selects, such as a ClinVar variant, by clicking it or pressing Enter or Space on it. By default each such track opens its own dialog. A track's [`interaction.onClick`](../04-rendererIntegration/useInteraction.md#instance-callbacks) replaces the details entirely.
+A track whose module has a `detailsComponent` can show more about a feature the user selects, such as a ClinVar variant or a gene, by clicking it or pressing Enter or Space on it. Without a host, only tracks with a window of their own, such as ClinVar's, show details. A track's [`interaction.onClick`](../04-rendererIntegration/useInteraction.md#instance-callbacks) replaces the details entirely.
 
 Pass `featureDetails` to show them in your own layout instead, such as a side panel or tabs. `FeatureDetailsHost` takes:
 
 | Field        | Type                           | Description                                                                                                                                                    |
 | ------------ | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onOpen`     | `(trackId: string) => void`    | Called with the track's ID when the user selects a feature in it, instead of opening the track's dialog. Show that track's details and add a container for it. |
+| `onOpen`     | `(trackId: string) => void`    | Called with the track's ID when the user selects a feature in it, instead of opening the track's window. Show that track's details and add a container for it. |
 | `containers` | `ReadonlyMap<string, Element>` | The element each track's details render into, by track ID. The browser renders them through a React portal, so they keep the browser's stores and theme.       |
 
-Each container shows its track's most recently selected feature, replacing the one before. The browser keeps the details, not the track's renderer, so they stay while the track loads new data after a zoom or a settings change. Until the user selects a feature in that track, as after a reload, the container asks them to select one. An entry whose track no longer exists renders nothing; remove it when the track is removed. The browser forgets a removed track's details, and every track's when you pass another track store, so a track added later with the same ID starts with none. Track IDs are separate from track set IDs, and each host's containers are separate, so a track can show its settings and its feature details at once.
+Each container shows its track's most recently selected feature, replacing the one before. The browser keeps the details, not the track's renderer, so they stay while the track loads new data after a zoom, and follow edits to the track. A change to what the track fetches, such as its source, replaces them with a prompt to select a feature again. Until the user selects a feature in that track, as after a reload, the container asks them to select one. An entry whose track no longer exists renders nothing; remove it when the track is removed. The browser forgets a removed track's details, and every track's when you pass another track store, so a track added later with the same ID starts with none. Track IDs are separate from track set IDs, and each host's containers are separate, so a track can show its settings and its feature details at once.
 
-Modules show details through [useFeatureDetails](../04-rendererIntegration/useFeatureDetails.md).
+Modules declare their details with `detailsComponent` and show them through [useFeatureDetails](../04-rendererIntegration/useFeatureDetails.md).
 
 See [this reference area](README.md) or the [complete export index](../README.md#public-export-index) for related APIs.

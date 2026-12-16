@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-
 /**
  * Shows the details of a feature the user selects, such as a ClinVar variant, in the host's
  * elements, such as an app's side panel, instead of the track's own window. Each track's
@@ -17,12 +15,11 @@ export type FeatureDetailsHost = {
 };
 
 /** Where a track renderer shows a selected feature's details while the host shows them. */
-export type FeatureDetailsTarget = {
+export type FeatureDetailsTarget<DetailsItem> = {
   /**
-   * Shows `content` as this track's details in the host's container, replacing the last
-   * feature's, and asks the host to show it. The browser keeps the content, not the renderer,
-   * so it stays while the track loads new data. Build it with everything it needs, since it
-   * renders outside the track.
+   * Shows `item` with the track module's `detailsComponent` in the host's container, replacing
+   * the last feature's, and asks the host to show it. The browser keeps `item`, not the
+   * renderer, so the details stay while the track loads new data.
    */
-  show: (content: ReactNode) => void;
+  show: (item: DetailsItem) => void;
 };
