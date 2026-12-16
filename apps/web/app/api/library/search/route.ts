@@ -1,14 +1,12 @@
-import { readAssembly, respond } from "../../../../features/collections/server/http";
-import { readLibraryCollectionOnce } from "../../../../features/collections/server/libraryFiles";
-import {
-  maxLibraryQueryLength,
-  searchLibrary,
-} from "../../../../features/collections/librarySearch";
+import { maxLibraryQueryLength } from "../../../../features/collections/librarySearch";
 import { CollectionsError } from "../../../../features/collections/schema";
+import { readAssembly, respond } from "../../../../features/collections/server/http";
+import { searchLibraryOnServer } from "../../../../features/collections/server/librarySearch";
 
 /**
  * What `?query=` finds in the Library's collections for `?assembly=`. The Library is open to
- * everyone, so it needs no account.
+ * everyone, so it needs no account. A few searches run at once per server; another is refused
+ * (429), and one whose client goes away stops.
  */
 export function GET(request: Request) {
   return respond(async () => {
@@ -20,6 +18,6 @@ export function GET(request: Request) {
         "INVALID_INPUT",
         `Searches are limited to ${maxLibraryQueryLength} characters`,
       );
-    return searchLibrary(assembly, query, readLibraryCollectionOnce);
+    return searchLibraryOnServer(assembly, query, request.signal);
   });
 }

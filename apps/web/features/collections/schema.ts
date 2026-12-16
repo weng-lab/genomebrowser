@@ -161,6 +161,7 @@ export const collectionsErrorCodeSchema = z.enum([
   "TRACK_NOT_FOUND",
   "ASSEMBLY_MISMATCH",
   "LIMIT",
+  "BUSY",
 ]);
 export type CollectionsErrorCode = z.infer<typeof collectionsErrorCodeSchema>;
 

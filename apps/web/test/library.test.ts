@@ -9,6 +9,7 @@ import {
   readLibraryCollection,
 } from "../features/collections/library";
 import { librarySearchSchema } from "../features/collections/librarySearch";
+import { createLibrarySearches } from "../features/collections/server/librarySearch";
 import { trackFile } from "../features/collections/trackFile";
 import { GET as searchLibraryRoute } from "../app/api/library/search/route";
 
@@ -120,6 +121,33 @@ describe("Library search", () => {
     const rna = many.collections.find(({ id }) => id === "mohd-rna");
     expect(rna?.matches).toBeGreaterThan(50);
     expect(rna?.tracks).toBeUndefined();
+  });
+
+  it("runs a few searches at once, refusing more, and stops one no one waits for", async () => {
+    // Reads wait until released, so the searches overlap.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const read = async (id: string) => {
+      await held;
+      return readLibraryCollection(id);
+    };
+    const search = createLibrarySearches({ read, max: 2 });
+    const open = () => new AbortController().signal;
+    const first = search("hg38", "dnase aggregate", open());
+    const replaced = new AbortController();
+    const second = search("hg38", "dnase aggregate", replaced.signal);
+    await expect(search("hg38", "dnase aggregate", open())).rejects.toMatchObject({
+      code: "BUSY",
+    });
+
+    replaced.abort();
+    release();
+    expect(await second).toBeUndefined();
+    expect((await first)?.collections.map(({ id }) => id)).toContain("encode-aggregate-signals");
+    // Ended searches make room for the next.
+    expect(await search("hg38", "dnase aggregate", open())).toBeDefined();
   });
 
   it("refuses an empty search", async () => {

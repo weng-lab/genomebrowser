@@ -29,37 +29,49 @@ export const librarySearchSchema = z.strictObject({
 export type LibrarySearch = z.infer<typeof librarySearchSchema>;
 
 /**
+ * Lets other work run, and an abort land, between one collection's scan and the next: on the
+ * server, right after pending I/O; elsewhere, such as in tests, on the next timer.
+ */
+const nextTurn = () =>
+  new Promise<void>((resolve) => {
+    if (typeof setImmediate === "function") setImmediate(resolve);
+    else setTimeout(resolve, 0);
+  });
+
+/**
  * Look through every track of an assembly's Library collections, as agents' searches do: each
  * word of `query` must appear, ignoring case, in a track's title, type, or metadata values.
- * `read` reads a collection's file; rejects when one can't be read.
+ * `read` reads a collection's file; rejects when one can't be read. Aborting `signal` stops the
+ * search between collections and rejects with its reason.
  */
 export async function searchLibrary(
   assembly: string,
   query: string,
   read: (id: string) => Promise<LibraryContents>,
+  signal?: AbortSignal,
 ): Promise<LibrarySearch> {
   const collections = libraryCollections(assembly);
   const contents = await Promise.all(collections.map(({ id }) => read(id)));
-  return {
-    collections: collections.flatMap(({ id, name }, index) => {
-      const found = searchTracks(
-        contents[index].tracks.map((track) => ({ ...track, collection: { id, name } })),
-        { query },
-      );
-      if (found.length === 0) return [];
-      return [
-        {
-          id,
-          matches: found.length,
-          ...(found.length <= maxSessionTracks && {
-            tracks: found.map(({ id: trackId, collectionId, entry }) => ({
-              id: trackId,
-              collectionId,
-              entry,
-            })),
-          }),
-        },
-      ];
-    }),
-  };
+  const found: LibrarySearch["collections"] = [];
+  for (const [index, { id, name }] of collections.entries()) {
+    signal?.throwIfAborted();
+    const tracks = searchTracks(
+      contents[index].tracks.map((track) => ({ ...track, collection: { id, name } })),
+      { query },
+    );
+    if (tracks.length > 0)
+      found.push({
+        id,
+        matches: tracks.length,
+        ...(tracks.length <= maxSessionTracks && {
+          tracks: tracks.map(({ id: trackId, collectionId, entry }) => ({
+            id: trackId,
+            collectionId,
+            entry,
+          })),
+        }),
+      });
+    await nextTurn();
+  }
+  return { collections: found };
 }
