@@ -1,13 +1,13 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
 import type { BigBedRecord } from "@weng-lab/genomic-reader";
 import { z } from "zod";
-import { rowHeightSchema } from "../shared/layout";
+import { maxRowsSchema, rowHeightSchema } from "../shared/layout";
 import { httpUrlSchema } from "../shared/schemas";
 
 export const gwasConfigSchema = z.object({
   url: fetchOnChange(httpUrlSchema),
   rowHeight: rowHeightSchema.default(14),
-  maxRows: z.number().int().min(1).max(250).default(100),
+  maxRows: maxRowsSchema.default(100),
 });
 
 export type GwasConfig = z.output<typeof gwasConfigSchema>;

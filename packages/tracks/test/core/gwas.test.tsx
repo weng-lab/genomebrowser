@@ -119,6 +119,28 @@ it.each(["pack", "full", "squish", "dense"] as const)(
   },
 );
 
+it.each(["pack", "full", "squish", "dense"] as const)(
+  "shows the empty viewport in %s even with associations in overscan",
+  async (display) => {
+    const view = await mount(display);
+    await view.setView({ visibleRegion: { ...region, start: 201, end: 295 } });
+
+    expect(view.container.textContent).toContain("No GWAS associations in view");
+    expect(view.content.textContent).not.toContain("rs100");
+    expect(view.content.querySelector('rect[fill="transparent"]')).toBeNull();
+
+    await view.setView({ visibleRegion: { ...region, start: 199, end: 295 } });
+    expect(view.container.textContent).not.toContain("No GWAS associations in view");
+    expect(view.content.querySelector('[aria-label="rs100, Example trait"]')).not.toBeNull();
+  },
+);
+
+it("accepts row limits above 250 through the track settings update", async () => {
+  const view = await mount("pack");
+  await view.update({ config: { maxRows: 300 } });
+  expect(view.trackStore.getState().getTrack(base.id)?.config).toMatchObject({ maxRows: 300 });
+});
+
 it("shows the reported trait and publication for the selected association", async () => {
   const view = await mount("pack");
   const mark = view.content.querySelector('[aria-label="rs100, Example trait"]')!;

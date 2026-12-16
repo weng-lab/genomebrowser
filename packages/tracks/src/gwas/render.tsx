@@ -60,7 +60,7 @@ function AssociationRows({
     const end = Math.max(start + 1, x(item.end));
     const visible = intersectsVisibleRegion(item, visibleRegion);
     let label;
-    if (display === "pack" || display === "full") {
+    if (visible && (display === "pack" || display === "full")) {
       const text = display === "full" && item.trait ? `${item.name} — ${item.trait}` : item.name;
       const shortened = text.length > 72 ? `${text.slice(0, 71)}…` : text;
       label =
@@ -90,9 +90,12 @@ function AssociationRows({
             return (
               <g
                 key={key}
-                {...events(item, item.trait ? `${item.name}, ${item.trait}` : item.name, visible)}
+                {...(visible &&
+                  events(item, item.trait ? `${item.name}, ${item.trait}` : item.name))}
               >
-                <rect x={bounds.start} width={hitWidth} height={rowHeight} fill="transparent" />
+                {visible && (
+                  <rect x={bounds.start} width={hitWidth} height={rowHeight} fill="transparent" />
+                )}
                 <rect
                   x={start}
                   y={rowHeight * 0.16}
@@ -121,7 +124,7 @@ function AssociationRows({
           })}
         </g>
       ))}
-      {items.length === 0 && (
+      {layout.visibleRowCount === 0 && (
         <TrackLabel anchor="center" y={rowHeight / 2} overflow="truncate">
           No GWAS associations in view
         </TrackLabel>
@@ -141,8 +144,10 @@ function layoutAssociations<T extends Parameters<typeof labeledBounds>[0] & { vi
   display: Display,
   maxRows: number,
 ) {
-  if (display === "dense") return { rows: [glyphs], visibleRowCount: 1, hiddenCount: 0 };
   const isVisible = (glyph: T) => glyph.visible;
+  if (display === "dense") {
+    return { rows: [glyphs], visibleRowCount: Number(glyphs.some(isVisible)), hiddenCount: 0 };
+  }
   if (display === "full") return fullViewportRows(glyphs, isVisible, maxRows);
 
   const packed = packViewportRows(glyphs, labeledBounds, isVisible, { gap: 4 });
