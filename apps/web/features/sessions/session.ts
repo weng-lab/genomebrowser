@@ -9,7 +9,6 @@ import { sessionInputSchema } from "./schema";
 import type { Session } from "./schema";
 import type { SessionSnapshot } from "./snapshot";
 import type { SessionRequestError, SessionTransport } from "./transport";
-import { defined } from "../../platform/invariants";
 
 export type SessionState = {
   /** Whether saved sessions can be used. `unavailable` while listing them fails and retries. */
@@ -212,6 +211,14 @@ export function createSession({
   }));
   const { getState: get, setState: set } = store;
 
+  function activeSession() {
+    const { active } = get();
+    if (!active) {
+      throw new Error("No session is open.");
+    }
+    return active;
+  }
+
   function run(effect: Effect.Effect<void>, within = scope) {
     if (!within) {
       return undefined;
@@ -402,7 +409,10 @@ export function createSession({
     { takeOver = false } = {},
   ) =>
     Effect.gen(function* () {
-      const sessionScope = yield* Scope.fork(defined(scope));
+      if (!scope) {
+        throw new Error("Cannot activate a session outside the session store's lifetime.");
+      }
+      const sessionScope = yield* Scope.fork(scope);
       const ended = new AbortController();
       const autosave = yield* startAutosave({
         id: next.id,
@@ -480,7 +490,7 @@ export function createSession({
         // Started saving, so edits made since it was created save to it. Nothing
         // yields until the stores are replaced, so no edit can fall between.
         try {
-          restore(next.stores, snapshot(defined(get().active).stores));
+          restore(next.stores, snapshot(activeSession().stores));
         } catch {
           // Edits that cannot be serialized cannot be saved anywhere, so they stay behind.
         }
@@ -759,7 +769,7 @@ export function createSession({
         if (target) {
           if (renew) {
             target.ended = new AbortController();
-            set({ active: { ...defined(get().active), signal: target.ended.signal } });
+            set({ active: { ...activeSession(), signal: target.ended.signal } });
           }
           yield* target.autosave.resume;
         }

@@ -4,7 +4,6 @@ import type {
   TrackSelectCollectionRecord,
 } from "./collectionCompilation";
 import type { CollectionStoreTrack } from "./collectionTypes";
-import { existing } from "../../invariants";
 
 export type SelectedByCollection = Map<string, Set<string>>;
 
@@ -30,7 +29,7 @@ export function createSelectionByCollection(
   for (const id of selectedTrackIds) {
     const entry = compiledCollections.tracksById.get(id);
     if (entry) {
-      existing(selectedByCollection, entry.collectionId).add(id);
+      selectedByCollection.get(entry.collectionId)?.add(id);
     }
   }
 

@@ -17,6 +17,7 @@ import {
   getTrackSet,
   findTrackSet,
   getTrackBlocks,
+  requireTrackItem,
   parseTrackSet,
   validateTrackSets,
   retainTrackMembership,
@@ -28,7 +29,6 @@ import {
 import type { TrackSet, TrackSetInput } from "./trackSets";
 import { sortTrackItems } from "./trackSort";
 import type { TrackSortRule } from "./trackSort";
-import { existing } from "../../invariants";
 
 export type TrackStoreOptions<
   Modules extends readonly AnyTrackModule[] = readonly AnyTrackModule[],
@@ -281,7 +281,7 @@ export function createTrackStore<
         }
         const tracks = new Map(state.tracks.map((track) => [getTrackId(track), track]));
         const sortedIds = sortTrackItems(block.trackIds, rules, (trackId) =>
-          existing(tracks, trackId),
+          requireTrackItem(tracks, trackId),
         );
         if (sortedIds.every((id, index) => id === block.trackIds[index])) {
           return mutationOk;
@@ -353,7 +353,7 @@ export function createTrackStore<
         }
         setState(
           getOrderedTracks(
-            ids.map((id) => existing(tracksById, id)),
+            ids.map((id) => requireTrackItem(tracksById, id)),
             get().pinnedTrackIds,
             get().trackSets,
           ),

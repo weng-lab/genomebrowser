@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { AnyTrackInstance, TrackMutationResult } from "../../modules/types";
-import { existing } from "../../invariants";
 
 export type TrackSet = Readonly<{
   id: string;
@@ -77,6 +76,18 @@ export function validateTrackSets(
 /** Point lookups use this helper; bulk operations build the same index once. */
 export function findTrackSet(trackId: string, trackSets: readonly TrackSet[]) {
   return trackSets.find((trackSet) => trackSet.trackIds.includes(trackId));
+}
+
+/** Resolve an ID from an already validated track order or set membership. */
+export function requireTrackItem<T extends AnyTrackInstance | TrackSet>(
+  byId: ReadonlyMap<string, T>,
+  id: string,
+): T {
+  const item = byId.get(id);
+  if (!item) {
+    throw new Error(`No track or track set found for id: ${id}`);
+  }
+  return item;
 }
 
 export function getTrackSet(id: string, trackSets: readonly TrackSet[]) {
@@ -210,7 +221,7 @@ export function ungroupReducedTrackSets(previous: readonly TrackSet[], next: Tra
   for (const trackSet of reduced) {
     const survivor = trackSet.trackIds[0];
     hidden.delete(survivor);
-    const original = existing(previousById, trackSet.id);
+    const original = requireTrackItem(previousById, trackSet.id);
     let firstPin: string | undefined;
     let firstPriority = Infinity;
     for (const id of original.trackIds) {
@@ -272,21 +283,19 @@ export function getOrderedTracks<T extends AnyTrackInstance>(
     trackSets,
     pinnedTrackIds,
   });
-  const priority = new Map(
-    blocks.map((block) => [
-      block,
-      block.trackIds.reduce((first, id) => Math.min(first, pinOrder.get(id) ?? Infinity), Infinity),
-    ]),
-  );
-
-  blocks.sort((a, b) => {
-    const first = existing(priority, a);
-    const second = existing(priority, b);
+  const ranked = blocks.map(({ trackIds }) => ({
+    trackIds,
+    priority: trackIds.reduce(
+      (first, id) => Math.min(first, pinOrder.get(id) ?? Infinity),
+      Infinity,
+    ),
+  }));
+  ranked.sort(({ priority: first }, { priority: second }) => {
     // Infinity - Infinity is NaN, so equal priorities compare as 0 first.
     return first === second ? 0 : first - second;
   });
-  const order = blocks.flatMap((block) => block.trackIds);
-  return { tracks: order.map((id) => existing(byId, id)), order };
+  const order = ranked.flatMap(({ trackIds }) => trackIds);
+  return { tracks: order.map((id) => requireTrackItem(byId, id)), order };
 }
 
 export function isContiguousOrder(ids: readonly string[], trackSets: readonly TrackSet[]) {

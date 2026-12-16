@@ -9,7 +9,6 @@ import type {
   TrackSortRule,
 } from "@weng-lab/genomebrowser/track-order";
 import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
-import { existing } from "../../platform/invariants";
 
 export type SortRequest = { field: string; direction?: TrackSortDirection };
 
@@ -48,17 +47,22 @@ export function sortTrackList<T extends AnyTrackInstance>(
   }
 
   const byId = new Map(tracks.map((track) => [track.base.id, track]));
+  function getTrack(id: string) {
+    const track = byId.get(id);
+    if (!track) {
+      throw new Error(`No track found for id: ${id}`);
+    }
+    return track;
+  }
   const blocks = getTrackBlocks({ order: [...byId.keys()], trackSets, pinnedTrackIds });
   const pinned = blocks.filter((block) => block.pinned);
   const ordered = sortTrackItems(
     blocks.filter((block) => !block.pinned),
     rules,
-    ({ trackIds }) => existing(byId, trackIds[0]),
+    ({ trackIds }) => getTrack(trackIds[0]),
   );
   return {
     ok: true,
-    tracks: [...pinned, ...ordered].flatMap(({ trackIds }) =>
-      trackIds.map((id) => existing(byId, id)),
-    ),
+    tracks: [...pinned, ...ordered].flatMap(({ trackIds }) => trackIds.map(getTrack)),
   };
 }

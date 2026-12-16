@@ -1,10 +1,9 @@
 import type { TrackMoveDestination, TrackMoveSource } from "../../state/trackPlacement";
-import { canTransferTrack, getTrackBlocks } from "../../state/trackSets";
+import { canTransferTrack, getTrackBlocks, requireTrackItem } from "../../state/trackSets";
 import type { TrackBlock } from "../../state/trackSets";
 import type { TrackStore } from "../../state/trackStore";
 import type { TrackLayout } from "../layout/trackLayout";
 import { getTrackLayoutSnapshot } from "../layout/useTrackLayout";
-import { existing } from "../../../invariants";
 
 // The top and bottom edge bands select a standalone destination instead of membership.
 const TRACK_SET_EDGE_DROP_ZONE = 6;
@@ -44,7 +43,7 @@ export function getDragBlocks(state: TrackStore, titleSize: number): DragBlock[]
       {
         ...block,
         y: span.y,
-        title: block.trackSet?.title ?? existing(tracks, block.id).base.title,
+        title: block.trackSet?.title ?? requireTrackItem(tracks, block.id).base.title,
         rows: block.trackIds.flatMap((id) => rows.get(id) ?? []),
         end: span.end,
       },

@@ -6,9 +6,9 @@ import {
   getTrackSet,
   indexTrackSets,
   isTrackSetPinned,
+  requireTrackItem,
 } from "./trackSets";
 import type { TrackSet, TrackSetOrder } from "./trackSets";
-import { defined, existing } from "../../invariants";
 
 export type TrackMoveSource = { kind: "track" | "set"; id: string };
 
@@ -72,7 +72,7 @@ export function getTrackPlacement(
   }
 
   const moving = new Set(
-    source.kind === "set" ? defined(placement.sourceSet).trackIds : [source.id],
+    source.kind === "set" && placement.sourceSet ? placement.sourceSet.trackIds : [source.id],
   );
   const order = placeTrackIds(placement, moving);
   const trackSets = moveMembership(placement);
@@ -82,7 +82,11 @@ export function getTrackPlacement(
 
   return {
     ok: true,
-    state: { tracks: order.map((id) => existing(placement.tracksById, id)), order, trackSets },
+    state: {
+      tracks: order.map((id) => requireTrackItem(placement.tracksById, id)),
+      order,
+      trackSets,
+    },
   };
 }
 
@@ -275,11 +279,11 @@ export function getAdjacentTrackSetPlacement(
     return { ok: true };
   }
 
-  const neighbor = direction === "up" ? movement.previous : movement.next;
-  const beforeTrackId =
-    direction === "up"
-      ? neighbor.trackIds[0]
-      : state.order[state.order.indexOf(defined(neighbor.trackIds.at(-1))) + 1];
+  const edge = direction === "up" ? movement.previous.trackIds[0] : movement.next.trackIds.at(-1);
+  if (edge === undefined) {
+    return { ok: true };
+  }
+  const beforeTrackId = direction === "up" ? edge : state.order[state.order.indexOf(edge) + 1];
   return getTrackPlacement(state, { kind: "set", id }, { beforeTrackId });
 }
 

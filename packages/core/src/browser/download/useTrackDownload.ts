@@ -3,7 +3,6 @@ import { useBrowserSvg } from "../svg/browserSvgState";
 import { useDataController, useGenomeBrowser } from "../state/browserContextState";
 import type { TrackStore } from "../state/trackStore";
 import { createTrackSvg, saveTrackImage, svgToPng } from "./trackImage";
-import { defined } from "../../invariants";
 
 export type TrackImageFormat = "svg" | "png";
 
@@ -27,7 +26,7 @@ export type TrackDownload = {
 export function useTrackDownload(trackId: string): TrackDownload {
   const svg = useBrowserSvg();
   const { useBrowserStore, useTrackStore } = useGenomeBrowser();
-  const rulerTrackId = useTrackStore((state) => findRulerTrack(state, trackId));
+  const rulerTrackId = useTrackStore((state) => findRulerTrack(state, trackId)?.base.id ?? null);
   const dataController = useDataController();
   const active = useRef<{
     controller: AbortController;
@@ -70,12 +69,12 @@ export function useTrackDownload(trackId: string): TrackDownload {
       if (!track || !svg?.isConnected) {
         throw new Error("The track is not currently rendered.");
       }
-      const rulerId = options.includeRuler ? findRulerTrack(state, trackId) : null;
-      if (options.includeRuler && !rulerId) {
+      const ruler = options.includeRuler ? findRulerTrack(state, trackId) : undefined;
+      if (options.includeRuler && !ruler) {
         throw new Error("Add a ruler track before including it in the image.");
       }
-      const ids = rulerId && rulerId !== trackId ? [rulerId, trackId] : [trackId];
-      active.current.tracks = ids.map((id) => defined(state.getTrack(id)));
+      active.current.tracks = ruler && ruler.base.id !== trackId ? [ruler, track] : [track];
+      const ids = active.current.tracks.map(({ base }) => base.id);
       if (
         useBrowserStore.getState().isLoading ||
         ids.some((id) => dataController.getTrack(id).status === "loading")
@@ -110,15 +109,16 @@ export function useTrackDownload(trackId: string): TrackDownload {
   return { download, isDownloading, error, rulerTrackId };
 }
 
-function findRulerTrack(state: TrackStore, trackId: string): string | null {
+function findRulerTrack(state: TrackStore, trackId: string) {
   const selected = state.getTrack(trackId);
   if (selected && state.registry.get(selected.type).isRuler) {
-    return trackId;
+    return selected;
   }
-  return (
-    state.order.find((id) => {
-      const track = state.getTrack(id);
-      return track && state.registry.get(track.type).isRuler;
-    }) ?? null
-  );
+  for (const id of state.order) {
+    const track = state.getTrack(id);
+    if (track && state.registry.get(track.type).isRuler) {
+      return track;
+    }
+  }
+  return undefined;
 }

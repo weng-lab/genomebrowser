@@ -12,7 +12,6 @@ import {
   urlTrackTypeSchema,
 } from "./urlTrackTypes";
 import type { BigBedPreset, UrlTrackType } from "./urlTrackTypes";
-import { existing } from "../../platform/invariants";
 
 /** Tracks read from a table, with the rows that can't be tracks; or why the table can't be read. */
 export type TrackTable =
@@ -21,7 +20,7 @@ export type TrackTable =
 
 type RequestField = "url" | "title" | "type" | "visibility" | "color" | "bedSchema" | "indexUrl";
 type Column =
-  | { field: RequestField }
+  | { field: RequestField; name: string }
   | { field: "metadata"; name: string; kind: "text" | "number" | "boolean" };
 
 // The columns a table can name for a request's own fields, matched without case. Any other
@@ -35,10 +34,9 @@ const requestColumns: [header: string, field: RequestField][] = [
   ["BED columns", "bedSchema"],
   ["BAI index URL", "indexUrl"],
 ];
-const fieldsByHeader = new Map(
-  requestColumns.map(([header, field]) => [header.toLowerCase(), field]),
+const columnsByHeader = new Map(
+  requestColumns.map(([name, field]) => [name.toLowerCase(), { name, field }]),
 );
-const headersByField = new Map(requestColumns.map(([header, field]) => [field, header]));
 
 // A metadata column's name may end in its type; without one, it holds text.
 const typedHeader = /^(.*?)\s*\((text|number|true\/false)\)$/i;
@@ -140,13 +138,11 @@ function readHeader(
     if (column.field === "metadata" && reservedNames.has(column.name)) {
       return `Column ${letter} can't be named "${column.name}", which is reserved. Rename it.`;
     }
-    const label =
-      column.field === "metadata" ? column.name : existing(headersByField, column.field);
-    const first = named.get(label);
+    const first = named.get(column.name);
     if (first) {
-      return `Columns ${first} and ${letter} are both named "${label}". Rename one.`;
+      return `Columns ${first} and ${letter} are both named "${column.name}". Rename one.`;
     }
-    named.set(label, letter);
+    named.set(column.name, letter);
     columns.push(column);
   }
   if (!columns.some((column) => column?.field === "url")) {
@@ -156,9 +152,9 @@ function readHeader(
 }
 
 function readColumn(header: string): Column {
-  const field = fieldsByHeader.get(header.toLowerCase());
-  if (field) {
-    return { field };
+  const column = columnsByHeader.get(header.toLowerCase());
+  if (column) {
+    return column;
   }
   const typed = typedHeader.exec(header);
   if (!typed) {
