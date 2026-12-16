@@ -15,9 +15,7 @@ export function useSettingsEditor<Source extends object, Value>(
     editor.source === source
       ? editor
       : { source, revision: editor.revision + 1, value: reconcile(source, editor.value) };
-  if (current !== editor) {
-    setEditor(current);
-  }
+  if (current !== editor) setEditor(current);
 
   return {
     value: current.value,

@@ -1,7 +1,6 @@
 "use client";
 
-import { DownloadImageForm } from "@weng-lab/genomebrowser-ui";
-import type { DownloadImageChoices } from "@weng-lab/genomebrowser-ui";
+import { DownloadImageForm, type DownloadImageChoices } from "@weng-lab/genomebrowser-ui";
 import { z } from "zod";
 import { useTabMemory } from "../../../shared/workspace/panels/tabMemory";
 import { useBrowserSvgRef } from "../../../features/browser/BrowserSvg";

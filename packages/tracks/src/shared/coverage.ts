@@ -11,9 +11,7 @@ export function coverageRuns(blocks: Iterable<Interval>, region: GenomicRegion):
   for (const block of blocks) {
     const start = Math.max(block.start, region.start);
     const end = Math.min(block.end, region.end);
-    if (end <= start) {
-      continue;
-    }
+    if (end <= start) continue;
     deltas.set(start, (deltas.get(start) ?? 0) + 1);
     deltas.set(end, (deltas.get(end) ?? 0) - 1);
   }
@@ -25,15 +23,10 @@ export function coverageRuns(blocks: Iterable<Interval>, region: GenomicRegion):
     const start = boundaries[index];
     const end = boundaries[index + 1];
     depth += deltas.get(start) ?? 0;
-    if (depth === 0) {
-      continue;
-    }
+    if (depth === 0) continue;
     const previous = runs.at(-1);
-    if (previous?.end === start && previous.depth === depth) {
-      previous.end = end;
-    } else {
-      runs.push({ start, end, depth });
-    }
+    if (previous?.end === start && previous.depth === depth) previous.end = end;
+    else runs.push({ start, end, depth });
   }
   return runs;
 }
@@ -48,13 +41,9 @@ export function bigBedCoverage(
 ) {
   return summaries.flatMap(({ kind, start, end, validCount, sum, mean, max }) => {
     const span = end - start;
-    if (!(span > 0 && validCount > 0)) {
-      return [];
-    }
+    if (!(span > 0 && validCount > 0)) return [];
     const depth = aggregation === "max" ? max : sum / span;
-    if (!Number.isFinite(depth) || depth < 0) {
-      return [];
-    }
+    if (!Number.isFinite(depth) || depth < 0) return [];
     return [{ kind, start, end, depth, span, validCount, mean }];
   });
 }
@@ -72,17 +61,13 @@ export function binCoverageRuns(
   for (let index = 0; index < count; index++) {
     const start = region.start + Math.floor((index * span) / count);
     const end = region.start + Math.floor(((index + 1) * span) / count);
-    while (first < runs.length && runs[first].end <= start) {
-      first++;
-    }
+    while (first < runs.length && runs[first].end <= start) first++;
     let sum = 0;
     let max = 0;
     for (let next = first; next < runs.length && runs[next].start < end; next++) {
       const run = runs[next];
       const overlap = Math.min(end, run.end) - Math.max(start, run.start);
-      if (overlap <= 0) {
-        continue;
-      }
+      if (overlap <= 0) continue;
       sum += overlap * run.depth;
       max = Math.max(max, run.depth);
     }

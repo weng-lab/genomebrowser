@@ -1,10 +1,8 @@
-import { TrackLabel } from "@weng-lab/genomebrowser";
-import type { GenomicRegion } from "@weng-lab/genomebrowser";
+import { TrackLabel, type GenomicRegion } from "@weng-lab/genomebrowser";
 import { Bed12Glyph } from "../bigbed/bed12Glyph";
 import type { FeatureEvents } from "../shared/featureEvents";
 import type { ClinVarItem } from "./fetch";
-import { variantLabel } from "./intervalLayout";
-import type { layoutClinVarIntervals } from "./intervalLayout";
+import { variantLabel, type layoutClinVarIntervals } from "./intervalLayout";
 import type { ClinVarConfig } from "./schema";
 
 export function ClinVarIntervals({

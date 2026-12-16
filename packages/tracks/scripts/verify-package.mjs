@@ -144,9 +144,7 @@ async function collectReachableSources(entryPath) {
   const sources = [];
   while (pending.length > 0) {
     const javascriptPath = pending.pop();
-    if (visited.has(javascriptPath)) {
-      continue;
-    }
+    if (visited.has(javascriptPath)) continue;
     visited.add(javascriptPath);
     const source = await readFile(javascriptPath, "utf8");
     assert(
@@ -161,9 +159,7 @@ async function collectReachableSources(entryPath) {
       const sourceMap = JSON.parse(await readFile(`${javascriptPath}.map`, "utf8"));
       sources.push(...sourceMap.sources);
     } catch (error) {
-      if (error.code !== "ENOENT") {
-        throw error;
-      }
+      if (error.code !== "ENOENT") throw error;
     }
   }
   return sources;

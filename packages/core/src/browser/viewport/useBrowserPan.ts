@@ -1,5 +1,13 @@
-import { createContext, use, useEffect, useLayoutEffect, useState, useRef } from "react";
-import type { MouseEvent, PointerEvent } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import type { GenomicRegion } from "../../genome/region";
 import { svgPoint } from "../../modules/utils/svg";
 import type { BrowserStoreInstance } from "../state/browserStore";
@@ -14,9 +22,7 @@ export const PanStatusContext = createContext<(() => boolean) | null>(null);
 
 export function usePanDragStatus() {
   const isDragging = use(PanStatusContext);
-  if (!isDragging) {
-    throw new Error("usePanDragStatus must be used within a GenomeBrowser");
-  }
+  if (!isDragging) throw new Error("usePanDragStatus must be used within a GenomeBrowser");
   return isDragging;
 }
 
@@ -101,17 +107,13 @@ function createPan(latest: { current: PanOptions }) {
     const { browserStore, trackWidth, content } = latest.current;
     const { region, setRegion } = browserStore.getState();
     const candidate = getPanCommitRegion(region, trackWidth, offset);
-    if (!candidate || !setRegion(candidate).ok) {
-      content.setContentOffset(0);
-    }
+    if (!candidate || !setRegion(candidate).ok) content.setContentOffset(0);
     // On success, useContentTransform resets the offset with the new region.
   }
 
   function finish(reason: "release" | "interrupt") {
     const active = drag;
-    if (!active) {
-      return;
-    }
+    if (!active) return;
     // Releasing capture can cause lostpointercapture. Detach before it can
     // re-enter termination, so this gesture commits or cancels exactly once.
     drag = null;
@@ -129,9 +131,7 @@ function createPan(latest: { current: PanOptions }) {
           latest.current.content.setContentOffset(0);
         }
       } finally {
-        for (const listener of endListeners) {
-          listener();
-        }
+        for (const listener of endListeners) listener();
       }
     }
   }
@@ -143,9 +143,7 @@ function createPan(latest: { current: PanOptions }) {
   }
 
   function cancelWheel() {
-    if (wheelTimer === undefined) {
-      return;
-    }
+    if (wheelTimer === undefined) return;
     clearTimeout(wheelTimer);
     wheelTimer = undefined;
     wheelOffset = 0;
@@ -158,9 +156,7 @@ function createPan(latest: { current: PanOptions }) {
   }
 
   function onPointerCancel(event: PointerEvent<SVGElement>) {
-    if (drag?.pointerId === event.pointerId) {
-      finish("interrupt");
-    }
+    if (drag?.pointerId === event.pointerId) finish("interrupt");
   }
 
   const handlers: BrowserPan = {
@@ -172,13 +168,9 @@ function createPan(latest: { current: PanOptions }) {
       };
     },
     onPointerDown(event) {
-      if (!enabled() || drag || !event.isPrimary || event.button !== 0) {
-        return false;
-      }
+      if (!enabled() || drag || !event.isPrimary || event.button !== 0) return false;
       const x = readX(event);
-      if (x === null) {
-        return false;
-      }
+      if (x === null) return false;
       cancelWheel();
       const offset = latest.current.content.getContentOffset();
       drag = {
@@ -193,20 +185,12 @@ function createPan(latest: { current: PanOptions }) {
     },
     onPointerMove(event) {
       const active = drag;
-      if (!active || active.pointerId !== event.pointerId) {
-        return;
-      }
+      if (!active || active.pointerId !== event.pointerId) return;
       const x = readX(event);
-      if (x === null) {
-        return;
-      }
-      if (Math.abs(preview(active, x)) < PAN_THRESHOLD) {
-        return;
-      }
+      if (x === null) return;
+      if (Math.abs(preview(active, x)) < PAN_THRESHOLD) return;
       event.preventDefault();
-      if (active.captured) {
-        return;
-      }
+      if (active.captured) return;
       try {
         active.target.setPointerCapture(active.pointerId);
         active.captured = true;
@@ -215,31 +199,22 @@ function createPan(latest: { current: PanOptions }) {
         if (
           !isInactivePointer(error) &&
           !(error instanceof DOMException && error.name === "InvalidStateError")
-        ) {
+        )
           throw error;
-        }
       }
     },
     onPointerUp(event) {
       const active = drag;
-      if (!active || active.pointerId !== event.pointerId) {
-        return;
-      }
+      if (!active || active.pointerId !== event.pointerId) return;
       const x = readX(event);
-      if (x !== null) {
-        preview(active, x);
-      }
-      if (Math.abs(active.appliedOffset) >= PAN_THRESHOLD) {
-        event.preventDefault();
-      }
+      if (x !== null) preview(active, x);
+      if (Math.abs(active.appliedOffset) >= PAN_THRESHOLD) event.preventDefault();
       finish("release");
     },
     onPointerCancel,
     onLostPointerCapture: onPointerCancel,
     onClickCapture(event) {
-      if (!suppressNextClick) {
-        return;
-      }
+      if (!suppressNextClick) return;
       suppressNextClick = false;
       event.preventDefault();
       event.stopPropagation();
@@ -258,13 +233,10 @@ function createPan(latest: { current: PanOptions }) {
       !Number.isFinite(event.deltaX) ||
       event.deltaX === 0 ||
       Math.abs(event.deltaX) <= Math.abs(event.deltaY)
-    ) {
+    )
       return;
-    }
     const { svg, trackWidth, content } = latest.current;
-    if (!svg) {
-      return;
-    }
+    if (!svg) return;
     let distance: number;
     if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
       distance = event.deltaX * trackWidth;
@@ -273,14 +245,10 @@ function createPan(latest: { current: PanOptions }) {
         event.deltaX * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE_HEIGHT_PX : 1);
       const start = svgPoint(svg, event.clientX, event.clientY);
       const end = svgPoint(svg, event.clientX + pixels, event.clientY);
-      if (!start || !end) {
-        return;
-      }
+      if (!start || !end) return;
       distance = end.x - start.x;
     }
-    if (!Number.isFinite(distance) || distance === 0) {
-      return;
-    }
+    if (!Number.isFinite(distance) || distance === 0) return;
     event.preventDefault();
     wheelOffset = content.setContentOffset(wheelOffset - distance);
     clearTimeout(wheelTimer);
@@ -298,11 +266,8 @@ function createPan(latest: { current: PanOptions }) {
     cancelWheel,
     interrupt,
     cancelIfDisabled: () => {
-      if (!enabled()) {
-        interrupt();
-      } else if (latest.current.browserStore.getState().selectionMode !== "pan") {
-        cancelWheel();
-      }
+      if (!enabled()) interrupt();
+      else if (latest.current.browserStore.getState().selectionMode !== "pan") cancelWheel();
     },
   };
 }
@@ -319,9 +284,7 @@ function releaseCapture(active: Drag) {
   } catch (error) {
     // An expired pointer needs no release. Unexpected failures still surface;
     // finish's finally block always restores our local gesture state.
-    if (!isInactivePointer(error)) {
-      throw error;
-    }
+    if (!isInactivePointer(error)) throw error;
   }
 }
 function getPanCommitRegion(
@@ -329,23 +292,15 @@ function getPanCommitRegion(
   width: number,
   deltaPx: number,
 ): GenomicRegion | null {
-  if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(deltaPx)) {
-    return null;
-  }
+  if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(deltaPx)) return null;
   const span = region.end - region.start;
-  if (!Number.isSafeInteger(span) || span <= 0) {
-    return null;
-  }
+  if (!Number.isSafeInteger(span) || span <= 0) return null;
   const rawShiftBases = (deltaPx / width) * span;
   const shiftBases = rawShiftBases < 0 ? Math.ceil(rawShiftBases) : Math.floor(rawShiftBases);
-  if (shiftBases === 0) {
-    return null;
-  }
+  if (shiftBases === 0) return null;
   const start = region.start - shiftBases;
   const end = region.end - shiftBases;
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
-    return null;
-  }
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return null;
 
   return {
     chromosome: region.chromosome,

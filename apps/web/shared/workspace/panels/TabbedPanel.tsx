@@ -1,18 +1,34 @@
-import { DndContext, MouseSensor, TouchSensor, useSensor, useSensors } from "@dnd-kit/core";
-import type { Announcements, DragEndEvent, UniqueIdentifier } from "@dnd-kit/core";
+import {
+  DndContext,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
 import { restrictToFirstScrollableAncestor, restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import Add from "@mui/icons-material/Add";
 import Close from "@mui/icons-material/Close";
 import Box from "@mui/material/Box";
-import { alpha } from "@mui/material/styles";
-import type { Theme } from "@mui/material/styles";
+import { alpha, type Theme } from "@mui/material/styles";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import Tooltip from "@mui/material/Tooltip";
-import { useEffect, useId, useRef, useState } from "react";
-import type { ComponentProps, KeyboardEvent, MouseEvent, SyntheticEvent, WheelEvent } from "react";
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  type MouseEvent,
+  type SyntheticEvent,
+  type WheelEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
 import { onPrimaryStateSx, primarySurfaceSx, visuallyHidden } from "../../ui/theme";
@@ -112,17 +128,13 @@ export function TabbedPanel({
     const tab = () => document.getElementById(tabId(id));
     const focused = document.activeElement !== null && document.activeElement === tab();
     flushSync(() => onMove(id, over));
-    if (focused) {
-      tab()?.focus();
-    }
+    if (focused) tab()?.focus();
   };
   /** Moves a tab one place from the keyboard and says where it went. */
   const moveFromKeyboard = (id: string, step: -1 | 1) => {
     const index = movable.indexOf(id);
     const over = movable[index + step];
-    if (index === -1 || over === undefined) {
-      return;
-    }
+    if (index === -1 || over === undefined) return;
     moveTab(id, over);
     // Moving a tab left moves its neighbor's element rather than its own, so focus alone
     // would not bring its new place into view in a scrolled strip.
@@ -143,9 +155,7 @@ export function TabbedPanel({
     onDragCancel: ({ active }) => `The ${title(active.id)} tab stayed in place.`,
   };
   const dropTab = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id) {
-      moveTab(String(active.id), String(over.id));
-    }
+    if (over && active.id !== over.id) moveTab(String(active.id), String(over.id));
   };
   /** Opens the launcher and moves focus to its first entry, so the keyboard can pick one. */
   const newTab = () => {
@@ -156,9 +166,7 @@ export function TabbedPanel({
   };
 
   // A page with no right tabs has no right panel, so nothing can show the launcher.
-  if (main === undefined) {
-    return null;
-  }
+  if (main === undefined) return null;
   return (
     <Resizable
       id="right-panel"
@@ -281,15 +289,11 @@ export function TabbedPanel({
                             event.preventDefault();
                             // Holding the key closes one tab, not each tab that takes focus after
                             // it.
-                            if (!event.repeat) {
-                              closeAndFocusNext(tab.id);
-                            }
+                            if (!event.repeat) closeAndFocusNext(tab.id);
                             return;
                           }
                           const step = moveStep(event);
-                          if (step === undefined) {
-                            return;
-                          }
+                          if (step === undefined) return;
                           // Also keeps the page from scrolling sideways.
                           event.preventDefault();
                           moveFromKeyboard(tab.id, step);
@@ -298,9 +302,7 @@ export function TabbedPanel({
                         // tab only when the closed tab or its panel held it, so a middle click
                         // from elsewhere on the page leaves focus where it was.
                         onAuxClick={(event: MouseEvent<HTMLElement>) => {
-                          if (event.button !== 1) {
-                            return;
-                          }
+                          if (event.button !== 1) return;
                           if (
                             holdsFocus(event.currentTarget) ||
                             holdsFocus(document.getElementById(panelId(tab.id)))
@@ -402,15 +404,9 @@ function CompactTab({ tooltip, movable, ...props }: CompactTabProps) {
  * keys. The tab strip's own arrow keys move focus only when no modifier is held.
  */
 function moveStep(event: KeyboardEvent): -1 | 1 | undefined {
-  if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) {
-    return undefined;
-  }
-  if (event.key === "ArrowLeft") {
-    return -1;
-  }
-  if (event.key === "ArrowRight") {
-    return 1;
-  }
+  if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return undefined;
+  if (event.key === "ArrowLeft") return -1;
+  if (event.key === "ArrowRight") return 1;
   return undefined;
 }
 
@@ -442,13 +438,9 @@ const touchActivation = { activationConstraint: { delay: 250, tolerance: 5 } };
  * A sideways wheel or trackpad swipe already scrolls it.
  */
 function scrollStripSideways(event: WheelEvent<HTMLDivElement>) {
-  if (event.deltaY === 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
-    return;
-  }
+  if (event.deltaY === 0 || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
   const scroller = event.currentTarget.querySelector<HTMLElement>(".MuiTabs-scroller");
-  if (scroller) {
-    scroller.scrollLeft += event.deltaY;
-  }
+  if (scroller) scroller.scrollLeft += event.deltaY;
 }
 
 /** How long the strip's scrollbar stays after the pointer leaves the strip. */

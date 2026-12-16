@@ -13,8 +13,6 @@ export const BulkBedTooltip: TrackTooltipComponent<BulkBedRect, BulkBedConfig> =
     context.base.title;
   const featureName = formatOptionalBedValue(item.name);
   const rows = bedTooltipRows(item);
-  if (featureName) {
-    rows.unshift({ label: "Feature", value: featureName });
-  }
+  if (featureName) rows.unshift({ label: "Feature", value: featureName });
   return <TrackTooltip title={title} rows={rows} />;
 };

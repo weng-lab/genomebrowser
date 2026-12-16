@@ -20,19 +20,17 @@ import {
   renameCollectionInputSchema,
   saveTracksInputSchema,
   transferTracksInputSchema,
-} from "../schema";
-import type {
-  AddedTracks,
-  AddTracksInput,
-  Collection,
-  CollectionsOverview,
-  CollectionTrack,
-  CreateCollectionInput,
-  MovedTracks,
-  NewTrack,
-  RemovedTracks,
-  SaveTracksInput,
-  TrackEntry,
+  type AddedTracks,
+  type AddTracksInput,
+  type Collection,
+  type CollectionsOverview,
+  type CollectionTrack,
+  type CreateCollectionInput,
+  type MovedTracks,
+  type NewTrack,
+  type RemovedTracks,
+  type SaveTracksInput,
+  type TrackEntry,
 } from "../schema";
 import { collectionTracksTable, collectionsTable } from "./table";
 
@@ -76,9 +74,7 @@ type CollectionRow = Omit<Collection, "tracks">;
 
 function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   const result = schema.safeParse(input);
-  if (!result.success) {
-    throw new CollectionsError("INVALID_INPUT", z.prettifyError(result.error));
-  }
+  if (!result.success) throw new CollectionsError("INVALID_INPUT", z.prettifyError(result.error));
   return result.data;
 }
 
@@ -121,9 +117,8 @@ async function findOrigins(tracks: readonly NewTrack[]): Promise<ReadonlyMap<str
   return new Map(
     origins.map((origin) => {
       const library = found.get(origin);
-      if (!library) {
+      if (!library)
         throw new CollectionsError("TRACK_NOT_FOUND", `No Library track found for ID ${origin}`);
-      }
       return [origin, library.assembly];
     }),
   );
@@ -132,19 +127,16 @@ async function findOrigins(tracks: readonly NewTrack[]): Promise<ReadonlyMap<str
 /** Fails unless every origin `findOrigins` found is a Library track for `assembly`. */
 function checkOrigins(assembly: string, origins: ReadonlyMap<string, string>) {
   for (const [origin, library] of origins) {
-    if (library !== assembly) {
+    if (library !== assembly)
       throw new CollectionsError(
         "ASSEMBLY_MISMATCH",
         `Library track ${origin} is for ${library}, not ${assembly}`,
       );
-    }
   }
 }
 
 function roomFor(kind: string, limit: number, held: number, adding: number) {
-  if (held + adding <= limit) {
-    return;
-  }
+  if (held + adding <= limit) return;
   throw new CollectionsError(
     "LIMIT",
     `${kind} at most ${limit}. ${held} leaves room for ${Math.max(0, limit - held)}, not ${adding}.`,
@@ -161,17 +153,13 @@ async function lockOwner(tx: Transaction, owner: string) {
 
 /** The user's collection, locked until the transaction ends so edits to it run one at a time. */
 async function lockCollection(tx: Transaction, owner: string, id: string) {
-  if (!collectionIdSchema.safeParse(id).success) {
-    throw notFound();
-  }
+  if (!collectionIdSchema.safeParse(id).success) throw notFound();
   const [row] = await tx
     .select(collectionColumns)
     .from(collectionsTable)
     .where(and(eq(collectionsTable.id, id), eq(collectionsTable.owner, owner)))
     .for("update");
-  if (!row) {
-    throw notFound();
-  }
+  if (!row) throw notFound();
   return row;
 }
 
@@ -204,13 +192,21 @@ async function checkAccountBytes(tx: Transaction, owner: string) {
     .from(collectionTracksTable)
     .innerJoin(collectionsTable, eq(collectionsTable.id, collectionTracksTable.collectionId))
     .where(eq(collectionsTable.owner, owner));
-  if (held <= maxAccountTrackBytes) {
-    return;
-  }
+  if (held <= maxAccountTrackBytes) return;
   throw new CollectionsError(
     "LIMIT",
     `Your collections hold at most ${maxAccountTrackBytes / 1_000_000} MB of tracks, and this would go over by ${Math.ceil((held - maxAccountTrackBytes) / 1000)} KB. Remove tracks to make room.`,
   );
+}
+
+/** Marks the collection changed and returns it with its tracks. */
+async function touch(tx: Transaction, id: string): Promise<Collection> {
+  const [row] = await tx
+    .update(collectionsTable)
+    .set({ updatedAt: sql`now()` })
+    .where(eq(collectionsTable.id, id))
+    .returning(collectionColumns);
+  return { ...row, tracks: await tracksOf(tx, id) };
 }
 
 /** Inserts tracks at the end of a collection, in order, and returns their IDs in that order. */
@@ -219,9 +215,7 @@ async function insertTracks(
   collectionId: string,
   tracks: readonly { id?: string; entry: TrackEntry; origin?: string | null }[],
 ) {
-  if (tracks.length === 0) {
-    return [];
-  }
+  if (tracks.length === 0) return [];
   // PostgreSQL numbers the rows of one insert in the order they are listed.
   const rows = await tx
     .insert(collectionTracksTable)
@@ -236,6 +230,22 @@ async function insertTracks(
     )
     .returning({ id: collectionTracksTable.id, position: collectionTracksTable.position });
   return rows.toSorted((a, b) => a.position - b.position).map(({ id }) => id);
+}
+
+/** Adds tracks to the user's collection. Call it under `lockOwner`. */
+async function addTo(
+  tx: Transaction,
+  owner: string,
+  collection: CollectionRow,
+  tracks: readonly NewTrack[],
+  origins: ReadonlyMap<string, string>,
+) {
+  checkOrigins(collection.assembly, origins);
+  const held = await countTracks(tx, collection.id);
+  roomFor("A collection holds", maxCollectionTracks, held, tracks.length);
+  const added = await insertTracks(tx, collection.id, tracks);
+  await checkAccountBytes(tx, owner);
+  return { collection: await touch(tx, collection.id), added };
 }
 
 async function createRow(
@@ -257,9 +267,7 @@ async function createRow(
 
 /** Locks both collections, in ID order so opposite transfers cannot deadlock. */
 async function lockPair(tx: Transaction, owner: string, id: string, to: string) {
-  if (![id, to].every((each) => collectionIdSchema.safeParse(each).success)) {
-    throw notFound();
-  }
+  if (![id, to].every((each) => collectionIdSchema.safeParse(each).success)) throw notFound();
   const rows = await tx
     .select(collectionColumns)
     .from(collectionsTable)
@@ -268,15 +276,12 @@ async function lockPair(tx: Transaction, owner: string, id: string, to: string) 
     .for("update");
   const source = rows.find((row) => row.id === id);
   const target = rows.find((row) => row.id === to);
-  if (!source || !target) {
-    throw notFound();
-  }
-  if (source.assembly !== target.assembly) {
+  if (!source || !target) throw notFound();
+  if (source.assembly !== target.assembly)
     throw new CollectionsError(
       "ASSEMBLY_MISMATCH",
       `Tracks cannot go from a ${source.assembly} collection to a ${target.assembly} one`,
     );
-  }
   return { source, target };
 }
 
@@ -294,36 +299,9 @@ async function tracksIn(tx: Transaction, collection: CollectionRow, trackIds: st
     .orderBy(asc(collectionTracksTable.position));
   const found = new Set(rows.map(({ id }) => id));
   const missing = trackIds.find((trackId) => !found.has(trackId));
-  if (missing) {
+  if (missing)
     throw new CollectionsError("TRACK_NOT_FOUND", `Track ${missing} is not in ${collection.name}`);
-  }
   return rows;
-}
-
-/** Marks the collection changed and returns it with its tracks. */
-async function touch(tx: Transaction, id: string): Promise<Collection> {
-  const [row] = await tx
-    .update(collectionsTable)
-    .set({ updatedAt: sql`now()` })
-    .where(eq(collectionsTable.id, id))
-    .returning(collectionColumns);
-  return { ...row, tracks: await tracksOf(tx, id) };
-}
-
-/** Adds tracks to the user's collection. Call it under `lockOwner`. */
-async function addTo(
-  tx: Transaction,
-  owner: string,
-  collection: CollectionRow,
-  tracks: readonly NewTrack[],
-  origins: ReadonlyMap<string, string>,
-) {
-  checkOrigins(collection.assembly, origins);
-  const held = await countTracks(tx, collection.id);
-  roomFor("A collection holds", maxCollectionTracks, held, tracks.length);
-  const added = await insertTracks(tx, collection.id, tracks);
-  await checkAccountBytes(tx, owner);
-  return { collection: await touch(tx, collection.id), added };
 }
 
 export function createCollections({
@@ -335,9 +313,7 @@ export function createCollections({
 }): Collections {
   async function actingUser() {
     const userId = await identity.userId();
-    if (!userId) {
-      throw new CollectionsError("UNAUTHENTICATED", "Sign in to use collections");
-    }
+    if (!userId) throw new CollectionsError("UNAUTHENTICATED", "Sign in to use collections");
     return userId;
   }
 
@@ -392,16 +368,12 @@ export function createCollections({
 
     async remove(id) {
       const owner = await actingUser();
-      if (!collectionIdSchema.safeParse(id).success) {
-        throw notFound();
-      }
+      if (!collectionIdSchema.safeParse(id).success) throw notFound();
       const removed = await db
         .delete(collectionsTable)
         .where(and(eq(collectionsTable.id, id), eq(collectionsTable.owner, owner)))
         .returning({ id: collectionsTable.id });
-      if (removed.length === 0) {
-        throw notFound();
-      }
+      if (removed.length === 0) throw notFound();
     },
 
     async addTracks(id, input) {
@@ -457,12 +429,11 @@ export function createCollections({
               )
               .returning({ id: collectionTracksTable.id })
           : [];
-        if (edited.length === 0) {
+        if (edited.length === 0)
           throw new CollectionsError(
             "TRACK_NOT_FOUND",
             `Track ${trackId} is not in ${collection.name}`,
           );
-        }
         await checkAccountBytes(tx, owner);
         return touch(tx, id);
       });
@@ -514,9 +485,8 @@ export function createCollections({
     async moveTracks(id, input) {
       const owner = await actingUser();
       const { to, trackIds } = parse(transferTracksInputSchema, input);
-      if (to === id) {
+      if (to === id)
         throw new CollectionsError("INVALID_INPUT", "Tracks cannot move to the same collection");
-      }
       return db.transaction(async (tx) => {
         const { source, target } = await lockPair(tx, owner, id, to);
         const [moving, held] = await Promise.all([

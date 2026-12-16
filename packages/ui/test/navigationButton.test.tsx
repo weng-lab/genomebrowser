@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 
-import { createBrowserStore } from "@weng-lab/genomebrowser";
-import type { BrowserStoreInstance, GenomicRegion } from "@weng-lab/genomebrowser";
-import { act, Profiler } from "react";
-import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import {
+  createBrowserStore,
+  type BrowserStoreInstance,
+  type GenomicRegion,
+} from "@weng-lab/genomebrowser";
+import { act, Profiler, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
-import { NavigationButton } from "../src/lib";
-import type { NavigationAction } from "../src/lib";
+import { NavigationButton, type NavigationAction } from "../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -262,9 +262,7 @@ function render(node: ReactNode) {
 
 function getButton() {
   const button = container?.querySelector<HTMLButtonElement>("button");
-  if (!button) {
-    throw new Error("Could not find navigation button");
-  }
+  if (!button) throw new Error("Could not find navigation button");
   return button;
 }
 

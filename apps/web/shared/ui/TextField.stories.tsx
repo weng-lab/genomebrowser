@@ -2,8 +2,7 @@ import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { TextField } from "./TextField";
-import type { TextFieldProps } from "./TextField";
+import { TextField, type TextFieldProps } from "./TextField";
 
 function ControlledTextField(props: TextFieldProps) {
   const [value, setValue] = useState("");

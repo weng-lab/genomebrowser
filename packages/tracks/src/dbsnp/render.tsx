@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import { TrackLabel } from "@weng-lab/genomebrowser";
-import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { TrackLabel, type TrackRendererProps } from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
 import { useFeatureEvents } from "../shared/featureEvents";
 import { useFeatureSelection } from "../shared/featureSelection";
@@ -32,9 +31,7 @@ export function FullDbSnp(props: Props) {
 }
 
 function DbSnpTrack({ data, ...props }: Props & { display: DbSnpDisplay }) {
-  if (data.kind === "variants") {
-    return <VariantRows {...props} data={data} />;
-  }
+  if (data.kind === "variants") return <VariantRows {...props} data={data} />;
   return <DensityGraph {...props} data={data} />;
 }
 

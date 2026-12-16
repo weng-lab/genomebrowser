@@ -20,9 +20,7 @@ function setup(ids = ["a", "b", "c"]) {
   /** Makes a group around `regionId` and returns its ID. */
   const newGroup = (regionId: string, name: string, color = "#1a73e8") => {
     const result = actions.createGroup({ name, color }, [regionId]);
-    if (!result.ok) {
-      throw new Error(result.error);
-    }
+    if (!result.ok) throw new Error(result.error);
     return result.id;
   };
   return { ...actions, stores, groups, members, newGroup };
@@ -113,9 +111,8 @@ it("rejects unknown groups and regions and invalid groups without changing state
     actions.setCollapsed("no-such-group", true),
     actions.ungroup("no-such-group"),
     actions.deleteGroup("no-such-group"),
-  ]) {
+  ])
     expect(result).toMatchObject({ ok: false, code: "GROUP_NOT_FOUND" });
-  }
   expect(groups()).toBe(before);
 });
 

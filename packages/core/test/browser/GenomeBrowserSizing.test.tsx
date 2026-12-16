@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 
-import { act, StrictMode } from "react";
-import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { act, StrictMode, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -89,9 +87,7 @@ function svg(index = 0) {
   const element = container.querySelectorAll<SVGSVGElement>('svg[aria-label="Genome browser"]')[
     index
   ];
-  if (!element) {
-    throw new Error("Expected browser SVG");
-  }
+  if (!element) throw new Error("Expected browser SVG");
   return element;
 }
 

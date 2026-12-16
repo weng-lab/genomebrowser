@@ -1,5 +1,4 @@
-import { useSyncExternalStore } from "react";
-import type { MouseEventHandler, ReactNode } from "react";
+import { useSyncExternalStore, type MouseEventHandler, type ReactNode } from "react";
 import { beforeEach, vi } from "vitest";
 import { WorkspaceAccountControls } from "../app/(workspace)/WorkspaceAccountControls";
 import { WorkspaceProviders } from "../app/(workspace)/WorkspaceProviders";
@@ -76,9 +75,7 @@ vi.mock("next/link", () => ({
       href={href}
       onClick={(event) => {
         onClick?.(event);
-        if (event.defaultPrevented) {
-          return;
-        }
+        if (event.defaultPrevented) return;
         event.preventDefault();
         history.push(href);
       }}
@@ -137,23 +134,19 @@ function Page() {
   const sessionId = /^\/browser\/([^/]+)$/.exec(pathname)?.[1];
   // Like Next, the browser layout persists across browser URLs, and another session ID
   // renders a new page inside it.
-  if (sessionId) {
+  if (sessionId)
     return (
       <BrowserPage>
         <BrowserSessionView key={sessionId} sessionId={sessionId} />
       </BrowserPage>
     );
-  }
-  if (pathname === "/browser") {
+  if (pathname === "/browser")
     return (
       <BrowserPage>
         <BrowserIndexPage />
       </BrowserPage>
     );
-  }
-  if (pathname === "/settings") {
-    return <SettingsPage />;
-  }
+  if (pathname === "/settings") return <SettingsPage />;
   // As the Collections layout does, for every Collections URL.
   return <SessionCollectionsPage />;
 }

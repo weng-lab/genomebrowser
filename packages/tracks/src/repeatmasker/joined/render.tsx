@@ -153,9 +153,7 @@ function RepeatRows({
                 );
               })}
             {repeat.alignedBlocks.map((block, index) => {
-              if (x(block.end) <= 0 || x(block.start) >= width) {
-                return null;
-              }
+              if (x(block.end) <= 0 || x(block.start) >= width) return null;
               const left = Math.max(0, x(block.start));
               const right = Math.min(width, x(block.end));
               const blockWidth = Math.max(1, right - left);
@@ -235,9 +233,7 @@ function RepeatRows({
 }
 
 function strandArrows(x: number, y: number, width: number, height: number, strand: "+" | "-") {
-  if (width < 8 || height < 4) {
-    return undefined;
-  }
+  if (width < 8 || height < 4) return undefined;
   const halfSize = Math.min(2.5, height / 2 - 1);
   const count = Math.max(1, Math.floor(width / 10));
   const spacing = width / (count + 1);
@@ -270,9 +266,7 @@ function ConsensusExtent({
   color: string;
   side: "left" | "right";
 }) {
-  if (end - start < 2) {
-    return null;
-  }
+  if (end - start < 2) return null;
   const anchor = side === "left" ? end : start;
   const cap = side === "left" ? start : end;
   return (

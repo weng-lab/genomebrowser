@@ -1,6 +1,5 @@
 import { createBigWigFile } from "@weng-lab/genomic-reader";
-import { openTrackFile, readTrackFile } from "../shared/fileChecks";
-import type { TrackFileCheckOptions } from "../shared/fileChecks";
+import { openTrackFile, readTrackFile, type TrackFileCheckOptions } from "../shared/fileChecks";
 
 const bigWigFile = { field: "url", name: "BigWig file" };
 

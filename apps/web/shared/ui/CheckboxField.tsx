@@ -1,8 +1,7 @@
 "use client";
 
 import Checkbox from "@mui/material/Checkbox";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import type { FormControlLabelProps } from "@mui/material/FormControlLabel";
+import FormControlLabel, { type FormControlLabelProps } from "@mui/material/FormControlLabel";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 

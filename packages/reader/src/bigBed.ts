@@ -3,12 +3,12 @@ import type { GenomicFile, GenomicRecord, GenomicRegion, ReadOptions } from "./g
 import { decodeBigBedBlock, stableSortBigBedRecords } from "./internal/bigBedDecoder";
 import {
   createBbiCache,
-  loadHeader,
   loadZoomHeaders,
   prepareBbi,
   readBbiRegion,
+  type BbiCache,
+  loadHeader,
 } from "./internal/bbi/regionRead";
-import type { BbiCache } from "./internal/bbi/regionRead";
 import { validateHttpUrl, validateRegion } from "./internal/inputValidation";
 import type { RequestRangeReader } from "./internal/requestRangeReader";
 import { decodeBigWigZoomBlock } from "./internal/bigWigDecoder";
@@ -97,9 +97,7 @@ const protectedFieldNames = new Set<ProtectedBigBedField>(["chromosome", "start"
 type BigBedMetadataCache = BbiCache & { metadata?: BigBedMetadata };
 
 function isArrayIndexPropertyName(name: string): boolean {
-  if (!/^(?:0|[1-9]\d*)$/.test(name)) {
-    return false;
-  }
+  if (!/^(?:0|[1-9]\d*)$/.test(name)) return false;
   return BigInt(name) < 0xffff_ffffn;
 }
 
@@ -134,28 +132,20 @@ async function readAutoSql(
   offset: bigint,
   reader: RequestRangeReader,
 ): Promise<string | undefined> {
-  if (offset === 0n) {
-    return undefined;
-  }
+  if (offset === 0n) return undefined;
   const chunks: number[] = [];
-  while (chunks.length < 65_536) {
+  while (chunks.length < 65536) {
     const bytes = await reader.readBounded(
       offset + BigInt(chunks.length),
       1n,
-      BigInt(Math.min(4096, 65_536 - chunks.length)),
+      BigInt(Math.min(4096, 65536 - chunks.length)),
     );
     reader.signal?.throwIfAborted();
     const end = bytes.indexOf(0);
     chunks.push(...bytes.subarray(0, end < 0 ? bytes.length : end));
-    if (end >= 0) {
-      return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(chunks));
-    }
-    if (
-      reader.resourceSize !== undefined &&
-      offset + BigInt(chunks.length) >= reader.resourceSize
-    ) {
+    if (end >= 0) return new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(chunks));
+    if (reader.resourceSize !== undefined && offset + BigInt(chunks.length) >= reader.resourceSize)
       break;
-    }
   }
   throw new Error("BigBed AutoSQL must be NUL-terminated within 65536 bytes");
 }
@@ -166,9 +156,7 @@ async function readBigBedMetadata(
   options?: ReadOptions,
 ): Promise<BigBedMetadata> {
   options?.signal?.throwIfAborted();
-  if (cache.metadata !== undefined) {
-    return cache.metadata;
-  }
+  if (cache.metadata !== undefined) return cache.metadata;
   const prepared = await prepareBbi(url, cache, options?.signal);
   const headers = await loadZoomHeaders(url, cache, prepared);
   const autoSql = await readAutoSql(prepared.header.autoSqlOffset, prepared.requestReader);
@@ -190,16 +178,13 @@ async function readBigBedZoom(
   options?: ReadOptions,
 ): Promise<BigBedSummaryRecord[]> {
   validateRegion(region);
-  if (!Number.isSafeInteger(reductionLevel) || reductionLevel <= 0) {
+  if (!Number.isSafeInteger(reductionLevel) || reductionLevel <= 0)
     throw new RangeError("BigBed reductionLevel must be a positive safe integer");
-  }
   const result = await readBbiRegion(url, cache, region, {
     signal: options?.signal,
     reductionLevel,
   });
-  if (!result) {
-    return [];
-  }
+  if (!result) return [];
   const { blocks, header, chromosome } = result;
   const records: BigBedSummaryRecord[] = [];
   for (const block of blocks) {
@@ -231,9 +216,8 @@ async function readBigBed<Schema extends z.ZodObject>(
   validateRegion(region);
   const { includeBoundaryInsertions, maxRecords, maxDataBytes, signal } = options ?? {};
   for (const [key, value] of Object.entries({ maxRecords, maxDataBytes })) {
-    if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < 0))
       throw new RangeError(`${key} must be a nonnegative safe integer`);
-    }
   }
   const start = includeBoundaryInsertions ? Math.max(0, region.start - 1) : region.start;
   const end = includeBoundaryInsertions ? Math.min(0xffff_ffff, region.end + 1) : region.end;
@@ -243,9 +227,7 @@ async function readBigBed<Schema extends z.ZodObject>(
     { ...region, start, end },
     { signal, includeBoundaryInsertions, maxDataBytes },
   );
-  if (!result) {
-    return [];
-  }
+  if (!result) return [];
   const { blocks, header, chromosome } = result;
   const records: BigBedRecord<Schema>[] = [];
   for (const block of blocks) {

@@ -2,7 +2,7 @@ import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import type { ClinVarVariant } from "./fetch";
 import { intersectsRegionIncludingInsertions, partitionByViewport } from "../shared/viewport";
 
-const maxOverscanRecords = 1000;
+const maxOverscanRecords = 1_000;
 
 export function indexClinVarVariants(records: ClinVarVariant[]) {
   // Distance to a viewport is ordered by decreasing end on the left and increasing
@@ -28,9 +28,7 @@ export function nearestClinVarOverscan(
   outside: ClinVarVariant[],
   viewport: GenomicRegion,
 ) {
-  if (outside.length <= maxOverscanRecords) {
-    return outside;
-  }
+  if (outside.length <= maxOverscanRecords) return outside;
   const eligible = new Set(outside);
   let left = index.byEnd.findIndex(({ record }) => record.end <= viewport.start);
   let right = index.byStart.findIndex(({ record }) => record.start >= viewport.end);
@@ -39,16 +37,12 @@ export function nearestClinVarOverscan(
   while (nearest.length < maxOverscanRecords) {
     const a = index.byEnd[left];
     const b = index.byStart[right];
-    if (!a && !b) {
-      break;
-    }
+    if (!a && !b) break;
     const delta = a && b ? viewport.start - a.record.end - (b.record.start - viewport.end) : 0;
     const useLeft = a && (!b || delta < 0 || (delta === 0 && a.order < b.order));
     const next = useLeft ? index.byEnd[left++] : index.byStart[right++];
     // Includes point insertions anchored to a viewport edge, already in visible.
-    if (eligible.has(next.record)) {
-      nearest.push(next.record);
-    }
+    if (eligible.has(next.record)) nearest.push(next.record);
   }
   return nearest;
 }

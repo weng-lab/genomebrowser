@@ -1,6 +1,5 @@
 import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";
-import { useCallback, useLayoutEffect, useRef } from "react";
-import type { MouseEvent, SVGProps } from "react";
+import { useCallback, useLayoutEffect, useRef, type MouseEvent, type SVGProps } from "react";
 
 export type FeatureEventProps = Pick<
   SVGProps<SVGElement>,
@@ -66,9 +65,7 @@ export function useFeatureEvents<Item, Config>({
       };
       if (clickable) {
         const activate = () => {
-          if (buttonLabel !== undefined) {
-            current.current.hideTooltip();
-          }
+          if (buttonLabel !== undefined) current.current.hideTooltip();
           current.current.click?.(item);
         };
         props.onClick = activate;
@@ -77,18 +74,14 @@ export function useFeatureEvents<Item, Config>({
           props["aria-label"] = buttonLabel;
           props.tabIndex = 0;
           props.onKeyDown = (event) => {
-            if (event.key !== "Enter" && event.key !== " ") {
-              return;
-            }
+            if (event.key !== "Enter" && event.key !== " ") return;
             event.preventDefault();
             event.stopPropagation();
             activate();
           };
         }
       }
-      if (cursor === "auto") {
-        props.style = { cursor: clickable ? "pointer" : "default" };
-      }
+      if (cursor === "auto") props.style = { cursor: clickable ? "pointer" : "default" };
       return props;
     },
     [clickable, cursor],

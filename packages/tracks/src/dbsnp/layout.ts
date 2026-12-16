@@ -6,8 +6,8 @@ import {
   labeledBounds,
   packViewportRows,
   placeIntervalLabel,
+  type IntervalLabel,
 } from "../shared/layout";
-import type { IntervalLabel } from "../shared/layout";
 import { intersectsRegionIncludingInsertions } from "../shared/viewport";
 import { consequence, variantLabel, variantPasses } from "./presentation";
 import type { DbSnpConfig, DbSnpDisplay, DbSnpVariant } from "./schema";
@@ -30,9 +30,7 @@ export function variantGlyphs(item: DbSnpVariant, x: (base: number) => number): 
     height,
     opacity,
   });
-  if (item.start === item.end) {
-    return [span(item.start, item.end)];
-  }
+  if (item.start === item.end) return [span(item.start, item.end)];
 
   const tallStart = item.start + item.shiftBases;
   if (item.shiftBases > 0 && x(item.end) - x(item.start) > 1) {

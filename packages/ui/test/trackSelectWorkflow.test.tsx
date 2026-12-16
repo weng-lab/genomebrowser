@@ -3,13 +3,18 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
-import { createTrackStore, defineTrackModule } from "@weng-lab/genomebrowser";
-import type { TrackCollection, TrackInteraction } from "@weng-lab/genomebrowser";
-import { TrackSelect, withValueMarkers } from "../src/lib";
-import type {
-  TrackSelectProps,
-  TrackSelectInteraction,
-  TrackSelectInteractionResolver,
+import {
+  createTrackStore,
+  defineTrackModule,
+  type TrackCollection,
+  type TrackInteraction,
+} from "@weng-lab/genomebrowser";
+import {
+  TrackSelect,
+  withValueMarkers,
+  type TrackSelectProps,
+  type TrackSelectInteraction,
+  type TrackSelectInteractionResolver,
 } from "../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -84,9 +89,7 @@ async function click(name: string | RegExp, scope: ParentNode = document) {
     const text = button.textContent?.trim() ?? "";
     return typeof name === "string" ? text === name : name.test(text);
   });
-  if (!button) {
-    throw new Error(`No button named ${name}`);
-  }
+  if (!button) throw new Error(`No button named ${name}`);
   await act(async () => button.click());
 }
 
@@ -95,9 +98,7 @@ function checkbox(label: string) {
     row.textContent?.includes(label),
   );
   const input = row?.querySelector<HTMLInputElement>('input[type="checkbox"]');
-  if (!input) {
-    throw new Error(`No checkbox in row ${label}`);
-  }
+  if (!input) throw new Error(`No checkbox in row ${label}`);
   return input;
 }
 
@@ -240,9 +241,7 @@ describe("TrackSelect draft", () => {
       const cell = Array.from(document.querySelectorAll('[role="gridcell"]')).find(
         (el) => el.textContent === text,
       );
-      if (!cell) {
-        throw new Error(`No cell for ${text}`);
-      }
+      if (!cell) throw new Error(`No cell for ${text}`);
       const marker = cell.querySelector('[aria-hidden="true"]');
       return marker && getComputedStyle(marker).backgroundColor;
     }
@@ -306,9 +305,7 @@ describe("TrackSelect submission", () => {
       }
       const { onClose, onCommittedTrackIds } = await mountPicker(store, {
         resolveTrackInteraction: () => {
-          if (failure === "resolver") {
-            throw new Error(error);
-          }
+          if (failure === "resolver") throw new Error(error);
           return undefined;
         },
       });

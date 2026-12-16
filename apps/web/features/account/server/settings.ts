@@ -7,8 +7,9 @@ import {
   accountSettingsSchema,
   agentPreferencesSchema,
   defaultAccountSettings,
+  type AccountSettings,
+  type AgentPreferences,
 } from "../settings";
-import type { AccountSettings, AgentPreferences } from "../settings";
 import type { Identity } from "./identity";
 import { accountSettingsTable } from "./table";
 
@@ -31,9 +32,7 @@ export function createAccountSettings({
 }): AccountSettingsStore {
   async function actingUser() {
     const userId = await identity.userId();
-    if (!userId) {
-      throw new AccountSettingsError("UNAUTHENTICATED", "Sign in to save settings");
-    }
+    if (!userId) throw new AccountSettingsError("UNAUTHENTICATED", "Sign in to save settings");
     return userId;
   }
   const saved = { remoteControl: accountSettingsTable.remoteControl };
@@ -51,9 +50,8 @@ export function createAccountSettings({
     async update(input) {
       const userId = await actingUser();
       const parsed = accountSettingsSchema.safeParse(input);
-      if (!parsed.success) {
+      if (!parsed.success)
         throw new AccountSettingsError("INVALID_INPUT", z.prettifyError(parsed.error));
-      }
       const [settings] = await db
         .insert(accountSettingsTable)
         .values({ userId, ...parsed.data })
@@ -74,9 +72,8 @@ export function createAccountSettings({
     async updateAgentPreferences(input) {
       const userId = await actingUser();
       const parsed = agentPreferencesSchema.safeParse(input);
-      if (!parsed.success) {
+      if (!parsed.success)
         throw new AccountSettingsError("INVALID_INPUT", z.prettifyError(parsed.error));
-      }
       const agentPreferences = parsed.data.text.trim();
       await db
         .insert(accountSettingsTable)

@@ -44,24 +44,20 @@ export function pathView(pathname: string): CollectionsView {
     return { kind: "mine" };
   }
   const [first, second, third] = segments;
-  if (first === undefined) {
-    return { kind: "mine" };
-  }
+  if (first === undefined) return { kind: "mine" };
   if (first !== "library") {
     return segments.length === 1 && collectionIdSchema.safeParse(first).success
       ? { kind: "collection", id: first }
       : { kind: "mine" };
   }
   const library = libraryCollections();
-  if (third !== undefined && segments.length === 3 && library.some(({ id }) => id === third)) {
+  if (third !== undefined && segments.length === 3 && library.some(({ id }) => id === third))
     return { kind: "libraryCollection", id: third };
-  }
   if (
     second !== undefined &&
     segments.length === 2 &&
     library.some(({ group }) => group.id === second)
-  ) {
+  )
     return { kind: "libraryGroup", id: second };
-  }
   return { kind: "library" };
 }

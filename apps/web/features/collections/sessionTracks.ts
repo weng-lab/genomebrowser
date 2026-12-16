@@ -100,9 +100,7 @@ function sessionTracks(
       return { adding: fresh.length, skipped, room: Math.max(0, maxSessionTracks - tracks.length) };
     },
     add(rows) {
-      if (!open()) {
-        return false;
-      }
+      if (!open()) return false;
       const outcome = loadTracks(
         session.trackStore,
         rows.map(({ entry }) => ({ entry, library })),
@@ -126,16 +124,12 @@ function sessionTracks(
       };
     },
     remove(rows) {
-      if (!open()) {
-        return false;
-      }
+      if (!open()) return false;
       const shown = rowFiles(rows, files);
       const removed = session.trackStore
         .getState()
         .tracks.filter((track) => shown.has(trackFile(track) ?? ""));
-      if (removed.length === 0) {
-        return false;
-      }
+      if (removed.length === 0) return false;
       const result = session.trackStore
         .getState()
         .applyTrackChanges({ remove: removed.map(({ base }) => base.id) });
@@ -174,12 +168,8 @@ function takeBack(
   ids: readonly string[],
   titles: string[],
 ) {
-  if (signal.aborted) {
-    return "That session is no longer open, so its tracks stay.";
-  }
-  if (isLocked()) {
-    return lockedUndo;
-  }
+  if (signal.aborted) return "That session is no longer open, so its tracks stay.";
+  if (isLocked()) return lockedUndo;
   const shown = new Set(trackStore.getState().tracks.map(({ base }) => base.id));
   const removed = trackStore
     .getState()
@@ -197,25 +187,17 @@ function putBack(
   { trackStore, signal, isLocked }: OpenSession,
   removed: readonly AnyTrackInstance[],
 ) {
-  if (signal.aborted) {
-    return "That session is no longer open, so its tracks stay removed.";
-  }
-  if (isLocked()) {
-    return lockedUndo;
-  }
+  if (signal.aborted) return "That session is no longer open, so its tracks stay removed.";
+  if (isLocked()) return lockedUndo;
   const { tracks } = trackStore.getState();
   const ids = new Set(tracks.map(({ base }) => base.id));
   const files = sessionFiles(tracks);
   const missing = removed.filter(
     (track) => !ids.has(track.base.id) && !files.has(trackFile(track) ?? ""),
   );
-  if (missing.length === 0) {
-    return "The session shows those files again, so it stays as it is.";
-  }
+  if (missing.length === 0) return "The session shows those files again, so it stays as it is.";
   const refused = limitFailure(trackStore, missing.length);
-  if (refused) {
-    return refused.error;
-  }
+  if (refused) return refused.error;
   const added = trackStore.getState().applyTrackChanges({ add: missing });
   const label = tracksLabel(missing.map(({ base }) => base.title));
   return added.ok ? `Put ${label} back at the bottom of the session.` : added.error;
@@ -232,18 +214,13 @@ export function addLabel(
   { adding, skipped, room }: AddPlan,
   locked = false,
 ): { label: string; disabled: boolean } {
-  if (locked) {
-    return { label: lockedLabel, disabled: true };
-  }
-  if (adding === 0) {
-    return { label: "Already in session", disabled: true };
-  }
-  if (adding > room) {
+  if (locked) return { label: lockedLabel, disabled: true };
+  if (adding === 0) return { label: "Already in session", disabled: true };
+  if (adding > room)
     return {
       label: room === 0 ? "Session is full" : `Session has room for ${room}`,
       disabled: true,
     };
-  }
   const already = skipped === 0 ? "" : ` (${skipped} already in session)`;
   return { label: `Add ${adding} to session${already}`, disabled: false };
 }
@@ -253,8 +230,6 @@ export function removeLabel(
   { files }: RemovePlan,
   locked = false,
 ): { label: string; disabled: boolean } {
-  if (locked) {
-    return { label: lockedLabel, disabled: true };
-  }
+  if (locked) return { label: lockedLabel, disabled: true };
   return { label: `Remove ${files} from session`, disabled: files === 0 };
 }

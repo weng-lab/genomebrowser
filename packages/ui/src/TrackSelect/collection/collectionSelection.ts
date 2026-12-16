@@ -28,9 +28,7 @@ export function createSelectionByCollection(
 
   for (const id of selectedTrackIds) {
     const entry = compiledCollections.tracksById.get(id);
-    if (entry) {
-      selectedByCollection.get(entry.collectionId)?.add(id);
-    }
+    if (entry) selectedByCollection.get(entry.collectionId)?.add(id);
   }
 
   return selectedByCollection;
@@ -51,9 +49,7 @@ export function setOrderedCollectionSelection({
   const retainedIds = new Set(next);
   const additions: string[] = [];
   for (const row of getOrderedSelectedRows(collection, grouping, selectedIds)) {
-    if (!retainedIds.has(row.id)) {
-      additions.push(row.id);
-    }
+    if (!retainedIds.has(row.id)) additions.push(row.id);
   }
 
   return [...next, ...additions];
@@ -63,9 +59,7 @@ export function clearOrderedSelection(
   selectedTrackIds: readonly string[],
   collection?: TrackSelectCollectionRecord,
 ) {
-  if (!collection) {
-    return [];
-  }
+  if (!collection) return [];
   return selectedTrackIds.filter((id) => !collection.trackIds.has(id));
 }
 

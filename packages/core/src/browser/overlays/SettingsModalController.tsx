@@ -1,5 +1,4 @@
-import { useLayoutEffect } from "react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DefaultSettingsModal } from "../settings/DefaultSettingsModal";
 import { DefaultTrackSetSettings } from "../settings/DefaultTrackSetSettings";
@@ -102,9 +101,7 @@ function HostPane({
 }) {
   const { useTrackStore } = useGenomeBrowser();
   const trackExists = useTrackStore((state) => state.getTrack(trackId) !== undefined);
-  if (!trackExists) {
-    return null;
-  }
+  if (!trackExists) return null;
   return renderPane ? (
     <RenderedPane id={trackId} renderPane={renderPane} />
   ) : (
@@ -131,9 +128,7 @@ function HostTrackSetPane({
 }) {
   const { useTrackStore } = useGenomeBrowser();
   const exists = useTrackStore((state) => getTrackSet(trackSetId, state.trackSets) !== undefined);
-  if (!exists) {
-    return null;
-  }
+  if (!exists) return null;
   return renderPane ? (
     <RenderedPane id={trackSetId} renderPane={renderPane} />
   ) : (

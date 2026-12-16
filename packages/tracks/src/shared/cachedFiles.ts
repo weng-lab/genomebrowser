@@ -1,15 +1,17 @@
 import type { GenomicRegion, TrackResources } from "@weng-lab/genomebrowser";
-import { createBigBedFile, createBigWigFile, createTwoBitFile } from "@weng-lab/genomic-reader";
-import type {
-  BigBedFile,
-  BigBedFileOptions,
-  BigBedRecord,
-  BigBedSummaryRecord,
-  BigWigFile,
-  BigWigRecord,
-  BigWigValueRecord,
-  TwoBitFile,
-  TwoBitRecord,
+import {
+  createBigBedFile,
+  createBigWigFile,
+  createTwoBitFile,
+  type BigBedFile,
+  type BigBedFileOptions,
+  type BigBedRecord,
+  type BigBedSummaryRecord,
+  type BigWigFile,
+  type BigWigRecord,
+  type BigWigValueRecord,
+  type TwoBitFile,
+  type TwoBitRecord,
 } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 
@@ -39,9 +41,7 @@ export async function readCachedBigWigRecords(
     region.end - region.start,
     Math.floor(width),
   );
-  if (reductionLevel !== undefined) {
-    return file.readZoomLevel(region, reductionLevel, { signal });
-  }
+  if (reductionLevel !== undefined) return file.readZoomLevel(region, reductionLevel, { signal });
   return file.read(region, { signal });
 }
 
@@ -120,9 +120,7 @@ export async function readBigBedSummaries(
   signal?: AbortSignal,
 ): Promise<BigBedSummaryRecord[] | undefined> {
   const reduction = selectZoomLevel(zoomLevels, region.end - region.start, width) ?? zoomLevels[0];
-  if (reduction === undefined) {
-    return undefined;
-  }
+  if (reduction === undefined) return undefined;
   return file.readZoomLevel(region, reduction, { signal });
 }
 
@@ -162,9 +160,8 @@ export async function readCachedTwoBitSequence(
     cached.region.chromosome === region.chromosome &&
     cached.region.start === region.start &&
     cached.region.end === region.end
-  ) {
+  )
     return cached.records;
-  }
   const files = cachedFiles<TwoBitFile>(resources, TWO_BIT_FILES);
   let file = files.get(url);
   if (!file) {
@@ -172,8 +169,6 @@ export async function readCachedTwoBitSequence(
     files.set(url, file);
   }
   const records = await file.read(region, { signal });
-  if (!signal?.aborted) {
-    resources.set("twobit-sequence", { url, region, records });
-  }
+  if (!signal?.aborted) resources.set("twobit-sequence", { url, region, records });
   return records;
 }

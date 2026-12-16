@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { styled } from "@mui/material/styles";
-import type { CSSInterpolation, SxProps, Theme } from "@mui/material/styles";
+import { styled, type CSSInterpolation, type SxProps, type Theme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 
 declare module "@mui/material/styles" {

@@ -49,15 +49,11 @@ function write(key: string, value: unknown) {
  */
 function readScopes(): Record<string, SavedScope> {
   const parsed = z.record(z.string(), z.unknown()).safeParse(read(TABS_KEY));
-  if (!parsed.success) {
-    return {};
-  }
+  if (!parsed.success) return {};
   const scopes: Record<string, SavedScope> = {};
   for (const [scope, value] of Object.entries(parsed.data)) {
     const tabs = savedTabsSchema.safeParse(value);
-    if (tabs.success) {
-      scopes[scope] = tabs.data;
-    }
+    if (tabs.success) scopes[scope] = tabs.data;
   }
   return scopes;
 }

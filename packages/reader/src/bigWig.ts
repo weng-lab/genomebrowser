@@ -9,8 +9,8 @@ import {
   loadZoomHeaders,
   prepareBbi,
   readBbiRegion,
+  type BbiCache,
 } from "./internal/bbi/regionRead";
-import type { BbiCache } from "./internal/bbi/regionRead";
 import { validateHttpUrl, validateRegion } from "./internal/inputValidation";
 import type { ByteOrder } from "./internal/binaryReader";
 
@@ -86,9 +86,7 @@ async function readRecords<RecordType extends BigWigRecord>(
     signal,
     reductionLevel: zoom?.reductionLevel,
   });
-  if (!result) {
-    return [];
-  }
+  if (!result) return [];
   const { blocks, header, chromosome } = result;
   const records: RecordType[] = [];
   for (const block of blocks) {

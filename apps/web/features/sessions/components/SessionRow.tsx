@@ -58,9 +58,7 @@ export function SessionRow({ id, now, onOpen }: SessionRowProps) {
         aria-current={active ? "page" : undefined}
         onClick={(event: MouseEvent) => {
           onOpen?.();
-          if (showsSessionInUrl(window.location.pathname) || opensElsewhere(event)) {
-            return;
-          }
+          if (showsSessionInUrl(window.location.pathname) || opensElsewhere(event)) return;
           event.preventDefault();
           // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
           void open(id);

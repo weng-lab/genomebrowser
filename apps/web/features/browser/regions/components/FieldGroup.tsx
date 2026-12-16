@@ -29,9 +29,7 @@ export function FieldGroup({ label, error, onCancel, framed = true, children }: 
       variant="outlined"
       aria-label={label}
       onKeyDown={(event) => {
-        if (event.key !== "Escape") {
-          return;
-        }
+        if (event.key !== "Escape") return;
         event.stopPropagation();
         onCancel();
       }}

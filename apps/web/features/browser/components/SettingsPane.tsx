@@ -3,17 +3,16 @@
 import Box from "@mui/material/Box";
 import FormHelperText from "@mui/material/FormHelperText";
 import Typography from "@mui/material/Typography";
-import { createTheme, ThemeProvider } from "@mui/material/styles";
-import type { ThemeOptions } from "@mui/material/styles";
+import { createTheme, ThemeProvider, type ThemeOptions } from "@mui/material/styles";
 import type { TrackMutationResult } from "@weng-lab/genomebrowser";
-import { TrackSettingsColorFieldProvider } from "@weng-lab/genomebrowser-tracks/shared";
-import type { TrackSettingsColorFieldProps } from "@weng-lab/genomebrowser-tracks/shared";
-import { useState } from "react";
-import type { ReactNode } from "react";
+import {
+  TrackSettingsColorFieldProvider,
+  type TrackSettingsColorFieldProps,
+} from "@weng-lab/genomebrowser-tracks/shared";
+import { useState, type ReactNode } from "react";
 import { swatchColors } from "../../../shared/ui/color";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
-import { SectionHeader } from "../../../shared/ui/SectionHeader";
-import type { SectionAction } from "../../../shared/ui/SectionHeader";
+import { SectionHeader, type SectionAction } from "../../../shared/ui/SectionHeader";
 import { SwatchPicker } from "../../../shared/ui/SwatchPicker";
 import { theme } from "../../../shared/ui/theme";
 import { baseButtonSx, tokens } from "../../../shared/ui/tokens";
@@ -69,9 +68,7 @@ function TrackColorField({ label, value, disabled, onCommit }: TrackSettingsColo
   // Why the last choice was refused. It is forgotten once the color changes another way, so it
   // never comes back if the color returns to the one it was refused for.
   const [failure, setFailure] = useState<{ value: string; error: string }>();
-  if (failure && failure.value !== value) {
-    setFailure(undefined);
-  }
+  if (failure && failure.value !== value) setFailure(undefined);
   const error = failure && !disabled ? failure.error : undefined;
   return (
     <Box sx={{ display: "grid", gap: 1, minWidth: 0 }}>
@@ -89,9 +86,7 @@ function TrackColorField({ label, value, disabled, onCommit }: TrackSettingsColo
         disabled={disabled}
         onChange={(color) => {
           // The row offers no "none" option, so it always gives a color.
-          if (color === null || color.toLowerCase() === value.toLowerCase()) {
-            return;
-          }
+          if (color === null || color.toLowerCase() === value.toLowerCase()) return;
           const result = onCommit(color);
           setFailure(result.ok ? undefined : { value, error: result.error });
         }}
@@ -163,8 +158,6 @@ const paneTheme = createTheme(theme, {
  */
 function lowerFirstWord(label: string) {
   const first = label.split(" ")[0];
-  if (first.length > 1 && first === first.toUpperCase()) {
-    return label;
-  }
+  if (first.length > 1 && first === first.toUpperCase()) return label;
   return label.charAt(0).toLowerCase() + label.slice(1);
 }

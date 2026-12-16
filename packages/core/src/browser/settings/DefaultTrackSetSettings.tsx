@@ -26,9 +26,7 @@ export function DefaultTrackSetSettings({
 
   useEffect(() => {
     const closeIfRemoved = () => {
-      if (!getTrackSet(trackSetId, useTrackStore.getState().trackSets)) {
-        closeSettings();
-      }
+      if (!getTrackSet(trackSetId, useTrackStore.getState().trackSets)) closeSettings();
     };
     // Observe removal even when React batches it with creation of a set reusing the ID.
     const unsubscribe = useTrackStore.subscribe(closeIfRemoved);
@@ -36,9 +34,7 @@ export function DefaultTrackSetSettings({
     return unsubscribe;
   }, [useTrackStore, trackSetId, closeSettings]);
 
-  if (!trackSet) {
-    return null;
-  }
+  if (!trackSet) return null;
 
   return (
     <TrackSetSettingsModal title={trackSet.title} position={position} closeSettings={closeSettings}>

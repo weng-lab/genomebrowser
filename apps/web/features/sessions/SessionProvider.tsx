@@ -1,15 +1,21 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useStore } from "zustand";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { UndoSnackbar } from "../../shared/ui/UndoSnackbar";
 import { createStores } from "../browser/assemblies";
 import { sessionIdSchema } from "./schema";
-import { createSession } from "./session";
-import type { SessionState, SessionStore } from "./session";
+import { createSession, type SessionState, type SessionStore } from "./session";
 import { readShownSession, rememberShownSession, showsSessionInUrl } from "./shownSession";
 import { createSessionTransport } from "./transport";
 
@@ -46,13 +52,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           rememberShownSession(id);
           // Pages without a session, such as Settings, keep their URL.
           const { pathname } = window.location;
-          if (!showsSessionInUrl(pathname)) {
-            return;
-          }
+          if (!showsSessionInUrl(pathname)) return;
           const href = id ? `/browser/${id}` : "/browser";
-          if (pathname !== href) {
-            router.replace(href);
-          }
+          if (pathname !== href) router.replace(href);
         },
       },
       confirmReplace() {
@@ -80,19 +82,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => session.start(), [session]);
   // Once sessions are listed, so one deleted since is left closed rather than failing to open.
   useEffect(() => {
-    if (!listed || reopened.current) {
-      return;
-    }
+    if (!listed || reopened.current) return;
     reopened.current = true;
     const id = readShownSession();
     const { active, pending, sessions, open } = session.store.getState();
     // The session in the URL, or one already open or opening, comes first.
-    if (!id || requested || active || pending) {
-      return;
-    }
-    if (!sessions.some((saved) => saved.id === id)) {
-      return rememberShownSession(undefined);
-    }
+    if (!id || requested || active || pending) return;
+    if (!sessions.some((saved) => saved.id === id)) return rememberShownSession(undefined);
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
     void open(id);
   }, [session, listed, requested]);
@@ -106,13 +102,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const stay = () => answer(false);
 
   useEffect(() => {
-    if (!requested) {
-      return;
-    }
-    if (requested === session.store.getState().active?.id) {
-      // oxlint-disable-next-line react/set-state-in-effect -- Going back to the open session settles the pending navigation prompt.
-      answer(false);
-    }
+    if (!requested) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- Going back to the open session settles the pending navigation prompt.
+    if (requested === session.store.getState().active?.id) answer(false);
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
     void session.store.getState().open(requested);
   }, [session, requested, answer]);
@@ -169,9 +161,7 @@ function SessionDeleted() {
 export function useHoldSession(reason: string | undefined) {
   const setHold = useContext(HoldContext);
   useEffect(() => {
-    if (!reason) {
-      return;
-    }
+    if (!reason) return;
     setHold(reason);
     return () => setHold(undefined);
   }, [setHold, reason]);
@@ -179,9 +169,7 @@ export function useHoldSession(reason: string | undefined) {
 
 function useSessionStore() {
   const store = useContext(SessionContext);
-  if (!store) {
-    throw new Error("useSession must be used within SessionProvider");
-  }
+  if (!store) throw new Error("useSession must be used within SessionProvider");
   return store;
 }
 

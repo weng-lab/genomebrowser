@@ -88,9 +88,7 @@ export function createGeneTranscriptGeometry(transcript: GeneTranscript): GeneTr
       transcriptionIndex: transcriptionIndex(exonIndex, exons.length, transcript.strand),
       frame: exon.frame,
     };
-    if (!isCoding) {
-      return [{ kind: "noncoding-exon", start: exon.start, end: exon.end, metadata }];
-    }
+    if (!isCoding) return [{ kind: "noncoding-exon", start: exon.start, end: exon.end, metadata }];
 
     const parts: GeneExonPart[] = [];
     addUtrPart(
@@ -118,9 +116,7 @@ export function createGeneTranscriptGeometry(transcript: GeneTranscript): GeneTr
   });
   const introns = exons.slice(0, -1).flatMap((exon, intronIndex): GeneIntronPart[] => {
     const end = exons[intronIndex + 1].start;
-    if (exon.end >= end) {
-      return [];
-    }
+    if (exon.end >= end) return [];
     return [
       {
         kind: "intron",
@@ -178,11 +174,8 @@ export function createCompositeGeneGeometry(gene: GroupedGene): CompositeGeneGeo
     }
     while (eventIndex < events.length && events[eventIndex].position === position) {
       const event = events[eventIndex];
-      if (event.type === "end") {
-        active.delete(event.contribution.id);
-      } else {
-        active.set(event.contribution.id, event.contribution);
-      }
+      if (event.type === "end") active.delete(event.contribution.id);
+      else active.set(event.contribution.id, event.contribution);
       eventIndex += 1;
     }
     cursor = position;
@@ -253,9 +246,7 @@ function appendCompositeAtom(
     const metadataContribution = toMetadataContribution(contribution);
     if (contribution.kind === kind) {
       winningContributions.push(metadataContribution);
-      if (contribution.utrSide) {
-        winningUtrSides.add(contribution.utrSide);
-      }
+      if (contribution.utrSide) winningUtrSides.add(contribution.utrSide);
     } else {
       overriddenContributions.push(metadataContribution);
     }
@@ -336,9 +327,7 @@ function addExonPart(
   end: number,
   metadata: GeneExonPartBase["metadata"],
 ) {
-  if (start < end) {
-    parts.push({ kind, start, end, metadata });
-  }
+  if (start < end) parts.push({ kind, start, end, metadata });
 }
 
 function addUtrPart(
@@ -348,9 +337,7 @@ function addUtrPart(
   metadata: GeneExonPartBase["metadata"],
   side: GeneUtrSide,
 ) {
-  if (start < end) {
-    parts.push({ kind: "utr", start, end, metadata: { ...metadata, side } });
-  }
+  if (start < end) parts.push({ kind: "utr", start, end, metadata: { ...metadata, side } });
 }
 
 function transcriptionIndex(

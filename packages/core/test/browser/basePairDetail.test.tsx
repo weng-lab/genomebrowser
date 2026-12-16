@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -10,17 +9,15 @@ import {
   createTrackStore,
   defineTrackModule,
   useBasePairDetail,
+  type TrackFetchContext,
 } from "../../src/lib";
-import type { TrackFetchContext } from "../../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 let root: Root | undefined;
 let container: HTMLDivElement;
 afterEach(async () => {
-  if (root) {
-    await act(async () => root?.unmount());
-  }
+  if (root) await act(async () => root?.unmount());
   container?.remove();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -39,7 +36,7 @@ function fixture(span = 100, width = 1000) {
     render: { full: DetailRenderer },
   });
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10000 } },
     region: { chromosome: "chr1", start: 0, end: span },
     trackWidth: width,
   });

@@ -1,7 +1,6 @@
 import { checkedByteLength } from "../bigint";
 import { BinaryReader } from "../binaryReader";
-import { readExactRange } from "../httpRange";
-import type { ExactRangeOptions } from "../httpRange";
+import { readExactRange, type ExactRangeOptions } from "../httpRange";
 import type { RequestRangeReader } from "../requestRangeReader";
 import type { BbiHeader } from "./commonHeader";
 
@@ -42,9 +41,7 @@ export async function readBbiZoomHeaders(
   options?: ExactRangeOptions,
   requestReader?: RequestRangeReader,
 ): Promise<BbiZoomHeader[]> {
-  if (header.zoomLevelCount === 0) {
-    return [];
-  }
+  if (header.zoomLevelCount === 0) return [];
 
   const byteLength = checkedByteLength(
     header.zoomLevelCount,

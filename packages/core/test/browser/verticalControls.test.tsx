@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { renderWithProbe } from "@weng-lab/render-probe";
-import type { Probe } from "@weng-lab/render-probe";
+import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import {
   GenomeBrowser,
   createBrowserStore,
@@ -24,7 +23,7 @@ afterEach(() => {
 });
 async function mount(outsideHeight = 100) {
   const browserStore = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 10_000 } },
+    assembly: { id: "test", chromosomes: { chr1: 10000 } },
     region: { chromosome: "chr1", start: 0, end: 1000 },
     trackWidth: 600,
   });
@@ -49,9 +48,7 @@ function button(label: string) {
   const element = document.querySelector<HTMLElement>(
     `button[aria-label="${label}"], [role="button"][aria-label="${label}"]`,
   );
-  if (!element) {
-    throw new Error(`Missing control: ${label}`);
-  }
+  if (!element) throw new Error(`Missing control: ${label}`);
   return element;
 }
 async function click(label: string) {

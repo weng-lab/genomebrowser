@@ -15,9 +15,7 @@ export function TrackSetSettingsPane({ trackSetId }: { trackSetId: string }) {
   const { title, isPinned, pinLabel, isInteractionBlocked, togglePin, remove } =
     useTrackSetSettingsActions(trackSetId);
   // The browser renders the pane only while the track set exists; this narrows the title's type.
-  if (title === undefined) {
-    return null;
-  }
+  if (title === undefined) return null;
   return (
     <SettingsPane
       title={title}

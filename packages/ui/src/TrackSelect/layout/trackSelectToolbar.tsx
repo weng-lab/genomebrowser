@@ -3,8 +3,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { getFieldLabel } from "../collection/collectionColumns";
-import type { TrackSelectColumnOverrides } from "../collection/collectionColumns";
+import { getFieldLabel, type TrackSelectColumnOverrides } from "../collection/collectionColumns";
 import { useTrackSelect } from "../session/trackSelectContext";
 
 export function TrackSelectToolbar({

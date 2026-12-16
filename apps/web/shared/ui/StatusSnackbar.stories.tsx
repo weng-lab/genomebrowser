@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import { Button } from "./Button";
-import { StatusSnackbar } from "./StatusSnackbar";
-import type { StatusSeverity } from "./StatusSnackbar";
+import { StatusSnackbar, type StatusSeverity } from "./StatusSnackbar";
 
 function StatusSnackbarExample({
   severity = "info",

@@ -1,5 +1,4 @@
-import { create } from "zustand";
-import type { StoreApi, UseBoundStore } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type { SettingsPosition } from "../settings/types";
 
 export type SettingsStore = {
@@ -30,20 +29,14 @@ export function createSettingsStore(): SettingsStoreInstance {
     trackSetId: undefined,
     openTrackSetSettings: (trackSetId, position = { x: 0, y: 0 }) => {
       const { openTrackSetInHost } = get();
-      if (openTrackSetInHost) {
-        openTrackSetInHost(trackSetId);
-      } else {
-        set({ trackSetId, trackId: undefined, position });
-      }
+      if (openTrackSetInHost) openTrackSetInHost(trackSetId);
+      else set({ trackSetId, trackId: undefined, position });
     },
     position: { x: 0, y: 0 },
     openSettings: (trackId, position) => {
       const { openInHost } = get();
-      if (openInHost) {
-        openInHost(trackId);
-      } else {
-        set({ trackId, position, trackSetId: undefined });
-      }
+      if (openInHost) openInHost(trackId);
+      else set({ trackId, position, trackSetId: undefined });
     },
     closeSettings: () => set({ trackId: undefined, trackSetId: undefined }),
     openInHost: undefined,
@@ -60,8 +53,6 @@ export function createSettingsStore(): SettingsStoreInstance {
  * says it shows while it shows them. The browser shades that track in its color.
  */
 export function shownSettingsTrack(state: SettingsStore): string | undefined {
-  if (state.openInHost) {
-    return state.shownInHost;
-  }
+  if (state.openInHost) return state.shownInHost;
   return state.trackSetId ? undefined : state.trackId;
 }

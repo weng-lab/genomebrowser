@@ -1,5 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -16,8 +15,11 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import DownloadIcon from "@mui/icons-material/Download";
-import { useBrowserDownload } from "@weng-lab/genomebrowser";
-import type { BrowserStoreInstance, TrackImageFormat } from "@weng-lab/genomebrowser";
+import {
+  useBrowserDownload,
+  type BrowserStoreInstance,
+  type TrackImageFormat,
+} from "@weng-lab/genomebrowser";
 
 /** What an image includes and how it is saved, which a host can keep between downloads. */
 export type DownloadImageChoices = {
@@ -135,13 +137,9 @@ export function DownloadImageFormParts({
   // Moving the browser changes the image too. Subscribing only while the confirmation shows
   // keeps the form from rendering as the browser moves.
   useEffect(() => {
-    if (!downloaded) {
-      return;
-    }
+    if (!downloaded) return;
     return browserStore.subscribe((state, previous) => {
-      if (state.region !== previous.region) {
-        setDownloaded(undefined);
-      }
+      if (state.region !== previous.region) setDownloaded(undefined);
     });
   }, [browserStore, downloaded]);
 
@@ -153,9 +151,7 @@ export function DownloadImageFormParts({
   };
 
   const handleDownload = async () => {
-    if (unavailable) {
-      return;
-    }
+    if (unavailable) return;
     // The confirmation only describes the region the image was started from, and the region
     // subscription above only runs while a confirmation shows.
     const region = browserStore.getState().region;
@@ -163,9 +159,7 @@ export function DownloadImageFormParts({
     setDownloaded(undefined);
     // Capturing a large browser blocks the page, so show progress before it starts.
     await nextPaint();
-    if (!live.current) {
-      return;
-    }
+    if (!live.current) return;
     const { includeTitles, includeRuler } = choices;
     const options = { includeTitles, includeRuler, filename };
     // The guard below checks whether the form closed during the download.
@@ -174,17 +168,11 @@ export function DownloadImageFormParts({
       format,
       format === "png" ? { ...options, scale } : options,
     );
-    if (!live.current) {
-      return;
-    }
+    if (!live.current) return;
     setIsStarting(false);
-    if (!saved) {
-      return;
-    }
+    if (!saved) return;
     setFilename("");
-    if (browserStore.getState().region === region) {
-      setDownloaded(format);
-    }
+    if (browserStore.getState().region === region) setDownloaded(format);
     onDownloaded?.();
   };
 
@@ -348,10 +336,7 @@ function OptionLabel({ label, description }: { label: string; description: strin
 function nextPaint() {
   return new Promise<void>((resolve) => {
     const next = () => setTimeout(resolve, 0);
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(next);
-    } else {
-      next();
-    }
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(next);
+    else next();
   });
 }

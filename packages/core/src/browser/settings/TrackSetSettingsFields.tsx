@@ -34,9 +34,7 @@ export function TrackSetSettingsFields({ trackSetId }: { trackSetId: string }) {
   const [error, setError] = useState("");
   const members = useMemo(() => new Set(trackSet?.trackIds), [trackSet]);
   const childIds = useMemo(() => order.filter((id) => members.has(id)), [order, members]);
-  if (!trackSet) {
-    return null;
-  }
+  if (!trackSet) return null;
 
   const report = (result: TrackMutationResult) => setError(result.ok ? "" : result.error);
 

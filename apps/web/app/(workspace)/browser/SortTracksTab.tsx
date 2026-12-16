@@ -3,8 +3,7 @@
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { TrackSortForm } from "@weng-lab/genomebrowser-ui";
-import type { TrackSortLevel } from "@weng-lab/genomebrowser-ui";
+import { TrackSortForm, type TrackSortLevel } from "@weng-lab/genomebrowser-ui";
 import { z } from "zod";
 import { useTabMemory } from "../../../shared/workspace/panels/tabMemory";
 import { getTrackSortOptions } from "../../../features/browser/trackSort";

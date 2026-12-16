@@ -57,9 +57,7 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   const [lockedBefore, setLockedBefore] = useState(locked);
   if (locked !== lockedBefore) {
     setLockedBefore(locked);
-    if (locked) {
-      setAddOpen(false);
-    }
+    if (locked) setAddOpen(false);
   }
 
   return (

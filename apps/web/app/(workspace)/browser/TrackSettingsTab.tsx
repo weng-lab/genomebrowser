@@ -4,8 +4,10 @@ import Settings from "@mui/icons-material/Settings";
 import ViewStream from "@mui/icons-material/ViewStream";
 import Box from "@mui/material/Box";
 import type { ReactNode } from "react";
-import { useTrackSettingsContainer } from "../../../features/browser/trackSettingsContainers";
-import type { SettingsKind } from "../../../features/browser/trackSettingsContainers";
+import {
+  useTrackSettingsContainer,
+  type SettingsKind,
+} from "../../../features/browser/trackSettingsContainers";
 import { BrowserToolTab } from "./BrowserToolTab";
 
 /**

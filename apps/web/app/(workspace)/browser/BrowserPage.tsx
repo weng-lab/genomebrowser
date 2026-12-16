@@ -4,8 +4,7 @@ import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import Download from "@mui/icons-material/Download";
 import Sort from "@mui/icons-material/Sort";
 import type { AnyTrackInstance, TrackStore } from "@weng-lab/genomebrowser";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
-import type { ReactNode } from "react";
+import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
 import { supportedAssemblies } from "../../../features/browser/assemblies";
 import {
@@ -23,8 +22,7 @@ import { useAgentControl } from "../../../features/mcp/RemoteControlProvider";
 import { SessionsPanel } from "../../../features/sessions/components/SessionsPanel";
 import { useSession } from "../../../features/sessions/SessionProvider";
 import type { WorkspaceTab } from "../../../shared/workspace/types";
-import { WorkspacePage } from "../../../shared/workspace/WorkspacePage";
-import type { WorkspacePageProps } from "../../../shared/workspace/WorkspacePage";
+import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspace/WorkspacePage";
 import { BrowserTools } from "./BrowserTools";
 import { DownloadImageTab } from "./DownloadImageTab";
 import { SortTracksTab } from "./SortTracksTab";
@@ -120,9 +118,7 @@ function SessionWorkspacePage({
     const trackSetId = trackSetSettingsTabSet(id);
     if (trackSetId !== undefined) {
       const trackSet = trackSets.find((candidate) => candidate.id === trackSetId);
-      if (!trackSet) {
-        return undefined;
-      }
+      if (!trackSet) return undefined;
       return {
         id,
         title: trackSet.title,
@@ -132,9 +128,7 @@ function SessionWorkspacePage({
     }
     const trackId = trackSettingsTabTrack(id);
     const track = tracks.find((candidate) => candidate.base.id === trackId);
-    if (!track) {
-      return undefined;
-    }
+    if (!track) return undefined;
     return {
       id,
       title: track.base.title,

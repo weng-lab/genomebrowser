@@ -18,15 +18,11 @@ export function createAgentControl() {
   const listeners = new Set<() => void>();
 
   function notify() {
-    for (const listener of listeners) {
-      listener();
-    }
+    for (const listener of listeners) listener();
   }
 
   function set(next: CommandAgent | undefined) {
-    if (holder === next) {
-      return;
-    }
+    if (holder === next) return;
     holder = next;
     notify();
   }
@@ -51,9 +47,7 @@ export function createAgentControl() {
     },
     /** `agent` gives control back, if it holds it. Without `agent`, control lifts whoever holds it. */
     release(agent?: CommandAgent) {
-      if (agent === undefined || agent === holder) {
-        lift();
-      }
+      if (agent === undefined || agent === holder) lift();
     },
     /**
      * Whether `stop` also stops the agent's run. Only a run of the agent panel
@@ -63,9 +57,7 @@ export function createAgentControl() {
     stops: () => holder === "panel" && cancelRun !== undefined,
     /** Give control back, stopping the agent's run when `stops` says it can be. */
     stop() {
-      if (holder === "panel") {
-        cancelRun?.();
-      }
+      if (holder === "panel") cancelRun?.();
       lift();
     },
     /** While the agent panel has a run, Stop cancels it with `cancel`. */
@@ -73,9 +65,7 @@ export function createAgentControl() {
       cancelRun = cancel;
       notify();
       return () => {
-        if (cancelRun !== cancel) {
-          return;
-        }
+        if (cancelRun !== cancel) return;
         cancelRun = undefined;
         notify();
       };

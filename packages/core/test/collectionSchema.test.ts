@@ -4,10 +4,10 @@ import {
   createTrackStore,
   defineTrackModule,
   trackMetadataFields,
+  type TrackCollection,
   generateTrackCollectionJsonSchema,
   validateTrackCollection,
 } from "../src/lib";
-import type { TrackCollection } from "../src/lib";
 
 describe("TrackSelect collection schemas", () => {
   function Renderer() {
@@ -142,9 +142,7 @@ describe("TrackSelect collection schemas", () => {
     expectTypeOf(validated.tracks).toEqualTypeOf<Entry[]>();
     expectTypeOf(validated.grouping).toEqualTypeOf<string[] | undefined>();
     const entry = validated.tracks[0];
-    if (entry.type !== "transformed") {
-      throw new Error("Unexpected module");
-    }
+    if (entry.type !== "transformed") throw new Error("Unexpected module");
     const track = transformedModule.create({ base: entry.base, config: entry.config });
     expect(track.config).toEqual({ value: 5, offset: 2, enabled: true });
     expect(entry.config).toEqual({ value: "hello", offset: 1 });

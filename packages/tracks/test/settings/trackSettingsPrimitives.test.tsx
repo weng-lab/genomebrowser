@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   TrackSettingsNumberField,
@@ -235,7 +234,7 @@ describe("track settings fields", () => {
 
     updateInput(input, "YOUR_OTHER_URL_HERE");
     act(() => {
-      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1_000);
     });
     blur(input);
     keyDown(input, "Enter");
@@ -286,17 +285,13 @@ function getInput(label: string) {
         (element) => element.textContent?.replace("*", "").trim() === label,
       ),
   );
-  if (!input) {
-    throw new Error(`Could not find input labeled ${label}`);
-  }
+  if (!input) throw new Error(`Could not find input labeled ${label}`);
   return input;
 }
 
 function updateInput(input: HTMLInputElement, value: string) {
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) {
-    throw new Error("Input value setter is unavailable");
-  }
+  if (!valueSetter) throw new Error("Input value setter is unavailable");
   act(() => {
     valueSetter.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));

@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { trackEntrySchema } from "./schema";
-import type { TrackEntry } from "./schema";
+import { trackEntrySchema, type TrackEntry } from "./schema";
 import { trackFile } from "./trackFile";
 import { collections as encodeCollections } from "./library/encode/index";
 import { collections as mohdCollections } from "./library/mohd/index";
@@ -131,9 +130,7 @@ export async function loadLibraryFile(id: string): Promise<unknown> {
   const entry = libraryIndex
     .flatMap(({ collections }) => collections)
     .find((each) => each.id === id);
-  if (!entry) {
-    throw new Error(`No Library collection has the ID ${id}`);
-  }
+  if (!entry) throw new Error(`No Library collection has the ID ${id}`);
   return (await entry.load()).default;
 }
 
@@ -184,9 +181,7 @@ export async function findLibraryTracks(
   const found = new Map<string, LibraryTrack & { assembly: string }>();
   for (const { id, assembly } of collections) {
     for (const track of (await readOnce(id)).tracks) {
-      if (wanted.has(track.id)) {
-        found.set(track.id, { ...track, assembly });
-      }
+      if (wanted.has(track.id)) found.set(track.id, { ...track, assembly });
     }
   }
   return found;
@@ -200,9 +195,7 @@ async function libraryFiles(assembly: string): Promise<ReadonlyMap<string, strin
   for (const { id } of libraryCollections(assembly)) {
     for (const track of (await readOnce(id)).tracks) {
       const file = trackFile(track.entry);
-      if (file !== undefined && !byFile.has(file)) {
-        byFile.set(file, track.id);
-      }
+      if (file !== undefined && !byFile.has(file)) byFile.set(file, track.id);
     }
   }
   return byFile;
@@ -220,9 +213,7 @@ export async function findLibraryOrigins(
 ): Promise<Record<string, string>> {
   // Assemblies the Library has nothing for find nothing, and aren't kept, so the route's callers
   // can't grow the cache with names of their own.
-  if (libraryCollections(assembly).length === 0) {
-    return {};
-  }
+  if (libraryCollections(assembly).length === 0) return {};
   let built = tracksByFile.get(assembly);
   if (!built) {
     built = libraryFiles(assembly);

@@ -4,11 +4,14 @@ import { z } from "zod";
 import { maxSessionBytes } from "../../browser/limits";
 import type { SavedSession, Session, SessionInput, SessionUpdate } from "../schema";
 import type { SessionSnapshot } from "../snapshot.ts";
-import { applySessionPatch, deepEqual, sessionPatchRequestSchema } from "../syncSchema";
-import type { SessionEvent } from "../syncSchema";
+import {
+  applySessionPatch,
+  deepEqual,
+  sessionPatchRequestSchema,
+  type SessionEvent,
+} from "../syncSchema";
 import type { SessionBus } from "./bus";
-import { SessionError } from "./sessions";
-import type { Sessions } from "./sessions";
+import { SessionError, type Sessions } from "./sessions";
 
 export type SessionMutationOutcome<T> =
   | { ok: true; session: SavedSession; value: T }
@@ -128,10 +131,10 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
         let next: { name: string; snapshot: SessionSnapshot };
         try {
           next = applySessionPatch(current, patch);
-        } catch (error) {
+        } catch (cause) {
           throw new SessionError(
             "INVALID_INPUT",
-            error instanceof Error ? error.message : "Invalid session patch",
+            cause instanceof Error ? cause.message : "Invalid session patch",
           );
         }
         assertWithinSizeLimit(next.name, next.snapshot);
@@ -141,9 +144,7 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
           revision: current.revision,
           saveId,
         });
-        if (applied) {
-          await publishUpdated(session.id, session.revision, clientId);
-        }
+        if (applied) await publishUpdated(session.id, session.revision, clientId);
         return session;
       });
     },
@@ -162,9 +163,7 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
         options.signal?.throwIfAborted();
         const current = await sessions.load(id);
         const result = apply(current);
-        if (!result.ok) {
-          return result;
-        }
+        if (!result.ok) return result;
         options.signal?.throwIfAborted();
         if (result.name === current.name && deepEqual(result.snapshot, current.snapshot)) {
           return { ok: true, session: current, value: result.value };
@@ -176,9 +175,7 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
           revision: current.revision,
           saveId,
         });
-        if (applied) {
-          await publishUpdated(session.id, session.revision, options.sourceClientId);
-        }
+        if (applied) await publishUpdated(session.id, session.revision, options.sourceClientId);
         return { ok: true, session, value: result.value };
       });
     },
@@ -192,9 +189,7 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
 
     async subscribe(id, onEvent, signal, { sinceRevision, onDisconnect } = {}) {
       await sessions.authorize(id);
-      if (signal.aborted) {
-        return;
-      }
+      if (signal.aborted) return;
 
       let sentRevision = sinceRevision ?? 0;
       let ready = false;
@@ -207,13 +202,9 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
       signal.addEventListener("abort", stop, { once: true });
 
       const deliver = (event: SessionEvent) => {
-        if (stopped || signal.aborted) {
-          return;
-        }
+        if (stopped || signal.aborted) return;
         if (event.type === "updated") {
-          if (event.revision <= sentRevision) {
-            return;
-          }
+          if (event.revision <= sentRevision) return;
           sentRevision = event.revision;
         } else {
           stopped = true;
@@ -226,14 +217,9 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
         await bus.subscribe(
           id,
           (event) => {
-            if (stopped || signal.aborted) {
-              return;
-            }
-            if (!ready) {
-              buffered.push(event);
-            } else {
-              deliver(event);
-            }
+            if (stopped || signal.aborted) return;
+            if (!ready) buffered.push(event);
+            else deliver(event);
           },
           signal,
           onDisconnect,
@@ -254,9 +240,7 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
 
         ready = true;
         for (const event of buffered) {
-          if (stopped || signal.aborted) {
-            break;
-          }
+          if (stopped || signal.aborted) break;
           deliver(event);
         }
         buffered.length = 0;

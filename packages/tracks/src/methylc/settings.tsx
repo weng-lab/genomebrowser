@@ -50,9 +50,7 @@ export function MethylCSettings(settings: MethylCSettingsProps) {
     const current = editor.read();
     const config = createUpdate(current);
     const result = updateTrack({ config });
-    if (result.ok) {
-      editor.accept({ ...current, ...config });
-    }
+    if (result.ok) editor.accept({ ...current, ...config });
     return result;
   };
 

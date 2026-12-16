@@ -1,8 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
-import { BigBedReadLimitError, bed3Schema, createBigBedFile } from "../src/lib";
-import type { GenomicFile, GenomicRecord } from "../src/lib";
+import {
+  BigBedReadLimitError,
+  bed3Schema,
+  createBigBedFile,
+  type GenomicFile,
+  type GenomicRecord,
+} from "../src/lib";
 import { parseBbiHeader } from "../src/internal/bbi/commonHeader";
 
 const url = "https://example.test/basic.bb";
@@ -36,9 +41,7 @@ function installFixtureFetch(bytes = fixture): ReturnType<typeof vi.fn<typeof fe
   const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
     const range = new Headers(init?.headers).get("Range");
     const match = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
-    if (match === null) {
-      throw new Error(`Unexpected Range header: ${range}`);
-    }
+    if (match === null) throw new Error(`Unexpected Range header: ${range}`);
     const start = Number(match[1]);
     const end = Number(match[2]);
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end >= bytes.byteLength) {
@@ -282,21 +285,15 @@ describe("createBigBedFile", () => {
       for (let cancelAt = 1; ; cancelAt++) {
         fetchMock.mockImplementation(serveFixture);
         const file = createBigBedFile({ url, schema: bed3Schema });
-        if (earlierChromosome !== undefined) {
-          await file.read(wholeChromosome(earlierChromosome));
-        }
+        if (earlierChromosome !== undefined) await file.read(wholeChromosome(earlierChromosome));
 
         const controller = new AbortController();
         const reason = new DOMException(`cancelled during request ${cancelAt}`, "AbortError");
         let requests = 0;
         fetchMock.mockImplementation((input, init) => {
-          if (++requests === cancelAt) {
-            controller.abort(reason);
-          }
+          if (++requests === cancelAt) controller.abort(reason);
           // Like fetch, a request whose signal is aborted rejects with the signal's reason.
-          if (init?.signal?.aborted) {
-            return Promise.reject(init.signal.reason);
-          }
+          if (init?.signal?.aborted) return Promise.reject(init.signal.reason);
           return serveFixture(input, init);
         });
 
@@ -313,15 +310,11 @@ describe("createBigBedFile", () => {
             ? { status: "rejected", reason }
             : { status: "fulfilled", value: staleRecords },
         );
-        if (stale.status === "rejected") {
-          cancelledReads++;
-        }
+        if (stale.status === "rejected") cancelledReads++;
         // Nothing the cancelled read left in the file's caches is wrong.
         await expect(file.read(staleRegion)).resolves.toEqual(staleRecords);
         // Both reads finished before request `cancelAt`, so every request has been covered.
-        if (requestsSent < cancelAt) {
-          break;
-        }
+        if (requestsSent < cancelAt) break;
       }
       expect(cancelledReads).toBeGreaterThan(0);
     },

@@ -7,8 +7,7 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import SvgIcon from "@mui/material/SvgIcon";
 import TextField from "@mui/material/TextField";
-import { useGenomeBrowser } from "@weng-lab/genomebrowser";
-import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { useGenomeBrowser, type TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
   TrackBaseSettings,
   TrackRowLayoutSettings,
@@ -20,11 +19,13 @@ import {
   TrackSettingsSection,
   TrackSourceUrlField,
 } from "../../shared/settings";
-import { useState } from "react";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { useObservedGeneTags } from "../data/tagCatalog";
-import { getGeneDatasetsForAssembly, getGeneDatasetTitle } from "../data/datasets";
-import type { GeneDataset } from "../data/datasets";
+import {
+  getGeneDatasetsForAssembly,
+  getGeneDatasetTitle,
+  type GeneDataset,
+} from "../data/datasets";
 import type { GeneInteractionTarget } from "../interactions";
 import { reorderTagColors } from "./reorderTagColors";
 import type { GeneConfig, GeneTagColor } from "../schema";
@@ -45,9 +46,8 @@ export function GeneSettings(settings: GeneSettingsProps) {
 
   const updateTag = (index: number, value: string | null) => {
     const tag = value?.trim();
-    if (!tag || tagColors.some((item, itemIndex) => itemIndex !== index && item.tag === tag)) {
+    if (!tag || tagColors.some((item, itemIndex) => itemIndex !== index && item.tag === tag))
       return;
-    }
     setTagColors(
       tagColors.map((item, itemIndex) => (itemIndex === index ? { ...item, tag } : item)),
     );
@@ -55,13 +55,9 @@ export function GeneSettings(settings: GeneSettingsProps) {
 
   const addTag = (value: string | null) => {
     const tag = value?.trim();
-    if (!tag || tagColors.some((item) => item.tag === tag)) {
-      return;
-    }
+    if (!tag || tagColors.some((item) => item.tag === tag)) return;
     const result = setTagColors([...tagColors, { tag, color: newTagColor }]);
-    if (!result.ok) {
-      return;
-    }
+    if (!result.ok) return;
     setAddingTag(false);
     setNewTagColor("#000000");
   };
@@ -121,17 +117,13 @@ export function GeneSettings(settings: GeneSettingsProps) {
               collisionDetection={closestCenter}
               sensors={sensors}
               onDragEnd={({ active, over }) => {
-                if (!over) {
-                  return;
-                }
+                if (!over) return;
                 const nextTagColors = reorderTagColors(
                   tagColors,
                   String(active.id),
                   String(over.id),
                 );
-                if (nextTagColors !== tagColors) {
-                  setTagColors(nextTagColors);
-                }
+                if (nextTagColors !== tagColors) setTagColors(nextTagColors);
               }}
             >
               <Box sx={{ display: "grid", gap: 1 }}>
@@ -220,16 +212,12 @@ function HostGeneDatasetField({
         sx={{ flex: "3 1 0" }}
         value={selectedVariant}
         onChange={(_event, variant: GeneDataset["variant"] | null) => {
-          if (!variant) {
-            return;
-          }
+          if (!variant) return;
           const variantDatasets = datasets.filter((dataset) => dataset.variant === variant);
           const nextDataset =
             variantDatasets.find((dataset) => dataset.version === selectedDataset?.version) ??
             variantDatasets.at(-1);
-          if (nextDataset) {
-            onChange(nextDataset);
-          }
+          if (nextDataset) onChange(nextDataset);
         }}
         renderInput={(params) => (
           <TextField
@@ -255,9 +243,7 @@ function HostGeneDatasetField({
             const nextDataset = datasets.find(
               (dataset) => dataset.variant === selectedVariant && dataset.version === version,
             );
-            if (nextDataset) {
-              onChange(nextDataset);
-            }
+            if (nextDataset) onChange(nextDataset);
           }}
           renderInput={(params) => <TextField {...params} label="Version" />}
         />

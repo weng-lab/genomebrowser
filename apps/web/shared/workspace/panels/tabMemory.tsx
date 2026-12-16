@@ -1,7 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import type { z } from "zod";
 import { readSavedTabs, saveTabs } from "./savedPanels";
 
@@ -45,9 +52,7 @@ export function TabMemoryProvider({
 }) {
   // As with the tabs, nothing is read from storage until a scope arrives.
   const [memory, setMemory] = useState<Memory>(() => savedMemory(undefined));
-  if (memory.scope !== scope) {
-    setMemory(savedMemory(scope));
-  }
+  if (memory.scope !== scope) setMemory(savedMemory(scope));
   const remember = useCallback(
     (id: string, value: unknown) =>
       setMemory((current) => ({
@@ -58,9 +63,7 @@ export function TabMemoryProvider({
     [],
   );
   useEffect(() => {
-    if (memory.scope === undefined || !memory.changed) {
-      return;
-    }
+    if (memory.scope === undefined || !memory.changed) return;
     saveTabs(memory.scope, { memory: Object.fromEntries(memory.values) });
   }, [memory]);
   const value = useMemo(() => ({ values: memory.values, remember }), [memory.values, remember]);
@@ -81,9 +84,8 @@ export function useTabMemory<T>(
 ): readonly [T, (value: T) => void] {
   const id = useContext(TabIdContext);
   const memory = useContext(MemoryContext);
-  if (id === null || !memory) {
+  if (id === null || !memory)
     throw new Error("useTabMemory must be called inside a right panel tab");
-  }
   const { values, remember } = memory;
   const stored = values.get(id);
   // Parsing copies the value, so parse once per stored value to keep it the same between renders.

@@ -3,8 +3,13 @@ import type { BigBedFileOptions, BigBedRecord } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
 import { bigBedFieldNames, bigBedLayoutMismatch } from "../shared/autoSql";
-import { haploSchema, triploSchema, geneDiseaseSchema, cspecSchema } from "./schema";
-import type { ClinGenConfig } from "./schema";
+import {
+  haploSchema,
+  triploSchema,
+  geneDiseaseSchema,
+  cspecSchema,
+  type ClinGenConfig,
+} from "./schema";
 
 export type ClinGenItem =
   | (BigBedRecord<typeof haploSchema> & { dataset: "clinGenHaplo"; color: string })
@@ -18,9 +23,7 @@ export async function fetchClinGen({
   signal,
   resources,
 }: TrackFetchContext<ClinGenConfig>): Promise<ClinGenItem[]> {
-  if (assembly.id !== "hg38") {
-    throw new Error("UCSC ClinGen tracks require the hg38 assembly.");
-  }
+  if (assembly.id !== "hg38") throw new Error("UCSC ClinGen tracks require the hg38 assembly.");
 
   async function read<Schema extends z.ZodObject>(schema: BigBedFileOptions<Schema>["schema"]) {
     const file = getCachedBigBedFile(resources, config.url, schema);

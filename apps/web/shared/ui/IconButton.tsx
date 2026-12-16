@@ -1,9 +1,9 @@
 "use client";
 
-import MuiIconButton from "@mui/material/IconButton";
-import type { IconButtonProps as MuiIconButtonProps } from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
-import type { TooltipProps } from "@mui/material/Tooltip";
+import MuiIconButton, {
+  type IconButtonProps as MuiIconButtonProps,
+} from "@mui/material/IconButton";
+import Tooltip, { type TooltipProps } from "@mui/material/Tooltip";
 import type { ElementType } from "react";
 import { onPrimaryIconButtonSx } from "./theme";
 import { sxEntries } from "./sx";
@@ -57,9 +57,7 @@ export function IconButton<C extends ElementType = "button">({
     />
   );
 
-  if (!tooltip) {
-    return button;
-  }
+  if (!tooltip) return button;
   const tooltipTitle = tooltip === true ? label : tooltip;
   return (
     <Tooltip title={tooltipTitle} placement={tooltipPlacement}>

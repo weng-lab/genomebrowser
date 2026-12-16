@@ -2,8 +2,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import { Dialog, DialogActions, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { useState } from "react";
-import { TrackSortFormParts } from "./trackSortForm";
-import type { TrackSortLevel } from "./trackSortForm";
+import { TrackSortFormParts, type TrackSortLevel } from "./trackSortForm";
 import type { TrackSortOption } from "./trackSortOrder";
 
 export type TrackSortDialogProps = {

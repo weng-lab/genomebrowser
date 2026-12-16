@@ -3,8 +3,7 @@ import { z } from "zod";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
 import { jsonError, noStoreHeaders } from "../../../platform/server/respond";
 import type { AccountSettingsStore } from "../../account/server/settings";
-import { authorizeRemoteControl } from "../../mcp/server/access";
-import type { AgentAccount } from "../../mcp/server/access";
+import { authorizeRemoteControl, type AgentAccount } from "../../mcp/server/access";
 import { denialResponse, withAuthorizedAccess } from "../../mcp/server/http";
 import { sessionIdSchema } from "../../sessions/schema";
 import { SessionError } from "../../sessions/server/sessions";
@@ -49,32 +48,26 @@ export async function authorizeAgentSession(
   const stopping = new URL(request.url).searchParams.get("control") === "stop";
   try {
     const actingUser = await userId();
-    if (!actingUser) {
-      return jsonError(401, "UNAUTHENTICATED", "Sign in to use remote control");
-    }
-    if (!sessionIdSchema.safeParse(sessionId).success) {
+    if (!actingUser) return jsonError(401, "UNAUTHENTICATED", "Sign in to use remote control");
+    if (!sessionIdSchema.safeParse(sessionId).success)
       return jsonError(404, "NOT_FOUND", "Session not found");
-    }
     if (!stopping) {
       const denied = await authorizeRemoteControl(await account(), sessionId);
-      if (denied) {
-        return denialResponse(denied);
-      }
+      if (denied) return denialResponse(denied);
     }
     // Only a conversation's own session may read, continue, or stop it.
     const conversation = new URL(request.url).searchParams.get("conversation");
     const foreign = conversation
       ? !(await (await threads()).owns(sessionId, conversation))
       : stopping;
-    if (foreign) {
+    if (foreign)
       return jsonError(403, "FORBIDDEN", "This agent conversation is not this session's thread");
-    }
     return Response.json(
       { userId: actingUser, browserSessionId: sessionId },
       { headers: noStoreHeaders },
     );
-  } catch (error) {
-    console.error("Agent session authorization failed", error);
+  } catch (cause) {
+    console.error("Agent session authorization failed", cause);
     return jsonError(503, "UNAVAILABLE", "Remote control is unavailable");
   }
 }
@@ -106,31 +99,26 @@ export function bindAgentThread(
     let body: unknown;
     try {
       body = await readJsonBody(request, {
-        maxBytes: 1024,
+        maxBytes: 1_024,
         tooLarge: () => new RangeError(),
         invalid: () => new SyntaxError(),
       });
-    } catch (error) {
-      if (error instanceof RangeError) {
+    } catch (cause) {
+      if (cause instanceof RangeError)
         return jsonError(413, "INVALID_INPUT", "The request body is limited to 1 KB");
-      }
       return jsonError(400, "INVALID_INPUT", "The request body must be JSON");
     }
     const input = conversationSchema.safeParse(body);
-    if (!input.success) {
-      return jsonError(400, "INVALID_INPUT", "Invalid conversation ID");
-    }
+    if (!input.success) return jsonError(400, "INVALID_INPUT", "Invalid conversation ID");
     if (
       !proven ||
       proven.userId !== (await userId()) ||
       proven.sessionId !== sessionId ||
       proven.conversationId !== input.data.conversationId
-    ) {
+    )
       return jsonError(403, "FORBIDDEN", "Only the agent can record a session's conversation");
-    }
-    if (!(await (await threads()).bind(sessionId, input.data.conversationId))) {
+    if (!(await (await threads()).bind(sessionId, input.data.conversationId)))
       return jsonError(409, "CONFLICT", "This session already has another agent conversation");
-    }
     return Response.json(input.data, { headers: noStoreHeaders });
   });
 }
@@ -143,9 +131,7 @@ export function releaseAgentThread(
 ) {
   return withAuthorizedAccess(sessionId, account, async () => {
     const conversation = new URL(request.url).searchParams.get("conversation");
-    if (!conversation) {
-      return jsonError(400, "INVALID_INPUT", "Name the conversation to release");
-    }
+    if (!conversation) return jsonError(400, "INVALID_INPUT", "Name the conversation to release");
     await (await threads()).release(sessionId, conversation);
     return new Response(null, { status: 204, headers: noStoreHeaders });
   });
@@ -172,17 +158,11 @@ export async function readAgentContext(
   try {
     const token = /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
     const caller = token ? await credential(token) : null;
-    if (!caller) {
-      return jsonError(401, "UNAUTHENTICATED", "A scoped agent credential is required");
-    }
-    if (caller.sessionId !== sessionId) {
-      return jsonError(404, "NOT_FOUND", "Session not found");
-    }
+    if (!caller) return jsonError(401, "UNAUTHENTICATED", "A scoped agent credential is required");
+    if (caller.sessionId !== sessionId) return jsonError(404, "NOT_FOUND", "Session not found");
     const acting = await account(caller.userId);
     const denied = await authorizeRemoteControl(acting, sessionId);
-    if (denied) {
-      return denialResponse(denied);
-    }
+    if (denied) return denialResponse(denied);
     const session = await acting.sessions.load(sessionId);
     const preferences = (await acting.settings.agentPreferences()).text || null;
     return Response.json(
@@ -194,11 +174,10 @@ export async function readAgentContext(
       },
       { headers: noStoreHeaders },
     );
-  } catch (error) {
-    if (error instanceof SessionError && error.code === "NOT_FOUND") {
+  } catch (cause) {
+    if (cause instanceof SessionError && cause.code === "NOT_FOUND")
       return jsonError(404, "NOT_FOUND", "Session not found");
-    }
-    console.error("Agent context request failed", error);
+    console.error("Agent context request failed", cause);
     return jsonError(503, "UNAVAILABLE", "The agent's session context is unavailable");
   }
 }
@@ -220,16 +199,13 @@ export async function endAgentThread(
   const agentThreads = await threads();
   const conversationId = await agentThreads.close(sessionId);
   try {
-    if (conversationId) {
-      await end(request, sessionId, conversationId);
-    }
+    if (conversationId) await end(request, sessionId, conversationId);
     await remove();
-  } catch (error) {
-    if (conversationId) {
+  } catch (cause) {
+    if (conversationId)
       await agentThreads.reopen(sessionId, conversationId).catch((error: unknown) => {
         console.error("Could not reopen an agent thread after a failed deletion", error);
       });
-    }
-    throw error;
+    throw cause;
   }
 }

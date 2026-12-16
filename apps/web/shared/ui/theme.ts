@@ -1,6 +1,5 @@
 import { grey } from "@mui/material/colors";
-import { alpha, createTheme } from "@mui/material/styles";
-import type { Theme } from "@mui/material/styles";
+import { alpha, createTheme, type Theme } from "@mui/material/styles";
 import type {} from "@mui/x-data-grid-premium/themeAugmentation";
 import { tokens } from "./tokens";
 

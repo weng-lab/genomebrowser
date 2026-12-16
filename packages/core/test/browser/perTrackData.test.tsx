@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
@@ -22,9 +21,7 @@ let held = new Set<string>();
 let pending: { id: string; resolve: () => void }[] = [];
 
 afterEach(async () => {
-  if (root) {
-    await act(async () => root?.unmount());
-  }
+  if (root) await act(async () => root?.unmount());
   container?.remove();
   container = undefined;
   root = undefined;
@@ -40,11 +37,8 @@ const fetch = vi.fn(
   ({ track }: { track: { base: { id: string } } }) =>
     new Promise<string>((resolve) => {
       const id = track.base.id;
-      if (held.has(id)) {
-        pending.push({ id, resolve: () => resolve(id) });
-      } else {
-        resolve(id);
-      }
+      if (held.has(id)) pending.push({ id, resolve: () => resolve(id) });
+      else resolve(id);
     }),
 );
 
@@ -60,9 +54,9 @@ async function mountBrowser() {
   fetch.mockClear();
   const browserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1000, end: 2000 },
+    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
     marginWidth: MARGIN,
-    trackWidth: 1000,
+    trackWidth: 1_000,
   });
   const trackStore = createTrackStore({
     modules: [module],
@@ -77,9 +71,7 @@ async function mountBrowser() {
     ),
   );
   const svg = container.querySelector<SVGSVGElement>("#browserSVG");
-  if (!svg) {
-    throw new Error("Expected the browser SVG");
-  }
+  if (!svg) throw new Error("Expected the browser SVG");
   installSvgCoordinates(svg);
   return { browserStore, svg };
 }
@@ -87,13 +79,9 @@ async function mountBrowser() {
 /** The x translation of a track's content group. */
 function contentX(trackId: string) {
   let node = container?.querySelector(`[data-testid="render-${trackId}"]`)?.parentElement;
-  while (node && !node.parentElement?.hasAttribute("clip-path")) {
-    node = node.parentElement;
-  }
+  while (node && !node.parentElement?.hasAttribute("clip-path")) node = node.parentElement;
   const match = node?.getAttribute("transform")?.match(/translate\(([-\d.e]+),/);
-  if (!match) {
-    throw new Error(`No content transform for ${trackId}`);
-  }
+  if (!match) throw new Error(`No content transform for ${trackId}`);
   return Number(match[1]);
 }
 
@@ -105,9 +93,7 @@ function panTarget(svg: SVGSVGElement) {
   const target = Array.from(svg.querySelectorAll<SVGGElement>("g")).find(
     (group) => group.style.cursor === "grab",
   );
-  if (!target) {
-    throw new Error("Expected a pannable track");
-  }
+  if (!target) throw new Error("Expected a pannable track");
   installPointerCapture(target);
   return target;
 }
@@ -127,9 +113,7 @@ async function drag(target: SVGGElement, fromX: number, toX: number) {
 
 async function release(trackId: string) {
   await act(async () => {
-    for (const request of pending.filter((entry) => entry.id === trackId)) {
-      request.resolve();
-    }
+    for (const request of pending.filter((entry) => entry.id === trackId)) request.resolve();
   });
 }
 
@@ -137,17 +121,17 @@ describe("per-track data", () => {
   it("places each track from its own data after a committed pan", async () => {
     const { browserStore, svg } = await mountBrowser();
     // Both tracks loaded 0-3000, so content starts 1000px left of the view.
-    expect(contentX("fast")).toBe(MARGIN - 1000);
-    expect(contentX("slow")).toBe(MARGIN - 1000);
+    expect(contentX("fast")).toBe(MARGIN - 1_000);
+    expect(contentX("slow")).toBe(MARGIN - 1_000);
 
     held.add("slow");
     const gesture = await drag(panTarget(svg), 800, 200);
     const draggedX = contentX("slow");
-    expect(draggedX).toBe(MARGIN - 1600);
+    expect(draggedX).toBe(MARGIN - 1_600);
     await gesture.release();
 
     const view = browserStore.getState().region;
-    expect(view).toEqual({ chromosome: "chr1", start: 1600, end: 2600 });
+    expect(view).toEqual({ chromosome: "chr1", start: 1_600, end: 2_600 });
     // The slow track keeps its old data exactly where the drag left it.
     expect(contentX("slow")).toBe(draggedX);
     // The fast track already shows data for 600-3600, placed from its own region.
@@ -164,7 +148,7 @@ describe("per-track data", () => {
 
     held.add("slow");
     await act(async () => {
-      browserStore.getState().setRegion({ chromosome: "chr1", start: 1000, end: 1500 });
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 1_000, end: 1_500 });
     });
 
     expect(container?.querySelector('[data-testid="render-fast"]')).not.toBeNull();
@@ -199,8 +183,8 @@ describe("per-track data", () => {
 
     expect(browserStore.getState().region).toEqual({
       chromosome: "chr1",
-      start: 1200,
-      end: 2200,
+      start: 1_200,
+      end: 2_200,
     });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(isBlocked()).toBe(false);
@@ -210,11 +194,11 @@ describe("per-track data", () => {
     const { browserStore, svg } = await mountBrowser();
 
     // Data reaches 1000 bases past each edge; a 1500px drag stops at 1000.
-    const gesture = await drag(panTarget(svg), 100, 1600);
+    const gesture = await drag(panTarget(svg), 100, 1_600);
     expect(contentX("fast")).toBe(MARGIN);
     await gesture.release();
 
-    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 1000 });
+    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 1_000 });
   });
 
   it("stops a wheel pan at the edge of the loaded data", async () => {
@@ -223,22 +207,22 @@ describe("per-track data", () => {
       const { browserStore, svg } = await mountBrowser();
 
       await act(async () => {
-        svg.dispatchEvent(new WheelEvent("wheel", { deltaX: 1500, cancelable: true }));
+        svg.dispatchEvent(new WheelEvent("wheel", { deltaX: 1_500, cancelable: true }));
       });
-      expect(contentX("fast")).toBe(MARGIN - 2000);
+      expect(contentX("fast")).toBe(MARGIN - 2_000);
       // Reversing at the edge moves back at once instead of unwinding the overshoot.
       await act(async () => {
         svg.dispatchEvent(new WheelEvent("wheel", { deltaX: -100, cancelable: true }));
       });
-      expect(contentX("fast")).toBe(MARGIN - 1900);
+      expect(contentX("fast")).toBe(MARGIN - 1_900);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(200);
       });
 
       expect(browserStore.getState().region).toEqual({
         chromosome: "chr1",
-        start: 1900,
-        end: 2900,
+        start: 1_900,
+        end: 2_900,
       });
     } finally {
       vi.useRealTimers();

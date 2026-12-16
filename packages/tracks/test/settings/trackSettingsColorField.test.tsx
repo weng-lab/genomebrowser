@@ -2,8 +2,7 @@
 
 import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TrackSettingsColorField } from "@weng-lab/genomebrowser-tracks/shared";
 
@@ -32,7 +31,7 @@ describe("TrackSettingsColorField", () => {
     expect(input.value).toBe("#abc");
     expect(document.body.textContent).toContain("Enter a six-digit hexadecimal color");
     act(() => {
-      vi.advanceTimersByTime(1000);
+      vi.advanceTimersByTime(1_000);
     });
     expect(onCommit).not.toHaveBeenCalled();
 
@@ -187,9 +186,7 @@ function RequiredHarness({
       value={value}
       onCommit={(color) => {
         const result = onCommit(color);
-        if (result.ok) {
-          setValue(color);
-        }
+        if (result.ok) setValue(color);
         return result;
       }}
     />
@@ -214,17 +211,13 @@ function getInput(label: string) {
         (element) => element.textContent?.replace("*", "").trim() === label,
       ),
   );
-  if (!input) {
-    throw new Error(`Could not find input labeled ${label}`);
-  }
+  if (!input) throw new Error(`Could not find input labeled ${label}`);
   return input;
 }
 
 function getButton(name: string) {
   const button = getOptionalButton(name);
-  if (!button) {
-    throw new Error(`Could not find button named ${name}`);
-  }
+  if (!button) throw new Error(`Could not find button named ${name}`);
   return button;
 }
 
@@ -238,9 +231,7 @@ function getPicker() {
   const picker = document.body.querySelector<HTMLElement>(
     '[role="group"][aria-label="Track color color picker"]',
   );
-  if (!picker) {
-    throw new Error("Could not find the color picker");
-  }
+  if (!picker) throw new Error("Could not find the color picker");
   return picker;
 }
 
@@ -250,17 +241,13 @@ function getPickerSlider(label: "Hue" | "Saturation") {
       ? '.react-colorful__hue [role="slider"]'
       : '.react-colorful__saturation [role="slider"]';
   const slider = getPicker().querySelector<HTMLElement>(selector);
-  if (!slider) {
-    throw new Error(`Could not find picker slider ${label}`);
-  }
+  if (!slider) throw new Error(`Could not find picker slider ${label}`);
   return slider;
 }
 
 function updateInput(input: HTMLInputElement, value: string) {
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) {
-    throw new Error("Input value setter is unavailable");
-  }
+  if (!valueSetter) throw new Error("Input value setter is unavailable");
   valueSetter.call(input, value);
   act(() => {
     input.dispatchEvent(new Event("input", { bubbles: true }));

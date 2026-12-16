@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useTheme } from "@mui/material/styles";
 import {
   canTransferTrack,
@@ -32,9 +31,7 @@ export function ContextMenuController() {
 
   useLayoutEffect(() => {
     const menu = menuRef.current;
-    if (!open || !menu) {
-      return;
-    }
+    if (!open || !menu) return;
 
     const updatePosition = () => {
       const { width, height } = menu.getBoundingClientRect();
@@ -50,9 +47,7 @@ export function ContextMenuController() {
 
   useEffect(() => {
     const menu = menuRef.current;
-    if (!open || !menu) {
-      return;
-    }
+    if (!open || !menu) return;
 
     const previouslyFocused = document.activeElement;
     focusBeforeMenu.current =
@@ -62,22 +57,16 @@ export function ContextMenuController() {
     const firstAction = menu.querySelector<HTMLButtonElement>("button:not(:disabled)");
     (firstAction ?? menu).focus();
     const handlePointerDown = (event: PointerEvent) => {
-      if (menuRef.current?.contains(event.target as Node)) {
-        return;
-      }
+      if (menuRef.current?.contains(event.target as Node)) return;
       closeContextMenu();
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) {
-        return;
-      }
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
       closeContextMenu();
     };
     const handleScroll = (event: Event) => {
-      if (event.target instanceof Node && menuRef.current?.contains(event.target)) {
-        return;
-      }
+      if (event.target instanceof Node && menuRef.current?.contains(event.target)) return;
       closeContextMenu();
     };
 
@@ -90,15 +79,11 @@ export function ContextMenuController() {
       window.removeEventListener("scroll", handleScroll, true);
       const returnTo = focusBeforeMenu.current;
       focusBeforeMenu.current = null;
-      if (returnTo?.isConnected) {
-        returnTo.focus({ preventScroll: true });
-      }
+      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
     };
   }, [closeContextMenu, open]);
 
-  if (!open || !track || !trackId) {
-    return null;
-  }
+  if (!open || !track || !trackId) return null;
 
   let displayOptions: string[];
   try {
@@ -108,15 +93,11 @@ export function ContextMenuController() {
   }
 
   const handleDisplayClick = (display: string) => {
-    if (runTrackMutation(() => updateTrack(trackId, { base: { display } })).ok) {
-      closeContextMenu();
-    }
+    if (runTrackMutation(() => updateTrack(trackId, { base: { display } })).ok) closeContextMenu();
   };
 
   const handleRemoveClick = () => {
-    if (runTrackMutation(() => removeTrack(trackId)).ok) {
-      closeContextMenu();
-    }
+    if (runTrackMutation(() => removeTrack(trackId)).ok) closeContextMenu();
   };
 
   return (
@@ -132,18 +113,14 @@ export function ContextMenuController() {
           // Resume native tab navigation from the opener without restoring focus again on cleanup.
           const returnTo = focusBeforeMenu.current;
           focusBeforeMenu.current = null;
-          if (returnTo?.isConnected) {
-            returnTo.focus({ preventScroll: true });
-          }
+          if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
           closeContextMenu();
           return;
         }
         const buttons = [
           ...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
         ];
-        if (!buttons.length) {
-          return;
-        }
+        if (!buttons.length) return;
         const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
         const next =
           event.key === "ArrowDown"
@@ -212,9 +189,7 @@ function TrackSetMenuItems({
     const members = new Set(trackSet?.trackIds);
     const last = state.order.findLastIndex((id) => members.has(id));
     const beforeTrackId = trackSetId === undefined && trackSet ? state.order[last + 1] : undefined;
-    if (move({ kind: "track", id: trackId }, { trackSetId, beforeTrackId }).ok) {
-      onComplete();
-    }
+    if (move({ kind: "track", id: trackId }, { trackSetId, beforeTrackId }).ok) onComplete();
   };
 
   return (

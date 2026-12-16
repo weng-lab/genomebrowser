@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -19,9 +18,7 @@ import {
 let container: HTMLDivElement;
 let root: Root | undefined;
 afterEach(async () => {
-  if (root) {
-    await act(async () => root?.unmount());
-  }
+  if (root) await act(async () => root?.unmount());
   container?.remove();
   root = undefined;
 });
@@ -46,8 +43,8 @@ async function mount<Schema extends z.ZodObject>(
   });
   const useBrowserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1000, end: 2000 },
-    trackWidth: 1000,
+    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
+    trackWidth: 1_000,
   });
   container = document.createElement("div");
   document.body.append(container);

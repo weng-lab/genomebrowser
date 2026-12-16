@@ -32,9 +32,7 @@ export const sortTracks = defineStateCommand({
   }),
   run(snapshot, { by }) {
     const outcome = sortTrackList(snapshot, by);
-    if (!outcome.ok) {
-      return outcome;
-    }
+    if (!outcome.ok) return outcome;
     return {
       ok: true,
       value: {

@@ -2,15 +2,16 @@
 
 import { createBrowserContextValue } from "./createBrowserContextValue";
 
-import { act, useLayoutEffect } from "react";
-import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { act, useLayoutEffect, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RegionSelection } from "../../src/browser/viewport/RegionSelection";
 import { BrowserContext } from "../../src/browser/state/browserContextState";
-import { createBrowserStore } from "../../src/browser/state/browserStore";
-import type { BrowserStoreInput, BrowserStoreInstance } from "../../src/browser/state/browserStore";
+import {
+  createBrowserStore,
+  type BrowserStoreInput,
+  type BrowserStoreInstance,
+} from "../../src/browser/state/browserStore";
 import { createTrackStore } from "../../src/browser/state/trackStore";
 import type { GenomicRegion } from "../../src/genome/region";
 import { idleDataSource } from "./idleDataSource";
@@ -35,7 +36,7 @@ type Geometry = {
 
 async function mount(input: Partial<BrowserStoreInput> = {}, geometry: Partial<Geometry> = {}) {
   store = createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 1000, chr2: 1000 } },
+    assembly: { id: "test", chromosomes: { chr1: 1_000, chr2: 1_000 } },
     region: initialRegion,
     selectionMode: "zoom",
     ...input,
@@ -102,9 +103,7 @@ async function changeBlocked(isLoading: boolean) {
 
 async function startSelection(startX: number, endX: number) {
   const hitArea = svg?.querySelector("[data-selection-overlay]") ?? svg?.querySelector("rect");
-  if (!hitArea) {
-    throw new Error("Expected selection hit area");
-  }
+  if (!hitArea) throw new Error("Expected selection hit area");
   await act(async () => {
     hitArea.dispatchEvent(
       new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: startX }),
@@ -121,9 +120,7 @@ async function dragSelection(startX: number, endX: number) {
 }
 
 afterEach(async () => {
-  if (root) {
-    await act(async () => root?.unmount());
-  }
+  if (root) await act(async () => root?.unmount());
   svg?.remove();
   root = undefined;
   svg = undefined;
@@ -175,9 +172,7 @@ describe("RegionSelection", () => {
         { selectionMode: "pan" },
         { children: <rect data-genomebrowser-selection-mode="zoom" /> },
       );
-      if (blocked) {
-        await changeBlocked(true);
-      }
+      if (blocked) await changeBlocked(true);
       await act(async () => {
         svg!
           .querySelector("[data-genomebrowser-selection-mode]")!
@@ -393,11 +388,8 @@ describe("RegionSelection", () => {
     await mount();
     await startSelection(30, 80);
     await act(async () => {
-      if (action === "blur") {
-        window.dispatchEvent(new Event("blur"));
-      } else {
-        document.dispatchEvent(new MouseEvent(action));
-      }
+      if (action === "blur") window.dispatchEvent(new Event("blur"));
+      else document.dispatchEvent(new MouseEvent(action));
       document.dispatchEvent(new MouseEvent("pointerup", { clientX: 80 }));
     });
     expect(store.getState().region).toEqual(initialRegion);

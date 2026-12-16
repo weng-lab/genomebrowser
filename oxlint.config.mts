@@ -260,16 +260,6 @@ export default {
     "unicorn/no-array-fill-with-reference-type": "error",
     "react/jsx-no-target-blank": "error",
     "react/jsx-no-script-url": "error",
-    curly: "error",
-    "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
-    // Group decimal coordinates by thousands but keep file-format magic numbers searchable.
-    "unicorn/numeric-separators-style": [
-      "error",
-      {
-        hexadecimal: { onlyIfContainsSeparator: true, groupLength: 4 },
-        binary: { onlyIfContainsSeparator: true },
-      },
-    ],
     "typescript/array-type": ["error", { default: "array" }],
     "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
     "unicorn/prefer-string-replace-all": "error",

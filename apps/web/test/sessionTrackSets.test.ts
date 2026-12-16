@@ -19,7 +19,7 @@ it("round-trips track sets alongside metadata and saved-region groups, clearing 
   stores.useBrowserStore.getState().addHighlight({
     id: "promoter",
     name: "Promoter",
-    region: { chromosome: "chr12", start: 53_372_922, end: 53_373_922 },
+    region: { chromosome: "chr12", start: 53372922, end: 53373922 },
     color: "#123456",
     hidden: true,
   });
@@ -73,9 +73,8 @@ it("rejects invalid saved group membership before altering live browser stores",
     [{ ...group, trackIds: ["genes", "genes"] }],
     [group, { ...group, id: "other" }],
     [group, { ...group, trackIds: ["ccres"] }],
-  ]) {
+  ])
     expect(sessionSnapshotSchema.safeParse({ ...original, trackSets }).success).toBe(false);
-  }
   expect(
     sessionSnapshotSchema.safeParse({ ...original, hiddenTrackIds: ["missing"] }).success,
   ).toBe(false);
@@ -178,7 +177,6 @@ it("applies the same pin order as restore and keeps unchanged track objects", ()
   expect(after.order).toEqual(["genes", "ccres", "ruler"]);
   expect(after.pinnedTrackIds).toEqual(["missing", "ccres", "ruler"]);
   expect(snapshot(live)).toEqual(snapshot(initial));
-  for (const track of after.tracks) {
+  for (const track of after.tracks)
     expect(track).toBe(before.tracks.find((item) => item.base.id === track.base.id));
-  }
 });

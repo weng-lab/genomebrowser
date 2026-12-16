@@ -1,7 +1,9 @@
 import { maxRowsSchema, minimumRowHeight } from "../layout";
 import { TrackDimensionField } from "./trackDimensionField";
-import { TrackSettingsNumberField } from "./trackSettingsNumberField";
-import type { TrackSettingsNumberFieldProps } from "./trackSettingsNumberField";
+import {
+  TrackSettingsNumberField,
+  type TrackSettingsNumberFieldProps,
+} from "./trackSettingsNumberField";
 
 type RowFieldProps = Pick<TrackSettingsNumberFieldProps, "value" | "onCommit">;
 

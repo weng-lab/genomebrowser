@@ -1,7 +1,6 @@
 import { RepeatCoverage } from "../coverage";
 import type { TrackRendererProps } from "@weng-lab/genomebrowser";
-import { useFeatureEvents } from "../../shared/featureEvents";
-import type { FeatureEventProps } from "../../shared/featureEvents";
+import { useFeatureEvents, type FeatureEventProps } from "../../shared/featureEvents";
 import { createGenomicXScale } from "../../shared/coordinates";
 import {
   intervalLabelWidth,
@@ -13,11 +12,11 @@ import { intersectsVisibleRegion } from "../../shared/viewport";
 import { repeatShade } from "./presentation";
 import { RepeatClassLabel, REPEAT_CLASS_LABEL_WIDTH } from "./classLabel";
 import type { RepeatMaskerConfig } from "../schema";
-import { repeatCategories } from "./types";
-import type {
-  StandardRepeatMaskerData,
-  StandardRepeatMaskerItem,
-  StandardRepeatMaskerRepeat,
+import {
+  repeatCategories,
+  type StandardRepeatMaskerData,
+  type StandardRepeatMaskerItem,
+  type StandardRepeatMaskerRepeat,
 } from "./types";
 
 type Props = TrackRendererProps<RepeatMaskerConfig, StandardRepeatMaskerData>;
@@ -144,9 +143,7 @@ function RepeatRows(props: Props & { mode: Mode }) {
 }
 
 function strandArrows(item: LayoutItem, top: number, height: number, mode: Mode) {
-  if (mode === "dense" || height < 4 || item.repeat.strand === ".") {
-    return "";
-  }
+  if (mode === "dense" || height < 4 || item.repeat.strand === ".") return "";
   const count = Math.floor((item.end - item.start) / 12);
   const direction = item.repeat.strand === "-" ? -1 : 1;
   return Array.from({ length: count }, (_, index) => {

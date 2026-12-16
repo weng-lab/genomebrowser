@@ -1,11 +1,12 @@
-import { defineTrackModule } from "@weng-lab/genomebrowser";
-import type { ModuleCreateInput, TrackSetInput } from "@weng-lab/genomebrowser";
+import {
+  defineTrackModule,
+  type ModuleCreateInput,
+  type TrackSetInput,
+} from "@weng-lab/genomebrowser";
 import { DbSnpTooltip } from "./details";
-import { fetchDbSnp } from "./fetch";
-import type { DbSnpItem } from "./fetch";
+import { fetchDbSnp, type DbSnpItem } from "./fetch";
 import { DenseDbSnp, FullDbSnp, PackedDbSnp, SquishedDbSnp } from "./render";
-import { dbSnpConfigSchema, dbSnpDatasets } from "./schema";
-import type { DbSnpDisplay } from "./schema";
+import { dbSnpConfigSchema, dbSnpDatasets, type DbSnpDisplay } from "./schema";
 import { DbSnpSettings } from "./settings";
 
 export const dbSnpModule = defineTrackModule<DbSnpItem>()({

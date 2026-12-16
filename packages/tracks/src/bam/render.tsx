@@ -1,21 +1,26 @@
-import { TrackLabel, useBasePairDetail, useTooltip } from "@weng-lab/genomebrowser";
-import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import {
+  TrackLabel,
+  useBasePairDetail,
+  useTooltip,
+  type TrackRendererProps,
+} from "@weng-lab/genomebrowser";
 import { useFeatureActions } from "../shared/featureEvents";
 import type { BamRecord, TwoBitRecord } from "@weng-lab/genomic-reader";
-import { memo, useEffect, useEffectEvent, useRef, useState } from "react";
-import type { MouseEvent } from "react";
+import { memo, useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import { clientXToTrackX, createGenomicXScale } from "../shared/coordinates";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
 import { viewportWidth } from "../shared/viewport";
 import { ValueLabels } from "../shared/ValueLabels";
-import { binCoverage, computeCoverageRuns, findCoverageBin } from "./coverage";
-import type { BamCoverageBin } from "./coverage";
+import { binCoverage, computeCoverageRuns, findCoverageBin, type BamCoverageBin } from "./coverage";
 import { buildCigarPaths, roundPixel } from "./cigarPaths";
 import { filterBamRecords } from "./filters";
-import { computeJunctions, filterJunctions, layoutJunctionArcs } from "./junctions";
-import type { JunctionArc } from "./junctions";
-import { darkenBamColor, layoutBam } from "./layout";
-import type { BamRowAssignment } from "./layout";
+import {
+  computeJunctions,
+  filterJunctions,
+  layoutJunctionArcs,
+  type JunctionArc,
+} from "./junctions";
+import { darkenBamColor, layoutBam, type BamRowAssignment } from "./layout";
 import type { BamData, BamDisplay, BamTooltipItem } from "./types";
 import type { BamConfig } from "./schema";
 
@@ -38,21 +43,17 @@ const SECTION_GAP = 4;
 
 /** The status line, if any, and whether it replaces every section. */
 function bamStatus(config: BamConfig, data: BamData, visibleRegion: Props["visibleRegion"]) {
-  if (visibleRegion.end - visibleRegion.start >= config.maxWindow) {
+  if (visibleRegion.end - visibleRegion.start >= config.maxWindow)
     return {
       status: `Zoom below ${config.maxWindow.toLocaleString("en-US")} bp to see reads`,
       blocked: true,
     };
-  }
-  if (data.message !== undefined) {
-    return { status: data.message, blocked: true };
-  }
-  if (data.referenceError) {
+  if (data.message !== undefined) return { status: data.message, blocked: true };
+  if (data.referenceError)
     return {
       status: "Reference unavailable; showing CIGAR-defined mismatches only.",
       blocked: false,
     };
-  }
   return { status: undefined, blocked: false };
 }
 
@@ -73,9 +74,7 @@ function stackSections(
   let bottom = status ? STATUS_HEIGHT : 0;
   let placed = 0;
   const [coverageTop, junctionsTop, alignmentsTop] = heights.map((height) => {
-    if (height === undefined) {
-      return undefined;
-    }
+    if (height === undefined) return undefined;
     const top = bottom + (placed > 0 ? SECTION_GAP : 0);
     placed++;
     bottom = top + height;
@@ -104,9 +103,8 @@ function BamRenderer({
   const layout = config.alignments.show
     ? layoutBam(records, config, display, region, visibleRegion, width, rowMemory?.assignment)
     : undefined;
-  if (layout && (rowMemory?.data !== data || rowMemory.config !== config)) {
+  if (layout && (rowMemory?.data !== data || rowMemory.config !== config))
     setRowMemory({ data, config, assignment: layout.assignment });
-  }
   const {
     coverageTop,
     junctionsTop,
@@ -217,9 +215,7 @@ function CoverageSection({
     let path = "";
     if (bins.length > 0 && graph === "bars") {
       path = `M ${roundPixel(x(bins[0].start))} ${baseline}`;
-      for (const bin of bins) {
-        path += ` V ${y(bin[aggregation])} H ${roundPixel(x(bin.end))}`;
-      }
+      for (const bin of bins) path += ` V ${y(bin[aggregation])} H ${roundPixel(x(bin.end))}`;
       path += ` V ${baseline} Z`;
     } else if (bins.length > 0) {
       path = bins
@@ -326,15 +322,10 @@ function CoverageHover({
       bins,
       Math.floor(region.start + (trackX / width) * (region.end - region.start)),
     );
-    if (bin === hovered) {
-      return;
-    }
+    if (bin === hovered) return;
     setHovered(bin);
-    if (bin) {
-      tooltip.show(bin, event);
-    } else {
-      tooltip.hide();
-    }
+    if (bin) tooltip.show(bin, event);
+    else tooltip.hide();
   };
   return (
     <>
@@ -392,11 +383,8 @@ function JunctionSection({
   for (const arc of arcs) {
     const key = `${arc.junction.start}:${arc.junction.end}`;
     const group = groups.get(key);
-    if (group) {
-      group.push(arc);
-    } else {
-      groups.set(key, [arc]);
-    }
+    if (group) group.push(arc);
+    else groups.set(key, [arc]);
   }
   return (
     <g data-bam-section="junctions" transform={`translate(0,${top})`}>
@@ -435,9 +423,7 @@ function JunctionArcGroup({
   }, [arcs, hovered]);
   const handleMouseMove = (event: MouseEvent<SVGGElement>) => {
     const matrix = event.currentTarget.getScreenCTM()?.inverse();
-    if (!matrix) {
-      return;
-    }
+    if (!matrix) return;
     const mouseX = matrix.a * event.clientX + matrix.c * event.clientY + matrix.e;
     const mouseY = matrix.b * event.clientX + matrix.d * event.clientY + matrix.f;
     let nearest: JunctionArc | undefined;
@@ -454,9 +440,7 @@ function JunctionArcGroup({
         nearest = arc;
       }
     }
-    if (!nearest || nearest.junction === hoveredItem.current) {
-      return;
-    }
+    if (!nearest || nearest.junction === hoveredItem.current) return;
     hoveredItem.current = nearest.junction;
     setHovered(nearest.junction.strand);
     tooltip.show(nearest.junction, event);
@@ -562,9 +546,7 @@ function AlignmentSection({
   };
   const leave = () => {
     const previous = hoveredRef.current;
-    if (!previous) {
-      return;
-    }
+    if (!previous) return;
     hoveredRef.current = undefined;
     actions.leave(previous);
   };
@@ -574,26 +556,18 @@ function AlignmentSection({
       style={{ cursor: actions.click ? "pointer" : "default" }}
       onClick={(event) => {
         const record = recordAt(event.target);
-        if (record) {
-          actions.click?.(record);
-        }
+        if (record) actions.click?.(record);
       }}
       onMouseOver={(event) => {
         const record = recordAt(event.target);
-        if (record === hoveredRef.current) {
-          return;
-        }
+        if (record === hoveredRef.current) return;
         leave();
-        if (!record) {
-          return;
-        }
+        if (!record) return;
         hoveredRef.current = record;
         actions.enter(record, event);
       }}
       onMouseOut={(event) => {
-        if (recordAt(event.relatedTarget) !== hoveredRef.current) {
-          leave();
-        }
+        if (recordAt(event.relatedTarget) !== hoveredRef.current) leave();
       }}
     >
       {layout.hiddenCount > 0 && (
@@ -844,9 +818,7 @@ function AlignmentBases({
         const offset = i + first;
         const genomicPosition = position + offset;
         const base = record.sequence[operation.sequenceOffset + offset]?.toUpperCase();
-        if (!base) {
-          return null;
-        }
+        if (!base) return null;
         const ref = reference.find(
           (part) =>
             part.chromosome === record.chromosome &&

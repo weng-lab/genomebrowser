@@ -55,9 +55,7 @@ export function NewGroupForm({
   const canApply = regionIds.length > 0 && color !== null;
   const toggle = (regionId: string) => {
     const next = new Set(checked);
-    if (!next.delete(regionId)) {
-      next.add(regionId);
-    }
+    if (!next.delete(regionId)) next.add(regionId);
     setChecked(next);
   };
 

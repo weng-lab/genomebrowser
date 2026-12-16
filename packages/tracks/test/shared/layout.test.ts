@@ -5,8 +5,9 @@ import {
   rowCountFromTrackHeight,
   rowHeightFromTrackHeight,
   trackHeightFromRowCount,
+  type HorizontalBounds,
+  type RowLayoutConfig,
 } from "@weng-lab/genomebrowser-tracks/shared";
-import type { HorizontalBounds, RowLayoutConfig } from "@weng-lab/genomebrowser-tracks/shared";
 import { packViewportRows } from "../../src/shared/layout/viewportRows";
 
 type Item = { id: string; start: number; end: number; label?: string };
@@ -110,9 +111,7 @@ describe("row layout conversions", () => {
     const config: unknown = { rowHeight: 12, other: true };
 
     expect(isRowLayoutConfig(config)).toBe(true);
-    if (isRowLayoutConfig(config)) {
-      expectTypeOf(config).toMatchTypeOf<RowLayoutConfig>();
-    }
+    if (isRowLayoutConfig(config)) expectTypeOf(config).toMatchTypeOf<RowLayoutConfig>();
     expect(isRowLayoutConfig({ rowHeight: 0 })).toBe(false);
     expect(isRowLayoutConfig({ rowHeight: Number.POSITIVE_INFINITY })).toBe(false);
     expect(isRowLayoutConfig({ rowHeight: "12" })).toBe(false);

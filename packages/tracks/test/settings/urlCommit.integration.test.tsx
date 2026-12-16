@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import { expect, it, vi } from "vitest";
-import type { Mock } from "vitest";
+import { expect, it, vi, type Mock } from "vitest";
 import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { hoverSignal } from "../core/signalHover";
-import { mountTrack } from "../mountTrack";
-import type { MountedTrack } from "../mountTrack";
+import { mountTrack, type MountedTrack } from "../mountTrack";
 
 const region = { chromosome: "chr1", start: 0, end: 100 };
 const track = { base: { id: "track", title: "Track" }, config: { url: "first" } };

@@ -66,9 +66,7 @@ export const browserSnapshotSchema = z
       )
       .superRefine((tracks, context) => {
         const result = validateTrackIds(tracks);
-        if (!result.ok) {
-          context.addIssue({ code: "custom", message: result.error });
-        }
+        if (!result.ok) context.addIssue({ code: "custom", message: result.error });
       }),
     pinnedTrackIds: z.array(z.string().min(1)),
     // Sessions saved before region groups have none.

@@ -1,12 +1,8 @@
-import { styled } from "@mui/material/styles";
-import type { CSSInterpolation } from "@mui/material/styles";
-import { RegionControls } from "./regionControls";
-import type { RegionControlsProps } from "./regionControls";
-import { NavigationControls } from "./navigationControls";
-import type { NavigationControlsProps } from "./navigationControls";
+import { styled, type CSSInterpolation } from "@mui/material/styles";
+import { RegionControls, type RegionControlsProps } from "./regionControls";
+import { NavigationControls, type NavigationControlsProps } from "./navigationControls";
 import { InteractionControls } from "./interactionControls";
-import { ManagementControls } from "./managementControls";
-import type { ManagementControlsProps } from "./managementControls";
+import { ManagementControls, type ManagementControlsProps } from "./managementControls";
 
 export type ControlToolbarProps = RegionControlsProps &
   ManagementControlsProps &

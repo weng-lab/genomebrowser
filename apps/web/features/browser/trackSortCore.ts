@@ -2,11 +2,9 @@ import {
   getTrackBlocks,
   getTrackSortFields,
   sortTrackItems,
-} from "@weng-lab/genomebrowser/track-order";
-import type {
-  TrackSet,
-  TrackSortDirection,
-  TrackSortRule,
+  type TrackSet,
+  type TrackSortDirection,
+  type TrackSortRule,
 } from "@weng-lab/genomebrowser/track-order";
 import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
 
@@ -31,11 +29,8 @@ export function sortTrackList<T extends AnyTrackInstance>(
   const unknown: string[] = [];
   for (const { field, direction = "ascending" } of by) {
     const option = available.get(field);
-    if (option) {
-      rules.push({ option, direction });
-    } else {
-      unknown.push(`"${field}"`);
-    }
+    if (option) rules.push({ option, direction });
+    else unknown.push(`"${field}"`);
   }
   if (unknown.length) {
     const ids = fields.map(({ id }) => `"${id}"`).join(", ");

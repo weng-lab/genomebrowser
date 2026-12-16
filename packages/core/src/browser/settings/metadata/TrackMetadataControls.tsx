@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { useGenomeBrowser, useTrackMutationGate } from "../../state/browserContextState";
 import { TrackMetadataEditor } from "./TrackMetadataEditor";
-import { metadataFromRows, metadataRows, sameMetadata } from "./metadataRows";
-import type { TrackMetadataRow } from "./metadataRows";
+import {
+  metadataFromRows,
+  metadataRows,
+  sameMetadata,
+  type TrackMetadataRow,
+} from "./metadataRows";
 
 /**
  * The settings modal's metadata section for one track. Each edit that leaves every field
@@ -27,9 +31,7 @@ export function TrackMetadataControls({ trackId }: { trackId: string }) {
   const change = (next: TrackMetadataRow[]) => {
     setRows(next);
     const result = metadataFromRows(next);
-    if (!result.ok || sameMetadata(result.metadata, metadata)) {
-      return;
-    }
+    if (!result.ok || sameMetadata(result.metadata, metadata)) return;
     setShown(result.metadata);
     runTrackMutation(() => updateTrack(trackId, { metadata: result.metadata }));
   };

@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -46,9 +45,7 @@ beforeEach(async () => {
     );
   }
   function Tooltip({ item }: { item: { id: string; secret: string } }) {
-    if (item.id === "broken" && broken) {
-      throw renderError;
-    }
+    if (item.id === "broken" && broken) throw renderError;
     return <text>{item.id} tooltip</text>;
   }
   const module = defineTrackModule<{ id: string; secret: string }>()({
@@ -66,8 +63,8 @@ beforeEach(async () => {
   });
   useBrowserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
-    region: { chromosome: "chr1", start: 1000, end: 2000 },
-    trackWidth: 1000,
+    region: { chromosome: "chr1", start: 1_000, end: 2_000 },
+    trackWidth: 1_000,
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -89,9 +86,7 @@ afterEach(async () => {
   try {
     await act(async () => root.unmount());
     expect(caught.length).toBeGreaterThan(0);
-    for (const error of caught) {
-      expect(error).toBe(renderError);
-    }
+    for (const error of caught) expect(error).toBe(renderError);
     expect(reports.mock.calls.length).toBeGreaterThan(0);
     for (const [prefix, detail] of reports.mock.calls) {
       expect(prefix).toBe(reportPrefix);
@@ -101,20 +96,15 @@ afterEach(async () => {
     container.remove();
     vi.restoreAllMocks();
     vi.useRealTimers();
-    if (originalBBox) {
-      Object.defineProperty(SVGElement.prototype, "getBBox", originalBBox);
-    } else {
-      Reflect.deleteProperty(SVGElement.prototype, "getBBox");
-    }
+    if (originalBBox) Object.defineProperty(SVGElement.prototype, "getBBox", originalBBox);
+    else Reflect.deleteProperty(SVGElement.prototype, "getBBox");
   }
 });
 // oxlint-enable vitest/no-standalone-expect
 
 async function event(id: string, type = "mousemove", x = 40) {
   const target = container.querySelector(`[data-testid="${id}"]`);
-  if (!target) {
-    throw new Error(`Missing renderer ${id}`);
-  }
+  if (!target) throw new Error(`Missing renderer ${id}`);
   await act(async () =>
     target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 50 })),
   );
@@ -134,9 +124,9 @@ describe("tooltip failures through a registered module", () => {
     const reportCount = reports.mock.calls.length;
     await event("broken", "mousemove", 120);
     await act(async () =>
-      useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 1100, end: 2100 }),
+      useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 1_100, end: 2_100 }),
     );
-    expect(useBrowserStore.getState().region.start).toBe(1100);
+    expect(useBrowserStore.getState().region.start).toBe(1_100);
     expect(document.body.textContent).not.toContain("Tooltip unavailable");
     expect(reports.mock.calls).toHaveLength(reportCount);
   });

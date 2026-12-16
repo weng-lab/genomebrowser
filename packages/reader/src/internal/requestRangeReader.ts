@@ -1,5 +1,4 @@
-import { readBoundedRange, readExactRange } from "./httpRange";
-import type { ExactRangeOptions } from "./httpRange";
+import { readBoundedRange, readExactRange, type ExactRangeOptions } from "./httpRange";
 
 export type BufferedRange = { offset: bigint; bytes: Uint8Array };
 
@@ -41,18 +40,14 @@ export class RequestRangeReader {
   async readExact(offset: bigint, length: bigint): Promise<Uint8Array> {
     this.signal?.throwIfAborted();
     const covered = this.#coveredSlice(offset, length, length);
-    if (covered !== undefined) {
-      return covered;
-    }
+    if (covered !== undefined) return covered;
     return readExactRange(this.#url, offset, length, this.#options);
   }
 
   async readBounded(offset: bigint, minLength: bigint, maxLength: bigint): Promise<Uint8Array> {
     this.signal?.throwIfAborted();
     const covered = this.#coveredSlice(offset, minLength, maxLength);
-    if (covered !== undefined) {
-      return covered;
-    }
+    if (covered !== undefined) return covered;
     return readBoundedRange(this.#url, offset, minLength, maxLength, this.#options);
   }
 
@@ -64,9 +59,7 @@ export class RequestRangeReader {
 
     const start = offset - range.offset;
     const availableLength = BigInt(range.bytes.byteLength) - start;
-    if (availableLength < minLength) {
-      return undefined;
-    }
+    if (availableLength < minLength) return undefined;
     const byteLength = availableLength < maxLength ? availableLength : maxLength;
     return range.bytes.slice(Number(start), Number(start + byteLength));
   }

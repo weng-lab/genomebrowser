@@ -1,6 +1,10 @@
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
-import { minimumRowHeight, rowCountFromTrackHeight, trackHeightFromRowCount } from "../layout";
-import type { RowLayoutConfig } from "../layout";
+import {
+  minimumRowHeight,
+  rowCountFromTrackHeight,
+  trackHeightFromRowCount,
+  type RowLayoutConfig,
+} from "../layout";
 import { RowHeightField } from "./rowFields";
 import { TrackDimensionField } from "./trackDimensionField";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";

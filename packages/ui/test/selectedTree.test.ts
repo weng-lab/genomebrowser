@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { TrackCollection } from "@weng-lab/genomebrowser";
 import { compileTrackCollections } from "../src/TrackSelect/collection/collectionCompilation";
-import { buildSelectedTree } from "../src/TrackSelect/selectedTracksTree/buildSelectedTree";
-import type { SelectedTreeNode } from "../src/TrackSelect/selectedTracksTree/buildSelectedTree";
+import {
+  buildSelectedTree,
+  type SelectedTreeNode,
+} from "../src/TrackSelect/selectedTracksTree/buildSelectedTree";
 
 function track(id: string, metadata: Record<string, unknown>): TrackCollection["tracks"][number] {
   return { type: "signal", base: { id, title: `Track ${id}` }, config: { url: id }, metadata };

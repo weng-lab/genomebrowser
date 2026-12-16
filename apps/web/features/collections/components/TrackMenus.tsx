@@ -6,12 +6,9 @@ import Divider from "@mui/material/Divider";
 import { useState } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { useCollections } from "../CollectionsProvider";
-import { defaultCollectionName } from "../schema";
-import type { NewTrack } from "../schema";
-import { addLabel } from "../sessionTracks";
-import type { SessionTracks } from "../sessionTracks";
-import { newTrack } from "../views";
-import type { TrackRow } from "../views";
+import { defaultCollectionName, type NewTrack } from "../schema";
+import { addLabel, type SessionTracks } from "../sessionTracks";
+import { newTrack, type TrackRow } from "../views";
 
 type Anchor = HTMLElement | null;
 
@@ -35,25 +32,19 @@ export function useTrackActions(
   const removeTracks = useCollections((state) => state.removeTracks);
   return {
     copy(rows: readonly TrackRow[], target: Target) {
-      if (target.kind === "new") {
-        return onNewCollection(rows.map(newTrack));
-      }
+      if (target.kind === "new") return onNewCollection(rows.map(newTrack));
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
       void (target.kind === "collection" && sourceId
         ? copyTracks(sourceId, target.id, ids(rows))
         : addTracks(target.kind === "collection" ? target.id : undefined, rows.map(newTrack)));
     },
     move(rows: readonly TrackRow[], targetId: string) {
-      if (sourceId) {
-        // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-        void moveTracks(sourceId, targetId, ids(rows));
-      }
+      // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+      if (sourceId) void moveTracks(sourceId, targetId, ids(rows));
     },
     remove(rows: readonly TrackRow[]) {
-      if (sourceId) {
-        // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-        void removeTracks(sourceId, ids(rows));
-      }
+      // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+      if (sourceId) void removeTracks(sourceId, ids(rows));
     },
   };
 }
@@ -209,12 +200,8 @@ export function TrackMenu({
  * why neither can happen now, such as no session open, no room, or an agent in control.
  */
 function sessionMenuItem(session: SessionTracks | undefined, row: TrackRow) {
-  if (!session) {
-    return { label: "Add to session", disabled: true };
-  }
-  if (row.inSession && !session.locked) {
-    return { label: "Remove from session", disabled: false };
-  }
+  if (!session) return { label: "Add to session", disabled: true };
+  if (row.inSession && !session.locked) return { label: "Remove from session", disabled: false };
   const add = addLabel(session.planAdd([row]), session.locked);
   return add.disabled ? add : { label: "Add to session", disabled: false };
 }

@@ -20,9 +20,7 @@ export function buildSelectedTree({
   selectedIds: Set<string>;
 }): SelectedTreeNode | undefined {
   const rows = getOrderedSelectedRows(collection, grouping, selectedIds);
-  if (rows.length === 0) {
-    return undefined;
-  }
+  if (rows.length === 0) return undefined;
 
   const children = buildGroupNodes({
     rows,
@@ -53,9 +51,7 @@ function buildGroupNodes({
   collectionId: string;
   path: string[];
 }): SelectedTreeNode[] {
-  if (fields.length === 0) {
-    return rows.map((row) => leafNode(collectionId, row));
-  }
+  if (fields.length === 0) return rows.map((row) => leafNode(collectionId, row));
 
   const { ungrouped, groups } = groupRows(rows, fields);
 

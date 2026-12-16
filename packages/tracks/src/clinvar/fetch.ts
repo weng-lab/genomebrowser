@@ -1,16 +1,21 @@
 import type { GenomicRegion, TrackFetchContext } from "@weng-lab/genomebrowser";
-import { BigBedReadLimitError } from "@weng-lab/genomic-reader";
-import type {
-  BigBedFile,
-  BigBedMetadata,
-  BigBedRecord,
-  BigBedSummaryRecord,
+import {
+  BigBedReadLimitError,
+  type BigBedFile,
+  type BigBedMetadata,
+  type BigBedRecord,
+  type BigBedSummaryRecord,
 } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 import { getCachedBigBedFile, readBigBedSummaries } from "../shared/cachedFiles";
 import { bigBedFieldNames, bigBedLayoutMismatch } from "../shared/autoSql";
-import { interpretationSchema, snvWindowCoverage, submissionSchema, variantSchema } from "./schema";
-import type { ClinVarConfig } from "./schema";
+import {
+  interpretationSchema,
+  snvWindowCoverage,
+  submissionSchema,
+  variantSchema,
+  type ClinVarConfig,
+} from "./schema";
 
 export type ClinVarVariant = BigBedRecord<typeof variantSchema>;
 export type ClinVarInterpretation = BigBedRecord<typeof interpretationSchema>;
@@ -54,9 +59,7 @@ export async function fetchClinVar({
   signal,
   resources,
 }: TrackFetchContext<ClinVarConfig>): Promise<ClinVarData> {
-  if (assembly.id !== "hg38") {
-    throw new Error("UCSC ClinVar tracks require the hg38 assembly.");
-  }
+  if (assembly.id !== "hg38") throw new Error("UCSC ClinVar tracks require the hg38 assembly.");
   if (config.dataset === "clinvarSubLolly") {
     const file = getCachedBigBedFile(resources, config.url, interpretationSchema);
     validateClinVarLayout(
@@ -78,9 +81,7 @@ export async function fetchClinVar({
           ),
       };
     } catch (error) {
-      if (!(error instanceof BigBedReadLimitError)) {
-        throw error;
-      }
+      if (!(error instanceof BigBedReadLimitError)) throw error;
       return { kind: "zoom-in", reason: "items" };
     }
   }
@@ -91,21 +92,18 @@ export async function fetchClinVar({
   if (
     config.dataset === "clinvarMain" &&
     visibleRegion.end - visibleRegion.start > snvWindowCoverage
-  ) {
+  )
     return readCoverage("window");
-  }
   try {
     const records = await file.read(region, {
       signal,
       ...regionalLimit,
-      maxRecords: 6000,
+      maxRecords: 6_000,
       maxDataBytes: 4 * 1024 * 1024,
     });
     return { kind: "variants", records };
   } catch (error) {
-    if (!(error instanceof BigBedReadLimitError)) {
-      throw error;
-    }
+    if (!(error instanceof BigBedReadLimitError)) throw error;
     return readCoverage("items");
   }
 

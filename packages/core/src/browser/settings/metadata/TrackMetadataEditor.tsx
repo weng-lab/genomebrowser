@@ -9,11 +9,12 @@ import SvgIcon from "@mui/material/SvgIcon";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { TrackSettingsSection } from "../TrackSettingsSection";
-import { metadataFromRows, newMetadataRow } from "./metadataRows";
-import type {
-  TrackMetadataRow,
-  TrackMetadataRowProblem,
-  TrackMetadataValueType,
+import {
+  metadataFromRows,
+  newMetadataRow,
+  type TrackMetadataRow,
+  type TrackMetadataRowProblem,
+  type TrackMetadataValueType,
 } from "./metadataRows";
 
 export type TrackMetadataEditorProps = {

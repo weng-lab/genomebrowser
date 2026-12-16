@@ -1,5 +1,4 @@
-import { getDisplayName, getReactWorkTagsForFiber, isCompositeFiber } from "bippy";
-import type { Fiber } from "bippy";
+import { getDisplayName, getReactWorkTagsForFiber, isCompositeFiber, type Fiber } from "bippy";
 
 export type RenderReason = "mount" | "state" | "context" | "parent" | `props.${string}`;
 
@@ -31,34 +30,24 @@ export function componentName(fiber: Fiber): string {
 export function instanceName(fiber: Fiber, boundary: Fiber): string {
   const keys: string[] = [];
   for (let node: Fiber | null = fiber; node && node !== boundary; node = node.return) {
-    if (node.key !== null) {
-      keys.unshift(node.key);
-    }
+    if (node.key !== null) keys.unshift(node.key);
   }
   return `${componentName(fiber)}#${keys.length > 0 ? keys.join("/") : fiber.index}`;
 }
 
 export function renderReasons(fiber: Fiber): RenderReason[] {
   const previous = fiber.alternate;
-  if (!previous) {
-    return ["mount"];
-  }
+  if (!previous) return ["mount"];
 
   const reasons: RenderReason[] = [];
   const props = fiber.memoizedProps ?? {};
   const previousProps = previous.memoizedProps ?? {};
   const propNames = new Set([...Object.keys(previousProps), ...Object.keys(props)]);
   for (const name of [...propNames].sort()) {
-    if (!Object.is(previousProps[name], props[name])) {
-      reasons.push(`props.${name}`);
-    }
+    if (!Object.is(previousProps[name], props[name])) reasons.push(`props.${name}`);
   }
-  if (stateChanged(fiber, previous)) {
-    reasons.push("state");
-  }
-  if (contextChanged(fiber, previous)) {
-    reasons.push("context");
-  }
+  if (stateChanged(fiber, previous)) reasons.push("state");
+  if (contextChanged(fiber, previous)) reasons.push("context");
   return reasons.length > 0 ? reasons : ["parent"];
 }
 
@@ -91,9 +80,7 @@ function contextChanged(fiber: Fiber, previous: Fiber): boolean {
     | null
     | undefined;
   while (dependency && previousDependency) {
-    if (!Object.is(dependency.memoizedValue, previousDependency.memoizedValue)) {
-      return true;
-    }
+    if (!Object.is(dependency.memoizedValue, previousDependency.memoizedValue)) return true;
     dependency = dependency.next;
     previousDependency = previousDependency.next;
   }

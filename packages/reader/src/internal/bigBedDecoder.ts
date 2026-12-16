@@ -2,8 +2,7 @@ import { z } from "zod";
 import { BigBedParseError } from "../bigBedParseError";
 import type { GenomicRecord } from "../genomicFile";
 import { BigBedReadLimitError } from "../bigBedReadLimitError";
-import { BinaryReader } from "./binaryReader";
-import type { ByteOrder } from "./binaryReader";
+import { BinaryReader, type ByteOrder } from "./binaryReader";
 
 type AwaitedSchemaOutput<Schema extends z.ZodObject> = {
   [Key in keyof z.output<Schema>]: Awaited<z.output<Schema>[Key]>;
@@ -61,25 +60,18 @@ export async function decodeBigBedBlock<Schema extends z.ZodObject>(
     const end = reader.readUint32();
     const payloadStart = reader.position;
     let payloadEnd = payloadStart;
-    while (payloadEnd < bytes.byteLength && bytes[payloadEnd] !== 0) {
-      payloadEnd += 1;
-    }
+    while (payloadEnd < bytes.byteLength && bytes[payloadEnd] !== 0) payloadEnd += 1;
     if (payloadEnd === bytes.byteLength) {
       throw new Error("BigBed record payload is missing its NUL terminator");
     }
     reader.seek(payloadEnd + 1);
 
-    if (recordChromosomeId !== chromosomeId) {
-      continue;
-    }
+    if (recordChromosomeId !== chromosomeId) continue;
     const boundaryInsertion =
       includeBoundaryInsertions && start === end && (start === regionStart || start === regionEnd);
-    if (!boundaryInsertion && (start >= regionEnd || end <= regionStart)) {
-      continue;
-    }
-    if (remainingRecords !== undefined && records.length >= remainingRecords) {
+    if (!boundaryInsertion && (start >= regionEnd || end <= regionStart)) continue;
+    if (remainingRecords !== undefined && records.length >= remainingRecords)
       throw new BigBedReadLimitError("records");
-    }
 
     const payload = decoder.decode(bytes.subarray(payloadStart, payloadEnd));
     const tokens = payload.length === 0 ? [] : payload.split("\t");

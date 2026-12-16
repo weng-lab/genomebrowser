@@ -16,9 +16,7 @@ export const RepeatClassLabel = memo(function RepeatClassLabel({
   height: number;
   highlightOnHover: boolean;
 }) {
-  if (height < LABEL_HEIGHT) {
-    return null;
-  }
+  if (height < LABEL_HEIGHT) return null;
   return (
     <>
       <TrackOverlay>

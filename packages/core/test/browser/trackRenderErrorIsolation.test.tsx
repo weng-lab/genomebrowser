@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
@@ -44,9 +43,7 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(async () => {
-  if (root) {
-    await act(async () => root?.unmount());
-  }
+  if (root) await act(async () => root?.unmount());
   container?.remove();
   container = undefined;
   root = undefined;
@@ -92,9 +89,7 @@ describe("track render error isolation", () => {
     const fallbackText = requiredText("Error — Track unavailable: Broken track");
     const brokenTitle = requiredText("Broken track (full)");
     const brokenFrame = brokenTitle.closest('g[transform^="translate(0,"]');
-    if (!brokenFrame) {
-      throw new Error("Broken track frame not found");
-    }
+    if (!brokenFrame) throw new Error("Broken track frame not found");
 
     expect(container?.textContent).not.toContain(renderError.message);
     expect(requiredElement('[data-testid="healthy-renderer"]')).toBeTruthy();
@@ -154,16 +149,12 @@ function requiredText(content: string) {
   const element = Array.from(container?.querySelectorAll("text") ?? []).find(
     (candidate) => candidate.textContent === content,
   );
-  if (!element) {
-    throw new Error(`Text not found: ${content}`);
-  }
+  if (!element) throw new Error(`Text not found: ${content}`);
   return element;
 }
 
 function requiredElement<E extends Element = Element>(selector: string) {
   const element = container?.querySelector<E>(selector);
-  if (!element) {
-    throw new Error(`Element not found: ${selector}`);
-  }
+  if (!element) throw new Error(`Element not found: ${selector}`);
   return element;
 }

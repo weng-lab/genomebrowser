@@ -29,9 +29,7 @@ export function bigBedLayoutMismatch(
   ) {
     return "field-count";
   }
-  if (metadata.autoSql === undefined) {
-    return allowMissingAutoSql ? undefined : "autosql";
-  }
+  if (metadata.autoSql === undefined) return allowMissingAutoSql ? undefined : "autosql";
 
   const names = getAutoSqlFieldNames(metadata.autoSql);
   if (

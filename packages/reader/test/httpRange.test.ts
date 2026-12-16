@@ -6,9 +6,7 @@ const url = "https://example.test/file.bb";
 
 function partialResponse(body: number[], contentRange: string | null): Response {
   const headers = new Headers();
-  if (contentRange !== null) {
-    headers.set("Content-Range", contentRange);
-  }
+  if (contentRange !== null) headers.set("Content-Range", contentRange);
   return new Response(Uint8Array.from(body), { status: 206, headers });
 }
 
@@ -41,7 +39,7 @@ describe.each([
     const cancel = serveStream({ status: 200 });
     cancel.mockRejectedValue(new Error("cancellation failed"));
 
-    const error = await read().catch((error_: unknown) => error_);
+    const error = await read().catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(HttpStatusError);
     expect(error).toMatchObject({ status: 200 });
     expect(cancel).toHaveBeenCalledOnce();

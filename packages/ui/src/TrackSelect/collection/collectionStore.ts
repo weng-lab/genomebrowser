@@ -1,6 +1,8 @@
 import type { TrackStore } from "@weng-lab/genomebrowser";
-import { adaptTrackSelectInteraction } from "./collectionInteraction";
-import type { TrackSelectInteractionResolver } from "./collectionInteraction";
+import {
+  adaptTrackSelectInteraction,
+  type TrackSelectInteractionResolver,
+} from "./collectionInteraction";
 import type { CompiledTrackCollections } from "./collectionCompilation";
 
 export function getReconciledTracks({
@@ -35,15 +37,11 @@ export function getReconciledTracks({
         })),
       source: "host" as const,
     };
-    if (!resolveTrackInteraction) {
-      return track;
-    }
+    if (!resolveTrackInteraction) return track;
 
     const resolvedInteraction = resolveTrackInteraction(entry);
     const { interaction: _interaction, ...trackWithoutInteraction } = track;
-    if (resolvedInteraction === undefined) {
-      return trackWithoutInteraction;
-    }
+    if (resolvedInteraction === undefined) return trackWithoutInteraction;
 
     return {
       ...trackWithoutInteraction,
@@ -79,13 +77,9 @@ function selectedTrackEntries(
 
   const seen = new Set<string>();
   return selectedTrackIds.map((id) => {
-    if (seen.has(id)) {
-      throw new Error(`Duplicate track selection id: ${id}`);
-    }
+    if (seen.has(id)) throw new Error(`Duplicate track selection id: ${id}`);
     const entry = collectionTracksById.get(id);
-    if (!entry) {
-      throw new Error(`Unknown track selection id: ${id}`);
-    }
+    if (!entry) throw new Error(`Unknown track selection id: ${id}`);
     seen.add(id);
     return entry;
   });

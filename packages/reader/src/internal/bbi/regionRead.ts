@@ -1,16 +1,15 @@
 import type { GenomicRegion } from "../../genomicFile";
 import type { ExactRangeMetadata, ExactRangeOptions } from "../httpRange";
-import { RequestRangeReader } from "../requestRangeReader";
-import type { BufferedRange } from "../requestRangeReader";
-import { lookupChromosome } from "./chromosomeTree";
-import type { Chromosome } from "./chromosomeTree";
-import { readBbiHeader } from "./commonHeader";
-import type { BbiHeader, BbiFormat } from "./commonHeader";
+import { RequestRangeReader, type BufferedRange } from "../requestRangeReader";
+import { lookupChromosome, type Chromosome } from "./chromosomeTree";
+import { readBbiHeader, type BbiHeader, type BbiFormat } from "./commonHeader";
 import { readBbiDataBlocks } from "./dataBlocks";
-import { bootstrapPrimaryRTree, readPrimaryRTreeRoot } from "./regionalIndex";
-import type { PrimaryRTreeBootstrap } from "./regionalIndex";
-import { readBbiZoomHeaders } from "./zoomHeaders";
-import type { BbiZoomHeader } from "./zoomHeaders";
+import {
+  bootstrapPrimaryRTree,
+  readPrimaryRTreeRoot,
+  type PrimaryRTreeBootstrap,
+} from "./regionalIndex";
+import { readBbiZoomHeaders, type BbiZoomHeader } from "./zoomHeaders";
 
 // Keep completed metadata per file. Concurrent reads have independent signals and readers.
 export type BbiCache = {
@@ -34,9 +33,7 @@ export async function loadHeader(
   reader?: RequestRangeReader,
 ) {
   rangeOptions.signal?.throwIfAborted();
-  if (cache.header) {
-    return cache.header;
-  }
+  if (cache.header) return cache.header;
   const header = await readBbiHeader(url, rangeOptions, reader);
   rangeOptions.signal?.throwIfAborted();
   if (header.format !== cache.format) {
@@ -75,9 +72,7 @@ export async function loadZoomHeaders(
 ) {
   const { header, rangeOptions, requestReader } = prepared;
   rangeOptions.signal?.throwIfAborted();
-  if (cache.zoomHeaders) {
-    return cache.zoomHeaders;
-  }
+  if (cache.zoomHeaders) return cache.zoomHeaders;
   const headers = await readBbiZoomHeaders(url, header, rangeOptions, requestReader);
   rangeOptions.signal?.throwIfAborted();
   cache.zoomHeaders = headers;
@@ -125,17 +120,13 @@ export async function readBbiRegion(
       );
     } catch (error) {
       // A valid header can precede a corrupt tree. Let a retry fetch fresh bytes.
-      if (!signal?.aborted) {
-        cache.chromosomeTreePrefix = undefined;
-      }
+      if (!signal?.aborted) cache.chromosomeTreePrefix = undefined;
       throw error;
     }
     signal?.throwIfAborted();
     cache.chromosomes.set(region.chromosome, chromosome);
   }
-  if (!chromosome) {
-    return undefined;
-  }
+  if (!chromosome) return undefined;
 
   let index = cache.indexes.get(indexOffset);
   if (index === undefined) {

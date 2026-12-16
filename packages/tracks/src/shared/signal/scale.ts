@@ -8,12 +8,8 @@ export function signalExtent(channels: readonly (readonly SignalPoint[])[]): YRa
   let max = -Infinity;
   for (const channel of channels) {
     for (const point of channel) {
-      if (point.min !== null) {
-        min = Math.min(min, point.min);
-      }
-      if (point.max !== null) {
-        max = Math.max(max, point.max);
-      }
+      if (point.min !== null) min = Math.min(min, point.min);
+      if (point.max !== null) max = Math.max(max, point.max);
     }
   }
   return min === Infinity || max === -Infinity ? { min: 0, max: 1 } : { min, max };

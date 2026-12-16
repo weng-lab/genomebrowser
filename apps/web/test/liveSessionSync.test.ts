@@ -1,21 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createRedisConnection } from "../platform/server/redis";
-import type { RedisConnection } from "../platform/server/redis";
+import { createRedisConnection, type RedisConnection } from "../platform/server/redis";
 import { createStores } from "../features/browser/assemblies";
 import { browserCommands } from "../features/browser/commands";
 import { runServerStateCommand } from "../features/mcp/server/stateCommands";
-import { createMemorySessionBus, createRedisSessionBus } from "../features/sessions/server/bus";
-import type { SessionBus } from "../features/sessions/server/bus";
+import {
+  createMemorySessionBus,
+  createRedisSessionBus,
+  type SessionBus,
+} from "../features/sessions/server/bus";
 import { openSessionEventStream } from "../features/sessions/server/http";
 import { createSessionService } from "../features/sessions/server/service";
-import { SessionError } from "../features/sessions/server/sessions";
-import type { Sessions } from "../features/sessions/server/sessions";
+import { SessionError, type Sessions } from "../features/sessions/server/sessions";
 import type { SavedSession, SessionInput, SessionUpdate } from "../features/sessions/schema";
-import { sessionSnapshotSchema } from "../features/sessions/snapshot.ts";
-import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
+import { sessionSnapshotSchema, type SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { applyRemoteSnapshot, snapshot } from "../features/sessions/storeSnapshot";
-import { diffSessionPatch, syncKey } from "../features/sessions/syncSchema";
-import type { SessionEvent } from "../features/sessions/syncSchema";
+import { diffSessionPatch, syncKey, type SessionEvent } from "../features/sessions/syncSchema";
 import { testNamespace, testRedisUrl } from "./redis";
 
 const runStateCommand = (
@@ -28,9 +27,7 @@ const runStateCommand = (
   const command = browserCommands.find(
     (candidate) => candidate.name === name && candidate.target === "state",
   );
-  if (command?.target !== "state") {
-    throw new Error(`Unknown state command: ${name}`);
-  }
+  if (command?.target !== "state") throw new Error(`Unknown state command: ${name}`);
   return runServerStateCommand(service, sessionId, command, params, signal);
 };
 
@@ -41,12 +38,8 @@ function createMemorySessions(): Sessions {
 
   function write(id: string, input: SessionUpdate): SavedSession {
     const row = rows.get(id);
-    if (!row) {
-      throw new SessionError("NOT_FOUND", "Session not found");
-    }
-    if (row.revision !== input.revision) {
-      throw new SessionError("CONFLICT", "Conflict");
-    }
+    if (!row) throw new SessionError("NOT_FOUND", "Session not found");
+    if (row.revision !== input.revision) throw new SessionError("CONFLICT", "Conflict");
     const parsed = sessionSnapshotSchema.parse(input.snapshot);
     const next: SavedSession = {
       ...row,
@@ -83,9 +76,7 @@ function createMemorySessions(): Sessions {
     },
     async load(id) {
       const row = rows.get(id);
-      if (!row) {
-        throw new SessionError("NOT_FOUND", "Session not found");
-      }
+      if (!row) throw new SessionError("NOT_FOUND", "Session not found");
       return row;
     },
     async update(id, input: SessionUpdate) {
@@ -95,14 +86,10 @@ function createMemorySessions(): Sessions {
       return { session: write(id, input), applied: true };
     },
     async remove(id) {
-      if (!rows.delete(id)) {
-        throw new SessionError("NOT_FOUND", "Session not found");
-      }
+      if (!rows.delete(id)) throw new SessionError("NOT_FOUND", "Session not found");
     },
     async authorize(id) {
-      if (!rows.has(id)) {
-        throw new SessionError("NOT_FOUND", "Session not found");
-      }
+      if (!rows.has(id)) throw new SessionError("NOT_FOUND", "Session not found");
     },
   };
 }
@@ -117,17 +104,12 @@ function createEventCollector() {
   return {
     push(event: SessionEvent) {
       const waiter = waiters.shift();
-      if (waiter) {
-        waiter(event);
-      } else {
-        queue.push(event);
-      }
+      if (waiter) waiter(event);
+      else queue.push(event);
     },
     next(): Promise<SessionEvent> {
       const queued = queue.shift();
-      if (queued) {
-        return Promise.resolve(queued);
-      }
+      if (queued) return Promise.resolve(queued);
       return new Promise<SessionEvent>((resolve) => {
         waiters.push(resolve);
       });
@@ -591,10 +573,10 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     expect(syncKey(heightOnlyDoc)).toBe(syncKey(base));
 
     // Region pans produce a browser.region sync patch and update syncKey.
-    stores.useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 9000, end: 12_000 });
+    stores.useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 9_000, end: 12_000 });
     const pannedDoc = { name: "Test", snapshot: snapshot(stores) };
     expect(diffSessionPatch(base, pannedDoc)).toEqual({
-      browser: { region: { chromosome: "chr1", start: 9000, end: 12_000 } },
+      browser: { region: { chromosome: "chr1", start: 9_000, end: 12_000 } },
     });
     expect(syncKey(pannedDoc)).not.toBe(syncKey(base));
 

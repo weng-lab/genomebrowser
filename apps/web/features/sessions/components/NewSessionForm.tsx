@@ -30,9 +30,7 @@ export function NewSessionForm({ id, onCancel, onCreate }: NewSessionFormProps) 
   const [assembly, setAssembly] = useState(supportedAssemblies[0].id);
 
   const submit = () => {
-    if (disabled) {
-      return;
-    }
+    if (disabled) return;
     onCreate();
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
     void create({ name: name.trim() || DEFAULT_NAME, assembly });

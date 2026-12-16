@@ -11,9 +11,7 @@ const trackEntries: Record<string, string> = {
 };
 const trackAliases: Record<string, string> = {};
 for (const [subpath, entry] of Object.entries(manifest.exports)) {
-  if (subpath === "." || typeof entry === "string") {
-    continue;
-  }
+  if (subpath === "." || typeof entry === "string") continue;
   const name = subpath.slice(2);
   const source = path.resolve(import.meta.dirname, "src", name, "index.ts");
   trackEntries[name] = source;

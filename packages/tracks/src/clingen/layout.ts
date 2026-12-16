@@ -6,8 +6,8 @@ import {
   labeledBounds,
   packViewportRows,
   placeIntervalLabel,
+  type IntervalLabel,
 } from "../shared/layout";
-import type { IntervalLabel } from "../shared/layout";
 import { intersectsVisibleRegion } from "../shared/viewport";
 import type { ClinGenItem } from "./fetch";
 import type { ClinGenDisplay } from "./schema";
@@ -44,13 +44,9 @@ export function layoutClinGen(
       return { item, start, end, visible, label };
     });
 
-  if (display === "dense") {
-    return { rows: [features], visibleRowCount: 1, hiddenCount: 0 };
-  }
+  if (display === "dense") return { rows: [features], visibleRowCount: 1, hiddenCount: 0 };
   const visible = (feature: Feature) => feature.visible;
-  if (display === "full") {
-    return fullViewportRows(features, visible, maxRows);
-  }
+  if (display === "full") return fullViewportRows(features, visible, maxRows);
 
   const packed = packViewportRows(features, labeledBounds, visible, { gap: intervalLabelGap });
   return { ...packed, hiddenCount: 0 };

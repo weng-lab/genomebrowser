@@ -2,7 +2,7 @@ import { formatGenomicInterval, TrackTooltip } from "../../shared/tooltips";
 import type { StandardRepeatMaskerItem } from "./types";
 export function StandardRepeatMaskerTooltip({ item }: { item: StandardRepeatMaskerItem }) {
   const location = formatGenomicInterval(item.start, item.end, item.chromosome);
-  if (item.kind === "summary") {
+  if (item.kind === "summary")
     return (
       <TrackTooltip
         title="Repeat coverage summary"
@@ -17,7 +17,6 @@ export function StandardRepeatMaskerTooltip({ item }: { item: StandardRepeatMask
         ]}
       />
     );
-  }
   return (
     <TrackTooltip
       title={item.name}

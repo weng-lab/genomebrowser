@@ -52,15 +52,9 @@ export function TrackSettingsUrlField({
         value={controller.value}
         onChange={(event) => controller.change(event.target.value)}
         onKeyDown={(event) => {
-          if (!(event.target instanceof HTMLInputElement)) {
-            return;
-          }
-          if (event.key === "Enter") {
-            event.preventDefault();
-          }
-          if (event.key === "Escape") {
-            controller.keyDown(event);
-          }
+          if (!(event.target instanceof HTMLInputElement)) return;
+          if (event.key === "Enter") event.preventDefault();
+          if (event.key === "Escape") controller.keyDown(event);
         }}
       />
       <Button

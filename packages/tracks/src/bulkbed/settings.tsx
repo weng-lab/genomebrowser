@@ -85,9 +85,7 @@ function BulkBedDatasetsEditor({
 
   const commit = (next: DatasetEditorState) => {
     const result = updateTrack({ config: { datasets: next.rows.map((row) => row.values) } });
-    if (result.ok) {
-      editor.accept(next);
-    }
+    if (result.ok) editor.accept(next);
     return result;
   };
 
@@ -110,9 +108,7 @@ function BulkBedDatasetsEditor({
 
   const removeDataset = (key: number) => {
     const { rows, nextKey } = editor.read();
-    if (rows.length <= 1 || !rows.some((row) => row.key === key)) {
-      return;
-    }
+    if (rows.length <= 1 || !rows.some((row) => row.key === key)) return;
     const result = commit({ rows: rows.filter((row) => row.key !== key), nextKey });
     setTopologyError(result.ok ? undefined : result.error);
   };
@@ -239,9 +235,7 @@ function matchDatasetRows(rows: DatasetRow[], datasets: BulkBedDataset[]) {
     }
 
     const firstUnusedRow = Array.from(unusedRows)[0];
-    if (firstUnusedRow !== undefined) {
-      unusedRows.delete(firstUnusedRow);
-    }
+    if (firstUnusedRow !== undefined) unusedRows.delete(firstUnusedRow);
     return firstUnusedRow;
   });
 }

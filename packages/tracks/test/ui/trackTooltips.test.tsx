@@ -12,10 +12,8 @@ import type {
   MethylCShowRows,
   MethylCTooltipItem,
 } from "@weng-lab/genomebrowser-tracks/methylc";
-import { act } from "react";
-import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
 import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";

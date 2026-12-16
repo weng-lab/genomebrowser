@@ -4,10 +4,10 @@ import { checkBigBedFiles } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { checkBigWigFiles } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { checkCcreBigBedFiles } from "@weng-lab/genomebrowser-tracks/ccre";
 import { checkGeneFiles } from "@weng-lab/genomebrowser-tracks/gene";
-import { TrackFileError } from "@weng-lab/genomebrowser-tracks/shared";
-import type {
-  TrackFileCheckOptions,
-  TrackFileErrorCode,
+import {
+  TrackFileError,
+  type TrackFileCheckOptions,
+  type TrackFileErrorCode,
 } from "@weng-lab/genomebrowser-tracks/shared";
 import { readerFixture, serveRanges } from "../fixtures/rangeHost";
 
@@ -189,9 +189,7 @@ it.each<{ added: string; files: HostedFiles; check: () => Promise<unknown>; outc
   serveRanges((url) => files[url], { allowWholeFiles: true });
 
   const result = await check().catch((error: unknown) => {
-    if (!(error instanceof TrackFileError)) {
-      throw error;
-    }
+    if (!(error instanceof TrackFileError)) throw error;
     return { error };
   });
 

@@ -1,7 +1,5 @@
-import { formatDisplayRegion } from "@weng-lab/genomebrowser";
-import type { Highlight } from "@weng-lab/genomebrowser";
-import { useState } from "react";
-import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
+import { formatDisplayRegion, type Highlight } from "@weng-lab/genomebrowser";
+import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import type { CytobandsProps } from "./cytobandsTypes";
 import { HighlightTooltip } from "./highlightTooltip";
 
@@ -199,9 +197,7 @@ function getRenderedHighlights({
   highlights,
 }: Pick<highlightLayerProps, "chromosome" | "extentStart" | "extentEnd" | "width" | "highlights">) {
   const span = extentEnd - extentStart;
-  if (span <= 0 || width <= 0) {
-    return [];
-  }
+  if (span <= 0 || width <= 0) return [];
 
   return highlights
     .flatMap((highlight): renderedHighlight[] => {

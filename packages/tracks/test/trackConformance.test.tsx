@@ -2,21 +2,23 @@
 
 import { readFileSync } from "node:fs";
 import { URL as NodeURL } from "node:url";
-import { createBrowserStore, createTrackStore, GenomeBrowser, hg38 } from "@weng-lab/genomebrowser";
-import type { AnyTrackInstance, AnyTrackModule } from "@weng-lab/genomebrowser";
+import {
+  createBrowserStore,
+  createTrackStore,
+  GenomeBrowser,
+  hg38,
+  type AnyTrackInstance,
+  type AnyTrackModule,
+} from "@weng-lab/genomebrowser";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
-import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
-import type { BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
-import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
-import type { BulkBedData } from "@weng-lab/genomebrowser-tracks/bulkbed";
-import { ccreBigBedModule } from "@weng-lab/genomebrowser-tracks/ccre";
-import type { CcreBigBedRow } from "@weng-lab/genomebrowser-tracks/ccre";
+import { bigBedModule, type BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { bulkBedModule, type BulkBedData } from "@weng-lab/genomebrowser-tracks/bulkbed";
+import { ccreBigBedModule, type CcreBigBedRow } from "@weng-lab/genomebrowser-tracks/ccre";
 import { clinGenModule, createClinGenTrackSet } from "@weng-lab/genomebrowser-tracks/clingen";
 import { clinVarModule, createClinVarTrackSet } from "@weng-lab/genomebrowser-tracks/clinvar";
 import { createDbSnpTrackSet, dbSnpModule } from "@weng-lab/genomebrowser-tracks/dbsnp";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clinGenFiles, serveClinGen } from "./fixtures/clingen";
 import { mountTrack } from "./mountTrack";
@@ -471,9 +473,7 @@ async function openSettingsFor(trackStore: ReturnType<typeof createTrackStore>, 
     await act(async () => opener.dispatchEvent(new MouseEvent("click", { bubbles: true })));
   }
   const button = document.querySelector(`button[aria-label="Settings for ${title}"]`);
-  if (!button) {
-    throw new Error(`Missing settings for ${title}`);
-  }
+  if (!button) throw new Error(`Missing settings for ${title}`);
   await act(async () => button.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 }
 
@@ -488,17 +488,13 @@ function findInput(label: string) {
 
 function requireInput(label: string) {
   const input = findInput(label);
-  if (!input) {
-    throw new Error(`Could not find input labeled ${label}`);
-  }
+  if (!input) throw new Error(`Could not find input labeled ${label}`);
   return input;
 }
 
 function commitNumber(input: HTMLInputElement, value: number) {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!setter) {
-    throw new Error("Input value setter is unavailable");
-  }
+  if (!setter) throw new Error("Input value setter is unavailable");
   act(() => {
     setter.call(input, String(value));
     input.dispatchEvent(new Event("input", { bubbles: true }));

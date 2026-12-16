@@ -1,5 +1,4 @@
-import { defineTrackModule } from "@weng-lab/genomebrowser";
-import type { ModuleCreateInput } from "@weng-lab/genomebrowser";
+import { defineTrackModule, type ModuleCreateInput } from "@weng-lab/genomebrowser";
 import { configSchema } from "./schema";
 import { fetchRepeatMasker } from "./fetch";
 import { FullRepeatMasker, PackedRepeatMasker, DenseRepeatMasker } from "./render";

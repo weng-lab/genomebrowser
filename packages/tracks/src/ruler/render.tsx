@@ -1,5 +1,8 @@
-import { useAutoTrackHeight, useBasePairDetail } from "@weng-lab/genomebrowser";
-import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import {
+  useAutoTrackHeight,
+  useBasePairDetail,
+  type TrackRendererProps,
+} from "@weng-lab/genomebrowser";
 import { createGenomicXScale } from "../shared/coordinates";
 import { intersectsVisibleRegion } from "../shared/viewport";
 import { SequenceBase } from "./SequenceBase";
@@ -135,10 +138,10 @@ function RulerTicks({
         </text>
       </g>,
     );
-    if (step >= 5) {
+    if (step >= 5)
       for (let i = 1; i < 5; i++) {
         const minor = position + (step * i) / 5;
-        if (Number.isInteger(minor) && minor <= end) {
+        if (Number.isInteger(minor) && minor <= end)
           ticks.push(
             <line
               key={minor}
@@ -150,9 +153,7 @@ function RulerTicks({
               opacity={0.45}
             />,
           );
-        }
       }
-    }
   }
   return <>{ticks}</>;
 }

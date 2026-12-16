@@ -15,12 +15,8 @@ export function sourceText(value: string, format: "inline" | "multiline" = "inli
   return text
     .replaceAll(/<[^>]*>/g, "")
     .replaceAll(/&(#x[\da-f]+|#\d+|\w+);/gi, (entity: string, name: string) => {
-      if (Object.hasOwn(entities, name)) {
-        return entities[name];
-      }
-      if (format === "inline" || !name.startsWith("#")) {
-        return entity;
-      }
+      if (Object.hasOwn(entities, name)) return entities[name];
+      if (format === "inline" || !name.startsWith("#")) return entity;
       const digitStart = name[1]?.toLowerCase() === "x" ? 2 : 1;
       const code = Number.parseInt(name.slice(digitStart), digitStart === 2 ? 16 : 10);
       return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;

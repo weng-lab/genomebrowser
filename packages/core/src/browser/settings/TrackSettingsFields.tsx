@@ -12,9 +12,7 @@ export function TrackSettingsFields({ trackId }: { trackId: string }) {
   const trackType = useTrackStore((state) => state.getTrack(trackId)?.type);
   const registry = useRegistry();
   const { isInteractionBlocked } = useTrackMutationGate();
-  if (!trackType) {
-    return null;
-  }
+  if (!trackType) return null;
 
   let hasModuleSettings: boolean;
   try {

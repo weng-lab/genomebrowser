@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
-import { mountTrack } from "../mountTrack";
-import type { MountedTrack } from "../mountTrack";
+import { mountTrack, type MountedTrack } from "../mountTrack";
 
 const region = { chromosome: "chr1", start: 0, end: 300 };
 const config = { url: "YOUR_URL_HERE", yRange: { min: -2 } };

@@ -1,10 +1,18 @@
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
-import { bed3Schema, BigBedReadLimitError } from "@weng-lab/genomic-reader";
-import type { BigBedSummaryRecord } from "@weng-lab/genomic-reader";
+import {
+  bed3Schema,
+  BigBedReadLimitError,
+  type BigBedSummaryRecord,
+} from "@weng-lab/genomic-reader";
 import { bigBedLayoutMismatch } from "../shared/autoSql";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
-import { dbSnpDatasets, dbSnpFieldNames, decodeDbSnpRecord } from "./schema";
-import type { DbSnpConfig, DbSnpVariant } from "./schema";
+import {
+  dbSnpDatasets,
+  dbSnpFieldNames,
+  decodeDbSnpRecord,
+  type DbSnpConfig,
+  type DbSnpVariant,
+} from "./schema";
 
 export type DbSnpItem = DbSnpVariant;
 export type DbSnpData =
@@ -12,7 +20,7 @@ export type DbSnpData =
   | { kind: "density"; bins: BigBedSummaryRecord[] }
   | { kind: "zoom-in" };
 
-const maxRecords = 4000;
+const maxRecords = 4_000;
 const maxDataBytes = 4 * 1024 * 1024;
 
 export async function fetchDbSnp({
@@ -21,9 +29,7 @@ export async function fetchDbSnp({
   signal,
   resources,
 }: TrackFetchContext<DbSnpConfig>): Promise<DbSnpData> {
-  if (assembly.id !== "hg38") {
-    throw new Error("UCSC dbSNP 155 tracks require the hg38 assembly.");
-  }
+  if (assembly.id !== "hg38") throw new Error("UCSC dbSNP 155 tracks require the hg38 assembly.");
 
   const file = getCachedBigBedFile(resources, config.url, bed3Schema);
   const metadata = await file.getMetadata({ signal });
@@ -48,21 +54,17 @@ export async function fetchDbSnp({
       });
       return { kind: "variants", items, malformed: records.length - items.length };
     } catch (error) {
-      if (!(error instanceof BigBedReadLimitError)) {
-        throw error;
-      }
+      if (!(error instanceof BigBedReadLimitError)) throw error;
     }
   }
 
   const reduction = densityReduction(metadata.zoomLevels, span, width);
-  if (reduction === undefined) {
-    return { kind: "zoom-in" };
-  }
+  if (reduction === undefined) return { kind: "zoom-in" };
   return { kind: "density", bins: await file.readZoomLevel(region, reduction, { signal }) };
 }
 
 export function densityReduction(levels: readonly number[], span: number, width: number) {
-  const targetBins = Math.min(1024, Math.max(32, Math.floor(width)));
+  const targetBins = Math.min(1_024, Math.max(32, Math.floor(width)));
   const minReduction = span / targetBins;
   return levels.filter((level) => level >= minReduction).sort((a, b) => a - b)[0];
 }

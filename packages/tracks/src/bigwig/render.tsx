@@ -8,8 +8,8 @@ import {
   lighten,
   SignalHoverOverlay,
   signalIntensity,
+  type SignalPoint,
 } from "../shared/signal";
-import type { SignalPoint } from "../shared/signal";
 import type { BigWigData } from "./types";
 import type { BigWigConfig } from "./schema";
 
@@ -104,9 +104,7 @@ export function DenseBigWig({
 
 function signalHover(points: SignalPoint[], x: number, width: number) {
   const point = getPointAtMouseX(points, x, width);
-  if (!point) {
-    return undefined;
-  }
+  if (!point) return undefined;
   return { x: point.x, tooltip: point, interaction: hasSignalData(point) ? point : undefined };
 }
 
@@ -117,21 +115,15 @@ function createSignalPaths(points: SignalPoint[], scale: ReturnType<typeof creat
   let clampHighPath = "";
   let clampLowPath = "";
   for (const point of points) {
-    if (point.min === null || point.max === null) {
-      continue;
-    }
+    if (point.min === null || point.max === null) continue;
     const minY = y(point.min);
     const maxY = y(point.max);
     const x2 = point.x + 1;
     const centerX = point.x + 0.5;
     minPath += ` L ${point.x} ${zeroY} L ${point.x} ${minY} L ${x2} ${minY} L ${x2} ${zeroY}`;
     maxPath += ` L ${point.x} ${zeroY} L ${point.x} ${maxY} L ${x2} ${maxY} L ${x2} ${zeroY}`;
-    if (point.max > range.max) {
-      clampHighPath += `M ${centerX} 0 l 0 2 `;
-    }
-    if (point.min < range.min) {
-      clampLowPath += `M ${centerX} ${height} l 0 -2 `;
-    }
+    if (point.max > range.max) clampHighPath += `M ${centerX} 0 l 0 2 `;
+    if (point.min < range.min) clampLowPath += `M ${centerX} ${height} l 0 -2 `;
   }
   return { minPath, maxPath, clampHighPath, clampLowPath };
 }

@@ -10,8 +10,7 @@ import Typography from "@mui/material/Typography";
 import { useSimpleTreeViewApiRef } from "@mui/x-tree-view/hooks";
 import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
 import { TreeItem, treeItemClasses } from "@mui/x-tree-view/TreeItem";
-import { useEffect, useId, useState } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { useCollections } from "../CollectionsProvider";
 import { libraryGroups } from "../library";
 import type { CollectionsView } from "../views";
@@ -137,9 +136,7 @@ function TreeSection({
   const shown = all.some((item) => itemId(item.view) === selected);
   useEffect(() => {
     const tree = apiRef.current;
-    if (shown) {
-      tree?.getItemDOMElement(selected)?.scrollIntoView({ block: "nearest" });
-    }
+    if (shown) tree?.getItemDOMElement(selected)?.scrollIntoView({ block: "nearest" });
   }, [apiRef, selected, shown]);
   return (
     <>
@@ -172,13 +169,10 @@ function TreeSection({
         onSelectedItemsChange={(event, id) => {
           // A group's arrow only opens and closes it; its click reaches the item too.
           const target = event?.target;
-          if (target instanceof Element && target.closest(`.${treeItemClasses.iconContainer}`)) {
+          if (target instanceof Element && target.closest(`.${treeItemClasses.iconContainer}`))
             return;
-          }
           const item = all.find((each) => itemId(each.view) === id);
-          if (item) {
-            onSelect(item.view);
-          }
+          if (item) onSelect(item.view);
         }}
         apiRef={apiRef}
         id={treeId}

@@ -6,8 +6,8 @@ import {
   hasSignalData,
   SignalHoverOverlay,
   signalIntensity,
+  type SignalPoint,
 } from "../shared/signal";
-import type { SignalPoint } from "../shared/signal";
 import type { CaveData, CaveTooltipItem } from "./types";
 import type { CaveConfig } from "./schema";
 const range = { min: 0, max: 1 };
@@ -50,9 +50,7 @@ export function FullCave({
         pointAt={(mouseX) => {
           const topPixel = getPointAtMouseX(topPoints, mouseX, width);
           const bottomPixel = getPointAtMouseX(bottomPoints, mouseX, width);
-          if (!topPixel && !bottomPixel) {
-            return undefined;
-          }
+          if (!topPixel && !bottomPixel) return undefined;
           const x = Math.floor(mouseX);
           const top = hasSignalData(topPixel) ? topPixel : undefined;
           const bottom = hasSignalData(bottomPixel) ? bottomPixel : undefined;
@@ -70,9 +68,7 @@ function createCavePath(points: SignalPoint[], height: number, side: "top" | "bo
   const baseline = side === "top" ? 0 : height;
   let path = `M 0 ${baseline}`;
   for (const point of points) {
-    if (point.max === null) {
-      continue;
-    }
+    if (point.max === null) continue;
     const normalized = signalIntensity(point.max, range);
     const y = side === "top" ? normalized * height : height - normalized * height;
     path += ` L ${point.x} ${baseline} L ${point.x} ${y} L ${point.x + 1} ${y} L ${point.x + 1} ${baseline}`;

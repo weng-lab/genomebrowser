@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 
-import { createBrowserStore } from "@weng-lab/genomebrowser";
-import type { BrowserStoreInstance } from "@weng-lab/genomebrowser";
-import { act, useRef, useState } from "react";
-import type { ReactElement } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createBrowserStore, type BrowserStoreInstance } from "@weng-lab/genomebrowser";
+import { act, useRef, useState, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DownloadImageDialog, DownloadImageForm, ManagementControls } from "../src/lib";
 
@@ -281,7 +278,7 @@ function Host({ browserStore }: { browserStore: BrowserStoreInstance }) {
 
 function createTestBrowserStore(): BrowserStoreInstance {
   return createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 1000 } },
+    assembly: { id: "test", chromosomes: { chr1: 1_000 } },
     region: { chromosome: "chr1", start: 100, end: 200 },
   });
 }
@@ -308,9 +305,7 @@ function getButton(name: string) {
     (candidate) =>
       candidate.textContent?.trim() === name || candidate.getAttribute("aria-label") === name,
   );
-  if (!button) {
-    throw new Error(`Could not find button named ${name}`);
-  }
+  if (!button) throw new Error(`Could not find button named ${name}`);
   return button;
 }
 
@@ -318,9 +313,7 @@ function getInput(type: "radio" | "checkbox", label: string) {
   const input = Array.from(
     document.body.querySelectorAll<HTMLInputElement>(`input[type=${type}]`),
   ).find((candidate) => candidate.closest("label")?.textContent?.startsWith(label));
-  if (!input) {
-    throw new Error(`Could not find ${type} ${label}`);
-  }
+  if (!input) throw new Error(`Could not find ${type} ${label}`);
   return input;
 }
 
@@ -329,9 +322,7 @@ function getFilenameField() {
     (candidate) => candidate.textContent === "File name",
   );
   const field = label && document.getElementById(label.htmlFor);
-  if (!(field instanceof HTMLInputElement)) {
-    throw new Error("Could not find the file name field");
-  }
+  if (!(field instanceof HTMLInputElement)) throw new Error("Could not find the file name field");
   return field;
 }
 

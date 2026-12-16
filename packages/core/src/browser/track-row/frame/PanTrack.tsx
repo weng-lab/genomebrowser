@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useIsInteractionBlocked } from "../../state/browserContextState";
 import type { BrowserPan } from "../../viewport/useBrowserPan";
 
@@ -22,13 +21,9 @@ export function PanTrack({
   const cursor = disabled ? "default" : isDragging ? "grabbing" : "grab";
 
   const handlePointerDown: BrowserPan["onPointerDown"] = (event) => {
-    if (disabled) {
-      return false;
-    }
+    if (disabled) return false;
     const started = panDrag.onPointerDown(event);
-    if (started) {
-      setIsDragging(true);
-    }
+    if (started) setIsDragging(true);
     return started;
   };
 

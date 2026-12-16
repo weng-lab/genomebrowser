@@ -1,8 +1,12 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import type { BamRecord } from "@weng-lab/genomic-reader";
 
-import { binCoverageRuns, coverageRuns } from "../shared/coverage";
-import type { CoverageBin, CoverageRun } from "../shared/coverage";
+import {
+  binCoverageRuns,
+  coverageRuns,
+  type CoverageBin,
+  type CoverageRun,
+} from "../shared/coverage";
 
 export type BamCoverageBin = CoverageBin & {
   kind: "coverage";
@@ -13,13 +17,9 @@ export type BamCoverageBin = CoverageBin & {
 /** Only aligned blocks add depth. Deletions and skipped introns stay uncovered. */
 function* alignedBlocks(records: readonly BamRecord[], chromosome: string) {
   for (const record of records) {
-    if (record.chromosome !== chromosome) {
-      continue;
-    }
+    if (record.chromosome !== chromosome) continue;
     for (const operation of record.cigar) {
-      if (operation.op !== "M" && operation.op !== "=" && operation.op !== "X") {
-        continue;
-      }
+      if (operation.op !== "M" && operation.op !== "=" && operation.op !== "X") continue;
       const start = record.start + operation.referenceOffset;
       yield { start, end: start + operation.length };
     }
@@ -51,13 +51,9 @@ export function findCoverageBin(bins: readonly BamCoverageBin[], position: numbe
   while (low <= high) {
     const middle = (low + high) >> 1;
     const bin = bins[middle];
-    if (position < bin.start) {
-      high = middle - 1;
-    } else if (position >= bin.end) {
-      low = middle + 1;
-    } else {
-      return bin;
-    }
+    if (position < bin.start) high = middle - 1;
+    else if (position >= bin.end) low = middle + 1;
+    else return bin;
   }
   return undefined;
 }

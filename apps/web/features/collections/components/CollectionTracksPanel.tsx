@@ -29,10 +29,21 @@ import { useCollections } from "../CollectionsProvider";
 import type { LibraryLoad } from "../collectionsStore";
 import { libraryCollections, libraryGroups } from "../library";
 import { viewPath } from "../routes";
-import { addLabel, asksBeforeRemoving, useSessionTracks } from "../sessionTracks";
-import type { OpenSession, RemovePlan, SessionTracks } from "../sessionTracks";
-import { collectionTrackRow, libraryTrackRow, markInSession, searchTracks } from "../views";
-import type { TrackRow } from "../views";
+import {
+  addLabel,
+  asksBeforeRemoving,
+  useSessionTracks,
+  type OpenSession,
+  type RemovePlan,
+  type SessionTracks,
+} from "../sessionTracks";
+import {
+  collectionTrackRow,
+  libraryTrackRow,
+  markInSession,
+  searchTracks,
+  type TrackRow,
+} from "../views";
 import { RemoveFromSessionDialog } from "./RemoveFromSessionDialog";
 import { SaveSessionTracksDialog } from "./SaveSessionTracksDialog";
 
@@ -151,14 +162,9 @@ function useRemoveFromSession(session: OpenSession | undefined, tracks: SessionT
   const standing = live && asksBeforeRemoving(live) ? asking : undefined;
   const remove = (rows: readonly TrackRow[]) => {
     const plan = tracks?.planRemove(rows);
-    if (!session || !plan || plan.tracks === 0) {
-      return;
-    }
-    if (asksBeforeRemoving(plan)) {
-      setAsking({ ...plan, rows, signal: session.signal });
-    } else {
-      tracks?.remove(rows);
-    }
+    if (!session || !plan || plan.tracks === 0) return;
+    if (asksBeforeRemoving(plan)) setAsking({ ...plan, rows, signal: session.signal });
+    else tracks?.remove(rows);
   };
   const question = {
     open: standing !== undefined,
@@ -187,9 +193,7 @@ function Sections({ session, search }: { session: OpenSession | undefined; searc
   const { remove, question } = useRemoveFromSession(session, own);
   // A search looks through the tracks of the Library collections listed here, so it loads them.
   useEffect(() => {
-    if (!searching) {
-      return;
-    }
+    if (!searching) return;
     const ids = libraryCollections(assembly)
       .filter(fitsSession)
       .map(({ id }) => id);
@@ -392,9 +396,7 @@ function CollectionItem({
         depth={depth}
         open={shown}
         onToggle={() => {
-          if (!open && listed) {
-            collection.load?.();
-          }
+          if (!open && listed) collection.load?.();
           setOpen(!open);
         }}
       />
@@ -416,7 +418,7 @@ function CollectionContents({
   onRemove,
 }: ItemProps & { collection: PanelCollection; indent: number }) {
   const { rows, status, href, session } = collection;
-  if (!collection.listed) {
+  if (!collection.listed)
     return (
       <StatusMessage
         message={[collection.description, "Too many tracks to list here."]
@@ -430,8 +432,7 @@ function CollectionContents({
         sx={{ pl: indent, pr: 2, pb: 1 }}
       />
     );
-  }
-  if (status === "failed") {
+  if (status === "failed")
     return (
       <StatusMessage
         message="Couldn’t load these tracks."
@@ -443,12 +444,10 @@ function CollectionContents({
         sx={{ pl: indent, pr: 2, py: 0.5 }}
       />
     );
-  }
-  if (!rows) {
+  if (!rows)
     return (
       <LinearProgress aria-label={`Loading ${collection.name}`} sx={{ ml: indent, mr: 2, my: 1 }} />
     );
-  }
   const addAll = searching
     ? `Add ${counted(rows.length, "matching track")}`
     : rows.length === 1

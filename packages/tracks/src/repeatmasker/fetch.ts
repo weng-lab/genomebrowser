@@ -26,9 +26,7 @@ export async function fetchRepeatMasker({
     const file = getCachedBigBedFile(resources, url, schema);
     const metadata = await file.getMetadata({ signal });
     validateRepeatMaskerLayout(metadata, view);
-    if (region.end - region.start <= config.maxDetailBases) {
-      return file.read(region, { signal });
-    }
+    if (region.end - region.start <= config.maxDetailBases) return file.read(region, { signal });
 
     const summaries = await readBigBedSummaries(file, metadata.zoomLevels, region, width, signal);
     return summaries ? { kind: "summary", summaries } : { kind: "detail-required" };
@@ -36,9 +34,7 @@ export async function fetchRepeatMasker({
 
   if (view === "standard") {
     const rows = await read(standardRepeatMaskerSchema);
-    if (!Array.isArray(rows)) {
-      return { view, url, data: rows };
-    }
+    if (!Array.isArray(rows)) return { view, url, data: rows };
     return {
       view,
       url,
@@ -54,8 +50,6 @@ export async function fetchRepeatMasker({
   }
 
   const rows = await read(bigRmskSchema);
-  if (!Array.isArray(rows)) {
-    return { view: "joined-summary", url, data: rows };
-  }
+  if (!Array.isArray(rows)) return { view: "joined-summary", url, data: rows };
   return { view, url, data: rows.map(prepareRepeat) };
 }

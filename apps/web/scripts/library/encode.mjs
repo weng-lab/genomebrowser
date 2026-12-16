@@ -34,9 +34,7 @@ const catalog = values.from
   ? JSON.parse(readFileSync(values.from, "utf8"))
   : await (async () => {
       const response = await fetch(catalogUrl);
-      if (!response.ok) {
-        throw new Error(`${catalogUrl} answered ${response.status}`);
-      }
+      if (!response.ok) throw new Error(`${catalogUrl} answered ${response.status}`);
       return response.json();
     })();
 const biosamples = catalog.data.ccREBiosampleQuery.biosamples;
@@ -83,9 +81,7 @@ function biosampleTracks(biosample) {
   }
   for (const { field, assay, target, color } of signals) {
     const accession = biosample[`${field}_file_accession`];
-    if (!accession) {
-      continue;
-    }
+    if (!accession) continue;
     if (!isAccession(accession)) {
       skipped.push(`${biosample.name}: ${field} file ${accession}`);
       continue;
@@ -141,9 +137,7 @@ function contents(tracks) {
     ...(has("cCREs") ? ["cCREs"] : []),
     ...(has("ChromHMM") ? ["ChromHMM states"] : []),
   ];
-  if (kinds.length < 3) {
-    return kinds.join(" and ");
-  }
+  if (kinds.length < 3) return kinds.join(" and ");
   return `${kinds.slice(0, -1).join(", ")}, and ${kinds.at(-1)}`;
 }
 
@@ -161,11 +155,8 @@ const collections = [...tissues.keys()]
     // a title used twice names its file too.
     const titles = Map.groupBy(tracks, ({ entry }) => entry.base.title);
     for (const [title, same] of titles) {
-      if (same.length > 1) {
-        for (const track of same) {
-          track.entry.base.title = `${title} (${track.accession})`;
-        }
-      }
+      if (same.length > 1)
+        for (const track of same) track.entry.base.title = `${title} (${track.accession})`;
     }
     const id = `encode-${tissue.replaceAll(" ", "-")}`;
     const collection = {
@@ -185,7 +176,5 @@ const collections = [...tissues.keys()]
     };
   });
 
-for (const line of skipped) {
-  console.warn(`Skipped ${line}: not a file accession`);
-}
+for (const line of skipped) console.warn(`Skipped ${line}: not a file accession`);
 writeSource("encode", "from SCREEN's biosample catalog", collections);

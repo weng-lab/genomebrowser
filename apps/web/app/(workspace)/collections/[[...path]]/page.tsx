@@ -17,8 +17,6 @@ export default async function CollectionsPath({
     "/",
   );
   const own = viewPath(pathView(pathname));
-  if (own !== pathname) {
-    redirect(own);
-  }
+  if (own !== pathname) redirect(own);
   return null;
 }

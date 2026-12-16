@@ -2,8 +2,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
 import type { TrackMutationResult } from "@weng-lab/genomebrowser";
-import { parseFiniteNumber, useDraftController } from "./draftInput";
-import type { DraftValidation } from "./draftInput";
+import { parseFiniteNumber, useDraftController, type DraftValidation } from "./draftInput";
 
 type TrackDimensionFieldProps = {
   label: string;
@@ -24,9 +23,7 @@ export function TrackDimensionField({
 }: TrackDimensionFieldProps) {
   const validateDraft = (nextValue: string): DraftValidation<number> => {
     const parsedValue = parseFiniteNumber(nextValue);
-    if (!parsedValue.ok) {
-      return parsedValue;
-    }
+    if (!parsedValue.ok) return parsedValue;
 
     const error = validate(parsedValue.value);
     return error === undefined ? parsedValue : { ok: false, error };
@@ -43,9 +40,7 @@ export function TrackDimensionField({
   return (
     <Box
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          controller.blur();
-        }
+        if (!event.currentTarget.contains(event.relatedTarget)) controller.blur();
       }}
       sx={{ alignItems: "start", display: "flex", flexWrap: "wrap", gap: 1, minWidth: 0 }}
     >

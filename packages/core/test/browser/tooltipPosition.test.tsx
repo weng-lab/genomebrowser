@@ -3,8 +3,7 @@
 import { createBrowserContextValue } from "./createBrowserContextValue";
 
 import { act, useEffect } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { idleDataSource } from "./idleDataSource";
 import { BrowserContext } from "../../src/browser/state/browserContextState";
@@ -76,9 +75,7 @@ function getOverlay() {
 async function show(x: number, y: number, content = <rect />) {
   await act(async () => store.getState().show("track", content, { x, y }));
   const overlay = getOverlay();
-  if (!overlay) {
-    throw new Error("Tooltip did not render");
-  }
+  if (!overlay) throw new Error("Tooltip did not render");
   expect(container.contains(overlay)).toBe(false);
   expect(overlay.style.pointerEvents).toBe("none");
   return { left: Number.parseFloat(overlay.style.left), top: Number.parseFloat(overlay.style.top) };

@@ -11,8 +11,11 @@ vi.mock("@weng-lab/genomic-reader", () => ({
   createBigWigFile: reader.createBigWigFile,
 }));
 
-import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
-import type { MethylCConfig, MethylCCreateInput } from "@weng-lab/genomebrowser-tracks/methylc";
+import {
+  methylCModule,
+  type MethylCConfig,
+  type MethylCCreateInput,
+} from "@weng-lab/genomebrowser-tracks/methylc";
 import { createResources } from "../trackResources";
 
 describe("MethylC track fetching", () => {
@@ -81,7 +84,7 @@ describe("MethylC track fetching", () => {
   it("uses zoom summaries for every configured channel at wide regions", async () => {
     const region = { chromosome: "chr1", start: 0, end: 100_000 };
     const config = createConfig((channel) => `https://example.org/${channel}.bw`);
-    reader.getZoomLevels.mockResolvedValue([100, 400, 1600]);
+    reader.getZoomLevels.mockResolvedValue([100, 400, 1_600]);
     reader.readZoomLevel.mockResolvedValue([]);
 
     await methylCModule.fetch(createContext(config, region));
@@ -138,7 +141,7 @@ function createContext(
     track: { base: { id: "methylc", display: "full" }, type: "methylc", config },
     demand: {
       basePairDetail: true,
-      assembly: { id: "test", chromosomes: { chr1: 1000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1_000 } },
       region,
       visibleRegion: region,
       width: 100,

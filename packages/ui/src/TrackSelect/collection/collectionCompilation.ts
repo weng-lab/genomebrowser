@@ -1,5 +1,4 @@
-import { trackMetadataFields } from "@weng-lab/genomebrowser";
-import type { TrackCollection } from "@weng-lab/genomebrowser";
+import { trackMetadataFields, type TrackCollection } from "@weng-lab/genomebrowser";
 
 export type CollectionGridRow = {
   id: string;

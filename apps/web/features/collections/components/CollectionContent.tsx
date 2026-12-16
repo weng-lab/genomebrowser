@@ -13,8 +13,7 @@ import {
   gridPreferencePanelStateSelector,
   useGridApiRef,
 } from "@mui/x-data-grid-premium";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActionMenu, MenuAction } from "../../../shared/ui/ActionMenu";
 import { Button } from "../../../shared/ui/Button";
 import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
@@ -22,24 +21,32 @@ import { IconButton } from "../../../shared/ui/IconButton";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { SearchField } from "../../../shared/ui/SearchField";
 import { StatusMessage } from "../../../shared/ui/StatusMessage";
-import { AddTracksDialog } from "../../browser/components/AddTracksDialog";
-import type { AddTracks } from "../../browser/components/AddTracksDialog";
+import { AddTracksDialog, type AddTracks } from "../../browser/components/AddTracksDialog";
 import { checkTracksFromUrls } from "../../browser/urlTracks";
 import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState, LibraryLoad } from "../collectionsStore";
-import { libraryCollections } from "../library";
-import type { LibraryGroup } from "../library";
+import { libraryCollections, type LibraryGroup } from "../library";
 import type { NewTrack } from "../schema";
-import { addLabel, asksBeforeRemoving, removeLabel, useSessionTracks } from "../sessionTracks";
-import type { OpenSession, SessionTracks } from "../sessionTracks";
-import { entryFromTrack, markInSession, searchTracks, viewTracks } from "../views";
-import type { CollectionsView, TrackRow } from "../views";
-import { CollectionGrid, LibraryGrid, TrackGrid } from "./CollectionGrids";
-import type { GridApiRef } from "./CollectionGrids";
+import {
+  addLabel,
+  asksBeforeRemoving,
+  removeLabel,
+  useSessionTracks,
+  type OpenSession,
+  type SessionTracks,
+} from "../sessionTracks";
+import {
+  entryFromTrack,
+  markInSession,
+  searchTracks,
+  viewTracks,
+  type CollectionsView,
+  type TrackRow,
+} from "../views";
+import { CollectionGrid, LibraryGrid, TrackGrid, type GridApiRef } from "./CollectionGrids";
 import { CollectionNameDialog } from "./CollectionNameDialog";
 import { RemoveFromSessionDialog } from "./RemoveFromSessionDialog";
-import { TargetMenu, useTrackActions } from "./TrackMenus";
-import type { TrackActions } from "./TrackMenus";
+import { TargetMenu, useTrackActions, type TrackActions } from "./TrackMenus";
 
 type Dialog =
   | { kind: "newCollection"; tracks?: NewTrack[] }
@@ -81,10 +88,8 @@ export function CollectionContent({ view, onSelect, session }: ContentProps) {
   // A Library collection's tracks load when it is first shown.
   const libraryId = view.kind === "libraryCollection" ? view.id : undefined;
   useEffect(() => {
-    if (libraryId) {
-      // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in the store and always resolve.
-      void loadLibrary([libraryId]);
-    }
+    // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
+    if (libraryId) void loadLibrary([libraryId]);
   }, [libraryId, loadLibrary]);
 
   const { own, name, group, libraryLoad, tracks, grouping, rows, collections, shelf } =
@@ -107,14 +112,10 @@ export function CollectionContent({ view, onSelect, session }: ContentProps) {
   const removeFromSession = useCallback(
     (rows: TrackRow[], { clearSelection = false } = {}) => {
       const plan = sessionTracks?.planRemove(rows);
-      if (!session || !plan || plan.tracks === 0) {
-        return;
-      }
-      if (asksBeforeRemoving(plan)) {
+      if (!session || !plan || plan.tracks === 0) return;
+      if (asksBeforeRemoving(plan))
         setDialog({ kind: "removeFromSession", rows, clearSelection, signal: session.signal });
-      } else if (sessionTracks?.remove(rows) && clearSelection) {
-        setSelected([]);
-      }
+      else if (sessionTracks?.remove(rows) && clearSelection) setSelected([]);
     },
     [session, sessionTracks],
   );
@@ -226,9 +227,7 @@ function standingDialog(
   session: OpenSession | undefined,
   tracks: SessionTracks | undefined,
 ): Dialog | undefined {
-  if (dialog?.kind !== "removeFromSession") {
-    return dialog;
-  }
+  if (dialog?.kind !== "removeFromSession") return dialog;
   return dialog.signal === session?.signal &&
     !dialog.signal.aborted &&
     tracks &&
@@ -334,9 +333,7 @@ function libraryLoadMessage(load: LibraryLoad | undefined, retry: () => void): R
 
 /** What the view's grid says when it lists nothing. */
 function emptyText(view: CollectionsView, search: string) {
-  if (search) {
-    return "Nothing matches that search.";
-  }
+  if (search) return "Nothing matches that search.";
   switch (view.kind) {
     case "mine":
       return "No collections yet. Use Add collection, or Add tracks to start your default collection.";
@@ -390,9 +387,7 @@ function ViewActions({
   onOpen: (kind: "newCollection" | "addTracks") => void;
 }) {
   const signedIn = useCollections((state) => state.status !== "signed-out");
-  if (!signedIn || isLibraryView(view)) {
-    return null;
-  }
+  if (!signedIn || isLibraryView(view)) return null;
   return (
     <>
       {view.kind === "mine" && (
@@ -533,9 +528,7 @@ function PanelButton({
         wasOpen.current = state?.open === true && state.openedPanelValue === panel;
       }}
       onClick={() => {
-        if (!wasOpen.current) {
-          onOpen();
-        }
+        if (!wasOpen.current) onOpen();
         wasOpen.current = false;
       }}
     >
@@ -637,11 +630,8 @@ function SelectionBar({
         sourceId={sourceId}
         placement="below"
         onPick={(target) => {
-          if (menu?.mode === "move" && target.kind === "collection") {
-            actions.move(rows, target.id);
-          } else {
-            actions.copy(rows, target);
-          }
+          if (menu?.mode === "move" && target.kind === "collection") actions.move(rows, target.id);
+          else actions.copy(rows, target);
           onDone();
         }}
         onClose={() => setMenu(undefined)}
@@ -655,13 +645,10 @@ function useSaveFromUrls(collectionId: string | undefined): AddTracks {
   const addTracks = useCollections((state) => state.addTracks);
   return async (requests, signal) => {
     const checked = await checkTracksFromUrls(requests, signal);
-    if (!checked.ok) {
-      return checked;
-    }
+    if (!checked.ok) return checked;
     // Closing the dialog while the files were checked stops the save before it starts.
-    if (signal.aborted) {
+    if (signal.aborted)
       return { ok: false, code: "CANCELLED", error: "Adding the tracks was cancelled." };
-    }
     const tracks = checked.tracks.map(({ track }) => ({ entry: entryFromTrack(track) }));
     return (await addTracks(collectionId, tracks))
       ? { ok: true, tracks: checked.tracks.map(({ added }) => added) }
@@ -685,13 +672,12 @@ function SessionButtons({
   onRemove: () => void;
   onAdded: () => void;
 }) {
-  if (!session || session.locked) {
+  if (!session || session.locked)
     return (
       <Button size="small" variant="primary" disabled>
         {session ? addLabel({ adding: 0, skipped: 0, room: 0 }, true).label : "Add to session"}
       </Button>
     );
-  }
   const adding = session.planAdd(rows);
   const add = addLabel(adding);
   const remove = removeLabel(session.planRemove(rows));
@@ -703,9 +689,7 @@ function SessionButtons({
           variant="primary"
           disabled={add.disabled}
           onClick={() => {
-            if (session.add(rows)) {
-              onAdded();
-            }
+            if (session.add(rows)) onAdded();
           }}
         >
           {add.label}
@@ -756,9 +740,7 @@ function ContentDialogs({
         confirmLabel="Create collection"
         onConfirm={async (name) => {
           const created = await createCollection(name, starting);
-          if (created) {
-            onDone();
-          }
+          if (created) onDone();
           return created !== undefined;
         }}
         onClose={onClose}
@@ -781,10 +763,8 @@ function ContentDialogs({
         confirmLabel="Delete collection"
         tone="danger"
         onConfirm={() => {
-          if (dialog?.kind === "deleteCollection") {
-            // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-            void deleteCollection(dialog.id);
-          }
+          // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+          if (dialog?.kind === "deleteCollection") void deleteCollection(dialog.id);
           onDone();
         }}
         onClose={onClose}
@@ -794,9 +774,7 @@ function ContentDialogs({
         open={dialog?.kind === "removeFromSession"}
         plan={removePlan}
         onConfirm={() => {
-          if (removing && session?.remove(removing.rows) && removing.clearSelection) {
-            onDone();
-          }
+          if (removing && session?.remove(removing.rows) && removing.clearSelection) onDone();
         }}
         onClose={onClose}
       />

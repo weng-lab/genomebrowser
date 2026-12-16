@@ -1,5 +1,4 @@
-import { useBasePairDetail } from "@weng-lab/genomebrowser";
-import type { TrackRendererProps } from "@weng-lab/genomebrowser";
+import { useBasePairDetail, type TrackRendererProps } from "@weng-lab/genomebrowser";
 import { useFeatureEvents } from "../shared/featureEvents";
 import { DenseBigWig, FullBigWig } from "../bigwig/render";
 import { createSignalScale } from "../shared/signal";
@@ -34,9 +33,7 @@ function Glyph({
   negative: boolean;
 }) {
   const paths = NUCLEOTIDE_GLYPHS[base];
-  if (!paths || pixelHeight <= 0) {
-    return null;
-  }
+  if (!paths || pixelHeight <= 0) return null;
   const color = NUCLEOTIDE_COLORS[base] ?? "#666666";
   const top = negative ? baseline : baseline - pixelHeight;
   return (
@@ -110,20 +107,14 @@ function SequenceDynseq({ config, data, region, visibleRegion, width, height }: 
 function getSequencePoints(data: DynseqData, region: Props["region"]) {
   const points: DynseqPoint[] = [];
   for (const record of data.signal) {
-    if (record.kind !== "value" || record.chromosome !== region.chromosome) {
-      continue;
-    }
+    if (record.kind !== "value" || record.chromosome !== region.chromosome) continue;
     for (const sequence of data.sequence) {
-      if (sequence.chromosome !== region.chromosome) {
-        continue;
-      }
+      if (sequence.chromosome !== region.chromosome) continue;
       const start = Math.max(record.start, sequence.start, region.start);
       const end = Math.min(record.end, sequence.end, region.end);
       for (let position = start; position < end; position++) {
         const base = sequence.sequence[position - sequence.start]?.toUpperCase();
-        if (base && NUCLEOTIDE_GLYPHS[base]) {
-          points.push({ position, score: record.value, base });
-        }
+        if (base && NUCLEOTIDE_GLYPHS[base]) points.push({ position, score: record.value, base });
       }
     }
   }

@@ -20,24 +20,14 @@ export function serveRanges(
   const request = vi.fn<typeof fetch>(async (input, init) => {
     init?.signal?.throwIfAborted();
     const file = resolve(requestUrl(input));
-    if (file === undefined) {
-      throw new TypeError("Failed to fetch");
-    }
-    if (typeof file === "number") {
-      return new Response(null, { status: file });
-    }
+    if (file === undefined) throw new TypeError("Failed to fetch");
+    if (typeof file === "number") return new Response(null, { status: file });
     const header = new Headers(init?.headers).get("Range");
-    if (allowWholeFiles && !header) {
-      return new Response(new Uint8Array(file));
-    }
+    if (allowWholeFiles && !header) return new Response(new Uint8Array(file));
     const range = /^bytes=(\d+)-(\d+)$/.exec(header ?? "");
-    if (!range) {
-      throw new Error("Expected an explicit byte range");
-    }
+    if (!range) throw new Error("Expected an explicit byte range");
     const start = Number(range[1]);
-    if (start >= file.length) {
-      return new Response(null, { status: 416 });
-    }
+    if (start >= file.length) return new Response(null, { status: 416 });
     const end = Math.min(Number(range[2]), file.length - 1);
     return new Response(new Uint8Array(file.subarray(start, end + 1)), {
       status: 206,

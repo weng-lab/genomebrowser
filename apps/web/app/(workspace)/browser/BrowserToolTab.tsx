@@ -23,15 +23,11 @@ export function BrowserToolTab({
   children: (stores: SessionStores) => ReactNode;
 }) {
   const stores = useSession((session) => session.active?.stores);
-  if (!stores) {
-    return null;
-  }
+  if (!stores) return null;
   const content = (
     <Box sx={{ p: 2, flex: 1, minHeight: 0, overflow: "auto" }}>{children(stores)}</Box>
   );
-  if (!changesSession) {
-    return content;
-  }
+  if (!changesSession) return content;
   return (
     <AgentControlBoundary sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
       {content}

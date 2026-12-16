@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
-import { renderWithProbe } from "@weng-lab/render-probe";
-import type { Probe, RenderReport } from "@weng-lab/render-probe";
+import { renderWithProbe, type Probe, type RenderReport } from "@weng-lab/render-probe";
 import { z } from "zod";
 import {
   GenomeBrowser,
   createBrowserStore,
   createTrackStore,
   defineTrackModule,
+  type TrackSettingsProps,
 } from "../../src/lib";
-import type { TrackSettingsProps } from "../../src/lib";
 import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { chooseTrackSetAction, openTrackSetMenu } from "../trackSetActions";
 
@@ -73,7 +72,7 @@ it.each(["mixed", "same"])(
       trackSets: [{ id: "set", title: "Regulatory data", trackIds: ["one", "two", "bed"] }],
     });
     const useBrowserStore = createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 10_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 10000 } },
       region: { chromosome: "chr1", start: 0, end: 1000 },
       trackWidth: 800,
     });
@@ -153,7 +152,7 @@ it.each(["mixed", "same"])(
 function groupStores() {
   return {
     browserStore: createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 10_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 10000 } },
       region: { chromosome: "chr1", start: 0, end: 1000 },
       trackWidth: 800,
     }),

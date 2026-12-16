@@ -3,14 +3,12 @@
 import Box from "@mui/material/Box";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
-import { useMemo } from "react";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { SideBar } from "./frame/SideBar";
 import { NavigationContext } from "./navigation";
 import { PanelStateProvider } from "./panels/panelState";
 import { theme } from "../ui/theme";
-import { WorkspaceTitleContext } from "./title";
-import type { WorkspaceTitle } from "./title";
+import { WorkspaceTitleContext, type WorkspaceTitle } from "./title";
 import type { WorkspaceNavigation } from "./types";
 
 export type WorkspaceProps = WorkspaceTitle & {

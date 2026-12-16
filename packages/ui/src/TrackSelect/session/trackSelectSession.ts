@@ -70,12 +70,8 @@ export function getActiveCollectionState(session: Session, collections: Compiled
 }
 
 function getCurrentScreen(screen: Session["screen"], collectionCount: number) {
-  if (collectionCount === 0) {
-    return "collection-list";
-  }
-  if (collectionCount === 1) {
-    return "collection-detail";
-  }
+  if (collectionCount === 0) return "collection-list";
+  if (collectionCount === 1) return "collection-detail";
   return screen;
 }
 
@@ -91,9 +87,7 @@ export function trackSelectReducer(session: Session, event: Event): Session {
       return { ...session, screen: "collection-list" };
     case "groupingChanged": {
       const { activeCollection } = getActiveCollectionState(session, event.compiledCollections);
-      if (!activeCollection) {
-        return session;
-      }
+      if (!activeCollection) return session;
       const groupingByCollection = new Map(session.groupingByCollection);
       groupingByCollection.set(activeCollection.id, event.grouping);
       return { ...session, groupingByCollection };
@@ -103,9 +97,7 @@ export function trackSelectReducer(session: Session, event: Event): Session {
         session,
         event.compiledCollections,
       );
-      if (!activeCollection) {
-        return session;
-      }
+      if (!activeCollection) return session;
       const nextIds = setOrderedCollectionSelection({
         selectedTrackIds: session.selectedTrackIds,
         collection: activeCollection,

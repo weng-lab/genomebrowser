@@ -30,9 +30,7 @@ export async function issueBindProof(userId: string, sessionId: string, conversa
 
 /** Use up a bind proof, returning what it proves, or null when it is missing, expired, or used. */
 export async function consumeBindProof(token: string) {
-  if (!/^gbbind_[A-Za-z0-9_-]{43}$/.test(token)) {
-    return null;
-  }
+  if (!/^gbbind_[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const raw = await withAgentRedis((redis) => redis.getDel(bindKey(token)));
   return raw ? bindSchema.parse(JSON.parse(raw)) : null;
 }

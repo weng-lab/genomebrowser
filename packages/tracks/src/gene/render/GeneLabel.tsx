@@ -14,9 +14,7 @@ export const GeneLabel = memo(function GeneLabel({
   rowTop: number;
   rowHeight: number;
 }) {
-  if (!label) {
-    return null;
-  }
+  if (!label) return null;
   return (
     <text
       data-gene-label=""

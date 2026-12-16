@@ -17,9 +17,7 @@ export function TrackSettingsPane({ trackId }: { trackId: string }) {
   // Why the last pin or remove did nothing, such as while interactions are blocked.
   const [error, setError] = useState<string>();
   const report = (result: TrackMutationResult) => setError(result.ok ? undefined : result.error);
-  if (!title) {
-    return null;
-  }
+  if (!title) return null;
 
   return (
     <Box sx={{ display: "grid", gap: 1.5, minWidth: 0, fontSize: 14 }}>

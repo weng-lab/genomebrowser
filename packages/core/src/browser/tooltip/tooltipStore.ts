@@ -29,9 +29,7 @@ export function createTooltipStore() {
       };
     },
     dismissAll() {
-      for (const dismiss of dismissals) {
-        dismiss();
-      }
+      for (const dismiss of dismissals) dismiss();
     },
   }));
 }

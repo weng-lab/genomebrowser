@@ -1,8 +1,6 @@
 import Box from "@mui/material/Box";
-import { alpha } from "@mui/material/styles";
-import type { Theme } from "@mui/material/styles";
-import { useEffect, useRef, useState } from "react";
-import type { PointerEvent, RefObject } from "react";
+import { alpha, type Theme } from "@mui/material/styles";
+import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
 
 type StripScrollbarProps = {
   /** The tab strip, whose `.MuiTabs-scroller` the bar follows and scrolls. */
@@ -26,9 +24,7 @@ export function StripScrollbar({ strip, shown }: StripScrollbarProps) {
 
   useEffect(() => {
     const scroller = strip.current?.querySelector<HTMLElement>(".MuiTabs-scroller");
-    if (!scroller) {
-      return;
-    }
+    if (!scroller) return;
     const update = () => {
       const { scrollLeft, scrollWidth, clientWidth } = scroller;
       setThumb(
@@ -43,9 +39,7 @@ export function StripScrollbar({ strip, shown }: StripScrollbarProps) {
     const resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
     resize?.observe(scroller);
     const list = scroller.querySelector(".MuiTabs-list");
-    if (list) {
-      resize?.observe(list);
-    }
+    if (list) resize?.observe(list);
     return () => {
       scroller.removeEventListener("scroll", update);
       resize?.disconnect();
@@ -55,9 +49,7 @@ export function StripScrollbar({ strip, shown }: StripScrollbarProps) {
   const scroller = () => strip.current?.querySelector<HTMLElement>(".MuiTabs-scroller");
   const startDrag = (event: PointerEvent<HTMLElement>) => {
     const element = scroller();
-    if (!element || event.button !== 0) {
-      return;
-    }
+    if (!element || event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { x: event.clientX, scrollLeft: element.scrollLeft };
@@ -65,9 +57,7 @@ export function StripScrollbar({ strip, shown }: StripScrollbarProps) {
   };
   const moveDrag = (event: PointerEvent<HTMLElement>) => {
     const element = scroller();
-    if (!element || !drag.current) {
-      return;
-    }
+    if (!element || !drag.current) return;
     const ratio = element.scrollWidth / element.clientWidth;
     element.scrollLeft = drag.current.scrollLeft + (event.clientX - drag.current.x) * ratio;
   };
@@ -76,9 +66,7 @@ export function StripScrollbar({ strip, shown }: StripScrollbarProps) {
     setDragging(false);
   };
 
-  if (!thumb) {
-    return null;
-  }
+  if (!thumb) return null;
   const visible = shown || dragging;
   return (
     <Box

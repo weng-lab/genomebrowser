@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
-import type { BamConfigInput } from "@weng-lab/genomebrowser-tracks/bam";
-import { mountTrack } from "../mountTrack";
-import type { MountedTrack } from "../mountTrack";
+import { bamModule, type BamConfigInput } from "@weng-lab/genomebrowser-tracks/bam";
+import { mountTrack, type MountedTrack } from "../mountTrack";
 
 let view: MountedTrack;
 let container: HTMLDialogElement;
@@ -46,9 +44,8 @@ describe("BAM settings", () => {
       "Forward color",
       "Reverse color",
       "Row height",
-    ]) {
+    ])
       expect(container.textContent).toContain(label);
-    }
     const index = container.querySelectorAll<HTMLInputElement>('input[type="url"]')[1];
     await settle(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
@@ -105,7 +102,7 @@ it("allows fractional row heights while enforcing the integer alignment row limi
   expect(maxRows.getAttribute("aria-invalid")).toBe("true");
   await enter(maxRows, "10000");
   expect(maxRows.getAttribute("aria-invalid")).toBe("false");
-  expect(config().alignments).toEqual({ ...defaults.alignments, rowHeight: 12.5, maxRows: 10_000 });
+  expect(config().alignments).toEqual({ ...defaults.alignments, rowHeight: 12.5, maxRows: 10000 });
 });
 
 it("uses explicit strand controls and commits whole strand color groups for host tracks", async () => {

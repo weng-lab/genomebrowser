@@ -28,9 +28,7 @@ export class TrackFileError extends Error {
     this.name = "TrackFileError";
     this.code = code;
     this.field = field;
-    if (options?.status !== undefined) {
-      this.status = options.status;
-    }
+    if (options?.status !== undefined) this.status = options.status;
   }
 }
 
@@ -62,9 +60,7 @@ export async function readTrackFile<T>(
   try {
     return await read();
   } catch (error) {
-    if (signal?.aborted) {
-      throw error;
-    }
+    if (signal?.aborted) throw error;
     throw describeReadFailure(file, error);
   }
 }
@@ -72,23 +68,21 @@ export async function readTrackFile<T>(
 function describeReadFailure(file: TrackFile, error: unknown): TrackFileError {
   if (error instanceof HttpStatusError) {
     // Range reads expect 206; a 200 carries the whole file because the host ignores ranges.
-    if (error.status === 200) {
+    if (error.status === 200)
       return new TrackFileError(
         "NO_RANGE_SUPPORT",
         file.field,
         `The ${file.name} host does not support byte-range requests.`,
         { status: error.status, cause: error },
       );
-    }
     // Range Not Satisfiable: the range starts past the end of the file.
-    if (error.status === 416) {
+    if (error.status === 416)
       return new TrackFileError(
         "UNREADABLE",
         file.field,
         `The ${file.name} ends before data its header points to, so it may be incomplete.`,
         { status: error.status, cause: error },
       );
-    }
     return new TrackFileError(
       "UNREACHABLE",
       file.field,
@@ -98,14 +92,13 @@ function describeReadFailure(file: TrackFile, error: unknown): TrackFileError {
   }
   // The reader passes on fetch's TypeError for network failures, including requests CORS blocks.
   // It reports problems inside a file with other errors.
-  if (error instanceof TypeError) {
+  if (error instanceof TypeError)
     return new TrackFileError(
       "UNREACHABLE",
       file.field,
       `The ${file.name} could not be reached. Check the URL, and that its host allows requests from other sites (CORS).`,
       { cause: error },
     );
-  }
   const reason = error instanceof Error ? error.message : String(error);
   return new TrackFileError(
     "UNREADABLE",

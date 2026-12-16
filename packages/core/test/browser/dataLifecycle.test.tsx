@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -10,8 +9,8 @@ import {
   createBrowserStore,
   createTrackStore,
   defineTrackModule,
+  type TrackFetchContext,
 } from "../../src/lib";
-import type { TrackFetchContext } from "../../src/lib";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -24,7 +23,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-async function mount({ end = 10_000, start = 1000, ids = ["a", "b"] } = {}) {
+async function mount({ end = 10_000, start = 1_000, ids = ["a", "b"] } = {}) {
   const requests: {
     context: TrackFetchContext<Record<string, never>>;
     resolve: (value: string) => void;
@@ -48,8 +47,8 @@ async function mount({ end = 10_000, start = 1000, ids = ["a", "b"] } = {}) {
   const useTrackStore = createTrackStore({ modules: [module, other], tracks: ids.map(track) });
   const useBrowserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: end } },
-    region: { chromosome: "chr1", start, end: start + 1000 },
-    trackWidth: 1000,
+    region: { chromosome: "chr1", start, end: start + 1_000 },
+    trackWidth: 1_000,
   });
   const container = document.createElement("div");
   document.body.append(container);
@@ -62,9 +61,7 @@ async function mount({ end = 10_000, start = 1000, ids = ["a", "b"] } = {}) {
   );
   const latest = (id = "a") => {
     const request = requests.findLast((request) => request.context.track.base.id === id);
-    if (!request) {
-      throw new Error(`No request for ${id}`);
-    }
+    if (!request) throw new Error(`No request for ${id}`);
     return request;
   };
   return {
@@ -82,7 +79,7 @@ async function mount({ end = 10_000, start = 1000, ids = ["a", "b"] } = {}) {
     },
     pan: async (start: number) => {
       await act(async () =>
-        useBrowserStore.getState().setRegion({ chromosome: "chr1", start, end: start + 1000 }),
+        useBrowserStore.getState().setRegion({ chromosome: "chr1", start, end: start + 1_000 }),
       );
     },
   };
@@ -93,9 +90,9 @@ describe("browser data lifecycle", () => {
     const t = await mount();
     expect(t.requests).toHaveLength(2);
     expect(t.latest().context.demand).toMatchObject({
-      region: { chromosome: "chr1", start: 0, end: 3000 },
-      visibleRegion: { chromosome: "chr1", start: 1000, end: 2000 },
-      width: 3000,
+      region: { chromosome: "chr1", start: 0, end: 3_000 },
+      visibleRegion: { chromosome: "chr1", start: 1_000, end: 2_000 },
+      width: 3_000,
     });
     expect(t.useBrowserStore.getState().isLoading).toBe(true);
     await t.resolve();
@@ -111,17 +108,17 @@ describe("browser data lifecycle", () => {
   it("reuses the loaded margin, then refreshes before its edge while retaining visible data", async () => {
     const t = await mount({ ids: ["a"] });
     await t.resolve();
-    await t.pan(1200);
+    await t.pan(1_200);
     expect(t.requests).toHaveLength(1);
     expect(t.useBrowserStore.getState().isLoading).toBe(false);
     await act(async () => {
-      t.useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 1600, end: 2600 });
+      t.useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 1_600, end: 2_600 });
       expect(t.useBrowserStore.getState().isLoading).toBe(true);
     });
     expect(t.latest().context.demand.region).toEqual({
       chromosome: "chr1",
       start: 600,
-      end: 3600,
+      end: 3_600,
     });
     expect(t.text()).toBe("a");
     await t.resolve("a", "refreshed");
@@ -130,18 +127,16 @@ describe("browser data lifecycle", () => {
   });
 
   it("reuses data during repeated pans at a chromosome end", async () => {
-    const t = await mount({ ids: ["a"], end: 3000, start: 2000 });
+    const t = await mount({ ids: ["a"], end: 3_000, start: 2_000 });
     await t.resolve();
-    for (const start of [1900, 1950, 2000]) {
-      await t.pan(start);
-    }
+    for (const start of [1_900, 1_950, 2_000]) await t.pan(start);
     expect(t.requests).toHaveLength(1);
     expect(t.text()).toBe("a");
     expect(t.useBrowserStore.getState().isLoading).toBe(false);
   });
 
   it("refetches a zoom when chromosome clipping keeps the fetched region unchanged", async () => {
-    const t = await mount({ ids: ["a"], end: 1000, start: 0 });
+    const t = await mount({ ids: ["a"], end: 1_000, start: 0 });
     const first = t.latest().context.demand;
     await t.resolve();
     await act(async () =>
@@ -164,9 +159,9 @@ describe("browser data lifecycle", () => {
     async (outcome) => {
       const t = await mount({ ids: ["a"] });
       await t.resolve();
-      await t.pan(5000);
+      await t.pan(5_000);
       const stale = t.latest();
-      await t.pan(8000);
+      await t.pan(8_000);
       expect(stale.context.signal?.aborted).toBe(true);
       expect(t.latest().context.signal?.aborted).toBe(false);
       await act(async () =>
@@ -206,7 +201,7 @@ describe("browser data lifecycle", () => {
       expect(t.container.querySelector("dialog")).toBeNull();
       expect(t.text("b")).toBe("b");
       expect(t.useBrowserStore.getState().isLoading).toBe(false);
-      await t.pan(1100);
+      await t.pan(1_100);
       expect(t.requests).toHaveLength(3);
       await t.resolve("a", "recovered");
       expect(t.text()).toBe("recovered");
@@ -219,14 +214,13 @@ describe("browser data lifecycle", () => {
     vi.useFakeTimers();
     const t = await mount({ ids: ["a"] });
     await t.resolve();
-    for (const width of [1500, 2000]) {
+    for (const width of [1_500, 2_000])
       await act(async () => t.useBrowserStore.getState().setTrackWidth(width));
-    }
     expect(t.requests).toHaveLength(1);
     expect(t.text()).toBe("a");
-    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
     expect(t.requests).toHaveLength(2);
-    expect(t.latest().context.demand.width).toBe(6000);
+    expect(t.latest().context.demand.width).toBe(6_000);
     await t.resolve("a", "wide");
     expect(t.text()).toBe("wide");
   });
@@ -235,11 +229,11 @@ describe("browser data lifecycle", () => {
     vi.useFakeTimers();
     const t = await mount({ ids: ["a"] });
     await t.resolve();
-    await act(async () => t.useBrowserStore.getState().setTrackWidth(2000));
-    await t.pan(5000);
-    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    await act(async () => t.useBrowserStore.getState().setTrackWidth(2_000));
+    await t.pan(5_000);
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
     expect(t.requests).toHaveLength(2);
-    expect(t.latest().context.demand.width).toBe(6000);
+    expect(t.latest().context.demand.width).toBe(6_000);
     await t.resolve("a", "wide navigation");
     expect(t.text()).toBe("wide navigation");
   });
@@ -256,8 +250,8 @@ describe("browser data lifecycle", () => {
     expect(t.text()).toBe("dense result");
     const useBrowserStore = createBrowserStore({
       assembly: { id: "other", chromosomes: { chr1: 10_000 } },
-      region: { chromosome: "chr1", start: 1000, end: 2000 },
-      trackWidth: 1000,
+      region: { chromosome: "chr1", start: 1_000, end: 2_000 },
+      trackWidth: 1_000,
     });
     await act(async () =>
       t.root.render(
@@ -284,7 +278,7 @@ describe("browser data lifecycle", () => {
     expect(second.latest().context.resources.get("reader")).toBeUndefined();
     await first.resolve();
     await first.resolve("b");
-    await first.pan(5000);
+    await first.pan(5_000);
     expect(first.latest().context.resources.get("reader")).toBe(reader);
     await first.resolve("a", "reused reader");
     expect(first.text()).toBe("reused reader");
@@ -305,7 +299,7 @@ describe("browser data lifecycle", () => {
     await act(async () => t.useTrackStore.getState().setTracks([t.track("a")]));
     expect(t.requests).toHaveLength(1);
     expect(t.text()).toBe("a");
-    await t.pan(5000);
+    await t.pan(5_000);
     expect(t.latest().context.resources.get("reader")).toBe("original");
     const old = t.latest();
     await act(async () =>

@@ -1,8 +1,6 @@
 import { createStore } from "zustand/vanilla";
-import { CollectionsRequestError } from "./client";
-import type { CollectionsClient } from "./client";
-import { readLibraryCollection } from "./library";
-import type { LibraryTrack } from "./library";
+import { CollectionsRequestError, type CollectionsClient } from "./client";
+import { readLibraryCollection, type LibraryTrack } from "./library";
 import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */
@@ -147,17 +145,13 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       set({
         collections: collections
           .flatMap((collection) => {
-            if (deleted.has(collection.id)) {
-              return [];
-            }
+            if (deleted.has(collection.id)) return [];
             const gone = new Set(
               hidden.flatMap((each) =>
                 each.kind === "tracks" && each.collectionId === collection.id ? each.ids : [],
               ),
             );
-            if (gone.size === 0) {
-              return [collection];
-            }
+            if (gone.size === 0) return [collection];
             return [{ ...collection, tracks: collection.tracks.filter(({ id }) => !gone.has(id)) }];
           })
           // The default collection is where saved tracks land, so it stays at the end of the
@@ -239,15 +233,11 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
      */
     function confirmPending({ keepalive = false } = {}): Promise<void> {
       const deleting = pending;
-      if (!deleting) {
-        return Promise.resolve();
-      }
+      if (!deleting) return Promise.resolve();
       pending = undefined;
       undoNotice = undefined;
       sending.add(deleting);
-      if (keepalive) {
-        return send(deleting, true);
-      }
+      if (keepalive) return send(deleting, true);
       sent = sent.then(() => send(deleting, false));
       return sent;
     }
@@ -283,9 +273,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
     /** Load one Library collection's tracks, or join the load under way or done. */
     function loadLibraryCollection(id: string) {
       const started = libraryLoads.get(id);
-      if (started) {
-        return started;
-      }
+      if (started) return started;
       const settle = (load: LibraryLoad) =>
         set((state) => ({ library: { ...state.library, [id]: load } }));
       settle({ status: "loading" });
@@ -322,16 +310,12 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
 
       async loadLibrary(ids) {
         const loads = await Promise.all(ids.map(loadLibraryCollection));
-        if (loads.some((tracks) => tracks === undefined)) {
-          return undefined;
-        }
+        if (loads.some((tracks) => tracks === undefined)) return undefined;
         return loads.flatMap((tracks) => tracks ?? []);
       },
 
       async findLibraryOrigins(files, signal) {
-        if (files.length === 0) {
-          return {};
-        }
+        if (files.length === 0) return {};
         try {
           return (await client.libraryOrigins(assembly, [...files], signal)).origins;
         } catch {
@@ -448,9 +432,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         const run = undoNotice;
         undoNotice = undefined;
         set({ notice: undefined });
-        if (!run) {
-          return;
-        }
+        if (!run) return;
         try {
           const message = (await run()) ?? "Restored";
           set({

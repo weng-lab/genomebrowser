@@ -1,7 +1,6 @@
 "use client";
 
-import Alert from "@mui/material/Alert";
-import type { AlertColor } from "@mui/material/Alert";
+import Alert, { type AlertColor } from "@mui/material/Alert";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 import { Button } from "./Button";

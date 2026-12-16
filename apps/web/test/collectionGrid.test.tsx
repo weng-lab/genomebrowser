@@ -2,15 +2,13 @@
 
 import { useGridApiRef } from "@mui/x-data-grid-premium";
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { CollectionsProvider, CollectionsScope } from "../features/collections/CollectionsProvider";
 import { TrackGrid } from "../features/collections/components/CollectionGrids";
 import type { TrackActions } from "../features/collections/components/TrackMenus";
 import type { MetadataRecord } from "../features/browser/trackMetadata";
-import { libraryTrackRow, metadataColumns } from "../features/collections/views";
-import type { TrackRow } from "../features/collections/views";
+import { libraryTrackRow, metadataColumns, type TrackRow } from "../features/collections/views";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -102,9 +100,7 @@ function row(label: string) {
   const found = [...document.querySelectorAll<HTMLElement>('[role="row"]')].find((each) =>
     each.textContent.includes(label),
   );
-  if (!found) {
-    throw new Error(`No row shows ${label}`);
-  }
+  if (!found) throw new Error(`No row shows ${label}`);
   return found;
 }
 

@@ -27,9 +27,7 @@ export function ManagementControls({
     { onClick: onSortTracks, label: "Sort tracks", icon: <SortIcon /> },
     { onClick: onDownloadImage, label: "Download image", icon: <DownloadIcon /> },
   ].filter((action) => action.onClick);
-  if (!actions.length && !managementActions) {
-    return null;
-  }
+  if (!actions.length && !managementActions) return null;
   return (
     <LabeledGroup title="Manage">
       <Stack

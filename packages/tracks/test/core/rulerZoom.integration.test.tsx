@@ -83,7 +83,7 @@ it.each(["pointerup", "pointercancel", "Escape", "blur"])(
   async (finishEvent) => {
     const region = { chromosome: "chr1", start: 100, end: 1100 };
     const browserStore = createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 10_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 10000 } },
       region,
       marginWidth: 100,
       trackWidth: 1000,
@@ -136,13 +136,10 @@ it.each(["pointerup", "pointercancel", "Escape", "blur"])(
       expect(container.querySelector("[data-selection-overlay]")).not.toBeNull();
       expect(browserStore.getState().selectionMode).toBe("zoom");
       await act(async () => {
-        if (finishEvent === "Escape") {
+        if (finishEvent === "Escape")
           document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-        } else if (finishEvent === "blur") {
-          window.dispatchEvent(new Event("blur"));
-        } else {
-          document.dispatchEvent(new MouseEvent(finishEvent, { clientX: 400, clientY: 10 }));
-        }
+        else if (finishEvent === "blur") window.dispatchEvent(new Event("blur"));
+        else document.dispatchEvent(new MouseEvent(finishEvent, { clientX: 400, clientY: 10 }));
       });
       expect(browserStore.getState().selectionMode).toBe("zoom");
       expect(browserStore.getState().region).toEqual(

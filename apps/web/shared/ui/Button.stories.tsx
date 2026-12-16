@@ -4,8 +4,7 @@ import Download from "@mui/icons-material/Download";
 import Stack from "@mui/material/Stack";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
-import { Button } from "./Button";
-import type { ButtonVariant } from "./Button";
+import { Button, type ButtonVariant } from "./Button";
 
 // One spy for every button in the stories, so the Actions panel logs their clicks.
 const onClick = fn();

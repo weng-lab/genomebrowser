@@ -1,5 +1,4 @@
-import { closestCenter, pointerWithin } from "@dnd-kit/core";
-import type { CollisionDetection } from "@dnd-kit/core";
+import { closestCenter, pointerWithin, type CollisionDetection } from "@dnd-kit/core";
 
 /**
  * Drops a dragged tab on the tab under the pointer, or, between or beyond tabs, on the tab
@@ -10,13 +9,9 @@ import type { CollisionDetection } from "@dnd-kit/core";
  */
 export const closestToPointer: CollisionDetection = (args) => {
   const pointer = args.pointerCoordinates;
-  if (!pointer) {
-    return closestCenter(args);
-  }
+  if (!pointer) return closestCenter(args);
   const under = pointerWithin(args);
-  if (under.length > 0) {
-    return under;
-  }
+  if (under.length > 0) return under;
   const { x, y } = pointer;
   return closestCenter({
     ...args,

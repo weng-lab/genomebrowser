@@ -30,8 +30,8 @@ import {
   snvSignificances,
   variantLengthLimits,
   variantTypes,
+  type ClinVarConfig,
 } from "./schema";
-import type { ClinVarConfig } from "./schema";
 
 type Settings = TrackSettingsProps<ClinVarConfig, ClinVarItem>;
 
@@ -255,9 +255,7 @@ function MultiSetting<T extends string>({
         multiple
         value={value}
         onChange={({ target }) => {
-          if (typeof target.value !== "string") {
-            onChange(target.value);
-          }
+          if (typeof target.value !== "string") onChange(target.value);
         }}
         renderValue={(selected) => selected.map((key) => labels.get(key) ?? key).join(", ")}
       >

@@ -2,8 +2,8 @@ import { useEffect, useId } from "react";
 import {
   SETTINGS_MODAL_VIEWPORT_INSET,
   useDraggableSettingsModal,
+  type DraggableSettingsModalResult,
 } from "./useDraggableSettingsModal";
-import type { DraggableSettingsModalResult } from "./useDraggableSettingsModal";
 import { getReadableTextColor } from "./settingsColor";
 import { PinGlyph, RemoveGlyph, useTrackSettingsActions } from "./trackSettingsActions";
 import type { SettingsModalProps } from "./types";
@@ -19,9 +19,7 @@ export function DefaultSettingsModal({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeSettings();
-      }
+      if (event.key === "Escape") closeSettings();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
@@ -58,14 +56,10 @@ function SettingsModalHeader({
 }) {
   const { title, color, isPinned, pinLabel, isInteractionBlocked, togglePin, remove } =
     useTrackSettingsActions(trackId);
-  if (!title || !color) {
-    return null;
-  }
+  if (!title || !color) return null;
 
   const handleRemove = () => {
-    if (remove().ok) {
-      closeSettings();
-    }
+    if (remove().ok) closeSettings();
   };
 
   const gatedButtonStyle = {

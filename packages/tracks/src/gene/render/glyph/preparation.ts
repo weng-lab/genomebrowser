@@ -1,9 +1,10 @@
-import { createCompositeGeneGeometry, createGeneTranscriptGeometry } from "./geometry";
-import type {
-  CompositeGeneExonPart,
-  CompositeGeneIntronRun,
-  GeneExonPart,
-  GeneIntronPart,
+import {
+  createCompositeGeneGeometry,
+  createGeneTranscriptGeometry,
+  type CompositeGeneExonPart,
+  type CompositeGeneIntronRun,
+  type GeneExonPart,
+  type GeneIntronPart,
 } from "./geometry";
 import type { GeneGlyphGeometry, GeneGlyphPartId } from "./GeneGlyph";
 import type { GeneInteractionTarget } from "../../interactions";

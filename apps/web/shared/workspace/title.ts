@@ -1,5 +1,4 @@
-import { createContext } from "react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 
 /** What the workspace shows in every page's title row, whatever the page. */
 export type WorkspaceTitle = {

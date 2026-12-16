@@ -25,7 +25,7 @@ it("uses the coarsest level with two summaries per pixel and switches to raw val
 
   // At two pixels the 2,624-base level fits exactly. Its first bin combines three 656-base bins.
   const coarse = await bigWigModule.fetch({ ...context, demand });
-  expect(coarse[0]).toMatchObject({ kind: "summary", start: 0, end: 1968, mean: 346.25 / 800 });
+  expect(coarse[0]).toMatchObject({ kind: "summary", start: 0, end: 1_968, mean: 346.25 / 800 });
   const finer = await bigWigModule.fetch({ ...context, demand: { ...demand, width: 3 } });
   expect(finer[0]).toMatchObject({ kind: "summary", start: 0, end: 656, mean: -6.25 / 281 });
 
@@ -40,9 +40,7 @@ it("uses the coarsest level with two summaries per pixel and switches to raw val
   await expect(bigWigModule.fetch({ ...context, demand: zoomedIn })).resolves.toEqual([
     { kind: "value", chromosome: "chr1", start: 0, end: 25, value: -4.5 },
   ]);
-  for (const [, init] of request.mock.calls) {
-    expect(init?.signal).toBe(signal);
-  }
+  for (const [, init] of request.mock.calls) expect(init?.signal).toBe(signal);
 });
 
 it("reuses each source's file header within one track and opens it afresh for another", async () => {

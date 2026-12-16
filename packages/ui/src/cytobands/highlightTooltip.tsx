@@ -1,8 +1,6 @@
-import { formatDisplayRegion } from "@weng-lab/genomebrowser";
-import type { Highlight } from "@weng-lab/genomebrowser";
+import { formatDisplayRegion, type Highlight } from "@weng-lab/genomebrowser";
 import { useTheme } from "@mui/material/styles";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { renderedHighlight } from "./highlightLayer";
 
@@ -43,9 +41,7 @@ export function HighlightTooltip({
   });
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
+    if (typeof window === "undefined") return;
     const updateViewport = () => setViewport(getViewportSize());
     updateViewport();
     window.addEventListener("resize", updateViewport);
@@ -54,9 +50,7 @@ export function HighlightTooltip({
 
   useLayoutEffect(() => {
     const content = contentRef.current;
-    if (!content) {
-      return;
-    }
+    if (!content) return;
 
     const measure = () => {
       const fallback: tooltipBounds = {
@@ -97,9 +91,7 @@ export function HighlightTooltip({
     };
   }, [label, rendered.highlight, renderHighlightTooltip]);
 
-  if (typeof document === "undefined" || !document.body) {
-    return null;
-  }
+  if (typeof document === "undefined" || !document.body) return null;
 
   const maximumWidth = Math.max(0, viewport.width - viewportMargin * 2);
   const maximumHeight = Math.max(0, viewport.height - viewportMargin * 2);
@@ -182,9 +174,7 @@ export function HighlightTooltip({
 }
 
 function getViewportSize(): viewportSize {
-  if (typeof window === "undefined") {
-    return { width: 0, height: 0 };
-  }
+  if (typeof window === "undefined") return { width: 0, height: 0 };
   return {
     width: Math.max(0, window.innerWidth),
     height: Math.max(0, window.innerHeight),

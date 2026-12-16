@@ -1,5 +1,4 @@
-import { frequencySources } from "./schema";
-import type { DbSnpConfig, DbSnpVariant } from "./schema";
+import { frequencySources, type DbSnpConfig, type DbSnpVariant } from "./schema";
 
 // UCSC bigDbSnp colorFromSoTerm in hgTracks/variation.c.
 const black = "#000000";
@@ -125,18 +124,10 @@ export function hasFilters(config: DbSnpConfig) {
 
 export function variantPasses(item: DbSnpVariant, config: DbSnpConfig) {
   const selected = config.minMaf === 0 ? undefined : frequency(item, config.frequencySource);
-  if (config.minMaf > 0 && (selected === undefined || selected.maf < config.minMaf)) {
-    return false;
-  }
-  if (config.classes.length && !config.classes.includes(item.class)) {
-    return false;
-  }
-  if (config.consequences.length && !config.consequences.includes(item.maxFuncImpact)) {
-    return false;
-  }
-  if (!config.properties.length) {
-    return true;
-  }
+  if (config.minMaf > 0 && (selected === undefined || selected.maf < config.minMaf)) return false;
+  if (config.classes.length && !config.classes.includes(item.class)) return false;
+  if (config.consequences.length && !config.consequences.includes(item.maxFuncImpact)) return false;
+  if (!config.properties.length) return true;
   const notes = new Set(item.ucscNotes);
   return config.properties.some((property) =>
     property === "multiallelic" ? item.altCount > 1 : notes.has(property),

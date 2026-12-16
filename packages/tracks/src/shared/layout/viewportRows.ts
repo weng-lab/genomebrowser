@@ -28,11 +28,8 @@ export function packViewportRows<T>(
       const last = placed.at(-1);
       return !last || last.bounds.end + gap <= measured.bounds.start;
     });
-    if (row) {
-      row.push(measured);
-    } else {
-      rows.push([measured]);
-    }
+    if (row) row.push(measured);
+    else rows.push([measured]);
   }
   const visibleRowCount = rows.length;
   // Overscan may fit on either side of a visible item. It never increases the track height.
@@ -40,18 +37,13 @@ export function packViewportRows<T>(
     const row = rows.find((candidate) =>
       candidate.every((placed) => separated(placed.bounds, measured.bounds, gap)),
     );
-    if (row) {
-      row.push(measured);
-    } else {
-      rows.push([measured]);
-    }
+    if (row) row.push(measured);
+    else rows.push([measured]);
   }
 
   return {
     rows: rows.map((row) => {
-      if (outside.length) {
-        row.sort(compareMeasured);
-      }
+      if (outside.length) row.sort(compareMeasured);
       return row.map(({ item }) => item);
     }),
     visibleRowCount,
@@ -86,9 +78,7 @@ export function fullViewportRows<T>(
 export function indexRows<T>(rows: readonly (readonly T[])[]) {
   const indexes = new Map<T, number>();
   rows.forEach((row, index) => {
-    for (const item of row) {
-      indexes.set(item, index);
-    }
+    for (const item of row) indexes.set(item, index);
   });
   return indexes;
 }

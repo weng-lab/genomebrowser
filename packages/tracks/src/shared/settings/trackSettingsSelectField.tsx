@@ -1,6 +1,5 @@
 import MenuItem from "@mui/material/MenuItem";
-import TextField from "@mui/material/TextField";
-import type { TextFieldProps } from "@mui/material/TextField";
+import TextField, { type TextFieldProps } from "@mui/material/TextField";
 
 export function TrackSettingsSelectField<Option extends string>({
   label,
@@ -31,9 +30,7 @@ export function TrackSettingsSelectField<Option extends string>({
       sx={sx}
       onChange={(event) => {
         const option = options.find((candidate) => candidate === event.target.value);
-        if (option !== undefined) {
-          onChange(option);
-        }
+        if (option !== undefined) onChange(option);
       }}
     >
       {options.map((option) => (

@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import type { ReactNode } from "react";
-import { exportBrowserImage, getDefaultImageFilename } from "@weng-lab/genomebrowser";
-import type { BrowserImage, GenomeBrowserStores } from "@weng-lab/genomebrowser";
-import { runBrowserCommands } from "../../platform/commands";
-import type { CommandRunner } from "../../platform/commands";
+import { useCallback, useState, type ReactNode } from "react";
+import {
+  exportBrowserImage,
+  getDefaultImageFilename,
+  type BrowserImage,
+  type GenomeBrowserStores,
+} from "@weng-lab/genomebrowser";
+import { runBrowserCommands, type CommandRunner } from "../../platform/commands";
 import { useBrowserSvgRef } from "./BrowserSvg";
-import { browserCommands } from "./commands";
-import type { BrowserCommandApp } from "./commands";
+import { browserCommands, type BrowserCommandApp } from "./commands";
 import { ImagePreviewDialog } from "./components/ImagePreviewDialog";
 import { addTracksFromUrls } from "./urlTracks";
 

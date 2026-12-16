@@ -3,8 +3,7 @@
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 import { z } from "zod";
 import { createBrowserStore } from "../../src/browser/state/browserStore";
@@ -17,9 +16,7 @@ import { defineTrackModule } from "../../src/modules/defineTrackModule";
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 afterEach(async () => {
-  if (root) {
-    await act(async () => root?.unmount());
-  }
+  if (root) await act(async () => root?.unmount());
   container?.remove();
   root = undefined;
   container = undefined;
@@ -56,9 +53,7 @@ it("disables pinned move controls and moves other tracks only within the unpinne
   const control = (id: string, position: number) => {
     const label = position === 1 ? `Move ${id} to top` : `Move ${id} to bottom`;
     const element = container?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
-    if (!element) {
-      throw new Error("Control not found");
-    }
+    if (!element) throw new Error("Control not found");
     return element;
   };
   for (const id of ["a", "b"]) {

@@ -8,28 +8,25 @@ import LayersOutlined from "@mui/icons-material/LayersOutlined";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import { DataGridPremium, GRID_CHECKBOX_SELECTION_COL_DEF } from "@mui/x-data-grid-premium";
-import type {
-  GridColDef,
-  GridColumnVisibilityModel,
-  GridRowSelectionModel,
-  GridSlotsComponentsProps,
-  useGridApiRef,
+import {
+  DataGridPremium,
+  GRID_CHECKBOX_SELECTION_COL_DEF,
+  type GridColDef,
+  type GridColumnVisibilityModel,
+  type GridRowSelectionModel,
+  type GridSlotsComponentsProps,
+  type useGridApiRef,
 } from "@mui/x-data-grid-premium";
-import { useId, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { IconButton } from "../../../shared/ui/IconButton";
 import { MoreActionsButton } from "../../../shared/ui/MoreActionsButton";
 import { useCollections } from "../CollectionsProvider";
 import type { LibraryCollection } from "../library";
 import type { Collection } from "../schema";
-import { addLabel } from "../sessionTracks";
-import type { SessionTracks } from "../sessionTracks";
-import { metadataColumns, metadataValue } from "../views";
-import type { MetadataColumn, TrackRow } from "../views";
-import { TrackMenu } from "./TrackMenus";
-import type { TrackActions } from "./TrackMenus";
+import { addLabel, type SessionTracks } from "../sessionTracks";
+import { metadataColumns, metadataValue, type MetadataColumn, type TrackRow } from "../views";
+import { TrackMenu, type TrackActions } from "./TrackMenus";
 
 /** The grid the page's header controls, such as its Filter button. */
 export type GridApiRef = ReturnType<typeof useGridApiRef>;
@@ -116,10 +113,8 @@ function inSessionColumn(
     align: "center",
     headerAlign: "center",
     renderCell: ({ row, rowNode }) => {
-      if (rowNode.type !== "leaf") {
-        return null;
-      }
-      if (row.inSession) {
+      if (rowNode.type !== "leaf") return null;
+      if (row.inSession)
         return (
           <IconButton
             size="small"
@@ -131,7 +126,6 @@ function inSessionColumn(
             <CheckCircle fontSize="small" />
           </IconButton>
         );
-      }
       return (
         <IconButton
           size="small"
@@ -162,7 +156,7 @@ function metadataColumn({ name, type, values }: MetadataColumn): GridColDef<Trac
   // The grid asks group rows too, which have no track.
   const value = (row: Partial<TrackRow>) =>
     row.entry ? metadataValue(row.entry, name) : undefined;
-  if (type === "number") {
+  if (type === "number")
     return {
       ...column,
       type: "number",
@@ -170,7 +164,6 @@ function metadataColumn({ name, type, values }: MetadataColumn): GridColDef<Trac
       headerAlign: "left",
       valueGetter: (_, row) => value(row),
     };
-  }
   return {
     ...column,
     ...(values && { type: "singleSelect", valueOptions: values }),
@@ -290,7 +283,7 @@ export function TrackGrid({
       },
     ];
     // The Library's tracks all come from it.
-    if (sourceId) {
+    if (sourceId)
       columns.push({
         field: "source",
         headerName: "Origin",
@@ -299,9 +292,8 @@ export function TrackGrid({
         type: "singleSelect",
         valueOptions: ["Custom", "Library"],
       });
-    }
     columns.push(...fields.map(metadataColumn));
-    if (signedIn) {
+    if (signedIn)
       columns.push({
         ...actionsColumn,
         renderCell: ({ row, rowNode }) =>
@@ -314,7 +306,6 @@ export function TrackGrid({
             />
           ),
       });
-    }
     return columns.map((column) => ({ ...column, pinnable: false }));
   }, [session, onRemoveFromSession, tracks, sourceId, fields, signedIn, menuRow, menuId]);
   // The grid's own selection, which adds the groups whose tracks are all selected, so their
@@ -332,9 +323,7 @@ export function TrackGrid({
     gridSelection && sameIds(gridSelection.tracks, selected) ? gridSelection.model : tracksModel;
   // Only a change of tracks goes to the page, or adding groups would answer it every time.
   const select = (ids: string[]) => {
-    if (!sameIds(ids, selected)) {
-      onSelect(ids);
-    }
+    if (!sameIds(ids, selected)) onSelect(ids);
   };
   const columnVisibilityModel = useMemo(
     () => ({
@@ -627,7 +616,7 @@ export function LibraryGrid({
       ),
     },
   ];
-  if (showGroup) {
+  if (showGroup)
     columns.push({
       field: "group",
       headerName: "Group",
@@ -637,7 +626,6 @@ export function LibraryGrid({
       valueOptions: valuesOf(collections, ({ group }) => group.name),
       valueGetter: (_, row) => row.group.name,
     });
-  }
   columns.push(
     { field: "description", headerName: "Description", flex: 3, minWidth: 240 },
     {

@@ -2,8 +2,7 @@ import { useMemo } from "react";
 import type { GenomicRegion } from "../../genome/region";
 import { TrackRow } from "./TrackRow";
 import type { TrackLayout } from "./layout/trackLayout";
-import { TrackStackContext } from "./trackStackContext";
-import type { TrackStackContextValue } from "./trackStackContext";
+import { TrackStackContext, type TrackStackContextValue } from "./trackStackContext";
 
 export function TrackStack({
   trackLayouts,

@@ -1,5 +1,4 @@
-import { useId, useState } from "react";
-import type { RefObject } from "react";
+import { useId, useState, type RefObject } from "react";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
@@ -7,8 +6,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
 import type { BrowserStoreInstance } from "@weng-lab/genomebrowser";
-import { DownloadImageFormParts } from "./downloadImageForm";
-import type { DownloadImageChoices } from "./downloadImageForm";
+import { DownloadImageFormParts, type DownloadImageChoices } from "./downloadImageForm";
 
 export type DownloadImageDialogProps = {
   browserStore: BrowserStoreInstance;

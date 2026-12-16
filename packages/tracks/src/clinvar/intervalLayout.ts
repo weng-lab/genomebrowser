@@ -7,8 +7,8 @@ import {
   labeledBounds,
   packViewportRows,
   placeIntervalLabel,
+  type IntervalLabel,
 } from "../shared/layout";
-import type { IntervalLabel } from "../shared/layout";
 import { intersectsRegionIncludingInsertions } from "../shared/viewport";
 import type { ClinVarItem, ClinVarVariant } from "./fetch";
 import { mergesSpanningCnvs, spansViewport } from "./filters";
@@ -44,9 +44,7 @@ export function layoutClinVarIntervals(
   const viewLeft = x(viewport.start);
   const viewRight = x(viewport.end);
   const glyphs = source.flatMap(({ item, color }): Glyph[] => {
-    if (!intersectsRegionIncludingInsertions(item, region)) {
-      return [];
-    }
+    if (!intersectsRegionIncludingInsertions(item, region)) return [];
     const visible = intersectsRegionIncludingInsertions(item, viewport);
     const start =
       item.start === viewport.end && item.start === item.end
@@ -87,9 +85,7 @@ export function layoutClinVarIntervals(
     return [glyph];
   });
 
-  if (display === "dense") {
-    return { rows: [glyphs], visibleRowCount: 1, rowHeight, fontSize, x };
-  }
+  if (display === "dense") return { rows: [glyphs], visibleRowCount: 1, rowHeight, fontSize, x };
   const packed =
     display === "full"
       ? fullViewportRows(glyphs, isVisible)
@@ -98,9 +94,7 @@ export function layoutClinVarIntervals(
 }
 
 export function variantLabel(item: Variant, dataset: ClinVarConfig["dataset"]) {
-  if (item.kind === "merged") {
-    return `Merged ${item.variants.length} items`;
-  }
+  if (item.kind === "merged") return `Merged ${item.variants.length} items`;
   return dataset === "clinvarMain" ? item._label || item.name : item.name;
 }
 

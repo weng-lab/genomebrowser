@@ -11,8 +11,7 @@ import { ModalDialog } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { useCollections } from "../CollectionsProvider";
-import { defaultCollectionName } from "../schema";
-import type { NewTrack } from "../schema";
+import { defaultCollectionName, type NewTrack } from "../schema";
 import { trackFile } from "../trackFile";
 import { entryFromTrack } from "../views";
 
@@ -40,9 +39,7 @@ export function SaveSessionTracksDialog({
   };
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
-    if (!open) {
-      pending.current?.abort();
-    }
+    if (!open) pending.current?.abort();
   }, [open]);
   const startSave = () => {
     pending.current = new AbortController();
@@ -95,9 +92,7 @@ function SaveForm({ trackStore, startSave, onClose }: SaveFormProps) {
         files.flatMap((file) => file ?? []),
         signal,
       );
-      if (signal.aborted) {
-        return;
-      }
+      if (signal.aborted) return;
       if (!origins) {
         setError("Couldn’t check which tracks came from the Library. Try again.");
         return;
@@ -113,9 +108,7 @@ function SaveForm({ trackStore, startSave, onClose }: SaveFormProps) {
     } finally {
       setSaving(false);
     }
-    if (saved) {
-      onClose();
-    }
+    if (saved) onClose();
   };
 
   const options = [
@@ -158,11 +151,8 @@ function SaveForm({ trackStore, startSave, onClose }: SaveFormProps) {
             checked={!unchecked.has(base.id)}
             onChange={(checked) => {
               const next = new Set(unchecked);
-              if (checked) {
-                next.delete(base.id);
-              } else {
-                next.add(base.id);
-              }
+              if (checked) next.delete(base.id);
+              else next.add(base.id);
               setUnchecked(next);
             }}
           />

@@ -8,9 +8,7 @@ export const DynseqTooltip: TrackTooltipComponent<DynseqItem, DynseqConfig> = ({
   item,
   context,
 }) => {
-  if (!("base" in item)) {
-    return <BigWigTooltip item={item} context={context} />;
-  }
+  if (!("base" in item)) return <BigWigTooltip item={item} context={context} />;
   return (
     <TrackTooltip
       title={item.base.toUpperCase()}

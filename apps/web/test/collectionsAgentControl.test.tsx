@@ -2,14 +2,12 @@
 
 // Import first: it mocks the Next.js router before the app's modules load.
 import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
-import { renderWithProbe } from "@weng-lab/render-probe";
-import type { Probe } from "@weng-lab/render-probe";
+import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import { snapshot } from "../features/sessions/storeSnapshot";
-import { installSessionServer } from "./sessionServer";
-import type { SessionServer } from "./sessionServer";
+import { installSessionServer, type SessionServer } from "./sessionServer";
 import { trackFiles } from "./trackFiles";
 
 // Kept apart from remoteControl.test.tsx: the Collections page adds enough CSS rules that jsdom's
@@ -24,9 +22,7 @@ class Stream extends EventTarget {
   constructor(url: string) {
     super();
     this.url = new URL(url, "http://localhost").pathname;
-    if (this.url.endsWith("/commands")) {
-      Stream.opened.push(this);
-    }
+    if (this.url.endsWith("/commands")) Stream.opened.push(this);
   }
   close() {}
   send(command: object) {

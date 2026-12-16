@@ -69,8 +69,6 @@ function getActiveCollectionSelection(
   activeCollection: TrackSelectCollectionRecord | undefined,
   selectedByCollection: SelectedByCollection,
 ) {
-  if (!activeCollection) {
-    return new Set<string>();
-  }
+  if (!activeCollection) return new Set<string>();
   return selectedByCollection.get(activeCollection.id) ?? new Set<string>();
 }

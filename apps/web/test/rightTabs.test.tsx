@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, useState } from "react";
-import { createRoot, hydrateRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -83,9 +82,7 @@ function Opener() {
 let items = new Set(["a", "b"]);
 const buildItemTab = (id: string) => {
   const item = id.startsWith("item/") ? id.slice("item/".length) : undefined;
-  if (!item || !items.has(item)) {
-    return undefined;
-  }
+  if (!item || !items.has(item)) return undefined;
   return { id, title: `Item ${item}`, icon: <span />, children: <Counter name={`Item ${item}`} /> };
 };
 

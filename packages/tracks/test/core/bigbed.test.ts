@@ -12,7 +12,7 @@ const url = "https://example.org/peaks.bb";
 const datasets = [{ name: "Sample", url }];
 const region = { chromosome: "chr1", start: 100, end: 200 };
 const demand = {
-  assembly: { id: "test", chromosomes: { chr1: 1000 } },
+  assembly: { id: "test", chromosomes: { chr1: 1_000 } },
   region,
   visibleRegion: region,
   width: 100,
@@ -88,9 +88,7 @@ describe("BigBed column selection", () => {
       const error = await bigBedModule
         .fetch({ track, demand, resources: createResources() })
         .catch((error: unknown) => error);
-      if (!(error instanceof Error)) {
-        throw new Error("Expected a schema error");
-      }
+      if (!(error instanceof Error)) throw new Error("Expected a schema error");
       expect(error.cause).toBeInstanceOf(BigBedParseError);
       expect(error.message).toContain(`Column 9 (color): received "${value}"`);
       expect(error.message).toContain(detail);

@@ -7,8 +7,11 @@ import {
   libraryOriginsSchema,
   movedTracksSchema,
   removedTracksSchema,
+  type CollectionsErrorCode,
+  type CreateCollectionInput,
+  type NewTrack,
+  type TrackEntry,
 } from "./schema";
-import type { CollectionsErrorCode, CreateCollectionInput, NewTrack, TrackEntry } from "./schema";
 
 /**
  * A failed collections request. `UNAVAILABLE` covers network failures, server errors, and
@@ -52,9 +55,7 @@ export function createCollectionsClient(base = "/api") {
       });
       parsed = response.status === 204 ? null : await response.json();
     } catch (error) {
-      if (signal?.aborted) {
-        throw error;
-      }
+      if (signal?.aborted) throw error;
       throw unavailable();
     }
     if (!response.ok) {
@@ -64,9 +65,7 @@ export function createCollectionsClient(base = "/api") {
         : unavailable();
     }
     const result = schema.safeParse(parsed);
-    if (!result.success) {
-      throw unavailable();
-    }
+    if (!result.success) throw unavailable();
     return result.data;
   }
 

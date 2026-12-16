@@ -1,7 +1,6 @@
 "use client";
 
-import { createContext, useContext, useLayoutEffect, useState } from "react";
-import type { ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { Side } from "../types";
@@ -59,14 +58,10 @@ function saveWidthWhenSettled(store: ReturnType<typeof createPanelState>): () =>
     saveWidth(store.getState().rightWidth);
   };
   const saveUnsaved = () => {
-    if (pending !== undefined) {
-      save();
-    }
+    if (pending !== undefined) save();
   };
   const unsubscribe = store.subscribe((state, previous) => {
-    if (state.rightWidth === previous.rightWidth) {
-      return;
-    }
+    if (state.rightWidth === previous.rightWidth) return;
     clearTimeout(pending);
     pending = setTimeout(save, SAVE_WIDTH_DELAY_MS);
   });
@@ -89,17 +84,14 @@ export function PanelStateProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const saved = readSavedWidth();
     const { minWidth, maxWidth } = sidePanelSizes.right;
-    if (saved !== undefined) {
+    if (saved !== undefined)
       store.getState().setWidth("right", Math.min(maxWidth, Math.max(minWidth, saved)));
-    }
     return saveWidthWhenSettled(store);
   }, [store]);
   return <PanelStateContext value={store}>{children}</PanelStateContext>;
 }
 export function usePanelState<T>(selector: (state: PanelState) => T): T {
   const store = useContext(PanelStateContext);
-  if (!store) {
-    throw new Error("WorkspacePage must be rendered inside Workspace");
-  }
+  if (!store) throw new Error("WorkspacePage must be rendered inside Workspace");
   return useStore(store, selector);
 }

@@ -11,7 +11,7 @@ export default [
   {
     description: "Preserves an explicitly zero-based, half-open interval as numeric coordinates.",
     prompt: "Go to the zero-based, half-open interval [7661778, 7687538) on chr17.",
-    region: { chromosome: "chr17", start: 7_661_778, end: 7_687_538 },
+    region: { chromosome: "chr17", start: 7661778, end: 7687538 },
   },
 ].map(({ description, prompt, region }) =>
   defineEval({

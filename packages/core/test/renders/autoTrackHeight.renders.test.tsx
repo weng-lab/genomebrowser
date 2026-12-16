@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
-import { renderWithProbe } from "@weng-lab/render-probe";
-import type { Probe } from "@weng-lab/render-probe";
+import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { afterEach, expect, it } from "vitest";
 import { z } from "zod";
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
@@ -36,7 +35,7 @@ afterEach(() => {
 it("shares automatic height without competing when browser row counts differ", async () => {
   const createView = () =>
     createBrowserStore({
-      assembly: { id: "test", chromosomes: { chr1: 10_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 10000 } },
       region: { chromosome: "chr1", start: 0, end: 1000 },
       trackWidth: 1000,
     });

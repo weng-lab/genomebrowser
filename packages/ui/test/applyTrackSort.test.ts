@@ -1,9 +1,12 @@
-import { createTrackStore, defineTrackModule } from "@weng-lab/genomebrowser";
-import type { TrackMetadata } from "@weng-lab/genomebrowser";
+import { createTrackStore, defineTrackModule, type TrackMetadata } from "@weng-lab/genomebrowser";
 import { expect, it } from "vitest";
 import { z } from "zod";
-import { applyTrackSort } from "../src/lib";
-import type { TrackSortDirection, TrackSortOption, TrackSortValue } from "../src/lib";
+import {
+  applyTrackSort,
+  type TrackSortDirection,
+  type TrackSortOption,
+  type TrackSortValue,
+} from "../src/lib";
 
 const signalModule = defineTrackModule({
   type: "signal",

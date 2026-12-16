@@ -2,10 +2,19 @@
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderWithProbe } from "@weng-lab/render-probe";
-import { GenomeBrowser, createBrowserStore, createTrackStore, hg38 } from "@weng-lab/genomebrowser";
-import type { TrackFetchContext } from "@weng-lab/genomebrowser";
-import { clinGenModule, createClinGenTrackSet } from "@weng-lab/genomebrowser-tracks/clingen";
-import type { ClinGenConfig, ClinGenDisplay } from "@weng-lab/genomebrowser-tracks/clingen";
+import {
+  GenomeBrowser,
+  createBrowserStore,
+  createTrackStore,
+  hg38,
+  type TrackFetchContext,
+} from "@weng-lab/genomebrowser";
+import {
+  clinGenModule,
+  createClinGenTrackSet,
+  type ClinGenConfig,
+  type ClinGenDisplay,
+} from "@weng-lab/genomebrowser-tracks/clingen";
 import { clinGenFiles, serveClinGen } from "../fixtures/clingen";
 import { mountTrack } from "../mountTrack";
 import { exportTrackSvg } from "../exportTrackSvg";
@@ -13,7 +22,7 @@ import { createResources } from "../trackResources";
 
 const region = { chromosome: "chr17", start: 43_000_000, end: 43_100_000 };
 const zoomed = { ...region, start: 43_050_000, end: 43_051_000 };
-const empty = { ...region, start: 0, end: 1000 };
+const empty = { ...region, start: 0, end: 1_000 };
 const wide = { ...region, start: 41_000_000, end: 46_000_000 };
 const { tracks } = createClinGenTrackSet();
 
@@ -50,8 +59,8 @@ it("decodes each hg38 schema, preserving source colors, coordinates and case-sen
   expect(decoded[0][0]).toMatchObject({
     dataset: "clinGenHaplo",
     name: "BRCA1",
-    start: 43_044_294,
-    end: 43_170_327,
+    start: 43044294,
+    end: 43170327,
     haploScore: "3",
     mondoID: "MONDO:0700268",
     color: "rgb(255,0,0)",
@@ -73,7 +82,7 @@ it("decodes each hg38 schema, preserving source colors, coordinates and case-sen
   ]);
   expect(decoded[3][0]).toMatchObject({
     dataset: "clinGenCspec",
-    end: 43_170_245,
+    end: 43170245,
     status: "Released",
     color: "rgb(0,0,0)",
   });
@@ -260,9 +269,7 @@ it("applies the Full row limit from track settings and reports omitted annotatio
   const limit = [...dialog.querySelectorAll("input")].find(
     (input) => input.labels?.[0]?.textContent === "Maximum rows",
   );
-  if (!limit) {
-    throw new Error("Expected a Maximum rows setting");
-  }
+  if (!limit) throw new Error("Expected a Maximum rows setting");
   expect(limit.value).toBe("100");
   const setLimit = async (value: string) => {
     await act(async () => {
@@ -334,9 +341,7 @@ it.each([
 ])("filters a source link with %s from ClinGen details", async (_reason, url) => {
   serveClinGen();
   const [item] = await clinGenModule.fetch(context(3, zoomed));
-  if (item.dataset !== "clinGenCspec") {
-    throw new Error("Expected a VCEP record");
-  }
+  if (item.dataset !== "clinGenCspec") throw new Error("Expected a VCEP record");
   const { base, config } = tracks[3];
   const view = await mountTrack({
     module: clinGenModule,

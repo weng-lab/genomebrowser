@@ -1,6 +1,9 @@
 import { isTrackVisible } from "../state/trackSets";
-import { basePairDetailVisible, getBasePairDetailStatus } from "../viewport/basePairDetail";
-import type { BasePairDetailStatus } from "../viewport/basePairDetail";
+import {
+  basePairDetailVisible,
+  getBasePairDetailStatus,
+  type BasePairDetailStatus,
+} from "../viewport/basePairDetail";
 import type { AssemblyDefinition } from "../../genome/assembly";
 import type { GenomicRegion } from "../../genome/region";
 import { createFetchSignature } from "../../modules/fetchOnChange";
@@ -9,8 +12,7 @@ import type { AnyTrackInstance, TrackFetch } from "../../modules/types";
 import type { BrowserStoreInstance } from "../state/browserStore";
 import type { TrackStoreInstance } from "../state/trackStore";
 import { getRenderWindow, PAN_OVERSCAN_MULTIPLIER } from "../viewport/renderWindow";
-import { createTrackResourceStore } from "./trackResourceStore";
-import type { TrackResourceStoreInstance } from "./trackResourceStore";
+import { createTrackResourceStore, type TrackResourceStoreInstance } from "./trackResourceStore";
 
 const WIDTH_DEBOUNCE_MS = 200;
 
@@ -123,17 +125,14 @@ export function createTrackDataController({
       status.reason === detailStatus.reason &&
       status.zoomTargetBases === detailStatus.zoomTargetBases &&
       status.maxReadableBases === detailStatus.maxReadableBases
-    ) {
+    )
       return false;
-    }
     detailStatus = status;
     return true;
   };
 
   const notify = () => {
-    for (const listener of listeners) {
-      listener();
-    }
+    for (const listener of listeners) listener();
   };
 
   const fetchKeyFor = (registry: ModuleRegistry, track: AnyTrackInstance) => {
@@ -243,9 +242,7 @@ export function createTrackDataController({
     run()
       .then((result) => {
         // A newer request, a removed track, or a disconnect replaced this one.
-        if (!connected || entries.get(trackId)?.pending !== request) {
-          return;
-        }
+        if (!connected || entries.get(trackId)?.pending !== request) return;
         entries.set(trackId, { current: result });
         update();
       })
@@ -256,9 +253,7 @@ export function createTrackDataController({
 
   /** Brings every track in line with the stores and notifies if anything visible changed. */
   const update = () => {
-    if (!connected) {
-      return;
-    }
+    if (!connected) return;
     const detailChanged = updateDetail();
     const { tracks, registry, trackSets, hiddenTrackIds } = trackStore.getState();
     const demand = getDemand();
@@ -268,9 +263,7 @@ export function createTrackDataController({
       retainedTracks = tracks;
       const trackIds = new Set(tracks.map((track) => track.base.id));
       for (const [trackId, entry] of entries) {
-        if (trackIds.has(trackId)) {
-          continue;
-        }
+        if (trackIds.has(trackId)) continue;
         entry.pending?.controller.abort();
         entries.delete(trackId);
       }
@@ -294,9 +287,7 @@ export function createTrackDataController({
       const pending = entry?.pending;
       const isCurrentRequest = (result: { fetchKey: string; demandKey: string } | undefined) =>
         result?.fetchKey === fetchKey && result.demandKey === demand.key;
-      if (isCurrentRequest(pending)) {
-        continue;
-      }
+      if (isCurrentRequest(pending)) continue;
       if (
         current &&
         (isCurrentRequest(current) || coversView(current, fetchKey, demand, chromosomeLength))
@@ -313,37 +304,27 @@ export function createTrackDataController({
     setIsLoading([...entries.values()].some((entry) => entry.pending));
     let changed = detailChanged;
     for (const trackId of states.keys()) {
-      if (entries.has(trackId)) {
-        continue;
-      }
+      if (entries.has(trackId)) continue;
       states.delete(trackId);
       changed = true;
     }
     for (const track of tracks) {
       const trackId = track.base.id;
       const next = displayState(entries.get(trackId), fetchKeyFor(registry, track), demand);
-      if (states.get(trackId) === next) {
-        continue;
-      }
+      if (states.get(trackId) === next) continue;
       states.set(trackId, next);
       changed = true;
     }
-    if (changed) {
-      notify();
-    }
+    if (changed) notify();
   };
 
   const setIsLoading = (isLoading: boolean) => {
-    if (browserStore.getState().isLoading !== isLoading) {
-      browserStore.setState({ isLoading });
-    }
+    if (browserStore.getState().isLoading !== isLoading) browserStore.setState({ isLoading });
   };
 
   /** A pending width change joins the next region, assembly, or track change instead of refetching twice. */
   const flushWidth = () => {
-    if (widthTimer === undefined) {
-      return;
-    }
+    if (widthTimer === undefined) return;
     clearTimeout(widthTimer);
     widthTimer = undefined;
     debouncedTrackWidth = trackWidth;
@@ -351,13 +332,9 @@ export function createTrackDataController({
 
   return {
     setTrackWidth(width) {
-      if (width === trackWidth) {
-        return;
-      }
+      if (width === trackWidth) return;
       trackWidth = width;
-      if (updateDetail()) {
-        notify();
-      }
+      if (updateDetail()) notify();
       clearTimeout(widthTimer);
       widthTimer = undefined;
       if (widthDebounceMs <= 0) {
@@ -385,9 +362,8 @@ export function createTrackDataController({
           state.region === previous.region &&
           state.assembly === previous.assembly &&
           state.basePairDetail.maxVisibleBases === previous.basePairDetail.maxVisibleBases
-        ) {
+        )
           return;
-        }
         flushWidth();
         update();
       });
@@ -397,9 +373,8 @@ export function createTrackDataController({
           state.registry === previous.registry &&
           state.trackSets === previous.trackSets &&
           state.hiddenTrackIds === previous.hiddenTrackIds
-        ) {
+        )
           return;
-        }
         flushWidth();
         update();
       });
@@ -412,9 +387,7 @@ export function createTrackDataController({
         clearTimeout(widthTimer);
         widthTimer = undefined;
         debouncedTrackWidth = trackWidth;
-        for (const entry of entries.values()) {
-          entry.pending?.controller.abort();
-        }
+        for (const entry of entries.values()) entry.pending?.controller.abort();
         entries.clear();
         states.clear();
         retainedTracks = undefined;

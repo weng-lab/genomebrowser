@@ -1,8 +1,7 @@
 import PushPinIcon from "@mui/icons-material/PushPin";
 import { Box, Stack, Typography } from "@mui/material";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { getTrackSortOrder } from "./trackSortOrder";
-import type { TrackSortRule } from "./trackSortOrder";
+import { getTrackSortOrder, type TrackSortRule } from "./trackSortOrder";
 
 /** Keep track edits such as renames local to the preview while the rules stay the same. */
 export function TrackSortPreview({
@@ -20,9 +19,7 @@ export function TrackSortPreview({
     { tracks, order, trackSets, pinnedTrackIds },
     rules,
   );
-  if (ids.length === 0) {
-    return null;
-  }
+  if (ids.length === 0) return null;
 
   return (
     <Stack spacing={1}>

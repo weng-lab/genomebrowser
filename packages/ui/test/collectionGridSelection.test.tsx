@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, useState } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { compileTrackCollections } from "../src/TrackSelect/collection/collectionCompilation";
 import { CollectionGrid } from "../src/TrackSelect/collection/collectionGrid";
@@ -79,9 +78,7 @@ let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
 afterEach(() => {
-  if (root) {
-    act(() => root?.unmount());
-  }
+  if (root) act(() => root?.unmount());
   container?.remove();
   container = undefined;
   root = undefined;
@@ -106,9 +103,7 @@ function renderGrid(initialIds: string[] = [], acceptSelection = true, record = 
         selectedIds={selectedIds}
         onSelectionChange={(nextSelectedIds) => {
           onSelectionChange(nextSelectedIds);
-          if (acceptSelection) {
-            setSelection(nextSelectedIds);
-          }
+          if (acceptSelection) setSelection(nextSelectedIds);
         }}
       />
     );
@@ -141,17 +136,13 @@ function getRow(label: string) {
   const row = Array.from(container?.querySelectorAll<HTMLElement>('[role="row"]') ?? []).find(
     (candidate) => candidate.textContent?.includes(label),
   );
-  if (!row) {
-    throw new Error(`Could not find row labeled ${label}`);
-  }
+  if (!row) throw new Error(`Could not find row labeled ${label}`);
   return row;
 }
 
 function getRowCheckbox(label: string) {
   const checkbox = getRow(label).querySelector<HTMLInputElement>('input[type="checkbox"]');
-  if (!checkbox) {
-    throw new Error(`Could not find checkbox for row labeled ${label}`);
-  }
+  if (!checkbox) throw new Error(`Could not find checkbox for row labeled ${label}`);
   return checkbox;
 }
 
@@ -169,9 +160,7 @@ function clickCheckbox(label: string) {
 
 function expandGroup(label: string) {
   const button = getRow(label).querySelector<HTMLButtonElement>("button");
-  if (!button) {
-    throw new Error(`Could not find expansion button for row labeled ${label}`);
-  }
+  if (!button) throw new Error(`Could not find expansion button for row labeled ${label}`);
   act(() => button.click());
 }
 
@@ -179,15 +168,11 @@ async function setQuickFilter(value: string) {
   let input = container?.querySelector<HTMLInputElement>('input[placeholder="Search…"]');
   if (!input) {
     const trigger = container?.querySelector<HTMLButtonElement>('button[aria-label="Search"]');
-    if (!trigger) {
-      throw new Error("Could not find quick-filter trigger");
-    }
+    if (!trigger) throw new Error("Could not find quick-filter trigger");
     act(() => trigger.click());
     input = container?.querySelector<HTMLInputElement>('input[placeholder="Search…"]');
   }
-  if (!input) {
-    throw new Error("Could not find quick-filter input");
-  }
+  if (!input) throw new Error("Could not find quick-filter input");
 
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
   valueSetter?.call(input, value);

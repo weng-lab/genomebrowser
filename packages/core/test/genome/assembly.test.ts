@@ -73,29 +73,17 @@ describe("built-in assembly definitions", () => {
   }
 
   it.each([
-    ["hg38", hg38, mammal(22), "chr1", 248_956_422],
-    ["mm10", mm10, mammal(19), "chr19", 61_431_566],
-    [
-      "ce11",
-      ce11,
-      ["chrI", "chrII", "chrIII", "chrIV", "chrV", "chrX", "chrM"],
-      "chrV",
-      20_924_180,
-    ],
+    ["hg38", hg38, mammal(22), "chr1", 248956422],
+    ["mm10", mm10, mammal(19), "chr19", 61431566],
+    ["ce11", ce11, ["chrI", "chrII", "chrIII", "chrIV", "chrV", "chrX", "chrM"], "chrV", 20924180],
     [
       "dm6",
       dm6,
       ["chr2L", "chr2R", "chr3L", "chr3R", "chr4", "chrX", "chrY", "chrM"],
       "chr3R",
-      32_079_331,
+      32079331,
     ],
-    [
-      "tair10",
-      tair10,
-      ["Chr1", "Chr2", "Chr3", "Chr4", "Chr5", "ChrM", "ChrC"],
-      "Chr5",
-      26_975_502,
-    ],
+    ["tair10", tair10, ["Chr1", "Chr2", "Chr3", "Chr4", "Chr5", "ChrM", "ChrC"], "Chr5", 26975502],
   ] as const)(
     "has the canonical chromosome names and representative length for %s",
     (id, assembly, names, chromosome, length) => {

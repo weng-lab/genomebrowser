@@ -19,9 +19,7 @@ export function parseChromSizes(text: string): ChromSizes {
 
   for (const [index, sourceLine] of text.split(/\r?\n/).entries()) {
     const line = sourceLine.trim();
-    if (line.length === 0) {
-      continue;
-    }
+    if (line.length === 0) continue;
 
     const fields = line.split(/\s+/);
     if (fields.length !== 2) {

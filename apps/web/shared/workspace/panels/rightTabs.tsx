@@ -14,8 +14,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { usePanelState } from "./panelState";
-import { readSavedTabs, saveTabs } from "./savedPanels";
-import type { SavedTabs } from "./savedPanels";
+import { readSavedTabs, saveTabs, type SavedTabs } from "./savedPanels";
 import { TabLauncher } from "./TabLauncher";
 import type { WorkspaceTab } from "../types";
 
@@ -56,9 +55,7 @@ function visibleTabs(state: TabState, available: ReadonlySet<string>): TabState 
  */
 function keepOpen(state: TabState, keep: (id: string) => boolean): TabState {
   const open = state.open.filter(keep);
-  if (open.length === 0 && state.open.length > 0) {
-    return { open: [LAUNCHER], active: LAUNCHER };
-  }
+  if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
   if (state.active !== undefined && open.includes(state.active)) {
     return { open, active: state.active };
   }
@@ -82,9 +79,7 @@ function reduce(state: TabState, action: TabAction): TabState {
       return state.open.includes(action.id) ? { ...state, active: action.id } : state;
     case "rescope": {
       const open = state.open.filter((tab) => tab === action.keep || tab === LAUNCHER);
-      if (open.length === 0 && state.open.length > 0) {
-        return { open: [LAUNCHER], active: LAUNCHER };
-      }
+      if (open.length === 0 && state.open.length > 0) return { open: [LAUNCHER], active: LAUNCHER };
       const active =
         state.active !== undefined && open.includes(state.active) ? state.active : open[0];
       return { open, active };
@@ -96,9 +91,7 @@ function reduce(state: TabState, action: TabAction): TabState {
         ...open.filter((id) => id !== LAUNCHER),
         ...open.filter((id) => id === LAUNCHER),
       ];
-      if (tabs.length === 0) {
-        return { open: [LAUNCHER], active: LAUNCHER };
-      }
+      if (tabs.length === 0) return { open: [LAUNCHER], active: LAUNCHER };
       return {
         open: tabs,
         active: active !== undefined && tabs.includes(active) ? active : tabs[0],
@@ -113,14 +106,10 @@ function reduce(state: TabState, action: TabAction): TabState {
       // Work from what the strip shows, and forget ids the page no longer lists.
       const { open, active } = visibleTabs(state, action.available);
       const index = open.indexOf(id);
-      if (index === -1) {
-        return state;
-      }
+      if (index === -1) return state;
       const rest = open.filter((tab) => tab !== id);
       // Only closing the launcher itself empties the strip.
-      if (rest.length === 0 && id !== LAUNCHER) {
-        return { open: [LAUNCHER], active: LAUNCHER };
-      }
+      if (rest.length === 0 && id !== LAUNCHER) return { open: [LAUNCHER], active: LAUNCHER };
       // Closing the shown tab shows its neighbor, the one after it when there is one.
       return {
         open: rest,
@@ -130,15 +119,11 @@ function reduce(state: TabState, action: TabAction): TabState {
     case "move": {
       const { id, over } = action;
       // The launcher stays last, where the next tab opens, so it neither moves nor is passed.
-      if (id === over || id === LAUNCHER || over === LAUNCHER) {
-        return state;
-      }
+      if (id === over || id === LAUNCHER || over === LAUNCHER) return state;
       const { open, active } = visibleTabs(state, action.available);
       const from = open.indexOf(id);
       const to = open.indexOf(over);
-      if (from === -1 || to === -1) {
-        return state;
-      }
+      if (from === -1 || to === -1) return state;
       // As the sortable strip places it while dragging.
       return { open: arrayMove([...open], from, to), active };
     }
@@ -164,9 +149,7 @@ export function useShownTab(): string | undefined {
  */
 export function useOpenTab(): (id: string) => void {
   const openTab = useContext(OpenTabContext);
-  if (!openTab) {
-    throw new Error("useOpenTab must be called inside a WorkspacePage");
-  }
+  if (!openTab) throw new Error("useOpenTab must be called inside a WorkspacePage");
   return openTab;
 }
 
@@ -221,31 +204,23 @@ export function useRightTabs(
     const saved = scope === undefined ? undefined : readSavedTabs(scope);
     setTabScope({ scope, visible: saved?.visible });
     setLastShown([]);
-    if (saved && main !== undefined) {
-      dispatch({ type: "restore", saved });
-    } else {
-      dispatch({ type: "rescope", keep: main?.id });
-    }
+    if (saved && main !== undefined) dispatch({ type: "restore", saved });
+    else dispatch({ type: "rescope", keep: main?.id });
   }
   const rightOpen = usePanelState((panels) => panels.rightOpen);
   const setOpen = usePanelState((panels) => panels.setOpen);
   // The panel's visibility is the workspace's, shared across pages, so it is restored after
   // rendering, though before painting.
   const restoreVisible = useEffectEvent((visible: boolean) => {
-    if (!visible && document.getElementById("right-panel")?.contains(document.activeElement)) {
+    if (!visible && document.getElementById("right-panel")?.contains(document.activeElement))
       returnFocus();
-    }
     setOpen("right", visible);
   });
   useLayoutEffect(() => {
-    if (tabScope.visible !== undefined) {
-      restoreVisible(tabScope.visible);
-    }
+    if (tabScope.visible !== undefined) restoreVisible(tabScope.visible);
   }, [tabScope]);
   useEffect(() => {
-    if (scope === undefined || main === undefined) {
-      return;
-    }
+    if (scope === undefined || main === undefined) return;
     saveTabs(scope, { open: [...state.open], active: state.active, visible: rightOpen });
   }, [scope, main, state, rightOpen]);
 
@@ -272,9 +247,7 @@ export function useRightTabs(
   const listed = new Set(tabs.map(({ id }) => id));
   const built = new Map(
     state.open.flatMap((id) => {
-      if (id === LAUNCHER || listed.has(id)) {
-        return [];
-      }
+      if (id === LAUNCHER || listed.has(id)) return [];
       const tab = build?.(id);
       return tab ? [[id, tab] as const] : [];
     }),
@@ -297,13 +270,9 @@ export function useRightTabs(
   // button removed its track. Focus in it falls to the page body then, so it moves to the tab
   // that shows next instead.
   useLayoutEffect(() => {
-    if (dropped === 0) {
-      return;
-    }
+    if (dropped === 0) return;
     const focused = document.activeElement;
-    if (focused && focused !== document.body) {
-      return;
-    }
+    if (focused && focused !== document.body) return;
     document
       .querySelector<HTMLElement>('#right-panel:not([inert]) [role="tab"][aria-selected="true"]')
       ?.focus();
@@ -322,17 +291,13 @@ export function useRightTabs(
   const panelVisible = rightOpen && active !== undefined;
 
   const hide = () => {
-    if (document.getElementById("right-panel")?.contains(document.activeElement)) {
-      returnFocus();
-    }
+    if (document.getElementById("right-panel")?.contains(document.activeElement)) returnFocus();
     setOpen("right", false);
   };
   const closeTab = (id: string) => {
     dispatch({ type: "close", id, available });
     // Any other last tab leaves the launcher in its place.
-    if (id === LAUNCHER && shown.length === 1) {
-      hide();
-    }
+    if (id === LAUNCHER && shown.length === 1) hide();
   };
   const selectTab = (id: string) => dispatch({ type: "select", id });
   /** Moves an open tab to the place of another, in any order but the launcher's, which stays last. */
@@ -343,13 +308,9 @@ export function useRightTabs(
   const openLauncher = () => openTab(LAUNCHER);
   /** Hides a shown panel; otherwise shows it, opening the launcher when no tab is open. */
   const toggle = () => {
-    if (panelVisible) {
-      hide();
-    } else if (active) {
-      setOpen("right", true);
-    } else {
-      openLauncher();
-    }
+    if (panelVisible) hide();
+    else if (active) setOpen("right", true);
+    else openLauncher();
   };
 
   return {

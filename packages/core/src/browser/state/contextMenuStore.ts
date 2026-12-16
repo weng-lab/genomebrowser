@@ -1,5 +1,4 @@
-import { create } from "zustand";
-import type { StoreApi, UseBoundStore } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
 
 export type ContextMenuPosition = {
   /** Horizontal viewport coordinate in CSS pixels (MouseEvent.clientX). */

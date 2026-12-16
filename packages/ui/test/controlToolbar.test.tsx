@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 
 import { createBrowserStore } from "@weng-lab/genomebrowser";
-import { act } from "react";
-import type { ComponentProps } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { act, type ComponentProps } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   ControlToolbar,
@@ -12,8 +10,8 @@ import {
   NavigationControls,
   InteractionControls,
   ManagementControls,
+  type ControlToolbarProps,
 } from "../src/lib";
-import type { ControlToolbarProps } from "../src/lib";
 
 const searchProps = vi.hoisted(() => ({
   current: undefined as
@@ -266,9 +264,7 @@ it("keeps rejected searches open and reports the validation error", () => {
   );
   expect(container.querySelector("[aria-label='Cancel region search']")).toBe(editor);
   expect(store.getState().region).toEqual({ chromosome: "chr1", start: 20, end: 40 });
-  if (!rejected.ok) {
-    expect(container.textContent).toContain(rejected.error);
-  }
+  if (!rejected.ok) expect(container.textContent).toContain(rejected.error);
   click("Submit test result");
   expect(store.getState().region).toEqual({ chromosome: "chr1", start: 40, end: 60 });
   expect(container.querySelector("[aria-label='Cancel region search']")).toBeNull();

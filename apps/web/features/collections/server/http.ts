@@ -2,8 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
 import { createResponder } from "../../../platform/server/respond";
-import { CollectionsError } from "../schema";
-import type { CollectionsErrorCode } from "../schema";
+import { CollectionsError, type CollectionsErrorCode } from "../schema";
 
 const statuses: Record<CollectionsErrorCode, number> = {
   INVALID_INPUT: 400,
@@ -34,9 +33,7 @@ export async function readBody<T extends z.ZodType>(
     invalid: () => new CollectionsError("INVALID_INPUT", "The request body must be JSON"),
   });
   const result = schema.safeParse(body);
-  if (!result.success) {
-    throw new CollectionsError("INVALID_INPUT", z.prettifyError(result.error));
-  }
+  if (!result.success) throw new CollectionsError("INVALID_INPUT", z.prettifyError(result.error));
   // The operation validates its input again, so it receives the body as sent.
   return body as z.input<T>;
 }
@@ -44,8 +41,6 @@ export async function readBody<T extends z.ZodType>(
 /** The `assembly` a listing names in its query. */
 export function readAssembly(request: Request): string {
   const assembly = new URL(request.url).searchParams.get("assembly");
-  if (!assembly) {
-    throw new CollectionsError("INVALID_INPUT", "Name an assembly, such as hg38");
-  }
+  if (!assembly) throw new CollectionsError("INVALID_INPUT", "Name an assembly, such as hg38");
   return assembly;
 }

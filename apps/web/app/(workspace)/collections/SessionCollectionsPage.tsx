@@ -38,9 +38,7 @@ export function SessionCollectionsPage() {
       view={view}
       onSelect={(next) => {
         const path = viewPath(next);
-        if (path !== pathname) {
-          router.push(path);
-        }
+        if (path !== pathname) router.push(path);
       }}
     />
   );

@@ -1,8 +1,7 @@
 import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { useFeatureEvents } from "../../shared/featureEvents";
 import { useRowLayout } from "../../shared/layout";
-import { RepeatCoverage } from "../coverage";
-import type { RepeatSummaryData } from "../coverage";
+import { RepeatCoverage, type RepeatSummaryData } from "../coverage";
 import type { RepeatMaskerConfig } from "../schema";
 import type { BigRmskSummaryItem } from "./types";
 

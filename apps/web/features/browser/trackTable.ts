@@ -1,17 +1,15 @@
-import { builtInTrackFields } from "@weng-lab/genomebrowser";
-import type { TrackMetadata } from "@weng-lab/genomebrowser";
+import { builtInTrackFields, type TrackMetadata } from "@weng-lab/genomebrowser";
 import { isHexColor } from "../../platform/color";
-import { hexColor } from "./customTracks";
-import type { LineError, ParsedTrack } from "./customTracks";
-import { parseUrl } from "./urlTracks";
-import type { TrackRequest } from "./urlTracks";
+import { hexColor, type LineError, type ParsedTrack } from "./customTracks";
+import { parseUrl, type TrackRequest } from "./urlTracks";
 import {
   bigBedPresetSchema,
   trackVisibilitySchema,
   urlTrackTypeLabels,
   urlTrackTypeSchema,
+  type BigBedPreset,
+  type UrlTrackType,
 } from "./urlTrackTypes";
-import type { BigBedPreset, UrlTrackType } from "./urlTrackTypes";
 
 /** Tracks read from a table, with the rows that can't be tracks; or why the table can't be read. */
 export type TrackTable =
@@ -85,27 +83,18 @@ const blank = (row: readonly string[]) => row.every((cell) => cell.trim() === ""
  */
 export function readTrackTable(rows: readonly (readonly string[])[]): TrackTable {
   const headerIndex = rows.findIndex((row) => !blank(row));
-  if (headerIndex === -1) {
-    return { ok: true, tracks: [], errors: [] };
-  }
+  if (headerIndex === -1) return { ok: true, tracks: [], errors: [] };
   const columns = readHeader(rows, headerIndex);
-  if (typeof columns === "string") {
-    return { ok: false, error: columns };
-  }
+  if (typeof columns === "string") return { ok: false, error: columns };
 
   const tracks: ParsedTrack[] = [];
   const errors: LineError[] = [];
   for (const [index, row] of rows.entries()) {
-    if (index <= headerIndex || blank(row)) {
-      continue;
-    }
+    if (index <= headerIndex || blank(row)) continue;
     const line = index + 1;
     const request = readRow(row, columns);
-    if (typeof request === "string") {
-      errors.push({ line, message: request });
-    } else {
-      tracks.push({ line, request });
-    }
+    if (typeof request === "string") errors.push({ line, message: request });
+    else tracks.push({ line, request });
   }
   return { ok: true, tracks, errors };
 }
@@ -125,41 +114,31 @@ function readHeader(
     const name = (header[index] ?? "").trim();
     if (name === "") {
       // A spreadsheet's copied selection can end in empty columns.
-      if (rows.some((row) => (row[index] ?? "").trim() !== "")) {
+      if (rows.some((row) => (row[index] ?? "").trim() !== ""))
         return `Column ${letter} has values but no name. Name it in row ${headerIndex + 1}, or delete the column.`;
-      }
       columns.push(undefined);
       continue;
     }
     const column = readColumn(name);
-    if (column.field === "metadata" && column.name === "") {
+    if (column.field === "metadata" && column.name === "")
       return `Column ${letter}, "${name}", needs a field name before its type.`;
-    }
-    if (column.field === "metadata" && reservedNames.has(column.name)) {
+    if (column.field === "metadata" && reservedNames.has(column.name))
       return `Column ${letter} can't be named "${column.name}", which is reserved. Rename it.`;
-    }
     const first = named.get(column.name);
-    if (first) {
-      return `Columns ${first} and ${letter} are both named "${column.name}". Rename one.`;
-    }
+    if (first) return `Columns ${first} and ${letter} are both named "${column.name}". Rename one.`;
     named.set(column.name, letter);
     columns.push(column);
   }
-  if (!columns.some((column) => column?.field === "url")) {
+  if (!columns.some((column) => column?.field === "url"))
     return "A table's first row names its columns, and one must be URL. The others can be Title, Type, Visibility, Color, BED columns, and BAI index URL. Any other column is a metadata field, typed by a (text), (number), or (true/false) ending, and holding text without one.";
-  }
   return columns;
 }
 
 function readColumn(header: string): Column {
   const column = columnsByHeader.get(header.toLowerCase());
-  if (column) {
-    return column;
-  }
+  if (column) return column;
   const typed = typedHeader.exec(header);
-  if (!typed) {
-    return { field: "metadata", name: header, kind: "text" };
-  }
+  if (!typed) return { field: "metadata", name: header, kind: "text" };
   const ending = typed[2].toLowerCase();
   const kind = ending === "true/false" ? "boolean" : ending === "number" ? "number" : "text";
   return { field: "metadata", name: typed[1], kind };
@@ -172,80 +151,62 @@ function readRow(row: readonly string[], columns: readonly (Column | undefined)[
   const metadata: TrackMetadata = {};
   for (const [index, column] of columns.entries()) {
     const cell = (row[index] ?? "").trim();
-    if (!column || cell === "") {
-      continue;
-    }
+    if (!column || cell === "") continue;
     switch (column.field) {
       case "url":
-        if (!parseUrl(cell)) {
-          return `URL "${cell}" is not an absolute HTTP or HTTPS URL.`;
-        }
+        if (!parseUrl(cell)) return `URL "${cell}" is not an absolute HTTP or HTTPS URL.`;
         url = cell;
         break;
       case "title":
         request.title = cell;
         break;
       case "indexUrl":
-        if (!parseUrl(cell)) {
-          return `BAI index URL "${cell}" is not an absolute HTTP or HTTPS URL.`;
-        }
+        if (!parseUrl(cell)) return `BAI index URL "${cell}" is not an absolute HTTP or HTTPS URL.`;
         request.indexUrl = cell;
         break;
       case "type": {
         const type = types.get(cell.toLowerCase());
-        if (!type) {
+        if (!type)
           return `Type "${cell}" isn't one of ${choices(Object.values(urlTrackTypeLabels))}.`;
-        }
         request.type = type;
         break;
       }
       case "visibility": {
         const visibility = trackVisibilitySchema.safeParse(cell.toLowerCase());
-        if (!visibility.success) {
+        if (!visibility.success)
           return `Visibility "${cell}" isn't one of ${choices(trackVisibilitySchema.options)}.`;
-        }
         request.visibility = visibility.data;
         break;
       }
       case "color": {
         const color = isHexColor(cell) ? cell : hexColor(cell);
-        if (!color) {
-          return `Color "${cell}" is not #RRGGBB or R,G,B.`;
-        }
+        if (!color) return `Color "${cell}" is not #RRGGBB or R,G,B.`;
         request.color = color;
         break;
       }
       case "bedSchema": {
         const preset = presets.get(cell.toLowerCase());
-        if (!preset) {
+        if (!preset)
           return `BED columns "${cell}" isn't one of ${choices(bigBedPresetSchema.options)}.`;
-        }
         request.bedSchema = preset;
         break;
       }
       case "metadata": {
         const value = metadataValue(cell, column.kind);
-        if (value === undefined) {
+        if (value === undefined)
           return `${column.name} "${cell}" is not ${column.kind === "number" ? "a number" : "TRUE or FALSE"}.`;
-        }
         metadata[column.name] = value;
         break;
       }
     }
   }
-  if (!url) {
-    return "The URL is empty. Enter the file's URL, or delete the row.";
-  }
-  if (Object.keys(metadata).length > 0) {
-    request.metadata = metadata;
-  }
+  if (!url) return "The URL is empty. Enter the file's URL, or delete the row.";
+  if (Object.keys(metadata).length > 0) request.metadata = metadata;
   return { url, ...request };
 }
 
 function metadataValue(cell: string, kind: "text" | "number" | "boolean") {
-  if (kind === "text") {
-    return cell;
-  }
+  if (kind === "text") return cell;
   if (kind === "number") {
     const number = Number(cell);
     return Number.isFinite(number) ? number : undefined;
@@ -257,9 +218,8 @@ function metadataValue(cell: string, kind: "text" | "number" | "boolean") {
 /** A column's spreadsheet letters, from A for the first. */
 function columnLetter(index: number) {
   let letters = "";
-  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26))
     letters = String.fromCodePoint(65 + ((n - 1) % 26)) + letters;
-  }
   return letters;
 }
 
@@ -271,9 +231,7 @@ function columnLetter(index: number) {
  */
 export function parseDelimited(text: string, delimiter: "\t" | ","): string[][] {
   const rows: string[][] = [];
-  if (text === "") {
-    return rows;
-  }
+  if (text === "") return rows;
   let row: string[] = [];
   let at = 0;
   for (;;) {
@@ -286,9 +244,7 @@ export function parseDelimited(text: string, delimiter: "\t" | ","): string[][] 
       }
     }
     let end = at;
-    while (end < text.length && ![delimiter, "\n", "\r"].includes(text[end])) {
-      end++;
-    }
+    while (end < text.length && ![delimiter, "\n", "\r"].includes(text[end])) end++;
     cell += text.slice(at, end);
     row.push(cell);
     at = end;
@@ -298,27 +254,17 @@ export function parseDelimited(text: string, delimiter: "\t" | ","): string[][] 
     }
     rows.push(row);
     row = [];
-    if (text[at] === "\r") {
-      at++;
-    }
-    if (text[at] === "\n") {
-      at++;
-    }
-    if (at >= text.length) {
-      return rows;
-    }
+    if (text[at] === "\r") at++;
+    if (text[at] === "\n") at++;
+    if (at >= text.length) return rows;
   }
 }
 
 /** Where a quoted cell starting at `from` closes, skipping `""`, or undefined if it never does. */
 function closingQuote(text: string, from: number) {
   for (let at = from; at < text.length; at++) {
-    if (text[at] !== '"') {
-      continue;
-    }
-    if (text[at + 1] !== '"') {
-      return at;
-    }
+    if (text[at] !== '"') continue;
+    if (text[at + 1] !== '"') return at;
     at++;
   }
   return undefined;

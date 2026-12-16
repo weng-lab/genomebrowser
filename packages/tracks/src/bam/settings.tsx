@@ -290,9 +290,7 @@ function CoverageSettings({
             placeholder="Auto"
             value={coverage.scale.mode === "fixed" ? String(coverage.scale[bound] ?? "") : ""}
             validate={(value) => {
-              if (value.trim() === "") {
-                return undefined;
-              }
+              if (value.trim() === "") return undefined;
               const parsed = parseFiniteNumber(value);
               return parsed.ok && parsed.value > 0
                 ? undefined

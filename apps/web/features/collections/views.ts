@@ -1,9 +1,13 @@
-import { trackMetadataFields } from "@weng-lab/genomebrowser";
-import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
+import { trackMetadataFields, type AnyTrackInstance } from "@weng-lab/genomebrowser";
 import type { LibraryLoad } from "./collectionsStore";
 import type { LibraryTrack } from "./library";
-import { trackEntrySchema } from "./schema";
-import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
+import {
+  trackEntrySchema,
+  type Collection,
+  type CollectionTrack,
+  type NewTrack,
+  type TrackEntry,
+} from "./schema";
 import { trackFile } from "./trackFile";
 
 /**
@@ -83,9 +87,7 @@ export function viewTracks(
 
 /** `rows` marked with whether the session showing `files` has them, or as they are without one. */
 export function markInSession(rows: TrackRow[], files: ReadonlySet<string> | undefined) {
-  if (!files) {
-    return rows;
-  }
+  if (!files) return rows;
   return rows.map((row) => {
     const file = trackFile(row.entry);
     return { ...row, inSession: file !== undefined && files.has(file) };
@@ -95,9 +97,7 @@ export function markInSession(rows: TrackRow[], files: ReadonlySet<string> | und
 /** Rows whose title, kind, file type, or metadata contain the search. */
 export function searchTracks(rows: readonly TrackRow[], search: string) {
   const query = search.trim().toLowerCase();
-  if (!query) {
-    return [...rows];
-  }
+  if (!query) return [...rows];
   return rows.filter((row) =>
     [row.title, row.kind, row.fileType, ...Object.values(row.entry.metadata ?? {})].some((value) =>
       String(value).toLowerCase().includes(query),
@@ -138,9 +138,8 @@ export function metadataColumns(
   const names = trackMetadataFields(rows.map(({ entry }) => entry));
   return (alphabetical ? names.toSorted(byText) : names).map((name) => {
     const values = rows.flatMap(({ entry }) => metadataValue(entry, name) ?? []);
-    if (values.length > 0 && values.every((value) => typeof value === "number")) {
+    if (values.length > 0 && values.every((value) => typeof value === "number"))
       return { name, type: "number" };
-    }
     const texts = [...new Set(values.map(String))];
     return texts.length <= maxListedValues
       ? {

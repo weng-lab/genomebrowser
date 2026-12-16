@@ -3,10 +3,13 @@ import { readFileSync } from "node:fs";
 import { URL as NodeURL } from "node:url";
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { createTrackStore, hg38 } from "@weng-lab/genomebrowser";
-import type { TrackFetchContext } from "@weng-lab/genomebrowser";
-import { clinVarModule, createClinVarTrackSet } from "@weng-lab/genomebrowser-tracks/clinvar";
-import type { ClinVarConfig, ClinVarDisplay } from "@weng-lab/genomebrowser-tracks/clinvar";
+import { createTrackStore, hg38, type TrackFetchContext } from "@weng-lab/genomebrowser";
+import {
+  clinVarModule,
+  createClinVarTrackSet,
+  type ClinVarConfig,
+  type ClinVarDisplay,
+} from "@weng-lab/genomebrowser-tracks/clinvar";
 import { mountTrack } from "../mountTrack";
 import { exportTrackSvg } from "../exportTrackSvg";
 import * as filters from "../../src/clinvar/filters";
@@ -83,9 +86,8 @@ it("decodes source-specific columns and rejects an incompatible file and an abor
   const request = serveClinVar();
   const variant = await clinVarModule.fetch(context(0));
   const interpretation = await clinVarModule.fetch(context(2));
-  if (variant.kind !== "variants" || interpretation.kind !== "interpretations") {
+  if (variant.kind !== "variants" || interpretation.kind !== "interpretations")
     throw new Error("Expected recorded ClinVar variants and interpretations");
-  }
   expect(variant.records[0]).toMatchObject({
     start: 43_050_062,
     end: 43_050_063,
@@ -99,7 +101,7 @@ it("decodes source-specific columns and rejects an incompatible file and an abor
     start: 43_050_025,
     score: 2,
     lollySize: 5,
-    variantIds: [223_561],
+    variantIds: [223561],
     subIds: ["SCV000264983.1"],
   });
   const aborted = AbortSignal.abort(new DOMException("Superseded", "AbortError"));
@@ -124,9 +126,7 @@ it.each(
   serveClinVar();
   const view = await mount(index, mode);
   const svg = view.container.querySelector("svg");
-  if (!svg) {
-    throw new Error("ClinVar track did not mount");
-  }
+  if (!svg) throw new Error("ClinVar track did not mount");
   await expect(await exportTrackSvg(svg)).toMatchFileSnapshot(
     `./__snapshots__/clinvar.${name}.${mode}.svg`,
   );
@@ -152,16 +152,12 @@ it("merges only strictly spanning CNVs after filtering and opens each original a
   serveClinVar();
   const view = await mount(1, "pack");
   const merged = view.content.querySelector('rect[aria-label="Merged 2 items"]');
-  if (!merged) {
-    throw new Error("Expected the two spanning CNVs to be merged");
-  }
+  if (!merged) throw new Error("Expected the two spanning CNVs to be merged");
   await view.click(merged);
   const button = [...document.querySelectorAll('[role="dialog"] button')].find((entry) =>
     entry.textContent?.includes("VCV000148363"),
   );
-  if (!button) {
-    throw new Error("Merged details did not list the source variant");
-  }
+  if (!button) throw new Error("Merged details did not list the source variant");
   await act(async () => (button as HTMLButtonElement).click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("copy number gain");
   expect(document.querySelector('[role="dialog"] a')?.getAttribute("href")).toContain("/148363/");
@@ -177,9 +173,7 @@ it("merges only strictly spanning CNVs after filtering and opens each original a
 it("preserves insertions at both edges and represents overlapping depth in density view", async () => {
   serveClinVar();
   const input = await clinVarModule.fetch(context(0));
-  if (input.kind !== "variants") {
-    throw new Error("Expected a source variant");
-  }
+  if (input.kind !== "variants") throw new Error("Expected a source variant");
   const { base, config } = tracks[0];
   const row = input.records[0];
   const insertions = [region.start, region.end].map((start, index) => ({
@@ -221,9 +215,7 @@ it("puts the blue interpretation circle's significance and submissions in separa
   serveClinVar();
   const view = await mount(2, "full");
   const circle = view.content.querySelector('circle[aria-label="VCV003481908(1)"]');
-  if (!circle) {
-    throw new Error("Expected the uncertain significance circle");
-  }
+  if (!circle) throw new Error("Expected the uncertain significance circle");
   await view.hover(circle);
 
   const significance = [...(view.tooltip?.querySelectorAll("text") ?? [])].find(
@@ -241,13 +233,9 @@ it("puts the blue interpretation circle's significance and submissions in separa
 it("matches clicked submissions by variant, category and accession within their indexed locus", async () => {
   const request = serveClinVar();
   const input = await clinVarModule.fetch(context(2));
-  if (input.kind !== "interpretations") {
-    throw new Error("Expected interpretation rows");
-  }
+  if (input.kind !== "interpretations") throw new Error("Expected interpretation rows");
   const record = input.records.find((row) => row.subIds.length === 2);
-  if (!record) {
-    throw new Error("Expected two submissions at one locus");
-  }
+  if (!record) throw new Error("Expected two submissions at one locus");
   const { base, config } = tracks[2];
   const view = await mountTrack({
     module: clinVarModule,
@@ -257,9 +245,7 @@ it("matches clicked submissions by variant, category and accession within their 
     assembly: hg38,
   });
   const circle = view.content.querySelector("circle");
-  if (!circle) {
-    throw new Error("Interpretation circle was not drawn");
-  }
+  if (!circle) throw new Error("Interpretation circle was not drawn");
   expect(circle.getAttribute("r")).toBe("6");
   expect(request.mock.calls.some(([url]) => requestUrl(url).endsWith("/clinvarSub.bb"))).toBe(
     false,
@@ -276,9 +262,7 @@ it("matches clicked submissions by variant, category and accession within their 
   const close = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
     (button) => button.textContent === "Close",
   );
-  if (!close) {
-    throw new Error("Submission details have no close button");
-  }
+  if (!close) throw new Error("Submission details have no close button");
   await act(async () => close.click());
   request.mockClear();
   await view.click(circle);
@@ -336,9 +320,7 @@ it.each(modes)("keeps the empty-state message legible in %s", async (display) =>
 it("matches any listed molecular consequence and treats blank as missing", async () => {
   serveClinVar();
   const data = await clinVarModule.fetch(context(0));
-  if (data.kind !== "variants") {
-    throw new Error("Expected ClinVar variants");
-  }
+  if (data.kind !== "variants") throw new Error("Expected ClinVar variants");
   const row = data.records[0];
   const rows = [
     { ...row, molConseq: "intron variant, missense variant," },
@@ -356,9 +338,7 @@ it("matches any listed molecular consequence and treats blank as missing", async
 it("clears selected details on a source change and preserves unknown HTML entities as text", async () => {
   serveClinVar();
   const data = await clinVarModule.fetch(context(0));
-  if (data.kind !== "variants") {
-    throw new Error("Expected ClinVar variants");
-  }
+  if (data.kind !== "variants") throw new Error("Expected ClinVar variants");
   const { base, config } = tracks[0];
   const row = {
     ...data.records[0],
@@ -372,9 +352,7 @@ it("clears selected details on a source change and preserves unknown HTML entiti
     region,
   });
   const feature = view.content.querySelector('rect[role="button"]');
-  if (!feature) {
-    throw new Error("Expected a visible variant");
-  }
+  if (!feature) throw new Error("Expected a visible variant");
   await view.click(feature);
   expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe(
     "A & &constructor; &toString;\nA B &lt;",
@@ -390,9 +368,7 @@ it("reuses variant filters and the overscan index when panning inside the loaded
   const index = vi.spyOn(viewportVariants, "indexClinVarVariants");
   serveClinVar();
   const data = await clinVarModule.fetch(context(0));
-  if (data.kind !== "variants") {
-    throw new Error("Expected ClinVar variants");
-  }
+  if (data.kind !== "variants") throw new Error("Expected ClinVar variants");
   const { base, config } = tracks[0];
   const view = await mountTrack({
     module: clinVarModule,
@@ -419,11 +395,9 @@ it("reuses variant filters and the overscan index when panning inside the loaded
 it("picks nearby overscan from either side while leaving boundary insertions visible", async () => {
   serveClinVar();
   const data = await clinVarModule.fetch(context(0));
-  if (data.kind !== "variants") {
-    throw new Error("Expected ClinVar variants");
-  }
+  if (data.kind !== "variants") throw new Error("Expected ClinVar variants");
   const row = data.records[0];
-  const viewport = { ...region, start: 2000, end: 2100 };
+  const viewport = { ...region, start: 2_000, end: 2_100 };
   const left = (distance: number) => ({
     ...row,
     start: viewport.start - distance - 1,
@@ -443,13 +417,13 @@ it("picks nearby overscan from either side while leaving boundary insertions vis
     end,
     left(1),
     right(1),
-    ...Array.from({ length: 1000 }, (_, i) => left(i + 50)),
+    ...Array.from({ length: 1_000 }, (_, i) => left(i + 50)),
   ];
   const index = viewportVariants.indexClinVarVariants(records);
   const { visible, outside } = viewportVariants.partitionClinVarVariants(index, viewport);
   expect(visible).toEqual([start, end]);
   const nearest = viewportVariants.nearestClinVarOverscan(index, outside, viewport);
-  expect(nearest).toHaveLength(1000);
+  expect(nearest).toHaveLength(1_000);
   expect(nearest.slice(0, 4)).toEqual([right(0), left(0), left(1), right(1)]);
 });
 
@@ -460,9 +434,7 @@ it("applies independent settings without rereading the source", async () => {
   const height = [...dialog.querySelectorAll("input")].find(
     (field) => field.labels?.[0]?.textContent === "Track height",
   );
-  if (!height) {
-    throw new Error("Missing height control");
-  }
+  if (!height) throw new Error("Missing height control");
   const calls = request.mock.calls.length;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(height, "256");

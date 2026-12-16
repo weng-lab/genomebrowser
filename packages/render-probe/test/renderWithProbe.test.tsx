@@ -1,11 +1,18 @@
-import { Component, createContext, forwardRef, memo, useContext, useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import {
+  Component,
+  createContext,
+  forwardRef,
+  memo,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { createStore, useStore } from "zustand";
-import { renderWithProbe } from "../src";
-import type { Probe } from "../src";
+import { renderWithProbe, type Probe } from "../src";
 
 let probe: Probe | undefined;
 
@@ -113,9 +120,7 @@ describe("several commits in one window", () => {
     const [count, setCount] = useState(0);
     bump = () => setCount((value) => value + 1);
     useEffect(() => {
-      if (count % 2 === 1) {
-        setCount(count + 1);
-      }
+      if (count % 2 === 1) setCount(count + 1);
     }, [count]);
     return <Child />;
   }
@@ -336,9 +341,7 @@ describe("async settling", () => {
       (async () => {
         await Promise.resolve();
         const next = await Promise.resolve(id * 10);
-        if (current) {
-          setValue(next);
-        }
+        if (current) setValue(next);
       })().catch(() => {});
       return () => {
         current = false;

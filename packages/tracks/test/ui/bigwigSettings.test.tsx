@@ -1,17 +1,14 @@
 // @vitest-environment jsdom
 
 import type { TrackMutationResult, TrackSource, TrackUpdate } from "@weng-lab/genomebrowser";
-import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
-import type { BigWigConfig } from "@weng-lab/genomebrowser-tracks/bigwig";
-import { TrackSettingsColorFieldProvider } from "@weng-lab/genomebrowser-tracks/shared";
-import type {
-  SignalPoint,
-  TrackSettingsColorFieldProps,
+import { bigWigModule, type BigWigConfig } from "@weng-lab/genomebrowser-tracks/bigwig";
+import {
+  TrackSettingsColorFieldProvider,
+  type SignalPoint,
+  type TrackSettingsColorFieldProps,
 } from "@weng-lab/genomebrowser-tracks/shared";
-import { act } from "react";
-import type { ComponentType } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { act, type ComponentType } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const BigWigSettings = bigWigModule.settingsComponent!;
@@ -61,9 +58,7 @@ describe("BigWig settings", () => {
   it("refuses a host control's commits while its field is disabled", () => {
     let commit: ((color: string) => TrackMutationResult) | undefined;
     function HostColorField({ label, onCommit }: TrackSettingsColorFieldProps) {
-      if (label === "Clamp indicator color") {
-        commit = onCommit;
-      }
+      if (label === "Clamp indicator color") commit = onCommit;
       return null;
     }
     const updateTrack = renderSettings(
@@ -225,18 +220,14 @@ function findInput(label: string) {
 
 function getInput(label: string) {
   const input = findInput(label);
-  if (!input) {
-    throw new Error(`Could not find input labeled ${label}`);
-  }
+  if (!input) throw new Error(`Could not find input labeled ${label}`);
   return input;
 }
 
 function updateInput(label: string, value: string) {
   const input = getInput(label);
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) {
-    throw new Error("Input value setter is unavailable");
-  }
+  if (!valueSetter) throw new Error("Input value setter is unavailable");
   act(() => {
     valueSetter.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -253,17 +244,13 @@ function getAutomaticRangeButton() {
   const button = Array.from(container?.querySelectorAll("button") ?? []).find(
     (candidate) => candidate.textContent === "Use automatic range",
   );
-  if (!button) {
-    throw new Error("Could not find the automatic range button");
-  }
+  if (!button) throw new Error("Could not find the automatic range button");
   return button;
 }
 
 function getButton(name: string) {
   const button = getOptionalButton(name);
-  if (!button) {
-    throw new Error(`Could not find button named ${name}`);
-  }
+  if (!button) throw new Error(`Could not find button named ${name}`);
   return button;
 }
 

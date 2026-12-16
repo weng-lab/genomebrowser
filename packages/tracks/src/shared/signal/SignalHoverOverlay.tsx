@@ -1,6 +1,5 @@
 import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";
-import { useRef, useState } from "react";
-import type { MouseEvent } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { clientXToTrackX } from "../coordinates";
 
 type SignalHover<Item> = {
@@ -31,29 +30,19 @@ export function SignalHoverOverlay<Item, Config>({
     const box = event.currentTarget.getBoundingClientRect();
     const next = pointAt(clientXToTrackX(event.clientX, box, width));
     const previous = current.current;
-    if (next?.tooltip === previous?.tooltip) {
-      return;
-    }
-    if (next?.interaction === undefined && previous?.interaction !== undefined) {
+    if (next?.tooltip === previous?.tooltip) return;
+    if (next?.interaction === undefined && previous?.interaction !== undefined)
       interaction?.onLeave?.(previous.interaction);
-    }
     current.current = next;
     setHoveredX(next?.x);
-    if (next?.interaction !== undefined) {
-      interaction?.onHover?.(next.interaction);
-    }
-    if (next) {
-      tooltip.show(next.tooltip, event);
-    } else {
-      tooltip.hide();
-    }
+    if (next?.interaction !== undefined) interaction?.onHover?.(next.interaction);
+    if (next) tooltip.show(next.tooltip, event);
+    else tooltip.hide();
   };
 
   const leave = () => {
     const item = itemOnLeave ? itemOnLeave(hoveredX) : current.current?.interaction;
-    if (item !== undefined) {
-      interaction?.onLeave?.(item);
-    }
+    if (item !== undefined) interaction?.onLeave?.(item);
     current.current = undefined;
     setHoveredX(undefined);
     tooltip.hide();

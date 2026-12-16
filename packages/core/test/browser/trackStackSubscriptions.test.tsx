@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 
-import { renderWithProbe } from "@weng-lab/render-probe";
-import type { Probe } from "@weng-lab/render-probe";
+import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
@@ -31,9 +29,7 @@ let root: Root | undefined;
 let probe: Probe | undefined;
 
 afterEach(async () => {
-  if (root) {
-    await act(async () => root?.unmount());
-  }
+  if (root) await act(async () => root?.unmount());
   container?.remove();
   container = undefined;
   root = undefined;
@@ -80,9 +76,7 @@ describe("TrackStack subscriptions", () => {
       });
       const startDrag = async (id: string) => {
         const handle = trackRow(id).querySelector('rect[style*="cursor: grab"]');
-        if (!handle) {
-          throw new Error("Drag handle not found");
-        }
+        if (!handle) throw new Error("Drag handle not found");
         await mutate(() => {
           const row = trackRow(id);
           const y = Number(row.getAttribute("transform")!.match(/translate\(0,([^)]+)\)/)![1]);
@@ -208,10 +202,10 @@ function createTrack(id: string, height: number) {
 
 function createBrowser() {
   return createBrowserStore({
-    assembly: { id: "test", chromosomes: { chr1: 1000 } },
+    assembly: { id: "test", chromosomes: { chr1: 1_000 } },
     region: { chromosome: "chr1", start: 0, end: 100 },
     marginWidth: 100,
-    trackWidth: 1000,
+    trackWidth: 1_000,
     titleSize: 10,
   });
 }
@@ -243,9 +237,7 @@ async function flushEffects() {
 
 function browserSvg() {
   const element = container?.querySelector<SVGSVGElement>("#browserSVG");
-  if (!element) {
-    throw new Error("Browser SVG not found");
-  }
+  if (!element) throw new Error("Browser SVG not found");
   return element;
 }
 
@@ -254,9 +246,7 @@ function trackRow(id: string) {
     (element) => element.textContent === `${id} (full)`,
   );
   const row = title?.closest('g[transform^="translate(0,"]');
-  if (!row) {
-    throw new Error(`Track row not found: ${id}`);
-  }
+  if (!row) throw new Error(`Track row not found: ${id}`);
   return row;
 }
 

@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
 
-import { createTrackStore } from "@weng-lab/genomebrowser";
-import type {
-  TrackInstance,
-  TrackMutationResult,
-  TrackStoreInstance,
-  TrackUpdate,
+import {
+  createTrackStore,
+  type TrackInstance,
+  type TrackMutationResult,
+  type TrackStoreInstance,
+  type TrackUpdate,
 } from "@weng-lab/genomebrowser";
-import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
-import type { BulkBedConfig, BulkBedRect } from "@weng-lab/genomebrowser-tracks/bulkbed";
+import {
+  bulkBedModule,
+  type BulkBedConfig,
+  type BulkBedRect,
+} from "@weng-lab/genomebrowser-tracks/bulkbed";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const BulkBedSettings = bulkBedModule.settingsComponent!;
@@ -294,9 +296,7 @@ function renderSettings(
         trackStore={trackStore}
         updateTrack={(update) => {
           const result = updateTrack(update);
-          if (result.ok) {
-            applyUpdate("bulkbed", update);
-          }
+          if (result.ok) applyUpdate("bulkbed", update);
           return result;
         }}
       />,
@@ -315,9 +315,7 @@ function BulkBedSettingsHarness({
   const track = useTrackStore((state) => state.getTrack("bulkbed")) as
     | TrackInstance<BulkBedConfig, BulkBedRect>
     | undefined;
-  if (!track) {
-    throw new Error("BulkBed track not found");
-  }
+  if (!track) throw new Error("BulkBed track not found");
   return (
     <BulkBedSettings
       displayOptions={["full"]}
@@ -357,9 +355,7 @@ function renderControlledSettings(
   track: TrackInstance<BulkBedConfig, BulkBedRect>,
   updateTrack: (update: TrackUpdate<BulkBedConfig, BulkBedRect>) => TrackMutationResult,
 ) {
-  if (!root) {
-    mount();
-  }
+  if (!root) mount();
   act(() =>
     root?.render(
       <BulkBedSettings
@@ -376,9 +372,7 @@ function gapInput() {
   const input = Array.from(container?.querySelectorAll<HTMLInputElement>("input") ?? []).find(
     (candidate) => Array.from(candidate.labels ?? []).some((label) => label.textContent === "Gap"),
   );
-  if (!input) {
-    throw new Error("Could not find the gap input");
-  }
+  if (!input) throw new Error("Could not find the gap input");
   return input;
 }
 
@@ -394,9 +388,7 @@ function rowInput(row: HTMLElement, label: string) {
       (candidateLabel) => candidateLabel.textContent?.replace(/\s*\*$/, "").trim() === label,
     ),
   );
-  if (!input) {
-    throw new Error(`Could not find ${label} input`);
-  }
+  if (!input) throw new Error(`Could not find ${label} input`);
   return input;
 }
 
@@ -408,9 +400,7 @@ function addButton() {
   const button = Array.from(container?.querySelectorAll("button") ?? []).find(
     (candidate) => candidate.textContent === "Add dataset",
   );
-  if (!button) {
-    throw new Error("Could not find the add dataset button");
-  }
+  if (!button) throw new Error("Could not find the add dataset button");
   return button;
 }
 
@@ -418,17 +408,13 @@ function removeButton(row: HTMLElement) {
   const button = Array.from(row.querySelectorAll("button")).find(
     (candidate) => candidate.textContent === "Remove",
   );
-  if (!button) {
-    throw new Error("Could not find a remove dataset button");
-  }
+  if (!button) throw new Error("Could not find a remove dataset button");
   return button;
 }
 
 function updateInput(input: HTMLInputElement, value: string) {
   const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) {
-    throw new Error("Could not set input value");
-  }
+  if (!valueSetter) throw new Error("Could not set input value");
 
   act(() => {
     valueSetter.call(input, value);

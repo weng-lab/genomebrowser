@@ -83,12 +83,8 @@ export function createScreenGraphql({
     const headers = { "Cache-Control": "no-store" };
     const refuse = (status: number, message: string) =>
       Response.json({ message }, { status, headers });
-    if (!(await isSignedIn())) {
-      return refuse(401, "Sign in to search");
-    }
-    if (!apiKey) {
-      return refuse(503, "Search is not configured");
-    }
+    if (!(await isSignedIn())) return refuse(401, "Sign in to search");
+    if (!apiKey) return refuse(503, "Search is not configured");
     let body: unknown;
     try {
       body = await readJsonBody(request, {
@@ -96,16 +92,12 @@ export function createScreenGraphql({
         tooLarge: () => new RangeError(),
         invalid: () => new SyntaxError(),
       });
-    } catch (error) {
-      if (error instanceof RangeError) {
-        return refuse(413, "Search queries are limited to 16 KB");
-      }
+    } catch (cause) {
+      if (cause instanceof RangeError) return refuse(413, "Search queries are limited to 16 KB");
       return refuse(400, "Only gene search is available");
     }
     const variables = geneVariables(body);
-    if (!variables) {
-      return refuse(400, "Only gene search is available");
-    }
+    if (!variables) return refuse(400, "Only gene search is available");
 
     let reply: Response;
     try {
@@ -130,37 +122,19 @@ export function createScreenGraphql({
 
 /** The gene search's variables, or undefined when the body asks for anything else. */
 function geneVariables(parsed: unknown): GeneVariables | undefined {
-  if (!isRecord(parsed) || typeof parsed.query !== "string") {
-    return undefined;
-  }
-  if (!/^\s*query\s+Genes\s*\(/.test(parsed.query) || !isRecord(parsed.variables)) {
-    return undefined;
-  }
+  if (!isRecord(parsed) || typeof parsed.query !== "string") return undefined;
+  if (!/^\s*query\s+Genes\s*\(/.test(parsed.query) || !isRecord(parsed.variables)) return undefined;
 
   const { assembly, name_prefix, idprefix, version, limit, includealiassearch, ...rest } =
     parsed.variables;
-  if (Object.keys(rest).length > 0) {
-    return undefined;
-  }
-  if (typeof assembly !== "string" || !assemblies.has(assembly)) {
-    return undefined;
-  }
+  if (Object.keys(rest).length > 0) return undefined;
+  if (typeof assembly !== "string" || !assemblies.has(assembly)) return undefined;
   // The search names a gene or gives an Ensembl ID, never both.
-  if ((name_prefix === undefined) === (idprefix === undefined)) {
-    return undefined;
-  }
-  if (name_prefix !== undefined && !isPrefix(name_prefix)) {
-    return undefined;
-  }
-  if (idprefix !== undefined && !isPrefix(idprefix)) {
-    return undefined;
-  }
-  if (version !== undefined && !isCount(version, Number.MAX_SAFE_INTEGER)) {
-    return undefined;
-  }
-  if (limit !== undefined && !isCount(limit, maxLimit)) {
-    return undefined;
-  }
+  if ((name_prefix === undefined) === (idprefix === undefined)) return undefined;
+  if (name_prefix !== undefined && !isPrefix(name_prefix)) return undefined;
+  if (idprefix !== undefined && !isPrefix(idprefix)) return undefined;
+  if (version !== undefined && !isCount(version, Number.MAX_SAFE_INTEGER)) return undefined;
+  if (limit !== undefined && !isCount(limit, maxLimit)) return undefined;
   if (includealiassearch !== undefined && typeof includealiassearch !== "boolean") {
     return undefined;
   }

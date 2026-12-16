@@ -39,9 +39,7 @@ type ParsedContentRange = {
 function parseContentRange(contentRange: string | null): ParsedContentRange | undefined {
   // Browsers hide Content-Range unless the server exposes it through CORS. In that case,
   // readExactRange still requires a 206 response and an exact body length.
-  if (contentRange === null) {
-    return undefined;
-  }
+  if (contentRange === null) return undefined;
 
   const match = CONTENT_RANGE_PATTERN.exec(contentRange);
   if (match === null) {
@@ -64,9 +62,7 @@ function validateContentRange(
   minEnd: bigint,
   maxEnd = minEnd,
 ): void {
-  if (contentRange === undefined) {
-    return;
-  }
+  if (contentRange === undefined) return;
   if (contentRange.start !== offset || contentRange.end < minEnd || contentRange.end > maxEnd) {
     throw new Error("Partial response does not match the requested byte range");
   }

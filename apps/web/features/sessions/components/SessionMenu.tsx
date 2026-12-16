@@ -8,8 +8,7 @@ import List from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import { useId, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { SectionLabel } from "../../../shared/ui/SectionLabel";
 import type { SessionState } from "../session";
@@ -109,9 +108,7 @@ function NewSession({ onCreate }: { onCreate: () => void }) {
 
 /** Escape in the form closes only the form, which handles it first. */
 function keepMenuOpen(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    event.stopPropagation();
-  }
+  if (event.key === "Escape") event.stopPropagation();
 }
 
 /** Below the button, inset as far as its highlight. */

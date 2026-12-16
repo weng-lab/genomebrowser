@@ -1,7 +1,6 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import type { ClinVarVariant } from "./fetch";
-import { variantLengthLimits } from "./schema";
-import type { ClinVarConfig, ClinVarDisplay } from "./schema";
+import { variantLengthLimits, type ClinVarConfig, type ClinVarDisplay } from "./schema";
 
 export function hasVariantFilters(config: ClinVarConfig) {
   const { significance, origin, variantType, consequence, minLength, maxLength } = config.filters;

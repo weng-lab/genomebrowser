@@ -1,10 +1,12 @@
 import { getOrderedTracks } from "@weng-lab/genomebrowser/track-order";
-import { createBrowserStore, createTrackStore } from "@weng-lab/genomebrowser";
-import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
+import {
+  createBrowserStore,
+  createTrackStore,
+  type AnyTrackInstance,
+} from "@weng-lab/genomebrowser";
 import type { SessionStores } from "../browser/assemblies";
 import { normalizeGroups } from "../browser/regions/regionGroups";
-import { sessionSnapshotSchema } from "./snapshot.ts";
-import type { SessionSnapshot } from "./snapshot.ts";
+import { sessionSnapshotSchema, type SessionSnapshot } from "./snapshot.ts";
 import { deepEqual, isDerivedHeightTrack, sameTrackForSync, syncedBrowserKeys } from "./syncSchema";
 
 /** Serializable browser, track, and region-group state, as saved and as returned to agents. */
@@ -48,9 +50,8 @@ export function restore(session: SessionStores, input: SessionSnapshot) {
   // Validate the browser and track stores before changing live state. Runtime actions and
   // registered modules stay local; only serializable session values are restored.
   const { assembly, marginWidth } = session.useBrowserStore.getState();
-  if (saved.browser.assembly !== assembly.id) {
+  if (saved.browser.assembly !== assembly.id)
     throw new Error(`Cannot restore a ${saved.browser.assembly} session into ${assembly.id}`);
-  }
   const browser = createBrowserStore({ ...saved.browser, assembly }).getState();
   const tracks = createTrackStore({
     modules: session.useTrackStore.getState().registry.modules,
@@ -141,9 +142,7 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
     const existing = existingById.get(incoming.base.id);
     if (existing && sameTrackForSync(existing, incoming)) {
       resolvedTracks.push(existing);
-      if (currentTracksState.tracks[i] !== existing) {
-        tracksChanged = true;
-      }
+      if (currentTracksState.tracks[i] !== existing) tracksChanged = true;
       continue;
     }
     tracksChanged = true;
@@ -173,9 +172,7 @@ export function applyRemoteSnapshot(session: SessionStores, saved: SessionSnapsh
       browserUpdates as Partial<ReturnType<typeof session.useBrowserStore.getState>>,
     );
   }
-  if (groupsChanged) {
-    session.useRegionGroupStore.setState({ groups: nextGroups });
-  }
+  if (groupsChanged) session.useRegionGroupStore.setState({ groups: nextGroups });
   if (tracksChanged || setsChanged || visibilityChanged) {
     session.useTrackStore.setState({
       ...ordered,

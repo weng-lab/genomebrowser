@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { Workspace } from "../shared/workspace/Workspace";
 import { WorkspacePage } from "../shared/workspace/WorkspacePage";
@@ -20,11 +19,8 @@ afterEach(() => {
   root = undefined;
   container?.remove();
   container = undefined;
-  if (originalBodyStyle === null) {
-    document.body.removeAttribute("style");
-  } else if (originalBodyStyle !== undefined) {
-    document.body.setAttribute("style", originalBodyStyle);
-  }
+  if (originalBodyStyle === null) document.body.removeAttribute("style");
+  else if (originalBodyStyle !== undefined) document.body.setAttribute("style", originalBodyStyle);
   vi.unstubAllGlobals();
 });
 
@@ -114,9 +110,7 @@ it.each(["pointerup", "pointercancel", "lostpointercapture", "blur", "unmount"])
       act(() => {
         window.dispatchEvent(new Event("blur"));
       });
-    } else {
-      pointer(handle, ending, 300);
-    }
+    } else pointer(handle, ending, 300);
 
     expect(cancel).toHaveBeenCalledWith(dragFrame);
     expect(frames.has(dragFrame)).toBe(false);
@@ -129,9 +123,7 @@ it.each(["pointerup", "pointercancel", "lostpointercapture", "blur", "unmount"])
     expect(document.body.style.getPropertyValue("user-select")).toBe("text");
     expect(document.body.style.getPropertyPriority("user-select")).toBe("important");
     expect(handle.getAttribute("aria-valuenow")).toBe(ending === "pointerup" ? "360" : "300");
-    if (ending !== "unmount") {
-      pointer(handle, "pointermove", 400);
-    }
+    if (ending !== "unmount") pointer(handle, "pointermove", 400);
     expect(frames.size).toBe(0);
   },
 );

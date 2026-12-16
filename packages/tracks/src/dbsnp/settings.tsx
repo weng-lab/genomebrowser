@@ -32,8 +32,9 @@ import {
   mafSchema,
   maxRowsSchema,
   variantClasses,
+  type DbSnpConfig,
+  type DbSnpVariant,
 } from "./schema";
-import type { DbSnpConfig, DbSnpVariant } from "./schema";
 
 const labelOptions: Record<DbSnpConfig["labels"][number], string> = {
   rs: "rs identifier",

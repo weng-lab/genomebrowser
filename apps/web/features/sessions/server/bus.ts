@@ -1,7 +1,6 @@
 import "server-only";
 import { parseJson } from "../../../platform/parseJson";
-import { sessionEventSchema } from "../syncSchema";
-import type { SessionEvent } from "../syncSchema";
+import { sessionEventSchema, type SessionEvent } from "../syncSchema";
 
 type BusRedisPublisher = {
   withCommandOptions: (options: { abortSignal: AbortSignal }) => {
@@ -54,9 +53,7 @@ export function createMemorySessionBus(): SessionBus {
   return {
     async publish(id, event) {
       const listeners = subscribers.get(id);
-      if (!listeners) {
-        return;
-      }
+      if (!listeners) return;
       for (const listener of Array.from(listeners)) {
         try {
           listener(event);
@@ -66,9 +63,7 @@ export function createMemorySessionBus(): SessionBus {
       }
     },
     async subscribe(id, onEvent, signal) {
-      if (signal.aborted) {
-        return;
-      }
+      if (signal.aborted) return;
       let listeners = subscribers.get(id);
       if (!listeners) {
         listeners = new Set();
@@ -79,9 +74,7 @@ export function createMemorySessionBus(): SessionBus {
         "abort",
         () => {
           listeners.delete(onEvent);
-          if (listeners.size === 0) {
-            subscribers.delete(id);
-          }
+          if (listeners.size === 0) subscribers.delete(id);
         },
         { once: true },
       );
@@ -107,16 +100,14 @@ export type RedisSessionBusOptions = {
  * reconnect and catch up from PostgreSQL.
  */
 export function createRedisSessionBus(options: RedisSessionBusOptions): SessionBus {
-  const timeoutMs = options.timeoutMs ?? 5000;
+  const timeoutMs = options.timeoutMs ?? 5_000;
   const eventChannel = (id: string) => `${options.namespace}:session-events:${id}`;
 
   let closed = false;
   const cleanups = new Set<Promise<unknown>>();
 
   function connect(): Promise<RedisClientPair> {
-    if (closed) {
-      return Promise.reject(new Error("The session bus is closed"));
-    }
+    if (closed) return Promise.reject(new Error("The session bus is closed"));
     return options.connection.connect();
   }
 
@@ -142,16 +133,12 @@ export function createRedisSessionBus(options: RedisSessionBusOptions): SessionB
     },
 
     async subscribe(id, onEvent, signal, onConnectionDrop) {
-      if (signal.aborted) {
-        return;
-      }
+      if (signal.aborted) return;
       const { subscriber } = await connect();
       const channel = eventChannel(id);
       const listener = (message: string) => {
         const parsed = sessionEventSchema.safeParse(parseJson(message));
-        if (parsed.success) {
-          onEvent(parsed.data);
-        }
+        if (parsed.success) onEvent(parsed.data);
       };
       const stopDisconnect = onConnectionDrop
         ? options.connection.onDisconnect(onConnectionDrop)
@@ -179,9 +166,7 @@ export function createRedisSessionBus(options: RedisSessionBusOptions): SessionB
 
     async close() {
       closed = true;
-      while (cleanups.size > 0) {
-        await Promise.allSettled(cleanups);
-      }
+      while (cleanups.size > 0) await Promise.allSettled(cleanups);
     },
   };
 }

@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 import { z } from "zod";
-import { createTrackStore, defineTrackModule } from "../../src/lib";
-import type { TrackSetInput } from "../../src/lib";
+import { createTrackStore, defineTrackModule, type TrackSetInput } from "../../src/lib";
 
 const module = defineTrackModule({
   type: "dissolution",

@@ -18,9 +18,7 @@ export function WorkspaceSessionSwitcher() {
     <SessionSwitcher
       onAllSessions={() => {
         showLeft(browserPanels.sessions);
-        if (!routeMatch("/browser", window.location.pathname)) {
-          router.push("/browser");
-        }
+        if (!routeMatch("/browser", window.location.pathname)) router.push("/browser");
       }}
     />
   );

@@ -2,8 +2,7 @@
 
 import Box from "@mui/material/Box";
 import { useState } from "react";
-import { SwatchPicker } from "./SwatchPicker";
-import type { SwatchPickerProps } from "./SwatchPicker";
+import { SwatchPicker, type SwatchPickerProps } from "./SwatchPicker";
 import { TextField } from "./TextField";
 
 type NameAndColorProps = {
@@ -38,14 +37,10 @@ export function NameAndColor({
         onChange={(event) => {
           setName(event.target.value);
           const trimmed = event.target.value.trim();
-          if (trimmed) {
-            onRename(trimmed);
-          }
+          if (trimmed) onRename(trimmed);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            onDone();
-          }
+          if (event.key === "Enter") onDone();
         }}
         placeholder={nameLabel}
         size="small"

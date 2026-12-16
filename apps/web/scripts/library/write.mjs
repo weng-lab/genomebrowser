@@ -20,30 +20,18 @@ export function collectionText({ tracks, ...header }) {
 /** Fails unless `collection` has what the Library reads before its tracks: the rest is tested. */
 export function checkCollection(collection, id) {
   const problems = [];
-  if (collection.version !== 1) {
-    problems.push("its version isn't 1");
-  }
-  if (collection.id !== id) {
-    problems.push(`its ID is ${collection.id}, not ${id}`);
-  }
-  if (!collection.assembly || !collection.label) {
-    problems.push("it has no assembly or label");
-  }
-  if (!Array.isArray(collection.tracks) || collection.tracks.length === 0) {
+  if (collection.version !== 1) problems.push("its version isn't 1");
+  if (collection.id !== id) problems.push(`its ID is ${collection.id}, not ${id}`);
+  if (!collection.assembly || !collection.label) problems.push("it has no assembly or label");
+  if (!Array.isArray(collection.tracks) || collection.tracks.length === 0)
     problems.push("it has no tracks");
-  }
   const ids = new Set();
   for (const { base } of collection.tracks ?? []) {
-    if (!base?.id || base.id.includes(":")) {
-      problems.push(`track ID ${base?.id} is empty or has :`);
-    } else if (ids.has(base.id)) {
-      problems.push(`track ID ${base.id} is used twice`);
-    }
+    if (!base?.id || base.id.includes(":")) problems.push(`track ID ${base?.id} is empty or has :`);
+    else if (ids.has(base.id)) problems.push(`track ID ${base.id} is used twice`);
     ids.add(base.id);
   }
-  if (problems.length > 0) {
-    throw new Error(`Collection ${id}: ${problems.join("; ")}`);
-  }
+  if (problems.length > 0) throw new Error(`Collection ${id}: ${problems.join("; ")}`);
 }
 
 /**
@@ -54,12 +42,8 @@ export function writeSource(source, origin, collections) {
   const folder = join(libraryFolder, source);
   mkdirSync(folder, { recursive: true });
   // Collections the source no longer has go, so the index and the folder stay in step.
-  for (const name of readdirSync(folder)) {
-    rmSync(join(folder, name));
-  }
-  for (const { file, text } of collections) {
-    writeFileSync(join(folder, file), text);
-  }
+  for (const name of readdirSync(folder)) rmSync(join(folder, name));
+  for (const { file, text } of collections) writeFileSync(join(folder, file), text);
   const entries = collections.map(({ file, collection }) =>
     [
       "  {",

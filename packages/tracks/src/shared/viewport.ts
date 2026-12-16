@@ -29,11 +29,8 @@ export function partitionByViewport<T>(
   const visible: T[] = [];
   const outside: T[] = [];
   for (const item of items) {
-    if (intersectsViewport(item)) {
-      visible.push(item);
-    } else {
-      outside.push(item);
-    }
+    if (intersectsViewport(item)) visible.push(item);
+    else outside.push(item);
   }
   return { visible, outside };
 }

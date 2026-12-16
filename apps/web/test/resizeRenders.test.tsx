@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
-import { renderWithProbe } from "@weng-lab/render-probe";
-import type { Probe } from "@weng-lab/render-probe";
+import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Workspace } from "../shared/workspace/Workspace";

@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { createTrackStore } from "../../src/lib";
-import type { AnyTrackInstance } from "../../src/lib";
+import { createTrackStore, type AnyTrackInstance } from "../../src/lib";
 import { getOrderedTracks, validateTrackIds } from "../../src/trackOrder";
 import { defineTrackModule } from "../../src/modules/defineTrackModule";
 

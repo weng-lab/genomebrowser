@@ -9,8 +9,8 @@ import { ClinVarExample } from "./ClinVarExample";
 const url = new URL("/scores.bw", location.href).href;
 const twoBitUrl = new URL("/reference.2bit", location.href).href;
 const useBrowserStore = createBrowserStore({
-  assembly: { id: "test", chromosomes: { chr1: 12_000 } },
-  region: { chromosome: "chr1", start: 0, end: 12_000 },
+  assembly: { id: "test", chromosomes: { chr1: 12000 } },
+  region: { chromosome: "chr1", start: 0, end: 12000 },
   trackWidth: 600,
   marginWidth: 100,
 });
@@ -38,10 +38,7 @@ function App() {
   const setRegion = useBrowserStore((state) => state.setRegion);
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setRegion({ chromosome: "chr1", start: 0, end: 12_000 })}
-      >
+      <button type="button" onClick={() => setRegion({ chromosome: "chr1", start: 0, end: 12000 })}>
         Wide
       </button>
       <button type="button" onClick={() => setRegion({ chromosome: "chr1", start: 190, end: 290 })}>
@@ -90,9 +87,8 @@ function App() {
       <button
         type="button"
         onClick={() => {
-          for (const store of [dynseqStore, bigwigStore]) {
+          for (const store of [dynseqStore, bigwigStore])
             store.getState().updateTrack("signal", { base: { display: "dense" } });
-          }
         }}
       >
         Dense
@@ -100,9 +96,8 @@ function App() {
       <button
         type="button"
         onClick={() => {
-          for (const store of [dynseqStore, bigwigStore]) {
+          for (const store of [dynseqStore, bigwigStore])
             store.getState().updateTrack("signal", { base: { display: "full" } });
-          }
         }}
       >
         Full
@@ -110,11 +105,10 @@ function App() {
       <button
         type="button"
         onClick={() => {
-          for (const store of [dynseqStore, bigwigStore]) {
+          for (const store of [dynseqStore, bigwigStore])
             store.getState().updateTrack("signal", {
               config: { yRange: { min: -2, max: 2 }, fillWithZero: true },
             });
-          }
         }}
       >
         Clamp

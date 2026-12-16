@@ -135,27 +135,19 @@ export function decodeDbSnpRecord(
   record: BigBedRecord<typeof bed3Schema>,
 ): DbSnpVariant | undefined {
   const { fields } = record;
-  if (fields.length !== variantFields.length) {
-    return undefined;
-  }
+  if (fields.length !== variantFields.length) return undefined;
   const parsed = bigDbSnpSchema.safeParse(
     Object.fromEntries(variantFields.map((name, index) => [name, fields[index]])),
   );
-  if (!parsed.success) {
-    return undefined;
-  }
+  if (!parsed.success) return undefined;
   const item = { ...record, ...parsed.data, fields: [] };
   return hasValidArrayCounts(item) ? item : undefined;
 }
 
 export function splitAutoSqlArray(text: string): string[] {
-  if (!text) {
-    return [];
-  }
+  if (!text) return [];
   const cells = text.split(",");
-  if (text.endsWith(",")) {
-    cells.pop();
-  }
+  if (text.endsWith(",")) cells.pop();
   return cells;
 }
 

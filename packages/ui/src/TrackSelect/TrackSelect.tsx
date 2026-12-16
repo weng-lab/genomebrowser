@@ -89,9 +89,7 @@ export default function TrackSelect({
       resolveTrackInteraction,
     });
     const result = setTracks(nextTracks);
-    if (!result.ok) {
-      throw new Error(result.error);
-    }
+    if (!result.ok) throw new Error(result.error);
 
     const nextInitializedDefaults = { useTrackStore, key: initializationKey };
     initializedDefaultsRef.current = nextInitializedDefaults;

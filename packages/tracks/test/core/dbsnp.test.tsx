@@ -4,17 +4,23 @@ import { URL as NodeUrl } from "node:url";
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { createTrackStore, hg38 } from "@weng-lab/genomebrowser";
-import type { TrackFetchContext, TrackResources } from "@weng-lab/genomebrowser";
+import {
+  createTrackStore,
+  hg38,
+  type TrackFetchContext,
+  type TrackResources,
+} from "@weng-lab/genomebrowser";
 import { bed3Schema, BigBedReadLimitError } from "@weng-lab/genomic-reader";
-import { createDbSnpTrackSet, dbSnpModule } from "@weng-lab/genomebrowser-tracks/dbsnp";
-import type { DbSnpConfig } from "@weng-lab/genomebrowser-tracks/dbsnp";
+import {
+  createDbSnpTrackSet,
+  dbSnpModule,
+  type DbSnpConfig,
+} from "@weng-lab/genomebrowser-tracks/dbsnp";
 import { getCachedBigBedFile } from "../../src/shared/cachedFiles";
 import { densityReduction } from "../../src/dbsnp/fetch";
 import { layoutVariants, variantGlyphs } from "../../src/dbsnp/layout";
 import { consequence, frequency, variantLabel, variantPasses } from "../../src/dbsnp/presentation";
-import { bigDbSnpSchema, hasValidArrayCounts } from "../../src/dbsnp/schema";
-import type { DbSnpVariant } from "../../src/dbsnp/schema";
+import { bigDbSnpSchema, hasValidArrayCounts, type DbSnpVariant } from "../../src/dbsnp/schema";
 import { mountTrack } from "../mountTrack";
 
 const apoe = { chromosome: "chr19", start: 44_908_499, end: 44_909_500 };
@@ -70,7 +76,7 @@ const bins = [
     min: 1,
     max: 3,
     sum: 600,
-    sumSquares: 1400,
+    sumSquares: 1_400,
     mean: 2,
   },
 ];
@@ -93,7 +99,7 @@ function controlledFile(request: TrackFetchContext<DbSnpConfig>) {
     autoSql,
     definedFieldCount: 4,
     fieldCount: 17,
-    zoomLevels: [10, 40, 640, 163_840, 655_360],
+    zoomLevels: [10, 40, 640, 163840, 655360],
   });
   return {
     read: vi.spyOn(file, "read").mockImplementation(async (region, { signal } = {}) => {
@@ -130,9 +136,7 @@ it("reads real UCSC source records through the typed BigBed reader with only HTT
       requests.add(url);
       const bytes = files.get(url);
       const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init.headers).get("Range") ?? "");
-      if (!bytes || !range) {
-        throw new Error("Expected a byte range for a dbSNP fixture.");
-      }
+      if (!bytes || !range) throw new Error("Expected a byte range for a dbSNP fixture.");
       const start = Number(range[1]);
       const end = Math.min(Number(range[2]), bytes.length - 1);
       return new Response(Uint8Array.from(bytes.subarray(start, end + 1)), {
@@ -179,7 +183,7 @@ it("reads real UCSC source records through the typed BigBed reader with only HTT
 it("decodes missing and zero frequencies separately, keeps allele order and preserves exact offsets", () => {
   const item = variant();
   expect(hasValidArrayCounts(item)).toBe(true);
-  expect(item._dataOffset).toBe(140_295_522_951n);
+  expect(item._dataOffset).toBe(140295522951n);
   expect(frequency(item, "1000Genomes")).toEqual({ maf: 0.150559, major: "T", minor: "C" });
   expect(frequency(item, "dbGaP_PopFreq")).toBeUndefined();
   expect(frequency(item, "TOPMED")?.maf).toBe(0.155314);
@@ -187,7 +191,7 @@ it("decodes missing and zero frequencies separately, keeps allele order and pres
   expect(hasValidArrayCounts({ ...item, altCount: 3 })).toBe(false);
   expect(bigDbSnpSchema.shape.minorAlleleFreq.safeParse("invalid,").success).toBe(false);
   expect(bigDbSnpSchema.shape.alts.parse("C,,G,")).toEqual(["C", "", "G"]);
-  expect(consequence(123_456)).toEqual({ label: "SO:0123456", color: "#000000" });
+  expect(consequence(123456)).toEqual({ label: "SO:0123456", color: "#000000" });
 });
 
 it("uses the selected source and combines variant filters and label parts", () => {
@@ -287,7 +291,7 @@ it("packs right-side labels with their glyphs when left-side labels do not fit",
     "pack",
     viewport,
     viewport,
-    1000,
+    1_000,
     10,
   );
   expect(packed.visibleRowCount).toBe(2);
@@ -353,7 +357,7 @@ it.each([apoe, hbb, cftr])("queries narrow windows with record and byte bounds",
     region,
     expect.objectContaining({
       maxRecords: 4000,
-      maxDataBytes: 4_194_304,
+      maxDataBytes: 4194304,
       includeBoundaryInsertions: true,
     }),
   );
@@ -477,9 +481,7 @@ it("edits graph height independently of variant row height", async () => {
   async function setDimension(name: string, value: string) {
     const label = labels.find((candidate) => labelText(candidate) === name);
     const input = document.getElementById(label?.htmlFor ?? "");
-    if (!(input instanceof HTMLInputElement)) {
-      throw new Error(`Expected the ${name} field`);
-    }
+    if (!(input instanceof HTMLInputElement)) throw new Error(`Expected the ${name} field`);
     await view.settle(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
       input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -566,9 +568,7 @@ it("closes variant details when the BigBed source changes", async () => {
     data: { kind: "variants", items: [variant()], malformed: 0 },
   });
   const feature = view.content.querySelector('[role="button"][aria-label="rs429358"]');
-  if (!feature) {
-    throw new Error("Expected a visible dbSNP variant");
-  }
+  if (!feature) throw new Error("Expected a visible dbSNP variant");
 
   await view.click(feature);
   expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe("rs429358");

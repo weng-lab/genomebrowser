@@ -27,9 +27,7 @@ export function formatOptionalBedValue(value: number | string | undefined) {
   if (typeof value === "number") {
     return Number.isFinite(value) ? bedScoreFormatter.format(value) : undefined;
   }
-  if (value === undefined) {
-    return undefined;
-  }
+  if (value === undefined) return undefined;
 
   const text = value.trim();
   return text && text !== "." ? text : undefined;
@@ -56,11 +54,7 @@ export function bedTooltipRows(
   const strand = formatOptionalBedValue(item.strand);
   const score = formatOptionalBedValue(item.score);
   const rows = [{ label: "Location", value: location }];
-  if (strand) {
-    rows.push({ label: "Strand", value: strand });
-  }
-  if (score) {
-    rows.push({ label: "Score", value: score });
-  }
+  if (strand) rows.push({ label: "Strand", value: strand });
+  if (score) rows.push({ label: "Score", value: score });
   return rows;
 }

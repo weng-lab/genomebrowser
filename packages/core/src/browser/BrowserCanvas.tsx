@@ -1,5 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { TrackSetGutter } from "./track-row/TrackSetGutter";
 import { TooltipOverlay } from "./tooltip/TooltipOverlay";
 import { BrowserSvgContext } from "./svg/browserSvgState";

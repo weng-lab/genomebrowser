@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createTrackStore } from "@weng-lab/genomebrowser";
-import type { TrackResources, TrackFetchContext } from "@weng-lab/genomebrowser";
-import { bamModule } from "@weng-lab/genomebrowser-tracks/bam";
-import type { BamConfig } from "@weng-lab/genomebrowser-tracks/bam";
+import {
+  createTrackStore,
+  type TrackResources,
+  type TrackFetchContext,
+} from "@weng-lab/genomebrowser";
+import { bamModule, type BamConfig } from "@weng-lab/genomebrowser-tracks/bam";
 import { createResources } from "../trackResources";
 
 const mocks = vi.hoisted(() => ({ createBamFile: vi.fn(), createTwoBitFile: vi.fn() }));
@@ -28,7 +30,7 @@ function context(
       region,
       visibleRegion: region,
       width,
-      assembly: { id: "test", chromosomes: { chr1: 1_000_000 } },
+      assembly: { id: "test", chromosomes: { chr1: 1000000 } },
     },
     resources: cache,
     signal,
@@ -103,10 +105,10 @@ describe("BAM module public contract", () => {
   });
   it("enforces window, mapping quality and source limits", () => {
     expect(
-      bamModule.create({ ...input, config: { ...input.config, maxWindow: 100_000 } }).config
+      bamModule.create({ ...input, config: { ...input.config, maxWindow: 100000 } }).config
         .maxWindow,
-    ).toBe(100_000);
-    for (const maxWindow of [0, 1.5, 100_001]) {
+    ).toBe(100000);
+    for (const maxWindow of [0, 1.5, 100001]) {
       expect(() => bamModule.create({ ...input, config: { ...input.config, maxWindow } })).toThrow(
         "bam input is invalid: config.maxWindow",
       );

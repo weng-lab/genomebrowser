@@ -11,12 +11,8 @@ export function serveRepeatMasker(
   joined = singleRepeatFile(joinedRepeatColumns),
 ) {
   return serveRanges((url) => {
-    if (url === sources.standard) {
-      return standard;
-    }
-    if (url === sources.joined) {
-      return joined;
-    }
+    if (url === sources.standard) return standard;
+    if (url === sources.joined) return joined;
     throw new Error(`Unexpected source: ${url}`);
   });
 }

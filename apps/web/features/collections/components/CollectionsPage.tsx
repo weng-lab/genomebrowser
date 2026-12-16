@@ -79,16 +79,12 @@ function shownView(
   status: CollectionsState["status"],
   collections: readonly Collection[],
 ): CollectionsView {
-  if (status === "signed-out" && !chosen.kind.startsWith("library")) {
-    return { kind: "library" };
-  }
+  if (status === "signed-out" && !chosen.kind.startsWith("library")) return { kind: "library" };
   const library = libraryCollections(assembly);
-  if (chosen.kind === "libraryCollection" && !library.some(({ id }) => id === chosen.id)) {
+  if (chosen.kind === "libraryCollection" && !library.some(({ id }) => id === chosen.id))
     return { kind: "library" };
-  }
-  if (chosen.kind === "libraryGroup" && !library.some(({ group }) => group.id === chosen.id)) {
+  if (chosen.kind === "libraryGroup" && !library.some(({ group }) => group.id === chosen.id))
     return { kind: "library" };
-  }
   const gone =
     chosen.kind === "collection" &&
     status === "ready" &&

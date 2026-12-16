@@ -1,8 +1,6 @@
-import { bed3Schema, createBigBedFile } from "@weng-lab/genomic-reader";
-import type { BigBedHeader } from "@weng-lab/genomic-reader";
+import { bed3Schema, createBigBedFile, type BigBedHeader } from "@weng-lab/genomic-reader";
 import { bigBedFieldNames } from "./autoSql";
-import { bedSchemas } from "./bedSchemas";
-import type { BedSchemaKey } from "./bedSchemas";
+import { bedSchemas, type BedSchemaKey } from "./bedSchemas";
 import { TrackFileError, openTrackFile, readTrackFile } from "./fileChecks";
 
 export const bigBedFile = { field: "url", name: "BigBed file" };
@@ -19,11 +17,10 @@ export async function readBigBedHeader(url: string, signal?: AbortSignal): Promi
  */
 export function checkBedSchemaColumns(header: BigBedHeader, key: BedSchemaKey): void {
   const columns = bigBedFieldNames(bedSchemas[key]).length;
-  if (header.fieldCount < columns) {
+  if (header.fieldCount < columns)
     throw new TrackFileError(
       "UNREADABLE",
       bigBedFile.field,
       `The ${bigBedFile.name} has ${header.fieldCount} columns; ${key} needs ${columns}.`,
     );
-  }
 }

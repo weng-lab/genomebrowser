@@ -3,10 +3,8 @@
 import Add from "@mui/icons-material/Add";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
-import { alpha } from "@mui/material/styles";
-import type { Theme } from "@mui/material/styles";
-import { useState } from "react";
-import type { KeyboardEvent } from "react";
+import { alpha, type Theme } from "@mui/material/styles";
+import { useState, type KeyboardEvent } from "react";
 import { colorDotSx, defaultPickerColor, isHexColor } from "./color";
 import { ColorPickerPopover } from "./ColorPicker";
 
@@ -65,9 +63,7 @@ export function SwatchPicker({
   // The + while it has the color picker open.
   const [customAnchor, setCustomAnchor] = useState<HTMLElement | null>(null);
   // Disabling the row closes the picker, so its Apply cannot change what the row no longer may.
-  if (disabled && customAnchor !== null) {
-    setCustomAnchor(null);
-  }
+  if (disabled && customAnchor !== null) setCustomAnchor(null);
   // Only hex can be shown as a custom color: MUI's color helpers throw on named colors.
   const custom =
     value !== null && isHexColor(value) && !colors.some(({ color }) => sameColor(color, value))
@@ -87,9 +83,7 @@ export function SwatchPicker({
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>, index: number) {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (step === undefined) {
-      return;
-    }
+    if (step === undefined) return;
     event.preventDefault();
     const next = (index + step + options.length) % options.length;
     onChange(options[next].value);
@@ -147,9 +141,7 @@ export function SwatchPicker({
             initialColor={value ?? defaultPickerColor}
             label={customLabel}
             onApply={(color) => {
-              if (!disabled) {
-                onChange(color);
-              }
+              if (!disabled) onChange(color);
             }}
             onClose={() => setCustomAnchor(null)}
           />
@@ -172,9 +164,7 @@ const swatchSx = {
 
 /** A ring around the chosen swatch, in a light tint of its color, set off by a small gap. */
 function ringSx(chosen: boolean, color: string | null) {
-  if (!chosen) {
-    return {};
-  }
+  if (!chosen) return {};
   return {
     boxShadow: (theme: Theme) =>
       `0 0 0 2px ${theme.palette.background.default}, 0 0 0 4px ${alpha(
@@ -189,8 +179,7 @@ function ringSx(chosen: boolean, color: string | null) {
  * whichever of black or white reads on it.
  */
 function customSx(color: string | null) {
-  if (color === null) {
+  if (color === null)
     return { border: 1.5, borderColor: "text.secondary", color: "text.secondary" };
-  }
   return { bgcolor: color, color: (theme: Theme) => theme.palette.getContrastText(color) };
 }

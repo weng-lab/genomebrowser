@@ -50,9 +50,7 @@ export const setRegion = defineStateCommand({
       };
     }
     const outcome = normalizeRegion(region, hg38);
-    if (!outcome.ok) {
-      return outcome;
-    }
+    if (!outcome.ok) return outcome;
     return {
       ok: true,
       value: { region: outcome.region, clamped: outcome.clamped },

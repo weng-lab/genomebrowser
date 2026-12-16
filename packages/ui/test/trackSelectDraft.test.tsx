@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
-import { createTrackStore, defineTrackModule } from "@weng-lab/genomebrowser";
-import type { TrackCollection } from "@weng-lab/genomebrowser";
+import { createTrackStore, defineTrackModule, type TrackCollection } from "@weng-lab/genomebrowser";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";

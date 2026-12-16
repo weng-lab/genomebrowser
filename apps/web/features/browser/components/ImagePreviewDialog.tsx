@@ -4,8 +4,7 @@ import { useEffect, useRef } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import DownloadIcon from "@mui/icons-material/Download";
-import { saveBrowserImage } from "@weng-lab/genomebrowser";
-import type { BrowserImage } from "@weng-lab/genomebrowser";
+import { saveBrowserImage, type BrowserImage } from "@weng-lab/genomebrowser";
 import { Button } from "../../../shared/ui/Button";
 import { ModalDialog } from "../../../shared/ui/ModalDialog";
 
@@ -88,9 +87,7 @@ function PreviewImage({ blob }: { blob: Blob }) {
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(blob);
-    if (ref.current) {
-      ref.current.src = url;
-    }
+    if (ref.current) ref.current.src = url;
     return () => URL.revokeObjectURL(url);
   }, [blob]);
   return (
@@ -104,11 +101,7 @@ function PreviewImage({ blob }: { blob: Blob }) {
 }
 
 function formatBytes(bytes: number) {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 ** 2) {
-    return `${(bytes / 1024).toFixed(0)} KB`;
-  }
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 }

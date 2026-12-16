@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hg38 } from "@weng-lab/genomebrowser";
-import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
-import type { RulerData } from "@weng-lab/genomebrowser-tracks/ruler";
+import { rulerModule, type RulerData } from "@weng-lab/genomebrowser-tracks/ruler";
 import { tickStep } from "../../src/ruler/helpers";
 import { mountTrack } from "../mountTrack";
 import { createResources } from "../trackResources";

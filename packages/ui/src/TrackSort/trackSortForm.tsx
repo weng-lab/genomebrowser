@@ -1,10 +1,14 @@
 import { Alert, Button, Stack, Typography } from "@mui/material";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { TrackSortOptionPicker } from "./trackSortOptionPicker";
-import { applyTrackSort, trackSortValueTypes } from "./trackSortOrder";
-import type { TrackSortDirection, TrackSortOption, TrackSortValueType } from "./trackSortOrder";
+import {
+  applyTrackSort,
+  trackSortValueTypes,
+  type TrackSortDirection,
+  type TrackSortOption,
+  type TrackSortValueType,
+} from "./trackSortOrder";
 import { TrackSortPreview } from "./trackSortPreview";
 import { TrackSortPriorityList } from "./trackSortPriorityList";
 
@@ -81,17 +85,13 @@ export function TrackSortFormParts({
   // Options can stop being offered while the form is open. Their levels drop out of the sort
   // then, rather than hiding and coming back later or being lost on the next reorder.
   const offered = levels.filter(({ id }) => options.some((option) => option.id === id));
-  if (offered.length !== levels.length) {
-    setLevels(offered);
-  }
+  if (offered.length !== levels.length) setLevels(offered);
   // Why the last Apply order changed nothing, until the sort changes or applies.
   const [error, setError] = useState<string>();
   // The track order the last Apply produced, kept until the sort changes or the tracks first
   // move by other means. Moving them back to that order later does not confirm it again.
   const [appliedOrder, setAppliedOrder] = useState<readonly string[]>();
-  if (appliedOrder !== undefined && !sameOrder(order, appliedOrder)) {
-    setAppliedOrder(undefined);
-  }
+  if (appliedOrder !== undefined && !sameOrder(order, appliedOrder)) setAppliedOrder(undefined);
   const applied = appliedOrder !== undefined;
   const fieldsRef = useRef<HTMLDivElement>(null);
   // Where focus goes once a removed row's Remove button is gone: the next row's option, or
@@ -99,14 +99,10 @@ export function TrackSortFormParts({
   const focusAfterRemove = useRef<{ next: string | undefined }>(undefined);
   useLayoutEffect(() => {
     const pending = focusAfterRemove.current;
-    if (pending === undefined) {
-      return;
-    }
+    if (pending === undefined) return;
     focusAfterRemove.current = undefined;
     const { next } = pending;
-    if (document.activeElement && document.activeElement !== document.body) {
-      return;
-    }
+    if (document.activeElement && document.activeElement !== document.body) return;
     const fields = fieldsRef.current;
     const target =
       next === undefined

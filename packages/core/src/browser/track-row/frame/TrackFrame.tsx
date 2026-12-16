@@ -66,9 +66,7 @@ export function TrackFrame({
   // Registration owns the content transform so drag frames can move it without
   // a render. A layout effect paints a new position in the same frame as its data.
   useLayoutEffect(() => {
-    if (!contentGroupRef.current) {
-      return;
-    }
+    if (!contentGroupRef.current) return;
     return registerContentGroup(contentGroupRef.current, {
       x: contentX,
       width: limitsDrag ? contentWidth : undefined,
@@ -154,9 +152,8 @@ export function TrackFrame({
               event.key !== " " &&
               event.key !== "ContextMenu" &&
               !(event.shiftKey && event.key === "F10")
-            ) {
+            )
               return;
-            }
             event.preventDefault();
             event.stopPropagation();
             const rect = event.currentTarget.getBoundingClientRect();
@@ -224,9 +221,7 @@ const TrackShade = memo(function TrackShade({
   height: number;
 }) {
   const settingsShown = useSettingsStore((state) => shownSettingsTrack(state) === trackId);
-  if (!hover && !settingsShown) {
-    return null;
-  }
+  if (!hover && !settingsShown) return null;
   return (
     <rect
       data-track-export-exclude=""

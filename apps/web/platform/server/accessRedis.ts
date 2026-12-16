@@ -2,7 +2,7 @@ import { createClient } from "redis";
 
 // Imported by both Next.js and Eve's Nitro runtime, so this file cannot import `server-only`.
 
-const timeoutMs = 5000;
+const timeoutMs = 5_000;
 
 function createAccessClient(url: string) {
   return createClient({
@@ -24,25 +24,17 @@ let shared: { url: string; client: AccessClient; ready: Promise<AccessClient> } 
  */
 function accessClient(): Promise<AccessClient> {
   const url = process.env.REDIS_URL;
-  if (!url) {
-    return Promise.reject(new Error("REDIS_URL is required for agent access"));
-  }
+  if (!url) return Promise.reject(new Error("REDIS_URL is required for agent access"));
   if (shared && (shared.url !== url || !shared.client.isOpen)) {
-    if (shared.client.isOpen) {
-      shared.client.destroy();
-    }
+    if (shared.client.isOpen) shared.client.destroy();
     shared = undefined;
   }
-  if (shared) {
-    return shared.ready;
-  }
+  if (shared) return shared.ready;
   const client = createAccessClient(url);
   // An idle connection does not keep the process running.
   client.unref();
   const drop = () => {
-    if (shared?.client === client) {
-      shared = undefined;
-    }
+    if (shared?.client === client) shared = undefined;
   };
   client.on("error", (error: unknown) => {
     console.error("Agent access Redis error", error);
@@ -53,9 +45,7 @@ function accessClient(): Promise<AccessClient> {
     () => client,
     (error: unknown) => {
       drop();
-      if (client.isOpen) {
-        client.destroy();
-      }
+      if (client.isOpen) client.destroy();
       throw error;
     },
   );
@@ -85,9 +75,7 @@ export async function withAgentRedis<T>(
     // was suspended, is not used again.
     if (timeout.aborted && shared?.client === client) {
       shared = undefined;
-      if (client.isOpen) {
-        client.destroy();
-      }
+      if (client.isOpen) client.destroy();
     }
     throw error;
   }
@@ -97,11 +85,7 @@ export async function withAgentRedis<T>(
 export async function closeAccessRedis(): Promise<void> {
   const active = shared;
   shared = undefined;
-  if (!active) {
-    return;
-  }
+  if (!active) return;
   await active.ready.catch(() => {});
-  if (active.client.isOpen) {
-    active.client.destroy();
-  }
+  if (active.client.isOpen) active.client.destroy();
 }

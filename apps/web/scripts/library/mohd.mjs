@@ -21,14 +21,10 @@ const { values } = parseArgs({ options: { ref: { type: "string" }, from: { type:
 const ref = values.ref ?? pinned;
 
 async function read(file) {
-  if (values.from) {
-    return readFileSync(join(values.from, path, file), "utf8");
-  }
+  if (values.from) return readFileSync(join(values.from, path, file), "utf8");
   const url = `https://raw.githubusercontent.com/weng-lab/MOHD/${ref}/${path}/${file}`;
   const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`${url} answered ${response.status}`);
-  }
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   return response.text();
 }
 

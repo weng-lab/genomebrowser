@@ -75,9 +75,7 @@ export async function openSessionEventStream(
     const onRequestAbort = () => close();
 
     const close = () => {
-      if (closed) {
-        return;
-      }
+      if (closed) return;
       closed = true;
       clearInterval(heartbeat);
       clearTimeout(lifetime);
@@ -91,9 +89,7 @@ export async function openSessionEventStream(
     };
 
     const write = (text: string) => {
-      if (closed) {
-        return;
-      }
+      if (closed) return;
       try {
         controller?.enqueue(encoder.encode(text));
       } catch {

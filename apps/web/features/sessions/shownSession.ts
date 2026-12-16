@@ -18,11 +18,8 @@ export function readShownSession(): string | undefined {
 /** Keep `id` as the session this tab shows, or forget it when the tab shows none. */
 export function rememberShownSession(id: string | undefined) {
   try {
-    if (id) {
-      globalThis.sessionStorage?.setItem(KEY, id);
-    } else {
-      globalThis.sessionStorage?.removeItem(KEY);
-    }
+    if (id) globalThis.sessionStorage?.setItem(KEY, id);
+    else globalThis.sessionStorage?.removeItem(KEY);
   } catch {
     // Storage is unavailable or full; a reload then opens no session.
   }

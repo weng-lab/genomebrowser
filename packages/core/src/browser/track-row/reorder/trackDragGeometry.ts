@@ -1,6 +1,10 @@
 import type { TrackMoveDestination, TrackMoveSource } from "../../state/trackPlacement";
-import { canTransferTrack, getTrackBlocks, requireTrackItem } from "../../state/trackSets";
-import type { TrackBlock } from "../../state/trackSets";
+import {
+  canTransferTrack,
+  getTrackBlocks,
+  requireTrackItem,
+  type TrackBlock,
+} from "../../state/trackSets";
 import type { TrackStore } from "../../state/trackStore";
 import type { TrackLayout } from "../layout/trackLayout";
 import { getTrackLayoutSnapshot } from "../layout/useTrackLayout";
@@ -35,9 +39,7 @@ export function getDragBlocks(state: TrackStore, titleSize: number): DragBlock[]
     const span = header
       ? { y: header.y, end: header.y + header.height }
       : row && { y: row.y, end: row.y + row.wrapperHeight };
-    if (!span) {
-      return [];
-    }
+    if (!span) return [];
 
     return [
       {
@@ -55,17 +57,11 @@ export function getDragSourceBounds(blocks: DragBlock[], source: TrackMoveSource
   const block = blocks.find((block) =>
     source.kind === "set" ? block.trackSet?.id === source.id : block.trackIds.includes(source.id),
   );
-  if (!block || block.pinned) {
-    return;
-  }
-  if (source.kind === "set") {
-    return { y: block.y, height: block.end - block.y };
-  }
+  if (!block || block.pinned) return;
+  if (source.kind === "set") return { y: block.y, height: block.end - block.y };
 
   const row = block.rows.find((row) => row.id === source.id);
-  if (row) {
-    return { y: row.y, height: row.wrapperHeight };
-  }
+  if (row) return { y: row.y, height: row.wrapperHeight };
 }
 
 export function getTrackDrop(
@@ -81,50 +77,37 @@ export function getTrackDrop(
   if (
     y < 0 &&
     (y < -TRACK_SET_EDGE_DROP_ZONE || sourceBlock !== blocks[0] || !sourceBlock?.trackSet)
-  ) {
+  )
     return null;
-  }
 
   // The current set owns its full bounds, including edges shared with neighboring blocks.
   const drop =
     sourceBlock?.trackSet && !sourceBlock.pinned && y >= sourceBlock.y && y <= sourceBlock.end
       ? insideDrop(sourceBlock, y, true)
       : findTrackDrop(blocks, source, y);
-  if (!drop || source.kind === "set") {
-    return drop;
-  }
+  if (!drop || source.kind === "set") return drop;
 
   const targetSet = blocks.find((block) => block.id === drop.destination.trackSetId)?.trackSet;
-  if (!canTransferTrack(sourceBlock?.trackSet, targetSet)) {
-    return null;
-  }
-  if (drop.kind === "move" && !targetSet && sourceBlock?.trackSet) {
+  if (!canTransferTrack(sourceBlock?.trackSet, targetSet)) return null;
+  if (drop.kind === "move" && !targetSet && sourceBlock?.trackSet)
     return { ...drop, label: "Move out of track set" };
-  }
   return drop;
 }
 
 function findTrackDrop(blocks: DragBlock[], source: TrackMoveSource, y: number): TrackDrop | null {
   for (const [index, block] of blocks.entries()) {
-    if (y > block.end) {
-      continue;
-    }
-    if (y < block.y) {
-      return outsideDrop(blocks, source, index);
-    }
+    if (y > block.end) continue;
+    if (y < block.y) return outsideDrop(blocks, source, index);
 
     const edge = y < (block.y + block.end) / 2 ? index : index + 1;
-    if (source.kind === "set") {
-      return outsideDrop(blocks, source, edge);
-    }
-    if (block.pinned) {
+    if (source.kind === "set") return outsideDrop(blocks, source, edge);
+    if (block.pinned)
       return y >= block.end - TRACK_SET_EDGE_DROP_ZONE
         ? outsideDrop(blocks, source, index + 1)
         : null;
-    }
     if (!block.trackSet) {
       const inset = (block.end - block.y) * TRACK_GROUP_EDGE_RATIO;
-      if (block.id !== source.id && y > block.y + inset && y < block.end - inset) {
+      if (block.id !== source.id && y > block.y + inset && y < block.end - inset)
         return {
           kind: "group",
           destination: { groupWithTrackId: block.id },
@@ -132,15 +115,11 @@ function findTrackDrop(blocks: DragBlock[], source: TrackMoveSource, y: number):
           label: `Create track set with ${block.title}`,
           target: { id: block.id, y: block.y, height: block.end - block.y },
         };
-      }
       return outsideDrop(blocks, source, edge);
     }
-    if (y <= block.y + TRACK_SET_EDGE_DROP_ZONE) {
-      return outsideDrop(blocks, source, index);
-    }
-    if (block.rows.length && y >= block.end - TRACK_SET_EDGE_DROP_ZONE) {
+    if (y <= block.y + TRACK_SET_EDGE_DROP_ZONE) return outsideDrop(blocks, source, index);
+    if (block.rows.length && y >= block.end - TRACK_SET_EDGE_DROP_ZONE)
       return outsideDrop(blocks, source, index + 1);
-    }
 
     return insideDrop(block, y);
   }
@@ -153,9 +132,7 @@ function outsideDrop(
   index: number,
 ): TrackDrop | null {
   const next = blocks[index];
-  if (next?.pinned) {
-    return null;
-  }
+  if (next?.pinned) return null;
 
   return {
     kind: "move",
@@ -179,9 +156,7 @@ function insideDrop(block: DragBlock, y: number, reordering = false): TrackDrop 
   }
 
   const row = block.rows.find((row) => y <= row.y + row.wrapperHeight);
-  if (!row) {
-    return null;
-  }
+  if (!row) return null;
   const before = y < row.y + row.wrapperHeight / 2;
   return {
     kind: "move",

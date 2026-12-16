@@ -1,5 +1,4 @@
-import { TrackLabel } from "@weng-lab/genomebrowser";
-import type { GenomicRegion } from "@weng-lab/genomebrowser";
+import { TrackLabel, type GenomicRegion } from "@weng-lab/genomebrowser";
 import type { BigBedSummaryRecord } from "@weng-lab/genomic-reader";
 import { bigBedCoverage, binCoverageRuns, coverageRuns } from "../shared/coverage";
 import { bed12Blocks } from "../bigbed/bed12";
@@ -30,9 +29,7 @@ export function ClinVarCoverage({
   const graphHeight = coverageHeight - 18;
   let path = "";
   for (const [index, { mean: value }] of bins.entries()) {
-    if (value <= 0) {
-      continue;
-    }
+    if (value <= 0) continue;
     const height = Math.max(1, (value / maximum) * graphHeight);
     path += `M${start + binWidth * index},${coverageHeight}v-${height}h${binWidth}v${height}Z`;
   }

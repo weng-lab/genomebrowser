@@ -12,9 +12,7 @@ export const maxRowsSchema = z.number().int().min(1).max(10_000);
 export const rowHeightSchema = z.number().finite().min(minimumRowHeight);
 
 export function isRowLayoutConfig(value: unknown): value is RowLayoutConfig {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   return isValidRowHeight((value as { rowHeight?: unknown }).rowHeight);
 }
 

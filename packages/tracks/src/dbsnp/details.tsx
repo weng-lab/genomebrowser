@@ -17,8 +17,7 @@ import {
   frequency,
   propertyLabels,
 } from "./presentation";
-import { dbSnpDatasets, frequencySources } from "./schema";
-import type { DbSnpConfig, DbSnpVariant } from "./schema";
+import { dbSnpDatasets, frequencySources, type DbSnpConfig, type DbSnpVariant } from "./schema";
 
 function location(item: DbSnpVariant) {
   return item.start === item.end

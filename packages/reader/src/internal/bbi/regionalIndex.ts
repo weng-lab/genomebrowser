@@ -1,6 +1,5 @@
 import { addUint64Offset, checkedByteLength } from "../bigint";
-import { BinaryReader } from "../binaryReader";
-import type { ByteOrder } from "../binaryReader";
+import { BinaryReader, type ByteOrder } from "../binaryReader";
 import type { ExactRangeOptions } from "../httpRange";
 import { RequestRangeReader } from "../requestRangeReader";
 import type { BbiHeader } from "./commonHeader";
@@ -68,9 +67,7 @@ function comparePosition(left: GenomicPosition, right: GenomicPosition): number 
   if (left.chromosomeId !== right.chromosomeId) {
     return left.chromosomeId < right.chromosomeId ? -1 : 1;
   }
-  if (left.base === right.base) {
-    return 0;
-  }
+  if (left.base === right.base) return 0;
   return left.base < right.base ? -1 : 1;
 }
 
@@ -261,9 +258,7 @@ async function findOverlappingBlocks(
   const node = initialNode ?? (await readPrimaryRTreeNode(requestReader, header, tree, nodeOffset));
   if (node.type === "leaf") {
     for (const item of node.items) {
-      if (overlaps(query, item.range)) {
-        blocks.push({ offset: item.offset, size: item.size });
-      }
+      if (overlaps(query, item.range)) blocks.push({ offset: item.offset, size: item.size });
     }
     return;
   }
@@ -305,9 +300,7 @@ export async function bootstrapPrimaryRTree(
     if (remainingResourceLength < CIRTREE_HEADER_SIZE) {
       throw new RangeError("BBI primary R-tree header is truncated");
     }
-    if (remainingResourceLength < bootstrapLength) {
-      bootstrapLength = remainingResourceLength;
-    }
+    if (remainingResourceLength < bootstrapLength) bootstrapLength = remainingResourceLength;
   }
   if (indexOffset > MAX_UINT64 - bootstrapLength + 1n) {
     return {
@@ -367,9 +360,7 @@ export async function findPrimaryDataBlocks(
   requestReader?: RequestRangeReader,
   root?: ParsedPrimaryRTreeNode,
 ): Promise<BlockReference[]> {
-  if (tree.itemCount === 0n) {
-    return [];
-  }
+  if (tree.itemCount === 0n) return [];
 
   const references: BlockReference[] = [];
   const reader = requestReader ?? new RequestRangeReader(url, options);

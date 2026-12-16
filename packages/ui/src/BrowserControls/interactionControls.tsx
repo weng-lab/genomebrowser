@@ -1,6 +1,5 @@
 import { Box } from "@mui/material";
-import { SelectionControls } from "./selectionControls";
-import type { SelectionControlsProps } from "./selectionControls";
+import { SelectionControls, type SelectionControlsProps } from "./selectionControls";
 import { LabeledGroup } from "../LabeledGroup/labeledGroup";
 
 export type InteractionControlsProps = SelectionControlsProps;

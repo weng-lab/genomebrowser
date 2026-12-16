@@ -1,7 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState } from "react";
-import type { ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 
 /** What a settings tab shows: a track's settings or a track set's, whose IDs are separate. */
 export type SettingsKind = "track" | "trackSet";
@@ -26,11 +25,8 @@ export function TrackSettingsContainersProvider({ children }: { children: ReactN
     (kind, id, element) =>
       setContainers((current) => {
         const next = new Map(current[kind]);
-        if (element) {
-          next.set(id, element);
-        } else {
-          next.delete(id);
-        }
+        if (element) next.set(id, element);
+        else next.delete(id);
         return { ...current, [kind]: next };
       }),
     [],
@@ -45,22 +41,20 @@ export function TrackSettingsContainersProvider({ children }: { children: ReactN
 /** The elements to show settings in, by kind, for `GenomeBrowser`'s settings hosts. */
 export function useTrackSettingsContainers() {
   const containers = useContext(ContainersContext);
-  if (!containers) {
+  if (!containers)
     throw new Error(
       "useTrackSettingsContainers must be used inside TrackSettingsContainersProvider.",
     );
-  }
   return containers;
 }
 
 /** A ref for the element a tab shows the settings of `id`, a track or track set, in. */
 export function useTrackSettingsContainer(kind: SettingsKind, id: string) {
   const register = useContext(RegisterContext);
-  if (!register) {
+  if (!register)
     throw new Error(
       "useTrackSettingsContainer must be used inside TrackSettingsContainersProvider.",
     );
-  }
   return useCallback(
     (element: HTMLElement) => {
       register(kind, id, element);

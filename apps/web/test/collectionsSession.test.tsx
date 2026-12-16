@@ -4,14 +4,12 @@
 import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
 import CollectionsPath from "../app/(workspace)/collections/[[...path]]/page";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
-import type { Root } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import type { SessionSnapshot } from "../features/sessions/snapshot";
 import { snapshot } from "../features/sessions/storeSnapshot";
-import { installSessionServer } from "./sessionServer";
-import type { SessionServer } from "./sessionServer";
+import { installSessionServer, type SessionServer } from "./sessionServer";
 
 // The workspace, the open session, its autosave, and the Collections page are real. Next routing,
 // Clerk, and `fetch` are replaced; see workspaceApp.tsx and sessionServer.ts.
@@ -70,9 +68,7 @@ function row(title: string) {
   const found = [...document.querySelectorAll<HTMLElement>('[role="row"]')].find((each) =>
     each.textContent.includes(title),
   );
-  if (!found) {
-    throw new Error(`No row shows ${title}`);
-  }
+  if (!found) throw new Error(`No row shows ${title}`);
   return found;
 }
 /** The In session column's toggle for a track: it removes the track when the session has it. */

@@ -1,10 +1,12 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
-import { defineTrackModule } from "@weng-lab/genomebrowser";
-import type { TrackFetchContext } from "@weng-lab/genomebrowser";
+import { defineTrackModule, type TrackFetchContext } from "@weng-lab/genomebrowser";
 import type { BigBedRecord } from "@weng-lab/genomic-reader";
-import { bigBedModule, fetchBigBedRows } from "@weng-lab/genomebrowser-tracks/bigbed";
-import type { BigBedData } from "@weng-lab/genomebrowser-tracks/bigbed";
+import {
+  bigBedModule,
+  fetchBigBedRows,
+  type BigBedData,
+} from "@weng-lab/genomebrowser-tracks/bigbed";
 import { createResources } from "../trackResources";
 
 const reader = vi.hoisted(() => ({ create: vi.fn() }));

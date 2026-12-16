@@ -1,5 +1,4 @@
-import Button from "@mui/material/Button";
-import type { ButtonProps } from "@mui/material/Button";
+import Button, { type ButtonProps } from "@mui/material/Button";
 import type {
   AssemblyDefinition,
   BrowserStoreInstance,
@@ -29,9 +28,7 @@ export function NavigationButton({
 
   function handleClick() {
     const state = useBrowserStore.getState();
-    if (disabled || isNavigationUnavailable(action, state.assembly, state.region)) {
-      return;
-    }
+    if (disabled || isNavigationUnavailable(action, state.assembly, state.region)) return;
 
     if (action.type === "zoom") {
       state.zoom(action.factor);
@@ -77,40 +74,26 @@ function isNavigationUnavailable(
     region.start >= 0 &&
     region.end <= chromosomeLength;
 
-  if (!hasValidRegion) {
-    return true;
-  }
+  if (!hasValidRegion) return true;
 
   if (action.type === "pan") {
-    if (!Number.isFinite(action.fraction) || action.fraction === 0) {
-      return true;
-    }
+    if (!Number.isFinite(action.fraction) || action.fraction === 0) return true;
     return action.fraction < 0 ? region.start <= 0 : region.end >= chromosomeLength;
   }
 
-  if (!Number.isFinite(action.factor) || action.factor <= 0 || action.factor === 1) {
-    return true;
-  }
+  if (!Number.isFinite(action.factor) || action.factor <= 0 || action.factor === 1) return true;
   return action.factor < 1 ? regionSpan <= 1 : regionSpan >= chromosomeLength;
 }
 
 function getActionName(action: NavigationAction) {
   if (action.type === "pan") {
-    if (action.fraction < 0) {
-      return "Pan left";
-    }
-    if (action.fraction > 0) {
-      return "Pan right";
-    }
+    if (action.fraction < 0) return "Pan left";
+    if (action.fraction > 0) return "Pan right";
     return "Pan";
   }
 
-  if (action.factor < 1) {
-    return "Zoom in";
-  }
-  if (action.factor > 1) {
-    return "Zoom out";
-  }
+  if (action.factor < 1) return "Zoom in";
+  if (action.factor > 1) return "Zoom out";
   return "Zoom";
 }
 

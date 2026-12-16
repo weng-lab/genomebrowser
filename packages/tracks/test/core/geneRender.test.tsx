@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
-import type {
-  GeneCreateInput,
-  GeneData,
-  GeneInteractionTarget,
-  GeneTranscript,
+import {
+  geneModule,
+  type GeneCreateInput,
+  type GeneData,
+  type GeneInteractionTarget,
+  type GeneTranscript,
 } from "@weng-lab/genomebrowser-tracks/gene";
 import { mountTrack } from "../mountTrack";
 

@@ -47,9 +47,7 @@ export function TrackSortOptionPicker({
       // Keep only typed text; picking an option would otherwise fill the field with its label.
       onInputChange={(_, value, reason) => setInputValue(reason === "input" ? value : "")}
       onChange={(_, option) => {
-        if (option) {
-          onAdd(option.id);
-        }
+        if (option) onAdd(option.id);
       }}
       // Read-only rather than disabled, so it keeps focus after the last option is added.
       readOnly={available.length === 0}

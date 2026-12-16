@@ -1,7 +1,6 @@
 import { bigBedFieldNames } from "../shared/autoSql";
 import { bigBedFile, readBigBedHeader } from "../shared/bigBedFileChecks";
-import { TrackFileError } from "../shared/fileChecks";
-import type { TrackFileCheckOptions } from "../shared/fileChecks";
+import { TrackFileError, type TrackFileCheckOptions } from "../shared/fileChecks";
 import { bigGenePredSchema } from "./data/schema";
 
 const bigGenePredColumns = bigBedFieldNames(bigGenePredSchema).length;
@@ -16,12 +15,11 @@ export async function checkGeneFiles(
 ): Promise<{ url: string }> {
   const header = await readBigBedHeader(source.url, options?.signal);
   // Gene files often declare every column standard, so only the total is meaningful.
-  if (header.fieldCount < bigGenePredColumns) {
+  if (header.fieldCount < bigGenePredColumns)
     throw new TrackFileError(
       "UNREADABLE",
       bigBedFile.field,
       `The ${bigBedFile.name} has ${header.fieldCount} columns; gene tracks read BigGenePred files, which have ${bigGenePredColumns}.`,
     );
-  }
   return { url: source.url };
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BinaryReader } from "../src/internal/binaryReader";
-import type { ByteOrder } from "../src/internal/binaryReader";
+import { BinaryReader, type ByteOrder } from "../src/internal/binaryReader";
 import { addUint64Offset, unsignedBigIntToNumber } from "../src/internal/bigint";
 
 describe("BinaryReader", () => {

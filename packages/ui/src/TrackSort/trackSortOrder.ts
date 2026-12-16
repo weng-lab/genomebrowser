@@ -1,12 +1,14 @@
-import { getTrackBlocks, getTrackSortValueTypes, sortTrackItems } from "@weng-lab/genomebrowser";
-import type {
-  AnyTrackInstance,
-  TrackMutationResult,
-  TrackSortOption,
-  TrackSortRule,
-  TrackSortValueType,
-  TrackStore,
-  TrackStoreInstance,
+import {
+  getTrackBlocks,
+  getTrackSortValueTypes,
+  sortTrackItems,
+  type AnyTrackInstance,
+  type TrackMutationResult,
+  type TrackSortOption,
+  type TrackSortRule,
+  type TrackSortValueType,
+  type TrackStore,
+  type TrackStoreInstance,
 } from "@weng-lab/genomebrowser";
 
 export type {
@@ -71,11 +73,8 @@ function getSortBlocks(state: SortState) {
   const pinnedIds: string[] = [];
   const sortable: { trackIds: string[]; firstTrack: AnyTrackInstance }[] = [];
   for (const { pinned, trackIds } of getTrackBlocks(state)) {
-    if (pinned) {
-      pinnedIds.push(...trackIds);
-    } else {
-      sortable.push({ trackIds, firstTrack: getTrack(trackIds[0]) });
-    }
+    if (pinned) pinnedIds.push(...trackIds);
+    else sortable.push({ trackIds, firstTrack: getTrack(trackIds[0]) });
   }
   return { getTrack, pinnedIds, sortable };
 }

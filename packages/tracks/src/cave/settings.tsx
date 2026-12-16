@@ -9,8 +9,7 @@ import {
   TrackSettingsSelectField,
 } from "../shared/settings";
 import type { CaveTooltipItem } from "./types";
-import { configSchema } from "./schema";
-import type { CaveAge, CaveConfig } from "./schema";
+import { configSchema, type CaveAge, type CaveConfig } from "./schema";
 
 const ageLabels: Record<CaveAge, string> = {
   Infancy: "Infancy",

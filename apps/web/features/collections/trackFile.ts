@@ -6,9 +6,7 @@
  */
 export function trackFile({ type, config }: { type: string; config: unknown }) {
   const url = (config as { url?: unknown } | undefined)?.url;
-  if (typeof url === "string") {
-    return `${type} ${url}`;
-  }
+  if (typeof url === "string") return `${type} ${url}`;
   const urls: string[] = [];
   collectUrls(config, "", urls);
   return urls.length > 0 ? `${type} ${urls.toSorted().join(" ")}` : undefined;
@@ -16,15 +14,10 @@ export function trackFile({ type, config }: { type: string; config: unknown }) {
 
 /** Adds each `url` setting under `value` that names a file to `urls`, as `path=url`. */
 function collectUrls(value: unknown, path: string, urls: string[]) {
-  if (typeof value !== "object" || value === null) {
-    return;
-  }
+  if (typeof value !== "object" || value === null) return;
   for (const [key, field] of Object.entries(value)) {
     const at = path ? `${path}.${key}` : key;
-    if (key !== "url") {
-      collectUrls(field, at, urls);
-    } else if (typeof field === "string" && field !== "") {
-      urls.push(`${at}=${field}`);
-    }
+    if (key !== "url") collectUrls(field, at, urls);
+    else if (typeof field === "string" && field !== "") urls.push(`${at}=${field}`);
   }
 }

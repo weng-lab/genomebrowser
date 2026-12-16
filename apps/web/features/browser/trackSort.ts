@@ -1,5 +1,9 @@
-import { getTrackBlocks, getTrackSortFields } from "@weng-lab/genomebrowser";
-import type { AnyTrackInstance, TrackStore } from "@weng-lab/genomebrowser";
+import {
+  getTrackBlocks,
+  getTrackSortFields,
+  type AnyTrackInstance,
+  type TrackStore,
+} from "@weng-lab/genomebrowser";
 import type { TrackSortOption, TrackSortValue } from "@weng-lab/genomebrowser-ui";
 
 /** Title plus fields with different values among the blocks the Sort tracks tab can move. */
