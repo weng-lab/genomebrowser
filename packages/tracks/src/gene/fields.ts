@@ -11,8 +11,15 @@ import type {
 } from "./interactions";
 import type { GeneTranscript } from "./types";
 
-/** What a gene, transcript, or part shows in its tooltip and details. */
-export function geneFields(item: GeneInteractionTarget): TrackTooltipProps {
+/**
+ * What a gene, transcript, or part shows in its tooltip and details. A tooltip shortens long
+ * lists, such as a merged part's supporting transcripts, to two names and a count; `full`, for
+ * details, lists every one.
+ */
+export function geneFields(
+  item: GeneInteractionTarget,
+  { full = false }: { full?: boolean } = {},
+): TrackTooltipProps {
   const feature = item.feature;
   if (item.kind === "part") {
     const rows: TrackTooltipRow[] = [
@@ -26,7 +33,7 @@ export function geneFields(item: GeneInteractionTarget): TrackTooltipProps {
     if (item.part.source === "transcript" && feature.kind === "transcript") {
       rows.push(...transcriptRows(feature), ...transcriptPartRows(item.part, feature.exons.length));
     } else if (item.part.source === "merged" && feature.kind === "gene") {
-      rows.push(...mergedPartRows(item.part, feature.transcripts));
+      rows.push(...mergedPartRows(item.part, feature.transcripts, full));
     }
     return { title: feature.geneName || feature.geneId, rows };
   }
@@ -80,6 +87,7 @@ function transcriptPartRows(part: GeneTranscriptPart, exonCount: number): TrackT
 function mergedPartRows(
   part: MergedGenePart,
   transcripts: readonly GeneTranscript[],
+  full: boolean,
 ): TrackTooltipRow[] {
   const metadata =
     part.kind === "intron" ? part.segments.map((segment) => segment.metadata) : [part.metadata];
@@ -103,6 +111,7 @@ function mergedPartRows(
         supportingTranscripts.map(
           (transcriptId) => transcriptNames.get(transcriptId) ?? transcriptId,
         ),
+        full,
       ),
     },
   ];
@@ -122,8 +131,8 @@ function uniqueValues(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
-function compactList(values: readonly string[]): string {
-  if (values.length <= 3) return values.join(", ");
+function compactList(values: readonly string[], full: boolean): string {
+  if (full || values.length <= 3) return values.join(", ");
   return `${values.slice(0, 2).join(", ")} +${values.length - 2}`;
 }
 

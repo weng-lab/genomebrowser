@@ -19,7 +19,9 @@ export const geneModule = defineTrackModule<GeneInteractionTarget>()({
   render: { full: FullGene, merged: MergedGene, tagged: TaggedGene },
   settingsComponent: GeneSettings,
   tooltipComponent: GeneTooltip,
-  detailsComponent: featureFieldDetails<GeneInteractionTarget, GeneConfig>(geneFields),
+  detailsComponent: featureFieldDetails<GeneInteractionTarget, GeneConfig>((item) =>
+    geneFields(item, { full: true }),
+  ),
 });
 
 export type GeneCreateInput = ModuleCreateInput<typeof geneModule>;

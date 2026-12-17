@@ -31,6 +31,8 @@ afterEach(async () => {
  */
 function Details({ item, context }: { item: string; context: TrackRuntimeContext<Config> }) {
   const [expanded, setExpanded] = useState(false);
+  // As a details component fails on a record it does not expect.
+  if (context.base.title === "broken") throw new Error("Unexpected record");
   return (
     <button type="button" data-testid="details" onClick={() => setExpanded(true)}>
       {item} {expanded ? "expanded" : "collapsed"} in {context.base.title}
@@ -98,17 +100,21 @@ async function mount(
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await act(async () =>
-    root?.render(
-      <GenomeBrowser
-        sizing="fixed"
-        browserStore={useBrowserStore}
-        trackStore={useTrackStore}
-        featureDetails={host("first")}
-      />,
-    ),
-  );
-  return { useTrackStore, windowOpened, create, createOther };
+  const featureDetails = host("first");
+  /** Renders the browser with `trackStore`, as a host that swaps the browser's tracks does. */
+  const renderWith = (trackStore: typeof useTrackStore) =>
+    act(async () =>
+      root?.render(
+        <GenomeBrowser
+          sizing="fixed"
+          browserStore={useBrowserStore}
+          trackStore={trackStore}
+          featureDetails={featureDetails}
+        />,
+      ),
+    );
+  await renderWith(useTrackStore);
+  return { useTrackStore, windowOpened, create, createOther, renderWith, module, otherModule };
 }
 
 async function click(target: Element | null) {
@@ -210,4 +216,45 @@ it("does not show a feature from data the track has replaced since it was drawn"
   // Once drawn from the new data, its features show.
   await click(container.querySelector('[data-testid="first"]'));
   expect(pane.textContent).toBe("first collapsed in first");
+});
+
+it("drops every feature when the browser gets another track store, even of another type", async () => {
+  const pane = document.createElement("div");
+  const t = await mount((id) => ({ onOpen: vi.fn(), containers: new Map([[id, pane]]) }));
+  await click(container.querySelector('[data-testid="first"]'));
+  expect(pane.textContent).toBe("first collapsed in first");
+
+  // The same ID in a new store, whose details would not render the old store's feature.
+  const otherDetails = vi.spyOn(t.otherModule, "detailsComponent");
+  await t.renderWith(
+    createTrackStore({
+      modules: [t.module, t.otherModule],
+      tracks: [t.createOther("first"), t.create("second")],
+    }),
+  );
+  expect(otherDetails).not.toHaveBeenCalled();
+  expect(pane.textContent).toBe("Select a feature in this track to see its details.");
+});
+
+it("keeps a details component's failure to its own container until another feature shows", async () => {
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  const pane = document.createElement("div");
+  const t = await mount((id) => ({ onOpen: vi.fn(), containers: new Map([[id, pane]]) }));
+  await click(container.querySelector('[data-testid="first"]'));
+  const update = (title: string) =>
+    act(async () => t.useTrackStore.getState().updateTrack("first", { base: { title } }));
+
+  await update("broken");
+  expect(pane.textContent).toBe("Details unavailable. Select another feature in this track.");
+  expect(container.querySelector('[data-testid="second"]')).not.toBeNull();
+  expect(error).toHaveBeenCalledWith(
+    "[genomebrowser] Feature details render error",
+    expect.objectContaining({ track: { id: "first", type: "selectable" } }),
+  );
+
+  await update("fixed");
+  expect(pane.textContent).toBe("Details unavailable. Select another feature in this track.");
+  await click(container.querySelector('[data-testid="first"]'));
+  expect(pane.textContent).toBe("first collapsed in fixed");
+  error.mockRestore();
 });
