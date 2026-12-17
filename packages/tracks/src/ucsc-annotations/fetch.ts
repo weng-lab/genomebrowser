@@ -1,13 +1,12 @@
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
-import {
-  BigBedReadLimitError,
-  type BigBedFileOptions,
-  type BigBedRecord,
-  type BigBedSummaryRecord,
-} from "@weng-lab/genomic-reader";
+import type { BigBedFileOptions, BigBedRecord } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 import { bigBedFieldNames, bigBedLayoutMismatch } from "../shared/autoSql";
-import { getCachedBigBedFile, readBigBedSummaries } from "../shared/cachedFiles";
+import {
+  getCachedBigBedFile,
+  readBigBedItemsOrSummary,
+  type BigBedIntervalData,
+} from "../shared/cachedFiles";
 import {
   gapSchema,
   segmentalDuplicationSchema,
@@ -16,10 +15,7 @@ import {
   type UcscAnnotationConfig,
 } from "./schema";
 
-type Coverage = { kind: "summary"; bins: BigBedSummaryRecord[] } | { kind: "zoom-in" };
-export type UcscAnnotationData = { kind: "items"; items: UcscAnnotation[] } | Coverage;
-
-const detailLimit = { maxRecords: 4_000, maxDataBytes: 8 * 1024 * 1024 };
+export type UcscAnnotationData = BigBedIntervalData<UcscAnnotation>;
 
 export async function fetchUcscAnnotations({
   track: { config },
@@ -41,21 +37,8 @@ export async function fetchUcscAnnotations({
       );
     }
 
-    try {
-      const rows = await file.read(region, { ...detailLimit, signal });
-      return { kind: "items", items: rows.map(annotation) };
-    } catch (error) {
-      if (!(error instanceof BigBedReadLimitError)) throw error;
-    }
-
-    const bins = await readBigBedSummaries(
-      file,
-      metadata.zoomLevels,
-      region,
-      Math.min(1024, width),
-      signal,
-    );
-    return bins ? { kind: "summary", bins } : { kind: "zoom-in" };
+    const data = await readBigBedItemsOrSummary(file, metadata, region, width, signal);
+    return data.kind === "items" ? { kind: "items", items: data.items.map(annotation) } : data;
   }
 
   const { dataset } = config;

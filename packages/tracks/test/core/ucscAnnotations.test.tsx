@@ -79,10 +79,16 @@ function trackInput(dataset: UcscAnnotationDataset, display: UcscAnnotationDispl
   };
 }
 
-function fetchData(dataset: UcscAnnotationDataset) {
+function fetchData(dataset: UcscAnnotationDataset, renderRegion = region) {
   return ucscAnnotationModule.fetch({
     track: ucscAnnotationModule.create(trackInput(dataset)),
-    demand: { region, visibleRegion: region, width: 800, basePairDetail: false, assembly: hg38 },
+    demand: {
+      region: renderRegion,
+      visibleRegion: renderRegion,
+      width: 800,
+      basePairDetail: false,
+      assembly: hg38,
+    },
     resources: createResources(),
   });
 }
@@ -112,6 +118,18 @@ it.each(["simpleRepeat", "gap", "genomicSuperDups"] as const)(
     await expect(fetchData(dataset)).rejects.toThrow(/BigBed with BED/);
   },
 );
+
+it("skips detail reads above 5 Mb even when a BigBed contains few records", async () => {
+  serve("gap");
+
+  await expect(fetchData("gap", { ...region, end: 5_000_000 })).resolves.toMatchObject({
+    kind: "items",
+    items: [{ dataset: "gap" }],
+  });
+  await expect(fetchData("gap", { ...region, end: 5_000_001 })).resolves.toEqual({
+    kind: "zoom-in",
+  });
+});
 
 it.each([
   ["gap", "dense"],
