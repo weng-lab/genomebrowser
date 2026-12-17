@@ -82,7 +82,21 @@ gcloud iam service-accounts add-iam-policy-binding \
 
 The instance needs a public IP but no authorized networks, since the connector authorizes connections through Google. Create the database and a login for the app in the Cloud SQL console, then [apply the migrations](#apply-migrations).
 
-Migrations need a login that may change the schema and use the `drizzle` schema, where Drizzle records applied migrations. If the app connects with a different login, that login needs access to every table and sequence the migrations create, now and in later migrations. Run this once in each database as the migration login, with the app's login in place of `app_user`:
+Migrations need a login that may change the schema and use the `drizzle` schema, where Drizzle records applied migrations. Run every migration as this one login, including any applied in Cloud SQL Studio, so that it owns every table. A later migration can change only a table its login owns, and the grants below cover only what the migration login owns.
+
+If the app connects with a different login, that login needs access to every table and sequence the migrations create, now and in later migrations. First check that the migration login owns every table:
+
+```sql
+SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'public';
+```
+
+If another login owns a table, sign in as that login and give the table to the migration login. This moves the table's sequences with it. The owner must be a member of the migration login's role, or this fails with `must be able to SET ROLE`:
+
+```sql
+ALTER TABLE <table> OWNER TO <migration login>;
+```
+
+Then run this once in each database as the migration login, with the app's login in place of `app_user`:
 
 ```sql
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
@@ -91,7 +105,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE O
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO app_user;
 ```
 
-The first two cover what exists. The last two cover what the migration login creates later, so a migration that adds a table needs no grant of its own. Without the sequence grants, the app can read a table whose rows a sequence numbers, such as a collection's tracks, but can't add to it.
+The first two cover what exists. If another login owns any table, they fail with `permission denied` and grant nothing. The last two cover only what the migration login creates later, so a migration that adds a table needs no grant of its own as long as the migration login runs it. Without the sequence grants, the app can read a table whose rows a sequence numbers, such as a collection's tracks, but can't add to it.
 
 ## Clerk
 
@@ -122,7 +136,7 @@ A database that misses a migration breaks whatever needs it, such as creating se
 SELECT id, created_at FROM drizzle.__drizzle_migrations ORDER BY created_at;
 ```
 
-Each row's `created_at` is a migration's `when` in `apps/web/drizzle/meta/_journal.json`. A journal entry with no row is missing, and `db:migrate` applies every missing migration in order, however far behind the database is.
+Each row's `created_at` is a migration's `when` in `apps/web/drizzle/meta/_journal.json`. A journal entry with no row is missing. `db:migrate` applies, in order, every missing migration newer than the newest row. It skips a missing migration older than the newest row and still reports success, so apply that one by hand, as in [Apply migrations in the Cloud SQL console](#apply-migrations-in-the-cloud-sql-console). A gap like this comes from applying migrations out of order, such as one by hand before an earlier one, or one branch's migration on Preview before an older one from another branch.
 
 ### Install the tools
 
@@ -176,7 +190,7 @@ INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
 VALUES ('<sha256 of the file>', <when from the journal>);
 ```
 
-Run the migration and the insert in one transaction, as a user that owns the tables.
+Run the migration and the insert in one transaction, signed in as the migration login. Apply missing migrations in journal order: once a newer one is recorded, `db:migrate` skips any older one still missing.
 
 ## Before real users
 
@@ -201,7 +215,7 @@ To check remote control, open a session with remote control on, open AI Assist f
 | `Permission 'iam.serviceAccounts.getAccessToken' denied`                | No `roles/iam.workloadIdentityUser` binding for this environment's subject. Add the binding.                |
 | `password authentication failed`                                        | `DB_USER` or `DB_PASSWORD` is wrong.                                                                        |
 | `column … does not exist` or `relation … does not exist`                | The database schema is behind the code. Apply the migrations.                                               |
-| `permission denied for table …`                                         | The app's login lacks grants on a table. Grant access as the table owner.                                   |
+| `permission denied for table …`                                         | The app's login lacks grants. Check the table's owner, then see [Create a database](#create-a-database).    |
 | `REDIS_URL must be set for agent commands`                              | `REDIS_URL` is missing for that environment. Set it and redeploy.                                           |
 | Gene search says it is not available; `/api/screen-graphql` answers 503 | `SCREEN_API_KEY` is missing for that environment. Set it and redeploy.                                      |
 
