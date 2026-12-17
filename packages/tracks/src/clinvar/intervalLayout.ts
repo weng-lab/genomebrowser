@@ -24,8 +24,6 @@ type Glyph = {
   label?: IntervalLabel & { fill?: string };
 };
 
-const isVisible = (glyph: Glyph) => glyph.visible;
-
 export function layoutClinVarIntervals(
   records: ClinVarVariant[],
   config: ClinVarConfig,
@@ -86,10 +84,11 @@ export function layoutClinVarIntervals(
   });
 
   if (display === "dense") return { rows: [glyphs], visibleRowCount: 1, rowHeight, fontSize, x };
+  const visible = (glyph: Glyph) => glyph.visible;
   const packed =
     display === "full"
-      ? fullViewportRows(glyphs, isVisible)
-      : packViewportRows(glyphs, labeledBounds, isVisible, { gap: intervalLabelGap });
+      ? fullViewportRows(glyphs, visible)
+      : packViewportRows(glyphs, labeledBounds, visible, { gap: intervalLabelGap });
   return { ...packed, rowHeight, fontSize, x };
 }
 

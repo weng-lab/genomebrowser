@@ -303,6 +303,8 @@ export function TabbedPanel({
                         // from elsewhere on the page leaves focus where it was.
                         onAuxClick={(event: MouseEvent<HTMLElement>) => {
                           if (event.button !== 1) return;
+                          const holdsFocus = (element: Element | null) =>
+                            element?.contains(document.activeElement) ?? false;
                           if (
                             holdsFocus(event.currentTarget) ||
                             holdsFocus(document.getElementById(panelId(tab.id)))
@@ -358,10 +360,6 @@ export function TabbedPanel({
       </Box>
     </Resizable>
   );
-}
-
-function holdsFocus(element: Element | null) {
-  return element?.contains(document.activeElement) ?? false;
 }
 
 type CompactTabProps = Omit<ComponentProps<typeof Tab>, "value"> & {

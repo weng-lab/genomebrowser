@@ -17,5 +17,5 @@ export async function exportTrackSvg(svg: SVGSVGElement) {
         });
   const ids = new Map<string, string>();
   for (const match of text.matchAll(/id="(_r_[^" ]+)"/g)) ids.set(match[1], `snapshot-${ids.size}`);
-  return text.replaceAll(/_r_[\w-]+/g, (id) => ids.get(id) ?? id);
+  return text.replace(/_r_[\w-]+/g, (id) => ids.get(id) ?? id);
 }

@@ -9,7 +9,7 @@ export function bigBedFieldNames(schema: z.ZodObject) {
 /** Returns ordered field names from the BED AutoSQL types supported by our typed readers. */
 export function getAutoSqlFieldNames(autoSql: string) {
   // An unterminated field description must not swallow declarations on the next line.
-  const declarations = autoSql.replaceAll(/"(?:\\[^\r\n]|[^"\\\r\n])*(?:"|(?=[\r\n]|$))/g, "");
+  const declarations = autoSql.replace(/"(?:\\[^\r\n]|[^"\\\r\n])*(?:"|(?=[\r\n]|$))/g, "");
   return [
     ...declarations.matchAll(
       /\b(?:uint|int|string|lstring|char|bigint|double|enum\s*\([^)]*\))(?:\s*\[\s*\w+\s*\])?\s+(\w+)\s*;/g,

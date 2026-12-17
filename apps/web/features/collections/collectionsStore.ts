@@ -118,13 +118,6 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   let changes = 0;
   const libraryLoads = new Map<string, Promise<readonly LibraryTrack[] | undefined>>();
 
-  const collection = (id: string) => collections.find((each) => each.id === id);
-  const collectionName = (id: string) => collection(id)?.name ?? "the collection";
-  const findTrack = (collectionId: string, trackId: string): CollectionTrack | undefined =>
-    collection(collectionId)?.tracks.find(({ id }) => id === trackId);
-  const labelOf = (collectionId: string, trackIds: readonly string[]) =>
-    tracksLabel(trackIds.flatMap((id) => findTrack(collectionId, id) ?? []));
-
   return createStore<CollectionsState>()((set) => {
     /** Publish the collections, without what deletions take away. */
     function show(next: readonly Collection[] = collections) {
@@ -284,6 +277,18 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       return loading;
     }
 
+    const collection = (id: string) => collections.find((each) => each.id === id);
+    const collectionName = (id: string) => collection(id)?.name ?? "the collection";
+    const findTrack = (collectionId: string, trackId: string): CollectionTrack | undefined =>
+      collection(collectionId)?.tracks.find(({ id }) => id === trackId);
+
+    /** "Liver enhancers" for one track, "2 tracks" for more. */
+    function tracksLabel(tracks: readonly { entry: TrackEntry }[]) {
+      return tracks.length === 1 ? tracks[0].entry.base.title : count(tracks.length, "track");
+    }
+    const labelOf = (collectionId: string, trackIds: readonly string[]) =>
+      tracksLabel(trackIds.flatMap((id) => findTrack(collectionId, id) ?? []));
+
     return {
       status: "idle",
       assembly,
@@ -440,8 +445,3 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
 }
 
 export type CollectionsStore = ReturnType<typeof createCollectionsStore>;
-
-/** "Liver enhancers" for one track, "2 tracks" for more. */
-function tracksLabel(tracks: readonly { entry: TrackEntry }[]) {
-  return tracks.length === 1 ? tracks[0].entry.base.title : count(tracks.length, "track");
-}

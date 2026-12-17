@@ -77,12 +77,6 @@ const metadata = {
   trackCount: sql<number>`jsonb_array_length(${sessionsTable.snapshot}->'tracks')`.mapWith(Number),
 };
 
-function owned(owner: string, id: string) {
-  // Only database-generated UUIDs name sessions; any other ID matches nothing.
-  if (!sessionIdSchema.safeParse(id).success) throw notFound();
-  return and(eq(sessionsTable.id, id), eq(sessionsTable.owner, owner));
-}
-
 export function createSessions({
   db,
   identity,
@@ -94,6 +88,12 @@ export function createSessions({
     const userId = await identity.userId();
     if (!userId) throw new SessionError("UNAUTHENTICATED", "Sign in to use saved sessions");
     return userId;
+  }
+
+  function owned(owner: string, id: string) {
+    // Only database-generated UUIDs name sessions; any other ID matches nothing.
+    if (!sessionIdSchema.safeParse(id).success) throw notFound();
+    return and(eq(sessionsTable.id, id), eq(sessionsTable.owner, owner));
   }
 
   async function writeUpdate(

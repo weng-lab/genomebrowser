@@ -67,8 +67,6 @@ export function variantGlyphs(item: DbSnpVariant, x: (base: number) => number): 
   return [span(item.start, item.end)];
 }
 
-const isVisible = (feature: Feature) => feature.visible;
-
 export function layoutVariants(
   items: readonly DbSnpVariant[],
   config: DbSnpConfig,
@@ -122,17 +120,18 @@ export function layoutVariants(
     };
   }
 
+  const visible = (feature: Feature) => feature.visible;
   if (display === "full") {
-    const { hiddenCount, ...layout } = fullViewportRows(features, isVisible, config.maxRows);
+    const { hiddenCount, ...layout } = fullViewportRows(features, visible, config.maxRows);
     return { ...layout, omitted: hiddenCount };
   }
 
-  const packed = packViewportRows(features, (feature) => feature.bounds, isVisible, {
+  const packed = packViewportRows(features, (feature) => feature.bounds, visible, {
     gap: intervalLabelGap,
   });
   return {
     rows: packed.rows.slice(0, config.maxRows),
     visibleRowCount: Math.min(packed.visibleRowCount, config.maxRows),
-    omitted: packed.rows.slice(config.maxRows).flat().filter(isVisible).length,
+    omitted: packed.rows.slice(config.maxRows).flat().filter(visible).length,
   };
 }

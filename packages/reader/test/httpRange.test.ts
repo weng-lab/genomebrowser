@@ -39,7 +39,7 @@ describe.each([
     const cancel = serveStream({ status: 200 });
     cancel.mockRejectedValue(new Error("cancellation failed"));
 
-    const error = await read().catch((cause: unknown) => cause);
+    const error = await read().catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(HttpStatusError);
     expect(error).toMatchObject({ status: 200 });
     expect(cancel).toHaveBeenCalledOnce();

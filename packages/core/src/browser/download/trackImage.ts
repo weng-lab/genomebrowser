@@ -193,7 +193,7 @@ function createCopier(
       const raw = computed.getPropertyValue(property);
       if (!raw) continue;
       // Browsers can resolve local SVG references against the page URL.
-      const value = raw.replaceAll(/url\(["']?[^)"']*#([^)"']+)["']?\)/g, "url(#$1)");
+      const value = raw.replace(/url\(["']?[^)"']*#([^)"']+)["']?\)/g, "url(#$1)");
       const isInherited = inheritedProperties.has(property);
       if (isInherited) inherited.set(property, value);
       const inline = element.style.getPropertyValue(property);

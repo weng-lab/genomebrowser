@@ -32,8 +32,7 @@ export const testRules = {
   // Vitest matchers, mock calls and JSON.parse expose untyped values.
   ...untypedRules,
   "typescript/no-non-null-assertion": "off",
-  // Keep helpers next to their tests. DOM tests call prototype setters with explicit receivers.
-  "unicorn/consistent-function-scoping": "off",
+  // DOM tests call prototype setters with explicit receivers.
   "typescript/unbound-method": "off",
   "genomebrowser/no-arbitrary-snapshots": "error",
   "no-restricted-imports": ["error", { patterns: [testImportRestriction] }],
@@ -261,11 +260,8 @@ export default {
     "react/jsx-no-target-blank": "error",
     "react/jsx-no-script-url": "error",
     "typescript/array-type": ["error", { default: "array" }],
-    "unicorn/catch-error-name": ["error", { ignore: ["^cause$"] }],
-    "unicorn/prefer-string-replace-all": "error",
     "unicorn/prefer-at": "error",
     "unicorn/prefer-number-properties": "error",
-    "unicorn/prefer-string-raw": "error",
     "unicorn/prefer-import-meta-properties": "error",
     "unicorn/prefer-native-coercion-functions": "error",
     // Storage tests need JSON to drop undefined fields. structuredClone would preserve them.
@@ -274,7 +270,6 @@ export default {
     "react/button-has-type": "error",
     "unicorn/prefer-top-level-await": "error",
     "no-console": ["error", { allow: ["error", "warn"] }],
-    "unicorn/consistent-function-scoping": "error",
     "typescript/no-unsafe-argument": "error",
     "typescript/no-unsafe-assignment": "error",
     "typescript/no-unsafe-call": "error",
@@ -414,12 +409,10 @@ export default {
     "unicorn/no-invalid-remove-event-listener": "error",
     "unicorn/no-single-promise-in-promise-methods": "error",
     "unicorn/no-thenable": "error",
-    "unicorn/no-unnecessary-await": "error",
     "unicorn/no-useless-fallback-in-spread": "error",
     "unicorn/no-useless-length-check": "error",
     "unicorn/no-useless-spread": "error",
     "unicorn/prefer-set-size": "error",
-    "unicorn/prefer-string-starts-ends-with": "error",
     "vitest/hoisted-apis-on-top": "error",
     "vitest/no-conditional-tests": "error",
     "vitest/no-disabled-tests": "error",

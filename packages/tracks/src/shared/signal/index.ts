@@ -59,7 +59,7 @@ export function hasSignalData(point: SignalPoint | undefined) {
 }
 
 export function lighten(color: string, amount: number) {
-  let hex = color.replaceAll(/[^0-9a-f]/gi, "");
+  let hex = color.replace(/[^0-9a-f]/gi, "");
   if (hex.length === 3)
     hex = hex
       .split("")

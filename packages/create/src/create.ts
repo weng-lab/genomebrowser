@@ -80,9 +80,9 @@ function packageNameFromDirectory(targetDirectory: string): string {
     .basename(targetDirectory)
     .trim()
     .toLowerCase()
-    .replaceAll(/\s+/g, "-")
+    .replace(/\s+/g, "-")
     .replace(/^[._]/, "")
-    .replaceAll(/[^a-z0-9~!$&'()*+,;=:@._-]+/g, "-");
+    .replace(/[^a-z0-9~!$&'()*+,;=:@._-]+/g, "-");
   return name || "genomebrowser-app";
 }
 

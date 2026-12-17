@@ -47,7 +47,7 @@ it.each(
     vi.fn<typeof fetch>(async () => new Response(status === 200 ? "whole file" : null, { status })),
   );
 
-  const error = await read().catch((cause: unknown) => cause);
+  const error = await read().catch((caught: unknown) => caught);
 
   expect(error).toBeInstanceOf(HttpStatusError);
   expect(error).toMatchObject({ status });

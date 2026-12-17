@@ -6,7 +6,7 @@ it("recovers ordered field names after an unterminated field description", () =>
     "table intervals",
     '"An example schema"',
     "(",
-    String.raw`  string chrom; "Description with escaped \"quotes\" and uint ignored;"`,
+    '  string chrom; "Description with escaped \\"quotes\\" and uint ignored;"',
     '  uint chromStart; "Missing quote with string ignored;',
     '  uint chromEnd; "End position"',
     '  lstring[count] values; "Values"',

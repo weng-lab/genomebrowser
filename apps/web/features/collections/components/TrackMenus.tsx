@@ -12,9 +12,6 @@ import type { TrackRow } from "../views";
 
 type Anchor = HTMLElement | null;
 
-const ids = (rows: readonly TrackRow[]) => rows.map(({ id }) => id);
-const copies = (rows: readonly TrackRow[]): NewTrack[] => rows.map(({ entry }) => ({ entry }));
-
 /** Where tracks go: one of the user's collections, the default one before it exists, or a new one. */
 export type Target = { kind: "collection"; id: string } | { kind: "default" } | { kind: "new" };
 
@@ -31,6 +28,8 @@ export function useTrackActions(
   const copyTracks = useCollections((state) => state.copyTracks);
   const moveTracks = useCollections((state) => state.moveTracks);
   const removeTracks = useCollections((state) => state.removeTracks);
+  const ids = (rows: readonly TrackRow[]) => rows.map(({ id }) => id);
+  const copies = (rows: readonly TrackRow[]): NewTrack[] => rows.map(({ entry }) => ({ entry }));
   return {
     copy(rows: readonly TrackRow[], target: Target) {
       if (target.kind === "new") return onNewCollection(copies(rows));

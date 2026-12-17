@@ -208,8 +208,8 @@ function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormPro
         const reasons = new Map(outcome.failures.map((f) => [f.index, `${f.code}: ${f.error}`]));
         setRows(toAdd.map((row, index) => ({ ...row, failure: reasons.get(index) })));
       } else setError(outcome.error);
-    } catch (cause) {
-      setError(`The tracks could not be added: ${String(cause)}`);
+    } catch (caught) {
+      setError(`The tracks could not be added: ${String(caught)}`);
     } finally {
       setAdding(false);
     }
