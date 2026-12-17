@@ -125,3 +125,46 @@ it.each([
     `./__snapshots__/ucscAnnotations.${dataset}.${display}.svg`,
   );
 });
+
+it.each(["pack", "full"] as const)(
+  "labels only visible annotations at readable heights in %s",
+  async (display) => {
+    const view = await mount("gap", display);
+    expect(view.content.querySelector("text")?.textContent).toBe("scaffold");
+
+    await view.setView({ visibleRegion: { ...region, start: 201, end: 400 } });
+    expect(view.content.querySelector("text")).toBeNull();
+    expect(view.content.querySelector('rect[fill="transparent"]')).toBeNull();
+
+    await view.setView({ visibleRegion: region });
+    await view.update({ config: { rowHeight: 4 } });
+    expect(view.content.querySelector("text")).toBeNull();
+    expect(view.content.querySelector('[aria-label="scaffold"]')).not.toBeNull();
+  },
+);
+
+it("reports an out-of-range row limit and saves the maximum valid value", async () => {
+  const view = await mount("gap", "pack");
+  const settings = await view.openSettings();
+  const input = [...settings.querySelectorAll("input")].find((field) =>
+    [...(field.labels ?? [])].some((label) => label.textContent === "Maximum rows"),
+  )!;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  const enterRows = async (value: string) => {
+    await view.settle(() => {
+      setValue.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await view.settle(() =>
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+    );
+  };
+
+  await enterRows("500");
+  expect(settings.textContent).toContain("Enter an integer from 1 to 250.");
+  expect(view.trackStore.getState().getTrack("gap")?.config).toMatchObject({ maxRows: 100 });
+
+  await enterRows("250");
+  expect(settings.textContent).not.toContain("Enter an integer from 1 to 250.");
+  expect(view.trackStore.getState().getTrack("gap")?.config).toMatchObject({ maxRows: 250 });
+});

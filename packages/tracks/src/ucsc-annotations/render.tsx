@@ -64,18 +64,12 @@ function AnnotationRows({
     const start = x(item.start);
     const end = Math.max(start + 1, x(item.end));
     const name = annotationLabel(item);
-    const label = labelItems
-      ? placeIntervalLabel(name, fontSize, { start, end }, viewport, { prefer: "left" })
-      : undefined;
-    return {
-      item,
-      key,
-      start,
-      end,
-      name,
-      label,
-      visible: intersectsVisibleRegion(item, visibleRegion),
-    };
+    const visible = intersectsVisibleRegion(item, visibleRegion);
+    const label =
+      labelItems && visible && fontSize >= 7
+        ? placeIntervalLabel(name, fontSize, { start, end }, viewport, { prefer: "left" })
+        : undefined;
+    return { item, key, start, end, name, label, visible };
   });
   const layout = layoutRows(glyphs, display, config.maxRows);
   const height = trackHeightFromRowCount(layout.visibleRowCount, rowHeight);
@@ -95,13 +89,15 @@ function AnnotationRows({
             const bounds = labeledBounds({ start, end, label });
             const fill = annotationColor(item, color);
             return (
-              <g key={key} {...events(item, name, visible)}>
-                <rect
-                  x={bounds.start}
-                  width={Math.max(4, bounds.end - bounds.start)}
-                  height={rowHeight}
-                  fill="transparent"
-                />
+              <g key={key} {...(visible && events(item, name))}>
+                {visible && (
+                  <rect
+                    x={bounds.start}
+                    width={Math.max(4, bounds.end - bounds.start)}
+                    height={rowHeight}
+                    fill="transparent"
+                  />
+                )}
                 <AnnotationGlyph
                   item={item}
                   start={start}

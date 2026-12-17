@@ -9,6 +9,7 @@ export type RowLayoutConfig = {
 export const minimumRowHeight = 1;
 export const defaultRowHeight = 12;
 export const maxRowsSchema = z.number().int().min(1).max(10_000);
+export const maxDetailedRowsSchema = maxRowsSchema.max(250);
 export const rowHeightSchema = z.number().finite().min(minimumRowHeight);
 
 export function isRowLayoutConfig(value: unknown): value is RowLayoutConfig {

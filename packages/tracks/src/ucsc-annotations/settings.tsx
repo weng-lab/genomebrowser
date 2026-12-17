@@ -1,4 +1,5 @@
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { maxDetailedRowsSchema } from "../shared/layout";
 import {
   MaxRowsField,
   TrackBaseSettings,
@@ -22,6 +23,7 @@ export function UcscAnnotationSettings(
       <TrackSettingsSection title="Display">
         <TrackSettingsFieldRow>
           <MaxRowsField
+            schema={maxDetailedRowsSchema}
             value={track.config.maxRows}
             onCommit={(maxRows) => updateTrack({ config: { maxRows } })}
           />

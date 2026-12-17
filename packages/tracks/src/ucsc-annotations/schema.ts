@@ -1,7 +1,7 @@
 import { fetchOnChange } from "@weng-lab/genomebrowser";
 import type { BigBedRecord } from "@weng-lab/genomic-reader";
 import { z } from "zod";
-import { rowHeightSchema } from "../shared/layout";
+import { maxDetailedRowsSchema, rowHeightSchema } from "../shared/layout";
 import { httpUrlSchema } from "../shared/schemas";
 
 const datasetSchema = z.enum(["simpleRepeat", "gap", "genomicSuperDups"]);
@@ -10,7 +10,7 @@ export const ucscAnnotationConfigSchema = z.object({
   dataset: fetchOnChange(datasetSchema),
   url: fetchOnChange(httpUrlSchema),
   rowHeight: rowHeightSchema.default(14),
-  maxRows: z.number().int().min(1).max(250).default(100),
+  maxRows: maxDetailedRowsSchema.default(100),
 });
 
 export type UcscAnnotationConfig = z.output<typeof ucscAnnotationConfigSchema>;

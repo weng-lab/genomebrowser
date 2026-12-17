@@ -16,8 +16,8 @@ const gaps = ucscAnnotationModule.create({
 | `dataset`   | `simpleRepeat` (BED4+12), `gap` (BED3+5), or `genomicSuperDups` (BED6+23). Include the matching field names in AutoSQL. |
 | `url`       | HTTP(S) BigBed URL supporting byte ranges. Use a file for the current browser assembly.                                 |
 | `rowHeight` | Detailed row height in logical units. Defaults to 14.                                                                   |
-| `maxRows`   | Maximum labeled or packed rows. Defaults to 100.                                                                        |
+| `maxRows`   | Maximum labeled or packed rows, from 1 to 250. Defaults to 100.                                                         |
 
-Dense draws intervals in one row. Squish packs compact rows without labels, Pack packs labeled rows, and Full gives each annotation its own row. Detail limits can switch a record-heavy view to a BigBed density summary. Hover or select an interval for its fields. Gaps with a bridge have a line through the middle, and duplication colors convey sequence identity and failed overlap checks.
+Dense draws intervals in one row. Squish packs compact rows without labels, Pack fits visible labels into shared rows, and Full gives each annotation its own row. Labels are omitted at small row heights. Detail limits can switch a record-heavy view to a BigBed density summary. Hover or select an interval for its fields. Gaps with a bridge have a line through the middle, and duplication colors convey sequence identity and failed overlap checks.
 
 Use files prepared with the same schemas and matching chromosome names to reuse the renderer on a different assembly. `UcscAnnotation` exposes the typed source fields of the selected dataset. The subpath also exports `UcscAnnotationConfig`, `UcscAnnotationDataset`, `UcscAnnotationCreateInput`, and `UcscAnnotationDisplay`.
