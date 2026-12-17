@@ -1,4 +1,5 @@
 import type { AnyTrackInstance, TrackStoreInstance } from "@weng-lab/genomebrowser";
+import type { LibraryTrackSet } from "./library";
 import type { TrackEntry } from "./schema";
 import { trackFile } from "./trackFile";
 import { limitFailure } from "../browser/urlTracks";
@@ -49,7 +50,7 @@ export function planLoad<T extends { entry: TrackEntry }>(
 export function loadTracks(
   trackStore: TrackStoreInstance,
   tracks: readonly TrackToLoad[],
-  trackSet?: { title: string },
+  trackSet?: LibraryTrackSet,
 ): LoadOutcome {
   const state = trackStore.getState();
   const { fresh, skipped } = planLoad(state.tracks, tracks);
@@ -69,11 +70,20 @@ export function loadTracks(
   const members = trackSet
     ? [...ungroupedTracks(state, tracks), ...added.map(({ base }) => base.id)]
     : [];
+  const requestedSetId = trackSet?.id;
+  const setId =
+    requestedSetId &&
+    !state.getTrack(requestedSetId) &&
+    !state.trackSets.some(({ id }) => id === requestedSetId)
+      ? requestedSetId
+      : undefined;
   const applied = state.applyTrackChanges({
     add: added,
     ...(trackSet &&
       members.length > 1 && {
-        addTrackSets: [{ id: crypto.randomUUID(), title: trackSet.title, trackIds: members }],
+        addTrackSets: [
+          { id: setId ?? crypto.randomUUID(), title: trackSet.title, trackIds: members },
+        ],
       }),
   });
   if (!applied.ok) return applied;

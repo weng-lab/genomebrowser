@@ -21,6 +21,8 @@ const libraryCollectionSchema = z.object({
   ),
 });
 
+export type LibraryTrackSet = { title: string; id?: string };
+
 /** A heading the tree lists Library collections under, such as a data source. */
 export type LibraryGroup = { id: string; name: string };
 
@@ -36,7 +38,7 @@ export type LibraryCollection = {
    * Temporary, until collections can describe track sets (#583, which waits on #584): adding every
    * track of the collection at once groups them in a track set named after it.
    */
-  addsAsTrackSet?: true;
+  addsAsTrackSet?: true | { id: string };
   group: LibraryGroup;
 };
 
@@ -89,6 +91,16 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
     id: "ucsc",
     name: "UCSC",
     collections: [
+      {
+        id: "dgvPlus",
+        assembly: "hg38",
+        name: "DGV Structural Variation",
+        description:
+          "Merged regions, supporting variants, and Gold Standard variants from the Database of Genomic Variants.",
+        trackCount: 3,
+        addsAsTrackSet: { id: "dgvPlus" },
+        load: () => import("./library/dgv-plus.json"),
+      },
       {
         id: "gwas-catalog",
         assembly: "hg38",
@@ -162,11 +174,10 @@ export function libraryCollections(assembly?: string): LibraryCollection[] {
 }
 
 /**
- * The title of the track set that adding the Library tracks `trackIds` groups them in: the
- * collection's name when they are every track of a collection marked `addsAsTrackSet`, and
- * otherwise undefined. Temporary, as `addsAsTrackSet` is.
+ * The track set to create when adding every track of a Library collection marked
+ * `addsAsTrackSet`. Temporary, as `addsAsTrackSet` is.
  */
-export function libraryTrackSetTitle(trackIds: readonly string[]): string | undefined {
+export function libraryTrackSet(trackIds: readonly string[]): LibraryTrackSet | undefined {
   const [collectionId] = trackIds[0]?.split("::") ?? [];
   const collection = libraryCollections().find(({ id }) => id === collectionId);
   if (!collection?.addsAsTrackSet) return undefined;
@@ -174,7 +185,10 @@ export function libraryTrackSetTitle(trackIds: readonly string[]): string | unde
   const whole =
     ids.size === collection.trackCount &&
     trackIds.every((id) => id.startsWith(`${collectionId}::`));
-  return whole ? collection.name : undefined;
+  if (!whole) return undefined;
+  return collection.addsAsTrackSet === true
+    ? { title: collection.name }
+    : { title: collection.name, id: collection.addsAsTrackSet.id };
 }
 
 /** A Library collection's file as it is stored. Rejects for an ID the index doesn't list. */

@@ -4,7 +4,7 @@ import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
 import { describe, expect, it } from "vitest";
 import {
   libraryCollections,
-  libraryTrackSetTitle,
+  libraryTrackSet,
   loadLibraryFile,
   readLibraryCollection,
 } from "../features/collections/library";
@@ -57,20 +57,23 @@ describe("Library", () => {
   it("names a track set only for every track of a collection that adds as one", () => {
     const curated = "ncbi-refseq::curated";
     const all = "ncbi-refseq::all";
-    expect(libraryTrackSetTitle([curated, all])).toBe("NCBI RefSeq");
-    expect(libraryTrackSetTitle([all, curated])).toBe("NCBI RefSeq");
+    expect(libraryTrackSet([curated, all])).toEqual({ title: "NCBI RefSeq" });
+    expect(libraryTrackSet([all, curated])).toEqual({ title: "NCBI RefSeq" });
     // One of its tracks, or its tracks with another collection's, stay plain tracks.
-    expect(libraryTrackSetTitle([curated])).toBeUndefined();
-    expect(libraryTrackSetTitle([curated, curated])).toBeUndefined();
-    expect(libraryTrackSetTitle([curated, all, "mane::select-plus-clinical"])).toBeUndefined();
+    expect(libraryTrackSet([curated])).toBeUndefined();
+    expect(libraryTrackSet([curated, curated])).toBeUndefined();
+    expect(libraryTrackSet([curated, all, "mane::select-plus-clinical"])).toBeUndefined();
     // Collections not marked add their tracks as plain tracks.
     expect(
-      libraryTrackSetTitle([
+      libraryTrackSet([
         "gencode-genes::gencode-50-basic",
         "gencode-genes::gencode-40-comprehensive",
       ]),
     ).toBeUndefined();
-    expect(libraryTrackSetTitle([])).toBeUndefined();
+    expect(libraryTrackSet([])).toBeUndefined();
+    const dgv = ["dgvMerged", "dgvSupporting", "dgvGold"].map((id) => `dgvPlus::${id}`);
+    expect(libraryTrackSet(dgv)).toEqual({ id: "dgvPlus", title: "DGV Structural Variation" });
+    expect(libraryTrackSet(dgv.slice(1))).toBeUndefined();
   });
 
   it("names a methylC track's file by all of its files, so swapped strands show other data", async () => {

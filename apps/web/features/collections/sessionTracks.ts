@@ -6,7 +6,7 @@ import { maxSessionTracks } from "../browser/limits";
 import { limitFailure } from "../browser/urlTracks";
 import { useCollections } from "./CollectionsProvider";
 import type { CollectionsState } from "./collectionsStore";
-import { libraryTrackSetTitle } from "./library";
+import { libraryTrackSet } from "./library";
 import { loadMessage, loadTracks, planLoad, tracksLabel } from "./loadTracks";
 import { trackFile } from "./trackFile";
 import type { TrackRow } from "./views";
@@ -105,11 +105,11 @@ function sessionTracks(
     },
     add(rows) {
       if (!open()) return false;
-      const title = library ? libraryTrackSetTitle(rows.map(({ id }) => id)) : undefined;
+      const trackSet = library ? libraryTrackSet(rows.map(({ id }) => id)) : undefined;
       const outcome = loadTracks(
         session.trackStore,
         rows.map(({ entry }) => ({ entry, library })),
-        title === undefined ? undefined : { title },
+        trackSet,
       );
       const added = outcome.ok && outcome.ids.length > 0 ? outcome : undefined;
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
