@@ -41,12 +41,18 @@ export function planLoad<T extends { entry: TrackEntry }>(
  * as any other add, so it saves as edits do. A track whose file the session already shows is
  * skipped, as is a repeat within the batch. Adds every other track or none. The session owns the
  * tracks from then on; collections never change them.
+ *
+ * With `trackSet`, the same change also groups the tracks in a new track set with that title:
+ * the ones added and the session's tracks of the batch's files that no set holds yet. A set needs
+ * two tracks, so with fewer there's none.
  */
 export function loadTracks(
   trackStore: TrackStoreInstance,
   tracks: readonly TrackToLoad[],
+  trackSet?: { title: string },
 ): LoadOutcome {
-  const { fresh, skipped } = planLoad(trackStore.getState().tracks, tracks);
+  const state = trackStore.getState();
+  const { fresh, skipped } = planLoad(state.tracks, tracks);
   if (fresh.length === 0) return { ok: true, added: [], ids: [], skipped };
   const refused = limitFailure(trackStore, fresh.length);
   if (refused) return refused;
@@ -60,7 +66,16 @@ export function loadTracks(
       ...(metadata && { metadata }),
     }),
   );
-  const applied = trackStore.getState().applyTrackChanges({ add: added });
+  const members = trackSet
+    ? [...ungroupedTracks(state, tracks), ...added.map(({ base }) => base.id)]
+    : [];
+  const applied = state.applyTrackChanges({
+    add: added,
+    ...(trackSet &&
+      members.length > 1 && {
+        addTrackSets: [{ id: crypto.randomUUID(), title: trackSet.title, trackIds: members }],
+      }),
+  });
   if (!applied.ok) return applied;
   return {
     ok: true,
@@ -68,6 +83,19 @@ export function loadTracks(
     ids: added.map(({ base }) => base.id),
     skipped,
   };
+}
+
+/** The IDs of the session's tracks that show one of `tracks`' files and are in no track set. */
+function ungroupedTracks(
+  { tracks: shown, trackSets }: ReturnType<TrackStoreInstance["getState"]>,
+  tracks: readonly TrackToLoad[],
+) {
+  const files = new Set(tracks.flatMap(({ entry }) => trackFile(entry) ?? []));
+  const grouped = new Set(trackSets.flatMap(({ trackIds }) => trackIds));
+  return shown
+    .filter(({ base }) => !grouped.has(base.id))
+    .filter((track) => files.has(trackFile(track) ?? ""))
+    .map(({ base }) => base.id);
 }
 
 /** What loading did, as the panel and the Collections page report it. */

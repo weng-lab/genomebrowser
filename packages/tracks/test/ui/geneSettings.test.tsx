@@ -88,9 +88,46 @@ describe("Gene settings", () => {
     if (!option) throw new Error("Could not find the GENCODE comprehensive option");
     await settle(() => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
-    expect(stored().config.url).toBe(
-      "https://users.wenglab.org/niship/gencodefiles/human.gencode.v49.comprehensive.annotation.bb",
+    expect(stored().config).toMatchObject({
+      url: "https://users.wenglab.org/niship/gencodefiles/human.gencode.v49.comprehensive.annotation.bb",
+      originalSourceUrl: "https://example.org/uncataloged.bb",
+    });
+
+    const { base, config, source } = geneModule.validate(JSON.parse(JSON.stringify(stored())));
+    const saved = await openGeneSettings({
+      base: { id: base.id, title: base.title },
+      config,
+      source,
+    });
+    const clear = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Restore original source"]',
     );
+    if (!clear) throw new Error("Could not find the restore original source button");
+    await settle(() => clear.click());
+
+    expect(saved().config.url).toBe("https://example.org/uncataloged.bb");
+    expect(saved().config.originalSourceUrl).toBeUndefined();
+    const cleared = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
+      (candidate) => candidate.labels?.[0]?.textContent === "Annotation dataset",
+    );
+    expect(cleared?.value).toBe("");
+    expect(container.textContent).not.toContain("Version");
+  });
+
+  it("restores MANE after an earlier dataset selection that did not save the original URL", async () => {
+    const stored = await openGeneSettings({
+      base: { id: "mane", title: "MANE Select Plus Clinical" },
+      config: { url: getGeneDatasetsForAssembly("hg38")[0].url },
+      metadata: { Source: "UCSC" },
+      source: "host",
+    });
+
+    const clear = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Restore original source"]',
+    );
+    if (!clear) throw new Error("Could not find the MANE restore button");
+    await settle(() => clear.click());
+    expect(stored().config.url).toBe("https://hgdownload.soe.ucsc.edu/gbdb/hg38/mane/mane.bb");
   });
 
   it("changes the version within the selected GENCODE variant", async () => {

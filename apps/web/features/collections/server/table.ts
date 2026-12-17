@@ -56,8 +56,6 @@ export const collectionTracksTable = pgTable(
     entry: jsonb().$type<TrackEntry>().notNull(),
     /** The entry's size as JSON, which counts toward the owner's storage limit. */
     bytes: integer().notNull(),
-    /** The Library track this one was copied from, if any. */
-    origin: text(),
   },
   (table) => [index("collection_tracks_collection_idx").on(table.collectionId, table.position)],
 );

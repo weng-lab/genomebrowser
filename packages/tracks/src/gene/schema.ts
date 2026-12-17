@@ -5,6 +5,7 @@ import { defaultRowHeight, rowHeightSchema } from "../shared/layout";
 
 export const configSchema = z.object({
   url: fetchOnChange(sourceUrlSchema),
+  originalSourceUrl: sourceUrlSchema.optional(),
   geneName: z.string().optional(),
   tagColors: z
     .array(

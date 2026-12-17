@@ -3,7 +3,6 @@ import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import type { Identity } from "../../account/server/identity";
-import { findLibraryTracks } from "../library";
 import {
   CollectionsError,
   addTracksInputSchema,
@@ -52,7 +51,7 @@ export type Collections = {
   addTracks: (id: string, input: AddTracksInput) => Promise<AddedTracks>;
   /** Add tracks to the assembly's default collection, created on first use. */
   saveTracks: (input: SaveTracksInput) => Promise<AddedTracks>;
-  /** Replace one track's entry. Its ID, place, and origin stay. */
+  /** Replace one track's entry. Its ID and place stay. */
   editTrack: (id: string, trackId: string, input: { entry: TrackEntry }) => Promise<Collection>;
   /** Delete tracks from a collection. Tracks it lacks are ignored. */
   removeTracks: (id: string, input: { trackIds: string[] }) => Promise<RemovedTracks>;
@@ -92,48 +91,12 @@ const trackColumns = {
   id: collectionTracksTable.id,
   collectionId: collectionTracksTable.collectionId,
   entry: collectionTracksTable.entry,
-  origin: collectionTracksTable.origin,
 };
 
-function collectionTrack({
+const collectionTrack = ({ id, entry }: { id: string; entry: TrackEntry }): CollectionTrack => ({
   id,
   entry,
-  origin,
-}: {
-  id: string;
-  entry: TrackEntry;
-  origin: string | null;
-}): CollectionTrack {
-  return { id, entry, ...(origin !== null && { origin }) };
-}
-
-/**
- * The assembly of each Library track that new tracks name as their origin. Fails for an origin
- * the Library doesn't have. It reads Library files, so call it before taking any lock.
- */
-async function findOrigins(tracks: readonly NewTrack[]): Promise<ReadonlyMap<string, string>> {
-  const origins = [...new Set(tracks.flatMap(({ origin }) => origin ?? []))];
-  const found = await findLibraryTracks(origins);
-  return new Map(
-    origins.map((origin) => {
-      const library = found.get(origin);
-      if (!library)
-        throw new CollectionsError("TRACK_NOT_FOUND", `No Library track found for ID ${origin}`);
-      return [origin, library.assembly];
-    }),
-  );
-}
-
-/** Fails unless every origin `findOrigins` found is a Library track for `assembly`. */
-function checkOrigins(assembly: string, origins: ReadonlyMap<string, string>) {
-  for (const [origin, library] of origins) {
-    if (library !== assembly)
-      throw new CollectionsError(
-        "ASSEMBLY_MISMATCH",
-        `Library track ${origin} is for ${library}, not ${assembly}`,
-      );
-  }
-}
+});
 
 function roomFor(kind: string, limit: number, held: number, adding: number) {
   if (held + adding <= limit) return;
@@ -213,21 +176,13 @@ async function touch(tx: Transaction, id: string): Promise<Collection> {
 async function insertTracks(
   tx: Transaction,
   collectionId: string,
-  tracks: readonly { id?: string; entry: TrackEntry; origin?: string | null }[],
+  tracks: readonly { id?: string; entry: TrackEntry }[],
 ) {
   if (tracks.length === 0) return [];
   // PostgreSQL numbers the rows of one insert in the order they are listed.
   const rows = await tx
     .insert(collectionTracksTable)
-    .values(
-      tracks.map(({ id, entry, origin }) => ({
-        id,
-        collectionId,
-        entry,
-        bytes: entryBytes(entry),
-        origin: origin ?? null,
-      })),
-    )
+    .values(tracks.map(({ id, entry }) => ({ id, collectionId, entry, bytes: entryBytes(entry) })))
     .returning({ id: collectionTracksTable.id, position: collectionTracksTable.position });
   return rows.toSorted((a, b) => a.position - b.position).map(({ id }) => id);
 }
@@ -238,9 +193,7 @@ async function addTo(
   owner: string,
   collection: CollectionRow,
   tracks: readonly NewTrack[],
-  origins: ReadonlyMap<string, string>,
 ) {
-  checkOrigins(collection.assembly, origins);
   const held = await countTracks(tx, collection.id);
   roomFor("A collection holds", maxCollectionTracks, held, tracks.length);
   const added = await insertTracks(tx, collection.id, tracks);
@@ -345,7 +298,6 @@ export function createCollections({
     async create(input) {
       const owner = await actingUser();
       const { assembly, name, tracks = [] } = parse(createCollectionInputSchema, input);
-      checkOrigins(assembly, await findOrigins(tracks));
       roomFor("A collection holds", maxCollectionTracks, 0, tracks.length);
       return db.transaction(async (tx) => {
         await lockOwner(tx, owner);
@@ -379,17 +331,15 @@ export function createCollections({
     async addTracks(id, input) {
       const owner = await actingUser();
       const { tracks } = parse(addTracksInputSchema, input);
-      const origins = await findOrigins(tracks);
       return db.transaction(async (tx) => {
         await lockOwner(tx, owner);
-        return addTo(tx, owner, await lockCollection(tx, owner, id), tracks, origins);
+        return addTo(tx, owner, await lockCollection(tx, owner, id), tracks);
       });
     },
 
     async saveTracks(input) {
       const owner = await actingUser();
       const { assembly, tracks } = parse(saveTracksInputSchema, input);
-      const origins = await findOrigins(tracks);
       return db.transaction(async (tx) => {
         // Serialized with creations, so concurrent saves create one default collection.
         await lockOwner(tx, owner);
@@ -407,7 +357,7 @@ export function createCollections({
         const collection =
           existing ??
           (await createRow(tx, owner, { assembly, name: defaultCollectionName, isDefault: true }));
-        return addTo(tx, owner, collection, tracks, origins);
+        return addTo(tx, owner, collection, tracks);
       });
     },
 
@@ -475,7 +425,7 @@ export function createCollections({
         const added = await insertTracks(
           tx,
           target.id,
-          copies.map(({ entry, origin }) => ({ entry, origin })),
+          copies.map(({ entry }) => ({ entry })),
         );
         await checkAccountBytes(tx, owner);
         return { collection: await touch(tx, target.id), added };

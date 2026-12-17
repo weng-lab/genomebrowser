@@ -6,6 +6,7 @@ import { maxSessionTracks } from "../browser/limits";
 import { limitFailure } from "../browser/urlTracks";
 import { useCollections } from "./CollectionsProvider";
 import type { CollectionsState } from "./collectionsStore";
+import { libraryTrackSetTitle } from "./library";
 import { loadMessage, loadTracks, planLoad, tracksLabel } from "./loadTracks";
 import { trackFile } from "./trackFile";
 import type { TrackRow } from "./views";
@@ -44,7 +45,10 @@ export type SessionTracks = {
   locked: boolean;
   /** What adding `rows` would do now. */
   planAdd: (rows: readonly TrackRow[]) => AddPlan;
-  /** Add `rows` and report it, offering Undo and Open. Returns whether any were added. */
+  /**
+   * Add `rows` and report it, offering Undo and Open. Returns whether any were added. Every track
+   * of a Library collection marked `addsAsTrackSet` goes in as a track set.
+   */
   add: (rows: readonly TrackRow[]) => boolean;
   /** What removing `rows` would do now. */
   planRemove: (rows: readonly TrackRow[]) => RemovePlan;
@@ -101,9 +105,11 @@ function sessionTracks(
     },
     add(rows) {
       if (!open()) return false;
+      const title = library ? libraryTrackSetTitle(rows.map(({ id }) => id)) : undefined;
       const outcome = loadTracks(
         session.trackStore,
         rows.map(({ entry }) => ({ entry, library })),
+        title === undefined ? undefined : { title },
       );
       const added = outcome.ok && outcome.ids.length > 0 ? outcome : undefined;
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.

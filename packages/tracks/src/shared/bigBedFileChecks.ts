@@ -5,9 +5,14 @@ import { TrackFileError, openTrackFile, readTrackFile } from "./fileChecks";
 
 export const bigBedFile = { field: "url", name: "BigBed file" };
 
+/** Opens a BigBed file for format checks. */
+export function openBigBedFile(url: string) {
+  return openTrackFile(bigBedFile, () => createBigBedFile({ url, schema: bed3Schema }));
+}
+
 /** Reads a BigBed file's header, which holds its column counts. */
 export async function readBigBedHeader(url: string, signal?: AbortSignal): Promise<BigBedHeader> {
-  const bigBed = openTrackFile(bigBedFile, () => createBigBedFile({ url, schema: bed3Schema }));
+  const bigBed = openBigBedFile(url);
   return readTrackFile(bigBedFile, () => bigBed.getHeader({ signal }), signal);
 }
 

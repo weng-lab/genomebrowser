@@ -37,13 +37,7 @@ import {
   type RemovePlan,
   type SessionTracks,
 } from "../sessionTracks";
-import {
-  collectionTrackRow,
-  libraryTrackRow,
-  markInSession,
-  searchTracks,
-  type TrackRow,
-} from "../views";
+import { markInSession, searchTracks, trackRow, type TrackRow } from "../views";
 import { RemoveFromSessionDialog } from "./RemoveFromSessionDialog";
 import { SaveSessionTracksDialog } from "./SaveSessionTracksDialog";
 
@@ -204,7 +198,7 @@ function Sections({ session, search }: { session: OpenSession | undefined; searc
     id,
     name,
     count: tracks.length,
-    rows: markInSession(searchTracks(tracks.map(collectionTrackRow), search), own?.files),
+    rows: markInSession(searchTracks(tracks.map(trackRow), search), own?.files),
     session: own,
     listed: true,
     href: viewPath({ kind: "collection", id }),
@@ -224,7 +218,7 @@ function Sections({ session, search }: { session: OpenSession | undefined; searc
         count: trackCount,
         rows:
           loaded?.status === "ready"
-            ? markInSession(searchTracks(loaded.tracks.map(libraryTrackRow), search), shared?.files)
+            ? markInSession(searchTracks(loaded.tracks.map(trackRow), search), shared?.files)
             : undefined,
         status: loaded?.status,
         session: shared,

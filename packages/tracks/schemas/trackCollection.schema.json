@@ -717,6 +717,10 @@
                     "type": "string",
                     "minLength": 1
                   },
+                  "originalSourceUrl": {
+                    "type": "string",
+                    "minLength": 1
+                  },
                   "geneName": {
                     "type": "string"
                   },
