@@ -68,6 +68,22 @@ async function findTracks(
 }
 
 /**
+ * The track sets adding `tracks` makes, as the Collections page adds them: one for each Library
+ * collection marked `addsAsTrackSet` whose every track is among them, named after it, however
+ * many other tracks they come with.
+ */
+function trackSets(tracks: readonly NamedTrack[]) {
+  const byCollection = Map.groupBy(
+    tracks.filter(({ library }) => library),
+    ({ id }) => id.split("::")[0],
+  );
+  return [...byCollection.values()].flatMap((grouped) => {
+    const title = libraryTrackSetTitle(grouped.map(({ id }) => id));
+    return title === undefined ? [] : [{ title, tracks: grouped }];
+  });
+}
+
+/**
  * Returns a `CommandRunner` for the collections commands that run in the tab
  * (`add_collection_tracks`), acting on the open session's `stores`.
  */
@@ -81,13 +97,7 @@ export function createCollectionsCommandRunner(
       const found = await findTracks(client, assembly, trackIds, signal);
       if (!found.ok) return found;
       if (signal.aborted) return cancelled;
-      // Every track of some Library collections goes in as one track set, as from the page.
-      const title = libraryTrackSetTitle(found.tracks.map(({ id }) => id));
-      const outcome = loadTracks(
-        stores.useTrackStore,
-        found.tracks,
-        title === undefined ? undefined : { title },
-      );
+      const outcome = loadTracks(stores.useTrackStore, found.tracks, trackSets(found.tracks));
       if (!outcome.ok) return outcome;
       const loaded = new Set(outcome.loaded);
       const described = ({ id, entry }: NamedTrack) => ({

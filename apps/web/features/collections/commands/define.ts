@@ -31,7 +31,10 @@ export type AddCollectionTracksOutcome =
       ok: true;
       /** The session's tracks added, with their session IDs, in order. */
       added: AddedCollectionTrack[];
-      /** The collection tracks whose files the session already showed, with their own IDs. */
+      /**
+       * The collection tracks not added, with their own IDs, as the session already showed their
+       * files or an earlier track of the batch shows the same file.
+       */
       skipped: AddedCollectionTrack[];
     }
   | CommandFailure;
@@ -40,8 +43,9 @@ export type AddCollectionTracksOutcome =
 export type CollectionsTabApp = {
   /**
    * Add collection and Library tracks, named by their IDs, below the session's own, in order, as
-   * the Collections page adds them: each whose file the session doesn't show yet, all or none,
-   * and every track of a Library collection marked `addsAsTrackSet` in one track set.
+   * the Collections page adds them: each whose file the session doesn't show yet, once, all or
+   * none, and every track of a Library collection marked `addsAsTrackSet` in a track set of its
+   * own, whatever else comes with them.
    */
   addCollectionTracks(
     trackIds: readonly string[],

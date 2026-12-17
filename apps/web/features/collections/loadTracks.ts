@@ -44,14 +44,15 @@ export function planLoad<T extends { entry: TrackEntry }>(
  * skipped, as is a repeat within the batch. Adds every other track or none. The session owns the
  * tracks from then on; collections never change them.
  *
- * With `trackSet`, the same change also groups the tracks in a new track set with that title:
- * the ones added and the session's tracks of the batch's files that no set holds yet. A set needs
- * two tracks, so with fewer there's none.
+ * With `trackSets`, the same change also groups tracks in new track sets, one for each, with its
+ * title: those of its `tracks` that are added, and the session's tracks of their files that no
+ * set holds yet. Each of a set's `tracks` must be one of `tracks`. A set needs two tracks, so
+ * with fewer there's none.
  */
 export function loadTracks<T extends TrackToLoad>(
   trackStore: TrackStoreInstance,
   tracks: readonly T[],
-  trackSet?: { title: string },
+  trackSets: readonly { title: string; tracks: readonly T[] }[] = [],
 ): LoadOutcome<T> {
   const state = trackStore.getState();
   const { fresh, skipped } = planLoad(state.tracks, tracks);
@@ -68,15 +69,20 @@ export function loadTracks<T extends TrackToLoad>(
       ...(metadata && { metadata }),
     }),
   );
-  const members = trackSet
-    ? [...ungroupedTracks(state, tracks), ...added.map(({ base }) => base.id)]
-    : [];
+  const addedIds = new Map(fresh.map((track, index) => [track, added[index].base.id]));
+  const addTrackSets = trackSets
+    .map(({ title, tracks: grouped }) => ({
+      id: crypto.randomUUID(),
+      title,
+      trackIds: [
+        ...ungroupedTracks(state, grouped),
+        ...grouped.flatMap((track) => addedIds.get(track) ?? []),
+      ],
+    }))
+    .filter(({ trackIds }) => trackIds.length > 1);
   const applied = state.applyTrackChanges({
     add: added,
-    ...(trackSet &&
-      members.length > 1 && {
-        addTrackSets: [{ id: crypto.randomUUID(), title: trackSet.title, trackIds: members }],
-      }),
+    ...(addTrackSets.length > 0 && { addTrackSets }),
   });
   if (!applied.ok) return applied;
   return {

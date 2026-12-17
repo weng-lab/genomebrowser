@@ -831,6 +831,45 @@ it("adds every track of NCBI RefSeq for the agent as one track set, as the Colle
   ]);
 });
 
+it("groups NCBI RefSeq in its own track set when the agent adds it with other tracks", async () => {
+  await enableRemoteControl();
+
+  await addFromCollections([
+    "mane::select-plus-clinical",
+    "ncbi-refseq::all",
+    "ncbi-refseq::curated",
+  ]);
+
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  expect(reply().result).toMatchObject({ ok: true, value: { skipped: [] } });
+  const id = (title: string) => savedTracks().find(({ base }) => base.title === title)!.base.id;
+  expect(server.stored.get(alpha)!.snapshot.trackSets).toEqual([
+    expect.objectContaining({
+      title: "NCBI RefSeq",
+      trackIds: [id("RefSeq All"), id("RefSeq Curated")],
+    }),
+  ]);
+});
+
+it("skips a collection track for the agent when an earlier one of the call has its file", async () => {
+  const mine = liverWork();
+  const copy = { id: crypto.randomUUID(), entry: liverSignal };
+  mine.tracks.push(copy);
+  server.collections = [mine];
+  await enableRemoteControl();
+
+  await addFromCollections([mine.tracks[0].id, copy.id]);
+
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  expect(reply().result).toEqual({
+    ok: true,
+    value: {
+      added: [{ id: expect.any(String), title: "Liver H3K27ac", type: "bigwig" }],
+      skipped: [{ id: copy.id, title: "Liver H3K27ac", type: "bigwig" }],
+    },
+  });
+});
+
 it("keeps saving while the command stream is unavailable, then reconnects", async () => {
   server.files.set(`${dataHost}/signal.bw`, files.bigWig);
   await enableRemoteControl();
