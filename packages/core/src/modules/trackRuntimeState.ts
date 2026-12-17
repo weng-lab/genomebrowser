@@ -8,6 +8,8 @@ import type {
 
 /** What a mounted renderer can read about its own track. */
 export type TrackRuntimeValue = {
+  /** The track's module type, which a renderer may read while rendering. */
+  type: string;
   /** The context as of now. Call it when an event fires, not while rendering. */
   getContext: () => TrackRuntimeContext;
   interaction: TrackRendererInteraction<never> | null;

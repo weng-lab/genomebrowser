@@ -71,6 +71,10 @@ describe("Library", () => {
       ]),
     ).toBeUndefined();
     expect(libraryTrackSetTitle([])).toBeUndefined();
+
+    const dgv = ["dgvMerged", "dgvSupporting", "dgvGold"].map((id) => `dgv-plus::${id}`);
+    expect(libraryTrackSetTitle(dgv)).toBe("DGV Structural Variation");
+    expect(libraryTrackSetTitle(dgv.slice(1))).toBeUndefined();
   });
 
   it("names a methylC track's file by all of its files, so swapped strands show other data", async () => {

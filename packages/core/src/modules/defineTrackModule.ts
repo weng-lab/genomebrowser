@@ -5,6 +5,7 @@ import type {
   TrackBase,
   TrackCreateInput,
   TrackCreateInputSchema,
+  TrackDetailsComponent,
   TrackInteraction,
   TrackInteractionCallback,
   TrackMetadata,
@@ -45,6 +46,7 @@ type TrackModuleDefinition<
   Fetch extends TrackFetch<z.output<ConfigSchema>, unknown>,
   Renderers extends object,
   Item,
+  DetailsItem = Item,
 > = {
   type: Type;
   isRuler?: boolean;
@@ -54,6 +56,7 @@ type TrackModuleDefinition<
   render: Renderers;
   settingsComponent?: TrackSettingsComponent<z.output<ConfigSchema>, Item>;
   tooltipComponent?: TrackTooltipComponent<Item, z.output<ConfigSchema>>;
+  detailsComponent?: TrackDetailsComponent<DetailsItem, z.output<ConfigSchema>>;
 } & ValidateRenderers<z.output<ConfigSchema>, FetchData<Fetch>, Renderers>;
 
 const interactionCallbackSchema = z.custom<TrackInteractionCallback<unknown, unknown>>(
@@ -69,14 +72,14 @@ const interactionSchema = z.strictObject({
   onLeave: interactionCallbackSchema.optional(),
 });
 
-export function defineTrackModule<Item = unknown>(): <
+export function defineTrackModule<Item = unknown, DetailsItem = Item>(): <
   const Type extends string,
   ConfigSchema extends TrackConfigSchema,
   Fetch extends TrackFetch<z.output<ConfigSchema>, unknown>,
   const Renderers extends object,
 >(
-  definition: TrackModuleDefinition<Type, ConfigSchema, Fetch, Renderers, Item>,
-) => TrackModule<Type, ConfigSchema, FetchData<Fetch>, Item, DisplayKey<Renderers>>;
+  definition: TrackModuleDefinition<Type, ConfigSchema, Fetch, Renderers, Item, DetailsItem>,
+) => TrackModule<Type, ConfigSchema, FetchData<Fetch>, Item, DisplayKey<Renderers>, DetailsItem>;
 export function defineTrackModule<
   const Type extends string,
   ConfigSchema extends TrackConfigSchema,
@@ -104,7 +107,8 @@ function createTrackModule<
   Fetch extends TrackFetch<z.output<ConfigSchema>, unknown>,
   const Renderers extends object,
   Item,
->(definition: TrackModuleDefinition<Type, ConfigSchema, Fetch, Renderers, Item>) {
+  DetailsItem,
+>(definition: TrackModuleDefinition<Type, ConfigSchema, Fetch, Renderers, Item, DetailsItem>) {
   const configSchema = definition.configSchema.strict() as ConfigSchema;
   const displays = Object.keys(definition.render) as DisplayKey<Renderers>[];
   assertDisplayModes(definition.type, displays);
@@ -175,6 +179,7 @@ function createTrackModule<
     render: definition.render,
     settingsComponent: definition.settingsComponent,
     tooltipComponent: definition.tooltipComponent,
+    detailsComponent: definition.detailsComponent,
   };
 }
 

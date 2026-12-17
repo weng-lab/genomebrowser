@@ -1,10 +1,12 @@
 import type { GenomicRegion, TrackResources } from "@weng-lab/genomebrowser";
 import {
+  BigBedReadLimitError,
   createBigBedFile,
   createBigWigFile,
   createTwoBitFile,
   type BigBedFile,
   type BigBedFileOptions,
+  type BigBedMetadata,
   type BigBedRecord,
   type BigBedSummaryRecord,
   type BigWigFile,
@@ -122,6 +124,45 @@ export async function readBigBedSummaries(
   const reduction = selectZoomLevel(zoomLevels, region.end - region.start, width) ?? zoomLevels[0];
   if (reduction === undefined) return undefined;
   return file.readZoomLevel(region, reduction, { signal });
+}
+
+export type BigBedIntervalSummary =
+  | { kind: "summary"; bins: BigBedSummaryRecord[] }
+  | { kind: "zoom-in" };
+
+export type BigBedIntervalData<Item> = { kind: "items"; items: Item[] } | BigBedIntervalSummary;
+
+/** Read detail within bounded limits, then use indexed coverage if detail is too large. */
+export async function readBigBedItemsOrSummary<Schema extends z.ZodObject>(
+  file: BigBedFile<Schema>,
+  metadata: BigBedMetadata,
+  region: GenomicRegion,
+  width: number,
+  signal?: AbortSignal,
+): Promise<BigBedIntervalData<BigBedRecord<Schema>>> {
+  const maxDetailSpan = 5_000_000;
+  if (region.end - region.start <= maxDetailSpan) {
+    try {
+      const items = await file.read(region, {
+        signal,
+        maxRecords: 4_000,
+        maxDataBytes: 8 * 1024 * 1024,
+        includeBoundaryInsertions: true,
+      });
+      return { kind: "items", items };
+    } catch (error) {
+      if (!(error instanceof BigBedReadLimitError)) throw error;
+    }
+  }
+
+  const bins = await readBigBedSummaries(
+    file,
+    metadata.zoomLevels,
+    region,
+    Math.min(1024, width),
+    signal,
+  );
+  return bins ? { kind: "summary", bins } : { kind: "zoom-in" };
 }
 
 function cachedFiles<F>(resources: TrackResources, key: string): Map<string, F> {

@@ -1,10 +1,10 @@
 # defineTrackModule
 
-A track module defines one kind of track: how to validate its configuration, fetch its data, draw its display modes, and provide settings or tooltips. A track instance holds the values for one row. Create several instances of the same module to use different data sources or settings.
+A track module defines one kind of track: how to validate its configuration, fetch its data, draw its display modes, and provide settings, tooltips, or feature details. A track instance holds the values for one row. Create several instances of the same module to use different data sources or settings.
 
 ## Usage
 
-Use `defineTrackModule(definition)` to infer configuration, fetched data, and display types. Use `defineTrackModule<Item>()(definition)` when interactions and tooltips need a specific item type.
+Use `defineTrackModule(definition)` to infer configuration, fetched data, and display types. Use `defineTrackModule<Item>()(definition)` when interactions and tooltips need a specific item type, and `defineTrackModule<Item, DetailsItem>()(definition)` when a selected feature's details take something other than the item, such as the item with a loader from the fetched data. `DetailsItem` defaults to `Item`.
 
 This module displays regions supplied directly in its configuration:
 
@@ -66,15 +66,16 @@ Register the module and add the instance to a [track store](../01-browserSetup/t
 
 ### Definition options
 
-| Option              | Type                                                    | Default   | Description                                                                                                          |
-| ------------------- | ------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
-| `type`              | `string`                                                | Required  | Identifier used to select this module. Must be unique within a registry.                                             |
-| `configSchema`      | Zod object schema                                       | Required  | Configuration input, validation, transformations, and defaults. The module makes its top-level config object strict. |
-| `fetch`             | `TrackFetch<Config, Data>`                              | Required  | Async function producing data for the requested track and render demand.                                             |
-| `render`            | Map of display names to `TrackRenderer<Config, Data>`   | Required  | At least one renderer. Keys become allowed display values; blank names are rejected.                                 |
-| `defaults`          | `{ display?: string; height?: number; color?: string }` | See below | Initial base settings used when creation input omits them.                                                           |
-| `settingsComponent` | `TrackSettingsComponent<Config, Item>`                  | None      | Complete settings form for an instance.                                                                              |
-| `tooltipComponent`  | `TrackTooltipComponent<Item, Config>`                   | None      | SVG content shown by the runtime tooltip hook.                                                                       |
+| Option              | Type                                                    | Default   | Description                                                                                                                                     |
+| ------------------- | ------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`              | `string`                                                | Required  | Identifier used to select this module. Must be unique within a registry.                                                                        |
+| `configSchema`      | Zod object schema                                       | Required  | Configuration input, validation, transformations, and defaults. The module makes its top-level config object strict.                            |
+| `fetch`             | `TrackFetch<Config, Data>`                              | Required  | Async function producing data for the requested track and render demand.                                                                        |
+| `render`            | Map of display names to `TrackRenderer<Config, Data>`   | Required  | At least one renderer. Keys become allowed display values; blank names are rejected.                                                            |
+| `defaults`          | `{ display?: string; height?: number; color?: string }` | See below | Initial base settings used when creation input omits them.                                                                                      |
+| `settingsComponent` | `TrackSettingsComponent<Config, Item>`                  | None      | Complete settings form for an instance.                                                                                                         |
+| `tooltipComponent`  | `TrackTooltipComponent<Item, Config>`                   | None      | SVG content shown by the runtime tooltip hook.                                                                                                  |
+| `detailsComponent`  | `TrackDetailsComponent<DetailsItem, Config>`            | None      | HTML content for a selected feature's details in the host's container. See [useFeatureDetails](../04-rendererIntegration/useFeatureDetails.md). |
 
 The optional `isRuler: boolean` definition option defaults to `false`. Set it to `true` for a coordinate ruler that can accompany other tracks in [image downloads](../01-browserSetup/useTrackDownload.md). Core uses this flag rather than a module type name.
 
@@ -84,7 +85,7 @@ The default display is the first renderer key. If supplied, `defaults.display` m
 
 ## TrackModule and inferred types
 
-`TrackModule<Type, ConfigSchema, Data, Item = unknown, Display = string>` is the returned module contract:
+`TrackModule<Type, ConfigSchema, Data, Item = unknown, Display = string, DetailsItem = Item>` is the returned module contract:
 
 | Member                        | Meaning                                                                                |
 | ----------------------------- | -------------------------------------------------------------------------------------- |
@@ -98,6 +99,7 @@ The default display is the first renderer key. If supplied, `defaults.display` m
 | `render`                      | Renderer map.                                                                          |
 | `settingsComponent`           | Optional settings component.                                                           |
 | `tooltipComponent`            | Optional tooltip component.                                                            |
+| `detailsComponent`            | Optional feature details component.                                                    |
 
 The returned module's `isRuler` field contains the supplied flag, defaulting to `false`. It does not change fetching or rendering.
 

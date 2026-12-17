@@ -90,6 +90,24 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
     name: "UCSC",
     collections: [
       {
+        id: "dgv-plus",
+        assembly: "hg38",
+        name: "DGV Structural Variation",
+        description:
+          "Merged regions, supporting variants, and Gold Standard variants from the Database of Genomic Variants.",
+        trackCount: 3,
+        addsAsTrackSet: true,
+        load: () => import("./library/dgv-plus.json"),
+      },
+      {
+        id: "gwas-catalog",
+        assembly: "hg38",
+        name: "GWAS Catalog",
+        description: "NHGRI-EBI GWAS Catalog associations from the UCSC hg38 table.",
+        trackCount: 1,
+        load: () => import("./library/gwas-catalog.json"),
+      },
+      {
         id: "mane",
         assembly: "hg38",
         name: "MANE",

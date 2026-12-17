@@ -1,4 +1,3 @@
-import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -6,8 +5,9 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import type { TrackTooltipComponent } from "@weng-lab/genomebrowser";
+import type { TrackDetailsComponent, TrackTooltipComponent } from "@weng-lab/genomebrowser";
 import { FeatureDetailsDialog } from "../shared/FeatureDetailsDialog";
+import { DetailsFields, FeatureDetailsPane } from "../shared/featureDetails";
 import { formatGenomicInterval, TrackTooltip } from "../shared/tooltips";
 import {
   allele,
@@ -71,7 +71,8 @@ export const DbSnpTooltip: TrackTooltipComponent<DbSnpVariant, DbSnpConfig> = ({
   );
 };
 
-export function DbSnpDetails({
+/** A variant's details in the track's own window, for hosts that don't show them. */
+export function DbSnpDialog({
   item,
   config,
   onClose,
@@ -80,6 +81,24 @@ export function DbSnpDetails({
   config: DbSnpConfig;
   onClose: () => void;
 }) {
+  return (
+    <FeatureDetailsDialog title={item.name} maxWidth="sm" onClose={onClose}>
+      <DbSnpDetailsBody item={item} config={config} />
+    </FeatureDetailsDialog>
+  );
+}
+
+/** A variant's details in the host's container, following the track's frequency source. */
+export const DbSnpDetails: TrackDetailsComponent<DbSnpVariant, DbSnpConfig> = ({
+  item,
+  context,
+}) => (
+  <FeatureDetailsPane title={item.name}>
+    <DbSnpDetailsBody item={item} config={context.config} />
+  </FeatureDetailsPane>
+);
+
+function DbSnpDetailsBody({ item, config }: { item: DbSnpVariant; config: DbSnpConfig }) {
   const notes = properties(item);
   const start = item.start === item.end ? Math.max(1, item.start) : item.start + 1;
   const end = Math.max(start, item.start === item.end ? item.end + 1 : item.end);
@@ -97,23 +116,9 @@ export function DbSnpDetails({
   ];
 
   return (
-    <FeatureDetailsDialog title={item.name} maxWidth="sm" onClose={onClose}>
+    <>
       <Typography variant="subtitle2">{dbSnpDatasets[config.dataset].title} (hg38)</Typography>
-      <Box
-        component="dl"
-        sx={{ m: 0, display: "grid", gridTemplateColumns: "minmax(110px, 1fr) 3fr", gap: 1 }}
-      >
-        {rows.map(({ label, value }) => (
-          <Box key={label} sx={{ display: "contents" }}>
-            <Typography component="dt" variant="body2" color="text.secondary">
-              {label}
-            </Typography>
-            <Typography component="dd" variant="body2" sx={{ m: 0, overflowWrap: "anywhere" }}>
-              {value}
-            </Typography>
-          </Box>
-        ))}
-      </Box>
+      <DetailsFields rows={rows} />
       {frequencies.length > 0 ? (
         <Table size="small" aria-label="Population allele frequencies">
           <TableHead>
@@ -154,6 +159,6 @@ export function DbSnpDetails({
       >
         View region in UCSC
       </Link>
-    </FeatureDetailsDialog>
+    </>
   );
 }

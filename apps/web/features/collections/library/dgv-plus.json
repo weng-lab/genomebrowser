@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "dgv-plus",
+  "label": "DGV Structural Variation",
+  "description": "Merged regions, supporting variants, and Gold Standard variants from the Database of Genomic Variants.",
+  "tracks": [
+    {
+      "type": "dgv",
+      "base": {
+        "id": "dgvMerged",
+        "title": "DGV Structural Variant Regions",
+        "display": "pack",
+        "height": 14,
+        "color": "#555555"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/dgv/dgvMerged.bb",
+        "dataset": "dgvMerged"
+      },
+      "metadata": {
+        "Category": "Phenotypes, Variants, and Literature",
+        "Source": "UCSC"
+      }
+    },
+    {
+      "type": "dgv",
+      "base": {
+        "id": "dgvSupporting",
+        "title": "DGV Supporting Structural Variants",
+        "display": "dense",
+        "height": 14,
+        "color": "#555555"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/dgv/dgvSupporting.bb",
+        "dataset": "dgvSupporting"
+      },
+      "metadata": {
+        "Category": "Phenotypes, Variants, and Literature",
+        "Source": "UCSC"
+      }
+    },
+    {
+      "type": "dgv",
+      "base": {
+        "id": "dgvGold",
+        "title": "DGV Gold Standard Variants",
+        "display": "pack",
+        "height": 14,
+        "color": "#555555"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/dgv/dgvGold.bb",
+        "dataset": "dgvGold"
+      },
+      "metadata": {
+        "Category": "Phenotypes, Variants, and Literature",
+        "Source": "UCSC"
+      }
+    }
+  ]
+}

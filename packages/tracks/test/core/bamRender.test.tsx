@@ -333,6 +333,15 @@ describe("BAM displays", () => {
     const cigarStart = values.indexOf("123M".repeat(8));
     expect(values.slice(cigarStart, cigarStart + 3).join("")).toBe("123M".repeat(20));
   });
+  it("shows every flag of an alignment in its tooltip, however many there are", async () => {
+    // Paired, proper pair, mate reverse, first in pair, quality check failed, duplicate, and
+    // supplementary: longer than the CIGAR and Sequence are shortened to.
+    const view = await mount("pack", { records: [read({ flags: 3683 })], reference: [] });
+    const { values } = await hoverTooltip(view, view.content.querySelector("[data-bam-read]")!);
+    expect(values.join(" ")).toContain(
+      "3683 (paired, proper pair, mate reverse, first in pair, quality check failed, duplicate, supplementary)",
+    );
+  });
   it("shows alignment metadata and distinguishes unavailable values in tooltips", async () => {
     const view = await mount("pack", {
       records: [

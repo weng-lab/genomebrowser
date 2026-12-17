@@ -37,6 +37,6 @@ The reader checks each file's embedded AutoSQL column order and uses the indexed
 
 Dense mode draws features in a single compact row per child. Pack reserves space for labels on visible features and places intersecting features on separate rows. Full gives each visible feature its own row and reports how many annotations exceed the row limit. In a child track’s settings, use **Full display → Maximum rows** to set a limit from 1 to 10,000. It defaults to 100 and applies only in Full mode.
 
-Select an annotation to view its source-specific details and any available ClinGen references. If the host sets an `interaction.onClick` callback on the track, selection calls that handler in place of the built-in details dialog.
+Select an annotation to view its source-specific details and any available ClinGen references, in the host's [feature details](README.md#feature-details) container or the track's own dialog. If the host sets an `interaction.onClick` callback on the track, selection calls that handler instead.
 
 `ClinGenConfig` contains the dataset ID, its BigBed `url`, `rowHeight`, and `maxRows`. `ClinGenItem` is a typed union keyed by `dataset`, so tooltip and interaction callbacks can access the fields of the selected child.

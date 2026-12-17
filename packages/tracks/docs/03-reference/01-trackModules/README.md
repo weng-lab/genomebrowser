@@ -6,6 +6,10 @@ Choose a track by the source you already have. Each module includes a renderer, 
 
 [Create and validate tracks](trackCreation.md) covers registration, creation input, and schemas shared by all first-party modules. Import individual modules from their track subpaths, or use [firstPartyTrackModules](../02-collectionsAndSchemas/firstPartyTrackModules.md) to register them all.
 
+## Feature details
+
+BAM, BigBed, BulkBed, cCRE BigBed, ClinGen, ClinVar, dbSNP, Gene, GWAS Catalog, and RepeatMasker tracks show a selected feature's details when the host passes `GenomeBrowser`'s [`featureDetails`](https://github.com/weng-lab/genomebrowser/blob/main/packages/core/docs/03-reference/01-browserSetup/GenomeBrowser.md#feature-details). Click a feature and its details render in the track's container: the fields its tooltip shows, untruncated, or for ClinGen, ClinVar, dbSNP, and GWAS Catalog, the full details with links. BigBed, BulkBed, cCRE BigBed, ClinGen, ClinVar, dbSNP, and GWAS Catalog features also take keyboard focus, so pressing Enter or Space on one shows its details too. BAM, Gene, and RepeatMasker features respond to the pointer only. Without a host, ClinGen, ClinVar, dbSNP, and GWAS Catalog open the details in their own dialog and the other tracks show tooltips only. A track's `interaction.onClick` replaces the details. Signal tracks (BigWig, MethylC, dynseq, and CAVE) show tooltips only.
+
 ## BAM files
 
 - [BAM](bam.md) reads coordinate-sorted alignments with a BAI index. It stacks a coverage graph, splice-junction arcs, and strand-colored alignments drawn in dense, squish, pack, or full layouts.
@@ -16,6 +20,8 @@ Choose a track by the source you already have. Each module includes a renderer, 
 - [ClinGen](clingen.md) groups four hg38 clinical curation BigBeds with source colors and selectable annotation details.
 - [ClinVar](clinvar.md) groups hg38 SNVs, CNVs, and interpretations with indexed submission details.
 - [dbSNP 155](dbsnp.md) groups the All and Common hg38 variant datasets with consequence-colored glyphs, filters, details, and indexed density summaries.
+- [DGV Structural Variation](dgv.md) shows merged, supporting, and Gold Standard hg38 variants.
+- [GWAS Catalog](gwas.md) shows hg38 study associations with trait and publication details.
 - [RepeatMasker](repeatMasker.md): switch between standard annotations and joined models within one track.
 - [cCRE BigBed](ccre.md) reads an ENCODE aggregate cCRE BigBed file. Use it when the columns match the cCRE schema and you want cCRE classification in the tooltip.
 - [BulkBed](bulkbed.md) reads several BigBed files. Use it to place one named dataset in each row of a single track.

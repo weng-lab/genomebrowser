@@ -6,7 +6,9 @@ import { useGenomeBrowser } from "./state/browserContextState";
 import { InteractionShield } from "./overlays/InteractionShield";
 import { Highlights } from "./overlays/Highlights";
 import { ContextMenuController } from "./overlays/ContextMenuController";
+import { FeatureDetailsController } from "./overlays/FeatureDetailsController";
 import { SettingsModalController } from "./overlays/SettingsModalController";
+import type { FeatureDetailsHost } from "./details/types";
 import type { TrackSetSettingsHost, TrackSettingsHost } from "./settings/types";
 import { TrackStack } from "./track-row/TrackStack";
 import { useTrackLayout } from "./track-row/layout/useTrackLayout";
@@ -22,6 +24,7 @@ export function BrowserCanvas({
   svgRef: hostSvgRef,
   trackSettings,
   trackSetSettings,
+  featureDetails,
 }: {
   trackWidth: number;
   gutterWidth: number;
@@ -29,6 +32,7 @@ export function BrowserCanvas({
   svgRef?: Ref<SVGSVGElement>;
   trackSettings?: TrackSettingsHost;
   trackSetSettings?: TrackSetSettingsHost;
+  featureDetails?: FeatureDetailsHost;
 }) {
   const { useBrowserStore } = useGenomeBrowser();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -118,6 +122,7 @@ export function BrowserCanvas({
           trackSettings={trackSettings}
           trackSetSettings={trackSetSettings}
         />
+        <FeatureDetailsController host={featureDetails} />
       </BrowserSvgContext>
     </PanStatusContext>
   );

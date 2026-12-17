@@ -5,7 +5,7 @@ import { useFeatureEvents } from "../shared/featureEvents";
 import { useFeatureSelection } from "../shared/featureSelection";
 import { bigBedCoverage } from "../shared/coverage";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
-import { DbSnpDetails } from "./details";
+import { DbSnpDialog } from "./details";
 import type { DbSnpData } from "./fetch";
 import { layoutVariants } from "./layout";
 import { consequence, hasFilters } from "./presentation";
@@ -119,7 +119,7 @@ function VariantRows({
           {message}
         </TrackLabel>
       )}
-      {selected && <DbSnpDetails item={selected} config={config} onClose={close} />}
+      {selected && <DbSnpDialog item={selected} config={config} onClose={close} />}
     </g>
   );
 }

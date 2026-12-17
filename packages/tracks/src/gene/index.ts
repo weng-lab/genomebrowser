@@ -5,8 +5,11 @@ import { defineTrackModule } from "@weng-lab/genomebrowser";
 import { fetchGene } from "./data/fetch";
 import { FullGene, MergedGene, TaggedGene } from "./render/renderers";
 import { GeneSettings } from "./settings/GeneSettings";
+import { featureFieldDetails } from "../shared/featureFieldDetails";
+import { geneFields } from "./fields";
 import { GeneTooltip } from "./tooltip";
 import type { GeneInteractionTarget } from "./interactions";
+import type { GeneConfig } from "./schema";
 
 export const geneModule = defineTrackModule<GeneInteractionTarget>()({
   type: "gene",
@@ -16,6 +19,9 @@ export const geneModule = defineTrackModule<GeneInteractionTarget>()({
   render: { full: FullGene, merged: MergedGene, tagged: TaggedGene },
   settingsComponent: GeneSettings,
   tooltipComponent: GeneTooltip,
+  detailsComponent: featureFieldDetails<GeneInteractionTarget, GeneConfig>((item) =>
+    geneFields(item, { full: true }),
+  ),
 });
 
 export type GeneCreateInput = ModuleCreateInput<typeof geneModule>;
