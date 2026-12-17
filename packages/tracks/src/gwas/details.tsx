@@ -1,10 +1,10 @@
-import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
-import Typography from "@mui/material/Typography";
+import type { TrackDetailsComponent } from "@weng-lab/genomebrowser";
 import { FeatureDetailsDialog } from "../shared/FeatureDetailsDialog";
+import { DetailsFields, FeatureDetailsPane } from "../shared/featureDetails";
 import { formatGenomicInterval, TrackTooltip } from "../shared/tooltips";
 import type { TrackTooltipRow } from "../shared/tooltips/trackTooltip";
-import type { GwasAssociation } from "./schema";
+import type { GwasAssociation, GwasConfig } from "./schema";
 
 function rows(values: Record<string, string | number>): TrackTooltipRow[] {
   return Object.entries(values).flatMap(([label, value]) => {
@@ -29,7 +29,8 @@ export function GwasTooltip({ item }: { item: GwasAssociation }) {
   return <TrackTooltip title={item.name} rows={[location(item), ...values]} />;
 }
 
-export function GwasDetails({ item, onClose }: { item: GwasAssociation; onClose: () => void }) {
+/** An association's fields and links, in the track's own dialog or the host's container. */
+function GwasDetailsBody({ item }: { item: GwasAssociation }) {
   const details = rows({
     "Risk allele frequency": item.riskAlFreq,
     "P-value description": item.pValueDesc,
@@ -48,22 +49,8 @@ export function GwasDetails({ item, onClose }: { item: GwasAssociation; onClose:
   });
   const isRsId = /^rs\d+$/.test(item.name);
   return (
-    <FeatureDetailsDialog title={item.name} maxWidth="sm" onClose={onClose}>
-      <Box
-        component="dl"
-        sx={{ m: 0, display: "grid", gridTemplateColumns: "minmax(120px, 1fr) 3fr", gap: 1 }}
-      >
-        {[location(item), ...summary(item), ...details].map(({ label, value }) => (
-          <Box key={label} sx={{ display: "contents" }}>
-            <Typography component="dt" variant="body2" color="text.secondary">
-              {label}
-            </Typography>
-            <Typography component="dd" variant="body2" sx={{ m: 0, overflowWrap: "anywhere" }}>
-              {value}
-            </Typography>
-          </Box>
-        ))}
-      </Box>
+    <>
+      <DetailsFields rows={[location(item), ...summary(item), ...details]} />
       {isRsId && (
         <Link
           href={`https://www.ebi.ac.uk/gwas/variants/${item.name}`}
@@ -82,6 +69,21 @@ export function GwasDetails({ item, onClose }: { item: GwasAssociation; onClose:
           {`PubMed ${item.pubMedID}`}
         </Link>
       )}
+    </>
+  );
+}
+
+export function GwasDialog({ item, onClose }: { item: GwasAssociation; onClose: () => void }) {
+  return (
+    <FeatureDetailsDialog title={item.name} maxWidth="sm" onClose={onClose}>
+      <GwasDetailsBody item={item} />
     </FeatureDetailsDialog>
   );
 }
+
+/** An association's details in the host's container. */
+export const GwasDetails: TrackDetailsComponent<GwasAssociation, GwasConfig> = ({ item }) => (
+  <FeatureDetailsPane title={item.name}>
+    <GwasDetailsBody item={item} />
+  </FeatureDetailsPane>
+);
