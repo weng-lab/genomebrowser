@@ -32,6 +32,10 @@ After changing the registry or a module schema, run `pnpm schema:tracks` from th
 
 [Generate the hg38 RefSeq BigGenePred files](../../tools/refseq-to-biggenepred/README.md) from the UCSC genePred tables used by the NCBI RefSeq track set.
 
+## GWAS Catalog data
+
+[Generate the hg38 GWAS Catalog BigBed](../../tools/gwas-catalog-to-bigbed/README.md) from the UCSC association table.
+
 ## Releases
 
 See [releases](releases.md).
