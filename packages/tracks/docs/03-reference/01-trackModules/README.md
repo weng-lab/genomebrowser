@@ -20,6 +20,7 @@ BAM, BigBed, BulkBed, cCRE BigBed, ClinGen, ClinVar, dbSNP, Gene, GWAS Catalog, 
 - [ClinGen](clingen.md) groups four hg38 clinical curation BigBeds with source colors and selectable annotation details.
 - [ClinVar](clinvar.md) groups hg38 SNVs, CNVs, and interpretations with indexed submission details.
 - [dbSNP 155](dbsnp.md) groups the All and Common hg38 variant datasets with consequence-colored glyphs, filters, details, and indexed density summaries.
+- [DGV Structural Variation](dgv.md) shows merged, supporting, and Gold Standard hg38 variants.
 - [GWAS Catalog](gwas.md) shows hg38 study associations with trait and publication details.
 - [RepeatMasker](repeatMasker.md): switch between standard annotations and joined models within one track.
 - [cCRE BigBed](ccre.md) reads an ENCODE aggregate cCRE BigBed file. Use it when the columns match the cCRE schema and you want cCRE classification in the tooltip.

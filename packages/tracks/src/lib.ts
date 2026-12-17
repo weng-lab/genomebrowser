@@ -10,6 +10,7 @@ import { ccreBigBedModule } from "./ccre";
 import { clinGenModule } from "./clingen";
 import { dbSnpModule } from "./dbsnp";
 import { clinVarModule } from "./clinvar";
+import { dgvModule } from "./dgv";
 import { geneModule } from "./gene";
 import { gwasModule } from "./gwas";
 import { methylCModule } from "./methylc";
@@ -30,4 +31,5 @@ export const firstPartyTrackModules = [
   clinVarModule,
   dbSnpModule,
   gwasModule,
+  dgvModule,
 ] as const;

@@ -84,6 +84,10 @@
       "types": "./dist/src/dbsnp/index.d.ts",
       "import": "./dist/dbsnp.js"
     },
+    "./dgv": {
+      "types": "./dist/src/dgv/index.d.ts",
+      "import": "./dist/dgv.js"
+    },
     "./gwas": {
       "types": "./dist/src/gwas/index.d.ts",
       "import": "./dist/gwas.js"
