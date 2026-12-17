@@ -308,6 +308,8 @@ it("locks the browser while an agent holds control, until it releases it or the 
       .click(),
   );
   await vi.waitFor(() => expect(unlocked()).toBe(true));
+  // The dialog stays closed once control comes back, rather than opening again by itself.
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
 it("lets only the agent holding control give it back", async () => {

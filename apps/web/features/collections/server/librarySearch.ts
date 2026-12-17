@@ -10,7 +10,8 @@ export const maxLibrarySearches = 4;
 /**
  * Library searches for a server, at most `max` at once: one more is refused as `BUSY` rather than
  * queued, as the panel searches again once typing pauses. An aborted search, such as one the
- * panel replaced, stops and resolves undefined, as no one waits for its answer.
+ * panel replaced, stops at once, even while the files are read, freeing its place, and resolves
+ * undefined, as no one waits for its answer.
  */
 export function createLibrarySearches({
   read = readLibraryCollectionOnce,

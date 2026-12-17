@@ -378,6 +378,45 @@ it("searches a big Library collection's tracks, and links to it searched when it
   );
 });
 
+it("lists a Library collection the search finds by name alone as it is unsearched", async () => {
+  await openTracksPanel();
+  await showTab("Library");
+
+  // No track holds "signals", but Aggregate signals' name does, so it shows, closed, as unsearched.
+  await search("signals");
+  await vi.waitFor(() => expect(labeled("Searching the Library")).toBeNull());
+  expect(document.body.textContent).toContain("Aggregate signals5 tracks");
+  // It loads its tracks once opened, and its link opens it unsearched, as searched it shows none.
+  await expand("Aggregate signals");
+  expect(labeled(`Add ${dnase} to the session`)).not.toBeNull();
+  expect(pageLink("Aggregate signals")?.getAttribute("href")).toBe(
+    "/collections/library/encode/encode-aggregate-signals",
+  );
+});
+
+it("searches the Library once more when the server is busy, then says it couldn't", async () => {
+  await openTracksPanel();
+  await showTab("Library");
+
+  server.busyLibrarySearches = 1;
+  await search("comprehensive");
+  await vi.waitFor(
+    () => expect(labeled("Add GENCODE 40 comprehensive to the session")).not.toBeNull(),
+    { timeout: 3000 },
+  );
+  expect(server.busyLibrarySearches).toBe(0);
+
+  server.busyLibrarySearches = 2;
+  await search("dnase aggregate");
+  await vi.waitFor(
+    () => expect(document.body.textContent).toContain("Couldn’t search the Library."),
+    { timeout: 3000 },
+  );
+  expect(server.busyLibrarySearches).toBe(0);
+  await click(button("Try again"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("1 of 5 tracks match"));
+});
+
 it("searches both tabs, pointing to the other when one finds nothing, and adds what it finds", async () => {
   await openTracksPanel();
 

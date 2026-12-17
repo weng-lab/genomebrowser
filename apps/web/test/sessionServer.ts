@@ -68,6 +68,8 @@ export function installSessionServer() {
     stored,
     /** The signed-in user's collections, as the collections routes these tests use keep them. */
     collections: [] as Collection[],
+    /** How many Library searches to refuse next as `BUSY`, as a server running others' would. */
+    busyLibrarySearches: 0,
     add(name: string, snapshot: SessionSnapshot, owner?: string): string {
       const id = crypto.randomUUID();
       const now = new Date();
@@ -304,6 +306,13 @@ export function installSessionServer() {
     }
     if (url.pathname.startsWith("/api/collections")) return collectionsRoute(url, init);
     // The Library is open to everyone; its search reads the real Library files.
+    if (url.pathname === "/api/library/search" && server.busyLibrarySearches > 0) {
+      server.busyLibrarySearches -= 1;
+      return json(
+        { code: "BUSY", message: "The Library is busy with other searches. Try again." },
+        429,
+      );
+    }
     if (url.pathname === "/api/library/search")
       return json(
         await searchLibrary(

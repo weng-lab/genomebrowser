@@ -116,7 +116,9 @@ const cardSx = {
  * A collection as a card: its name and how many tracks it holds and the session shows, a button
  * that adds them all, and, once opened, its tracks, each with a button that adds it or a check
  * that removes it, then a link to the collection on the Collections page. A collection too big
- * for the panel opens to that link alone. While searching, a card opens to show what it finds.
+ * for the panel opens to that link alone. While searching, a card opens to show the tracks it
+ * finds; a Library collection found by its name alone stays closed, as it is unsearched, and
+ * loads its tracks once opened.
  */
 export function PanelCollectionCard({
   collection,
@@ -124,14 +126,17 @@ export function PanelCollectionCard({
   onRemove,
 }: {
   collection: PanelCollection;
-  /** Whether a search is on, which opens every card it finds something in. */
+  /** Whether a search is on, which opens every card it finds tracks in. */
   searching: boolean;
   /** Remove rows from the session, asking first when one of their files has several tracks. */
   onRemove: (rows: readonly TrackRow[]) => void;
 }) {
   // Opening or closing a card holds while the search stays on or off; then the search decides.
   const [choice, setChoice] = useState<{ open: boolean; searching: boolean }>();
-  const open = choice && choice.searching === searching ? choice.open : searching;
+  const open =
+    choice && choice.searching === searching
+      ? choice.open
+      : searching && collection.found !== undefined;
   const { name, listed } = collection;
   const Chevron = open ? KeyboardArrowDown : KeyboardArrowRight;
   return (

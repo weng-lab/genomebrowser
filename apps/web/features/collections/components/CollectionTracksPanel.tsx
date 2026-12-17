@@ -25,6 +25,7 @@ import { tokens } from "../../../shared/ui/tokens";
 import { AddTracksDialog } from "../../browser/components/AddTracksDialog";
 import { maxSessionTracks } from "../../browser/limits";
 import { addTracksFromUrls } from "../../browser/urlTracks";
+import { CollectionsRequestError } from "../client";
 import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState } from "../collectionsStore";
 import { libraryGroups } from "../library";
@@ -68,7 +69,7 @@ export function CollectionTracksPanel({ session }: { session: OpenSession | unde
   const [chosenTab, setTab] = useState<PanelTab>();
   const tab = chosenTab ?? (status === "signed-out" ? "library" : "mine");
   const [saving, setSaving] = useState(false);
-  const [addingCustom, setAddingCustom] = useState(false);
+  const [addingCustom, setAddingCustom] = useAddingCustom(session);
   useEffect(() => void load(), [load]);
   // The browser beside the panel shows what's added, so an add offers Undo but no Open.
   const own = useSessionTracks(session, false, { offerOpen: false });
@@ -190,6 +191,22 @@ export function CollectionTracksPanel({ session }: { session: OpenSession | unde
   );
 }
 
+/**
+ * Whether Add custom tracks is open, and a setter. An agent taking control, or another session
+ * opening, closes it, so it doesn't open again by itself once control comes back.
+ */
+function useAddingCustom(session: OpenSession | undefined) {
+  const [adding, setAdding] = useState(false);
+  const signal = session?.signal;
+  const locked = session?.locked ?? false;
+  const [before, setBefore] = useState({ signal, locked });
+  if (signal !== before.signal || locked !== before.locked) {
+    setBefore({ signal, locked });
+    if (locked || signal !== before.signal) setAdding(false);
+  }
+  return [adding, setAdding] as const;
+}
+
 /** Why Save session tracks can't save now, if it can't. */
 function saveBlocked(
   session: OpenSession | undefined,
@@ -301,7 +318,7 @@ function usePanelLists({
     // oxlint-disable-next-line typescript/no-floating-promises -- Library loads report failures in `library` and always resolve.
     void loadLibrary(wantedKey.split("\n"));
   }, [wantedKey, loadLibrary]);
-  // Links carry the search, so the Collections page opens searched the same way.
+  // Links to what the search finds carry it, so the Collections page opens searched the same way.
   const link = (path: string) =>
     searching ? `${path}?${new URLSearchParams({ search: query })}` : path;
 
@@ -329,6 +346,8 @@ function usePanelLists({
     name: shelf.name,
     collections: shelf.collections.map(({ id, name, description, trackCount }) => {
       const loadable = fitsSession(trackCount);
+      const hit = searching ? hits.get(id) : undefined;
+      const path = viewPath({ kind: "libraryCollection", id });
       const common = {
         id: `library:${id}`,
         name,
@@ -337,9 +356,9 @@ function usePanelLists({
         session: shared,
         // Only a collection small enough to list loads its file here; the search reads the big ones.
         load: loadable ? async () => (await loadLibrary([id]))?.map(trackRow) : undefined,
-        href: link(viewPath({ kind: "libraryCollection", id })),
+        // One found by its name alone would show none of its tracks searched there.
+        href: hit ? link(path) : path,
       };
-      const hit = searching ? hits.get(id) : undefined;
       if (hit) {
         const rows = hit.tracks && markInSession(hit.tracks.map(trackRow), shared?.files);
         return { ...common, rows, matches: rows, found: hit.matches, listed: rows !== undefined };
@@ -390,10 +409,14 @@ function usePanelLists({
 /** How long typing pauses before the Library is searched, in milliseconds. */
 const searchDelay = 250;
 
+/** How long to wait before searching again when the server is busy with others' searches. */
+const busyDelay = 1000;
+
 /**
  * Searches the Library on the server once typing pauses, as its big collections are too large to
  * load in the browser. A new search cancels the one before. Until it answers, the last answer for
- * the assembly stands, so results don't blink while typing.
+ * the assembly stands, so results don't blink while typing. A server busy with other searches gets
+ * one more try, after a pause, before the search fails.
  */
 function useLibrarySearch(query: string) {
   const assembly = useCollections((state) => state.assembly);
@@ -409,14 +432,17 @@ function useLibrarySearch(query: string) {
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => {
+    const run = (retried: boolean) =>
       searchLibrary(query, controller.signal).then(
         (result) => setAnswer({ key, assembly, status: "ready", result }),
-        () => {
-          if (!controller.signal.aborted) setAnswer({ key, assembly, status: "failed" });
+        (error: unknown) => {
+          if (controller.signal.aborted) return;
+          const busy = error instanceof CollectionsRequestError && error.code === "BUSY";
+          if (busy && !retried) timer = setTimeout(() => void run(true), busyDelay);
+          else setAnswer({ key, assembly, status: "failed" });
         },
       );
-    }, searchDelay);
+    let timer = setTimeout(() => void run(false), searchDelay);
     return () => {
       clearTimeout(timer);
       controller.abort();

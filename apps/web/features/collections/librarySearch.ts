@@ -39,10 +39,25 @@ const nextTurn = () =>
   });
 
 /**
+ * `promise`, unless `signal` aborts first, which rejects with its reason at once. What `promise`
+ * does goes on, as for a shared file read, but no one waits for it.
+ */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+  if (!signal) return promise;
+  signal.throwIfAborted();
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    signal.addEventListener("abort", stop, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
+  });
+}
+
+/**
  * Look through every track of an assembly's Library collections, as agents' searches do: each
- * word of `query` must appear, ignoring case, in a track's title, type, or metadata values.
+ * word of `query` must appear, ignoring case, in a track's title, type, kind, file type, or
+ * metadata values.
  * `read` reads a collection's file; rejects when one can't be read. Aborting `signal` stops the
- * search between collections and rejects with its reason.
+ * search at once while the files are read, or between collections, and rejects with its reason.
  */
 export async function searchLibrary(
   assembly: string,
@@ -51,7 +66,7 @@ export async function searchLibrary(
   signal?: AbortSignal,
 ): Promise<LibrarySearch> {
   const collections = libraryCollections(assembly);
-  const contents = await Promise.all(collections.map(({ id }) => read(id)));
+  const contents = await untilAborted(Promise.all(collections.map(({ id }) => read(id))), signal);
   const found: LibrarySearch["collections"] = [];
   for (const [index, { id, name }] of collections.entries()) {
     signal?.throwIfAborted();

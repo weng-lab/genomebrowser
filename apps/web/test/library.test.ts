@@ -142,10 +142,16 @@ describe("Library search", () => {
       code: "BUSY",
     });
 
+    // A replaced search gives up its place at once, while the files are still being read.
     replaced.abort();
-    release();
     expect(await second).toBeUndefined();
+    const third = search("hg38", "dnase aggregate", open());
+    await expect(search("hg38", "dnase aggregate", open())).rejects.toMatchObject({
+      code: "BUSY",
+    });
+    release();
     expect((await first)?.collections.map(({ id }) => id)).toContain("encode-aggregate-signals");
+    expect(await third).toBeDefined();
     // Ended searches make room for the next.
     expect(await search("hg38", "dnase aggregate", open())).toBeDefined();
   });

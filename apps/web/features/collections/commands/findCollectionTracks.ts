@@ -20,7 +20,7 @@ export const findCollectionTracks = defineAccountCommand({
       .max(500)
       .optional()
       .describe(
-        'Words that must each appear, ignoring case, in a track\'s title, type, or metadata values, such as "liver H3K27ac".',
+        'Words that must each appear, ignoring case, in a track\'s title, type, kind (such as Signal or Regions), file type (such as BigWig or BigBed), or metadata values, such as "liver H3K27ac".',
       ),
     metadata: z
       .record(z.string().min(1).max(100), metadataValueSchema)
