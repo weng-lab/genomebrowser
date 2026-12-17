@@ -2,7 +2,7 @@ import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { BigBedIntervalCoverage } from "../shared/bigBedIntervalCoverage";
 import { IntervalTrackRows } from "../shared/intervalTrackRows";
 import type { IntervalDisplay } from "../shared/layout/intervalRows";
-import { DgvDetails } from "./details";
+import { DgvDialog } from "./details";
 import { variantColor, variantId, variantType } from "./presentation";
 import type { DgvConfig, DgvVariant } from "./schema";
 import type { DgvData } from "./source";
@@ -44,7 +44,7 @@ function DgvTrack({ data, config, ...props }: Props & { display: IntervalDisplay
       accessibleName={(item) => `${variantId(item)}, ${variantType(item)}`}
       featureColor={(item, color) => variantColor(item, colorMode, color)}
       renderGlyph={goldBlocks}
-      renderDetails={(item, close) => <DgvDetails item={item} onClose={close} />}
+      renderDetails={(item, close) => <DgvDialog item={item} onClose={close} />}
       includeBoundaryInsertions
       minHitWidth={1}
       emptyMessage={messages.empty}

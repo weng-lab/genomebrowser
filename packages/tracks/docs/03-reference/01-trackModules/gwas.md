@@ -24,6 +24,6 @@ Use an hg38 assembly and a BigBed with BED4+18 and the UCSC GWAS Catalog field n
 - **Squish** packs compact rows with glyphs and no labels.
 - **Dense** draws the marks in one row. Large or record-heavy views use indexed association density where it is available.
 
-Hover a mark to see the reported trait, p-value, and risk allele. Select it to see the study, cohorts, effect size, and links to GWAS Catalog and PubMed where available. Track interaction callbacks receive a typed `GwasAssociation` with its genomic interval and source columns.
+Hover a mark to see the reported trait, p-value, and risk allele. Select it to see the study, cohorts, effect size, and links to GWAS Catalog and PubMed where available, in the host's [feature details](README.md#feature-details) container or the track's own dialog. Track interaction callbacks receive a typed `GwasAssociation` with its genomic interval and source columns.
 
 The export also provides `GwasCreateInput`, `GwasConfig`, and `GwasDisplay`. [UCSC GWAS Catalog track](https://genome.ucsc.edu/cgi-bin/hgTrackUi?db=hg38&g=gwasCatalog)

@@ -2,7 +2,7 @@ import type { TrackRendererProps } from "@weng-lab/genomebrowser";
 import { BigBedIntervalCoverage } from "../shared/bigBedIntervalCoverage";
 import { IntervalTrackRows } from "../shared/intervalTrackRows";
 import type { IntervalDisplay } from "../shared/layout/intervalRows";
-import { GwasDetails } from "./details";
+import { GwasDialog } from "./details";
 import type { GwasAssociation, GwasConfig } from "./schema";
 import type { GwasData } from "./source";
 
@@ -39,7 +39,7 @@ function GwasTrack({ data, ...props }: Props & { display: IntervalDisplay }) {
       items={data.items}
       featureLabel={associationLabels}
       accessibleName={(item) => (item.trait ? `${item.name}, ${item.trait}` : item.name)}
-      renderDetails={(item, close) => <GwasDetails item={item} onClose={close} />}
+      renderDetails={(item, close) => <GwasDialog item={item} onClose={close} />}
       emptyMessage={messages.empty}
       itemPlural="associations"
     />

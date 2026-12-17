@@ -27,4 +27,4 @@ Dense shares a single row. Squish packs compact rows. Pack packs rows and labels
 | `colorMode`     | `variant` uses UCSC's colors. `track` uses the configured track color.                      |
 | `variantFilter` | Shows `all` variants by default. Can show `gain`, `loss`, `inversion`, `mixed`, or `other`. |
 
-Hover a variant for its ID, type, coordinates, and size. Select it for studies, supporting evidence, population information, and sample statistics when supplied by the source. The package also exports `DgvCreateInput`, `DgvConfig`, `DgvDisplay`, and `DgvVariant`.
+Hover a variant for its ID, type, coordinates, and size. Select it for studies, supporting evidence, population information, and sample statistics when supplied by the source. Details appear in the host's feature details panel when provided, or in a dialog in embedded browsers without a panel. The package also exports `DgvCreateInput`, `DgvConfig`, `DgvDisplay`, and `DgvVariant`.

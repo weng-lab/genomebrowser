@@ -4,8 +4,11 @@ import { defineTrackModule } from "@weng-lab/genomebrowser";
 import { fetchBigBed } from "./fetch";
 import { DenseBigBed, SquishBigBed } from "./render";
 import { BigBedSettings } from "./settings";
+import { featureFieldDetails } from "../shared/featureFieldDetails";
+import { bigBedFields } from "./fields";
 import { BigBedTooltip } from "./tooltip";
 import type { BigBedRow } from "./types";
+import type { BigBedConfig } from "./schema";
 
 export const bigBedModule = defineTrackModule<BigBedRow>()({
   type: "bigbed",
@@ -15,6 +18,7 @@ export const bigBedModule = defineTrackModule<BigBedRow>()({
   render: { dense: DenseBigBed, squish: SquishBigBed },
   settingsComponent: BigBedSettings,
   tooltipComponent: BigBedTooltip,
+  detailsComponent: featureFieldDetails<BigBedRow, BigBedConfig>(bigBedFields),
 });
 
 export type BigBedCreateInput = ModuleCreateInput<typeof bigBedModule>;

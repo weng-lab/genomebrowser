@@ -4,6 +4,7 @@ export type { MutationFailure } from "./mutation";
 export { GenomeBrowser } from "./browser/GenomeBrowser";
 export type { GenomeBrowserProps } from "./browser/GenomeBrowser";
 export type { TrackSetSettingsHost, TrackSettingsHost } from "./browser/settings/types";
+export type { FeatureDetailsHost, FeatureDetailsTarget } from "./browser/details/types";
 export { TrackSetSettingsFields } from "./browser/settings/TrackSetSettingsFields";
 export { TrackSettingsFields } from "./browser/settings/TrackSettingsFields";
 export {
@@ -133,9 +134,11 @@ export type {
   TrackInteractionCallback,
   TrackRuntimeContext,
   TrackTooltipComponent,
+  TrackDetailsComponent,
 } from "./modules/types";
 export { useInteraction } from "./modules/trackRuntimeState";
 export { useTooltip } from "./browser/tooltip/useTooltip";
+export { useFeatureDetails } from "./browser/details/useFeatureDetails";
 export { useAutoTrackHeight } from "./browser/track-row/layout/useAutoTrackHeight";
 export type { AutoTrackHeightOptions } from "./browser/track-row/layout/useAutoTrackHeight";
 export { TrackOverlay } from "./browser/track-overlay/TrackOverlay";

@@ -3,13 +3,13 @@ import {
   type ModuleCreateInput,
   type TrackSetInput,
 } from "@weng-lab/genomebrowser";
-import { ClinVarTooltip } from "./details";
+import { ClinVarDetails, ClinVarTooltip, type ClinVarSelection } from "./details";
 import { fetchClinVar, type ClinVarItem } from "./fetch";
 import { DenseClinVar, FullClinVar, PackedClinVar, SquishClinVar } from "./render";
 import { clinVarConfigSchema, clinVarDatasetSchema, clinVarDatasets } from "./schema";
 import { ClinVarSettings } from "./settings";
 
-export const clinVarModule = defineTrackModule<ClinVarItem>()({
+export const clinVarModule = defineTrackModule<ClinVarItem, ClinVarSelection>()({
   type: "clinvar",
   defaults: { height: 14, color: "#000000" },
   configSchema: clinVarConfigSchema,
@@ -17,6 +17,7 @@ export const clinVarModule = defineTrackModule<ClinVarItem>()({
   render: { pack: PackedClinVar, full: FullClinVar, squish: SquishClinVar, dense: DenseClinVar },
   settingsComponent: ClinVarSettings,
   tooltipComponent: ClinVarTooltip,
+  detailsComponent: ClinVarDetails,
 });
 
 /** Creates the three hg38 ClinVar children and their one parent track set. */

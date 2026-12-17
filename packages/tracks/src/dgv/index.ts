@@ -1,5 +1,5 @@
 import { defineTrackModule, type ModuleCreateInput } from "@weng-lab/genomebrowser";
-import { DgvTooltip } from "./details";
+import { DgvDetails, DgvTooltip } from "./details";
 import { DenseDgv, FullDgv, PackedDgv, SquishedDgv } from "./render";
 import { dgvConfigSchema, type DgvVariant } from "./schema";
 import { DgvSettings } from "./settings";
@@ -13,6 +13,7 @@ export const dgvModule = defineTrackModule<DgvVariant>()({
   render: { pack: PackedDgv, full: FullDgv, squish: SquishedDgv, dense: DenseDgv },
   settingsComponent: DgvSettings,
   tooltipComponent: DgvTooltip,
+  detailsComponent: DgvDetails,
 });
 
 export type { DgvConfig, DgvVariant } from "./schema";

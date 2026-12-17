@@ -1,10 +1,12 @@
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
+import type { TrackDetailsComponent } from "@weng-lab/genomebrowser";
 import { FeatureDetailsDialog } from "../shared/FeatureDetailsDialog";
+import { DetailsFields, FeatureDetailsPane } from "../shared/featureDetails";
 import { formatGenomicInterval, sourceText, TrackTooltip } from "../shared/tooltips";
 import { variantId, variantType } from "./presentation";
-import type { DgvVariant } from "./schema";
+import type { DgvConfig, DgvVariant } from "./schema";
 
 function summary(item: DgvVariant) {
   return rows({
@@ -26,7 +28,7 @@ function rows(values: Record<string, string | number | undefined>) {
   });
 }
 
-export function DgvDetails({ item, onClose }: { item: DgvVariant; onClose: () => void }) {
+function DgvDetailsBody({ item }: { item: DgvVariant }) {
   const details =
     item.kind === "gold"
       ? rows({
@@ -56,22 +58,8 @@ export function DgvDetails({ item, onClose }: { item: DgvVariant; onClose: () =>
     "Sample IDs": item.samples,
   });
   return (
-    <FeatureDetailsDialog title={variantId(item)} maxWidth="sm" onClose={onClose}>
-      <Box
-        component="dl"
-        sx={{ m: 0, display: "grid", gridTemplateColumns: "minmax(130px, 1fr) 2fr", gap: 1 }}
-      >
-        {[...summary(item), ...details].map(({ label, value }) => (
-          <Box key={label} sx={{ display: "contents" }}>
-            <Typography component="dt" variant="body2" color="text.secondary">
-              {label}
-            </Typography>
-            <Typography component="dd" variant="body2" sx={{ m: 0, overflowWrap: "anywhere" }}>
-              {value}
-            </Typography>
-          </Box>
-        ))}
-      </Box>
+    <>
+      <DetailsFields rows={[...summary(item), ...details]} />
       {evidence.map(({ label, value }) => (
         <Box component="details" key={label}>
           <Typography component="summary" variant="body2" sx={{ cursor: "pointer" }}>
@@ -94,6 +82,20 @@ export function DgvDetails({ item, onClose }: { item: DgvVariant; onClose: () =>
           PubMed {item.pubMedId}
         </Link>
       )}
+    </>
+  );
+}
+
+export function DgvDialog({ item, onClose }: { item: DgvVariant; onClose: () => void }) {
+  return (
+    <FeatureDetailsDialog title={variantId(item)} maxWidth="sm" onClose={onClose}>
+      <DgvDetailsBody item={item} />
     </FeatureDetailsDialog>
   );
 }
+
+export const DgvDetails: TrackDetailsComponent<DgvVariant, DgvConfig> = ({ item }) => (
+  <FeatureDetailsPane title={variantId(item)}>
+    <DgvDetailsBody item={item} />
+  </FeatureDetailsPane>
+);

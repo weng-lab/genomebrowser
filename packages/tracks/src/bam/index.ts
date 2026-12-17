@@ -10,6 +10,8 @@ import { configSchema } from "./schema";
 import { fetchBam } from "./fetch";
 import { DenseBam, SquishBam, PackBam, FullBam } from "./render";
 import { BamSettings } from "./settings";
+import { featureFieldDetails } from "../shared/featureFieldDetails";
+import { alignmentFields } from "./fields";
 import { BamTooltip } from "./tooltip";
 
 export const bamModule = defineTrackModule<BamRecord>()({
@@ -23,6 +25,7 @@ export const bamModule = defineTrackModule<BamRecord>()({
   >,
   settingsComponent: BamSettings,
   tooltipComponent: BamTooltip,
+  detailsComponent: featureFieldDetails<BamRecord, BamConfig>(alignmentFields),
 });
 
 export type BamCreateInput = ModuleCreateInput<typeof bamModule>;

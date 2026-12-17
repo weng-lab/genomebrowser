@@ -10,7 +10,7 @@ import {
   type ClinGenDisplay,
 } from "./schema";
 import { fetchClinGen } from "./fetch";
-import { ClinGenTooltip } from "./details";
+import { ClinGenDetails, ClinGenTooltip } from "./details";
 import { DenseClinGen, PackedClinGen, FullClinGen } from "./render";
 import { ClinGenSettings } from "./settings";
 import type { ClinGenItem } from "./fetch";
@@ -23,6 +23,7 @@ export const clinGenModule = defineTrackModule<ClinGenItem>()({
   render: { dense: DenseClinGen, pack: PackedClinGen, full: FullClinGen },
   settingsComponent: ClinGenSettings,
   tooltipComponent: ClinGenTooltip,
+  detailsComponent: ClinGenDetails,
 });
 
 /** A single hg38 set and the four track instances it owns. */

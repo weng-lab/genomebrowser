@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { hg38 } from "@weng-lab/genomebrowser";
+import { hg38, type FeatureDetailsHost } from "@weng-lab/genomebrowser";
 import { dgvModule, type DgvConfig, type DgvDisplay } from "@weng-lab/genomebrowser-tracks/dgv";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { exportTrackSvg } from "../exportTrackSvg";
 import { singleRecordBigBed } from "../fixtures/bigBed";
 import { serveRanges } from "../fixtures/rangeHost";
@@ -90,7 +90,11 @@ it("rejects unsupported assemblies through the fetch promise", async () => {
   await expect(result).rejects.toThrow("requires the hg38 assembly");
 });
 
-async function mountGold(display: DgvDisplay, modifyColumns?: (columns: string) => string) {
+async function mountGold(
+  display: DgvDisplay,
+  modifyColumns?: (columns: string) => string,
+  featureDetails?: FeatureDetailsHost,
+) {
   serve("gold", { modifyColumns });
   const data = await fetchVariants("dgvGold");
   if (data.kind !== "items") throw new Error("Expected DGV Gold variants");
@@ -101,6 +105,7 @@ async function mountGold(display: DgvDisplay, modifyColumns?: (columns: string) 
     assembly: hg38,
     region,
     width: 820,
+    featureDetails,
   });
 }
 
@@ -129,6 +134,24 @@ it("shows type and coordinates on hover and Gold study evidence on click", async
   expect(dialog).toContain("Example population 2");
   expect(dialog).toContain("2.5%");
   expect(dialog).toContain("nssv1, nssv2");
+});
+
+it("shows Gold study evidence in the host's details panel", async () => {
+  const details = document.createElement("div");
+  document.body.append(details);
+  onTestFinished(() => details.remove());
+  const onOpen = vi.fn<FeatureDetailsHost["onOpen"]>();
+  const view = await mountGold("pack", undefined, {
+    onOpen,
+    containers: new Map([[base.id, details]]),
+  });
+
+  await view.click(view.content.querySelector('[aria-label="gssvG123, CNV · Gain"]')!);
+  expect(onOpen).toHaveBeenCalledExactlyOnceWith(base.id);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(details.querySelector("h2")?.textContent).toBe("gssvG123");
+  expect(details.textContent).toContain("Example Study 1");
+  expect(details.textContent).toContain("Example population 2");
 });
 
 it("filters variants by type and uses the track color when requested", async () => {
