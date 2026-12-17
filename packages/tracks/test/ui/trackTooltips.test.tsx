@@ -269,6 +269,60 @@ describe("track tooltips", () => {
     ]);
   });
 
+  it("shortens a merged part's many supporting transcripts in its tooltip, not its details", () => {
+    const transcript = geneTranscript();
+    const transcripts = [1, 2, 3, 4].map((n) => ({
+      ...transcript,
+      transcriptId: `tx${n}`,
+      transcriptName: `Isoform ${n}`,
+    }));
+    const item: GeneInteractionTarget = {
+      kind: "part",
+      feature: {
+        kind: "gene",
+        chromosome: transcript.chromosome,
+        start: transcript.start,
+        end: transcript.end,
+        strand: transcript.strand,
+        geneId: transcript.geneId,
+        geneName: transcript.geneName,
+        transcripts,
+      },
+      part: {
+        kind: "cds",
+        start: 100,
+        end: 120,
+        source: "merged",
+        metadata: {
+          winningContributions: transcripts.map(({ transcriptId }) => ({
+            transcriptId,
+            kind: "cds" as const,
+            utrSide: null,
+          })),
+          overriddenContributions: [],
+          utrSides: [],
+        },
+      },
+    };
+    const geneContext = context<GeneConfig>("gene", {
+      url: "YOUR_URL_HERE",
+      tagColors: [],
+      highlightColor: "#000000",
+      rowHeight: 12,
+    });
+    mount(<GeneTooltip item={item} context={geneContext} />);
+    expect(tooltipText()).toContain("Isoform 1, Isoform 2 +2");
+
+    const GeneDetails = geneModule.detailsComponent!;
+    act(() => root?.render(<GeneDetails item={item} context={geneContext} />));
+    const supportedBy = [...container!.querySelectorAll("dt")].find(
+      (term) => term.textContent === "Supported by",
+    );
+    expect(supportedBy?.nextElementSibling?.textContent).toBe(
+      "Isoform 1, Isoform 2, Isoform 3, Isoform 4",
+    );
+  });
+
   it("always renders exactly one BigWig signal row from item.max", () => {
     mount(
       <BigWigTooltip

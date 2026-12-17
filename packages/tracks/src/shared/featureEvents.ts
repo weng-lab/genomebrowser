@@ -1,4 +1,4 @@
-import { useInteraction, useTooltip } from "@weng-lab/genomebrowser";
+import { useFeatureDetails, useInteraction, useTooltip } from "@weng-lab/genomebrowser";
 import { useCallback, useLayoutEffect, useRef, type MouseEvent, type SVGProps } from "react";
 
 export type FeatureEventProps = Pick<
@@ -19,12 +19,17 @@ export type FeatureEvents<Item> = (
   visible?: boolean,
 ) => FeatureEventProps;
 
-/** Also used by renderers that delegate hit testing to one SVG group. */
+/**
+ * Also used by renderers that delegate hit testing to one SVG group. A click goes to the
+ * track's `interaction.onClick`, else to `openDetails`, else to the host's feature details
+ * when the module shows the clicked item there.
+ */
 export function useFeatureActions<Item, Config>(openDetails?: (item: Item) => void) {
   const interaction = useInteraction<Item>();
   const tooltip = useTooltip<Item, Config>();
+  const details = useFeatureDetails<Item>();
   return {
-    click: interaction?.onClick ?? openDetails,
+    click: interaction?.onClick ?? openDetails ?? details?.show,
     hideTooltip: tooltip.hide,
     enter(item: Item, event: MouseEvent<SVGElement>) {
       interaction?.onHover?.(item);

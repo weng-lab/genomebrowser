@@ -3,7 +3,7 @@ import { TrackLabel, type TrackRendererProps } from "@weng-lab/genomebrowser";
 import { useFeatureEvents } from "../shared/featureEvents";
 import { useFeatureSelection } from "../shared/featureSelection";
 import { trackHeightFromRowCount, useTrackHeight } from "../shared/layout";
-import { ClinGenDetails } from "./details";
+import { ClinGenDialog } from "./details";
 import type { ClinGenItem } from "./fetch";
 import { layoutClinGen } from "./layout";
 import type { ClinGenConfig, ClinGenDisplay } from "./schema";
@@ -111,7 +111,7 @@ function ClinGenTrack({
           {`${hiddenCount.toLocaleString("en-US")} more ${hiddenCount === 1 ? "annotation" : "annotations"} not drawn (row limit ${maxRows.toLocaleString("en-US")})`}
         </TrackLabel>
       )}
-      {selected && <ClinGenDetails item={selected} onClose={close} />}
+      {selected && <ClinGenDialog item={selected} onClose={close} />}
     </g>
   );
 }

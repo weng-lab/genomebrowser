@@ -10,10 +10,11 @@ import { supportedAssemblies } from "../../../features/browser/assemblies";
 import {
   browserPanels,
   browserTabs,
+  featureDetailsTabTrack,
   trackSetSettingsTabSet,
   trackSettingsTabTrack,
 } from "../../../features/browser/panels";
-import { TrackSettingsContainersProvider } from "../../../features/browser/trackSettingsContainers";
+import { BrowserTabContainersProvider } from "../../../features/browser/browserTabContainers";
 import { CollectionsNotice } from "../../../features/collections/components/CollectionsNotice";
 import { CollectionTracksPanel } from "../../../features/collections/components/CollectionTracksPanel";
 import { CollectionsScope } from "../../../features/collections/CollectionsProvider";
@@ -25,6 +26,7 @@ import type { WorkspaceTab } from "../../../shared/workspace/types";
 import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspace/WorkspacePage";
 import { BrowserTools } from "./BrowserTools";
 import { DownloadImageTab } from "./DownloadImageTab";
+import { FeatureDetailsIcon, FeatureDetailsTab } from "./FeatureDetailsTab";
 import { SortTracksTab } from "./SortTracksTab";
 import {
   TrackSetSettingsIcon,
@@ -47,7 +49,7 @@ export function BrowserPage({ children }: { children: ReactNode }) {
     supportedAssemblies[0].id;
   return (
     <CollectionsScope assembly={assembly}>
-      <TrackSettingsContainersProvider>
+      <BrowserTabContainersProvider>
         <SessionWorkspacePage
           title="Browser"
           left={[
@@ -88,7 +90,7 @@ export function BrowserPage({ children }: { children: ReactNode }) {
         >
           {children}
         </SessionWorkspacePage>
-      </TrackSettingsContainersProvider>
+      </BrowserTabContainersProvider>
       <CollectionsNotice />
     </CollectionsScope>
   );
@@ -98,8 +100,8 @@ export function BrowserPage({ children }: { children: ReactNode }) {
  * The page's frame, with right panel tabs that belong to the open session: switching sessions
  * swaps them for the tabs this browser saved for the session it opens, or for AI Assist alone
  * if it was open, and a reload restores them. Each track's
- * settings open in a tab of their own, named for the track, which closes once the track is
- * removed. Reading the session here, not in `BrowserPage`, keeps the page's heading and panels
+ * settings open in a tab of their own, named for the track, as do the details of the feature
+ * last selected in it; both close once the track is removed. Reading the session here, not in `BrowserPage`, keeps the page's heading and panels
  * from rendering again when the session or its tracks change.
  */
 function SessionWorkspacePage({
@@ -113,8 +115,20 @@ function SessionWorkspacePage({
   const sessionId = useSession((session) => session.active?.id);
   const tracks = useOpenSessionTrackState(selectTracks, NO_TRACKS);
   const trackSets = useOpenSessionTrackState(selectTrackSets, NO_TRACK_SETS);
-  // A settings tab for an open id, a track's or a track set's, while that still exists.
-  const settingsTab = (id: string): WorkspaceTab | undefined => {
+  // A tab for an open id, a track's or a track set's settings or a track's selected feature
+  // details, while that track or track set still exists.
+  const itemTab = (id: string): WorkspaceTab | undefined => {
+    const detailsTrackId = featureDetailsTabTrack(id);
+    if (detailsTrackId !== undefined) {
+      const track = tracks.find((candidate) => candidate.base.id === detailsTrackId);
+      if (!track) return undefined;
+      return {
+        id,
+        title: `${track.base.title} details`,
+        icon: <FeatureDetailsIcon color={track.base.color} />,
+        children: <FeatureDetailsTab trackId={track.base.id} />,
+      };
+    }
     const trackSetId = trackSetSettingsTabSet(id);
     if (trackSetId !== undefined) {
       const trackSet = trackSets.find((candidate) => candidate.id === trackSetId);
@@ -140,7 +154,7 @@ function SessionWorkspacePage({
     <WorkspacePage
       {...props}
       right={sessionId === undefined ? right : [...right, ...tools]}
-      rightTab={settingsTab}
+      rightTab={itemTab}
       rightScope={sessionId}
     />
   );

@@ -22,6 +22,10 @@ export function TrackRuntimeProvider({
     config: track.config,
     metadata: readMetadata() ?? {},
   });
-  const value = { getContext, interaction: bindTrackInteraction(track.interaction, getContext) };
+  const value = {
+    type: track.type,
+    getContext,
+    interaction: bindTrackInteraction(track.interaction, getContext),
+  };
   return <TrackRuntime.Provider value={value}>{children}</TrackRuntime.Provider>;
 }

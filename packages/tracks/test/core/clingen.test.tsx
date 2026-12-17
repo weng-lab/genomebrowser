@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { renderWithProbe } from "@weng-lab/render-probe";
 import {
   GenomeBrowser,
@@ -201,6 +201,67 @@ it("opens details from the keyboard and discards them when the source changes", 
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   await view.update({ config: { url: config.url } });
   expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it("shows selected details in the host's container, which keeps them while the track reloads", async () => {
+  serveClinGen();
+  const { base, config } = tracks[3];
+  const details = document.createElement("div");
+  document.body.append(details);
+  onTestFinished(() => details.remove());
+  const onOpen = vi.fn();
+  const view = await mountTrack({
+    module: clinGenModule,
+    track: { base: { ...base, display: "dense" }, config },
+    region: zoomed,
+    assembly: hg38,
+    featureDetails: { onOpen, containers: new Map([[base.id, details]]) },
+  });
+  expect(details.textContent).toBe("Select a feature in this track to see its details.");
+  await view.click(view.content.querySelector('rect[role="button"]')!);
+  expect(onOpen).toHaveBeenCalledExactlyOnceWith(base.id);
+  expect(details.querySelector("h2")?.textContent).toBe("BRCA1");
+  expect(details.textContent).toContain("ENIGMA BRCA1 and BRCA2 Variant Curation Expert Panel");
+  expect([...details.querySelectorAll("a")].map((link) => link.href)).toEqual([
+    "https://cspec.genome.network/cspec/ui/svi/doc/GN092",
+    "http://clinicalgenome.org/affiliation/50087",
+  ]);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  // A zoom shows the loading state in place of the renderer, which then mounts again.
+  const renders = view.content;
+  await view.setView({ region: { ...zoomed, start: zoomed.start - 500, end: zoomed.end + 500 } });
+  expect(view.content).not.toBe(renders);
+  expect(details.textContent).toContain("ENIGMA BRCA1 and BRCA2 Variant Curation Expert Panel");
+  // A new source drops the details, as it closes the track's own window.
+  const stale = "The track's data changed. Select a feature in this track to see its details.";
+  await view.update({ config: { url: `${config.url}?moved` } });
+  expect(details.textContent).toBe(stale);
+  // Restoring the old source does not bring the old selection back.
+  await view.update({ config: { url: config.url } });
+  expect(details.textContent).toBe(stale);
+});
+
+it("drops details in the host's container when only the track's dataset changes", async () => {
+  serveClinGen();
+  const [item] = await clinGenModule.fetch(context(3, zoomed));
+  const { base, config } = tracks[3];
+  const details = document.createElement("div");
+  document.body.append(details);
+  onTestFinished(() => details.remove());
+  const view = await mountTrack({
+    module: clinGenModule,
+    track: { base: { ...base, display: "dense" }, config },
+    data: [item],
+    region: zoomed,
+    assembly: hg38,
+    featureDetails: { onOpen: vi.fn(), containers: new Map([[base.id, details]]) },
+  });
+  await view.click(view.content.querySelector('rect[role="button"]')!);
+  expect(details.querySelector("h2")?.textContent).toBe("BRCA1");
+  await view.update({ config: { dataset: "clinGenHaplo" } });
+  expect(details.textContent).toBe(
+    "The track's data changed. Select a feature in this track to see its details.",
+  );
 });
 
 it("keeps overscan rectangles for panning without adding labels or tab stops", async () => {
