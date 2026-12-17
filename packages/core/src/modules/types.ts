@@ -172,6 +172,16 @@ export type TrackTooltipComponent<Item, Config> = ComponentType<{
   context: TrackRuntimeContext<Config>;
 }>;
 
+/**
+ * A selected feature's details, which the browser renders into the host's container while
+ * `GenomeBrowser`'s `featureDetails` is given. `context` is the track's as of now, so it follows
+ * edits made while the details show.
+ */
+export type TrackDetailsComponent<DetailsItem, Config> = ComponentType<{
+  item: DetailsItem;
+  context: TrackRuntimeContext<Config>;
+}>;
+
 export type TrackCreateInputSchema<
   ConfigSchema extends z.ZodObject,
   Display extends string = string,
@@ -200,6 +210,7 @@ export type TrackModule<
   Data,
   Item = unknown,
   Display extends string = string,
+  DetailsItem = Item,
 > = {
   type: Type;
   /** Marks a coordinate ruler that can accompany track image downloads. */
@@ -216,6 +227,8 @@ export type TrackModule<
   render: Record<string, TrackRenderer<z.output<ConfigSchema>, Data>>;
   settingsComponent?: TrackSettingsComponent<z.output<ConfigSchema>, Item>;
   tooltipComponent?: TrackTooltipComponent<Item, z.output<ConfigSchema>>;
+  /** Shows a selected feature's details in the host's container. See `useFeatureDetails`. */
+  detailsComponent?: TrackDetailsComponent<DetailsItem, z.output<ConfigSchema>>;
 };
 
 export type AnyTrackModule = {
@@ -230,6 +243,7 @@ export type AnyTrackModule = {
   render: Record<string, unknown>;
   settingsComponent?: unknown;
   tooltipComponent?: unknown;
+  detailsComponent?: unknown;
 };
 export type AnyTrackInstance = {
   type: string;

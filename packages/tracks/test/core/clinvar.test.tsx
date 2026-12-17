@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { URL as NodeURL } from "node:url";
 import { act } from "react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { createTrackStore, hg38, type TrackFetchContext } from "@weng-lab/genomebrowser";
 import {
   clinVarModule,
@@ -271,6 +271,50 @@ it("matches clicked submissions by variant, category and accession within their 
   );
   expect(request.mock.calls.some(([url]) => requestUrl(url).endsWith("/clinvarSub.bb"))).toBe(true);
   expect(request.mock.calls.filter(isHeaderRequest)).toHaveLength(0);
+});
+
+it("shows selected details in the host's container, which keeps them while the track reloads", async () => {
+  serveClinVar();
+  const input = await clinVarModule.fetch(context(2));
+  if (input.kind !== "interpretations") throw new Error("Expected interpretation rows");
+  const record = input.records.find((row) => row.subIds.length === 2);
+  if (!record) throw new Error("Expected two submissions at one locus");
+  const { base, config } = tracks[2];
+  const details = document.createElement("div");
+  document.body.append(details);
+  onTestFinished(() => details.remove());
+  const onOpen = vi.fn();
+  const view = await mountTrack({
+    module: clinVarModule,
+    track: { base: { ...base, display: "full" }, config },
+    data: { ...input, records: [{ ...record, subIds: record.subIds.slice(0, 1) }] },
+    region,
+    assembly: hg38,
+    featureDetails: { onOpen, containers: new Map([[base.id, details]]) },
+  });
+  expect(details.textContent).toBe("Select a feature in this track to see its details.");
+  const circle = view.content.querySelector("circle");
+  if (!circle) throw new Error("Interpretation circle was not drawn");
+  await view.click(circle);
+  expect(onOpen).toHaveBeenCalledExactlyOnceWith(base.id);
+  await vi.waitFor(() => expect(details.textContent).toContain(record.subIds[0]));
+  expect(details.querySelector("h2")?.textContent).toBe(record.changes || record.name);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  // A zoom shows the loading state in place of the renderer, which then mounts again.
+  const renders = view.content;
+  await view.setView({ region: { ...region, start: region.start - 500, end: region.end + 500 } });
+  expect(view.content).not.toBe(renders);
+  expect(details.textContent).toContain(record.subIds[0]);
+  // A new source drops the details, as it closes the track's own window.
+  await view.update({ config: { url: `${config.url}?moved` } });
+  expect(details.textContent).toBe(
+    "The track's data changed. Select a feature in this track to see its details.",
+  );
+  // Restoring the old source does not bring the old selection back.
+  await view.update({ config: { url: config.url } });
+  expect(details.textContent).toBe(
+    "The track's data changed. Select a feature in this track to see its details.",
+  );
 });
 
 it("distinguishes indexed bins containing one and fifty covered bases at the same depth", async () => {

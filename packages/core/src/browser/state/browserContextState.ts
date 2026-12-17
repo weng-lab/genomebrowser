@@ -3,6 +3,10 @@ import type { TrackMutationResult } from "../../modules/types";
 import type { TrackDataController } from "../data/trackDataController";
 import type { TooltipStore } from "../tooltip/types";
 import type { TooltipStoreInstance } from "../tooltip/tooltipStore";
+import type {
+  FeatureDetailsStore,
+  FeatureDetailsStoreInstance,
+} from "../details/featureDetailsStore";
 import type { BrowserStoreInstance } from "./browserStore";
 import type { ContextMenuStore, ContextMenuStoreInstance } from "./contextMenuStore";
 import type { SettingsStore, SettingsStoreInstance } from "./settingsStore";
@@ -23,6 +27,7 @@ export type BrowserContextValue = {
   contextMenuStore: ContextMenuStoreInstance;
   settingsStore: SettingsStoreInstance;
   tooltipStore: TooltipStoreInstance;
+  featureDetailsStore: FeatureDetailsStoreInstance;
 };
 
 export const BrowserContext = createContext<BrowserContextValue | null>(null);
@@ -60,6 +65,11 @@ export function useRegistry() {
 
 export function useContextMenuStore<T>(selector: (state: ContextMenuStore) => T): T {
   const useStore = useBrowserContext("useContextMenuStore").contextMenuStore;
+  return useStore(selector);
+}
+
+export function useFeatureDetailsStore<T>(selector: (state: FeatureDetailsStore) => T): T {
+  const useStore = useBrowserContext("useFeatureDetailsStore").featureDetailsStore;
   return useStore(selector);
 }
 

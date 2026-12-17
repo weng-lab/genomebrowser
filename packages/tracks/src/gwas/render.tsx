@@ -12,7 +12,7 @@ import {
   useTrackHeight,
 } from "../shared/layout";
 import { intersectsVisibleRegion } from "../shared/viewport";
-import { GwasDetails } from "./details";
+import { GwasDialog } from "./details";
 import type { GwasAssociation, GwasConfig } from "./schema";
 import type { GwasData } from "./source";
 
@@ -134,7 +134,7 @@ function AssociationRows({
           {message}
         </TrackLabel>
       )}
-      {selected && <GwasDetails item={selected} onClose={close} />}
+      {selected && <GwasDialog item={selected} onClose={close} />}
     </g>
   );
 }

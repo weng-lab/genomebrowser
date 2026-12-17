@@ -80,6 +80,7 @@ function Opener() {
       {["settings", "download", "sort", "item/a", "item/b", "draft"].map((id) => (
         <button key={id} onClick={() => openTab(id)}>{`Open ${id}`}</button>
       ))}
+      <button onClick={() => openTab("item/a", { focus: false })}>Open item/a in place</button>
     </>
   );
 }
@@ -246,6 +247,22 @@ it("shows requested tabs once, including when the panel was hidden", () => {
   expect(tabs()).toEqual(["Settings", "Assist"]);
   expect(selected()).toBe("Settings");
   expect(shownContent()).toBe("Settings 0");
+});
+
+it("moves focus to the opened tab, unless the control asks to keep it", () => {
+  render();
+  const quiet = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent === "Open item/a in place",
+  )!;
+  quiet.focus();
+  act(() => quiet.click());
+  expect(tabs()).toEqual(["Item a"]);
+  expect(panelHidden()).toBe(false);
+  expect(document.activeElement).toBe(quiet);
+  expect(previews()).toEqual(["Item a"]);
+
+  clickText("Open settings");
+  expect(document.activeElement).toBe(tabElement("Settings"));
 });
 
 it("opens a tab as a preview, which the next tab opened while it shows replaces in place", () => {

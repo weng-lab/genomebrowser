@@ -4,7 +4,9 @@ import Link from "@mui/material/Link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
+import type { TrackDetailsComponent } from "@weng-lab/genomebrowser";
 import { FeatureDetailsDialog } from "../shared/FeatureDetailsDialog";
+import { DetailsFields as Fields, FeatureDetailsPane } from "../shared/featureDetails";
 import { formatGenomicInterval, sourceText, TrackTooltip } from "../shared/tooltips";
 import type {
   ClinVarSubmissionLoader,
@@ -13,7 +15,7 @@ import type {
   ClinVarSubmission,
   ClinVarVariant,
 } from "./fetch";
-import { significanceLabels } from "./schema";
+import { significanceLabels, type ClinVarConfig } from "./schema";
 
 function title(item: ClinVarItem) {
   if (item.kind === "merged") return `Merged ${item.variants.length} ClinVar variants`;
@@ -75,6 +77,7 @@ export type ClinVarSelection =
       loadSubmissions: ClinVarSubmissionLoader;
     };
 
+/** A selection's details in the track's own window, for hosts that don't show them. */
 export function ClinVarDialog({
   selection,
   submissionUrl,
@@ -84,10 +87,38 @@ export function ClinVarDialog({
   submissionUrl: string;
   onClose: () => void;
 }) {
+  return (
+    <FeatureDetailsDialog title={title(selection.item)} maxWidth="md" onClose={onClose}>
+      <ClinVarDetailsBody selection={selection} submissionUrl={submissionUrl} />
+    </FeatureDetailsDialog>
+  );
+}
+
+/** A selection's details in the host's container, following the track's submission file. */
+export const ClinVarDetails: TrackDetailsComponent<ClinVarSelection, ClinVarConfig> = ({
+  item: selection,
+  context,
+}) => (
+  <FeatureDetailsPane title={title(selection.item)}>
+    <ClinVarDetailsBody
+      key={context.config.submissionUrl}
+      selection={selection}
+      submissionUrl={context.config.submissionUrl}
+    />
+  </FeatureDetailsPane>
+);
+
+function ClinVarDetailsBody({
+  selection,
+  submissionUrl,
+}: {
+  selection: ClinVarSelection;
+  submissionUrl: string;
+}) {
   const { item } = selection;
   const [selectedVariant, setSelectedVariant] = useState<ClinVarVariant>();
   return (
-    <FeatureDetailsDialog title={title(item)} maxWidth="md" onClose={onClose}>
+    <>
       <Typography variant="body2">{location(item)}</Typography>
       {item.kind === "merged" &&
         (selectedVariant ? (
@@ -118,7 +149,7 @@ export function ClinVarDialog({
           loadSubmissions={selection.loadSubmissions}
         />
       )}
-    </FeatureDetailsDialog>
+    </>
   );
 }
 
@@ -230,34 +261,15 @@ function InterpretationDetails({
   );
 }
 
+/** Source values as shown, leaving out empty and placeholder ones. */
 function DetailsFields({ rows }: { rows: [string, string][] }) {
   return (
-    <Box
-      component="dl"
-      sx={{
-        m: 0,
-        display: "grid",
-        gridTemplateColumns: "minmax(105px, 1fr) 3fr",
-        gap: 1,
-      }}
-    >
-      {rows.map(([label, raw]) => {
+    <Fields
+      rows={rows.map(([label, raw]) => {
         const value = sourceText(raw, "multiline");
-        return (
-          value &&
-          value !== "-" && (
-            <Box key={label} sx={{ display: "contents" }}>
-              <Typography component="dt" variant="body2" color="text.secondary">
-                {label}
-              </Typography>
-              <Typography component="dd" variant="body2" sx={{ m: 0, overflowWrap: "anywhere" }}>
-                {value}
-              </Typography>
-            </Box>
-          )
-        );
+        return { label, value: value === "-" ? "" : value };
       })}
-    </Box>
+    />
   );
 }
 

@@ -24,7 +24,7 @@ Dense draws one row, prioritizing red, green, blue, then black where variants ov
 
 Insertions retain their zero-length interval and draw a boundary tick. UCSC’s shift field divides repetitive indels into a short ambiguous segment and a full-height right-aligned glyph. Multiple alleles remain in one feature. Color represents the greatest functional effect on a gene. The legend is in track settings. [UCSC dbSNP 155](https://genome.ucsc.edu/cgi-bin/hgTrackUi?db=hg38&g=dbSnp155Composite)
 
-Select a variant for coordinates, alleles, properties, reported population frequencies, and links to NCBI dbSNP and the UCSC region. Changing the BigBed URL closes the selected variant details. Hosts can provide an `interaction.onClick` callback to handle selection. The BigBed payload supplies the available metadata. UCSC’s separate compressed details file indexes its uncompressed rows, which requires a compatible random-access reader for submission counts, ClinVar accessions, and publications.
+Select a variant for coordinates, alleles, properties, reported population frequencies, and links to NCBI dbSNP and the UCSC region, in the host's [feature details](README.md#feature-details) container or the track's own dialog. Changing the BigBed URL closes the track's own dialog; in the host's container, the details give way to a prompt that the track's data changed. Hosts can provide an `interaction.onClick` callback to handle selection. The BigBed payload supplies the available metadata. UCSC’s separate compressed details file indexes its uncompressed rows, which requires a compatible random-access reader for submission counts, ClinVar accessions, and publications.
 
 ## Limits and summaries
 

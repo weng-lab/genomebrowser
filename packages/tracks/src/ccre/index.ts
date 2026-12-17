@@ -7,6 +7,8 @@ import { BigBedSettings } from "../bigbed/settings";
 import { bedSchemas } from "../shared/bedSchemas";
 import type { CcreBigBedConfig } from "./schema";
 import type { CcreBigBedRow } from "./types";
+import { featureFieldDetails } from "../shared/featureFieldDetails";
+import { ccreFields } from "./fields";
 import { CcreBigBedTooltip } from "./tooltip";
 
 async function fetchCcreBigBed({
@@ -26,6 +28,7 @@ export const ccreBigBedModule = defineTrackModule<CcreBigBedRow>()({
   render: { dense: DenseBigBed, squish: SquishBigBed },
   settingsComponent: BigBedSettings,
   tooltipComponent: CcreBigBedTooltip,
+  detailsComponent: featureFieldDetails<CcreBigBedRow, CcreBigBedConfig>(ccreFields),
 });
 
 export type CcreBigBedCreateInput = ModuleCreateInput<typeof ccreBigBedModule>;

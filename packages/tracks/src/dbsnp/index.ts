@@ -3,7 +3,7 @@ import {
   type ModuleCreateInput,
   type TrackSetInput,
 } from "@weng-lab/genomebrowser";
-import { DbSnpTooltip } from "./details";
+import { DbSnpDetails, DbSnpTooltip } from "./details";
 import { fetchDbSnp, type DbSnpItem } from "./fetch";
 import { DenseDbSnp, FullDbSnp, PackedDbSnp, SquishedDbSnp } from "./render";
 import { dbSnpConfigSchema, dbSnpDatasets, type DbSnpDisplay } from "./schema";
@@ -17,6 +17,7 @@ export const dbSnpModule = defineTrackModule<DbSnpItem>()({
   render: { dense: DenseDbSnp, squish: SquishedDbSnp, pack: PackedDbSnp, full: FullDbSnp },
   settingsComponent: DbSnpSettings,
   tooltipComponent: DbSnpTooltip,
+  detailsComponent: DbSnpDetails,
 });
 
 /** The two hg38 data sources and their browser track set. */

@@ -1,5 +1,5 @@
 import { defineTrackModule, type ModuleCreateInput } from "@weng-lab/genomebrowser";
-import { GwasTooltip } from "./details";
+import { GwasDetails, GwasTooltip } from "./details";
 import { DenseGwas, FullGwas, PackedGwas, SquishedGwas } from "./render";
 import { gwasConfigSchema, type GwasAssociation } from "./schema";
 import { GwasSettings } from "./settings";
@@ -13,6 +13,7 @@ export const gwasModule = defineTrackModule<GwasAssociation>()({
   render: { pack: PackedGwas, full: FullGwas, squish: SquishedGwas, dense: DenseGwas },
   settingsComponent: GwasSettings,
   tooltipComponent: GwasTooltip,
+  detailsComponent: GwasDetails,
 });
 
 export { checkGwasFiles } from "./source";

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { bigBedModule, type BigBedRow } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { mountTrack } from "../mountTrack";
 
@@ -60,6 +60,42 @@ describe("BigBed row layout", () => {
       expect(view.content.querySelector('[role="button"]')).toBeNull();
     },
   );
+
+  it("shows a selected feature's fields in the host's container, unless the host handles clicks", async () => {
+    const details = document.createElement("div");
+    document.body.append(details);
+    onTestFinished(() => details.remove());
+    const onOpen = vi.fn();
+    const view = await mountTrack({
+      module: bigBedModule,
+      track: { base: { id: "peaks", title: "Peaks", display: "dense" }, config },
+      data: [{ ...data[0], name: "peak 1", score: 5 }],
+      region,
+      width: 100,
+      featureDetails: { onOpen, containers: new Map([["peaks", details]]) },
+    });
+    const feature = view.content.querySelector<SVGRectElement>("rect[x]")!;
+    expect(feature.style.cursor).toBe("pointer");
+    expect(feature.getAttribute("role")).toBe("button");
+
+    await view.click(feature);
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("peaks");
+    expect(details.querySelector("h2")?.textContent).toBe("peak 1");
+    const fields = [...details.querySelectorAll("dt")].map((term) => [
+      term.textContent,
+      term.nextElementSibling?.textContent,
+    ]);
+    expect(fields).toEqual([
+      ["Location", "chr1:1–20"],
+      ["Score", "5"],
+    ]);
+
+    const onClick = vi.fn();
+    await view.update({ interaction: { onClick } });
+    await view.click(view.content.querySelector("rect[x]")!);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
 
   it("uses one configured row for dense and packed row count for squish", async () => {
     const dense = await mount("dense");

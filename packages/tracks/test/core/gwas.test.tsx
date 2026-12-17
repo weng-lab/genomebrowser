@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { hg38 } from "@weng-lab/genomebrowser";
+import { hg38, type FeatureDetailsHost } from "@weng-lab/genomebrowser";
 import { checkGwasFiles, gwasModule, type GwasDisplay } from "@weng-lab/genomebrowser-tracks/gwas";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { exportTrackSvg } from "../exportTrackSvg";
 import { singleRecordBigBed } from "../fixtures/bigBed";
 import { serveRanges } from "../fixtures/rangeHost";
@@ -86,7 +86,7 @@ it("requests a closer view when detail is bounded and the file has no summary le
   await expect(fetchRegion({ ...region, end: 10_000_000 })).resolves.toEqual({ kind: "zoom-in" });
 });
 
-async function mount(display: GwasDisplay) {
+async function mount(display: GwasDisplay, featureDetails?: FeatureDetailsHost) {
   serveRanges(() => fixture());
   const data = await fetchRegion();
   if (data.kind !== "items") throw new Error("Expected GWAS associations");
@@ -102,6 +102,7 @@ async function mount(display: GwasDisplay) {
     data: { kind: "items", items },
     assembly: hg38,
     region,
+    featureDetails,
     width: 950,
   });
 }
@@ -152,4 +153,19 @@ it("shows the reported trait and publication for the selected association", asyn
   expect(dialog?.querySelector('a[href$="/variants/rs100"]')?.textContent).toContain(
     "GWAS Catalog",
   );
+});
+
+it("shows the selected association in the host's container instead of a dialog", async () => {
+  const details = document.createElement("div");
+  document.body.append(details);
+  onTestFinished(() => details.remove());
+  const onOpen = vi.fn();
+  const view = await mount("pack", { onOpen, containers: new Map([[base.id, details]]) });
+  expect(details.textContent).toBe("Select a feature in this track to see its details.");
+  await view.click(view.content.querySelector('[aria-label="rs100, Example trait"]')!);
+  expect(onOpen).toHaveBeenCalledExactlyOnceWith(base.id);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(details.querySelector("h2")?.textContent).toBe("rs100");
+  expect(details.textContent).toContain("Example association study");
+  expect(details.querySelector('a[href$="/35173190"]')?.textContent).toContain("PubMed");
 });

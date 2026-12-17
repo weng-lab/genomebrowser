@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { createTrackDataController } from "../data/trackDataController";
+import { createFeatureDetailsStore } from "../details/featureDetailsStore";
 import { createTooltipStore } from "../tooltip/tooltipStore";
 import { connectTooltipDismissal } from "../tooltip/useTooltipDismissal";
 import { BrowserContext } from "./browserContextState";
@@ -29,14 +30,19 @@ export function BrowserProvider({
     browserStore,
     trackStore,
     dataController: createTrackDataController({ browserStore, trackStore, trackWidth }),
+    featureDetailsStore: createFeatureDetailsStore(),
   }));
 
-  // A new supplied store pair needs a new controller before descendants render.
+  // A new supplied store pair needs a new controller before descendants render. Selected
+  // features belong to the track store's tracks, so another track store starts with none, and
+  // no render pairs one store's feature with another's track of the same ID.
   if (source.browserStore !== browserStore || source.trackStore !== trackStore) {
     setSource({
       browserStore,
       trackStore,
       dataController: createTrackDataController({ browserStore, trackStore, trackWidth }),
+      featureDetailsStore:
+        source.trackStore === trackStore ? source.featureDetailsStore : createFeatureDetailsStore(),
     });
   }
 
