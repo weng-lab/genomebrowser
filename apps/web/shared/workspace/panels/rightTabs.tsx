@@ -101,7 +101,7 @@ function reduceTabs(state: TabState, action: TabAction): TabState {
       const { id, keep } = action;
       if (id === LAUNCHER) {
         // The launcher is always last, and opening it never replaces a preview, so the tab
-        // chosen in it opens beside the one that showed.
+        // chosen in it opens at the end of the strip, in the launcher's place.
         const open = state.open.includes(id) ? state.open : [...state.open, id];
         return { ...state, open, active: id };
       }
@@ -215,8 +215,8 @@ const KeepTabContext = createContext<((id: string) => void) | null>(null);
 export const KeepTabProvider = KeepTabContext;
 
 /**
- * Keeps the right panel tab calling it open if it is a preview, so the next tab opens beside it
- * rather than in its place. Call it when the user starts work in the tab that only the tab
+ * Keeps the right panel tab calling it open if it is a preview, so the next tab opens at the end
+ * of the strip rather than in its place. Call it when the user starts work in the tab that only the tab
  * holds, such as a draft it has not applied, so opening another tab cannot discard it.
  */
 export function useKeepTab(): () => void {
@@ -274,7 +274,8 @@ export function useRightTabs(
   });
   // The tabs the strip showed last, to tell when one's id stops being offered.
   const [lastShown, setLastShown] = useState<readonly string[]>([]);
-  // Counts tabs dropping out, so focus can follow when it went with one.
+  // Counts tabs dropping out or giving way to another while focus is in the panel, so focus can
+  // follow when it went with one.
   const [dropped, setDropped] = useState(0);
   if (scope !== tabScope.scope) {
     const saved = scope === undefined ? undefined : readSavedTabs(scope);
@@ -311,10 +312,15 @@ export function useRightTabs(
   const availableRef = useRef<ReadonlySet<string>>(new Set());
   /**
    * Opens a tab without moving focus, as the panel's own toggles do. Every tab but the main one
-   * opens as a preview, in the shown preview's place.
+   * opens as a preview, in the shown preview's place. Focus in the pane that gives way, such as
+   * a field the user typed in before clicking a button that does not take focus, as in Safari
+   * and Firefox on macOS, falls to the page body, so it moves to the new tab instead.
    */
   const openTab = useCallback(
     (id: string) => {
+      if (document.getElementById("right-panel")?.contains(document.activeElement)) {
+        setDropped((count) => count + 1);
+      }
       dispatch({ type: "open", id, keep: id === mainId, available: availableRef.current });
       setOpen("right", true);
     },
@@ -359,9 +365,9 @@ export function useRightTabs(
       setDropped((count) => count + 1);
     }
   }
-  // A tab that drops out takes its pane with it, such as a settings tab whose own Remove track
-  // button removed its track. Focus in it falls to the page body then, so it moves to the tab
-  // that shows next instead.
+  // A tab that drops out or gives way takes its pane with it, such as a settings tab whose own
+  // Remove track button removed its track, or a preview another tab replaced. Focus in it falls
+  // to the page body then, so it moves to the tab that shows next instead.
   useLayoutEffect(() => {
     if (dropped === 0) return;
     const focused = document.activeElement;
@@ -393,7 +399,7 @@ export function useRightTabs(
     if (id === LAUNCHER && shown.length === 1) hide();
   };
   const selectTab = (id: string) => dispatch({ type: "select", id });
-  /** Keeps a preview tab open, so the next tab opens beside it rather than in its place. */
+  /** Keeps a preview tab open, so the next tab opens at the end of the strip, not in its place. */
   const keepTab = useCallback((id: string) => dispatch({ type: "keep", id }), []);
   /** Moves an open tab to the place of another, in any order but the launcher's, which stays last. */
   const moveTab = (id: string, over: string) => dispatch({ type: "move", id, over, available });

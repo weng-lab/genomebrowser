@@ -443,19 +443,19 @@ function CloseTarget({ title, onClose }: { title: string; onClose: () => void })
 
 /**
  * How a preview tab behaves, which describes each preview tab: `${id}-shown` the shown one, which
- * the next tab replaces, and `${id}-hidden` one that does not show. Hidden, so only the tabs they
+ * tabs opened from the page replace, and `${id}-hidden` one that does not show. Hidden, so only the tabs they
  * describe read them, not someone reading through the panel.
  */
 function PreviewHints({ id }: { id: string }) {
   return (
     <>
       <Box id={`${id}-shown`} hidden>
-        Preview: the next tab you open replaces it. To keep it, double-click it, or press Enter
+        Preview: tabs you open from the page replace it. To keep it, double-click it, or press Enter
         while it shows.
       </Box>
       <Box id={`${id}-hidden`} hidden>
-        Preview: if it shows when you open another tab, that tab replaces it. To keep it,
-        double-click it.
+        Preview: if it is selected when you open another tab from the page, that tab replaces it. To
+        keep it, double-click it, or select it and press Enter or use Keep open.
       </Box>
     </>
   );
@@ -481,7 +481,7 @@ function PreviewBar({ onKeep }: { onKeep: () => void }) {
       }}
     >
       <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 0 }}>
-        Preview: the next tab replaces it
+        Preview: tabs opened from the page replace it
       </Typography>
       <Button variant="secondary" size="small" onClick={onKeep} sx={{ flexShrink: 0 }}>
         Keep open

@@ -158,7 +158,7 @@ const previews = () =>
   [...container.querySelectorAll('#right-panel [role="tab"][data-preview]')].map(
     (tab) => tab.textContent,
   );
-/** Keeps the shown tab, as double-clicking it does, so the next tab opens beside it. */
+/** Keeps the shown tab, as double-clicking it does, so the next tab opens at the end of the strip. */
 const keepShown = () =>
   doubleClick(container.querySelector('#right-panel [role="tab"][aria-selected="true"]')!);
 /** Opens a tab from elsewhere on the page and keeps it. */
@@ -259,13 +259,13 @@ it("opens a tab as a preview, which the next tab opened while it shows replaces 
   expect(previews()).toEqual(["Download"]);
   expect(shownContent()).toBe("Download 0");
 
-  // Double-clicking keeps it, so the next tab opens beside it, as a preview.
+  // Double-clicking keeps it, so the next tab opens at the end of the strip, as a preview.
   doubleClick(tabElement("Download"));
   expect(previews()).toEqual([]);
   clickText("Open sort");
   expect(tabs()).toEqual(["Assist", "Download", "Sort"]);
   expect(previews()).toEqual(["Sort"]);
-  // A tab opened while a kept one shows opens beside it too, so previews can add up.
+  // A tab opened while a kept one shows opens at the end of the strip too, so previews can add up.
   click('#right-panel [role="tab"]:nth-child(2)');
   clickText("Open settings");
   expect(tabs()).toEqual(["Assist", "Download", "Sort", "Settings"]);
@@ -299,7 +299,7 @@ it("offers to keep the shown preview under the strip, and moves focus to the kep
   expect(keepButton()).toBeUndefined();
   clickText("Open settings");
   expect(container.querySelector("#right-panel")!.textContent).toContain(
-    "Preview: the next tab replaces it",
+    "Preview: tabs opened from the page replace it",
   );
   click('#right-panel [role="tab"]');
   expect(keepButton()).toBeUndefined();
@@ -337,7 +337,7 @@ it("describes a preview that does not show as replaced only while it shows", () 
   click('#right-panel [role="tab"]');
   const settings = tabElement("Settings");
   const hint = document.getElementById(settings.getAttribute("aria-describedby")!);
-  expect(hint?.textContent).toContain("if it shows when you open another tab");
+  expect(hint?.textContent).toContain("if it is selected when you open another tab");
   expect(hint?.hidden).toBe(true);
 });
 
@@ -382,7 +382,7 @@ it("keeps a preview once the user edits a draft only the tab holds", () => {
   clickText("Draft 0");
   expect(previews()).toEqual([]);
 
-  // The next tab opens beside it rather than discarding the draft.
+  // The next tab opens at the end of the strip rather than discarding the draft.
   clickText("Open settings");
   expect(tabs()).toEqual(["Draft", "Settings"]);
   click('#right-panel [role="tab"]');
@@ -502,6 +502,21 @@ it("shows the next tab and moves focus to it when the shown tab drops out with f
   expect(selected()).toBe("Sort");
   expect(document.activeElement?.getAttribute("role")).toBe("tab");
   expect(document.activeElement?.textContent).toBe("Sort");
+});
+
+it("moves focus to the new tab when it replaces a preview whose pane held focus", () => {
+  render();
+  clickText("Open settings");
+  // Focus is in the preview, as in a field the user typed in.
+  [...container.querySelectorAll<HTMLButtonElement>("#right-panel button")]
+    .find((button) => button.textContent === "Settings 0")!
+    .focus();
+
+  // A click that does not focus its button, as in Safari and Firefox on macOS.
+  clickText("Open download");
+  expect(tabs()).toEqual(["Download"]);
+  expect(document.activeElement?.getAttribute("role")).toBe("tab");
+  expect(document.activeElement?.textContent).toBe("Download");
 });
 
 it("keeps a tab closed whose id the page stopped offering, when it offers it again", () => {
