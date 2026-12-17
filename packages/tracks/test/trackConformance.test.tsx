@@ -184,6 +184,17 @@ const settingsFixtures: Record<
       readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
     },
   },
+  dgv: {
+    input: {
+      base: { id: "dgv", title: "DGV Structural Variation", height: 14 },
+      config: { url: "https://example.test/dgvMerged.bb", dataset: "dgvMerged", rowHeight: 14 },
+    },
+    contract: {
+      kind: "variable-row",
+      nextRowHeight: 16,
+      readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
+    },
+  },
   gwas: {
     input: {
       base: { id: "gwas", title: "GWAS Catalog", height: 34 },
