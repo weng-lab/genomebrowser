@@ -18,7 +18,7 @@ export function DgvSettings(settings: TrackSettingsProps<DgvConfig, DgvVariant>)
   const { config } = track;
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings {...settings} showColor={config.colorMode === "track"}>
+      <TrackBaseSettings {...settings}>
         <TrackRowHeightSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="Variants">

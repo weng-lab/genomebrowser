@@ -1,24 +1,18 @@
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
-import {
-  BigBedReadLimitError,
-  type BigBedMetadata,
-  type BigBedSummaryRecord,
-} from "@weng-lab/genomic-reader";
+import type { BigBedMetadata } from "@weng-lab/genomic-reader";
 import { bigBedFieldNames, bigBedLayoutMismatch } from "../shared/autoSql";
 import { bigBedFile, openBigBedFile } from "../shared/bigBedFileChecks";
-import { getCachedBigBedFile, readBigBedSummaries } from "../shared/cachedFiles";
+import {
+  getCachedBigBedFile,
+  readBigBedItemsOrSummary,
+  type BigBedIntervalData,
+} from "../shared/cachedFiles";
 import { readTrackFile, TrackFileError, type TrackFileCheckOptions } from "../shared/fileChecks";
 import { gwasBedSchema, type GwasAssociation, type GwasConfig } from "./schema";
 
-export type GwasData =
-  | { kind: "items"; items: GwasAssociation[] }
-  | { kind: "summary"; bins: BigBedSummaryRecord[] }
-  | { kind: "zoom-in" };
+export type GwasData = BigBedIntervalData<GwasAssociation>;
 
 const fields = bigBedFieldNames(gwasBedSchema);
-const maxDetailSpan = 5_000_000;
-const maxRecords = 4_000;
-const maxDataBytes = 8 * 1024 * 1024;
 
 function checkLayout(metadata: BigBedMetadata) {
   if (bigBedLayoutMismatch(metadata, 4, fields)) {
@@ -51,26 +45,5 @@ export async function fetchGwas({
   const metadata = await file.getMetadata({ signal });
   checkLayout(metadata);
 
-  if (region.end - region.start <= maxDetailSpan) {
-    try {
-      const items = await file.read(region, {
-        signal,
-        maxRecords,
-        maxDataBytes,
-        includeBoundaryInsertions: true,
-      });
-      return { kind: "items", items };
-    } catch (error) {
-      if (!(error instanceof BigBedReadLimitError)) throw error;
-    }
-  }
-
-  const bins = await readBigBedSummaries(
-    file,
-    metadata.zoomLevels,
-    region,
-    Math.min(1_024, width),
-    signal,
-  );
-  return bins ? { kind: "summary", bins } : { kind: "zoom-in" };
+  return readBigBedItemsOrSummary(file, metadata, region, width, signal);
 }

@@ -1,4 +1,4 @@
-import type { DgvConfig, DgvVariant } from "./schema";
+import type { DgvConfig, DgvVariant, DgvVariantCategory, DgvVariantRecord } from "./schema";
 
 export function variantId(item: DgvVariant) {
   return item.kind === "gold" ? item.dgvID || item.name : item.name;
@@ -10,7 +10,7 @@ export function variantType(item: DgvVariant) {
     : item.varType;
 }
 
-export function variantCategory(item: DgvVariant): Exclude<DgvConfig["variantFilter"], "all"> {
+export function variantCategory(item: DgvVariantRecord): DgvVariantCategory {
   const type = (item.kind === "gold" ? item.variant_sub_type : item.varType).toLowerCase();
   if (/inversion/.test(type)) return "inversion";
   if (/gain/.test(type) && /loss/.test(type)) return "mixed";

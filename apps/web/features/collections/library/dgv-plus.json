@@ -1,7 +1,7 @@
 {
   "version": 1,
   "assembly": "hg38",
-  "id": "dgvPlus",
+  "id": "dgv-plus",
   "label": "DGV Structural Variation",
   "description": "Merged regions, supporting variants, and Gold Standard variants from the Database of Genomic Variants.",
   "tracks": [

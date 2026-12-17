@@ -1,27 +1,27 @@
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
-import {
-  BigBedReadLimitError,
-  type BigBedFileOptions,
-  type BigBedRecord,
-  type BigBedSummaryRecord,
-} from "@weng-lab/genomic-reader";
+import type { BigBedFileOptions, BigBedRecord } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 import { bigBedFieldNames, bigBedLayoutMismatch } from "../shared/autoSql";
-import { getCachedBigBedFile, readBigBedSummaries } from "../shared/cachedFiles";
-import { dgvGoldSchema, dgvStandardSchema, type DgvConfig, type DgvVariant } from "./schema";
+import {
+  getCachedBigBedFile,
+  readBigBedItemsOrSummary,
+  type BigBedIntervalData,
+} from "../shared/cachedFiles";
+import { variantCategory } from "./presentation";
+import {
+  dgvGoldSchema,
+  dgvStandardSchema,
+  type DgvConfig,
+  type DgvVariant,
+  type DgvVariantRecord,
+} from "./schema";
 
-export type DgvData =
-  | { kind: "items"; items: DgvVariant[] }
-  | { kind: "summary"; bins: BigBedSummaryRecord[] }
-  | { kind: "zoom-in" };
+export type DgvData = BigBedIntervalData<DgvVariant>;
 
-const maxDetailSpan = 5_000_000;
-const maxRecords = 4_000;
-const maxDataBytes = 8 * 1024 * 1024;
 const standardFields = bigBedFieldNames(dgvStandardSchema);
 const goldFields = bigBedFieldNames(dgvGoldSchema);
 
-export function fetchDgv(context: TrackFetchContext<DgvConfig>): Promise<DgvData> {
+export async function fetchDgv(context: TrackFetchContext<DgvConfig>): Promise<DgvData> {
   if (context.demand.assembly.id !== "hg38") {
     throw new Error("DGV Structural Variation requires the hg38 assembly.");
   }
@@ -38,7 +38,7 @@ async function readDgv<Schema extends z.ZodObject>(
   schema: BigBedFileOptions<Schema>["schema"],
   standardColumns: number,
   names: readonly string[],
-  toVariant: (record: BigBedRecord<Schema>) => DgvVariant,
+  toVariant: (record: BigBedRecord<Schema>) => DgvVariantRecord,
 ): Promise<DgvData> {
   const file = getCachedBigBedFile<Schema>(resources, config.url, schema);
   const metadata = await file.getMetadata({ signal });
@@ -46,26 +46,12 @@ async function readDgv<Schema extends z.ZodObject>(
     throw new Error(`The BigBed layout does not match the UCSC ${config.dataset} schema.`);
   }
 
-  if (region.end - region.start <= maxDetailSpan) {
-    try {
-      const records = await file.read(region, {
-        signal,
-        maxRecords,
-        maxDataBytes,
-        includeBoundaryInsertions: true,
-      });
-      return { kind: "items", items: records.map(toVariant) };
-    } catch (error) {
-      if (!(error instanceof BigBedReadLimitError)) throw error;
-    }
-  }
+  const data = await readBigBedItemsOrSummary(file, metadata, region, width, signal);
+  if (data.kind !== "items") return data;
 
-  const bins = await readBigBedSummaries(
-    file,
-    metadata.zoomLevels,
-    region,
-    Math.min(1024, width),
-    signal,
-  );
-  return bins ? { kind: "summary", bins } : { kind: "zoom-in" };
+  const items = data.items.map((record) => {
+    const variant = toVariant(record);
+    return { ...variant, category: variantCategory(variant) };
+  });
+  return { kind: "items", items };
 }

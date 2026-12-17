@@ -22,8 +22,8 @@ const count = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().
 const optionalCount = z.union([count, z.literal("").transform(() => undefined)]);
 const blockArray = z
   .string()
-  .regex(/^\d+(?:,\d+)*,?$/)
-  .transform((value) => value.replace(/,$/, "").split(",").map(Number))
+  .regex(/^(?:\d+(?:,\d+)*,?)?$/)
+  .transform((value) => (value === "" ? [] : value.replace(/,$/, "").split(",").map(Number)))
   .pipe(z.array(z.number().int().nonnegative()));
 
 export const dgvStandardSchema = bedSchemas.bed9.omit({ color: true }).extend({
@@ -67,6 +67,9 @@ export const dgvGoldSchema = bed9ReservedSchema.extend({
   num_unique_samples_tested: count,
 });
 
-export type DgvVariant =
+export type DgvVariantRecord =
   | (BigBedRecord<typeof dgvStandardSchema> & { kind: "standard" })
   | (BigBedRecord<typeof dgvGoldSchema> & { kind: "gold" });
+
+export type DgvVariantCategory = Exclude<DgvConfig["variantFilter"], "all">;
+export type DgvVariant = DgvVariantRecord & { category: DgvVariantCategory };

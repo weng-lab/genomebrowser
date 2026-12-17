@@ -16,7 +16,7 @@ const dgvTrack = dgvModule.create({
 
 The Merged and Supporting sources use UCSC's BED9+14 schema. Gold uses BED12+17, including blocks for the high-confidence region and the possible endpoints. The reader checks the ordered AutoSQL columns for the selected dataset.
 
-Dense shares a single row. Squish packs compact rows. Pack packs rows and labels visible variants. Full puts each variant on a separate labeled row. When a region exceeds the detail limits, the unfiltered track uses indexed BigBed coverage where available. A filtered view asks you to zoom in since the index summarizes all variant types.
+Dense shares a single row. Squish packs compact rows. Pack packs rows and labels visible variants. Full puts each variant on a separate labeled row. When a region exceeds the detail limits, the unfiltered track uses indexed BigBed coverage where available. Density uses the track color and a fixed scale while panning within the fetched region. A filtered view asks you to zoom in since the index summarizes all variant types.
 
 | Config          | Behavior                                                                                    |
 | --------------- | ------------------------------------------------------------------------------------------- |
