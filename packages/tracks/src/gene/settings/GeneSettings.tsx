@@ -361,6 +361,7 @@ function PendingTagColorRow({
       <Box sx={{ width: 20 }} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <TrackSettingsFieldRow>
+          {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- The user clicked to add a tag, so the new row starts at its tag. */}
           <TagField autoFocus options={options} value={null} onChange={onTagChange} />
           <TrackSettingsColorField
             label="Tag color"
@@ -397,6 +398,7 @@ function TagField({
       value={value}
       onChange={(_event, tag) => onChange(tag)}
       renderInput={(params) => (
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- Only the newly added tag starts focused.
         <TextField {...params} autoFocus={autoFocus} label="Transcript tag" />
       )}
     />

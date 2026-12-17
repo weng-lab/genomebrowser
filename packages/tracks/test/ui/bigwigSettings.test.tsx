@@ -46,7 +46,7 @@ describe("BigWig settings", () => {
     }
     const updateTrack = renderSettings(config, "user", HostColorField);
 
-    expect(() => getInput("Clamp indicator color")).toThrow();
+    expect(findInput("Clamp indicator color")).toBeUndefined();
     const buttons = [...(container?.querySelectorAll("button") ?? [])];
     const button = (text: string) => buttons.find((element) => element.textContent === text);
     act(() => button("Color: #2266aa")?.click());
@@ -209,13 +209,17 @@ function renderSettings(
   return updateTrack;
 }
 
-function getInput(label: string) {
-  const input = Array.from(container?.querySelectorAll<HTMLInputElement>("input") ?? []).find(
+function findInput(label: string) {
+  return Array.from(container?.querySelectorAll<HTMLInputElement>("input") ?? []).find(
     (candidate) =>
       Array.from(candidate.labels ?? []).some(
         (element) => element.textContent?.replace("*", "").trim() === label,
       ),
   );
+}
+
+function getInput(label: string) {
+  const input = findInput(label);
   if (!input) throw new Error(`Could not find input labeled ${label}`);
   return input;
 }

@@ -37,22 +37,21 @@ export function GeneRows({
   const x = useMemo(() => createGenomicXScale(region, width), [region, width]);
   const preparedFeatures = useMemo(
     () =>
-      new Map(
-        features.map((feature) => [
-          feature,
+      features.map((feature) => ({
+        feature,
+        prepared:
           feature.kind === "transcript"
             ? prepareGeneTranscriptGlyph(feature)
             : prepareMergedGeneGlyph(feature),
-        ]),
-      ),
+      })),
     [features],
   );
   const labelFontSize = Math.min(maximumLabelFontSize, config.rowHeight);
   const items = useMemo(
     () =>
-      features
-        .filter((feature) => intersectsVisibleRegion(feature, region))
-        .map((feature) => {
+      preparedFeatures
+        .filter(({ feature }) => intersectsVisibleRegion(feature, region))
+        .map(({ feature, prepared }) => {
           const start = x(feature.start);
           const end = x(feature.end);
           const label = placeIntervalLabel(
@@ -62,9 +61,9 @@ export function GeneRows({
             { start: 0, end: width },
             { prefer: "right", gap: 5, averageCharacterWidth: 0.6 },
           );
-          return { feature, label, prepared: preparedFeatures.get(feature)!, start, end };
+          return { feature, label, prepared, start, end };
         }),
-    [features, labelFontSize, preparedFeatures, region, width, x],
+    [labelFontSize, preparedFeatures, region, width, x],
   );
   const packed = packViewportRows(
     items,

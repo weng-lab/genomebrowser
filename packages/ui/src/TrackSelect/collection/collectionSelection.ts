@@ -28,7 +28,7 @@ export function createSelectionByCollection(
 
   for (const id of selectedTrackIds) {
     const entry = compiledCollections.tracksById.get(id);
-    if (entry) selectedByCollection.get(entry.collectionId)!.add(id);
+    if (entry) selectedByCollection.get(entry.collectionId)?.add(id);
   }
 
   return selectedByCollection;

@@ -79,7 +79,7 @@ function makeBigBedHeader(
 
 function makeZoomHeaders(
   byteOrder: ByteOrder,
-  zoomHeaders: Array<{ reductionLevel: number; dataOffset: bigint; indexOffset: bigint }>,
+  zoomHeaders: { reductionLevel: number; dataOffset: bigint; indexOffset: bigint }[],
 ): Uint8Array {
   const bytes = new Uint8Array(zoomHeaders.length * 24);
   const view = new DataView(bytes.buffer);
@@ -168,7 +168,7 @@ function writeKey(bytes: Uint8Array, offset: number, keySize: number, key: strin
 function makeInternalNode(
   byteOrder: ByteOrder,
   keySize: number,
-  items: Array<[key: string, childOffset: bigint]>,
+  items: [key: string, childOffset: bigint][],
 ): Uint8Array {
   const bytes = new Uint8Array(4 + items.length * (keySize + 8));
   const view = new DataView(bytes.buffer);
@@ -187,7 +187,7 @@ function makeInternalNode(
 function makeLeafNode(
   byteOrder: ByteOrder,
   keySize: number,
-  items: Array<[key: string, id: number, size: number]>,
+  items: [key: string, id: number, size: number][],
 ): Uint8Array {
   const bytes = new Uint8Array(4 + items.length * (keySize + 8));
   const view = new DataView(bytes.buffer);
@@ -480,11 +480,11 @@ describe("request-local BBI prefix", () => {
     const byteOrder = "little-endian";
     const treeOffset = 1952n;
     const rootOffset = treeOffset + 32n;
-    const items = Array.from({ length: 8 }, (_, index) => [
+    const items = Array.from({ length: 8 }, (_, index): [string, number, number] => [
       `chr${index}`,
       index,
       1000 + index,
-    ]) as Array<[string, number, number]>;
+    ]);
     const leaf = makeLeafNode(byteOrder, 8, items);
     const prefix = new Uint8Array(2048);
     prefix.set(makeBigBedHeader(byteOrder, { chromosomeTreeOffset: treeOffset }));
@@ -1337,7 +1337,7 @@ describe("lazy primary R-tree traversal and BBI block retrieval", () => {
     const fetchMock = installContiguousRangeSource(fixture.resource);
     const dataOffsetSet = new Set(blockOffsets.map(Number));
     const originalImplementation = fetchMock.getMockImplementation()!;
-    const pending: Array<() => void> = [];
+    const pending: (() => void)[] = [];
     let activeDataFetches = 0;
     let maximumActiveDataFetches = 0;
     let startedDataFetches = 0;

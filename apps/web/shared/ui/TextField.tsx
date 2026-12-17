@@ -2,6 +2,7 @@
 
 import MuiTextField, { type TextFieldProps as MuiTextFieldProps } from "@mui/material/TextField";
 import { tokens } from "./tokens";
+import { sxEntries } from "./sx";
 
 export type TextFieldProps = Omit<MuiTextFieldProps, "select" | "variant">;
 
@@ -21,7 +22,7 @@ export function TextField({ size = "small", fullWidth = true, sx, ...props }: Te
       variant="outlined"
       size={size}
       fullWidth={fullWidth}
-      sx={[inputRadiusSx, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      sx={[inputRadiusSx, ...sxEntries(sx)]}
     />
   );
 }

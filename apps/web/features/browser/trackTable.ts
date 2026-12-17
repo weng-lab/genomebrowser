@@ -18,7 +18,7 @@ export type TrackTable =
 
 type RequestField = "url" | "title" | "type" | "visibility" | "color" | "bedSchema" | "indexUrl";
 type Column =
-  | { field: RequestField }
+  | { field: RequestField; name: string }
   | { field: "metadata"; name: string; kind: "text" | "number" | "boolean" };
 
 // The columns a table can name for a request's own fields, matched without case. Any other
@@ -32,10 +32,9 @@ const requestColumns: [header: string, field: RequestField][] = [
   ["BED columns", "bedSchema"],
   ["BAI index URL", "indexUrl"],
 ];
-const fieldsByHeader = new Map(
-  requestColumns.map(([header, field]) => [header.toLowerCase(), field]),
+const columnsByHeader = new Map(
+  requestColumns.map(([name, field]) => [name.toLowerCase(), { name, field }]),
 );
-const headersByField = new Map(requestColumns.map(([header, field]) => [field, header]));
 
 // A metadata column's name may end in its type; without one, it holds text.
 const typedHeader = /^(.*?)\s*\((text|number|true\/false)\)$/i;
@@ -124,10 +123,9 @@ function readHeader(
       return `Column ${letter}, "${name}", needs a field name before its type.`;
     if (column.field === "metadata" && reservedNames.has(column.name))
       return `Column ${letter} can't be named "${column.name}", which is reserved. Rename it.`;
-    const label = column.field === "metadata" ? column.name : headersByField.get(column.field)!;
-    const first = named.get(label);
-    if (first) return `Columns ${first} and ${letter} are both named "${label}". Rename one.`;
-    named.set(label, letter);
+    const first = named.get(column.name);
+    if (first) return `Columns ${first} and ${letter} are both named "${column.name}". Rename one.`;
+    named.set(column.name, letter);
     columns.push(column);
   }
   if (!columns.some((column) => column?.field === "url"))
@@ -136,8 +134,8 @@ function readHeader(
 }
 
 function readColumn(header: string): Column {
-  const field = fieldsByHeader.get(header.toLowerCase());
-  if (field) return { field };
+  const column = columnsByHeader.get(header.toLowerCase());
+  if (column) return column;
   const typed = typedHeader.exec(header);
   if (!typed) return { field: "metadata", name: header, kind: "text" };
   const ending = typed[2].toLowerCase();

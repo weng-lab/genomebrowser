@@ -34,6 +34,7 @@ export function useBrowserDownload(
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Clears the last browser's download state as its download is aborted.
     setIsDownloading(false);
     setError(null);
     return () => {

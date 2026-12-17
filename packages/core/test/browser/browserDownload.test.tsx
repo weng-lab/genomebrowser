@@ -94,6 +94,7 @@ beforeEach(() => {
       onerror: (() => void) | null = null;
       src = "";
       constructor() {
+        // oxlint-disable-next-line typescript/no-this-alias -- The test reads the image the code under test constructs.
         image = this;
       }
     },

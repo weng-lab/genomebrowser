@@ -334,35 +334,40 @@ describe("BAM regional reader", () => {
     });
     expect(mock).not.toHaveBeenCalled();
   });
-  it.each(["bgzf", "bai", "truncated", "mismatch"])(
-    "rejects malformed %s and permits retry",
-    async (kind) => {
-      const good = fixture();
-      const bam = good.bam.slice();
-      let bai = good.bai.slice();
-      if (kind === "bgzf") bam[0] = 0;
-      if (kind === "bai") bai[0] = 0;
-      if (kind === "truncated") bai = bai.slice(0, -1);
-      if (kind === "mismatch") bai = concat(int(0x01494142), int(0));
-      mockFiles(bam, bai);
-      const file = createBamFile({ url, indexUrl });
-      await expect(file.read(region)).rejects.toThrow();
-      mockFiles(good.bam, good.bai);
-      expect(await file.read(region)).toHaveLength(1);
-    },
-  );
+  it.each([
+    ["bgzf", "Expected a BGZF block"],
+    ["bai", "Expected a BAI index"],
+    ["truncated", "Binary read exceeds the buffer"],
+    ["mismatch", "BAM and BAI reference counts differ"],
+  ])("rejects malformed %s and permits retry", async (kind, message) => {
+    const good = fixture();
+    const bam = good.bam.slice();
+    let bai = good.bai.slice();
+    if (kind === "bgzf") bam[0] = 0;
+    if (kind === "bai") bai[0] = 0;
+    if (kind === "truncated") bai = bai.slice(0, -1);
+    if (kind === "mismatch") bai = concat(int(0x01494142), int(0));
+    mockFiles(bam, bai);
+    const file = createBamFile({ url, indexUrl });
+    await expect(file.read(region)).rejects.toThrow(message);
+    mockFiles(good.bam, good.bai);
+    expect(await file.read(region)).toHaveLength(1);
+  });
   it("validates URLs and coordinates before fetching", async () => {
     const { bam, bai } = fixture();
     const mock = mockFiles(bam, bai);
-    expect(() => createBamFile({ url, indexUrl: "file:///index.bai" })).toThrow();
+    expect(() => createBamFile({ url, indexUrl: "file:///index.bai" })).toThrow(
+      "URL must use HTTP or HTTPS",
+    );
     const file = createBamFile({ url, indexUrl });
-    for (const [start, end] of [
-      [-1, 10],
-      [10, 10],
-      [0, 2 ** 29 + 1],
-      [0.5, 10],
-    ])
-      await expect(file.read({ ...region, start, end })).rejects.toThrow();
+    const ordered = "Region must have non-negative coordinates with start before end";
+    for (const [start, end, message] of [
+      [-1, 10, ordered],
+      [10, 10, ordered],
+      [0, 2 ** 29 + 1, "BAI regions must end at or before 2^29"],
+      [0.5, 10, "Region coordinates must be finite integers"],
+    ] as const)
+      await expect(file.read({ ...region, start, end })).rejects.toThrow(message);
     expect(mock).not.toHaveBeenCalled();
   });
   it("reads the offline UCSC example across multiple BGZF blocks", async () => {
@@ -687,7 +692,7 @@ describe("BAM header access", () => {
     const good = fixture();
     mockFiles(bgzf(concat(int(0x014d4142), int(-1))), good.bai);
     const file = createBamFile({ url, indexUrl });
-    await expect(file.getHeader()).rejects.toThrow();
+    await expect(file.getHeader()).rejects.toThrow("Invalid BAM header length");
     mockFiles(good.bam, good.bai);
     expect((await file.getHeader()).references).toHaveLength(2);
   });

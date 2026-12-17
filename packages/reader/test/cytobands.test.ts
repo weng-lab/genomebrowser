@@ -108,7 +108,9 @@ describe("readCytobands", () => {
       .mockResolvedValue(new Response(Uint8Array.of(0x1f, 0x8b, 0x00), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(readCytobands({ url: "https://example.test/cytoBand.txt.gz" })).rejects.toThrow();
+    await expect(readCytobands({ url: "https://example.test/cytoBand.txt.gz" })).rejects.toThrow(
+      "invalid gzip data",
+    );
   });
 
   it("rejects invalid URLs and unsuccessful responses", async () => {

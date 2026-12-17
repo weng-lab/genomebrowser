@@ -63,10 +63,10 @@ export function withValueMarkers(markers: ValueMarkerMap): TrackSelectColumnOver
 
   return {
     renderCell: (params) => {
-      const value = params.formattedValue ?? params.value;
+      const value: unknown = params.formattedValue ?? params.value ?? "";
       return createElement(ValueMarkerCell, {
         value,
-        marker: markerConfigs.get(String(value ?? "")),
+        marker: markerConfigs.get(String(value)),
       });
     },
   };

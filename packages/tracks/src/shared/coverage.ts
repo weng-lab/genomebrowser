@@ -22,7 +22,7 @@ export function coverageRuns(blocks: Iterable<Interval>, region: GenomicRegion):
   for (let index = 0; index < boundaries.length - 1; index++) {
     const start = boundaries[index];
     const end = boundaries[index + 1];
-    depth += deltas.get(start)!;
+    depth += deltas.get(start) ?? 0;
     if (depth === 0) continue;
     const previous = runs.at(-1);
     if (previous?.end === start && previous.depth === depth) previous.end = end;

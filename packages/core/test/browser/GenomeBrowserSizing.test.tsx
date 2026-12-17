@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", Observer);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
 });
 
@@ -255,7 +255,7 @@ describe("browser sizing", () => {
     expect(activeObserver.disconnect).toHaveBeenCalledOnce();
   });
 
-  it.each([0, -1, NaN, Infinity])("rejects invalid scale %s", (scale) => {
+  it.each([0, -1, Number.NaN, Infinity])("rejects invalid scale %s", (scale) => {
     const { props } = fixture();
     expect(() => renderToStaticMarkup(<GenomeBrowser {...props} scale={scale} />)).toThrow(
       /scale must be a finite positive number/,

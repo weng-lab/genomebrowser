@@ -85,7 +85,7 @@ export function ContextMenuController() {
 
   if (!open || !track || !trackId) return null;
 
-  let displayOptions: string[] = [];
+  let displayOptions: string[];
   try {
     displayOptions = Object.keys(registry.get(track.type).render);
   } catch {

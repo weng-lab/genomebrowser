@@ -80,7 +80,7 @@ describe("first-party fetch-on-change behavior", () => {
     });
 
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
     await settle(async () => {
       root?.render(
@@ -180,7 +180,7 @@ function expectOk(result: TrackMutationResult) {
   expect(result).toEqual({ ok: true });
 }
 
-function expectFetchCounts(fetches: Array<ReturnType<typeof vi.fn>>, counts: number[]) {
+function expectFetchCounts(fetches: ReturnType<typeof vi.fn>[], counts: number[]) {
   fetches.forEach((fetch, index) => expect(fetch).toHaveBeenCalledTimes(counts[index]));
 }
 

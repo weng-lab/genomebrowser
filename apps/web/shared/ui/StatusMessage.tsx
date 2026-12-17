@@ -2,6 +2,7 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
+import { sxEntries } from "./sx";
 
 export type StatusMessageProps = {
   /** Why there is nothing to show, or what is loading. */
@@ -22,10 +23,7 @@ export function StatusMessage({ message, tone = "neutral", action, sx }: StatusM
   return (
     <Box
       component="output"
-      sx={[
-        { display: "flex", flexDirection: "column", gap: 1 },
-        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
-      ]}
+      sx={[{ display: "flex", flexDirection: "column", gap: 1 }, ...sxEntries(sx)]}
     >
       <Typography variant="body2" color={tone === "error" ? "error" : "text.secondary"}>
         {message}

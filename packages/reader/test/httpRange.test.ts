@@ -165,7 +165,7 @@ describe("readExactRange", () => {
   });
 
   it("preserves abort reasons and keeps concurrent request signals independent", async () => {
-    const resolutions: Array<(response: Response) => void> = [];
+    const resolutions: ((response: Response) => void)[] = [];
     const fetchMock = vi.fn<typeof fetch>().mockImplementation((_input, init) => {
       return new Promise<Response>((resolve, reject) => {
         resolutions.push(resolve);

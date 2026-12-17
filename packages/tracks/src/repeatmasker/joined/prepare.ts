@@ -29,8 +29,8 @@ export function prepareRepeat(row: BigBedRecord<typeof bigRmskSchema>): BigRmskR
     const end = start + size;
     if (start < row.thickStart || end > row.thickEnd)
       fail("aligned blocks must lie within thickStart/thickEnd.");
-    if (alignedBlocks.length && start < alignedBlocks[alignedBlocks.length - 1].start)
-      fail("aligned blocks must be in genomic order.");
+    const previous = alignedBlocks.at(-1);
+    if (previous && start < previous.start) fail("aligned blocks must be in genomic order.");
     alignedBlocks.push({ chromosome: row.chromosome, start, end });
   }
   const separator = row.name.indexOf("#");

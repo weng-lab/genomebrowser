@@ -48,7 +48,7 @@ function fixture(span = 100, width = 1000) {
 }
 async function mount() {
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
 }
 function expectDetails(values: string[]) {
@@ -135,7 +135,7 @@ it("buffers width changes and keeps fetching eligibility independent of letter v
   expectDetails(["bases", "bases"]);
 });
 it("keeps responsive widths and scale local to each browser sharing stores", async () => {
-  const observers: Array<(width: number) => void> = [];
+  const observers: ((width: number) => void)[] = [];
   class Observer {
     constructor(callback: ResizeObserverCallback) {
       observers.push((width) =>
@@ -174,7 +174,7 @@ it("ignores an obsolete detail request after the setting changes again", async (
   f.browserStore.getState().setBasePairDetail({ maxVisibleBases: 50 });
   await mount();
   await act(async () => root?.render(<GenomeBrowser sizing="fixed" {...f} />));
-  const resolve: Array<() => void> = [];
+  const resolve: (() => void)[] = [];
   f.fetch.mockImplementation(
     () =>
       new Promise<boolean>((done) => {
@@ -195,7 +195,7 @@ it("ignores an obsolete detail request after the setting changes again", async (
 it("validates initial settings and rejects invalid updates without changing the cutoff", () => {
   const f = fixture();
   expect(f.browserStore.getState().basePairDetail).toEqual({ maxVisibleBases: 100 });
-  for (const maxVisibleBases of [0, -1, 1.5, Infinity, NaN]) {
+  for (const maxVisibleBases of [0, -1, 1.5, Infinity, Number.NaN]) {
     expect(f.browserStore.getState().setBasePairDetail({ maxVisibleBases })).toMatchObject({
       ok: false,
       code: "INVALID_BASE_PAIR_DETAIL",
@@ -207,6 +207,6 @@ it("validates initial settings and rejects invalid updates without changing the 
         region: f.browserStore.getState().region,
         basePairDetail: { maxVisibleBases },
       }),
-    ).toThrow();
+    ).toThrow("Browser store input is invalid: basePairDetail");
   }
 });

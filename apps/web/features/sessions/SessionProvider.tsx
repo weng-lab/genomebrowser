@@ -103,7 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!requested) return;
-    // Returning to the open session's URL, as with Back, answers a question still open.
+    // oxlint-disable-next-line react/set-state-in-effect -- Going back to the open session settles the pending navigation prompt.
     if (requested === session.store.getState().active?.id) answer(false);
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
     void session.store.getState().open(requested);

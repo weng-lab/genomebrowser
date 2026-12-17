@@ -54,7 +54,7 @@
         "$TURBO_DEFAULT$",
         "!README.md",
         "!docs/**/*.md",
-        "$TURBO_ROOT$/.oxlintrc.json",
+        "$TURBO_ROOT$/oxlint.config.mts",
         "$TURBO_ROOT$/lint/oxlint-plugin.mjs",
         "$TURBO_ROOT$/lint/rules/**"
       ]
@@ -68,7 +68,7 @@
         "$TURBO_DEFAULT$",
         "!README.md",
         "!docs/**/*.md",
-        "$TURBO_ROOT$/.oxlintrc.json",
+        "$TURBO_ROOT$/oxlint.config.mts",
         "$TURBO_ROOT$/lint/oxlint-plugin.mjs",
         "$TURBO_ROOT$/lint/rules/**"
       ]
@@ -90,7 +90,9 @@
       "inputs": [
         "lint/**",
         ".agents/skills/github-contribution/scripts/**",
-        ".oxlintrc.json",
+        "oxlint.config.mts",
+        "apps/web/oxlint.config.mts",
+        "apps/web/lint/**",
         "package.json",
         "pnpm-workspace.yaml",
         "pnpm-lock.yaml"

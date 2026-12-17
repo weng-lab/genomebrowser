@@ -40,7 +40,7 @@ export function createTrackCollectionSchema(modules: readonly AnyTrackModule[]) 
     tracks: z.array(
       z.discriminatedUnion(
         "type",
-        entries as [(typeof entries)[number], ...Array<(typeof entries)[number]>],
+        entries as [(typeof entries)[number], ...(typeof entries)[number][]],
       ),
     ),
   });

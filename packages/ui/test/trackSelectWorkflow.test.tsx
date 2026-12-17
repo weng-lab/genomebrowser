@@ -104,9 +104,9 @@ function checkbox(label: string) {
 
 async function confirm(action: "Reset" | "Clear") {
   await click(action);
-  const dialogs = document.querySelectorAll('[role="dialog"]');
+  const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
   expect(dialogs.length).toBeGreaterThan(1);
-  await click(action, dialogs[dialogs.length - 1]);
+  await click(action, dialogs.at(-1));
 }
 
 describe("TrackSelect draft", () => {
@@ -207,7 +207,12 @@ describe("TrackSelect draft", () => {
   it("applies host column labels and markers to formatted values, leaving unmatched text readable", async () => {
     const catalog = {
       ...beta,
-      tracks: [entry("one", "atac"), entry("two", "rna"), entry("three", "other")],
+      tracks: [
+        entry("one", "atac"),
+        entry("two", "rna"),
+        entry("three", "other"),
+        entry("four", "count"),
+      ],
     };
     await mountPicker(createStore(), {
       trackCollections: [catalog],
@@ -216,9 +221,13 @@ describe("TrackSelect draft", () => {
           group: {
             headerName: "Assay",
             width: 160,
-            valueFormatter: (value: string) =>
-              value === "other" ? undefined : value.toUpperCase(),
-            ...withValueMarkers({ ATAC: "#02c7b9", RNA: { color: "#00aa00" } }),
+            valueFormatter: (value: string) => {
+              if (value === "count") {
+                return 42n;
+              }
+              return value === "other" ? undefined : value.toUpperCase();
+            },
+            ...withValueMarkers({ ATAC: "#02c7b9", RNA: { color: "#00aa00" }, "42": "#123456" }),
           },
         },
       },
@@ -228,16 +237,18 @@ describe("TrackSelect draft", () => {
       (el) => el.textContent,
     );
     expect(headers).toContain("Assay");
-    function marker(text: string) {
+    function markerColor(text: string) {
       const cell = Array.from(document.querySelectorAll('[role="gridcell"]')).find(
         (el) => el.textContent === text,
       );
       if (!cell) throw new Error(`No cell for ${text}`);
-      return cell.querySelector('[aria-hidden="true"]');
+      const marker = cell.querySelector('[aria-hidden="true"]');
+      return marker && getComputedStyle(marker).backgroundColor;
     }
-    expect(getComputedStyle(marker("ATAC")!).backgroundColor).toBe("rgb(2, 199, 185)");
-    expect(getComputedStyle(marker("RNA")!).backgroundColor).toBe("rgb(0, 170, 0)");
-    expect(marker("other")).toBeNull();
+    expect(markerColor("ATAC")).toBe("rgb(2, 199, 185)");
+    expect(markerColor("RNA")).toBe("rgb(0, 170, 0)");
+    expect(markerColor("42")).toBe("rgb(18, 52, 86)");
+    expect(markerColor("other")).toBeNull();
   });
 
   it("drops stale grouping and still lets the user select a minimal track after the catalog changes", async () => {

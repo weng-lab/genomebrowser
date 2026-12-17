@@ -26,7 +26,7 @@ export function CytobandSvg({
   const bandY = height * 0.1;
   const bandHeight = height * 0.8;
   const renderedBands = getRenderedBands(bands, chromosome, chromosomeLength);
-  let centromereIndex = 0;
+  const openingCentromere = renderedBands.findIndex(({ band }) => band.stain === "acen");
 
   return (
     <>
@@ -40,7 +40,7 @@ export function CytobandSvg({
           const x = (start / chromosomeLength) * width;
           const bandWidth = ((end - start) / chromosomeLength) * width;
           if (band.stain === "acen") {
-            const opening = centromereIndex++ === 0;
+            const opening = index === openingCentromere;
             const d = opening
               ? `M ${x} ${bandY} L ${x + bandWidth} ${height / 2} L ${x} ${bandY + bandHeight} Z`
               : `M ${x + bandWidth} ${bandY} L ${x} ${height / 2} L ${x + bandWidth} ${bandY + bandHeight} Z`;

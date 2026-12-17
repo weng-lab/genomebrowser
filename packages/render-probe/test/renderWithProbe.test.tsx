@@ -246,7 +246,8 @@ describe("class components", () => {
 
   class Counter extends Component<object, { count: number }> {
     state = { count: 0 };
-    componentDidMount() {
+    constructor(props: object) {
+      super(props);
       increment = () => this.setState(({ count }) => ({ count: count + 1 }));
     }
     render() {

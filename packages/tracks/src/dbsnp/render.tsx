@@ -156,7 +156,6 @@ function DensityGraph({
   const graphHeight = height - statusHeight / 2;
 
   return (
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- This is an inline SVG graph.
     <g role="img" aria-label={`${measure} dbSNP mapping depth`}>
       {bars.map(({ start, end, depth }) => {
         const h = Math.min(1, depth / max) * graphHeight;

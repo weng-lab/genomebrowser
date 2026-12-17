@@ -43,7 +43,7 @@ export function planTrackMetadataChange<
   }
   const planned = trackIds.map((id) => ({
     id,
-    metadata: applyChange(byId.get(id)!.metadata, change),
+    metadata: applyChange(byId.get(id)?.metadata, change),
   }));
   const tooLarge = planned.filter(
     ({ metadata }) => metadataBytes(metadata) > maxTrackMetadataBytes,

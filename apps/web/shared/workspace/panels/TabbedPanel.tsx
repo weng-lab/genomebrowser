@@ -362,7 +362,7 @@ export function TabbedPanel({
   );
 }
 
-type CompactTabProps = ComponentProps<typeof Tab> & {
+type CompactTabProps = Omit<ComponentProps<typeof Tab>, "value"> & {
   value: string;
   tooltip: string;
   /** Whether the user can drag the tab to another place in the strip. */

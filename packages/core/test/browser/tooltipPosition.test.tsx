@@ -78,7 +78,7 @@ async function show(x: number, y: number, content = <rect />) {
   if (!overlay) throw new Error("Tooltip did not render");
   expect(container.contains(overlay)).toBe(false);
   expect(overlay.style.pointerEvents).toBe("none");
-  return { left: parseFloat(overlay.style.left), top: parseFloat(overlay.style.top) };
+  return { left: Number.parseFloat(overlay.style.left), top: Number.parseFloat(overlay.style.top) };
 }
 
 describe("tooltip corner positioning", () => {

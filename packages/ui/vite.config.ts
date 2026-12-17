@@ -1,9 +1,8 @@
 import react from "@vitejs/plugin-react";
-import path, { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { defineConfig } from "vitest/config";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const __dirname = import.meta.dirname;
 
 export default defineConfig({
   envPrefix: ["VITE_", "NEXT_PUBLIC_"],

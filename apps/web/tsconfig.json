@@ -22,6 +22,7 @@
     ".next/dev/types/**/*.ts",
     "**/*.ts",
     "**/*.tsx",
+    "oxlint.config.mts",
     ".storybook/**/*.ts",
     ".storybook/**/*.tsx"
   ],

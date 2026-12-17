@@ -12,7 +12,7 @@ it.each([
   { start: 53_370_000, end: 53_380_000 },
   { start: 40_000_000, end: 60_000_000 },
 ])("bounds ruler ticks during a delayed zoom from $start–$end to 50 bases", async (previous) => {
-  const pending: Array<(reason: Error) => void> = [];
+  const pending: ((reason: Error) => void)[] = [];
   const fetch = vi.fn(
     () =>
       new Promise<Response>((_resolve, reject) => {
@@ -38,7 +38,7 @@ it.each([
     ],
   });
   const container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   const root = createRoot(container);
   const tickPositions = () =>
     Array.from(container.querySelectorAll('[aria-label="Genomic ruler"] text'), (node) =>
@@ -97,7 +97,7 @@ it.each(["pointerup", "pointercancel", "Escape", "blur"])(
       tracks: [rulerModule.create({ base: { id: "ruler", title: "Ruler" }, config: {} })],
     });
     const container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     const root = createRoot(container);
     try {
       await act(async () => {

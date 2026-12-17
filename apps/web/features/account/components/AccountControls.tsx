@@ -62,10 +62,10 @@ export function AccountControls({ beforeAccountChange }: AccountControlsProps = 
         title="Changes not saved"
         text="The open session's latest changes could not be saved. Stay to keep them, or discard them and continue."
         cancelLabel="Stay"
-        secondaryAction={{ label: "Try again", onClick: () => void leave(unsaved!) }}
+        secondaryAction={{ label: "Try again", onClick: () => void (unsaved && leave(unsaved)) }}
         confirmLabel="Discard changes"
         tone="danger"
-        onConfirm={() => void leave(unsaved!, true)}
+        onConfirm={() => void (unsaved && leave(unsaved, true))}
         onClose={() => setUnsaved(undefined)}
       />
     </>

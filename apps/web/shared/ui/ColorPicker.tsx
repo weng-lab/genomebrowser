@@ -197,7 +197,6 @@ function SaturationArea({ hsv, onChange }: { hsv: Hsv; onChange: (hsv: Hsv) => v
 
   return (
     <Box
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- One range input cannot hold two values.
       role="slider"
       tabIndex={0}
       aria-label="Saturation and brightness"

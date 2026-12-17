@@ -40,13 +40,21 @@ const reload = () => {
 
 function Counter({ name }: { name: string }) {
   const [count, setCount] = useState(0);
-  return <button onClick={() => setCount((value) => value + 1)}>{`${name} ${count}`}</button>;
+  return (
+    <button type="button" onClick={() => setCount((value) => value + 1)}>
+      {`${name} ${count}`}
+    </button>
+  );
 }
 
 /** A counter its tab keeps after closing, as a tool keeps the choices made in it. */
 function RememberedCounter({ name }: { name: string }) {
   const [count, setCount] = useTabMemory(0, z.number());
-  return <button onClick={() => setCount(count + 1)}>{`${name} ${count}`}</button>;
+  return (
+    <button type="button" onClick={() => setCount(count + 1)}>
+      {`${name} ${count}`}
+    </button>
+  );
 }
 
 const TITLES: Record<string, string> = {
@@ -64,7 +72,7 @@ function Opener() {
     <>
       <output>{shownTab ?? "none"}</output>
       {["settings", "download", "sort", "item/a", "item/b"].map((id) => (
-        <button key={id} onClick={() => openTab(id)}>{`Open ${id}`}</button>
+        <button type="button" key={id} onClick={() => openTab(id)}>{`Open ${id}`}</button>
       ))}
     </>
   );

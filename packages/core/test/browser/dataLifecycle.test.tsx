@@ -51,7 +51,7 @@ async function mount({ end = 10_000, start = 1_000, ids = ["a", "b"] } = {}) {
     trackWidth: 1_000,
   });
   const container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   const root = createRoot(container);
   mounted.push({ root, container });
   await act(async () =>
@@ -191,7 +191,7 @@ describe("browser data lifecycle", () => {
       expect(label.textContent).toMatch(/…$/);
       expect(label.parentElement?.querySelector("title")?.textContent).toContain(message);
       expect(label.getAttribute("x")).toBe("500");
-      const background = label.parentElement?.querySelector("rect")!;
+      const background = label.parentElement!.querySelector("rect")!;
       expect(Number(background.getAttribute("height"))).toBeLessThanOrEqual(height);
       expect(Number(background.getAttribute("y"))).toBe(
         (height - Number(background.getAttribute("height"))) / 2,

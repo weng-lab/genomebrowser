@@ -417,6 +417,7 @@ function JunctionArcGroup({
   const clearRemovedHover = useEffectEvent(clearHover);
   useEffect(() => {
     if (hovered !== undefined && !arcs.some((arc) => arc.junction.strand === hovered)) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Hide the tooltip when the hovered arc leaves the data.
       clearRemovedHover();
     }
   }, [arcs, hovered]);

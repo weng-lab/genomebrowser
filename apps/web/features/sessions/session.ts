@@ -34,7 +34,7 @@ export type SessionState = {
          * settles while the server stays unreachable or after the session closes, so
          * callers bound it.
          */
-        save(): Promise<SessionRequestError | undefined>;
+        save: () => Promise<SessionRequestError | undefined>;
       }
     | undefined;
   /** Saving of the active session's edits. */
@@ -61,35 +61,35 @@ export type SessionState = {
    * session and the user is asked and declines, nothing changes; the same holds
    * for `create` and `copy`.
    */
-  open(id: string): Promise<void>;
+  open: (id: string) => Promise<void>;
   /** Create a session for a supported assembly, then open it like `open`. */
-  create(input: { name: string; assembly: string }): Promise<void>;
+  create: (input: { name: string; assembly: string }) => Promise<void>;
   /**
    * Save a copy of a session, named “Copy of” its name, then open the copy like `open`.
    * A copy of the active session includes its unsaved edits. When they can no longer
    * be saved to it, such as after a conflict or deletion elsewhere, they move to the copy.
    */
-  copy(id: string): Promise<void>;
+  copy: (id: string) => Promise<void>;
   /** Rename the active session. The name saves with its next autosave. */
-  rename(name: string): void;
-  overwrite(): Promise<void>;
+  rename: (name: string) => void;
+  overwrite: () => Promise<void>;
   /**
    * Take a session away as `deleted`, so the deletion can be undone until `confirmDelete`.
    * The active session closes once its edits are saved. When they cannot be saved, they could
    * not be brought back, so it is deleted at once after an outstanding write finishes, with no
    * undo; if that fails, it stays open and saving. A deletion still waiting is confirmed first.
    */
-  remove(id: string): Promise<void>;
+  remove: (id: string) => Promise<void>;
   /**
    * Take every listed session away as `deleted`, like `remove`, or every one but the active
    * session, which stays open, when `keepActive` is set.
    */
-  removeAll(options?: { keepActive?: boolean }): Promise<void>;
+  removeAll: (options?: { keepActive?: boolean }) => Promise<void>;
   /**
    * Bring back the `deleted` sessions. The one that was open opens again if nothing has opened
    * since.
    */
-  undoDelete(): Promise<void>;
+  undoDelete: () => Promise<void>;
   /**
    * Delete the `deleted` sessions for good, one at a time, ending their undo. They stay left
    * out of `sessions` and cannot be opened until the server answers. Stops at the first the
@@ -97,7 +97,7 @@ export type SessionState = {
    * before `close` runs `next`, and once the tab is hidden or closes. Resolves once every
    * deletion confirmed so far has finished.
    */
-  confirmDelete(): Promise<void>;
+  confirmDelete: () => Promise<void>;
   /**
    * Close the active session after saving every edit, or without saving when
    * `discard` is set, then run `next`, such as signing out. Nothing opens until
@@ -106,7 +106,10 @@ export type SessionState = {
    * `"failed"` when `next` fails, which the error banner reports, or when the
    * store stops before closing finishes.
    */
-  close(options?: { discard?: boolean; next?: () => void | Promise<void> }): Promise<CloseOutcome>;
+  close: (options?: {
+    discard?: boolean;
+    next?: () => void | Promise<void>;
+  }) => Promise<CloseOutcome>;
 };
 
 export type CloseOutcome = "closed" | "unsaved" | "failed";
@@ -161,7 +164,7 @@ export function createSession({
   /** Fresh stores at an assembly's defaults, or undefined when it is not supported. */
   createStores: (assembly: string) => SessionStores | undefined;
   /** Show the active session, or none, once an operation settles. */
-  navigation: { show(id: string | undefined): void };
+  navigation: { show: (id: string | undefined) => void };
   /**
    * Asked whenever `open`, `create`, or `copy` would replace the open session.
    * Returns undefined to replace it at once, or resolves whether to replace it
@@ -204,6 +207,14 @@ export function createSession({
     close,
   }));
   const { getState: get, setState: set } = store;
+
+  function activeSession() {
+    const { active } = get();
+    if (!active) {
+      throw new Error("No session is open.");
+    }
+    return active;
+  }
 
   function run(effect: Effect.Effect<void>, within = scope) {
     if (!within) return undefined;
@@ -382,14 +393,20 @@ export function createSession({
     { takeOver = false } = {},
   ) =>
     Effect.gen(function* () {
-      const sessionScope = yield* Scope.fork(scope!);
+      if (!scope) {
+        throw new Error("Cannot activate a session outside the session store's lifetime.");
+      }
+      const sessionScope = yield* Scope.fork(scope);
       const ended = new AbortController();
       const autosave = yield* startAutosave({
         id: next.id,
         revision,
         stores: next.stores,
         transport,
-        name: () => (get().active?.id === next.id ? get().active!.name : next.name),
+        name: () => {
+          const { active } = get();
+          return active?.id === next.id ? active.name : next.name;
+        },
         // Only while this instance is active: the session may be closed and reopened.
         onStatus(saveStatus, failure) {
           if (current?.scope !== sessionScope) return;
@@ -442,7 +459,7 @@ export function createSession({
         // Started saving, so edits made since it was created save to it. Nothing
         // yields until the stores are replaced, so no edit can fall between.
         try {
-          restore(next.stores, snapshot(get().active!.stores));
+          restore(next.stores, snapshot(activeSession().stores));
         } catch {
           // Edits that cannot be serialized cannot be saved anywhere, so they stay behind.
         }
@@ -689,7 +706,7 @@ export function createSession({
         if (target) {
           if (renew) {
             target.ended = new AbortController();
-            set({ active: { ...get().active!, signal: target.ended.signal } });
+            set({ active: { ...activeSession(), signal: target.ended.signal } });
           }
           yield* target.autosave.resume;
         }

@@ -62,6 +62,7 @@ export function TrackSettingsColorField(props: TrackSettingsColorFieldProps) {
   const HostColorField = useContext(ColorFieldContext);
   if (HostColorField)
     return (
+      // oxlint-disable-next-line react/static-components -- HostColorField is provided via context, not created during render.
       <HostColorField
         {...props}
         // A disabled field commits nothing, whatever the host's control does while disabled.

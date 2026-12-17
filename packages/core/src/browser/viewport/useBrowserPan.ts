@@ -61,6 +61,7 @@ export function useBrowserPan(options: PanOptions): BrowserPan {
   });
 
   // One instance keeps handlers stable without rendering on pointer movement.
+  // oxlint-disable-next-line react/refs -- createPan keeps the ref and reads it only in event handlers.
   const [pan] = useState(() => createPan(latest));
 
   const { svg, browserStore } = options;

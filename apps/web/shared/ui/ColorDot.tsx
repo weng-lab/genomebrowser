@@ -1,6 +1,7 @@
 import Box from "@mui/material/Box";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { colorDotSx } from "./color";
+import { sxEntries } from "./sx";
 
 export type ColorDotProps = {
   /** A color, or null for none, which shows as a dotted ring. */
@@ -28,7 +29,7 @@ export function ColorDot({ color, size, outlined = false, faded = false, sx }: C
           opacity: faded ? 0.35 : 1,
         },
         colorDotSx(color, outlined),
-        ...(Array.isArray(sx) ? sx : [sx]),
+        ...sxEntries(sx),
       ]}
     />
   );

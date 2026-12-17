@@ -42,15 +42,22 @@ export function sortTrackList<T extends AnyTrackInstance>(
   }
 
   const byId = new Map(tracks.map((track) => [track.base.id, track]));
+  function getTrack(id: string) {
+    const track = byId.get(id);
+    if (!track) {
+      throw new Error(`No track found for id: ${id}`);
+    }
+    return track;
+  }
   const blocks = getTrackBlocks({ order: [...byId.keys()], trackSets, pinnedTrackIds });
   const pinned = blocks.filter((block) => block.pinned);
   const ordered = sortTrackItems(
     blocks.filter((block) => !block.pinned),
     rules,
-    ({ trackIds }) => byId.get(trackIds[0])!,
+    ({ trackIds }) => getTrack(trackIds[0]),
   );
   return {
     ok: true,
-    tracks: [...pinned, ...ordered].flatMap(({ trackIds }) => trackIds.map((id) => byId.get(id)!)),
+    tracks: [...pinned, ...ordered].flatMap(({ trackIds }) => trackIds.map(getTrack)),
   };
 }

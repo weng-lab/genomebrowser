@@ -34,6 +34,7 @@ export function ClinVarExample() {
         {regions.map((region) => (
           <button
             key={region.title}
+            type="button"
             onClick={() => stores.browserStore.getState().setRegion(region)}
           >
             {region.title}

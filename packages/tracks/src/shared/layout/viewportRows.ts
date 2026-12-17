@@ -24,9 +24,10 @@ export function packViewportRows<T>(
   // Visible items arrive left to right, so only the last item in a row can collide.
   const rows: MeasuredItem<T>[][] = [];
   for (const measured of visible.sort(compareMeasured)) {
-    const row = rows.find(
-      (placed) => placed[placed.length - 1].bounds.end + gap <= measured.bounds.start,
-    );
+    const row = rows.find((placed) => {
+      const last = placed.at(-1);
+      return !last || last.bounds.end + gap <= measured.bounds.start;
+    });
     if (row) row.push(measured);
     else rows.push([measured]);
   }

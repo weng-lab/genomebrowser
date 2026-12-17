@@ -20,8 +20,8 @@ import { allowedFeatureDeps } from "./rules/import-boundaries.mjs";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const oxlint = join(root, "node_modules/.bin/oxlint");
-const rootConfig = readFileSync(join(root, ".oxlintrc.json"), "utf8");
-const webConfig = readFileSync(join(root, "apps/web/.oxlintrc.json"), "utf8");
+const rootConfig = readFileSync(join(root, "oxlint.config.mts"), "utf8");
+const webConfig = readFileSync(join(root, "apps/web/oxlint.config.mts"), "utf8");
 
 function toPosix(filePath) {
   return filePath.replaceAll("\\", "/");
@@ -211,7 +211,7 @@ function findTransitiveForbiddenImports(
     const queue = [[entry]];
     while (queue.length > 0) {
       const chain = queue.shift();
-      const current = chain[chain.length - 1];
+      const current = chain.at(-1);
       const source = readFileSync(join(repoRoot, current), "utf8");
       const imports = extractImports(source, { runtimeOnly: true });
       for (const spec of imports) {
@@ -268,7 +268,7 @@ function findFeatureCommandDirs(repoRoot) {
   return dirs.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-// Exercise the actual CLI/config seam, including nested apps/web/.oxlintrc.json discovery.
+// Exercise the actual CLI/config seam, including nested apps/web/oxlint.config.mts discovery.
 // Generated fixtures stay outside the workspace so forbidden examples cannot leak into lint/build.
 await test("web lint policy rejects forbidden imports and enforces web rules", () => {
   const fixture = mkdtempSync(join(tmpdir(), "genomebrowser-web-lint-"));
@@ -277,11 +277,11 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
     writeFileSync(join(fixture, path), source);
   };
   try {
-    write(".oxlintrc.json", rootConfig);
+    write("oxlint.config.mts", rootConfig);
     write("lint/oxlint-plugin.mjs", readFileSync(join(root, "lint/oxlint-plugin.mjs"), "utf8"));
     cpSync(join(root, "lint/rules"), join(fixture, "lint/rules"), { recursive: true });
 
-    write("apps/web/.oxlintrc.json", webConfig);
+    write("apps/web/oxlint.config.mts", webConfig);
     write(
       "apps/web/lint/oxlint-plugin.mjs",
       readFileSync(join(root, "apps/web/lint/oxlint-plugin.mjs"), "utf8"),
@@ -290,11 +290,11 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
       recursive: true,
     });
 
-    mkdirSync(join(fixture, "node_modules"));
+    // Oxlint finds the type-aware linter through node_modules/.bin.
+    mkdirSync(join(fixture, "node_modules/.bin"), { recursive: true });
     symlinkSync(
-      join(root, "node_modules/oxlint-tsgolint"),
-      join(fixture, "node_modules/oxlint-tsgolint"),
-      "dir",
+      join(root, "node_modules/.bin/tsgolint"),
+      join(fixture, "node_modules/.bin/tsgolint"),
     );
     write(
       "tsconfig.json",
@@ -589,7 +589,7 @@ await test("web lint policy rejects forbidden imports and enforces web rules", (
       rmSync(join(fixture, path));
     }
 
-    // Confirm apps/web/.oxlintrc.json inherits root options, built-in rules, and genomebrowser rules.
+    // Confirm apps/web/oxlint.config.mts inherits root options, built-in rules, and genomebrowser rules.
     write(
       "apps/web/features/probe.ts",
       "export const value = 1; // oxlint-disable-line no-debugger -- intentional test\n",

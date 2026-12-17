@@ -15,7 +15,7 @@ export function TrackSortPreview({
   const order = useTrackStore((state) => state.order);
   const trackSets = useTrackStore((state) => state.trackSets);
   const pinnedTrackIds = useTrackStore((state) => state.pinnedTrackIds);
-  const { ids, byId, pinnedCount } = getTrackSortOrder(
+  const { ids, getTrack, pinnedCount } = getTrackSortOrder(
     { tracks, order, trackSets, pinnedTrackIds },
     rules,
   );
@@ -46,7 +46,7 @@ export function TrackSortPreview({
         }}
       >
         {ids.map((id, index) => {
-          const { title, color } = byId.get(id)!.base;
+          const { title, color } = getTrack(id).base;
           return (
             <li key={id}>
               <Stack direction="row" spacing={1} sx={{ alignItems: "baseline" }}>

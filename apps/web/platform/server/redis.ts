@@ -18,10 +18,10 @@ export type RedisClients = { publisher: RedisClient; subscriber: RedisClient };
  * `CommandRelay` share two TCP connections per serverless process instead of four.
  */
 export type RedisConnection = {
-  connect(): Promise<RedisClients>;
+  connect: () => Promise<RedisClients>;
   /** Subscribe to subscriber disconnect/error events so active SSE streams can close and catch up. */
-  onDisconnect(listener: () => void): () => void;
-  close(): Promise<void>;
+  onDisconnect: (listener: () => void) => () => void;
+  close: () => Promise<void>;
 };
 
 export function createRedisConnection({

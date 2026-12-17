@@ -63,20 +63,23 @@ describe("2bit regional reader", () => {
     expect(await file.read({ ...region, start: 12, end: 20 })).toEqual([]);
     expect(await file.read({ ...region, chromosome: "missing" })).toEqual([]);
   });
-  it.each(["signature", "version", "reserved", "block", "truncated"])(
-    "rejects malformed %s",
-    async (kind) => {
-      let bytes = fixture(true);
-      const view = new DataView(bytes.buffer);
-      if (kind === "signature") bytes[0] = 0;
-      if (kind === "version") view.setUint32(4, 1, true);
-      if (kind === "reserved") view.setUint32(53, 1, true);
-      if (kind === "block") view.setUint32(37, 100, true);
-      if (kind === "truncated") bytes = bytes.slice(0, 59);
-      mockFile(bytes);
-      await expect(createTwoBitFile({ url }).read(region)).rejects.toThrow();
-    },
-  );
+  it.each([
+    ["signature", "Expected a 2bit file"],
+    ["version", "Unsupported 2bit version (expected version 0)"],
+    ["reserved", "Invalid 2bit sequence reserved field"],
+    ["block", "Invalid 2bit block coordinates"],
+    ["truncated", "Truncated 2bit packed sequence"],
+  ])("rejects malformed %s", async (kind, message) => {
+    let bytes = fixture(true);
+    const view = new DataView(bytes.buffer);
+    if (kind === "signature") bytes[0] = 0;
+    if (kind === "version") view.setUint32(4, 1, true);
+    if (kind === "reserved") view.setUint32(53, 1, true);
+    if (kind === "block") view.setUint32(37, 100, true);
+    if (kind === "truncated") bytes = bytes.slice(0, 59);
+    mockFile(bytes);
+    await expect(createTwoBitFile({ url }).read(region)).rejects.toThrow(message);
+  });
   it("does not share cancellation between concurrent reads and allows retry", async () => {
     const mock = mockFile(fixture(true));
     const file = createTwoBitFile({ url });
@@ -90,8 +93,12 @@ describe("2bit regional reader", () => {
   });
   it("validates input before fetching", async () => {
     const mock = mockFile(fixture(true));
-    expect(() => createTwoBitFile({ url: "file:///ref.2bit" })).toThrow();
-    await expect(createTwoBitFile({ url }).read({ ...region, start: -1 })).rejects.toThrow();
+    expect(() => createTwoBitFile({ url: "file:///ref.2bit" })).toThrow(
+      "URL must use HTTP or HTTPS",
+    );
+    await expect(createTwoBitFile({ url }).read({ ...region, start: -1 })).rejects.toThrow(
+      "Region must have non-negative coordinates with start before end",
+    );
     expect(mock).not.toHaveBeenCalled();
   });
 });

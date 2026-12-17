@@ -92,8 +92,7 @@ beforeEach(async () => {
   server.remoteControl.set("user_alice", true);
   route.reset(`/browser/${alpha}`);
   probe = await renderWithProbe(<WorkspaceApp />);
-  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
-  await vi.waitFor(() => expect(Stream.opened).toHaveLength(1));
+  await vi.waitUntil(() => heading() === "Alpha" && Stream.opened.length === 1);
 });
 
 afterEach(() => {

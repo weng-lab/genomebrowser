@@ -164,7 +164,11 @@ function useRemoveFromSession(session: OpenSession | undefined, tracks: SessionT
     open: standing !== undefined,
     // The plan it was asked with is kept while the dialog closes.
     plan: (standing && live) ?? asking,
-    onConfirm: () => void (standing && tracks?.remove(standing.rows)),
+    onConfirm: () => {
+      if (standing) {
+        tracks?.remove(standing.rows);
+      }
+    },
     onClose: () => setAsking(undefined),
   };
   return { remove, question };

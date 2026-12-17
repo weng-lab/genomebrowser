@@ -43,11 +43,11 @@ export function trackSortValueTypes(
  * Missing values sort last in either direction, and ties keep the current order.
  */
 export function getTrackSortOrder(state: SortState, rules: readonly TrackSortRule[]) {
-  const { byId, pinnedIds, sortable } = getSortBlocks(state);
+  const { getTrack, pinnedIds, sortable } = getSortBlocks(state);
   const ordered = sortTrackItems(sortable, rules, ({ firstTrack }) => firstTrack);
   return {
     ids: [...pinnedIds, ...ordered.flatMap(({ trackIds }) => trackIds)],
-    byId,
+    getTrack,
     pinnedCount: pinnedIds.length,
   };
 }
@@ -63,11 +63,18 @@ export function applyTrackSort(
 
 function getSortBlocks(state: SortState) {
   const byId = new Map(state.tracks.map((track) => [track.base.id, track]));
+  function getTrack(id: string) {
+    const track = byId.get(id);
+    if (!track) {
+      throw new Error(`No track found for id: ${id}`);
+    }
+    return track;
+  }
   const pinnedIds: string[] = [];
   const sortable: { trackIds: string[]; firstTrack: AnyTrackInstance }[] = [];
   for (const { pinned, trackIds } of getTrackBlocks(state)) {
     if (pinned) pinnedIds.push(...trackIds);
-    else sortable.push({ trackIds, firstTrack: byId.get(trackIds[0])! });
+    else sortable.push({ trackIds, firstTrack: getTrack(trackIds[0]) });
   }
-  return { byId, pinnedIds, sortable };
+  return { getTrack, pinnedIds, sortable };
 }

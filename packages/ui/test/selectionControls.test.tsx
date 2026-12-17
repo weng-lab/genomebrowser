@@ -14,7 +14,7 @@ it("keeps buttons and external mode changes synchronized, isolates stores, and s
   const useFirst = createBrowserStore(input);
   const useSecond = createBrowserStore(input);
   const container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   const root = createRoot(container);
   try {
     act(() =>
@@ -54,7 +54,7 @@ it("keeps buttons and external mode changes synchronized, isolates stores, and s
 it("names each icon-only mode in its tooltip", async () => {
   vi.useFakeTimers();
   const container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   const root = createRoot(container);
   try {
     const useBrowserStore = createBrowserStore({

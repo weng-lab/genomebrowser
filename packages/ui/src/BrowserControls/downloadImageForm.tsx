@@ -111,10 +111,8 @@ export function DownloadImageFormParts({
 }: DownloadImageFormProps & { layout?: FormLayout }) {
   const useBrowserStore = browserStore;
   const isLoading = useBrowserStore((state) => state.isLoading);
-  const { download, isDownloading, error, defaultFilename } = useBrowserDownload(
-    browserStore,
-    svgRef,
-  );
+  const browserDownload = useBrowserDownload(browserStore, svgRef);
+  const { isDownloading, error, defaultFilename } = browserDownload;
   const [choices, setChoices] = useState(defaultChoices);
   const { format, scale } = choices;
   // A typed name belongs to one export, so it starts empty and clears after a download.
@@ -166,7 +164,10 @@ export function DownloadImageFormParts({
     const options = { includeTitles, includeRuler, filename };
     // The guard below checks whether the form closed during the download.
     // react-doctor-disable-next-line react-doctor/async-defer-await
-    const saved = await download(format, format === "png" ? { ...options, scale } : options);
+    const saved = await browserDownload.download(
+      format,
+      format === "png" ? { ...options, scale } : options,
+    );
     if (!live.current) return;
     setIsStarting(false);
     if (!saved) return;

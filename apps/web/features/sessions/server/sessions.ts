@@ -41,24 +41,27 @@ export const parseSessionUpdate = (input: unknown) => parse(sessionUpdateSchema,
  * the injected identity; another user's session is reported as `NOT_FOUND`.
  */
 export type Sessions = {
-  create(input: SessionInput): Promise<Session>;
+  create: (input: SessionInput) => Promise<Session>;
   /** Metadata only, alphabetically by name. */
-  list(): Promise<Session[]>;
-  load(id: string): Promise<SavedSession>;
+  list: () => Promise<Session[]>;
+  load: (id: string) => Promise<SavedSession>;
   /**
    * Replace the name and snapshot at an exact revision (`PUT`). Recognizes a
    * retry of the immediately preceding save ID, and never recreates a deleted session.
    */
-  update(id: string, input: SessionUpdate): Promise<Session>;
+  update: (id: string, input: SessionUpdate) => Promise<Session>;
   /**
    * Commit a conditional update (`PATCH` / domain mutation), recognizing any
    * `saveId` still in the session's recent save-ID history even after intervening
    * writes. Returns `applied: false` when `saveId` was already applied.
    */
-  commit(id: string, input: SessionUpdate): Promise<{ session: SavedSession; applied: boolean }>;
-  remove(id: string): Promise<void>;
+  commit: (
+    id: string,
+    input: SessionUpdate,
+  ) => Promise<{ session: SavedSession; applied: boolean }>;
+  remove: (id: string) => Promise<void>;
   /** Succeeds when the acting user owns the session, without loading it. */
-  authorize(id: string): Promise<void>;
+  authorize: (id: string) => Promise<void>;
 };
 
 export const maxRecentSaveIds = 128;

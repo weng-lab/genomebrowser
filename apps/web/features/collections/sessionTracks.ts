@@ -44,19 +44,19 @@ export type SessionTracks = {
   /** Whether an agent has control, so nothing is added or removed. */
   locked: boolean;
   /** What adding `rows` would do now. */
-  planAdd(rows: readonly TrackRow[]): AddPlan;
+  planAdd: (rows: readonly TrackRow[]) => AddPlan;
   /**
    * Add `rows` and report it, offering Undo and Open. Returns whether any were added. Every track
    * of a Library collection marked `addsAsTrackSet` goes in as a track set.
    */
-  add(rows: readonly TrackRow[]): boolean;
+  add: (rows: readonly TrackRow[]) => boolean;
   /** What removing `rows` would do now. */
-  planRemove(rows: readonly TrackRow[]): RemovePlan;
+  planRemove: (rows: readonly TrackRow[]) => RemovePlan;
   /**
    * Remove every session track that shows one of the rows' files, and report it, offering Undo,
    * which puts them back at the bottom. Returns whether any were removed.
    */
-  remove(rows: readonly TrackRow[]): boolean;
+  remove: (rows: readonly TrackRow[]) => boolean;
 };
 
 /**

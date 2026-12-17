@@ -450,7 +450,7 @@ it("automatically scales sparse summaries and ignores invalid bins", async () =>
         { ...valid, end: valid.start },
         { ...valid, validCount: 0, sum: 999_999 },
         { ...valid, sum: -1, max: -1 },
-        { ...valid, sum: Infinity, max: NaN },
+        { ...valid, sum: Infinity, max: Number.NaN },
       ],
     },
   });

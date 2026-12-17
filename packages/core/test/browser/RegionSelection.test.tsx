@@ -52,7 +52,7 @@ async function mount(input: Partial<BrowserStoreInput> = {}, geometry: Partial<G
     createSVGPoint: () => point,
     getScreenCTM: () => ({ inverse: () => ({}) }),
   });
-  document.body.appendChild(svg);
+  document.body.append(svg);
   root = createRoot(svg);
   await render({ region: store.getState().region, ...geometry });
   return store;
@@ -469,7 +469,7 @@ describe("RegionSelection", () => {
       }
       const original = { region: { chromosome: "chr1", start: 20, end: 40 }, children: <Child /> };
       await mount({ region: original.region, selectionMode: mode }, original);
-      const changes: Array<(observer: ReactNode) => Promise<void>> = [
+      const changes: ((observer: ReactNode) => Promise<void>)[] = [
         (observer) =>
           render(original, observer, () => {
             store.setState({ isLoading: true });

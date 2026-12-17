@@ -6,6 +6,7 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { Button } from "../../../shared/ui/Button";
 import { useAgentControl } from "../RemoteControlProvider";
+import { sxEntries } from "../../../shared/ui/sx";
 
 /**
  * Part of the page that changes the open session, such as the browser or its
@@ -58,7 +59,7 @@ export function AgentControlBoundary({
         sx={[
           { position: "relative", transition: "opacity 150ms" },
           held && { opacity: 0.6 },
-          ...(Array.isArray(sx) ? sx : [sx]),
+          ...sxEntries(sx),
         ]}
       >
         {children}

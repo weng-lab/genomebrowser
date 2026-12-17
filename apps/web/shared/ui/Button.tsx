@@ -4,6 +4,7 @@ import MuiButton, { type ButtonProps as MuiButtonProps } from "@mui/material/But
 import CircularProgress from "@mui/material/CircularProgress";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ElementType } from "react";
+import { sxEntries } from "./sx";
 import { baseButtonSx } from "./tokens";
 
 export type ButtonVariant =
@@ -69,11 +70,7 @@ export function Button<C extends ElementType = "button">({
       disableElevation
       disabled={Boolean(disabled) || loading}
       startIcon={leading}
-      sx={[
-        baseButtonSx,
-        ...(mapped.extraSx ? [mapped.extraSx] : []),
-        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
-      ]}
+      sx={[baseButtonSx, ...sxEntries(mapped.extraSx), ...sxEntries(sx)]}
     />
   );
 }

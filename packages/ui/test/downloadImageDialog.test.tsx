@@ -251,7 +251,9 @@ function PanelHost({ browserStore }: { browserStore: BrowserStoreInstance }) {
   const svgRef = useRef<SVGSVGElement>(null);
   return (
     <>
-      <button onClick={() => setOpen(false)}>Close panel</button>
+      <button type="button" onClick={() => setOpen(false)}>
+        Close panel
+      </button>
       {open && <DownloadImageForm browserStore={browserStore} svgRef={svgRef} />}
     </>
   );

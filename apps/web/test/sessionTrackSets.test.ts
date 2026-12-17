@@ -83,7 +83,9 @@ it("rejects invalid saved group membership before altering live browser stores",
     browser: { ...original.browser, region: { chromosome: "chr1", start: 1, end: 100 } },
     trackSets: [{ ...group, trackIds: ["missing"] }],
   };
-  expect(() => restore(stores, bad)).toThrow();
+  expect(() => restore(stores, bad)).toThrow(
+    "Each track set member must be an existing track belonging to only one track set",
+  );
   expect(snapshot(stores)).toEqual(original);
 });
 

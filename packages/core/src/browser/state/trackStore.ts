@@ -19,6 +19,7 @@ import {
   getTrackSet,
   findTrackSet,
   getTrackBlocks,
+  requireTrackItem,
   parseTrackSet,
   validateTrackSets,
   retainTrackMembership,
@@ -265,7 +266,9 @@ export function createTrackStore<
         if (block.pinned)
           return mutationError("INTERACTION_BLOCKED", "Unpin the track set to sort its tracks.");
         const tracks = new Map(state.tracks.map((track) => [getTrackId(track), track]));
-        const sortedIds = sortTrackItems(block.trackIds, rules, (trackId) => tracks.get(trackId)!);
+        const sortedIds = sortTrackItems(block.trackIds, rules, (trackId) =>
+          requireTrackItem(tracks, trackId),
+        );
         if (sortedIds.every((id, index) => id === block.trackIds[index])) return mutationOk;
         return state.reorderTracks(
           blocks.flatMap((item) => (item === block ? sortedIds : item.trackIds)),
@@ -321,7 +324,7 @@ export function createTrackStore<
           return mutationError("INVALID_TRACK_ORDER", "Track set members must remain together.");
         setState(
           getOrderedTracks(
-            ids.map((id) => tracksById.get(id)!),
+            ids.map((id) => requireTrackItem(tracksById, id)),
             get().pinnedTrackIds,
             get().trackSets,
           ),

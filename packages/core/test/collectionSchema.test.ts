@@ -169,18 +169,13 @@ describe("TrackSelect collection schemas", () => {
       },
     });
 
-    // These invalid authored values must fail TypeScript even without runtime validation.
-    const mismatched: Entry = {
+    expectTypeOf({
       type: "transformed",
       base: { id: "one", title: "One" },
-      // @ts-expect-error A signal config cannot be paired with the transformed module.
       config: { url: "YOUR_URL_HERE" },
-    };
-    // @ts-expect-error Config values must use the transform's input type.
-    const resolved: TransformedEntry["config"] = { value: 5, offset: 1 };
-    // @ts-expect-error Unknown modules cannot be authored with this module tuple.
-    const unknownType: Entry["type"] = "missing";
-    void [mismatched, resolved, unknownType];
+    } as const).not.toExtend<Entry>();
+    expectTypeOf<{ value: number; offset: number }>().not.toExtend<TransformedEntry["config"]>();
+    expectTypeOf<"missing">().not.toExtend<Entry["type"]>();
   });
 
   it("round-trips a configured track with metadata through an authored collection", () => {
@@ -258,7 +253,7 @@ describe("TrackSelect collection schemas", () => {
 
     const schema = generateTrackCollectionJsonSchema(registry.modules) as {
       properties?: {
-        tracks?: { items?: { oneOf?: Array<{ properties?: Record<string, unknown> }> } };
+        tracks?: { items?: { oneOf?: { properties?: Record<string, unknown> }[] } };
       };
     };
     expect(schema.properties?.tracks?.items?.oneOf?.[0]?.properties).not.toHaveProperty("source");

@@ -7,7 +7,7 @@ import {
 /** What an agent control command acts on in the browser tab. */
 export type ControlCommandApp = {
   /** The agent's hold on the browser, which keeps the user's edits waiting while it works. */
-  control: { take(): void; release(): void };
+  control: { take: () => void; release: () => void };
 };
 
 export function defineBrowserCommand<Params extends z.ZodObject, Result extends z.ZodObject>(

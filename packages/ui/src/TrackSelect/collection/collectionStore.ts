@@ -21,13 +21,13 @@ export function getReconciledTracks({
   resolveTrackInteraction?: TrackSelectInteractionResolver;
 }): TrackStore["tracks"] {
   const collectionTracksById = compiledCollections.tracksById;
-  assertValidSelectedTrackIds(selectedTrackIds, collectionTracksById, maxTracks);
+  const entries = selectedTrackEntries(selectedTrackIds, collectionTracksById, maxTracks);
 
   const existingTracksById = new Map(tracks.map((track) => [track.base.id, track]));
   const nonCollectionTracks = tracks.filter((track) => !collectionTracksById.has(track.base.id));
-  const selectedTracks = selectedTrackIds.map((id) => {
+  const selectedTracks = entries.map((entry) => {
+    const id = entry.qualifiedTrackId;
     const existingTrack = existingTracksById.get(id);
-    const entry = collectionTracksById.get(id)!;
     const track = {
       ...(existingTrack ??
         registry.get(entry.track.type).create({
@@ -61,12 +61,12 @@ export function assertValidCollectionTrackIds(
   selectedTrackIds: readonly string[],
   maxTracks: number,
 ) {
-  assertValidSelectedTrackIds(selectedTrackIds, compiledCollections.tracksById, maxTracks);
+  selectedTrackEntries(selectedTrackIds, compiledCollections.tracksById, maxTracks);
 }
 
-function assertValidSelectedTrackIds(
+function selectedTrackEntries(
   selectedTrackIds: readonly string[],
-  collectionTracksById: ReadonlyMap<string, unknown>,
+  collectionTracksById: CompiledTrackCollections["tracksById"],
   maxTracks: number,
 ) {
   if (selectedTrackIds.length > maxTracks) {
@@ -76,9 +76,11 @@ function assertValidSelectedTrackIds(
   }
 
   const seen = new Set<string>();
-  for (const id of selectedTrackIds) {
+  return selectedTrackIds.map((id) => {
     if (seen.has(id)) throw new Error(`Duplicate track selection id: ${id}`);
-    if (!collectionTracksById.has(id)) throw new Error(`Unknown track selection id: ${id}`);
+    const entry = collectionTracksById.get(id);
+    if (!entry) throw new Error(`Unknown track selection id: ${id}`);
     seen.add(id);
-  }
+    return entry;
+  });
 }

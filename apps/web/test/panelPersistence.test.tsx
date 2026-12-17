@@ -19,7 +19,11 @@ it("retains panel state across page remounts and resets them with the workspace"
   }
   function Left() {
     const [count, setCount] = useState(0);
-    return <button onClick={() => setCount((value) => value + 1)}>Count {count}</button>;
+    return (
+      <button type="button" onClick={() => setCount((value) => value + 1)}>
+        Count {count}
+      </button>
+    );
   }
   const container = document.createElement("div");
   document.body.append(container);

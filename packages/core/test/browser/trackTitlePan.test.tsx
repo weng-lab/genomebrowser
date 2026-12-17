@@ -45,7 +45,7 @@ async function renderBrowser(height: number) {
     ),
   });
   container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   root = createRoot(container);
   await act(async () =>
     root?.render(

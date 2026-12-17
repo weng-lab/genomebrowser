@@ -39,10 +39,10 @@ describe("ruler module", () => {
   it("rejects invalid highlight colors and non-HTTP reference URLs", () => {
     expect(() =>
       rulerModule.create({ ...input, config: { sequenceHighlightColor: "invalid" } }),
-    ).toThrow();
+    ).toThrow("ruler input is invalid: config.sequenceHighlightColor");
     expect(() =>
       rulerModule.create({ ...input, config: { sequenceUrl: "file:///ref.2bit" } }),
-    ).toThrow();
+    ).toThrow("ruler input is invalid: config.sequenceUrl");
   });
   it("uses readable tick intervals at chromosome and base scale", async () => {
     expect(tickStep(1000, 1000)).toBe(200);

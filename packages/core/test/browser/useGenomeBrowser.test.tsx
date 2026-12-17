@@ -51,7 +51,7 @@ function createStores(start = 0): GenomeBrowserStores {
 async function render(content: ReactNode) {
   if (!root) {
     container = document.createElement("div");
-    document.body.appendChild(container);
+    document.body.append(container);
     root = createRoot(container);
   }
   await act(async () => root?.render(content));
@@ -189,6 +189,7 @@ describe("useGenomeBrowser", () => {
       const { useTrackStore } = useObservedStores("settings");
       return (
         <button
+          type="button"
           data-resize
           onClick={() => useTrackStore.getState().updateTrack("shared", { base: { height: 80 } })}
         >

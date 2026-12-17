@@ -26,7 +26,7 @@ export type TrackDownload = {
 export function useTrackDownload(trackId: string): TrackDownload {
   const svg = useBrowserSvg();
   const { useBrowserStore, useTrackStore } = useGenomeBrowser();
-  const rulerTrackId = useTrackStore((state) => findRulerTrack(state, trackId));
+  const rulerTrackId = useTrackStore((state) => findRulerTrack(state, trackId)?.base.id ?? null);
   const dataController = useDataController();
   const active = useRef<{
     controller: AbortController;
@@ -36,6 +36,7 @@ export function useTrackDownload(trackId: string): TrackDownload {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Clears the last store's download state as its download is aborted.
     setIsDownloading(false);
     setError(null);
     const unsubscribe = useTrackStore.subscribe((next) => {
@@ -62,11 +63,11 @@ export function useTrackDownload(trackId: string): TrackDownload {
       const state = useTrackStore.getState();
       const track = state.getTrack(trackId);
       if (!track || !svg?.isConnected) throw new Error("The track is not currently rendered.");
-      const rulerId = options.includeRuler ? findRulerTrack(state, trackId) : null;
-      if (options.includeRuler && !rulerId)
+      const ruler = options.includeRuler ? findRulerTrack(state, trackId) : undefined;
+      if (options.includeRuler && !ruler)
         throw new Error("Add a ruler track before including it in the image.");
-      const ids = rulerId && rulerId !== trackId ? [rulerId, trackId] : [trackId];
-      active.current.tracks = ids.map((id) => state.getTrack(id)!);
+      active.current.tracks = ruler && ruler.base.id !== trackId ? [ruler, track] : [track];
+      const ids = active.current.tracks.map(({ base }) => base.id);
       if (
         useBrowserStore.getState().isLoading ||
         ids.some((id) => dataController.getTrack(id).status === "loading")
@@ -101,13 +102,12 @@ export function useTrackDownload(trackId: string): TrackDownload {
   return { download, isDownloading, error, rulerTrackId };
 }
 
-function findRulerTrack(state: TrackStore, trackId: string): string | null {
+function findRulerTrack(state: TrackStore, trackId: string) {
   const selected = state.getTrack(trackId);
-  if (selected && state.registry.get(selected.type).isRuler) return trackId;
-  return (
-    state.order.find((id) => {
-      const track = state.getTrack(id);
-      return track && state.registry.get(track.type).isRuler;
-    }) ?? null
-  );
+  if (selected && state.registry.get(selected.type).isRuler) return selected;
+  for (const id of state.order) {
+    const track = state.getTrack(id);
+    if (track && state.registry.get(track.type).isRuler) return track;
+  }
+  return undefined;
 }

@@ -14,7 +14,7 @@ const url = "https://example.test/basic.bb";
 const prefixRange = "bytes=0-2047";
 let fixture: Uint8Array;
 let uncompressedFixture: Uint8Array;
-let sourceRecords: Array<GenomicRecord & { fields: string[] }>;
+let sourceRecords: (GenomicRecord & { fields: string[] })[];
 
 beforeAll(async () => {
   const [compressedBytes, uncompressedBytes, bedSource] = await Promise.all([
@@ -152,7 +152,9 @@ describe("createBigBedFile", () => {
   it("rejects invalid coordinates before requesting data", async () => {
     const fetchMock = installFixtureFetch();
     const file = createBigBedFile({ url, schema: bed3Schema });
-    await expect(file.read({ chromosome: "chr1", start: 0, end: NaN })).rejects.toThrow(TypeError);
+    await expect(file.read({ chromosome: "chr1", start: 0, end: Number.NaN })).rejects.toThrow(
+      TypeError,
+    );
     await expect(file.read({ chromosome: "chr1", start: 0, end: -1 })).rejects.toThrow(RangeError);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -342,7 +344,7 @@ describe("createBigBedFile", () => {
     const file = createBigBedFile({ url, schema: ccreStyleSchema });
     const records = await file.read({ chromosome: "chr1", start: 10, end: 11 });
     expectTypeOf(records).toEqualTypeOf<
-      Array<GenomicRecord & z.output<typeof ccreStyleSchema> & { fields: string[] }>
+      (GenomicRecord & z.output<typeof ccreStyleSchema> & { fields: string[] })[]
     >();
     expect(records).toEqual([
       {
@@ -390,13 +392,11 @@ describe("createBigBedFile", () => {
     const records = await file.read({ chromosome: "chr1", start: 10, end: 11 });
 
     expectTypeOf(records).toEqualTypeOf<
-      Array<
-        GenomicRecord & {
-          [Key in keyof z.output<typeof asynchronousSchema>]: Awaited<
-            z.output<typeof asynchronousSchema>[Key]
-          >;
-        } & { fields: string[] }
-      >
+      (GenomicRecord & {
+        [Key in keyof z.output<typeof asynchronousSchema>]: Awaited<
+          z.output<typeof asynchronousSchema>[Key]
+        >;
+      } & { fields: string[] })[]
     >();
     expect(records).toEqual([
       {
@@ -440,9 +440,17 @@ describe("createBigBedFile", () => {
     expect(() =>
       createBigBedFile({
         url,
-        schema: z.object({ chromosome: z.string() }) as never,
+        // @ts-expect-error Chromosome is a protected record field.
+        schema: z.object({ chromosome: z.string() }),
       }),
     ).toThrow("reserved field chromosome");
+    expect(() =>
+      createBigBedFile({
+        url,
+        // @ts-expect-error The reader stores extra columns in fields.
+        schema: z.object({ fields: z.string() }),
+      }),
+    ).toThrow("reserved field fields");
     expect(() =>
       createBigBedFile({
         url,
@@ -452,7 +460,8 @@ describe("createBigBedFile", () => {
     expect(() =>
       createBigBedFile({
         url,
-        schema: z.object({ name: z.string() }).transform((value) => value) as never,
+        // @ts-expect-error Object-level schema wrappers are not supported.
+        schema: z.object({ name: z.string() }).transform((value) => value),
       }),
     ).toThrow("plain Zod 4 object schema");
     for (const fieldName of ["0", "1", "4294967294"]) {
@@ -480,12 +489,14 @@ describe("createBigBedFile", () => {
     const catchallSchema = z.object({ name: z.string() }).catchall(z.string());
 
     expect(() => createBigBedFile({ url, schema: strictSchema })).not.toThrow();
-    expect(() => createBigBedFile({ url, schema: looseSchema as never })).toThrow(
-      "strip or strict unknown-key policy",
-    );
-    expect(() => createBigBedFile({ url, schema: catchallSchema as never })).toThrow(
-      "strip or strict unknown-key policy",
-    );
+    expect(() =>
+      // @ts-expect-error Loose output index signatures are not supported.
+      createBigBedFile({ url, schema: looseSchema }),
+    ).toThrow("strip or strict unknown-key policy");
+    expect(() =>
+      // @ts-expect-error Catchall output index signatures are not supported.
+      createBigBedFile({ url, schema: catchallSchema }),
+    ).toThrow("strip or strict unknown-key policy");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -505,12 +516,14 @@ describe("createBigBedFile", () => {
     const symbolKey = Symbol("field");
     const symbolSchema = z.object({ name: z.string(), [symbolKey]: z.string() });
 
-    expect(() => createBigBedFile({ url, schema: wrappedNever as never })).toThrow(
-      "strip or strict unknown-key policy",
-    );
-    expect(() => createBigBedFile({ url, schema: symbolSchema as never })).toThrow(
-      "string property names",
-    );
+    expect(() =>
+      // @ts-expect-error Only an actual ZodNever catchall is supported.
+      createBigBedFile({ url, schema: wrappedNever }),
+    ).toThrow("strip or strict unknown-key policy");
+    expect(() =>
+      // @ts-expect-error Positional schemas support string keys only.
+      createBigBedFile({ url, schema: symbolSchema }),
+    ).toThrow("string property names");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -565,35 +578,3 @@ describe("createBigBedFile", () => {
     );
   });
 });
-
-function verifySchemaTypeRestrictions(): void {
-  const reservedFieldSchema = z.object({ fields: z.string() });
-  // @ts-expect-error protected record names cannot be declared by a custom schema
-  createBigBedFile({ url, schema: reservedFieldSchema });
-
-  const wrappedSchema = z.object({ label: z.string() }).transform((value) => value);
-  // @ts-expect-error object-level schema wrappers are not supported
-  createBigBedFile({ url, schema: wrappedSchema });
-
-  const catchallSchema = z.object({ label: z.string() }).catchall(z.string());
-  // @ts-expect-error catchall output index signatures are not supported
-  createBigBedFile({ url, schema: catchallSchema });
-
-  const looseSchema = z.looseObject({ label: z.string() });
-  // @ts-expect-error loose output index signatures are not supported
-  createBigBedFile({ url, schema: looseSchema });
-
-  createBigBedFile({ url, schema: z.strictObject({ label: z.string() }) });
-  createBigBedFile({ url, schema: z.object({ label: z.string() }).catchall(z.never()) });
-
-  const wrappedNeverSchema = z.object({ label: z.string() }).catchall(z.never().readonly());
-  // @ts-expect-error only an actual ZodNever catchall is supported
-  createBigBedFile({ url, schema: wrappedNeverSchema });
-
-  const symbolKey = Symbol("field");
-  const symbolSchema = z.object({ label: z.string(), [symbolKey]: z.string() });
-  // @ts-expect-error positional schemas support string keys only
-  createBigBedFile({ url, schema: symbolSchema });
-}
-
-void verifySchemaTypeRestrictions;

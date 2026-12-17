@@ -62,7 +62,7 @@ it("switches ruler, BAM and dynseq together and reuses sequence through width-on
     ],
   });
   const container = document.createElement("div");
-  document.body.appendChild(container);
+  document.body.append(container);
   const root = createRoot(container);
   const letters = (visible: boolean) => {
     expect(!!container.querySelector('[aria-label="chr1:1 A"]')).toBe(visible);

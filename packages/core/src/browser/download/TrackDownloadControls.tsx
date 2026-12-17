@@ -11,7 +11,8 @@ import { useIsInteractionBlocked } from "../state/browserContextState";
 import { useTrackDownload } from "./useTrackDownload";
 
 export function TrackDownloadControls({ trackId }: { trackId: string }) {
-  const { download, isDownloading, error, rulerTrackId } = useTrackDownload(trackId);
+  const trackDownload = useTrackDownload(trackId);
+  const { isDownloading, error, rulerTrackId } = trackDownload;
   const [includedRulerId, setIncludedRulerId] = useState<string | null>(null);
   const isInteractionBlocked = useIsInteractionBlocked();
   const disabled = isDownloading || isInteractionBlocked;
@@ -46,7 +47,7 @@ export function TrackDownloadControls({ trackId }: { trackId: string }) {
               disabled={disabled}
               startIcon={<DownloadIcon />}
               aria-label="Download track as SVG"
-              onClick={() => void download("svg", { includeRuler })}
+              onClick={() => void trackDownload.download("svg", { includeRuler })}
             >
               SVG
             </Button>
@@ -56,7 +57,7 @@ export function TrackDownloadControls({ trackId }: { trackId: string }) {
               disabled={disabled}
               startIcon={<DownloadIcon />}
               aria-label="Download track as PNG"
-              onClick={() => void download("png", { includeRuler })}
+              onClick={() => void trackDownload.download("png", { includeRuler })}
             >
               PNG
             </Button>
