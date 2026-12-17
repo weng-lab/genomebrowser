@@ -11,6 +11,7 @@ import { clinGenModule } from "./clingen";
 import { dbSnpModule } from "./dbsnp";
 import { clinVarModule } from "./clinvar";
 import { geneModule } from "./gene";
+import { gwasModule } from "./gwas";
 import { methylCModule } from "./methylc";
 
 export const firstPartyTrackModules = [
@@ -28,4 +29,5 @@ export const firstPartyTrackModules = [
   clinGenModule,
   clinVarModule,
   dbSnpModule,
+  gwasModule,
 ] as const;

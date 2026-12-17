@@ -27,6 +27,8 @@ export const knownHosts = new Set([
   "search.clinicalgenome.org",
   "cspec.genome.network",
   "clinicalgenome.org",
+  // NHGRI-EBI GWAS Catalog
+  "www.ebi.ac.uk",
   // ClinVar variation details
   "www.ncbi.nlm.nih.gov",
   // Specifications, tools, and services the docs and config reference

@@ -90,6 +90,14 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
     name: "UCSC",
     collections: [
       {
+        id: "gwas-catalog",
+        assembly: "hg38",
+        name: "GWAS Catalog",
+        description: "NHGRI-EBI GWAS Catalog associations from the UCSC hg38 table.",
+        trackCount: 1,
+        load: () => import("./library/gwas-catalog.json"),
+      },
+      {
         id: "mane",
         assembly: "hg38",
         name: "MANE",

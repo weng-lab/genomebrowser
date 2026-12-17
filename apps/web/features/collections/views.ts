@@ -33,6 +33,7 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   bigbed: { kind: "Regions", fileType: "BigBed" },
   "ccre-bigbed": { kind: "Regions", fileType: "BigBed" },
   gene: { kind: "Gene annotation", fileType: "BigGenePred" },
+  gwas: { kind: "GWAS Catalog", fileType: "BigBed" },
   bam: { kind: "Alignments", fileType: "BAM" },
   methylc: { kind: "Methylation", fileType: "BigWig" },
 };
