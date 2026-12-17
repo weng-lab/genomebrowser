@@ -42,6 +42,10 @@ flowchart TD
 
 PostgreSQL holds the authoritative session. Tabs send their edits as section patches, the session service merges them, and Redis carries a revision hint to every open tab of the session, which then fetches the latest state. Agent state tools (`set_region`, `list_tracks`, `sort_tracks`, `set_track_metadata`) take the same path, so they work with any number of tabs open, including none. Browser-only tools (`export_image`, `add_tracks_from_urls`, `take_control`, `release_control`) still reach one tab through Redis and the command stream, and the tab's reply takes the same route back. Requests and streams can be on different server instances, which is why Redis sits between them. [ADR 0008](../../docs/adr/0008-server-authoritative-live-sessions.md) records the design.
 
+## GWAS Catalog track
+
+GWAS Catalog is supplied through the Library with a predefined hg38 data source. In an hg38 session, open **Tracks** › **Library** › **UCSC** › **GWAS Catalog** and add the track. Hover an association for its trait and p-value, or select it for study details. The track uses a [BigBed converted from the UCSC hg38 table](../../tools/gwas-catalog-to-bigbed/README.md).
+
 ## NCBI RefSeq tracks
 
 In an hg38 session, open **Tracks** and find **NCBI RefSeq** under **Library** › **UCSC**.
