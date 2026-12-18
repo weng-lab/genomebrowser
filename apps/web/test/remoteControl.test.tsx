@@ -284,12 +284,23 @@ it("locks the browser while an agent holds control, until it releases it or the 
     document.querySelector('#right-panel [role="tabpanel"]:not([inert]) [aria-busy="true"]');
   expect(document.querySelector('#right-panel [aria-label="Session tracks"]')).not.toBeNull();
   expect(sortTab()).toBeNull();
+  // A track's menu renders outside the tab, so it closes too, rather than still removing it.
+  const trackMenu = '[role="menu"][aria-label="Actions for track GENCODE 50 basic"]';
+  await act(async () =>
+    document
+      .querySelector<HTMLElement>(
+        '#right-panel button[aria-label="Actions for track GENCODE 50 basic"]',
+      )!
+      .click(),
+  );
+  expect(document.querySelector(trackMenu)).not.toBeNull();
   await act(async () => toolbarButton("Add tracks").click());
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
 
   await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e03");
   await vi.waitFor(() => expect(locked()).toBe(true));
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  expect(document.querySelector(trackMenu)).toBeNull();
   expect(sortTab()?.hasAttribute("inert")).toBe(true);
   expect(sortTab()?.querySelector('[aria-label="Session tracks"]')).not.toBeNull();
   const assistTab = [...document.querySelectorAll('#right-panel [role="tab"]')].find(

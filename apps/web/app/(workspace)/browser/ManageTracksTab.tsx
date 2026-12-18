@@ -1,7 +1,7 @@
 "use client";
 
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { TrackSortForm, type TrackSortLevel } from "@weng-lab/genomebrowser-ui";
 import { z } from "zod";
@@ -29,8 +29,9 @@ const lastSortSchema = z
 export function ManageTracksTab() {
   const openTab = useOpenTab();
   const keepTab = useKeepTab();
-  // The handle alone, so the panel doesn't render each time an agent takes or gives control.
+  // Whether control is held, and not whether the agent can be stopped, which the panel ignores.
   const control = useAgentControlHandle();
+  const locked = useSyncExternalStore(control.subscribe, control.held, control.held);
   // Settings open beside the tab, which a preview would give its place to, so it keeps itself.
   const openTrackSettings = useCallback(
     (trackId: string) => {
@@ -54,6 +55,7 @@ export function ManageTracksTab() {
           sortForm={<SortTracksForm trackStore={stores.useTrackStore} />}
           onOpenTrackSettings={openTrackSettings}
           onOpenTrackSetSettings={openTrackSetSettings}
+          locked={locked}
           canChange={() => !control.held()}
         />
       )}

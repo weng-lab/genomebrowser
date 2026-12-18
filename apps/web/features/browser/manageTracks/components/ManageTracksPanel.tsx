@@ -43,8 +43,13 @@ export type ManageTracksPanelProps = {
   /** Opens a track set's settings tab. */
   onOpenTrackSetSettings: (trackSetId: string) => void;
   /**
-   * Whether the session can change now. Undo runs from a notice outside the panel, so it asks,
-   * as an agent may have taken control since.
+   * Whether an agent holds control. The tab is inert then, but a track's menu or a set's
+   * confirmation renders outside it, so the list starts afresh, which closes them.
+   */
+  locked: boolean;
+  /**
+   * Whether the session can change now. Undo runs from a notice outside the panel, and a
+   * removal can be confirmed just as an agent takes control, so both ask.
    */
   canChange: () => boolean;
 };
@@ -73,6 +78,7 @@ export function ManageTracksPanel({
   sortForm,
   onOpenTrackSettings,
   onOpenTrackSetSettings,
+  locked,
   canChange,
 }: ManageTracksPanelProps) {
   const useTrackStore = trackStore;
@@ -115,6 +121,11 @@ export function ManageTracksPanel({
     return result.ok;
   };
   const remove = (trackIds: readonly string[]) => {
+    if (!canChange())
+      return report({
+        ok: false,
+        error: "An agent has control of the session, so the tracks stay.",
+      });
     const names = trackIds.map(title);
     const result = removeTracks(trackStore, trackIds);
     if (!result.ok) return report(result);
@@ -252,6 +263,7 @@ export function ManageTracksPanel({
         )}
         {blocks.length > 0 ? (
           <List
+            key={locked ? "locked" : "free"}
             ref={listRef}
             aria-label="Session tracks"
             // Takes focus when no shown row can take over from one that left.

@@ -13,7 +13,7 @@
 - `manage-set-actions` renames a set from the name field at the top of its `Actions for track set <name>` menu (applies as typed), ungroups it with `Ungroup`, or removes it with its tracks with `Remove set and its tracks`, after a confirmation.
 - `manage-pin` pins or unpins a track with its pin button (`Pin <title>` / `Unpin <title>`), which fills while pinned. A track in a set pins with its whole set (`Pin <title> with its track set`), as does the set's own pin button (`Pin track set <name>`).
 - `manage-remove` removes a track with `Remove from session` in its `Actions for track <title>` menu, and a set with its tracks from the set's menu after a confirmation. There is no way to remove every track at once, so the ruler can't go by accident. A notice reads `Removed “<title>” from the session.` (or `Removed N tracks from the session.`) with `Undo`, which puts the tracks back where they were, in their sets, hidden if they were. Removing a track closes its settings tab.
-- `manage-lock` dims the tab and makes it inert while the agent holds control; Undo then leaves the tracks removed and says so.
+- `manage-lock` dims the tab and makes it inert while the agent holds control, and closes any open track or set menu or removal confirmation, so none can change the session under the agent; Undo then leaves the tracks removed and says so.
 
 ## How to get to it (user POV)
 
