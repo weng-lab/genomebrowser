@@ -106,10 +106,11 @@ function sessionTracks(
     add(rows) {
       if (!open()) return false;
       const title = library ? libraryTrackSetTitle(rows.map(({ id }) => id)) : undefined;
+      const tracks = rows.map(({ entry }) => ({ entry, library }));
       const outcome = loadTracks(
         session.trackStore,
-        rows.map(({ entry }) => ({ entry, library })),
-        title === undefined ? undefined : { title },
+        tracks,
+        title === undefined ? [] : [{ title, tracks }],
       );
       const added = outcome.ok && outcome.ids.length > 0 ? outcome : undefined;
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.

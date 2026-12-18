@@ -371,6 +371,23 @@ it("rejects unknown, server-only, invalid, and expired commands on the tab strea
       params: { region: { chromosome: "chr1", start: 1000, end: 2000 } },
     }),
   );
+  // Account commands run on the server too, as does adding collection tracks.
+  await act(async () =>
+    latest().send({
+      commandId,
+      name: "list_collections",
+      expiresAt: Date.now() + 5000,
+      params: {},
+    }),
+  );
+  await act(async () =>
+    latest().send({
+      commandId,
+      name: "add_collection_tracks",
+      expiresAt: Date.now() + 5000,
+      params: { trackIds: ["gencode-genes::gencode-40-comprehensive"] },
+    }),
+  );
   await act(async () =>
     latest().send({
       commandId,
@@ -380,10 +397,10 @@ it("rejects unknown, server-only, invalid, and expired commands on the tab strea
     }),
   );
   await addTracks([{ url: `${dataHost}/signal.bw` }], Date.now() - 1000);
-  expect(server.replies).toHaveBeenCalledTimes(3);
-  expect(reply(0).result).toMatchObject({ ok: false, code: "UNKNOWN_COMMAND" });
-  expect(reply(1).result).toMatchObject({ ok: false, code: "UNKNOWN_COMMAND" });
-  expect(reply(2).result).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
+  expect(server.replies).toHaveBeenCalledTimes(5);
+  for (const index of [0, 1, 2, 3])
+    expect(reply(index).result).toMatchObject({ ok: false, code: "UNKNOWN_COMMAND" });
+  expect(reply(4).result).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
   expect(savedTracks().map(({ base }) => base.title)).toEqual(startingTitles);
 });
 
