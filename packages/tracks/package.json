@@ -88,6 +88,10 @@
       "types": "./dist/src/dgv/index.d.ts",
       "import": "./dist/dgv.js"
     },
+    "./hgnc": {
+      "types": "./dist/src/hgnc/index.d.ts",
+      "import": "./dist/hgnc.js"
+    },
     "./gwas": {
       "types": "./dist/src/gwas/index.d.ts",
       "import": "./dist/gwas.js"
