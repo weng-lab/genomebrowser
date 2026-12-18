@@ -82,7 +82,30 @@ gcloud iam service-accounts add-iam-policy-binding \
 
 The instance needs a public IP but no authorized networks, since the connector authorizes connections through Google. Create the database and a login for the app in the Cloud SQL console, then [apply the migrations](#apply-migrations).
 
-The app's login reads and writes the `sessions`, `account_settings`, and `agent_threads` tables. If another user creates them, grant access, for example `GRANT SELECT, INSERT, UPDATE, DELETE ON sessions, account_settings, agent_threads TO app_user;`. Migrations need a login that may change the schema and use the `drizzle` schema, where Drizzle records applied migrations.
+Migrations need a login that may change the schema and use the `drizzle` schema, where Drizzle records applied migrations. Run every migration as this one login, including any applied in Cloud SQL Studio, so that it owns every table. A later migration can change only a table its login owns, and the grants below cover only what the migration login owns.
+
+If the app connects with a different login, that login needs access to every table and sequence the migrations create, now and in later migrations. First check that the migration login owns every table:
+
+```sql
+SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'public';
+```
+
+If another login owns a table, sign in as that login and give the table to the migration login. This moves the table's sequences with it. The owner must be a member of the migration login's role, or this fails with `must be able to SET ROLE`:
+
+```sql
+ALTER TABLE <table> OWNER TO <migration login>;
+```
+
+Then run this once in each database as the migration login, with the app's login in place of `app_user`:
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_user;
+GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO app_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO app_user;
+```
+
+The first two cover what exists. If another login owns any table, they fail with `permission denied` and grant nothing. The last two cover only what the migration login creates later, so a migration that adds a table needs no grant of its own as long as the migration login runs it. Without the sequence grants, the app can read a table whose rows a sequence numbers, such as a collection's tracks, but can't add to it.
 
 ## Clerk
 
@@ -107,6 +130,14 @@ Set `SCREEN_API_KEY` to a key for the lab's GraphQL gateway, from [console.wengl
 
 Builds do not run migrations. Preview and Production have separate databases, so apply reviewed migrations to both before deploying code that needs them. A migration takes effect at once for every deployment using that database, so prefer changes the deployed code tolerates, such as adding columns.
 
+A database that misses a migration breaks whatever needs it, such as creating sessions. To see which migrations a database has, run this through the proxy or in Cloud SQL Studio:
+
+```sql
+SELECT id, created_at FROM drizzle.__drizzle_migrations ORDER BY created_at;
+```
+
+Each row's `created_at` is a migration's `when` in `apps/web/drizzle/meta/_journal.json`. A journal entry with no row is missing. `db:migrate` applies, in order, every missing migration newer than the newest row. It skips a missing migration older than the newest row and still reports success, so apply that one by hand, as in [Apply migrations in the Cloud SQL console](#apply-migrations-in-the-cloud-sql-console). A gap like this comes from applying migrations out of order, such as one by hand before an earlier one, or one branch's migration on Preview before an older one from another branch.
+
 ### Install the tools
 
 Migrations connect through the Cloud SQL Auth Proxy, which uses your Google account. Install the [Google Cloud CLI](https://docs.cloud.google.com/sdk/docs/install), then sign in, select the project, and install the proxy:
@@ -129,10 +160,15 @@ Start the proxy and leave it running:
 cloud-sql-proxy --address=127.0.0.1 --port=55433 INSTANCE_CONNECTION_NAME
 ```
 
-One running proxy serves both databases on the instance. In another terminal, from the repository root, run the migrations with a login allowed to change the schema. The prompts keep the password out of your shell history. URL-encode special characters in the password, such as `@` as `%40`, because it becomes part of a URL. Setting `DATABASE_URL` on the command overrides `.env.local`, so the migration cannot reach your local database by mistake:
+One running proxy serves both databases on the instance. In another terminal, from the repository root, run the migrations with a login allowed to change the schema. First answer the prompts, which keep the password out of your shell history and work in zsh, the macOS default, and bash. Run this line on its own: pasted with the lines after it, `read` takes the next line as its answer. URL-encode special characters in the password, such as `@` as `%40`, because it becomes part of a URL:
 
 ```sh
-read -rp 'Database: ' DBNAME; read -rp 'DB user: ' DBUSER; read -rsp 'DB password: ' DBPW; echo
+printf 'Database: '; read -r DBNAME; printf 'DB user: '; read -r DBUSER; printf 'DB password: '; read -rs DBPW; echo
+```
+
+Then migrate, and forget the answers. Setting `DATABASE_URL` on the command overrides `.env.local`, so the migration cannot reach your local database by mistake:
+
+```sh
 DATABASE_URL="postgres://${DBUSER}:${DBPW}@127.0.0.1:55433/${DBNAME}" pnpm web db:migrate
 unset DBNAME DBUSER DBPW
 ```
@@ -154,20 +190,20 @@ INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
 VALUES ('<sha256 of the file>', <when from the journal>);
 ```
 
-Run the migration and the insert in one transaction, as a user that owns the tables.
+Run the migration and the insert in one transaction, signed in as the migration login. Apply missing migrations in journal order: once a newer one is recorded, `db:migrate` skips any older one still missing.
 
 ## Before real users
 
 Set these on Production only and leave Preview on the development resources.
 
-1. **Database.** Production already has its own database. Give it a login with only the privileges the app needs, and move it to a production instance unless this one is sized and backed up for production. Check the instance's connection limit against expected traffic: each server process holds up to five connections.
+1. **Database.** Production already has its own database. Give it a login with only the privileges the app needs ([Create a database](#create-a-database) lists the grants), and move it to a production instance unless this one is sized and backed up for production. Check the instance's connection limit against expected traffic: each server process holds up to five connections.
 2. **Google access.** Create a production service account with `roles/cloudsql.client`, grant `roles/iam.workloadIdentityUser` on it to `owner:TEAM_SLUG:project:genomebrowser:environment:production`, and remove that subject from the development service account.
 3. **Clerk.** Serve Production on a `wenglab.org` subdomain, configure sign-in methods on the production instance, and switch Production to its keys. Sessions belong to Clerk user IDs, so users on the production instance won't own beta sessions saved under the development instance.
 4. **Access.** Decide whether Production stays behind Vercel Authentication or opens to the public.
 
 ## Check a deployment
 
-Open the deployment, sign in, create a session, change the region, then reload and reopen it. Deployments are behind Vercel Authentication, so viewers need a Vercel team login. If the app shows that saved sessions are unavailable, open the deployment's runtime logs in the Vercel dashboard and find the `Session request failed` errors for `/api/sessions`.
+Open the deployment, sign in, create a session, change the region, then reload and reopen it. Then open Collections, open a Library collection, and copy a track to a new collection, which writes to the collections tables. Deployments are behind Vercel Authentication, so viewers need a Vercel team login. If the app shows that saved sessions are unavailable, open the deployment's runtime logs in the Vercel dashboard and find the `Session request failed` errors for `/api/sessions`.
 
 To check remote control, open a session with remote control on, open AI Assist from the title row, and confirm it shows Connected. If it keeps reconnecting, find `Remote control request failed` or `Command relay Redis error` in the runtime logs for `/api/sessions/<id>/commands`.
 
@@ -179,7 +215,7 @@ To check remote control, open a session with remote control on, open AI Assist f
 | `Permission 'iam.serviceAccounts.getAccessToken' denied`                | No `roles/iam.workloadIdentityUser` binding for this environment's subject. Add the binding.                |
 | `password authentication failed`                                        | `DB_USER` or `DB_PASSWORD` is wrong.                                                                        |
 | `column … does not exist` or `relation … does not exist`                | The database schema is behind the code. Apply the migrations.                                               |
-| `permission denied for table …`                                         | The app's login lacks grants on a table. Grant access as the table owner.                                   |
+| `permission denied for table …`                                         | The app's login lacks grants. Check the table's owner, then see [Create a database](#create-a-database).    |
 | `REDIS_URL must be set for agent commands`                              | `REDIS_URL` is missing for that environment. Set it and redeploy.                                           |
 | Gene search says it is not available; `/api/screen-graphql` answers 503 | `SCREEN_API_KEY` is missing for that environment. Set it and redeploy.                                      |
 
