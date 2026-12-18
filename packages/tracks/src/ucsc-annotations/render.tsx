@@ -12,7 +12,7 @@ import {
   useTrackHeight,
 } from "../shared/layout";
 import { intersectsVisibleRegion } from "../shared/viewport";
-import { UcscAnnotationDetails } from "./details";
+import { UcscAnnotationDialog } from "./details";
 import type { UcscAnnotationData } from "./fetch";
 import { annotationColor, annotationLabel, duplicationShade } from "./presentation";
 import type { UcscAnnotation, UcscAnnotationConfig } from "./schema";
@@ -135,7 +135,7 @@ function AnnotationRows({
           {message}
         </TrackLabel>
       )}
-      {selected && <UcscAnnotationDetails item={selected} onClose={close} />}
+      {selected && <UcscAnnotationDialog item={selected} onClose={close} />}
     </g>
   );
 }

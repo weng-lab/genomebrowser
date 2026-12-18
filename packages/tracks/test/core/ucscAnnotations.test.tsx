@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { hg38 } from "@weng-lab/genomebrowser";
+import { hg38, type FeatureDetailsHost } from "@weng-lab/genomebrowser";
 import {
   ucscAnnotationModule,
   type UcscAnnotationDataset,
   type UcscAnnotationDisplay,
 } from "@weng-lab/genomebrowser-tracks/ucsc-annotations";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { exportTrackSvg } from "../exportTrackSvg";
 import { singleRecordBigBed } from "../fixtures/bigBed";
 import { serveRanges } from "../fixtures/rangeHost";
@@ -93,13 +93,18 @@ function fetchData(dataset: UcscAnnotationDataset, renderRegion = region) {
   });
 }
 
-function mount(dataset: UcscAnnotationDataset, display: UcscAnnotationDisplay) {
+function mount(
+  dataset: UcscAnnotationDataset,
+  display: UcscAnnotationDisplay,
+  featureDetails?: FeatureDetailsHost,
+) {
   serve(dataset);
   return mountTrack({
     module: ucscAnnotationModule,
     track: trackInput(dataset, display),
     region,
     assembly: hg38,
+    featureDetails,
   });
 }
 
@@ -160,6 +165,29 @@ it.each(["pack", "full"] as const)(
     expect(view.content.querySelector('[aria-label="scaffold"]')).not.toBeNull();
   },
 );
+
+it("opens the selected annotation in the host's details panel", async () => {
+  const panel = document.createElement("div");
+  document.body.append(panel);
+  onTestFinished(() => panel.remove());
+  const onOpen = vi.fn<FeatureDetailsHost["onOpen"]>();
+  const view = await mount("gap", "pack", { onOpen, containers: new Map([["gap", panel]]) });
+
+  await view.click(view.content.querySelector('[aria-label="scaffold"]')!);
+
+  expect(onOpen).toHaveBeenCalledExactlyOnceWith("gap");
+  expect(panel.querySelector("h2")?.textContent).toBe("scaffold");
+  expect(panel.textContent).toContain("chr1:101–200");
+  expect(panel.textContent).toContain("AGP component");
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it("opens the annotation dialog when embedded without a feature details host", async () => {
+  const view = await mount("gap", "pack");
+  await view.click(view.content.querySelector('[aria-label="scaffold"]')!);
+
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("AGP component");
+});
 
 it("reports an out-of-range row limit and saves the maximum valid value", async () => {
   const view = await mount("gap", "pack");

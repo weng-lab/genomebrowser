@@ -1,5 +1,5 @@
 import { defineTrackModule, type ModuleCreateInput } from "@weng-lab/genomebrowser";
-import { UcscAnnotationTooltip } from "./details";
+import { UcscAnnotationDetails, UcscAnnotationTooltip } from "./details";
 import { fetchUcscAnnotations } from "./fetch";
 import {
   DenseUcscAnnotation,
@@ -23,6 +23,7 @@ export const ucscAnnotationModule = defineTrackModule<UcscAnnotation>()({
   },
   settingsComponent: UcscAnnotationSettings,
   tooltipComponent: UcscAnnotationTooltip,
+  detailsComponent: UcscAnnotationDetails,
 });
 
 export type { UcscAnnotation, UcscAnnotationConfig, UcscAnnotationDataset } from "./schema";
