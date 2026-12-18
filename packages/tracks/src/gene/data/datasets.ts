@@ -113,6 +113,14 @@ export const geneDatasets = [
     url: "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.basic.annotation.bb",
   },
   {
+    id: "gencode-v50-comprehensive",
+    assembly: "hg38",
+    variant: "comprehensive",
+    version: 50,
+    release: "50",
+    url: "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.comprehensive.annotation.bb",
+  },
+  {
     id: "gencode-vM25-basic",
     assembly: "mm10",
     variant: "basic",

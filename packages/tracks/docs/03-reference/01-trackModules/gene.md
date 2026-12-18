@@ -87,7 +87,7 @@ const tracks = getGeneDatasetsForAssembly(mm10.id).map((dataset) =>
 );
 ```
 
-The mm10 catalog contains GENCODE M25 basic and comprehensive annotations for GRCm38. The hg38 catalog contains human releases 29, 40, 46–49 in both variants and release 50 basic. Newer mouse releases on GRCm39/mm39 are not included.
+The mm10 catalog contains GENCODE M25 basic and comprehensive annotations for GRCm38. The hg38 catalog contains basic and comprehensive annotations for human releases 29, 40, and 46–50. Newer mouse releases on GRCm39/mm39 are not included.
 
 Unknown assembly IDs, including mm39, return an empty array; host settings display an unavailable-datasets message. IDs match exactly: use `mm10`, not `GRCm38`.
 

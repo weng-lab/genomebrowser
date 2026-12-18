@@ -8,6 +8,7 @@ import {
   loadLibraryFile,
   readLibraryCollection,
 } from "../features/collections/library";
+import { pathView, viewPath } from "../features/collections/routes";
 import { trackFile } from "../features/collections/trackFile";
 
 type LibraryFile = {
@@ -42,6 +43,21 @@ describe("Library", () => {
         trackCount: read.tracks.length,
       });
     }
+  });
+
+  it.each([
+    ["gencode/gencode-genes", "gene-annotations/gencode-genes"],
+    ["ucsc/mane", "gene-annotations/mane"],
+    ["ucsc/ncbi-refseq", "gene-annotations/ncbi-refseq"],
+    ["ucsc/dgv-plus", "variants-and-associations/dgv-plus"],
+    ["ucsc/gwas-catalog", "variants-and-associations/gwas-catalog"],
+    ["ucsc/ucsc-assembly-repeats", "ucsc-assembly-repeats"],
+  ])("resolves the old Library path %s to %s", (previous, current) => {
+    const base = "/collections/library";
+    const view = pathView(`${base}/${previous}`);
+    expect(view.kind).toBe("libraryCollection");
+    expect(viewPath(view)).toBe(`${base}/${current}`);
+    expect(pathView(`${base}/${current}`)).toEqual(view);
   });
 
   it("names each track by its qualified track ID", async () => {

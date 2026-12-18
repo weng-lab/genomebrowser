@@ -2,8 +2,8 @@
   "version": 1,
   "assembly": "hg38",
   "id": "gencode-genes",
-  "label": "Gene annotations",
-  "description": "GENCODE gene annotations: release 50's basic set and release 40's comprehensive set.",
+  "label": "GENCODE",
+  "description": "Human GENCODE basic and comprehensive gene annotations for hg38, releases 29, 40, and 46–50.",
   "tracks": [
     {
       "type": "gene",
@@ -17,7 +17,169 @@
       "config": {
         "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.basic.annotation.bb"
       },
-      "metadata": { "Source": "GENCODE" }
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-50-comprehensive",
+        "title": "GENCODE 50 comprehensive",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.comprehensive.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-49-basic",
+        "title": "GENCODE 49 basic",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v49.basic.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-49-comprehensive",
+        "title": "GENCODE 49 comprehensive",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v49.comprehensive.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-48-basic",
+        "title": "GENCODE 48 basic",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v48.basic.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-48-comprehensive",
+        "title": "GENCODE 48 comprehensive",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v48.comprehensive.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-47-basic",
+        "title": "GENCODE 47 basic",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v47.basic.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-47-comprehensive",
+        "title": "GENCODE 47 comprehensive",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v47.comprehensive.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-46-basic",
+        "title": "GENCODE 46 basic",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v46.basic.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-46-comprehensive",
+        "title": "GENCODE 46 comprehensive",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v46.comprehensive.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-40-basic",
+        "title": "GENCODE 40 basic",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v40.basic.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
     },
     {
       "type": "gene",
@@ -31,7 +193,41 @@
       "config": {
         "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v40.comprehensive.annotation.bb"
       },
-      "metadata": { "Source": "GENCODE" }
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-29-basic",
+        "title": "GENCODE 29 basic",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v29.basic.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-29-comprehensive",
+        "title": "GENCODE 29 comprehensive",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v29.comprehensive.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE"
+      }
     }
   ]
 }

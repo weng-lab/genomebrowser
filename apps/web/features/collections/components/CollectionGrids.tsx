@@ -613,8 +613,8 @@ export function LibraryGrid({
       flex: 1,
       minWidth: 120,
       type: "singleSelect",
-      valueOptions: valuesOf(collections, ({ group }) => group.name),
-      valueGetter: (_, row) => row.group.name,
+      valueOptions: valuesOf(collections, ({ group }) => group?.name ?? ""),
+      valueGetter: (_, row) => row.group?.name ?? "",
     });
   columns.push(
     { field: "description", headerName: "Description", flex: 3, minWidth: 240 },

@@ -83,7 +83,7 @@ function shownView(
   const library = libraryCollections(assembly);
   if (chosen.kind === "libraryCollection" && !library.some(({ id }) => id === chosen.id))
     return { kind: "library" };
-  if (chosen.kind === "libraryGroup" && !library.some(({ group }) => group.id === chosen.id))
+  if (chosen.kind === "libraryGroup" && !library.some(({ group }) => group?.id === chosen.id))
     return { kind: "library" };
   const gone =
     chosen.kind === "collection" &&
