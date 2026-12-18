@@ -13,7 +13,6 @@ import {
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { rowListSx } from "../../../../shared/ui/rowList";
-import { DeleteAllButton } from "../../../../shared/ui/DeleteAllButton";
 import { EmptyState } from "../../../../shared/ui/EmptyState";
 import { SectionHeader } from "../../../../shared/ui/SectionHeader";
 import { StatusSnackbar } from "../../../../shared/ui/StatusSnackbar";
@@ -26,6 +25,7 @@ import {
   removeTracks,
   restoreTracks,
   takeOutOfTrackSet,
+  togglePinned,
   type RemovedTracks,
   type TrackListResult,
 } from "../trackList";
@@ -63,8 +63,9 @@ const selectLabels = (state: TrackStore) =>
 
 /**
  * The open session's tracks, in browser order, with each track set's tracks under it: sort
- * them, group them in new sets, move them into and out of sets, hide or show them, open their
- * settings, and remove them from the session, one, a set, or all at once, with Undo.
+ * them, group them in new sets, move them into and out of sets, hide or show and pin or unpin
+ * them, open their settings, and remove one or a set from the session, with Undo. Nothing
+ * removes every track at once, which would take the ruler too.
  */
 export function ManageTracksPanel({
   trackStore,
@@ -149,7 +150,8 @@ export function ManageTracksPanel({
       title={title(trackId)}
       color={labels.get(trackId)?.color}
       hidden={hidden.has(trackId)}
-      pinned={trackSet === undefined && pinned.has(trackId)}
+      // A track in a set pins with the whole set.
+      pinned={(trackSet?.trackIds ?? [trackId]).some((id) => pinned.has(id))}
       trackSet={trackSet}
       trackSets={trackSets}
       onOpenSettings={onOpenTrackSettings}
@@ -157,7 +159,11 @@ export function ManageTracksPanel({
         const result = trackStore.getState().setTrackVisibility(id, !value);
         report(result.ok ? result : { ok: false, error: result.error });
       }}
-      onRemove={(id) => remove([id])}
+      onTogglePinned={() => report(togglePinned(trackStore, trackSet?.trackIds ?? [trackId]))}
+      // From the row's menu, whose button goes with the row, so the list takes focus.
+      onRemove={(id) => {
+        if (remove([id])) listRef.current?.focus();
+      }}
       onMoveToSet={(id, setId) => report(moveToTrackSet(trackStore, id, setId))}
       onTakeOutOfSet={(id) => report(takeOutOfTrackSet(trackStore, id))}
       onNewSet={(id, opener) => setForm({ kind: "set", trackId: id, opener })}
@@ -225,7 +231,7 @@ export function ManageTracksPanel({
           <List
             ref={listRef}
             aria-label="Session tracks"
-            // Takes focus when a removed row's button had it.
+            // Takes focus when a removed row's menu had it.
             tabIndex={-1}
             disablePadding
             sx={{ ...rowListSx, mx: 0.5 }}
@@ -238,6 +244,7 @@ export function ManageTracksPanel({
                   pinned={blockPinned}
                   expanded={!collapsed.has(id)}
                   onToggle={() => toggleCollapsed(id)}
+                  onTogglePinned={() => report(togglePinned(trackStore, trackIds))}
                   onRename={(name) => trackStore.getState().updateTrackSet(id, { title: name })}
                   onToggleHidden={(value) => {
                     const result = trackStore.getState().updateTrackSet(id, { visible: !value });
@@ -265,16 +272,6 @@ export function ManageTracksPanel({
             />
           </Box>
         )}
-      </Box>
-      <Box sx={{ p: 1, pb: 1.5 }}>
-        <DeleteAllButton
-          label="Remove all tracks"
-          disabled={order.length === 0}
-          confirmTitle="Remove all tracks?"
-          confirmText="Every track and track set will be removed from this session. Undo puts them back."
-          confirmLabel="Remove all"
-          onDelete={() => remove(order)}
-        />
       </Box>
       <UndoSnackbar
         id={removal?.id}

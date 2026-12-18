@@ -1,6 +1,6 @@
 # Manage tracks
 
-`Manage tracks` lists every track in the open session, in browser order, with each track set's tracks under it, and lets the user sort them, group them in new track sets, move tracks into and out of sets, hide or show tracks and sets, open their settings, and remove a track, a set, or every track from the session, with Undo.
+`Manage tracks` lists every track in the open session, in browser order, with each track set's tracks under it, and lets the user sort them, group them in new track sets, move tracks into and out of sets, hide or show and pin or unpin tracks and sets, open their settings, and remove a track or a set from the session, with Undo.
 
 ## Sub-features
 
@@ -11,7 +11,8 @@
 - `manage-visibility` hides or shows a track (`Hide <title>` / `Show <title>`) or a whole set (`Hide track set <name>` / `Show track set <name>`) with its eye button. A hidden track's title fades.
 - `manage-settings` opens a track's settings tab by clicking its row, and a set's from its `Actions for track set <name>` menu's `Settings`. Manage tracks keeps itself when it opens them, so a settings tab opens beside it rather than replacing it.
 - `manage-set-actions` renames a set from the name field at the top of its `Actions for track set <name>` menu (applies as typed), ungroups it with `Ungroup`, or removes it with its tracks with `Remove set and its tracks`, after a confirmation.
-- `manage-remove` removes a track with its red `Remove <title> from the session` (trash) button, and every track with `Remove all tracks` at the foot of the tab after a confirmation. A notice reads `Removed “<title>” from the session.` (or `Removed N tracks from the session.`) with `Undo`, which puts the tracks back where they were, in their sets, hidden if they were. Removing a track closes its settings tab.
+- `manage-pin` pins or unpins a track with its pin button (`Pin <title>` / `Unpin <title>`), which fills while pinned. A track in a set pins with its whole set (`Pin <title> with its track set`), as does the set's own pin button (`Pin track set <name>`).
+- `manage-remove` removes a track with `Remove from session` in its `Actions for track <title>` menu, and a set with its tracks from the set's menu after a confirmation. There is no way to remove every track at once, so the ruler can't go by accident. A notice reads `Removed “<title>” from the session.` (or `Removed N tracks from the session.`) with `Undo`, which puts the tracks back where they were, in their sets, hidden if they were. Removing a track closes its settings tab.
 - `manage-lock` dims the tab and makes it inert while the agent holds control; Undo then leaves the tracks removed and says so.
 
 ## How to get to it (user POV)
@@ -30,7 +31,7 @@ Preconditions:
 - **Move a track out and back in.** Open `Actions for track Human cCREs` from the list (use the [opening wait](../SKILL.md#wait-for-mui-menus-and-popovers)) and choose `Take out of set`: the set ungroups, as it has one track left. Make the set again, then add a fourth track from the Tracks panel, open its menu in Manage tracks, choose `Move to set`, then `Annotations`, and confirm it joins the end of the set.
 - **Hide and show.** Click `Hide Human cCREs` and confirm the browser hides it and the row reads `Hidden`; click `Show Human cCREs`. Click `Hide track set Annotations` and confirm the set's tracks disappear from the browser; show it again.
 - **Open settings.** Click the `GENCODE 50 basic` row: a `GENCODE 50 basic` settings tab opens beside `Manage tracks`, which is still in the strip and no longer a preview.
-- **Remove and Undo.** Click `Remove GENCODE 50 basic from the session`: the row and the browser track go, and the notice reads `Removed “GENCODE 50 basic” from the session.` Click `Undo` and confirm it is back in the same place and set. Click `Remove all tracks`, confirm with `Remove all`, check `No tracks in this session`, then `Undo` and confirm every track and the set return. Wait for `All changes saved` and reload to confirm the final state persists.
+- **Remove and Undo.** Open `Actions for track GENCODE 50 basic` and choose `Remove from session`: the row and the browser track go, and the notice reads `Removed “GENCODE 50 basic” from the session.` Click `Undo` and confirm it is back in the same place and set. Wait for `All changes saved` and reload to confirm the final state persists.
 - **Proof.** Capture `verify-web.mjs screenshot manage-tracks/list` with a set expanded and `verify-web.mjs snapshot manage-tracks/list`, and check `verify-web.mjs browser errors` is empty.
 
 ## Gotchas

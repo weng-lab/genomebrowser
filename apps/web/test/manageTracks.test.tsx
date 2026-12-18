@@ -111,7 +111,8 @@ it("hides a track and removes it from the session, which Undo puts back", async 
   expect(button("Show Human cCREs")).not.toBeNull();
   await vi.waitFor(() => expect(saved().hiddenTrackIds).toEqual(["ccres"]));
 
-  await click(button("Remove GENCODE 50 basic from the session"));
+  await click(button("Actions for track GENCODE 50 basic"));
+  await click(withText('[role="menuitem"]', "Remove from session"));
   expect(rows()).toEqual(["Coordinates", "Human cCREs"]);
   await vi.waitFor(() => expect(savedTitles()).toEqual(["Coordinates", "Human cCREs"]));
   expect(document.body.textContent).toContain("Removed “GENCODE 50 basic” from the session.");
@@ -123,7 +124,7 @@ it("hides a track and removes it from the session, which Undo puts back", async 
   );
 });
 
-it("removes every track after asking, and opens a track's settings from its row", async () => {
+it("opens a track's settings from its row, and offers no way to remove every track", async () => {
   await open();
   await click(
     [...list()!.querySelectorAll(".MuiListItemButton-root")].find(
@@ -137,10 +138,28 @@ it("removes every track after asking, and opens a track's settings from its row"
   expect(withText('#right-panel [role="tab"]', "Manage tracks")).toBeTruthy();
 
   await click(withText('#right-panel [role="tab"]', "Manage tracks"));
-  await click(withText("button", "Remove all tracks"));
-  await click(withText('[role="dialog"] button', "Remove all"));
-  await vi.waitFor(() => expect(saved().tracks).toEqual([]));
-  expect(panel().textContent).toContain("No tracks in this session");
-  await click(withText("button", "Undo"));
-  await vi.waitFor(() => expect(savedTitles()).toHaveLength(3));
+  // One click shouldn't take the ruler and every other track with it.
+  expect(withText("#right-panel button", "Remove all tracks")).toBeUndefined();
+});
+
+it("pins a track, and a track in a set with its whole set", async () => {
+  await open();
+  await click(button("Pin Human cCREs"));
+  expect(button("Unpin Human cCREs")).not.toBeNull();
+  await vi.waitFor(() => expect(saved().pinnedTrackIds).toContain("ccres"));
+  await click(button("Unpin Human cCREs"));
+  await vi.waitFor(() => expect(saved().pinnedTrackIds).not.toContain("ccres"));
+
+  await click(button("New track set"));
+  const form = panel().querySelector<HTMLFormElement>('form[aria-label="New track set"]')!;
+  for (const label of form.querySelectorAll("label"))
+    if (label.textContent === "GENCODE 50 basic" || label.textContent === "Human cCREs")
+      await click(label.querySelector("input"));
+  await click(withText("button", "Create set"));
+  await click(button("Pin GENCODE 50 basic with its track set"));
+  expect(button("Unpin track set Track set 1")).not.toBeNull();
+  expect(button("Unpin Human cCREs with its track set")).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(saved().pinnedTrackIds).toEqual(expect.arrayContaining(["genes", "ccres"])),
+  );
 });

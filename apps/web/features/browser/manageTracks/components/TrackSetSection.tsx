@@ -1,6 +1,8 @@
 "use client";
 
 import FolderOff from "@mui/icons-material/FolderOff";
+import PushPin from "@mui/icons-material/PushPin";
+import PushPinOutlined from "@mui/icons-material/PushPinOutlined";
 import Settings from "@mui/icons-material/Settings";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
@@ -32,6 +34,8 @@ type TrackSetSectionProps = {
   children: ReactNode;
   onRename: (title: string) => void;
   onToggleHidden: (hidden: boolean) => void;
+  /** Pins or unpins every track in the set. */
+  onTogglePinned: () => void;
   onOpenSettings: () => void;
   onUngroup: () => void;
   /** Removes the set and every track in it from the session. */
@@ -40,7 +44,7 @@ type TrackSetSectionProps = {
 
 /**
  * A track set in Manage tracks: a gray header whose chevron and name collapse or expand it,
- * then its track count, a button that hides or shows it, and its actions. While expanded, its
+ * then its track count, buttons that hide or show it and pin or unpin it, and its actions. While expanded, its
  * tracks follow, inside an outline that holds them together.
  */
 export function TrackSetSection({
@@ -50,6 +54,7 @@ export function TrackSetSection({
   onToggle,
   children,
   onToggleHidden,
+  onTogglePinned,
   ...actions
 }: TrackSetSectionProps) {
   const theme = useTheme();
@@ -81,6 +86,14 @@ export function TrackSetSection({
             onClick={() => onToggleHidden(!hidden)}
           >
             {hidden ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+          </IconButton>
+          <IconButton
+            size="small"
+            label={`${pinned ? "Unpin" : "Pin"} track set ${trackSet.title}`}
+            tone="primary"
+            onClick={onTogglePinned}
+          >
+            {pinned ? <PushPin fontSize="small" /> : <PushPinOutlined fontSize="small" />}
           </IconButton>
           <TrackSetActions trackSet={trackSet} {...actions} />
         </>

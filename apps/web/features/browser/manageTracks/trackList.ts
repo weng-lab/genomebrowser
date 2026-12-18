@@ -72,6 +72,25 @@ export function takeOutOfTrackSet(
 }
 
 /**
+ * Unpins `trackIds` if any of them is pinned, and otherwise pins them all, in browser order.
+ * Pass a set's tracks together, as the browser pins a set as a whole.
+ */
+export function togglePinned(
+  trackStore: TrackStoreInstance,
+  trackIds: readonly string[],
+): TrackListResult {
+  const state = trackStore.getState();
+  const members = new Set(trackIds);
+  const pinned = state.pinnedTrackIds.some((id) => members.has(id));
+  const result = state.setPinnedTrackIds(
+    pinned
+      ? state.pinnedTrackIds.filter((id) => !members.has(id))
+      : [...state.pinnedTrackIds, ...state.order.filter((id) => members.has(id))],
+  );
+  return result.ok ? done : { ok: false, error: result.error };
+}
+
+/**
  * What removing tracks took, so Undo can put them back: the tracks, the order they had, the
  * sets they were in as those were, and which of their tracks were hidden.
  */

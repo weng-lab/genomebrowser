@@ -2,9 +2,10 @@
 
 import ChevronRight from "@mui/icons-material/ChevronRight";
 import CreateNewFolder from "@mui/icons-material/CreateNewFolder";
-import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import Folder from "@mui/icons-material/Folder";
 import FolderOff from "@mui/icons-material/FolderOff";
+import PushPin from "@mui/icons-material/PushPin";
+import PushPinOutlined from "@mui/icons-material/PushPinOutlined";
 import Settings from "@mui/icons-material/Settings";
 import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
@@ -30,6 +31,7 @@ export type TrackRowProps = {
   color: string | undefined;
   /** Hidden on its own, apart from any set it is in. */
   hidden: boolean;
+  /** Pinned, on its own or with its set. */
   pinned: boolean;
   /** The set it is in, if any. */
   trackSet: TrackSet | undefined;
@@ -37,6 +39,8 @@ export type TrackRowProps = {
   trackSets: readonly TrackSet[];
   onOpenSettings: (trackId: string) => void;
   onToggleHidden: (trackId: string, hidden: boolean) => void;
+  /** Pins or unpins the track, or its whole set if it is in one. */
+  onTogglePinned: () => void;
   onRemove: (trackId: string) => void;
   onMoveToSet: (trackId: string, trackSetId: string) => void;
   onTakeOutOfSet: (trackId: string) => void;
@@ -45,13 +49,15 @@ export type TrackRowProps = {
 };
 
 /**
- * A track in Manage tracks: its color and title, and whether it is pinned or hidden. Clicking it opens its
- * settings. Its buttons hide or show it and remove it from the session; its menu moves it into
- * or out of a set.
+ * A track in Manage tracks: its color and title, and whether it is pinned or hidden. Clicking
+ * it opens its settings. Its buttons hide or show it and pin or unpin it, with its set if it is
+ * in one; its menu moves it into or out of a set and removes it from the session.
  */
 export function TrackRow(props: TrackRowProps) {
-  const { id, title, color, hidden, pinned, onOpenSettings, onToggleHidden, onRemove } = props;
-  const status = [pinned && "Pinned", hidden && "Hidden"].filter(Boolean).join(" · ");
+  const { id, title, color, hidden, pinned, trackSet, onOpenSettings, onToggleHidden } = props;
+  // A set's header says when the set is pinned, so its tracks don't repeat it.
+  const status = [pinned && !trackSet && "Pinned", hidden && "Hidden"].filter(Boolean).join(" · ");
+  const pinTarget = trackSet ? `${title} with its track set` : title;
   return (
     <ListItem
       disablePadding
@@ -67,11 +73,11 @@ export function TrackRow(props: TrackRowProps) {
           </IconButton>
           <IconButton
             size="small"
-            label={`Remove ${title} from the session`}
-            tone="danger"
-            onClick={() => onRemove(id)}
+            label={`${pinned ? "Unpin" : "Pin"} ${pinTarget}`}
+            tone="primary"
+            onClick={props.onTogglePinned}
           >
-            <DeleteOutline fontSize="small" />
+            {pinned ? <PushPin fontSize="small" /> : <PushPinOutlined fontSize="small" />}
           </IconButton>
           <TrackActions {...props} />
         </Box>
@@ -98,7 +104,10 @@ export function TrackRow(props: TrackRowProps) {
   );
 }
 
-/** A track's more-actions button and menu: its settings, and moving it between sets. */
+/**
+ * A track's more-actions button and menu: its settings, moving it between sets, and removing it
+ * from the session.
+ */
 function TrackActions({
   id,
   title,
@@ -108,6 +117,7 @@ function TrackActions({
   onMoveToSet,
   onTakeOutOfSet,
   onNewSet,
+  onRemove,
 }: TrackRowProps) {
   const label = `Actions for track ${title}`;
   return (
@@ -124,6 +134,7 @@ function TrackActions({
           onMoveToSet={(trackSetId) => onMoveToSet(id, trackSetId)}
           onTakeOutOfSet={() => onTakeOutOfSet(id)}
           onNewSet={() => onNewSet(id, opener)}
+          onRemove={() => onRemove(id)}
         />
       )}
     </ActionsPopover>
@@ -140,6 +151,7 @@ function TrackMenu({
   onMoveToSet,
   onTakeOutOfSet,
   onNewSet,
+  onRemove,
 }: {
   label: string;
   close: () => void;
@@ -150,6 +162,7 @@ function TrackMenu({
   onMoveToSet: (trackSetId: string) => void;
   onTakeOutOfSet: () => void;
   onNewSet: () => void;
+  onRemove: () => void;
 }) {
   const [setsMenu, setSetsMenu] = useState<HTMLElement | null>(null);
   const act = (action: () => void) => () => {
@@ -197,6 +210,10 @@ function TrackMenu({
             <ListItemText primary="New set with this track" />
           </MenuItem>
         )}
+        <Divider />
+        <MenuItem onClick={act(onRemove)} sx={{ color: "error.main" }}>
+          <ListItemText primary="Remove from session" />
+        </MenuItem>
       </MenuList>
       <MenuSurface
         anchor={setsMenu}
