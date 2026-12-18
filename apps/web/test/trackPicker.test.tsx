@@ -92,10 +92,10 @@ it("adds Library tracks to the open session from the Tracks panel, skipping file
   await openTracksPanel();
 
   // Library groups start closed, and list their collections once opened.
-  expect(labeled("Open GENCODE in Collections")).toBeNull();
+  expect(document.body.textContent).not.toContain("Gene annotations");
   // The starter tracks show the same files as these Library tracks.
-  await expand("Gene Annotations");
   await expand("GENCODE");
+  await expand("Gene annotations");
   expect(labeled("Remove GENCODE 50 basic from the session")).not.toBeNull();
   expect(labeled("Add GENCODE 40 comprehensive to the session")).not.toBeNull();
   await expand("SCREEN");
@@ -129,7 +129,7 @@ it("adds every track of NCBI RefSeq as one track set, joining a member the sessi
       .snapshot.tracks.filter(({ base }) => titles.includes(base.title))
       .map(({ base }) => base.id);
   await openTracksPanel();
-  await expand("Gene Annotations");
+  await expand("UCSC");
   await expand("NCBI RefSeq");
 
   // One track goes in on its own.
@@ -189,8 +189,8 @@ it("removes a track from the session with its check, as the Collections page doe
   );
 
   // Two show the GENCODE 50 file, so it asks first.
-  await expand("Gene Annotations");
   await expand("GENCODE");
+  await expand("Gene annotations");
   const question = () => document.querySelector('[role="dialog"]');
   await click(labeled("Remove GENCODE 50 basic from the session"));
   expect(question()?.textContent).toContain("The session shows this file in 2 tracks");
@@ -215,15 +215,6 @@ it("links every collection and Library group to the Collections page", async () 
   await openTracksPanel();
   const opener = (name: string) => labeled(`Open ${name} in Collections`);
 
-  expect(opener("Gene Annotations")?.getAttribute("href")).toBe(
-    "/collections/library/gene-annotations",
-  );
-  expect(opener("Variants and Associations")?.getAttribute("href")).toBe(
-    "/collections/library/variants-and-associations",
-  );
-  expect(opener("Repeat annotations")?.getAttribute("href")).toBe(
-    "/collections/library/ucsc-assembly-repeats",
-  );
   expect(opener("MOHD")?.getAttribute("href")).toBe("/collections/library/mohd");
   await expand("ENCODE");
   expect(opener("Aggregate signals")?.getAttribute("href")).toBe(
@@ -294,11 +285,6 @@ it("searches Library collections that have not been opened, and adds what it fin
   await vi.waitFor(() => expect(button("Add 1 matching track")).toBeDefined());
   await click(button("Add 1 matching track"));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, dnase]));
-
-  await search("Segmental Duplications");
-  await vi.waitFor(() =>
-    expect(labeled("Add Segmental Duplications to the session")).not.toBeNull(),
-  );
 });
 
 it("saves copies of the session's file tracks to the default collection", async () => {

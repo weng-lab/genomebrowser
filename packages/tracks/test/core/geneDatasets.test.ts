@@ -38,7 +38,7 @@ describe("gene datasets", () => {
 
   it("returns only datasets configured for the requested assembly", () => {
     const hg38Datasets = getGeneDatasetsForAssembly("hg38");
-    expect(hg38Datasets).toHaveLength(14);
+    expect(hg38Datasets).toHaveLength(13);
     expect(hg38Datasets.map(({ variant, version }) => ({ variant, version }))).toEqual([
       { variant: "basic", version: 29 },
       { variant: "comprehensive", version: 29 },
@@ -53,7 +53,6 @@ describe("gene datasets", () => {
       { variant: "basic", version: 49 },
       { variant: "comprehensive", version: 49 },
       { variant: "basic", version: 50 },
-      { variant: "comprehensive", version: 50 },
     ]);
     expect(
       hg38Datasets.every((dataset) =>

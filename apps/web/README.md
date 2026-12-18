@@ -44,23 +44,23 @@ PostgreSQL holds the authoritative session. Tabs send their edits as section pat
 
 ## DGV Structural Variation
 
-In an hg38 session, open **Tracks** › **Library** › **Variants and Associations** › **DGV Structural Variation** and choose **Add all 3 tracks**. The set contains the merged regions, supporting variants, and Gold Standard variants. Each track has its own display, variant filter, and color settings. Select a variant to inspect the available study and sample information.
+In an hg38 session, open **Tracks** › **Library** › **UCSC** › **DGV Structural Variation** and choose **Add all 3 tracks**. The set contains the merged regions, supporting variants, and Gold Standard variants. Each track has its own display, variant filter, and color settings. Select a variant to inspect the available study and sample information.
 
 ## GWAS Catalog track
 
-GWAS Catalog is supplied through the Library with a predefined hg38 data source. In an hg38 session, open **Tracks** › **Library** › **Variants and Associations** › **GWAS Catalog** and add the track. Hover an association for its trait and p-value, or select it for study details. The track uses a [BigBed converted from the UCSC hg38 table](../../tools/gwas-catalog-to-bigbed/README.md).
+GWAS Catalog is supplied through the Library with a predefined hg38 data source. In an hg38 session, open **Tracks** › **Library** › **UCSC** › **GWAS Catalog** and add the track. Hover an association for its trait and p-value, or select it for study details. The track uses a [BigBed converted from the UCSC hg38 table](../../tools/gwas-catalog-to-bigbed/README.md).
 
 ## UCSC repeat annotations
 
-In an hg38 session, open **Tracks** › **Library** › **Repeat annotations** to add Simple Repeats, Gaps, and Segmental Duplications. Select an interval for its annotation details. The tracks use predefined [BigBeds converted from UCSC hg38 tables](../../tools/ucsc-annotations-to-bigbed/README.md).
+In an hg38 session, open **Tracks** › **Library** › **UCSC** › **Repeat annotations** to add Simple Repeats, Gaps, and Segmental Duplications. Select an interval for its annotation details. The tracks use predefined [BigBeds converted from UCSC hg38 tables](../../tools/ucsc-annotations-to-bigbed/README.md).
 
 ## HGNC
 
-In an hg38 session, open **Tracks** › **Library** › **Gene Annotations** › **HGNC**. Select an annotation for its approved name, aliases, locus type, and external database links. The track settings control labels, locus-type filters, color, and density.
+In an hg38 session, open **Tracks** › **Library** › **UCSC** › **HGNC**. Select an annotation for its approved name, aliases, locus type, and external database links. The track settings control labels, locus-type filters, color, and density.
 
 ## NCBI RefSeq tracks
 
-In an hg38 session, open **Tracks** and find **NCBI RefSeq** under **Library** › **Gene Annotations**.
+In an hg38 session, open **Tracks** and find **NCBI RefSeq** under **Library** › **UCSC**.
 Open it and click **Add all 2 tracks** to add RefSeq Curated and RefSeq All as a track set, or add either track on its own.
 Adding both at once from the Collections page groups them the same way.
 The set uses hosted BigGenePred files [generated from the UCSC hg38 tables](../../tools/refseq-to-biggenepred/README.md).

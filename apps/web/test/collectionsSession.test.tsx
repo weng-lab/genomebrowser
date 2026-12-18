@@ -145,7 +145,7 @@ it("names what it shows in the URL, moving a Library collection to its group's p
   await vi.waitFor(() => expect(document.querySelector("main h2")?.textContent).toBe("MOHD RNA"));
 
   // A group's arrow opens it without leaving the collection.
-  const gencode = await treeItem("Gene Annotations");
+  const gencode = await treeItem("GENCODE");
   await click(gencode.querySelector(".MuiTreeItem-iconContainer"));
   expect(gencode.getAttribute("aria-expanded")).toBe("true");
   expect(route.pathname()).toBe("/collections/library/mohd/mohd-rna");
@@ -166,7 +166,7 @@ it("names what it shows in the URL, moving a Library collection to its group's p
 
 it("adds and removes tracks from the In session column, with Undo and Open", async () => {
   const id = await visitWithSession(defaults());
-  await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
 
   // The column sits at the right, apart from the checkboxes. The starter GENCODE track shows the
   // same file as the Library's.
@@ -207,7 +207,7 @@ it("adds and removes tracks from the In session column, with Undo and Open", asy
 
 it("adds and removes the selected tracks, clearing the selection", async () => {
   const id = await visitWithSession(defaults());
-  await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
 
   await click(checkbox(gencode50));
   await click(checkbox(gencode40));
@@ -240,7 +240,7 @@ it("asks before removing a file the session shows in several tracks", async () =
     base: { ...gencode.base, id: "gencode-red", title: "Red GENCODE", color: "#ff0000" },
   };
   const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
-  await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
 
   await click(toggle(gencode50));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
@@ -268,7 +268,7 @@ it("ends a question about removing when another session opens, removing nothing"
   };
   const other = server.add("Other", { ...session, tracks: [...session.tracks, copy] });
   const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
-  await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
   await click(toggle(gencode50));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
     "The session shows this file in 2 tracks",
@@ -297,7 +297,7 @@ it("ends a question about removing when another session opens, removing nothing"
 it("says tracks can't be added without a session open", async () => {
   // Without a session there is no column, and nothing to add to.
   await visitCollections();
-  await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
   expect(headers()).not.toContain("In session");
   await click(checkbox(gencode40));
   expect(addButton()?.textContent).toBe("Add to session");

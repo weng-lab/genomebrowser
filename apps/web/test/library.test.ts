@@ -8,7 +8,6 @@ import {
   loadLibraryFile,
   readLibraryCollection,
 } from "../features/collections/library";
-import { pathView, viewPath } from "../features/collections/routes";
 import { trackFile } from "../features/collections/trackFile";
 
 type LibraryFile = {
@@ -45,25 +44,10 @@ describe("Library", () => {
     }
   });
 
-  it.each([
-    ["gencode/gencode-genes", "gene-annotations/gencode-genes"],
-    ["ucsc/mane", "gene-annotations/mane"],
-    ["ucsc/ncbi-refseq", "gene-annotations/ncbi-refseq"],
-    ["ucsc/dgv-plus", "variants-and-associations/dgv-plus"],
-    ["ucsc/gwas-catalog", "variants-and-associations/gwas-catalog"],
-    ["ucsc/ucsc-assembly-repeats", "ucsc-assembly-repeats"],
-  ])("resolves the old Library path %s to %s", (previous, current) => {
-    const base = "/collections/library";
-    const view = pathView(`${base}/${previous}`);
-    expect(view.kind).toBe("libraryCollection");
-    expect(viewPath(view)).toBe(`${base}/${current}`);
-    expect(pathView(`${base}/${current}`)).toEqual(view);
-  });
-
-  it("offers HGNC as a standalone hg38 annotation in Gene Annotations", async () => {
+  it("offers HGNC as a standalone hg38 annotation under UCSC", async () => {
     expect(libraryCollections("hg38").find(({ id }) => id === "hgnc")).toMatchObject({
       name: "HGNC",
-      group: { id: "gene-annotations" },
+      group: { id: "ucsc" },
       trackCount: 1,
     });
     expect(libraryCollections("mm10").some(({ id }) => id === "hgnc")).toBe(false);

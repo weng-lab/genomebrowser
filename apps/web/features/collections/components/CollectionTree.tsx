@@ -12,7 +12,7 @@ import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
 import { TreeItem, treeItemClasses } from "@mui/x-tree-view/TreeItem";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useCollections } from "../CollectionsProvider";
-import { libraryItems, type LibraryCollection } from "../library";
+import { libraryGroups } from "../library";
 import type { CollectionsView } from "../views";
 import { CollectionIcon } from "./CollectionGrids";
 
@@ -34,7 +34,7 @@ const itemId = (view: CollectionsView) => ("id" in view ? `${view.kind}:${view.i
 
 /**
  * Every place the page can show: the user's collections, then the Library's groups and their
- * collections, including collections directly under the Library. Each collection shows how many tracks it has; sections and groups show no count,
+ * collections. Each collection shows how many tracks it has; sections and groups show no count,
  * as a total of tracks there would read as a count of collections.
  */
 export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
@@ -47,21 +47,17 @@ export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
     count: tracks.length,
     icon: <CollectionIcon isDefault={isDefault} count={tracks.length} />,
   }));
-  const collectionItem = ({ id, name, trackCount }: LibraryCollection): Item => ({
-    view: { kind: "libraryCollection", id },
-    name,
-    count: trackCount,
-    icon: <CollectionIcon isDefault={false} count={trackCount} />,
-  });
-  const curated = libraryItems(assembly).map((item): Item => {
-    if (!("collections" in item)) return collectionItem(item);
-    return {
-      view: { kind: "libraryGroup", id: item.id },
-      name: item.name,
-      icon: <FolderOutlined fontSize="small" sx={{ color: "primary.dark" }} />,
-      children: item.collections.map(collectionItem),
-    };
-  });
+  const curated: Item[] = libraryGroups(assembly).map((group) => ({
+    view: { kind: "libraryGroup", id: group.id },
+    name: group.name,
+    icon: <FolderOutlined fontSize="small" sx={{ color: "primary.dark" }} />,
+    children: group.collections.map(({ id, name, trackCount }) => ({
+      view: { kind: "libraryCollection", id },
+      name,
+      count: trackCount,
+      icon: <CollectionIcon isDefault={false} count={trackCount} />,
+    })),
+  }));
   return (
     // The panel leaves scrolling to its content; an open group can be taller than the page.
     <Box

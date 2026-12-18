@@ -27,7 +27,7 @@ import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { maxSessionTracks } from "../../browser/limits";
 import { useCollections } from "../CollectionsProvider";
 import type { LibraryLoad } from "../collectionsStore";
-import { libraryCollections, libraryItems, type LibraryCollection } from "../library";
+import { libraryCollections, libraryGroups } from "../library";
 import { viewPath } from "../routes";
 import {
   addLabel,
@@ -199,47 +199,48 @@ function Sections({ session, search }: { session: OpenSession | undefined; searc
     listed: true,
     href: viewPath({ kind: "collection", id }),
   }));
-  const panelCollection = (collection: LibraryCollection): PanelCollection => {
-    const { id, name, description, trackCount } = collection;
-    const listed = fitsSession(collection);
-    const loaded = listed ? library[id] : undefined;
-    return {
-      id: `library:${id}`,
-      name,
-      description,
-      count: trackCount,
-      rows:
-        loaded?.status === "ready"
-          ? markInSession(searchTracks(loaded.tracks.map(trackRow), search), shared?.files)
-          : undefined,
-      status: loaded?.status,
-      session: shared,
-      listed,
-      // Library loads report failures in `library` and always resolve.
-      load: () => void loadLibrary([id]),
-      href: viewPath({ kind: "libraryCollection", id }),
-    };
-  };
+  const shelves: Shelf[] = libraryGroups(assembly).map((group) => ({
+    id: group.id,
+    name: group.name,
+    href: viewPath({ kind: "libraryGroup", id: group.id }),
+    collections: group.collections.map((collection) => {
+      const { id, name, description, trackCount } = collection;
+      const listed = fitsSession(collection);
+      const loaded = listed ? library[id] : undefined;
+      return {
+        id: `library:${id}`,
+        name,
+        description,
+        count: trackCount,
+        rows:
+          loaded?.status === "ready"
+            ? markInSession(searchTracks(loaded.tracks.map(trackRow), search), shared?.files)
+            : undefined,
+        status: loaded?.status,
+        session: shared,
+        listed,
+        // Library loads report failures in `library` and always resolve.
+        load: () => void loadLibrary([id]),
+        href: viewPath({ kind: "libraryCollection", id }),
+      };
+    }),
+  }));
   // A search leaves out the collections it finds nothing in, and opens the rest. One that
   // couldn't load stays, to try again. One whose tracks only the Collections page lists is
   // searched by name.
   const query = search.trim().toLowerCase();
-  const visible = ({ name, rows, status: load, listed }: PanelCollection) => {
-    if (!searching) return true;
-    return listed
-      ? (rows?.length ?? 0) > 0 || load === "failed"
-      : name.toLowerCase().includes(query);
-  };
-  const shownMine = mine.filter(visible);
-  const shownLibrary = libraryItems(assembly).flatMap<Shelf | PanelCollection>((item) => {
-    if (!("collections" in item)) return [panelCollection(item)].filter(visible);
-
-    const { id, name } = item;
-    const shown = item.collections.map(panelCollection).filter(visible);
-    return shown.length > 0
-      ? [{ id, name, href: viewPath({ kind: "libraryGroup", id }), collections: shown }]
-      : [];
-  });
+  const visible = (shown: PanelCollection[]) =>
+    searching
+      ? shown.filter(({ name, rows, status: load, listed }) =>
+          listed
+            ? (rows?.length ?? 0) > 0 || load === "failed"
+            : name.toLowerCase().includes(query),
+        )
+      : shown;
+  const shownMine = visible(mine);
+  const shownShelves = shelves
+    .map((shelf) => ({ ...shelf, collections: visible(shelf.collections) }))
+    .filter(({ collections: shown }) => shown.length > 0);
   const searchingLibrary =
     searching && Object.values(library).some(({ status: load }) => load === "loading");
   const props = { searching, onRemove: remove };
@@ -259,20 +260,16 @@ function Sections({ session, search }: { session: OpenSession | undefined; searc
       )}
       <SectionHeader title="Library" />
       {searchingLibrary && <LinearProgress aria-label="Searching the Library" sx={{ mx: 2 }} />}
-      {shownLibrary.length === 0 && !searchingLibrary && (
+      {shownShelves.length === 0 && !searchingLibrary && (
         <StatusMessage
           message={searching ? "Nothing matches." : "No collections yet."}
           sx={{ px: 2, py: 1 }}
         />
       )}
       <List dense disablePadding>
-        {shownLibrary.map((item) =>
-          "collections" in item ? (
-            <ShelfItem key={item.id} shelf={item} {...props} />
-          ) : (
-            <CollectionItem key={item.id} collection={item} depth={0} {...props} />
-          ),
-        )}
+        {shownShelves.map((shelf) => (
+          <ShelfItem key={shelf.id} shelf={shelf} {...props} />
+        ))}
       </List>
       <RemoveFromSessionDialog {...question} />
     </>

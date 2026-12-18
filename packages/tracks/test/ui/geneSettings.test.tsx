@@ -89,7 +89,7 @@ describe("Gene settings", () => {
     await settle(() => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
     expect(stored().config).toMatchObject({
-      url: "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.comprehensive.annotation.bb",
+      url: "https://users.wenglab.org/niship/gencodefiles/human.gencode.v49.comprehensive.annotation.bb",
       originalSourceUrl: "https://example.org/uncataloged.bb",
     });
 

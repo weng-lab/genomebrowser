@@ -37,10 +37,8 @@ export type LibraryCollection = {
    * track of the collection at once groups them in a track set named after it.
    */
   addsAsTrackSet?: true;
-  group?: LibraryGroup;
+  group: LibraryGroup;
 };
-
-type LibraryItem = LibraryCollection | (LibraryGroup & { collections: LibraryCollection[] });
 
 type IndexEntry = Omit<LibraryCollection, "group"> & {
   /** Its file, which the bundler keeps out of the page's code until asked for. */
@@ -48,14 +46,14 @@ type IndexEntry = Omit<LibraryCollection, "group"> & {
 };
 
 /**
- * The Library's groups and top-level collections, in the order the tree lists them, with what the
+ * The Library's groups, in the order the tree lists them, and their collections, with what the
  * page shows before a collection's tracks load. Library files are large, so each loads on its own
  * when needed. Groups are only for display: track IDs don't name them, so collections can move
  * between groups. Keep collection IDs stable: the Collections page's URLs name them. Add a file
  * here; a test checks each entry against its file. Generated collections, in a folder per source,
  * come with their own index, which their script writes.
  */
-const libraryIndex: (IndexEntry | (LibraryGroup & { collections: IndexEntry[] }))[] = [
+const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
   {
     id: "encode",
     name: "ENCODE",
@@ -72,17 +70,50 @@ const libraryIndex: (IndexEntry | (LibraryGroup & { collections: IndexEntry[] })
     ],
   },
   {
-    id: "gene-annotations",
-    name: "Gene Annotations",
+    id: "gencode",
+    name: "GENCODE",
     collections: [
       {
         id: "gencode-genes",
         assembly: "hg38",
-        name: "GENCODE",
+        name: "Gene annotations",
         description:
-          "Human GENCODE basic and comprehensive gene annotations for hg38, releases 29, 40, and 46–50.",
-        trackCount: 14,
+          "GENCODE gene annotations: release 50's basic set and release 40's comprehensive set.",
+        trackCount: 2,
         load: () => import("./library/gencode-genes.json"),
+      },
+    ],
+  },
+  { id: "mohd", name: "MOHD", collections: mohdCollections },
+  {
+    id: "ucsc",
+    name: "UCSC",
+    collections: [
+      {
+        id: "dgv-plus",
+        assembly: "hg38",
+        name: "DGV Structural Variation",
+        description:
+          "Merged regions, supporting variants, and Gold Standard variants from the Database of Genomic Variants.",
+        trackCount: 3,
+        addsAsTrackSet: true,
+        load: () => import("./library/dgv-plus.json"),
+      },
+      {
+        id: "gwas-catalog",
+        assembly: "hg38",
+        name: "GWAS Catalog",
+        description: "NHGRI-EBI GWAS Catalog associations from the UCSC hg38 table.",
+        trackCount: 1,
+        load: () => import("./library/gwas-catalog.json"),
+      },
+      {
+        id: "ucsc-assembly-repeats",
+        assembly: "hg38",
+        name: "Repeat annotations",
+        description: "UCSC hg38 Simple Repeats, Gaps, and Segmental Duplications.",
+        trackCount: 3,
+        load: () => import("./library/ucsc-assembly-repeats.json"),
       },
       {
         id: "mane",
@@ -112,39 +143,6 @@ const libraryIndex: (IndexEntry | (LibraryGroup & { collections: IndexEntry[] })
       },
     ],
   },
-  { id: "mohd", name: "MOHD", collections: mohdCollections },
-  {
-    id: "variants-and-associations",
-    name: "Variants and Associations",
-    collections: [
-      {
-        id: "dgv-plus",
-        assembly: "hg38",
-        name: "DGV Structural Variation",
-        description:
-          "Merged regions, supporting variants, and Gold Standard variants from the Database of Genomic Variants.",
-        trackCount: 3,
-        addsAsTrackSet: true,
-        load: () => import("./library/dgv-plus.json"),
-      },
-      {
-        id: "gwas-catalog",
-        assembly: "hg38",
-        name: "GWAS Catalog",
-        description: "NHGRI-EBI GWAS Catalog associations from the UCSC hg38 table.",
-        trackCount: 1,
-        load: () => import("./library/gwas-catalog.json"),
-      },
-    ],
-  },
-  {
-    id: "ucsc-assembly-repeats",
-    assembly: "hg38",
-    name: "Repeat annotations",
-    description: "UCSC hg38 Simple Repeats, Gaps, and Segmental Duplications.",
-    trackCount: 3,
-    load: () => import("./library/ucsc-assembly-repeats.json"),
-  },
   {
     id: "screen",
     name: "SCREEN",
@@ -168,27 +166,24 @@ export type LibraryTrack = { id: string; collectionId: string; entry: TrackEntry
 /** A Library track's qualified track ID: its collection's ID and its own, joined by `::`. */
 const libraryTrackId = (collectionId: string, entryId: string) => `${collectionId}::${entryId}`;
 
-/** The Library's tree items, for an assembly or every one. */
-export function libraryItems(assembly?: string): LibraryItem[] {
-  const matches = (entry: IndexEntry) => assembly === undefined || entry.assembly === assembly;
-  const collection = ({ load: _load, ...entry }: IndexEntry, group?: LibraryGroup) => ({
-    ...entry,
-    group,
-  });
-
-  return libraryIndex.flatMap<LibraryItem>((item) => {
-    if (!("collections" in item)) return matches(item) ? [collection(item)] : [];
-
-    const { collections, ...group } = item;
-    const shown = collections.filter(matches).map((entry) => collection(entry, group));
+/** The Library's groups that have collections for an assembly, each with those collections. */
+export function libraryGroups(assembly: string): (LibraryGroup & {
+  collections: LibraryCollection[];
+})[] {
+  return libraryIndex.flatMap(({ collections, ...group }) => {
+    const shown = collections
+      .filter((collection) => collection.assembly === assembly)
+      .map(({ load: _load, ...collection }) => ({ ...collection, group }));
     return shown.length > 0 ? [{ ...group, collections: shown }] : [];
   });
 }
 
 /** The Library's collections, for an assembly or every one, in the order the tree lists them. */
 export function libraryCollections(assembly?: string): LibraryCollection[] {
-  return libraryItems(assembly).flatMap((item) =>
-    "collections" in item ? item.collections : [item],
+  return libraryIndex.flatMap(({ collections, ...group }) =>
+    collections
+      .filter((collection) => assembly === undefined || collection.assembly === assembly)
+      .map(({ load: _load, ...collection }) => ({ ...collection, group })),
   );
 }
 
@@ -211,7 +206,7 @@ export function libraryTrackSetTitle(trackIds: readonly string[]): string | unde
 /** A Library collection's file as it is stored. Rejects for an ID the index doesn't list. */
 export async function loadLibraryFile(id: string): Promise<unknown> {
   const entry = libraryIndex
-    .flatMap((item) => ("collections" in item ? item.collections : [item]))
+    .flatMap(({ collections }) => collections)
     .find((each) => each.id === id);
   if (!entry) throw new Error(`No Library collection has the ID ${id}`);
   return (await entry.load()).default;

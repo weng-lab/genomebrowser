@@ -118,8 +118,8 @@ it("keeps collection tracks out of the session while an agent holds control", as
   // The Collections page still lists tracks, but adds and removes none.
   await click('nav a[aria-label="Collections"]');
   const gencode40 = "GENCODE 40 comprehensive";
-  // Library groups start closed: open Gene Annotations, then GENCODE.
-  for (const name of ["Gene Annotations", "GENCODE"]) {
+  // Library groups start closed: open GENCODE, then its gene annotations.
+  for (const name of ["GENCODE", "Gene annotations"]) {
     const item = await vi.waitFor(() => {
       const found = [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((each) =>
         each.querySelector(".MuiTreeItem-label")?.textContent.startsWith(name),
@@ -141,7 +141,7 @@ it("keeps collection tracks out of the session while an agent holds control", as
 
 it("leaves the session as it is when Undo comes after an agent takes control", async () => {
   const gencode40 = "GENCODE 40 comprehensive";
-  await openLibraryCollection("Gene Annotations", "GENCODE", gencode40);
+  await openLibraryCollection("GENCODE", "Gene annotations", gencode40);
   await act(async () => toggle(gencode40, `Add ${gencode40} to the session`)!.click());
   await vi.waitFor(() => expect(savedTitles()).toContain(gencode40));
 

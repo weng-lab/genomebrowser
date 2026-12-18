@@ -256,7 +256,7 @@ function useViewContents(view: CollectionsView, search: string) {
     view.kind === "libraryCollection" ? shelf.find(({ id }) => id === view.id) : undefined;
   const group =
     view.kind === "libraryGroup"
-      ? shelf.find(({ group }) => group?.id === view.id)?.group
+      ? shelf.find(({ group }) => group.id === view.id)?.group
       : curated?.group;
   const libraryLoad = curated && library[curated.id];
   // The same rows until the tracks or the search change, so the grid doesn't sort, filter, and
@@ -280,8 +280,8 @@ function useViewContents(view: CollectionsView, search: string) {
     collections: collections.filter(({ name }) => name.toLowerCase().includes(query)),
     shelf: shelf.filter(
       (collection) =>
-        (view.kind !== "libraryGroup" || collection.group?.id === view.id) &&
-        matches(collection.name, collection.description, collection.group?.name),
+        (view.kind !== "libraryGroup" || collection.group.id === view.id) &&
+        matches(collection.name, collection.description, collection.group.name),
     ),
   };
 }

@@ -7,8 +7,7 @@ import type { CollectionsView } from "./views";
 //   /collections/<id>                           one of them
 //   /collections/library                        the Library
 //   /collections/library/<group>                a Library group
-//   /collections/library/<collection>           a top-level Library collection
-//   /collections/library/<group>/<collection>   a grouped Library collection
+//   /collections/library/<group>/<collection>   a Library collection
 
 const base = "/collections";
 const path = (...segments: string[]) =>
@@ -26,11 +25,8 @@ export function viewPath(view: CollectionsView): string {
     case "libraryGroup":
       return path("library", view.id);
     case "libraryCollection": {
-      const collection = libraryCollections().find(({ id }) => id === view.id);
-      if (!collection) return path("library");
-      return collection.group
-        ? path("library", collection.group.id, view.id)
-        : path("library", view.id);
+      const group = libraryCollections().find(({ id }) => id === view.id)?.group.id;
+      return group ? path("library", group, view.id) : path("library");
     }
   }
 }
@@ -57,11 +53,11 @@ export function pathView(pathname: string): CollectionsView {
   const library = libraryCollections();
   if (third !== undefined && segments.length === 3 && library.some(({ id }) => id === third))
     return { kind: "libraryCollection", id: third };
-  if (second !== undefined && segments.length === 2) {
-    if (second === "gencode") return { kind: "libraryGroup", id: "gene-annotations" };
-    if (library.some(({ group }) => group?.id === second))
-      return { kind: "libraryGroup", id: second };
-    if (library.some(({ id }) => id === second)) return { kind: "libraryCollection", id: second };
-  }
+  if (
+    second !== undefined &&
+    segments.length === 2 &&
+    library.some(({ group }) => group.id === second)
+  )
+    return { kind: "libraryGroup", id: second };
   return { kind: "library" };
 }
