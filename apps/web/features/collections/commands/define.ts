@@ -1,13 +1,13 @@
 import type { z } from "zod";
 import {
   defineAccountCommand as defineGenericAccountCommand,
-  defineBrowserCommand as defineGenericBrowserCommand,
+  defineStateCommand as defineGenericStateCommand,
   type AccountCommand as GenericAccountCommand,
-  type BrowserCommand as GenericBrowserCommand,
-  type CommandFailure,
+  type StateCommand as GenericStateCommand,
 } from "../../../platform/commands";
+import type { BrowserSnapshot } from "../../browser/snapshot";
 import type { LibraryContents } from "../library";
-import type { Collection } from "../schema";
+import type { Collection, TrackEntry } from "../schema";
 
 /**
  * What a collections command reads on the server: the collections of the assembly of the session
@@ -22,36 +22,8 @@ export type CollectionsAccountApp = {
   readLibrary(id: string): Promise<LibraryContents>;
 };
 
-/** A track an agent asked to add, as the session took it or skipped it. */
-export type AddedCollectionTrack = { id: string; title: string; type: string };
-
-/** What adding collection tracks did: the session's new tracks, and the tracks it already showed. */
-export type AddCollectionTracksOutcome =
-  | {
-      ok: true;
-      /** The session's tracks added, with their session IDs, in order. */
-      added: AddedCollectionTrack[];
-      /**
-       * The collection tracks not added, with their own IDs, as the session already showed their
-       * files or an earlier track of the batch shows the same file.
-       */
-      skipped: AddedCollectionTrack[];
-    }
-  | CommandFailure;
-
-/** What a collections command acts on in the browser tab: the open session's tracks. */
-export type CollectionsTabApp = {
-  /**
-   * Add collection and Library tracks, named by their IDs, below the session's own, in order, as
-   * the Collections page adds them: each whose file the session doesn't show yet, once, all or
-   * none, and every track of a Library collection marked `addsAsTrackSet` in a track set of its
-   * own, whatever else comes with them.
-   */
-  addCollectionTracks(
-    trackIds: readonly string[],
-    signal: AbortSignal,
-  ): Promise<AddCollectionTracksOutcome>;
-};
+/** A collection or Library track an agent named, as `read` found it, ready to add. */
+export type NamedTrack = { id: string; entry: TrackEntry; library: boolean };
 
 export function defineAccountCommand<Params extends z.ZodObject, Result extends z.ZodObject>(
   command: Omit<GenericAccountCommand<CollectionsAccountApp, Params, Result>, "target">,
@@ -59,8 +31,15 @@ export function defineAccountCommand<Params extends z.ZodObject, Result extends 
   return defineGenericAccountCommand(command);
 }
 
-export function defineBrowserCommand<Params extends z.ZodObject, Result extends z.ZodObject>(
-  command: Omit<GenericBrowserCommand<CollectionsTabApp, Params, Result>, "target">,
-): GenericBrowserCommand<CollectionsTabApp, Params, Result> {
-  return defineGenericBrowserCommand(command);
+/**
+ * A state command that first reads tracks from the account's collections or the Library, then
+ * changes the session with them on the server, with or without a tab open.
+ */
+export function defineSessionCommand<Params extends z.ZodObject, Result extends z.ZodObject, Read>(
+  command: Omit<
+    GenericStateCommand<BrowserSnapshot, Params, Result, CollectionsAccountApp, Read>,
+    "target"
+  >,
+): GenericStateCommand<BrowserSnapshot, Params, Result, CollectionsAccountApp, Read> {
+  return defineGenericStateCommand(command);
 }

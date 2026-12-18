@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { runAccountCommand } from "../platform/commands";
+import { createStores } from "../features/browser/assemblies";
+import { maxSessionTracks } from "../features/browser/limits";
 import type { CollectionsAccountApp } from "../features/collections/commands";
+import { addCollectionTracks } from "../features/collections/commands/addCollectionTracks";
 import { findCollectionTracks } from "../features/collections/commands/findCollectionTracks";
 import { listCollections } from "../features/collections/commands/listCollections";
 import {
@@ -9,6 +12,13 @@ import {
   type LibraryContents,
 } from "../features/collections/library";
 import type { Collection, TrackEntry } from "../features/collections/schema";
+import { runServerStateCommand } from "../features/mcp/server/stateCommands";
+import type { SavedSession } from "../features/sessions/schema";
+import type { SessionService } from "../features/sessions/server/service";
+import { sessionSnapshotSchema, type SessionSnapshot } from "../features/sessions/snapshot.ts";
+import { snapshot } from "../features/sessions/storeSnapshot";
+
+type SessionMutation = ReturnType<Parameters<SessionService["mutate"]>[1]>;
 
 // The commands run as the MCP endpoint runs them; the user's collections and the Library's files
 // are what the server would read for the session's assembly.
@@ -272,5 +282,190 @@ describe("find_collection_tracks", () => {
 
   it("refuses a limit past 100", async () => {
     expect(await find({ limit: 101 })).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
+  });
+});
+
+describe("add_collection_tracks", () => {
+  const starting = () => snapshot(createStores("hg38")!);
+  const startingTitles = ["Coordinates", "GENCODE 50 basic", "Human cCREs"];
+
+  /**
+   * The session service as the server's, for one session: a write saves only a snapshot the
+   * session schema accepts, as the database does, after `conflicts` failed attempts that rerun it.
+   */
+  function sessions(start: SessionSnapshot, { conflicts = 0 } = {}) {
+    let saved = { name: "Session", snapshot: start, revision: 1 } as SavedSession;
+    let attempts = 0;
+    const service = {
+      load: async () => saved,
+      async mutate(_id: string, apply: (current: SavedSession) => SessionMutation) {
+        for (;;) {
+          const result = apply(saved);
+          if (!result.ok) return result;
+          if (attempts++ < conflicts) continue;
+          saved = {
+            ...saved,
+            snapshot: sessionSnapshotSchema.parse(result.snapshot),
+            revision: saved.revision + 1,
+          };
+          return { ok: true, session: saved, value: result.value };
+        }
+      },
+    } as unknown as SessionService;
+    return { service, saved: () => saved.snapshot };
+  }
+
+  const add = (
+    trackIds: string[],
+    { target = app({ readLibrary: readLibraryCollection }), session = sessions(starting()) } = {},
+  ) =>
+    runServerStateCommand(
+      session.service,
+      crypto.randomUUID(),
+      addCollectionTracks,
+      { trackIds },
+      signal,
+      async () => target,
+    );
+
+  it("adds the user's and Library tracks to the saved session, with no tab, skipping files it shows", async () => {
+    const session = sessions(starting());
+    const [liverSignal] = liverWork.tracks;
+
+    // The session starts with GENCODE 50 basic, the Library's file.
+    const result = await add(
+      [
+        liverSignal.id,
+        "gencode-genes::gencode-50-basic",
+        "gencode-genes::gencode-40-comprehensive",
+      ],
+      { session },
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        added: [
+          { id: expect.any(String), title: "Liver H3K27ac", type: "bigwig" },
+          { id: expect.any(String), title: "GENCODE 40 comprehensive", type: "gene" },
+        ],
+        skipped: [
+          { id: "gencode-genes::gencode-50-basic", title: "GENCODE 50 basic", type: "gene" },
+        ],
+      },
+    });
+    if (!result.ok) throw new Error(result.error);
+    const [signalId, genesId] = (result.value as { added: { id: string }[] }).added.map(
+      ({ id }) => id,
+    );
+    expect(session.saved().tracks.slice(startingTitles.length)).toEqual([
+      { ...liverSignal.entry, base: { ...liverSignal.entry.base, id: signalId }, source: "user" },
+      expect.objectContaining({
+        type: "gene",
+        base: expect.objectContaining({ id: genesId, title: "GENCODE 40 comprehensive" }),
+        // Library tracks keep their data source fixed, as they do when the user adds them.
+        source: "host",
+      }),
+    ]);
+  });
+
+  it("adds nothing when an ID names no track of the session's assembly", async () => {
+    const session = sessions(starting());
+    const unknown = crypto.randomUUID();
+
+    expect(
+      await add(["gencode-genes::gencode-40-comprehensive", unknown, "nowhere::track"], {
+        session,
+      }),
+    ).toEqual({
+      ok: false,
+      code: "TRACK_NOT_FOUND",
+      error: `No hg38 collection track has the ID ${unknown} and nowhere::track. Use IDs from find_collection_tracks.`,
+    });
+    expect(session.saved().tracks.map(({ base }) => base.title)).toEqual(startingTitles);
+  });
+
+  it("groups every track of NCBI RefSeq in a track set of its own, joining a member the session shows, beside other tracks", async () => {
+    const session = sessions(starting());
+
+    // One track goes in on its own.
+    await add(["ncbi-refseq::curated"], { session });
+    expect(session.saved().trackSets ?? []).toEqual([]);
+
+    // The whole collection groups the new track with the one the session shows, while the MANE
+    // track added with them stays on its own.
+    const result = await add(
+      ["ncbi-refseq::all", "mane::select-plus-clinical", "ncbi-refseq::curated"],
+      { session },
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        added: [{ title: "RefSeq All" }, { title: expect.stringContaining("MANE") }],
+        skipped: [{ id: "ncbi-refseq::curated", title: "RefSeq Curated" }],
+      },
+    });
+    const { tracks, trackSets } = session.saved();
+    const id = (title: string) => tracks.find(({ base }) => base.title === title)!.base.id;
+    expect(trackSets).toEqual([
+      {
+        id: expect.any(String),
+        title: "NCBI RefSeq",
+        trackIds: [id("RefSeq Curated"), id("RefSeq All")],
+        visible: true,
+      },
+    ]);
+    // A set's tracks sit together, as the browser shows them.
+    const titles = tracks.map(({ base }) => base.title);
+    expect(titles.indexOf("RefSeq All")).toBe(titles.indexOf("RefSeq Curated") + 1);
+  });
+
+  it("skips a track whose file an earlier track of the call has", async () => {
+    const [liverSignal] = liverWork.tracks;
+    const copy = { id: crypto.randomUUID(), entry: liverSignal.entry };
+    const target = app({ mine: [{ ...liverWork, tracks: [...liverWork.tracks, copy] }] });
+
+    expect(await add([liverSignal.id, copy.id], { target })).toEqual({
+      ok: true,
+      value: {
+        added: [{ id: expect.any(String), title: "Liver H3K27ac", type: "bigwig" }],
+        skipped: [{ id: copy.id, title: "Liver H3K27ac", type: "bigwig" }],
+      },
+    });
+  });
+
+  it("adds nothing when the session has no room for every track", async () => {
+    const full = starting();
+    const [ruler] = full.tracks;
+    // Leave room for one more track.
+    full.tracks.push(
+      ...Array.from({ length: maxSessionTracks - full.tracks.length - 1 }, (_, index) => ({
+        ...ruler,
+        base: { ...ruler.base, id: `ruler-${index}` },
+      })),
+    );
+    const session = sessions(full);
+    const ids = liverWork.tracks.slice(0, 2).map(({ id }) => id);
+
+    expect(await add(ids, { session })).toEqual({
+      ok: false,
+      code: "TRACK_LIMIT",
+      error: `A session holds at most ${maxSessionTracks} tracks. This one has ${maxSessionTracks - 1}, which leaves room for 1, not 2. No tracks were added.`,
+    });
+    expect(session.saved().tracks).toHaveLength(maxSessionTracks - 1);
+  });
+
+  it("reads the collections once, however many times a write is retried on a newer session", async () => {
+    const target = app();
+    const session = sessions(starting(), { conflicts: 2 });
+
+    const result = await add([liverWork.tracks[0].id], { target, session });
+
+    expect(result).toMatchObject({ ok: true, value: { added: [{ title: "Liver H3K27ac" }] } });
+    expect(target.collections).toHaveBeenCalledTimes(1);
+    expect(session.saved().tracks.map(({ base }) => base.title)).toEqual([
+      ...startingTitles,
+      "Liver H3K27ac",
+    ]);
   });
 });

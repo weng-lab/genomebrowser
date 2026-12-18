@@ -3,8 +3,9 @@ import { findCollectionTracks } from "./findCollectionTracks";
 import { listCollections } from "./listCollections";
 
 /**
- * Every collections agent command: account commands run on the server against the user's
- * collections and the Library, and browser commands relay to the attached browser tab.
+ * Every collections agent command. Each runs on the server against the user's collections and
+ * the Library, with or without a tab open: account commands read them, and a state command adds
+ * their tracks to the saved session.
  */
 export const collectionCommands = [
   listCollections,
@@ -12,4 +13,4 @@ export const collectionCommands = [
   addCollectionTracks,
 ] as const;
 
-export type { CollectionsAccountApp, CollectionsTabApp } from "./define";
+export type { CollectionsAccountApp } from "./define";

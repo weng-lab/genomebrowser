@@ -337,6 +337,28 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
     });
     expect((found.structuredContent as { total: number }).total).toBeGreaterThan(1);
 
+    // Adding the tracks needs no tab either: the server saves them to the session.
+    const added = await client.callTool({
+      name: "add_collection_tracks",
+      arguments: { sessionId: id, trackIds: [mine.tracks[0].id, "mane::select-plus-clinical"] },
+    });
+    expect(added.structuredContent).toMatchObject({
+      added: [{ title: "Liver H3K27ac" }, { title: expect.stringContaining("MANE") }],
+      skipped: [],
+    });
+    await signIn("user_alice");
+    const loaded = await (
+      await sessionById.GET(new Request("http://localhost"), params(id))
+    ).json();
+    expect(
+      (loaded.snapshot.tracks as { base: { title: string }; source: string }[])
+        .slice(-2)
+        .map(({ base, source }) => [base.title, source]),
+    ).toEqual([
+      ["Liver H3K27ac", "user"],
+      [expect.stringContaining("MANE"), "host"],
+    ]);
+
     // Another user's agent sees neither the session nor the collection.
     const mallory = await agent("user_mallory");
     expect(

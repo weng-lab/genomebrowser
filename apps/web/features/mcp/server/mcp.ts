@@ -33,7 +33,10 @@ type Dependencies<AccountApp> = {
   /** Operations for the verified user `userId`. */
   account(userId: string): Promise<AgentAccount>;
   relay(): CommandRelay;
-  /** Authoritative session service for state commands (`target: "state"`), acting for `userId`. */
+  /**
+   * Authoritative session service for state commands (`target: "state"`), acting for `userId`.
+   * A state command that reads from the account first reads what `accountApp` builds.
+   */
   sessionService(userId: string): Promise<SessionService>;
   /**
    * What account commands (`target: "account"`) act on for `userId`, scoped to the session
@@ -94,6 +97,7 @@ function createServer<AccountApp>(
               command,
               params,
               signal,
+              () => accountApp(caller.userId, targetSession),
             );
           } else if (command.target === "account") {
             result = await runAccountCommand(

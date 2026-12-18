@@ -5,6 +5,10 @@ import type { AgentAccount } from "../features/mcp/server/access";
 import { browserCommands } from "../features/browser/commands";
 import { collectionCommands, type CollectionsAccountApp } from "../features/collections/commands";
 import { createMcpEndpoint } from "../features/mcp/server/mcp";
+import { createStores } from "../features/browser/assemblies";
+import type { SessionService } from "../features/sessions/server/service";
+import { snapshot } from "../features/sessions/storeSnapshot";
+import type { SavedSession } from "../features/sessions/schema";
 
 const commands = [...browserCommands, ...controlCommands, ...collectionCommands] as const;
 const notReached = () => Promise.reject(new Error("Not reached"));
@@ -145,6 +149,68 @@ it("runs account tools on the server for the session they name, without a tab", 
     structuredContent: { assembly: "mm10", collections: [] },
   });
   expect(accountApp).toHaveBeenCalledExactlyOnceWith("user_alice", sessionId);
+  await client.close();
+});
+
+it("adds collection tracks to the saved session on the server, reading the account first, without a tab", async () => {
+  const entry = {
+    type: "bigwig",
+    base: { title: "Liver H3K27ac", display: "full", height: 50, color: "#06da93" },
+    config: { url: "https://data.example.test/liver-h3k27ac.bigWig" },
+  };
+  const trackId = crypto.randomUUID();
+  const accountApp = vi.fn<Dependencies["accountApp"]>(async () => ({
+    assembly: "hg38",
+    collections: async () => [
+      {
+        id: crypto.randomUUID(),
+        assembly: "hg38",
+        name: "Liver work",
+        isDefault: false,
+        tracks: [{ id: trackId, entry }],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ],
+    readLibrary: notReached,
+  }));
+  let saved = {
+    name: "Session",
+    snapshot: snapshot(createStores("hg38")!),
+    revision: 1,
+  } as SavedSession;
+  const service = {
+    mutate: vi.fn<SessionService["mutate"]>(async (_id, apply) => {
+      const result = apply(saved);
+      if (!result.ok) return result;
+      saved = { ...saved, snapshot: result.snapshot, revision: 2 };
+      return { ok: true, session: saved, value: result.value };
+    }),
+  };
+  const client = await connect({
+    authenticate: async () => ({ userId: "user_alice", agent: "external" as const }),
+    account: async () => allowed,
+    relay: () => {
+      throw new Error("Adding collection tracks needs no tab");
+    },
+    sessionService: async () => service as unknown as SessionService,
+    accountApp,
+  });
+
+  expect(
+    await client.callTool({
+      name: "add_collection_tracks",
+      arguments: { sessionId, trackIds: [trackId] },
+    }),
+  ).toMatchObject({
+    structuredContent: {
+      added: [{ id: expect.any(String), title: "Liver H3K27ac", type: "bigwig" }],
+      skipped: [],
+    },
+  });
+  expect(accountApp).toHaveBeenCalledExactlyOnceWith("user_alice", sessionId);
+  expect(service.mutate).toHaveBeenCalledOnce();
+  expect(saved.snapshot.tracks.at(-1)).toMatchObject({ base: { title: "Liver H3K27ac" } });
   await client.close();
 });
 

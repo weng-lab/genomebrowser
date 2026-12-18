@@ -1,7 +1,9 @@
 import type { AnyTrackInstance, TrackStoreInstance } from "@weng-lab/genomebrowser";
+import { getOrderedTracks, type TrackSet } from "@weng-lab/genomebrowser/track-order";
+import { trackLimitError } from "../browser/limits";
+import type { BrowserSnapshot } from "../browser/snapshot";
 import type { TrackEntry } from "./schema";
 import { trackFile } from "./trackFile";
-import { limitFailure } from "../browser/urlTracks";
 
 /** A collection or Library track to load into the open session. */
 export type TrackToLoad = { entry: TrackEntry; library: boolean };
@@ -17,7 +19,11 @@ export type LoadOutcome<T extends TrackToLoad = TrackToLoad> =
       loaded: T[];
       skipped: number;
     }
-  | { ok: false; code: string; error: string };
+  | LoadFailure;
+
+type LoadFailure = { ok: false; code: string; error: string };
+
+type SnapshotTrack = BrowserSnapshot["tracks"][number];
 
 /**
  * Which of `tracks` a session showing `shown` would add: each whose file it doesn't show yet,
@@ -38,29 +44,27 @@ export function planLoad<T extends { entry: TrackEntry }>(
   return { fresh, skipped: tracks.length - fresh.length };
 }
 
+/** A session's tracks and track sets, in the tab's track store or in its saved snapshot. */
+type SessionTrackState = {
+  tracks: readonly AnyTrackInstance[];
+  trackSets?: readonly TrackSet[];
+};
+
+/** Tracks to group in a new track set with `title`, each one of the tracks given to load. */
+type TrackSetToLoad<T> = { title: string; tracks: readonly T[] };
+
 /**
- * Add tracks below the session's own, as new tracks with their own IDs, through the same change
- * as any other add, so it saves as edits do. A track whose file the session already shows is
- * skipped, as is a repeat within the batch. Adds every other track or none. The session owns the
- * tracks from then on; collections never change them.
- *
- * With `trackSets`, the same change also groups tracks in new track sets, one for each, with its
- * title: those of its `tracks` that are added, and the session's tracks of their files that no
- * set holds yet. Each of a set's `tracks` must be one of `tracks`. A set needs two tracks, so
- * with fewer there's none.
+ * What adding `tracks` to `session` adds: a new track, with its own ID, for each that planLoad
+ * finds fresh, and a new track set for each of `trackSets` that would hold two tracks or more.
  */
-export function loadTracks<T extends TrackToLoad>(
-  trackStore: TrackStoreInstance,
+function prepareLoad<T extends TrackToLoad>(
+  session: SessionTrackState,
   tracks: readonly T[],
-  trackSets: readonly { title: string; tracks: readonly T[] }[] = [],
-): LoadOutcome<T> {
-  const state = trackStore.getState();
-  const { fresh, skipped } = planLoad(state.tracks, tracks);
-  if (fresh.length === 0) return { ok: true, added: [], ids: [], loaded: [], skipped };
-  const refused = limitFailure(trackStore, fresh.length);
-  if (refused) return refused;
+  trackSets: readonly TrackSetToLoad<T>[],
+) {
+  const { fresh, skipped } = planLoad(session.tracks, tracks);
   const added = fresh.map(
-    ({ entry: { type, base, config, metadata }, library }): AnyTrackInstance => ({
+    ({ entry: { type, base, config, metadata }, library }): SnapshotTrack => ({
       type,
       base: { ...base, id: crypto.randomUUID() },
       config,
@@ -75,28 +79,74 @@ export function loadTracks<T extends TrackToLoad>(
       id: crypto.randomUUID(),
       title,
       trackIds: [
-        ...ungroupedTracks(state, grouped),
+        ...ungroupedTracks(session, grouped),
         ...grouped.flatMap((track) => addedIds.get(track) ?? []),
       ],
+      visible: true,
     }))
     .filter(({ trackIds }) => trackIds.length > 1);
-  const applied = state.applyTrackChanges({
-    add: added,
-    ...(addTrackSets.length > 0 && { addTrackSets }),
-  });
-  if (!applied.ok) return applied;
-  return {
-    ok: true,
+  const outcome = {
+    ok: true as const,
     added: added.map(({ base }) => base.title),
     ids: added.map(({ base }) => base.id),
     loaded: fresh,
     skipped,
   };
+  const refused = trackLimitError(session.tracks.length, fresh.length);
+  return { added, addTrackSets, outcome, refused: fresh.length > 0 ? refused : undefined };
+}
+
+/**
+ * Add tracks below the session's own, as new tracks with their own IDs, through the same change
+ * as any other add, so it saves as edits do. A track whose file the session already shows is
+ * skipped, as is a repeat within the batch. Adds every other track or none. The session owns the
+ * tracks from then on; collections never change them.
+ *
+ * With `trackSets`, the same change also groups tracks in new track sets, one for each, with its
+ * title: those of its `tracks` that are added, and the session's tracks of their files that no
+ * set holds yet. Each of a set's `tracks` must be one of `tracks`. A set needs two tracks, so
+ * with fewer there's none.
+ */
+export function loadTracks<T extends TrackToLoad>(
+  trackStore: TrackStoreInstance,
+  tracks: readonly T[],
+  trackSets: readonly TrackSetToLoad<T>[] = [],
+): LoadOutcome<T> {
+  const state = trackStore.getState();
+  const { added, addTrackSets, outcome, refused } = prepareLoad(state, tracks, trackSets);
+  if (added.length === 0) return outcome;
+  if (refused) return { ok: false, code: "TRACK_LIMIT", error: refused };
+  const applied = state.applyTrackChanges({
+    add: added,
+    ...(addTrackSets.length > 0 && { addTrackSets }),
+  });
+  return applied.ok ? outcome : applied;
+}
+
+/**
+ * Add tracks to a saved session's snapshot as `loadTracks` adds them to the open session's
+ * stores, for an agent's command on the server, which needs no tab. On success, `snapshot` is
+ * the session after the change, its tracks in the order the browser shows them.
+ */
+export function loadTracksIntoSnapshot<T extends TrackToLoad>(
+  snapshot: BrowserSnapshot,
+  tracks: readonly T[],
+  trackSets: readonly TrackSetToLoad<T>[] = [],
+): (Extract<LoadOutcome<T>, { ok: true }> & { snapshot: BrowserSnapshot }) | LoadFailure {
+  const { added, addTrackSets, outcome, refused } = prepareLoad(snapshot, tracks, trackSets);
+  if (added.length === 0) return { ...outcome, snapshot };
+  if (refused) return { ok: false, code: "TRACK_LIMIT", error: refused };
+  const sets = [...(snapshot.trackSets ?? []), ...addTrackSets];
+  const ordered = getOrderedTracks([...snapshot.tracks, ...added], snapshot.pinnedTrackIds, sets);
+  return {
+    ...outcome,
+    snapshot: { ...snapshot, tracks: ordered.tracks, ...(sets.length > 0 && { trackSets: sets }) },
+  };
 }
 
 /** The IDs of the session's tracks that show one of `tracks`' files and are in no track set. */
 function ungroupedTracks(
-  { tracks: shown, trackSets }: ReturnType<TrackStoreInstance["getState"]>,
+  { tracks: shown, trackSets = [] }: SessionTrackState,
   tracks: readonly TrackToLoad[],
 ) {
   const files = new Set(tracks.flatMap(({ entry }) => trackFile(entry) ?? []));
