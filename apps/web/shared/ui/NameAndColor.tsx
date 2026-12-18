@@ -14,12 +14,13 @@ type NameAndColorProps = {
   onRename: (name: string) => void;
   /** Called by Enter in the name field, such as to close the menu. */
   onDone: () => void;
-  color: Omit<SwatchPickerProps, "allowCustom">;
+  /** The color row, left out for something without a color, such as a track set. */
+  color?: Omit<SwatchPickerProps, "allowCustom">;
 };
 
 /**
  * The top of an actions popover: a name field, which has focus when it opens, then a color
- * row with a custom color. Both apply as they change.
+ * row with a custom color, unless it has none. Both apply as they change.
  */
 export function NameAndColor({
   nameLabel,
@@ -49,7 +50,7 @@ export function NameAndColor({
         autoFocus
         slotProps={{ htmlInput: { "aria-label": nameLabel, autoComplete: "off" } }}
       />
-      <SwatchPicker {...color} allowCustom />
+      {color && <SwatchPicker {...color} allowCustom />}
     </Box>
   );
 }
