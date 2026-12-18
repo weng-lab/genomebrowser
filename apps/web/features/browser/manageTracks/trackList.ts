@@ -1,0 +1,166 @@
+import {
+  getTrackBlocks,
+  type AnyTrackInstance,
+  type TrackSet,
+  type TrackStoreInstance,
+} from "@weng-lab/genomebrowser";
+import { limitFailure } from "../urlTracks";
+
+/** What a change to the session's tracks did: done, or why not, which the panel reports. */
+export type TrackListResult = { ok: true } | { ok: false; error: string };
+
+const done: TrackListResult = { ok: true };
+
+/** The fewest tracks a new track set starts with: a set of one groups nothing. */
+export const minTrackSetSize = 2;
+
+/** The title a new track set takes when none is typed: the first `Track set N` not taken. */
+export function newTrackSetTitle(trackSets: readonly TrackSet[]) {
+  const titles = new Set(trackSets.map(({ title }) => title));
+  let number = trackSets.length + 1;
+  while (titles.has(`Track set ${number}`)) number++;
+  return `Track set ${number}`;
+}
+
+/**
+ * Groups `trackIds` in a new track set titled `title`. Its tracks leave their places to join
+ * the first of them, in browser order. Tracks already in a set can't join another.
+ */
+export function createTrackSet(
+  trackStore: TrackStoreInstance,
+  title: string,
+  trackIds: readonly string[],
+): TrackListResult {
+  if (trackIds.length < minTrackSetSize)
+    return { ok: false, error: `Choose at least ${minTrackSetSize} tracks for the set.` };
+  const result = trackStore
+    .getState()
+    .createTrackSet({ id: crypto.randomUUID(), title, trackIds: [...trackIds] });
+  return result.ok ? done : { ok: false, error: result.error };
+}
+
+/** Moves a track into the end of a track set, from on its own or from another set. */
+export function moveToTrackSet(
+  trackStore: TrackStoreInstance,
+  trackId: string,
+  trackSetId: string,
+): TrackListResult {
+  const result = trackStore
+    .getState()
+    .moveTrackItem({ kind: "track", id: trackId }, { trackSetId });
+  return result.ok ? done : { ok: false, error: result.error };
+}
+
+/**
+ * Takes a track out of its set, to stand on its own just after it. A set left with one track
+ * ungroups, as core does whenever a set shrinks to one.
+ */
+export function takeOutOfTrackSet(
+  trackStore: TrackStoreInstance,
+  trackId: string,
+): TrackListResult {
+  const state = trackStore.getState();
+  const blocks = getTrackBlocks(state);
+  const index = blocks.findIndex(({ trackSet }) => trackSet?.trackIds.includes(trackId));
+  if (index === -1) return done;
+  const next = blocks[index + 1];
+  const result = state.moveTrackItem(
+    { kind: "track", id: trackId },
+    next ? { beforeTrackId: next.trackIds[0] } : {},
+  );
+  return result.ok ? done : { ok: false, error: result.error };
+}
+
+/**
+ * What removing tracks took, so Undo can put them back: the tracks, the order they had, the
+ * sets they were in as those were, and which of their tracks were hidden.
+ */
+export type RemovedTracks = {
+  tracks: readonly AnyTrackInstance[];
+  order: readonly string[];
+  trackSets: readonly TrackSet[];
+  hiddenTrackIds: readonly string[];
+};
+
+/** Removes `trackIds` from the session, returning what Undo needs to put them back. */
+export function removeTracks(
+  trackStore: TrackStoreInstance,
+  trackIds: readonly string[],
+): { ok: true; removed: RemovedTracks } | { ok: false; error: string } {
+  const state = trackStore.getState();
+  const leaving = new Set(trackIds);
+  const tracks = state.tracks.filter(({ base }) => leaving.has(base.id));
+  if (tracks.length === 0)
+    return { ok: false, error: "Those tracks are no longer in the session." };
+  const trackSets = state.trackSets.filter((trackSet) =>
+    trackSet.trackIds.some((id) => leaving.has(id)),
+  );
+  // A set that shrinks to one ungroups and shows its last track, so its members' visibility
+  // is kept as well as the removed tracks'.
+  const affected = new Set([...leaving, ...trackSets.flatMap(({ trackIds }) => trackIds)]);
+  const result = state.applyTrackChanges({ remove: tracks.map(({ base }) => base.id) });
+  if (!result.ok) return { ok: false, error: result.error };
+  return {
+    ok: true,
+    removed: {
+      tracks,
+      order: state.order,
+      trackSets,
+      hiddenTrackIds: state.hiddenTrackIds.filter((id) => affected.has(id)),
+    },
+  };
+}
+
+/**
+ * Puts removed tracks back where they were: in their places in the order, in their sets,
+ * which come back if they went, and hidden if they were. A track the session has again, such
+ * as one added since, stays as it is. Tracks moved since go back to where they were then too.
+ */
+export function restoreTracks(
+  trackStore: TrackStoreInstance,
+  removed: RemovedTracks,
+): TrackListResult {
+  const state = trackStore.getState();
+  const present = new Set(state.tracks.map(({ base }) => base.id));
+  const missing = removed.tracks.filter(({ base }) => !present.has(base.id));
+  if (missing.length === 0) return done;
+  const refused = limitFailure(trackStore, missing.length);
+  if (refused) return { ok: false, error: refused.error };
+  const back = new Set(missing.map(({ base }) => base.id));
+  const grouped = new Set(state.trackSets.flatMap(({ trackIds }) => trackIds));
+  const setIds = new Set(state.trackSets.map(({ id }) => id));
+  // A set still here takes its tracks back; one that went comes back with them and its
+  // members now on their own, such as the one a set of two left.
+  const rejoining = removed.trackSets
+    .filter(({ id }) => setIds.has(id))
+    .flatMap(({ id, trackIds }) =>
+      trackIds.filter((trackId) => back.has(trackId)).map((trackId) => ({ trackId, setId: id })),
+    );
+  const recreated = removed.trackSets.flatMap((trackSet) => {
+    if (setIds.has(trackSet.id)) return [];
+    const trackIds = trackSet.trackIds.filter(
+      (id) => back.has(id) || (present.has(id) && !grouped.has(id)),
+    );
+    return trackIds.length > 0 ? [{ ...trackSet, trackIds }] : [];
+  });
+  const added = state.applyTrackChanges({ add: missing, addTrackSets: recreated });
+  if (!added.ok) return { ok: false, error: added.error };
+  for (const { trackId, setId } of rejoining)
+    trackStore.getState().moveTrackItem({ kind: "track", id: trackId }, { trackSetId: setId });
+  // Back to the order they had, with tracks added since after them. Should that split a set,
+  // such as one that gained a track since, they stay at the bottom.
+  const now = trackStore.getState().order;
+  const shown = new Set(now);
+  const before = removed.order.filter((id) => shown.has(id));
+  const placed = new Set(before);
+  trackStore.getState().reorderTracks([...before, ...now.filter((id) => !placed.has(id))]);
+  const hidden = new Set(trackStore.getState().hiddenTrackIds);
+  for (const id of removed.hiddenTrackIds)
+    if (shown.has(id) && !hidden.has(id)) trackStore.getState().setTrackVisibility(id, false);
+  return done;
+}
+
+/** The titles of removed tracks as a notice names them: one by name, more by count. */
+export function removedLabel(titles: readonly string[]) {
+  return titles.length === 1 ? `“${titles[0]}”` : `${titles.length} tracks`;
+}

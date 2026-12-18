@@ -16,6 +16,7 @@ import {
 import { useEffect, useId, useRef, useState, type Ref, type RefObject } from "react";
 import type { RegionGroup } from "../regionGroupSchema";
 import { newGroupDefaults, type RegionGroupStoreInstance } from "../regionGroups";
+import { rowListSx } from "../../../../shared/ui/rowList";
 import { ColorDot } from "../../../../shared/ui/ColorDot";
 import { DeleteAllButton } from "../../../../shared/ui/DeleteAllButton";
 import { EmptyState } from "../../../../shared/ui/EmptyState";
@@ -32,7 +33,6 @@ import {
 import { AddRegionForm } from "./AddRegionForm";
 import { NewGroupForm } from "./NewGroupForm";
 import { RegionGroupSection } from "./RegionGroup";
-import { listSx } from "./regionListStyles";
 import { RegionActions } from "./RegionMenu";
 
 export type RegionsPanelProps = {
@@ -249,7 +249,7 @@ export function RegionsPanel({ browserStore, regionGroupStore }: RegionsPanelPro
               // Takes focus when no shown row can take over from one that left.
               tabIndex={-1}
               disablePadding
-              sx={listSx}
+              sx={rowListSx}
             >
               {sections.groups.map(({ group, members }) => (
                 <RegionGroupSection

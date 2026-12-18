@@ -1,13 +1,16 @@
 "use client";
 
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { TrackSortForm, type TrackSortLevel } from "@weng-lab/genomebrowser-ui";
 import { z } from "zod";
-import { useKeepTab } from "../../../shared/workspace/panels/rightTabs";
+import { useKeepTab, useOpenTab } from "../../../shared/workspace/panels/rightTabs";
 import { useTabMemory } from "../../../shared/workspace/panels/tabMemory";
+import { ManageTracksPanel } from "../../../features/browser/manageTracks/components/ManageTracksPanel";
+import { browserTabs } from "../../../features/browser/panels";
 import { getTrackSortOptions } from "../../../features/browser/trackSort";
+import { useAgentControl } from "../../../features/mcp/RemoteControlProvider";
 import { BrowserToolTab } from "./BrowserToolTab";
 
 /** The last applied sort, as the tab remembers it. */
@@ -16,15 +19,43 @@ const lastSortSchema = z
   .readonly() satisfies z.ZodType<readonly TrackSortLevel[]>;
 
 /**
- * The right panel tab that sorts the open session's tracks. It stays open after a sort, so the
- * user can see the new order and adjust it. Changing the sort keeps the tab if it is a preview,
- * so opening another tab cannot discard the draft. Closing it discards an unapplied draft, and
- * reopening it starts from the last applied sort.
+ * The right panel tab that manages the open session's tracks: lists them with their track
+ * sets, sorts them, groups them in new sets, and removes them. It stays open after a sort, so
+ * the user can see the new order and adjust it. Changing the sort keeps the tab if it is a
+ * preview, so opening another tab cannot discard the draft, as does opening a track's settings
+ * from it, which open beside it. Closing it discards an unapplied draft, and reopening it starts
+ * from the last applied sort.
  */
-export function SortTracksTab() {
+export function ManageTracksTab() {
+  const openTab = useOpenTab();
+  const keepTab = useKeepTab();
+  const { control } = useAgentControl();
+  // Settings open beside the tab, which a preview would give its place to, so it keeps itself.
+  const openTrackSettings = useCallback(
+    (trackId: string) => {
+      keepTab();
+      openTab(browserTabs.trackSettings(trackId));
+    },
+    [keepTab, openTab],
+  );
+  const openTrackSetSettings = useCallback(
+    (trackSetId: string) => {
+      keepTab();
+      openTab(browserTabs.trackSetSettings(trackSetId));
+    },
+    [keepTab, openTab],
+  );
   return (
-    <BrowserToolTab changesSession>
-      {(stores) => <SortTracksForm trackStore={stores.useTrackStore} />}
+    <BrowserToolTab changesSession padded={false}>
+      {(stores) => (
+        <ManageTracksPanel
+          trackStore={stores.useTrackStore}
+          sortForm={<SortTracksForm trackStore={stores.useTrackStore} />}
+          onOpenTrackSettings={openTrackSettings}
+          onOpenTrackSetSettings={openTrackSetSettings}
+          canChange={() => !control.held()}
+        />
+      )}
     </BrowserToolTab>
   );
 }

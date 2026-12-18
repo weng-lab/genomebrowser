@@ -16,7 +16,7 @@ const FEATURE_DETAILS = "details/";
 export const browserTabs = {
   assist: "assist",
   downloadImage: "download-image",
-  sortTracks: "sort-tracks",
+  manageTracks: "manage-tracks",
   trackSettings: (trackId: string) => `${TRACK_SETTINGS}${trackId}`,
   trackSetSettings: (trackSetId: string) => `${TRACK_SET_SETTINGS}${trackSetId}`,
   featureDetails: (trackId: string) => `${FEATURE_DETAILS}${trackId}`,

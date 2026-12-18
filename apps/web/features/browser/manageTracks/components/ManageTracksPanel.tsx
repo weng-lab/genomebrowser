@@ -1,0 +1,294 @@
+"use client";
+
+import CreateNewFolder from "@mui/icons-material/CreateNewFolder";
+import Sort from "@mui/icons-material/Sort";
+import Box from "@mui/material/Box";
+import List from "@mui/material/List";
+import {
+  getTrackBlocks,
+  type TrackSet,
+  type TrackStore,
+  type TrackStoreInstance,
+} from "@weng-lab/genomebrowser";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { rowListSx } from "../../../../shared/ui/rowList";
+import { DeleteAllButton } from "../../../../shared/ui/DeleteAllButton";
+import { EmptyState } from "../../../../shared/ui/EmptyState";
+import { SectionHeader } from "../../../../shared/ui/SectionHeader";
+import { StatusSnackbar } from "../../../../shared/ui/StatusSnackbar";
+import { UndoSnackbar } from "../../../../shared/ui/UndoSnackbar";
+import {
+  createTrackSet,
+  moveToTrackSet,
+  newTrackSetTitle,
+  removedLabel,
+  removeTracks,
+  restoreTracks,
+  takeOutOfTrackSet,
+  type RemovedTracks,
+  type TrackListResult,
+} from "../trackList";
+import { NewTrackSetForm } from "./NewTrackSetForm";
+import { TrackRow } from "./TrackRow";
+import { TrackSetSection } from "./TrackSetSection";
+
+export type ManageTracksPanelProps = {
+  trackStore: TrackStoreInstance;
+  /** The sort form, shown under the header while its Sort button has it open. */
+  sortForm: ReactNode;
+  /** Opens a track's settings tab. */
+  onOpenTrackSettings: (trackId: string) => void;
+  /** Opens a track set's settings tab. */
+  onOpenTrackSetSettings: (trackSetId: string) => void;
+  /**
+   * Whether the session can change now. Undo runs from a notice outside the panel, so it asks,
+   * as an agent may have taken control since.
+   */
+  canChange: () => boolean;
+};
+
+/** The form open under the header: the sort, or a new set, which starts with `trackId`. */
+type OpenForm = { kind: "sort" } | { kind: "set"; trackId?: string; opener: HTMLElement | null };
+
+/** The last removal, which its notice offers to undo. */
+type Removal = { id: string; message: string; removed: RemovedTracks };
+
+/** The last failure, which its notice reports. */
+type Failure = { id: string; message: string };
+
+/** Track IDs, titles, and colors, as one flat list, so the panel renders only when one changes. */
+const selectLabels = (state: TrackStore) =>
+  state.tracks.flatMap(({ base }) => [base.id, base.title, base.color]);
+
+/**
+ * The open session's tracks, in browser order, with each track set's tracks under it: sort
+ * them, group them in new sets, move them into and out of sets, hide or show them, open their
+ * settings, and remove them from the session, one, a set, or all at once, with Undo.
+ */
+export function ManageTracksPanel({
+  trackStore,
+  sortForm,
+  onOpenTrackSettings,
+  onOpenTrackSetSettings,
+  canChange,
+}: ManageTracksPanelProps) {
+  const useTrackStore = trackStore;
+  // Not the tracks themselves, which change as the browser pans, such as their heights.
+  const flatLabels = useTrackStore(useShallow(selectLabels));
+  const order = useTrackStore((state) => state.order);
+  const trackSets = useTrackStore((state) => state.trackSets);
+  const pinnedTrackIds = useTrackStore((state) => state.pinnedTrackIds);
+  const hiddenTrackIds = useTrackStore((state) => state.hiddenTrackIds);
+  const labels = useMemo(() => {
+    const byId = new Map<string, { title: string; color: string }>();
+    for (let index = 0; index < flatLabels.length; index += 3)
+      byId.set(flatLabels[index], { title: flatLabels[index + 1], color: flatLabels[index + 2] });
+    return byId;
+  }, [flatLabels]);
+  const blocks = useMemo(
+    () => getTrackBlocks({ order, trackSets, pinnedTrackIds }),
+    [order, trackSets, pinnedTrackIds],
+  );
+  const hidden = useMemo(() => new Set(hiddenTrackIds), [hiddenTrackIds]);
+  const pinned = useMemo(() => new Set(pinnedTrackIds), [pinnedTrackIds]);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [form, setForm] = useState<OpenForm | null>(null);
+  const [removal, setRemoval] = useState<Removal>();
+  const [failure, setFailure] = useState<Failure>();
+  const setButton = useRef<HTMLButtonElement>(null);
+  const formId = useId();
+  const listRef = useRef<HTMLUListElement>(null);
+  const title = (trackId: string) => labels.get(trackId)?.title ?? trackId;
+
+  const report = (result: TrackListResult) => {
+    if (!result.ok) setFailure({ id: crypto.randomUUID(), message: result.error });
+    return result.ok;
+  };
+  const remove = (trackIds: readonly string[]) => {
+    const names = trackIds.map(title);
+    const result = removeTracks(trackStore, trackIds);
+    if (!result.ok) return report(result);
+    setRemoval({
+      id: crypto.randomUUID(),
+      message: `Removed ${removedLabel(names)} from the session.`,
+      removed: result.removed,
+    });
+    return true;
+  };
+  const undo = () => {
+    const last = removal;
+    setRemoval(undefined);
+    if (!last) return;
+    if (!canChange())
+      return report({
+        ok: false,
+        error: "An agent has control of the session, so the tracks stay removed.",
+      });
+    report(restoreTracks(trackStore, last.removed));
+  };
+  const closeForm = () => {
+    if (form?.kind === "set") form.opener?.focus();
+    setForm(null);
+  };
+  // A header button closes its own form, but replaces one a track's menu opened.
+  const toggle = (kind: "sort" | "set") => {
+    if (form?.kind === kind && !(form.kind === "set" && form.trackId !== undefined)) setForm(null);
+    else setForm(kind === "sort" ? { kind } : { kind, opener: setButton.current });
+  };
+  const toggleCollapsed = (trackSetId: string) => {
+    const next = new Set(collapsed);
+    if (!next.delete(trackSetId)) next.add(trackSetId);
+    setCollapsed(next);
+  };
+
+  const row = (trackId: string, trackSet: TrackSet | undefined) => (
+    <TrackRow
+      key={trackId}
+      id={trackId}
+      title={title(trackId)}
+      color={labels.get(trackId)?.color}
+      hidden={hidden.has(trackId)}
+      pinned={trackSet === undefined && pinned.has(trackId)}
+      trackSet={trackSet}
+      trackSets={trackSets}
+      onOpenSettings={onOpenTrackSettings}
+      onToggleHidden={(id, value) => {
+        const result = trackStore.getState().setTrackVisibility(id, !value);
+        report(result.ok ? result : { ok: false, error: result.error });
+      }}
+      onRemove={(id) => remove([id])}
+      onMoveToSet={(id, setId) => report(moveToTrackSet(trackStore, id, setId))}
+      onTakeOutOfSet={(id) => report(takeOutOfTrackSet(trackStore, id))}
+      onNewSet={(id, opener) => setForm({ kind: "set", trackId: id, opener })}
+    />
+  );
+
+  // The tracks a new set can take: those in no set, which include any whose menu opened it.
+  const candidates =
+    form?.kind === "set"
+      ? blocks
+          .filter(({ trackSet }) => trackSet === undefined)
+          .map(({ id }) => ({ id, title: title(id) }))
+      : [];
+
+  return (
+    <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}>
+      <Box sx={{ px: 1.5, pt: 1.5, pb: 1 }}>
+        <SectionHeader
+          title="Tracks"
+          count={order.length || undefined}
+          actions={[
+            {
+              label: "Sort tracks",
+              icon: <Sort />,
+              onClick: () => toggle("sort"),
+              expanded: form?.kind === "sort",
+              controls: formId,
+            },
+            {
+              label: "New track set",
+              icon: <CreateNewFolder />,
+              onClick: () => toggle("set"),
+              expanded: form?.kind === "set",
+              controls: formId,
+              ref: setButton,
+            },
+          ]}
+        />
+      </Box>
+      {form && (
+        <Box id={form.kind === "sort" ? formId : undefined} sx={{ px: 1.5, pb: 1.5 }}>
+          {form.kind === "sort" ? (
+            sortForm
+          ) : (
+            <NewTrackSetForm
+              // A new opening, such as from another track's menu, starts over.
+              key={form.trackId ?? ""}
+              id={formId}
+              defaultTitle={newTrackSetTitle(trackSets)}
+              candidates={candidates}
+              initialTrackIds={form.trackId === undefined ? [] : [form.trackId]}
+              onCreate={({ title: setTitle, trackIds }) => {
+                const result = createTrackSet(trackStore, setTitle, trackIds);
+                if (!result.ok) return result.error;
+                closeForm();
+                return undefined;
+              }}
+              onCancel={closeForm}
+            />
+          )}
+        </Box>
+      )}
+      <Box sx={{ flexGrow: 1, minHeight: 0, overflow: "auto", px: 1 }}>
+        {blocks.length > 0 ? (
+          <List
+            ref={listRef}
+            aria-label="Session tracks"
+            // Takes focus when a removed row's button had it.
+            tabIndex={-1}
+            disablePadding
+            sx={{ ...rowListSx, mx: 0.5 }}
+          >
+            {blocks.map(({ id, trackSet, trackIds, pinned: blockPinned }) =>
+              trackSet ? (
+                <TrackSetSection
+                  key={id}
+                  trackSet={trackSet}
+                  pinned={blockPinned}
+                  expanded={!collapsed.has(id)}
+                  onToggle={() => toggleCollapsed(id)}
+                  onRename={(name) => trackStore.getState().updateTrackSet(id, { title: name })}
+                  onToggleHidden={(value) => {
+                    const result = trackStore.getState().updateTrackSet(id, { visible: !value });
+                    report(result.ok ? result : { ok: false, error: result.error });
+                  }}
+                  onOpenSettings={() => onOpenTrackSetSettings(id)}
+                  onUngroup={() => {
+                    const result = trackStore.getState().ungroupTrackSet(id);
+                    report(result.ok ? result : { ok: false, error: result.error });
+                  }}
+                  onRemove={() => remove(trackIds)}
+                >
+                  {trackIds.map((trackId) => row(trackId, trackSet))}
+                </TrackSetSection>
+              ) : (
+                row(id, undefined)
+              ),
+            )}
+          </List>
+        ) : (
+          <Box sx={{ px: 1 }}>
+            <EmptyState
+              title="No tracks in this session"
+              description="Add tracks from the toolbar's Add tracks or the Tracks panel."
+            />
+          </Box>
+        )}
+      </Box>
+      <Box sx={{ p: 1, pb: 1.5 }}>
+        <DeleteAllButton
+          label="Remove all tracks"
+          disabled={order.length === 0}
+          confirmTitle="Remove all tracks?"
+          confirmText="Every track and track set will be removed from this session. Undo puts them back."
+          confirmLabel="Remove all"
+          onDelete={() => remove(order)}
+        />
+      </Box>
+      <UndoSnackbar
+        id={removal?.id}
+        message={removal?.message ?? ""}
+        onUndo={undo}
+        onClose={() => setRemoval(undefined)}
+        focusAfterUndo={() => listRef.current}
+      />
+      <StatusSnackbar
+        id={failure?.id}
+        message={failure?.message ?? ""}
+        severity="error"
+        onClose={() => setFailure(undefined)}
+      />
+    </Box>
+  );
+}

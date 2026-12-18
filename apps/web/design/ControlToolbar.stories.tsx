@@ -1,5 +1,5 @@
 import Download from "@mui/icons-material/Download";
-import Sort from "@mui/icons-material/Sort";
+import Layers from "@mui/icons-material/Layers";
 import Box from "@mui/material/Box";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { createBrowserStore, hg38 } from "@weng-lab/genomebrowser";
@@ -34,8 +34,8 @@ const meta = {
     search: { assembly: "GRCh38", graphqlUrl: "/api/screen-graphql", queries: ["Coordinate"] },
     managementActions: (
       <>
-        <Button size="small" startIcon={<Sort />}>
-          Sort tracks
+        <Button size="small" startIcon={<Layers />}>
+          Manage tracks
         </Button>
         <Button size="small" startIcon={<Download />}>
           Download

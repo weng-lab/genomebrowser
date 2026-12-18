@@ -279,10 +279,10 @@ it("locks the browser while an agent holds control, until it releases it or the 
   // A dialog the user had open, which renders outside the locked browser, closes.
   const toolbarButton = (label: string) =>
     [...document.querySelectorAll("button")].find((button) => button.textContent === label)!;
-  await act(async () => toolbarButton("Sort tracks").click());
+  await act(async () => toolbarButton("Manage tracks").click());
   const sortTab = () =>
     document.querySelector('#right-panel [role="tabpanel"]:not([inert]) [aria-busy="true"]');
-  expect(document.querySelector("#right-panel")?.textContent).toContain("Apply order");
+  expect(document.querySelector("#right-panel")?.textContent).toContain("Remove all tracks");
   expect(sortTab()).toBeNull();
   await act(async () => toolbarButton("Add tracks").click());
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
@@ -291,7 +291,7 @@ it("locks the browser while an agent holds control, until it releases it or the 
   await vi.waitFor(() => expect(locked()).toBe(true));
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   expect(sortTab()?.hasAttribute("inert")).toBe(true);
-  expect(sortTab()?.textContent).toContain("Apply order");
+  expect(sortTab()?.textContent).toContain("Remove all tracks");
   const assistTab = [...document.querySelectorAll('#right-panel [role="tab"]')].find(
     (tab) => tab.textContent === "AI Assist",
   )!;
