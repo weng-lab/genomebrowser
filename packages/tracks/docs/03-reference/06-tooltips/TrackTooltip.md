@@ -79,7 +79,7 @@ The component marks its outer SVG group with `role="tooltip"`. Its title, labels
 
 Render this component as tooltip content inside the browser SVG. Core measures the group, positions it near the pointer, and keeps it within browser bounds.
 
-Labels and values occupy fixed columns on one line. They do not wrap or truncate, and long labels can collide with values. Keep both short.
+Labels and values occupy separate columns on one line. The value column starts after the widest rendered label. Keep text concise for narrow browser viewports.
 
 First-party data modules already provide tooltip components built with `TrackTooltip`. Those components are not standalone exports. Use `/shared` for `TrackTooltip` and its [formatters](formatters.md) in custom modules.
 

@@ -22,15 +22,19 @@ export function RowHeightField(props: RowFieldProps & { onApplyToAll: RowFieldPr
   );
 }
 
-export function MaxRowsField(
-  props: RowFieldProps & Pick<TrackSettingsNumberFieldProps, "inputMode" | "step">,
-) {
+export function MaxRowsField({
+  schema = maxRowsSchema,
+  ...props
+}: RowFieldProps &
+  Pick<TrackSettingsNumberFieldProps, "inputMode" | "step"> & { schema?: typeof maxRowsSchema }) {
   return (
     <TrackSettingsNumberField
       label="Maximum rows"
-      min={1}
+      min={schema.minValue ?? undefined}
       validate={(value) =>
-        maxRowsSchema.safeParse(value).success ? undefined : "Enter an integer from 1 to 10000."
+        schema.safeParse(value).success
+          ? undefined
+          : `Enter an integer from ${schema.minValue} to ${schema.maxValue}.`
       }
       {...props}
     />
