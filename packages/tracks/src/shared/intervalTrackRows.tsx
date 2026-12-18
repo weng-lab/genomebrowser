@@ -40,6 +40,7 @@ export function IntervalTrackRows<Item extends Interval, Config extends RowConfi
   renderGlyph,
   renderDetails,
   includeBoundaryInsertions = false,
+  allowInteriorLabels = false,
   minHitWidth = 4,
   emptyMessage,
   itemPlural,
@@ -52,6 +53,7 @@ export function IntervalTrackRows<Item extends Interval, Config extends RowConfi
   renderGlyph?: (props: GlyphProps<Item>) => ReactNode;
   renderDetails: (item: Item, close: () => void) => ReactNode;
   includeBoundaryInsertions?: boolean;
+  allowInteriorLabels?: boolean;
   minHitWidth?: number;
   emptyMessage: string;
   itemPlural: string;
@@ -71,7 +73,10 @@ export function IntervalTrackRows<Item extends Interval, Config extends RowConfi
     let label;
     if (visible && showLabels) {
       for (const text of featureLabel(item, display)) {
-        label = placeIntervalLabel(text, fontSize, { start, end }, viewport, { prefer: "left" });
+        label = placeIntervalLabel(text, fontSize, { start, end }, viewport, {
+          prefer: "left",
+          allowInterior: allowInteriorLabels,
+        });
         if (label) break;
       }
     }
@@ -124,7 +129,10 @@ export function IntervalTrackRows<Item extends Interval, Config extends RowConfi
                     fontSize={fontSize}
                     textLength={label.width}
                     lengthAdjust="spacingAndGlyphs"
-                    fill={fill}
+                    fill={label.interior ? "white" : fill}
+                    stroke={label.interior ? "#111111" : undefined}
+                    strokeWidth={label.interior ? 2.5 : undefined}
+                    paintOrder={label.interior ? "stroke" : undefined}
                     pointerEvents="none"
                   >
                     {label.text}

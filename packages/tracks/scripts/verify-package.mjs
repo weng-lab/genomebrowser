@@ -33,6 +33,7 @@ const tracks = [
   { name: "gwas", module: "gwasModule", helpers: ["checkGwasFiles"] },
   { name: "dgv", module: "dgvModule" },
   { name: "ucsc-annotations", module: "ucscAnnotationModule" },
+  { name: "hgnc", module: "hgncModule" },
 ];
 const trackNames = tracks.map(({ name }) => name);
 

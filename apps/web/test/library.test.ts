@@ -60,6 +60,18 @@ describe("Library", () => {
     expect(pathView(`${base}/${current}`)).toEqual(view);
   });
 
+  it("offers HGNC as a standalone hg38 annotation in Gene Annotations", async () => {
+    expect(libraryCollections("hg38").find(({ id }) => id === "hgnc")).toMatchObject({
+      name: "HGNC",
+      group: { id: "gene-annotations" },
+      trackCount: 1,
+    });
+    expect(libraryCollections("mm10").some(({ id }) => id === "hgnc")).toBe(false);
+    const { tracks } = await readLibraryCollection("hgnc");
+    expect(tracks[0].entry).toMatchObject({ type: "hgnc", base: { display: "pack" } });
+    expect(libraryTrackSetTitle(tracks.map(({ id }) => id))).toBeUndefined();
+  });
+
   it("names each track by its qualified track ID", async () => {
     const { tracks } = await readLibraryCollection("encode-aggregate-signals");
     expect(new Set(tracks.map(({ id }) => id)).size).toBe(tracks.length);
