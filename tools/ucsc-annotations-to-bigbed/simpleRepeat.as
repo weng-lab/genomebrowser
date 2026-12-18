@@ -1,0 +1,20 @@
+table simpleRepeat
+"Simple tandem repeats identified by Tandem Repeats Finder"
+(
+    string chrom;        "Reference chromosome"
+    uint chromStart;     "Zero-based start"
+    uint chromEnd;       "Exclusive end"
+    string name;         "Source label"
+    uint period;         "Repeat unit length"
+    double copyNum;      "Estimated copy number"
+    uint consensusSize;  "Consensus sequence length"
+    uint perMatch;       "Percent matches"
+    uint perIndel;       "Percent insertions and deletions"
+    uint score;          "TRF alignment score"
+    uint A;              "Percent adenine"
+    uint C;              "Percent cytosine"
+    uint G;              "Percent guanine"
+    uint T;              "Percent thymine"
+    double entropy;      "Sequence entropy"
+    lstring sequence;    "Repeat consensus sequence"
+)

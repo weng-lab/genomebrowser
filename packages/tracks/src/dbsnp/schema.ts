@@ -2,7 +2,7 @@ import { fetchOnChange } from "@weng-lab/genomebrowser";
 import type { bed3Schema, BigBedRecord } from "@weng-lab/genomic-reader";
 import { z } from "zod";
 import { bigBedFieldNames } from "../shared/autoSql";
-import { rowHeightSchema } from "../shared/layout";
+import { maxDetailedRowsSchema, rowHeightSchema } from "../shared/layout";
 import { httpUrlSchema } from "../shared/schemas";
 
 const source = "https://hgdownload3.gi.ucsc.edu/gbdb/hg38/snp";
@@ -61,7 +61,6 @@ export const frequencySources = z.enum([
 export const labelParts = z.enum(["rs", "refAlt", "majorMinor", "maf", "consequence"]);
 export const mafSchema = z.number().min(0).max(0.5);
 export const detailSpanSchema = z.number().int().min(100).max(200_000);
-export const maxRowsSchema = z.number().int().min(1).max(250);
 export const graphHeightSchema = z.number().int().min(12).max(120);
 export const graphMaximumSchema = z.number().min(0).max(100_000);
 export const densityAggregations = z.enum(["mean", "max"]);
@@ -70,7 +69,7 @@ export const dbSnpConfigSchema = z.object({
   dataset: fetchOnChange(datasetSchema),
   url: fetchOnChange(httpUrlSchema),
   rowHeight: rowHeightSchema.default(16),
-  maxRows: maxRowsSchema.default(100),
+  maxRows: maxDetailedRowsSchema.default(100),
   detailSpan: fetchOnChange(detailSpanSchema.optional()),
   labels: z.array(labelParts).default(["rs", "refAlt"]),
   frequencySource: frequencySources.default("1000Genomes"),

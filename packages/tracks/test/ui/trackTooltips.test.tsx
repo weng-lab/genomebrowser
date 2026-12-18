@@ -20,6 +20,7 @@ import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { caveModule } from "@weng-lab/genomebrowser-tracks/cave";
 import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
 import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
+import { TrackTooltip } from "@weng-lab/genomebrowser-tracks/shared";
 
 const BigWigTooltip = bigWigModule.tooltipComponent!;
 const BulkBedTooltip = bulkBedModule.tooltipComponent!;
@@ -91,6 +92,33 @@ afterEach(() => {
 });
 
 describe("track tooltips", () => {
+  it("places values after the widest rendered label", () => {
+    Object.defineProperty(SVGElement.prototype, "getBBox", {
+      configurable: true,
+      value(this: SVGElement) {
+        return {
+          x: Number(this.getAttribute("x") ?? 0),
+          y: 0,
+          width: this.textContent === "Sequence identity" ? 98 : 25,
+          height: 11,
+        };
+      },
+    });
+
+    mount(
+      <TrackTooltip
+        rows={[
+          { label: "Orientation", value: "+" },
+          { label: "Sequence identity", value: "99.29%" },
+        ]}
+      />,
+    );
+
+    const texts = Array.from(container!.querySelectorAll("text"));
+    expect(texts.find((text) => text.textContent === "+")?.getAttribute("x")).toBe("106");
+    expect(texts.find((text) => text.textContent === "99.29%")?.getAttribute("x")).toBe("106");
+  });
+
   it("shows genomic reader chromosome coordinates for bulk BigBed tracks", () => {
     mount(
       <BulkBedTooltip

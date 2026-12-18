@@ -95,6 +95,10 @@
     "./repeatmasker": {
       "types": "./dist/src/repeatmasker/index.d.ts",
       "import": "./dist/repeatmasker.js"
+    },
+    "./ucsc-annotations": {
+      "types": "./dist/src/ucsc-annotations/index.d.ts",
+      "import": "./dist/ucsc-annotations.js"
     }
   },
   "publishConfig": {
