@@ -8,6 +8,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
 import Typography from "@mui/material/Typography";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { maxDetailedRowsSchema } from "../shared/layout";
 import {
   TrackBaseSettings,
   TrackRowHeightSettings,
@@ -30,7 +31,6 @@ import {
   graphMaximumSchema,
   labelParts,
   mafSchema,
-  maxRowsSchema,
   variantClasses,
   type DbSnpConfig,
   type DbSnpVariant,
@@ -163,7 +163,7 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
             min={1}
             step={1}
             validate={(value) =>
-              maxRowsSchema.safeParse(value).success
+              maxDetailedRowsSchema.safeParse(value).success
                 ? undefined
                 : "Enter a whole number from 1 to 250."
             }

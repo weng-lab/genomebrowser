@@ -5,6 +5,7 @@ export type HorizontalBounds = { start: number; end: number };
 export {
   defaultRowHeight,
   isRowLayoutConfig,
+  maxDetailedRowsSchema,
   maxRowsSchema,
   minimumRowHeight,
   rowCountFromTrackHeight,

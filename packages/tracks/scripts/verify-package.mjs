@@ -32,6 +32,7 @@ const tracks = [
   { name: "dbsnp", module: "dbSnpModule", helpers: ["createDbSnpTrackSet"] },
   { name: "gwas", module: "gwasModule", helpers: ["checkGwasFiles"] },
   { name: "dgv", module: "dgvModule" },
+  { name: "ucsc-annotations", module: "ucscAnnotationModule" },
 ];
 const trackNames = tracks.map(({ name }) => name);
 

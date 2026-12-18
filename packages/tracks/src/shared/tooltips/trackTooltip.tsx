@@ -4,8 +4,9 @@ import { useLayoutEffect, useRef, useState } from "react";
 const paddingX = 10;
 const paddingY = 8;
 const rowHeight = 17;
-const valueX = 84;
-const coloredLabelWidth = valueX - 8;
+const minimumValueX = 84;
+const columnGap = 8;
+const coloredLabelPadding = 6;
 
 export type TrackTooltipRow = {
   label: string;
@@ -25,11 +26,23 @@ export function TrackTooltip({ title, titleColor, rows }: TrackTooltipProps) {
   const contentRef = useRef<SVGGElement>(null);
   const contentHeight = (title ? 20 : 0) + Math.max(rows.length, 1) * rowHeight;
   const [contentWidth, setContentWidth] = useState(160);
+  const [valueX, setValueX] = useState(minimumValueX);
 
   useLayoutEffect(() => {
-    if (!contentRef.current) return;
-    setContentWidth(contentRef.current.getBBox().width);
-  }, [rows, title, titleColor]);
+    const content = contentRef.current;
+    if (!content) return;
+    let nextValueX = minimumValueX;
+    for (const label of content.querySelectorAll<SVGTextElement>("[data-tooltip-label]")) {
+      const { x, width } = label.getBBox();
+      const padding = label.dataset.tooltipLabel === "colored" ? coloredLabelPadding : 0;
+      nextValueX = Math.max(nextValueX, Math.ceil(x + width) + padding + columnGap);
+    }
+    if (valueX !== nextValueX) {
+      setValueX(nextValueX);
+      return;
+    }
+    setContentWidth(content.getBBox().width);
+  }, [rows, title, titleColor, valueX]);
 
   return (
     <g role="tooltip" style={{ pointerEvents: "none" }}>
@@ -71,7 +84,7 @@ export function TrackTooltip({ title, titleColor, rows }: TrackTooltipProps) {
                     <rect
                       x={0}
                       y={index * rowHeight + 1}
-                      width={coloredLabelWidth}
+                      width={valueX - columnGap}
                       height={rowHeight - 2}
                       rx={2}
                       fill={row.color}
@@ -88,6 +101,7 @@ export function TrackTooltip({ title, titleColor, rows }: TrackTooltipProps) {
                   </>
                 ) : null}
                 <text
+                  data-tooltip-label={row.color ? "colored" : "plain"}
                   x={labelX}
                   y={y}
                   fill={theme.palette.text.secondary}

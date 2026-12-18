@@ -14,6 +14,7 @@ import { dgvModule } from "./dgv";
 import { geneModule } from "./gene";
 import { gwasModule } from "./gwas";
 import { methylCModule } from "./methylc";
+import { ucscAnnotationModule } from "./ucsc-annotations";
 
 export const firstPartyTrackModules = [
   rulerModule,
@@ -32,4 +33,5 @@ export const firstPartyTrackModules = [
   dbSnpModule,
   gwasModule,
   dgvModule,
+  ucscAnnotationModule,
 ] as const;

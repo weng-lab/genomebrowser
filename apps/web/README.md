@@ -50,6 +50,10 @@ In an hg38 session, open **Tracks** › **Library** › **UCSC** › **DGV Struc
 
 GWAS Catalog is supplied through the Library with a predefined hg38 data source. In an hg38 session, open **Tracks** › **Library** › **UCSC** › **GWAS Catalog** and add the track. Hover an association for its trait and p-value, or select it for study details. The track uses a [BigBed converted from the UCSC hg38 table](../../tools/gwas-catalog-to-bigbed/README.md).
 
+## UCSC repeat annotations
+
+In an hg38 session, open **Tracks** › **Library** › **UCSC** › **Repeat annotations** to add Simple Repeats, Gaps, and Segmental Duplications. Select an interval for its annotation details. The tracks use predefined [BigBeds converted from UCSC hg38 tables](../../tools/ucsc-annotations-to-bigbed/README.md).
+
 ## NCBI RefSeq tracks
 
 In an hg38 session, open **Tracks** and find **NCBI RefSeq** under **Library** › **UCSC**.
