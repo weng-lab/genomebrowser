@@ -36,7 +36,7 @@ export function createTrackSet(
   const result = trackStore
     .getState()
     .createTrackSet({ id: crypto.randomUUID(), title, trackIds: [...trackIds] });
-  return result.ok ? done : { ok: false, error: result.error };
+  return result;
 }
 
 /** Moves a track into the end of a track set, from on its own or from another set. */
@@ -48,7 +48,7 @@ export function moveToTrackSet(
   const result = trackStore
     .getState()
     .moveTrackItem({ kind: "track", id: trackId }, { trackSetId });
-  return result.ok ? done : { ok: false, error: result.error };
+  return result;
 }
 
 /**
@@ -68,7 +68,7 @@ export function takeOutOfTrackSet(
     { kind: "track", id: trackId },
     next ? { beforeTrackId: next.trackIds[0] } : {},
   );
-  return result.ok ? done : { ok: false, error: result.error };
+  return result;
 }
 
 /**
@@ -87,7 +87,7 @@ export function togglePinned(
       ? state.pinnedTrackIds.filter((id) => !members.has(id))
       : [...state.pinnedTrackIds, ...state.order.filter((id) => members.has(id))],
   );
-  return result.ok ? done : { ok: false, error: result.error };
+  return result;
 }
 
 /**
@@ -118,7 +118,7 @@ export function removeTracks(
   // is kept as well as the removed tracks'.
   const affected = new Set([...leaving, ...trackSets.flatMap(({ trackIds }) => trackIds)]);
   const result = state.applyTrackChanges({ remove: tracks.map(({ base }) => base.id) });
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) return result;
   return {
     ok: true,
     removed: {
@@ -155,28 +155,51 @@ export function restoreTracks(
     .flatMap(({ id, trackIds }) =>
       trackIds.filter((trackId) => back.has(trackId)).map((trackId) => ({ trackId, setId: id })),
     );
+  // A set that would come back with fewer than two tracks, such as when the track a set of two
+  // left has joined another set since, groups nothing, so its track comes back on its own.
   const recreated = removed.trackSets.flatMap((trackSet) => {
     if (setIds.has(trackSet.id)) return [];
     const trackIds = trackSet.trackIds.filter(
       (id) => back.has(id) || (present.has(id) && !grouped.has(id)),
     );
-    return trackIds.length > 0 ? [{ ...trackSet, trackIds }] : [];
+    return trackIds.length >= minTrackSetSize ? [{ ...trackSet, trackIds }] : [];
   });
   const added = state.applyTrackChanges({ add: missing, addTrackSets: recreated });
-  if (!added.ok) return { ok: false, error: added.error };
+  if (!added.ok) return added;
+  // The tracks are back from here on, so a step that fails is reported, and the rest go on.
+  const failures: string[] = [];
+  const check = (result: TrackListResult) => {
+    if (!result.ok) failures.push(result.error);
+  };
   for (const { trackId, setId } of rejoining)
-    trackStore.getState().moveTrackItem({ kind: "track", id: trackId }, { trackSetId: setId });
-  // Back to the order they had, with tracks added since after them. Should that split a set,
-  // such as one that gained a track since, they stay at the bottom.
+    check(
+      trackStore.getState().moveTrackItem({ kind: "track", id: trackId }, { trackSetId: setId }),
+    );
+  // Back to the order they had, with tracks added since after them. A set's tracks stay
+  // together, at its first track's place, such as one that gained a track since.
   const now = trackStore.getState().order;
   const shown = new Set(now);
   const before = removed.order.filter((id) => shown.has(id));
   const placed = new Set(before);
-  trackStore.getState().reorderTracks([...before, ...now.filter((id) => !placed.has(id))]);
+  const setOf = new Map(
+    trackStore.getState().trackSets.flatMap(({ id, trackIds }) => trackIds.map((t) => [t, id])),
+  );
+  const blocks = new Map<string, string[]>();
+  for (const id of [...before, ...now.filter((id) => !placed.has(id))]) {
+    const key = setOf.has(id) ? `set:${setOf.get(id)}` : `track:${id}`;
+    blocks.set(key, [...(blocks.get(key) ?? []), id]);
+  }
+  check(trackStore.getState().reorderTracks([...blocks.values()].flat()));
   const hidden = new Set(trackStore.getState().hiddenTrackIds);
   for (const id of removed.hiddenTrackIds)
-    if (shown.has(id) && !hidden.has(id)) trackStore.getState().setTrackVisibility(id, false);
-  return done;
+    if (shown.has(id) && !hidden.has(id))
+      check(trackStore.getState().setTrackVisibility(id, false));
+  return failures.length === 0
+    ? done
+    : {
+        ok: false,
+        error: `The tracks are back, but not all where they were: ${failures[0]}`,
+      };
 }
 
 /** The titles of removed tracks as a notice names them: one by name, more by count. */

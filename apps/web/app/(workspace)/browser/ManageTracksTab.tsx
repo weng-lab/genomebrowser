@@ -10,7 +10,7 @@ import { useTabMemory } from "../../../shared/workspace/panels/tabMemory";
 import { ManageTracksPanel } from "../../../features/browser/manageTracks/components/ManageTracksPanel";
 import { browserTabs } from "../../../features/browser/panels";
 import { getTrackSortOptions } from "../../../features/browser/trackSort";
-import { useAgentControl } from "../../../features/mcp/RemoteControlProvider";
+import { useAgentControlHandle } from "../../../features/mcp/RemoteControlProvider";
 import { BrowserToolTab } from "./BrowserToolTab";
 
 /** The last applied sort, as the tab remembers it. */
@@ -29,7 +29,8 @@ const lastSortSchema = z
 export function ManageTracksTab() {
   const openTab = useOpenTab();
   const keepTab = useKeepTab();
-  const { control } = useAgentControl();
+  // The handle alone, so the panel doesn't render each time an agent takes or gives control.
+  const control = useAgentControlHandle();
   // Settings open beside the tab, which a preview would give its place to, so it keeps itself.
   const openTrackSettings = useCallback(
     (trackId: string) => {

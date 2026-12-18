@@ -12,6 +12,7 @@ import {
 } from "@weng-lab/genomebrowser";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { neighbors, useRowFocus } from "../../../../shared/ui/rowFocus";
 import { rowListSx } from "../../../../shared/ui/rowList";
 import { EmptyState } from "../../../../shared/ui/EmptyState";
 import { SectionHeader } from "../../../../shared/ui/SectionHeader";
@@ -95,11 +96,18 @@ export function ManageTracksPanel({
   const pinned = useMemo(() => new Set(pinnedTrackIds), [pinnedTrackIds]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [form, setForm] = useState<OpenForm | null>(null);
+  // The sort form stays mounted, though hidden, once opened, so closing it or opening the new
+  // set form keeps an unapplied sort. Closing the tab discards it.
+  const [sortMounted, setSortMounted] = useState(false);
   const [removal, setRemoval] = useState<Removal>();
   const [failure, setFailure] = useState<Failure>();
   const setButton = useRef<HTMLButtonElement>(null);
-  const formId = useId();
+  const sortFormId = useId();
+  const setFormId = useId();
   const listRef = useRef<HTMLUListElement>(null);
+  const rowFocus = useRowFocus(listRef, setButton);
+  // Every track as the list shows it, which focus moves through when rows leave.
+  const shownOrder = blocks.flatMap(({ trackIds }) => trackIds);
   const title = (trackId: string) => labels.get(trackId)?.title ?? trackId;
 
   const report = (result: TrackListResult) => {
@@ -135,7 +143,10 @@ export function ManageTracksPanel({
   // A header button closes its own form, but replaces one a track's menu opened.
   const toggle = (kind: "sort" | "set") => {
     if (form?.kind === kind && !(form.kind === "set" && form.trackId !== undefined)) setForm(null);
-    else setForm(kind === "sort" ? { kind } : { kind, opener: setButton.current });
+    else if (kind === "sort") {
+      setSortMounted(true);
+      setForm({ kind });
+    } else setForm({ kind, opener: setButton.current });
   };
   const toggleCollapsed = (trackSetId: string) => {
     const next = new Set(collapsed);
@@ -155,17 +166,23 @@ export function ManageTracksPanel({
       trackSet={trackSet}
       trackSets={trackSets}
       onOpenSettings={onOpenTrackSettings}
-      onToggleHidden={(id, value) => {
-        const result = trackStore.getState().setTrackVisibility(id, !value);
-        report(result.ok ? result : { ok: false, error: result.error });
-      }}
+      actionsRef={rowFocus.actionsRef(trackId)}
+      onToggleHidden={(id, value) => report(trackStore.getState().setTrackVisibility(id, !value))}
       onTogglePinned={() => report(togglePinned(trackStore, trackSet?.trackIds ?? [trackId]))}
-      // From the row's menu, whose button goes with the row, so the list takes focus.
+      // Its menu's button goes with the row, so focus goes to a neighbor's.
       onRemove={(id) => {
-        if (remove([id])) listRef.current?.focus();
+        rowFocus.focusNext(neighbors(shownOrder, [id]));
+        remove([id]);
       }}
-      onMoveToSet={(id, setId) => report(moveToTrackSet(trackStore, id, setId))}
-      onTakeOutOfSet={(id) => report(takeOutOfTrackSet(trackStore, id))}
+      // It mounts again in its new place, and focus goes with it.
+      onMoveToSet={(id, setId) => {
+        rowFocus.focusNext([id]);
+        report(moveToTrackSet(trackStore, id, setId));
+      }}
+      onTakeOutOfSet={(id) => {
+        rowFocus.focusNext([id]);
+        report(takeOutOfTrackSet(trackStore, id));
+      }}
       onNewSet={(id, opener) => setForm({ kind: "set", trackId: id, opener })}
     />
   );
@@ -190,48 +207,54 @@ export function ManageTracksPanel({
               icon: <Sort />,
               onClick: () => toggle("sort"),
               expanded: form?.kind === "sort",
-              controls: formId,
+              controls: sortMounted ? sortFormId : undefined,
             },
             {
               label: "New track set",
               icon: <CreateNewFolder />,
               onClick: () => toggle("set"),
               expanded: form?.kind === "set",
-              controls: formId,
+              controls: form?.kind === "set" ? setFormId : undefined,
               ref: setButton,
             },
           ]}
         />
       </Box>
-      {form && (
-        <Box id={form.kind === "sort" ? formId : undefined} sx={{ px: 1.5, pb: 1.5 }}>
-          {form.kind === "sort" ? (
-            sortForm
-          ) : (
+      {/* The forms scroll with the list, so a tall sort still reaches its buttons. */}
+      <Box sx={{ flexGrow: 1, minHeight: 0, overflow: "auto", px: 1 }}>
+        {sortMounted && (
+          <Box id={sortFormId} hidden={form?.kind !== "sort"} sx={{ px: 0.5, pb: 1.5 }}>
+            {sortForm}
+          </Box>
+        )}
+        {form?.kind === "set" && (
+          <Box sx={{ px: 0.5, pb: 1.5 }}>
             <NewTrackSetForm
               // A new opening, such as from another track's menu, starts over.
               key={form.trackId ?? ""}
-              id={formId}
+              id={setFormId}
               defaultTitle={newTrackSetTitle(trackSets)}
               candidates={candidates}
               initialTrackIds={form.trackId === undefined ? [] : [form.trackId]}
               onCreate={({ title: setTitle, trackIds }) => {
                 const result = createTrackSet(trackStore, setTitle, trackIds);
                 if (!result.ok) return result.error;
-                closeForm();
+                // The track whose menu opened the form moves into the set, and focus with it.
+                if (form.trackId !== undefined && trackIds.includes(form.trackId)) {
+                  rowFocus.focusNext([form.trackId]);
+                  setForm(null);
+                } else closeForm();
                 return undefined;
               }}
               onCancel={closeForm}
             />
-          )}
-        </Box>
-      )}
-      <Box sx={{ flexGrow: 1, minHeight: 0, overflow: "auto", px: 1 }}>
+          </Box>
+        )}
         {blocks.length > 0 ? (
           <List
             ref={listRef}
             aria-label="Session tracks"
-            // Takes focus when a removed row's menu had it.
+            // Takes focus when no shown row can take over from one that left.
             tabIndex={-1}
             disablePadding
             sx={{ ...rowListSx, mx: 0.5 }}
@@ -246,16 +269,20 @@ export function ManageTracksPanel({
                   onToggle={() => toggleCollapsed(id)}
                   onTogglePinned={() => report(togglePinned(trackStore, trackIds))}
                   onRename={(name) => trackStore.getState().updateTrackSet(id, { title: name })}
-                  onToggleHidden={(value) => {
-                    const result = trackStore.getState().updateTrackSet(id, { visible: !value });
-                    report(result.ok ? result : { ok: false, error: result.error });
-                  }}
+                  onToggleHidden={(value) =>
+                    report(trackStore.getState().updateTrackSet(id, { visible: !value }))
+                  }
                   onOpenSettings={() => onOpenTrackSetSettings(id)}
+                  // Its tracks mount again on their own, and focus goes to the first.
                   onUngroup={() => {
-                    const result = trackStore.getState().ungroupTrackSet(id);
-                    report(result.ok ? result : { ok: false, error: result.error });
+                    rowFocus.focusNext(trackIds);
+                    report(trackStore.getState().ungroupTrackSet(id));
                   }}
-                  onRemove={() => remove(trackIds)}
+                  // Its menu's button goes with it, so focus goes to a neighbor's.
+                  onRemove={() => {
+                    rowFocus.focusNext(neighbors(shownOrder, trackIds));
+                    remove(trackIds);
+                  }}
                 >
                   {trackIds.map((trackId) => row(trackId, trackSet))}
                 </TrackSetSection>

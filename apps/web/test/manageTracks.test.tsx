@@ -163,3 +163,46 @@ it("pins a track, and a track in a set with its whole set", async () => {
     expect(saved().pinnedTrackIds).toEqual(expect.arrayContaining(["genes", "ccres"])),
   );
 });
+
+it("keeps an unapplied sort while another form opens", async () => {
+  await open();
+  const preview = () => panel().querySelector('[aria-label="Track order preview"]');
+  await click(button("Sort tracks"));
+  const picker = panel().querySelector<HTMLInputElement>('input[role="combobox"]')!;
+  await act(async () => {
+    picker.focus();
+    picker.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  await click(document.querySelector('[role="option"]'));
+  expect(preview()).not.toBeNull();
+
+  await click(button("New track set"));
+  expect(preview()?.closest("[hidden]")).not.toBeNull();
+  await click(button("Sort tracks"));
+  expect(preview()).not.toBeNull();
+  expect(preview()?.closest("[hidden]")).toBeNull();
+});
+
+it("keeps focus on a track's actions as it moves, and on a neighbor's as rows go", async () => {
+  await open();
+  await click(button("Actions for track GENCODE 50 basic"));
+  await click(withText('[role="menuitem"]', "New set with this track"));
+  const form = panel().querySelector<HTMLFormElement>('form[aria-label="New track set"]')!;
+  await click(
+    [...form.querySelectorAll("label")]
+      .find((label) => label.textContent === "Human cCREs")!
+      .querySelector("input"),
+  );
+  await click(withText("button", "Create set"));
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(button("Actions for track GENCODE 50 basic")),
+  );
+
+  await click(button("Actions for track set Track set 1"));
+  await click(withText('[role="menuitem"]', "Remove set and its tracks"));
+  await click(withText('[role="dialog"] button', "Remove set and tracks"));
+  expect(rows()).toEqual(["Coordinates"]);
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(button("Actions for track Coordinates")),
+  );
+});

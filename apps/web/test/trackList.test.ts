@@ -106,3 +106,32 @@ it("leaves a track the session has again as it is", () => {
   expect(restoreTracks(store, result.removed)).toEqual({ ok: true });
   expect(store.getState().order.filter((id) => id === "ccres")).toHaveLength(1);
 });
+
+it("brings a track back on its own when its old set would hold only it", () => {
+  const store = trackStore();
+  createTrackSet(store, "Pair", ["genes", "genes2"]);
+  const result = removeTracks(store, ["genes"]);
+  if (!result.ok) throw new Error(result.error);
+  // The pair ungroups, and its other track joins another set before Undo.
+  createTrackSet(store, "Other", ["genes2", "genes3"]);
+
+  expect(restoreTracks(store, result.removed)).toEqual({ ok: true });
+  expect(store.getState().trackSets.map(({ title, trackIds }) => [title, trackIds])).toEqual([
+    ["Other", ["genes2", "genes3"]],
+  ]);
+  expect(store.getState().order).toContain("genes");
+});
+
+it("says so when Undo brings tracks back but can't put one in its set", () => {
+  const store = trackStore();
+  createTrackSet(store, "Genes", ["genes", "genes2", "genes3"]);
+  const [set] = store.getState().trackSets;
+  const result = removeTracks(store, ["genes2"]);
+  if (!result.ok) throw new Error(result.error);
+  store.getState().updateTrackSet(set.id, { allowTrackTransfer: false });
+
+  const restored = restoreTracks(store, result.removed);
+  expect(restored.ok).toBe(false);
+  if (!restored.ok) expect(restored.error).toMatch(/^The tracks are back, but not all where/);
+  expect(store.getState().order).toContain("genes2");
+});

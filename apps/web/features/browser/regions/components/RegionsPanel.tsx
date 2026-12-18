@@ -13,9 +13,10 @@ import {
   type BrowserStoreInstance,
   type Highlight,
 } from "@weng-lab/genomebrowser";
-import { useEffect, useId, useRef, useState, type Ref, type RefObject } from "react";
+import { useId, useRef, useState, type Ref } from "react";
 import type { RegionGroup } from "../regionGroupSchema";
 import { newGroupDefaults, type RegionGroupStoreInstance } from "../regionGroups";
+import { neighbors, useRowFocus } from "../../../../shared/ui/rowFocus";
 import { rowListSx } from "../../../../shared/ui/rowList";
 import { ColorDot } from "../../../../shared/ui/ColorDot";
 import { DeleteAllButton } from "../../../../shared/ui/DeleteAllButton";
@@ -65,49 +66,6 @@ type OpenForm =
 
 /** Opens a new group around a region, from that region's actions button. */
 type AddToNewGroup = (regionId: string, opener: HTMLElement) => void;
-
-/**
- * Puts focus on the row that takes over from one that leaves its place, which would drop focus
- * with it: a region that moves into or out of a group mounts again elsewhere, and a deleted
- * region, group, or every region unmounts. `focusNext` names, before the change, the regions
- * whose actions buttons may take focus, in order; `actionsRef` records each row's button. When
- * none is shown, such as in a collapsed group, `list` takes focus, or `fallback` once the list
- * is gone.
- */
-function useRowFocus(list: RefObject<HTMLElement | null>, fallback: RefObject<HTMLElement | null>) {
-  const pending = useRef<readonly string[] | null>(null);
-  const buttons = useRef(new Map<string, HTMLButtonElement>());
-  // An effect, so it runs after a closing menu or dialog, unmounting, restores focus to what
-  // opened it.
-  useEffect(() => {
-    const regionIds = pending.current;
-    if (regionIds === null) return;
-    pending.current = null;
-    const row = regionIds.map((id) => buttons.current.get(id)).find((button) => button);
-    (row ?? list.current ?? fallback.current)?.focus();
-  });
-  return {
-    focusNext: (regionIds: readonly string[]) => {
-      pending.current = regionIds;
-    },
-    actionsRef: (regionId: string) => (button: HTMLButtonElement | null) => {
-      if (button) buttons.current.set(regionId, button);
-      else buttons.current.delete(regionId);
-    },
-  };
-}
-
-/**
- * The regions that take focus when those in `leaving` go from `order`: the ones after them,
- * then the ones before, nearest first.
- */
-function neighbors(order: readonly string[], leaving: readonly string[]) {
-  const gone = new Set(leaving);
-  const last = order.findLastIndex((id) => gone.has(id));
-  if (last === -1) return [];
-  const staying = (ids: readonly string[]) => ids.filter((id) => !gone.has(id));
-  return [...staying(order.slice(last + 1)), ...staying(order.slice(0, last)).reverse()];
-}
 
 /**
  * Saved regions for a browser and region-group store: add the current view, go to, edit,

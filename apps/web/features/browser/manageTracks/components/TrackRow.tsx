@@ -18,7 +18,7 @@ import ListItemText from "@mui/material/ListItemText";
 import MenuItem from "@mui/material/MenuItem";
 import MenuList from "@mui/material/MenuList";
 import type { TrackSet } from "@weng-lab/genomebrowser";
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { MenuAction, MenuSurface } from "../../../../shared/ui/ActionMenu";
 import { ActionsPopover } from "../../../../shared/ui/ActionsPopover";
 import { ColorDot } from "../../../../shared/ui/ColorDot";
@@ -38,6 +38,8 @@ export type TrackRowProps = {
   /** Every set in the session, which it can move into. */
   trackSets: readonly TrackSet[];
   onOpenSettings: (trackId: string) => void;
+  /** Records its more-actions button, which takes focus when the row mounts again elsewhere. */
+  actionsRef?: Ref<HTMLButtonElement>;
   onToggleHidden: (trackId: string, hidden: boolean) => void;
   /** Pins or unpins the track, or its whole set if it is in one. */
   onTogglePinned: () => void;
@@ -118,10 +120,11 @@ function TrackActions({
   onTakeOutOfSet,
   onNewSet,
   onRemove,
+  actionsRef,
 }: TrackRowProps) {
   const label = `Actions for track ${title}`;
   return (
-    <ActionsPopover label={label}>
+    <ActionsPopover label={label} buttonRef={actionsRef}>
       {(close, opener) => (
         <TrackMenu
           label={label}
