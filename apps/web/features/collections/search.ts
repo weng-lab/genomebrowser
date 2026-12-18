@@ -12,7 +12,10 @@ export type SearchedTrack = {
 
 /** What a search asks for. Every part given must match. */
 export type TrackSearch = {
-  /** Words that must each appear, ignoring case, in the track's title, type, or a metadata value. */
+  /**
+   * Words that must each appear, ignoring case, in the track's title, type, kind, file type, or a
+   * metadata value, as `matchesWords` matches them.
+   */
   query?: string;
   /**
    * Values that metadata fields must hold. Field names and text values match ignoring case;
@@ -38,12 +41,51 @@ export const maxListedValues = 25;
 const folded = (value: MetadataValue) =>
   typeof value === "string" ? value.toLocaleLowerCase("en-US") : value;
 
+// What each track type shows and the file it reads. Types not listed show their type ID.
+const trackKinds: Record<string, { kind: string; fileType: string }> = {
+  bigwig: { kind: "Signal", fileType: "BigWig" },
+  bigbed: { kind: "Regions", fileType: "BigBed" },
+  "ccre-bigbed": { kind: "Regions", fileType: "BigBed" },
+  gene: { kind: "Gene annotation", fileType: "BigGenePred" },
+  dgv: { kind: "Structural variants", fileType: "BigBed" },
+  gwas: { kind: "GWAS Catalog", fileType: "BigBed" },
+  "ucsc-annotations": { kind: "Repeat annotations", fileType: "BigBed" },
+  bam: { kind: "Alignments", fileType: "BAM" },
+  methylc: { kind: "Methylation", fileType: "BigWig" },
+};
+
+/** What a track of `type` shows, such as Signal, and the type of file it reads, such as BigWig. */
+export const trackKind = (type: string) => trackKinds[type] ?? { kind: type, fileType: type };
+
+/** The words of a search, in lowercase. */
+export const searchWords = (query: string) =>
+  query.toLocaleLowerCase("en-US").split(/\s+/).filter(Boolean);
+
+/**
+ * Whether every one of `words` (from `searchWords`) appears in the entry's title, type, kind, file
+ * type, or a metadata value, ignoring case. Every search of tracks matches this way: the
+ * Collections page's, the Tracks panel's, the Library's on the server, and agents'.
+ */
+export function matchesWords(entry: TrackEntry, words: readonly string[]) {
+  const { kind, fileType } = trackKind(entry.type);
+  const text = [
+    entry.base.title,
+    entry.type,
+    kind,
+    fileType,
+    ...Object.values(entry.metadata ?? {}).map(String),
+  ]
+    .join("\n")
+    .toLocaleLowerCase("en-US");
+  return words.every((word) => text.includes(word));
+}
+
 /** The tracks that match `search`, in the order given. */
 export function searchTracks<T extends SearchedTrack>(
   tracks: readonly T[],
   { query = "", metadata = {} }: TrackSearch,
 ): T[] {
-  const words = query.toLocaleLowerCase("en-US").split(/\s+/).filter(Boolean);
+  const words = searchWords(query);
   const wanted = Object.entries(metadata).map(
     ([name, value]) => [name.toLocaleLowerCase("en-US"), folded(value)] as const,
   );
@@ -54,11 +96,7 @@ export function searchTracks<T extends SearchedTrack>(
         ([field, held]) => field.toLocaleLowerCase("en-US") === name && folded(held) === value,
       ),
     );
-    if (!matchesFields) return false;
-    const text = [entry.base.title, entry.type, ...fields.map(([, held]) => String(held))]
-      .join("\n")
-      .toLocaleLowerCase("en-US");
-    return words.every((word) => text.includes(word));
+    return matchesFields && matchesWords(entry, words);
   });
 }
 

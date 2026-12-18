@@ -4,8 +4,9 @@
 import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
+import { libraryCollections, loadLibraryFile } from "../features/collections/library";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
 
@@ -16,6 +17,12 @@ let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 let server: SessionServer;
 let id: string;
+
+// The Library search reads every Library file, which a server keeps once read. Read them before
+// the tests, as a running server has, so the first search answers as quickly as later ones.
+beforeAll(async () => {
+  await Promise.all(libraryCollections("hg38").map(({ id }) => loadLibraryFile(id)));
+}, 30_000);
 
 beforeEach(() => {
   server = installSessionServer();
@@ -60,13 +67,49 @@ async function click(element: Element | null | undefined) {
   await act(async () => (element as HTMLElement).click());
 }
 
+const openPanel = () =>
+  click(document.querySelector('nav[aria-label="Workspace"] button[aria-label="Add tracks"]'));
+
 async function openTracksPanel() {
   await act(async () => root!.render(<WorkspaceApp />));
   await vi.waitFor(() => expect(savedTitles()).toEqual(startingTitles));
-  await click(document.querySelector('nav[aria-label="Workspace"] button[aria-label="Tracks"]'));
+  await openPanel();
 }
 
-/** Open the row named `name`: a Library group, or a collection, whose tracks load when opened. */
+/** Show one of the panel's tabs: My collections or Library. */
+async function showTab(name: string) {
+  await click(
+    [...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === name),
+  );
+}
+
+/** Open a Library group, from the Library tab's list of groups. */
+async function openGroup(name: string) {
+  const back = [...document.querySelectorAll("nav[aria-label='Library path'] button")][0];
+  if (back) await click(back);
+  else await showTab("Library");
+  const row = await vi.waitFor(() => {
+    // A group's row is its name, then how many collections it holds.
+    const found = [...document.querySelectorAll<HTMLElement>('[role="tabpanel"] button')].find(
+      (element) => new RegExp(`^${name}\\d+ collections?$`).test(element.textContent ?? ""),
+    );
+    expect(found).toBeDefined();
+    return found;
+  });
+  await click(row);
+}
+
+/** The link to a collection or Library group on the Collections page. */
+const pageLink = (name: string) =>
+  [...document.querySelectorAll("a")].find(
+    (element) =>
+      (element.getAttribute("aria-label") ?? element.textContent)
+        ?.replace(/\s+/g, " ")
+        .replace(/ →$/, "")
+        .trim() === `Open ${name} in Tracks and collections`,
+  );
+
+/** Open the collection named `name`, whose tracks load when opened if it's the Library's. */
 async function expand(name: string) {
   const header = await vi.waitFor(() => {
     const found = [...document.querySelectorAll<HTMLElement>('[aria-expanded="false"]')].find(
@@ -91,33 +134,37 @@ async function search(text: string) {
 it("adds Library tracks to the open session from the Tracks panel, skipping files it shows", async () => {
   await openTracksPanel();
 
-  // Library groups start closed, and list their collections once opened.
+  // The Library lists its groups, which open to their collections.
+  await showTab("Library");
   expect(document.body.textContent).not.toContain("Gene annotations");
   // The starter tracks show the same files as these Library tracks.
-  await expand("GENCODE");
+  await openGroup("GENCODE");
   await expand("Gene annotations");
   expect(labeled("Remove GENCODE 50 basic from the session")).not.toBeNull();
   expect(labeled("Add GENCODE 40 comprehensive to the session")).not.toBeNull();
-  await expand("SCREEN");
+  await openGroup("SCREEN");
   await expand("cCREs");
   expect(labeled("Remove Human cCREs, all ENCODE biosamples from the session")).not.toBeNull();
 
-  await expand("ENCODE");
+  await openGroup("ENCODE");
   await expand("Aggregate signals");
   await click(labeled(`Add ${dnase} to the session`));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, dnase]));
   expect(labeled(`Remove ${dnase} from the session`)).not.toBeNull();
+  expect(document.body.textContent).toContain("5 tracks · 1 in session");
   // An add offers Undo, as on the Collections page, but not Open: the browser is beside it.
   expect(button("Undo")).toBeDefined();
   expect(button("Open")).toBeUndefined();
 
-  // The whole collection adds the rest; the session keeps its one copy of DNase.
-  await click(button("Add all 5 tracks"));
+  // The card adds the rest; the session keeps its one copy of DNase.
+  await click(labeled("Add all 5 tracks to the session (1 already in session)"));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, ...signals]));
   expect(document.body.textContent).toContain("Added 4 tracks. 1 was already in session.");
-  // With every file in the session, the row says so rather than offer an add that fails.
+  // With every file in the session, the card shows a check rather than offer an add that fails.
   await vi.waitFor(() =>
-    expect(button("Already in session")?.getAttribute("aria-disabled")).toBe("true"),
+    expect(
+      [...document.querySelectorAll('svg[role="img"] title')].map((title) => title.textContent),
+    ).toContain("The session shows every track"),
   );
 });
 
@@ -129,7 +176,7 @@ it("adds every track of NCBI RefSeq as one track set, joining a member the sessi
       .snapshot.tracks.filter(({ base }) => titles.includes(base.title))
       .map(({ base }) => base.id);
   await openTracksPanel();
-  await expand("UCSC");
+  await openGroup("UCSC");
   await expand("NCBI RefSeq");
 
   // One track goes in on its own.
@@ -138,7 +185,7 @@ it("adds every track of NCBI RefSeq as one track set, joining a member the sessi
   expect(savedSets()).toEqual([]);
 
   // Adding the whole collection groups the new track with the one the session shows.
-  await click(button("Add all 2 tracks"));
+  await click(labeled("Add all 2 tracks to the session (1 already in session)"));
   const refSeq = ["RefSeq Curated", "RefSeq All"];
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, ...refSeq]));
   await vi.waitFor(() =>
@@ -153,6 +200,16 @@ it("adds every track of NCBI RefSeq as one track set, joining a member the sessi
   expect(savedSets()).toEqual([]);
 });
 
+it("adds a whole collection from its card without opening it", async () => {
+  await openTracksPanel();
+  await openGroup("ENCODE");
+  // Opening a group loads its collections' tracks, to show what the session has of them.
+  const addAll = () => labeled("Add all 5 tracks to the session");
+  await vi.waitFor(() => expect(addAll()).not.toBeNull());
+  await click(addAll());
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, ...signals]));
+});
+
 it("removes a track from the session with its check, as the Collections page does", async () => {
   // The starter GENCODE track, and a copy of it in another color.
   const session = snapshot(createStores("hg38")!);
@@ -165,11 +222,11 @@ it("removes a track from the session with its check, as the Collections page doe
   route.reset(`/browser/${id}`);
   await act(async () => root!.render(<WorkspaceApp />));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, "Red GENCODE"]));
-  await click(document.querySelector('nav[aria-label="Workspace"] button[aria-label="Tracks"]'));
+  await openPanel();
 
   // One session track shows the cCREs file, so the check removes it at once; Undo puts it back.
   const ccres = "Human cCREs, all ENCODE biosamples";
-  await expand("SCREEN");
+  await openGroup("SCREEN");
   await expand("cCREs");
   await click(labeled(`Remove ${ccres} from the session`));
   await vi.waitFor(() =>
@@ -189,7 +246,7 @@ it("removes a track from the session with its check, as the Collections page doe
   );
 
   // Two show the GENCODE 50 file, so it asks first.
-  await expand("GENCODE");
+  await openGroup("GENCODE");
   await expand("Gene annotations");
   const question = () => document.querySelector('[role="dialog"]');
   await click(labeled("Remove GENCODE 50 basic from the session"));
@@ -211,40 +268,65 @@ it("removes a track from the session with its check, as the Collections page doe
   await vi.waitFor(() => expect(savedTitles()).toEqual(["Coordinates", "Human cCREs"]));
 });
 
+it("lists the user's collections first, and only points to one bigger than a session", async () => {
+  const entry = (n: number) => ({
+    type: "bigwig",
+    base: { title: `Signal ${n}`, display: "full", height: 50, color: "#000000" },
+    config: { url: `https://downloads.wenglab.org/signal-${n}.bw` },
+  });
+  const collection = (name: string, size: number) => ({
+    id: crypto.randomUUID(),
+    assembly: "hg38",
+    name,
+    isDefault: false,
+    tracks: Array.from({ length: size }, (_, n) => ({ id: crypto.randomUUID(), entry: entry(n) })),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  const small = collection("Liver review", 2);
+  const big = collection("Donor panel", 51);
+  server.collections = [small, big];
+  await openTracksPanel();
+
+  // My collections shows first, with the user's collections as cards.
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Liver review2 tracks"));
+  expect(labeled("Add all 2 tracks to the session")).not.toBeNull();
+
+  // More tracks than a session holds can't be added here, so the card points to its page.
+  expect(labeled("Too many tracks to add here")).not.toBeNull();
+  await expand("Donor panel");
+  expect(document.body.textContent).toContain("Too many tracks to list here.");
+  expect(labeled("Add Signal 0 to the session")).toBeNull();
+  expect(pageLink("Donor panel")?.getAttribute("href")).toBe(`/collections/${big.id}`);
+
+  await expand("Liver review");
+  await click(labeled("Add Signal 1 to the session"));
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, "Signal 1"]));
+  expect(document.body.textContent).toContain("2 tracks · 1 in session");
+});
+
 it("links every collection and Library group to the Collections page", async () => {
   await openTracksPanel();
-  const opener = (name: string) => labeled(`Open ${name} in Collections`);
 
-  expect(opener("MOHD")?.getAttribute("href")).toBe("/collections/library/mohd");
-  await expand("ENCODE");
-  expect(opener("Aggregate signals")?.getAttribute("href")).toBe(
+  await openGroup("MOHD");
+  expect(pageLink("MOHD")?.getAttribute("href")).toBe("/collections/library/mohd");
+  await expand("MOHD RNA");
+  expect(pageLink("MOHD RNA")?.getAttribute("href")).toBe("/collections/library/mohd/mohd-rna");
+  await openGroup("ENCODE");
+  await expand("Aggregate signals");
+  expect(pageLink("Aggregate signals")?.getAttribute("href")).toBe(
     "/collections/library/encode/encode-aggregate-signals",
   );
-  await expand("MOHD");
-  expect(opener("MOHD RNA")?.getAttribute("href")).toBe("/collections/library/mohd/mohd-rna");
 
   // MOHD RNA holds more tracks than a session, so it says what it holds instead of listing them.
+  await openGroup("MOHD");
   await expand("MOHD RNA");
   expect(document.body.textContent).toContain("Stranded RNA-seq signal");
   expect(document.body.textContent).toContain("Too many tracks to list here.");
-  expect(button("Add all 3688 tracks")).toBeUndefined();
+  expect(labeled("Too many tracks to add here")).not.toBeNull();
   expect(document.querySelector('[aria-label^="Add MOHD_"]')).toBeNull();
 
-  // A search finds it by name, but doesn't look through its tracks.
-  await search("MOHD R");
-  await vi.waitFor(() => expect(opener("MOHD RNA")).not.toBeNull());
-  expect(document.body.textContent).not.toContain("Aggregate signals");
-  await search("MOHD_ER100001");
-  await vi.waitFor(() => expect(document.body.textContent).toContain("Nothing matches."));
-  expect(opener("MOHD RNA")).toBeNull();
-
-  await search("MOHD R");
-  const link = () =>
-    [...document.querySelectorAll("a")].find(
-      (element) => element.textContent === "Open in Collections",
-    );
-  await vi.waitFor(() => expect(link()).toBeDefined());
-  await click(link());
+  await click(pageLink("MOHD RNA"));
   expect(route.pathname()).toBe("/collections/library/mohd/mohd-rna");
   await vi.waitFor(() => expect(document.querySelector("main h2")?.textContent).toBe("MOHD RNA"));
   // The tree's groups start closed, but the one holding the collection opens to show it.
@@ -270,21 +352,102 @@ it("links every collection and Library group to the Collections page", async () 
   await vi.waitFor(() => expect(document.querySelector("main h2")?.textContent).toBe("MOHD RNA"));
 });
 
-it("searches Library collections that have not been opened, and adds what it finds", async () => {
+it("searches a big Library collection's tracks, and links to it searched when it finds too many", async () => {
   await openTracksPanel();
+  await showTab("Library");
 
-  // A search looks through Library collections nobody opened yet, in groups nobody opened.
-  await search("comprehensive");
-  await vi.waitFor(() =>
-    expect(labeled("Add GENCODE 40 comprehensive to the session")).not.toBeNull(),
-  );
+  // The search looks through a big collection's tracks too, on the server, and lists what it
+  // finds when a session could take it.
+  await search("MOHD_ER100001");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("4 of 3688 tracks match"));
+  const plus = "RNA MOHD_ER100001 Signal file all reads, plus strand";
+  await click(labeled(`Add ${plus} to the session`));
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, plus]));
   expect(document.body.textContent).not.toContain("Aggregate signals");
 
-  // Adding a collection the search found adds only its tracks that match.
-  await search("Aggregate DNase");
-  await vi.waitFor(() => expect(button("Add 1 matching track")).toBeDefined());
-  await click(button("Add 1 matching track"));
+  // One that finds more than a session holds links to the collection, searched the same way.
+  await search("MOHD RNA plus");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("too many to list here"));
+  expect(labeled("Too many tracks to add here")).not.toBeNull();
+  await click(pageLink("MOHD RNA"));
+  expect(route.pathname()).toBe("/collections/library/mohd/mohd-rna");
+  expect(route.search()).toBe("search=MOHD+RNA+plus");
+  await vi.waitFor(() => expect(document.querySelector("main h2")?.textContent).toBe("MOHD RNA"));
+  expect(document.querySelector<HTMLInputElement>('main input[type="search"]')?.value).toBe(
+    "MOHD RNA plus",
+  );
+});
+
+it("lists a Library collection the search finds by name alone as it is unsearched", async () => {
+  await openTracksPanel();
+  await showTab("Library");
+
+  // No track holds "signals", but Aggregate signals' name does, so it shows, closed, as unsearched.
+  await search("signals");
+  await vi.waitFor(() => expect(labeled("Searching the Library")).toBeNull());
+  expect(document.body.textContent).toContain("Aggregate signals5 tracks");
+  // It loads its tracks once opened, and its link opens it unsearched, as searched it shows none.
+  await expand("Aggregate signals");
+  expect(labeled(`Add ${dnase} to the session`)).not.toBeNull();
+  expect(pageLink("Aggregate signals")?.getAttribute("href")).toBe(
+    "/collections/library/encode/encode-aggregate-signals",
+  );
+});
+
+it("searches the Library once more when the server is busy, then says it couldn't", async () => {
+  await openTracksPanel();
+  await showTab("Library");
+
+  server.busyLibrarySearches = 1;
+  await search("comprehensive");
+  await vi.waitFor(
+    () => expect(labeled("Add GENCODE 40 comprehensive to the session")).not.toBeNull(),
+    { timeout: 3000 },
+  );
+  expect(server.busyLibrarySearches).toBe(0);
+
+  server.busyLibrarySearches = 2;
+  await search("dnase aggregate");
+  await vi.waitFor(
+    () => expect(document.body.textContent).toContain("Couldn’t search the Library."),
+    { timeout: 3000 },
+  );
+  expect(server.busyLibrarySearches).toBe(0);
+  await click(button("Try again"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("1 of 5 tracks match"));
+});
+
+it("searches both tabs, pointing to the other when one finds nothing, and adds what it finds", async () => {
+  await openTracksPanel();
+
+  // A search looks through Library collections nobody opened yet. The user has no collections,
+  // so My collections finds nothing and offers the Library's matches.
+  await search("comprehensive");
+  await vi.waitFor(() => expect(button("See 1 in Library")).toBeDefined());
+  expect(document.body.textContent).toContain("0 in My collections · 1 in Library");
+  await click(button("See 1 in Library"));
+  expect(labeled("Add GENCODE 40 comprehensive to the session")).not.toBeNull();
+  expect(document.body.textContent).not.toContain("Aggregate signals");
+
+  // Every word must match, wherever it is; adding a collection the search found adds only the
+  // tracks that match.
+  await search("dnase aggregate");
+  // Until the Library answers, the last search's results stay, dimmed, and take no clicks.
+  await vi.waitFor(() => expect(document.body.textContent).toContain("1 of 5 tracks match"));
+  expect(document.querySelector('[role="tabpanel"] [inert]')).toBeNull();
+  await click(labeled("Add 1 matching track to the session"));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, dnase]));
+
+  // Finding nothing anywhere offers to clear the search.
+  await search("H3K27me9");
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain(
+      "No tracks in My collections or the Library match “H3K27me9”.",
+    ),
+  );
+  await click(button("Clear search"));
+  expect(document.body.textContent).not.toContain("in My collections ·");
+  expect(document.body.textContent).toContain("GENCODE1 collection");
 });
 
 it("saves copies of the session's file tracks to the default collection", async () => {
@@ -306,15 +469,18 @@ it("saves copies of the session's file tracks to the default collection", async 
   // Copies of Library tracks keep no link to the Library: tracks pair by file.
   for (const track of server.collections[0].tracks)
     expect(Object.keys(track).toSorted()).toEqual(["entry", "id"]);
-  await vi.waitFor(() => expect(document.body.textContent).toContain("Default collection2 tracks"));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Default collection2 tracks · 2 in session"),
+  );
   expect(document.body.textContent).toContain("Added 2 tracks to Default collection");
-  expect(labeled("Open Default collection in Collections")?.getAttribute("href")).toBe(
+  await expand("Default collection");
+  expect(pageLink("Default collection")?.getAttribute("href")).toBe(
     `/collections/${server.collections[0].id}`,
   );
 
   // The panel's messages share the page's one notice, so an add replaces the save's Undo offer
   // instead of stacking over it.
-  await expand("ENCODE");
+  await openGroup("ENCODE");
   await expand("Aggregate signals");
   await click(labeled(`Add ${dnase} to the session`));
   await vi.waitFor(() => expect(document.body.textContent).toContain(`Added ${dnase}.`));

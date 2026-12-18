@@ -1,5 +1,6 @@
 "use client";
 
+import CreateNewFolderOutlined from "@mui/icons-material/CreateNewFolderOutlined";
 import Stack from "@mui/material/Stack";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { useState } from "react";
@@ -74,7 +75,12 @@ function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "o
       ? [{ value: defaultTarget, label: defaultCollectionName }]
       : []),
     ...collections.map(({ id, name: collectionName }) => ({ value: id, label: collectionName })),
-    { value: newTarget, label: "New collection…" },
+    {
+      value: newTarget,
+      label: "New collection…",
+      icon: <CreateNewFolderOutlined fontSize="small" />,
+      divider: true,
+    },
   ];
 
   return (

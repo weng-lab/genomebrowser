@@ -1,22 +1,7 @@
 import "server-only";
 import type { CollectionsAccountApp } from "../commands";
-import { readLibraryCollection, type LibraryContents } from "../library";
+import { readLibraryCollectionOnce } from "./libraryFiles";
 import type { Collections } from "./collections";
-
-/** Library collections agents' commands have read, by ID, so the server parses each file once. */
-const readCollections = new Map<string, Promise<LibraryContents>>();
-
-function readLibraryCollectionOnce(id: string): Promise<LibraryContents> {
-  let read = readCollections.get(id);
-  if (!read) {
-    read = readLibraryCollection(id);
-    readCollections.set(id, read);
-    // Forgotten on failure, so the next read tries again. IDs the index doesn't list fail, so
-    // the cache holds only Library collections.
-    void read.catch(() => readCollections.delete(id));
-  }
-  return read;
-}
 
 /**
  * What collections commands read on the server for an agent: the acting user's `collections` and

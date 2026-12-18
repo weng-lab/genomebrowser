@@ -67,6 +67,8 @@ type ContentProps = {
   onSelect: (view: CollectionsView) => void;
   /** The open session, which tracks can be added to, or undefined while none is open. */
   session: OpenSession | undefined;
+  /** What the view starts searched for, such as a search the Tracks panel links with. */
+  initialSearch?: string;
 };
 
 /**
@@ -74,11 +76,11 @@ type ContentProps = {
  * tracks. Tracks can be searched, sorted and filtered from the column menus, and selected to act on
  * together, such as to add them to the open session, which marks the ones it has.
  */
-export function CollectionContent({ view, onSelect, session }: ContentProps) {
+export function CollectionContent({ view, onSelect, session, initialSearch = "" }: ContentProps) {
   const status = useCollections((state) => state.status);
   const load = useCollections((state) => state.load);
   const loadLibrary = useCollections((state) => state.loadLibrary);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [dialog, setDialog] = useState<Dialog>();
   const apiRef = useGridApiRef();

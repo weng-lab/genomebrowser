@@ -11,6 +11,7 @@ const statuses: Record<CollectionsErrorCode, number> = {
   TRACK_NOT_FOUND: 404,
   ASSEMBLY_MISMATCH: 409,
   LIMIT: 409,
+  BUSY: 429,
 };
 
 /** Run one operation for a collections route. */

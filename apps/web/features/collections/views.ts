@@ -2,6 +2,7 @@ import { trackMetadataFields, type AnyTrackInstance } from "@weng-lab/genomebrow
 import type { LibraryLoad } from "./collectionsStore";
 import type { LibraryTrack } from "./library";
 import { trackEntrySchema, type Collection, type CollectionTrack, type TrackEntry } from "./schema";
+import { matchesWords, searchWords, trackKind } from "./search";
 import { trackFile } from "./trackFile";
 
 /**
@@ -27,22 +28,9 @@ export type TrackRow = {
   inSession?: boolean;
 };
 
-// What each track type shows and the file it reads. Types not listed show their type ID.
-const trackKinds: Record<string, { kind: string; fileType: string }> = {
-  bigwig: { kind: "Signal", fileType: "BigWig" },
-  bigbed: { kind: "Regions", fileType: "BigBed" },
-  "ccre-bigbed": { kind: "Regions", fileType: "BigBed" },
-  gene: { kind: "Gene annotation", fileType: "BigGenePred" },
-  dgv: { kind: "Structural variants", fileType: "BigBed" },
-  gwas: { kind: "GWAS Catalog", fileType: "BigBed" },
-  "ucsc-annotations": { kind: "Repeat annotations", fileType: "BigBed" },
-  bam: { kind: "Alignments", fileType: "BAM" },
-  methylc: { kind: "Methylation", fileType: "BigWig" },
-};
-
 /** A track of the user's collections or the Library, as the page lists it. */
 export function trackRow({ id, entry }: CollectionTrack | LibraryTrack): TrackRow {
-  const { kind, fileType } = trackKinds[entry.type] ?? { kind: entry.type, fileType: entry.type };
+  const { kind, fileType } = trackKind(entry.type);
   return { id, title: entry.base.title, kind, fileType, entry };
 }
 
@@ -76,15 +64,14 @@ export function markInSession(rows: TrackRow[], files: ReadonlySet<string> | und
   });
 }
 
-/** Rows whose title, kind, file type, or metadata contain the search. */
+/**
+ * Rows that hold every word of the search, ignoring case, each in their title, type, kind, file
+ * type, or a metadata value, as the Library's search on the server and agents' searches match.
+ */
 export function searchTracks(rows: readonly TrackRow[], search: string) {
-  const query = search.trim().toLowerCase();
-  if (!query) return [...rows];
-  return rows.filter((row) =>
-    [row.title, row.kind, row.fileType, ...Object.values(row.entry.metadata ?? {})].some((value) =>
-      String(value).toLowerCase().includes(query),
-    ),
-  );
+  const words = searchWords(search);
+  if (words.length === 0) return [...rows];
+  return rows.filter(({ entry }) => matchesWords(entry, words));
 }
 
 /** The most text values a metadata column lists to filter by; one with more filters by text. */

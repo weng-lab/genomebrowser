@@ -107,9 +107,15 @@ async function upload(name: string, content: string | Uint8Array<ArrayBuffer>) {
 
 async function openDialog() {
   await act(async () => root!.render(<WorkspaceApp />));
+  // The Add tracks panel opens from the side bar, and offers tracks from URLs once a session is open.
+  await click(
+    document.querySelector('nav[aria-label="Workspace"] button[aria-label="Add tracks"]') ??
+      undefined,
+  );
   const open = await vi.waitFor(() => {
-    const element = button("Add tracks");
+    const element = button("Add custom tracks");
     expect(element).toBeDefined();
+    expect(element).toHaveProperty("disabled", false);
     return element;
   });
   await click(open);
@@ -244,7 +250,7 @@ it("adds nothing when the dialog closes while files are checked", async () => {
   await vi.waitFor(() => expect(dialog()).toBeNull());
 
   // A later add shows the stopped one added nothing, even after its checks would have ended.
-  await click(button("Add tracks"));
+  await click(button("Add custom tracks"));
   await enter(pasteBox(), `${host}/signal.bw`);
   await click(button("Review"));
   await click(button("Add 1 track"));

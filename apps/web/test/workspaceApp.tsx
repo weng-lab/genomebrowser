@@ -23,7 +23,9 @@ const history = vi.hoisted(() => {
     listeners.forEach((listener) => listener());
   }
   return {
-    pathname: () => entries[index],
+    // An entry is a path, with a query after `?` when it has one.
+    pathname: () => entries[index].split("?")[0],
+    search: () => entries[index].split("?")[1] ?? "",
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -38,6 +40,7 @@ const history = vi.hoisted(() => {
 /** Browser history for the Next.js router mocks, mirrored into `window.location`. */
 export const route = {
   pathname: () => history.pathname(),
+  search: () => history.search(),
   reset: (pathname: string) => history.reset(pathname),
   push: (href: string) => history.push(href),
   back: () => history.back(),
@@ -49,6 +52,8 @@ vi.mock("next/navigation", async () => {
   const router = { push: history.push, replace: history.replace, back: history.back };
   return {
     usePathname,
+    useSearchParams: () =>
+      new URLSearchParams(useSyncExternalStore(history.subscribe, history.search)),
     useRouter: () => router,
     useParams: () => {
       const sessionId = /^\/browser\/([^/]+)$/.exec(usePathname())?.[1];

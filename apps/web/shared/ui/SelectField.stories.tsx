@@ -1,3 +1,4 @@
+import CreateNewFolderOutlined from "@mui/icons-material/CreateNewFolderOutlined";
 import Box from "@mui/material/Box";
 import Stack from "@mui/material/Stack";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -55,4 +56,30 @@ export const States: Story = {
       <ControlledSelect disabled />
     </Stack>
   ),
+};
+
+/** An option set apart below a line, with an icon in the menu, such as one that creates something. */
+export const WithCreateOption: Story = {
+  render: function WithCreateOption() {
+    const [value, setValue] = useState("lab");
+    return (
+      <Box sx={{ maxWidth: 320 }}>
+        <SelectField
+          label="Collection"
+          value={value}
+          options={[
+            { value: "lab", label: "Lab QC set" },
+            { value: "liver", label: "Liver enhancer review" },
+            {
+              value: "new",
+              label: "New collection…",
+              icon: <CreateNewFolderOutlined fontSize="small" />,
+              divider: true,
+            },
+          ]}
+          onChange={setValue}
+        />
+      </Box>
+    );
+  },
 };
