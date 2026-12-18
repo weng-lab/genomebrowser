@@ -1,15 +1,22 @@
 import { execFile } from "node:child_process";
-import { cp, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { expect, onTestFinished, test } from "vitest";
 
 const execute = promisify(execFile);
 
-async function cli() {
+async function tempDirectory() {
   const root = await mkdtemp(path.join(os.tmpdir(), "create-genomebrowser-"));
   onTestFinished(() => rm(root, { force: true, recursive: true }));
+  return root;
+}
+
+async function cli() {
+  const root = await tempDirectory();
   const source = path.join(root, "src/create.ts");
   const template = path.join(root, "template");
   await writeFile(path.join(root, "package.json"), JSON.stringify({ type: "module" }));
@@ -25,6 +32,24 @@ async function cli() {
       execute(process.execPath, [linked ? executable : source, name], { cwd: root }),
   };
 }
+
+test("the generated collection points to the installed tracks package's schema", async () => {
+  const project = await tempDirectory();
+  await execute(process.execPath, [path.resolve(import.meta.dirname, "../src/create.ts"), project]);
+
+  // Use the real template's dependencies without installing packages over the network.
+  await symlink(
+    path.resolve(import.meta.dirname, "../template/node_modules"),
+    path.join(project, "node_modules"),
+    "junction",
+  );
+  const collection = path.join(project, "collections/default-tracks.json");
+  const { $schema } = JSON.parse(await readFile(collection, "utf8"));
+  const exported = createRequire(collection).resolve(
+    "@weng-lab/genomebrowser-tracks/trackCollection.schema.json",
+  );
+  expect(await realpath(new URL($schema, pathToFileURL(collection)))).toBe(exported);
+});
 
 test("creates an installable project without copying build output", async () => {
   const { root, template, run } = await cli();
