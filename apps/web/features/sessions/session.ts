@@ -107,6 +107,11 @@ export type SessionState = {
    * store stops before closing finishes.
    */
   close(options?: { discard?: boolean; next?: () => void | Promise<void> }): Promise<CloseOutcome>;
+  /**
+   * Call `listener` whenever an agent working in the active session changes the user's
+   * collections, until the returned function is called.
+   */
+  onCollectionsChanged(listener: () => void): () => void;
 };
 
 export type CloseOutcome = "closed" | "unsaved" | "failed";
@@ -190,6 +195,7 @@ export function createSession({
   // Tracks whether the currently shown error belongs to autosave or an explicit operation.
   let errorBanner: SessionErrorBanner = { tag: "none" };
   const lock = Semaphore.makeUnsafe(1);
+  const collectionsListeners = new Set<() => void>();
   const store = createStore<SessionState>()(() => ({
     ...idle,
     open,
@@ -202,6 +208,7 @@ export function createSession({
     confirmDelete,
     removeAll,
     close,
+    onCollectionsChanged,
   }));
   const { getState: get, setState: set } = store;
 
@@ -415,6 +422,10 @@ export function createSession({
         },
         onSaved(saved) {
           if (current?.scope === sessionScope) remember(saved);
+        },
+        onCollectionsChanged() {
+          if (current?.scope !== sessionScope) return;
+          for (const listener of [...collectionsListeners]) listener();
         },
         onRemoteRename(name) {
           const active = get().active;
@@ -639,6 +650,13 @@ export function createSession({
     return replacing(
       () => run(exclusive({ operation: "copy", id }, operation))?.done ?? Promise.resolve(),
     );
+  }
+
+  function onCollectionsChanged(listener: () => void) {
+    collectionsListeners.add(listener);
+    return () => {
+      collectionsListeners.delete(listener);
+    };
   }
 
   function rename(name: string): void {

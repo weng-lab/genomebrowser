@@ -103,6 +103,27 @@ const navigate = (sessionId: string) => ({
   arguments: { sessionId, region: { chromosome: "chr1", start: 1000, end: 2000 } },
 });
 
+/** The data of the next event of `type` a session's event stream sends. */
+async function nextEvent(body: ReadableStream<Uint8Array>, type: string) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffered = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) throw new Error(`The stream ended before a ${type} event`);
+    buffered += decoder.decode(value);
+    let end: number;
+    while ((end = buffered.indexOf("\n\n")) !== -1) {
+      const lines = buffered.slice(0, end).split("\n");
+      buffered = buffered.slice(end + 2);
+      if (lines.includes(`event: ${type}`)) {
+        reader.releaseLock();
+        return JSON.parse(lines.find((line) => line.startsWith("data: "))!.slice(6));
+      }
+    }
+  }
+}
+
 describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
 
@@ -365,6 +386,55 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
       await mallory.callTool({ name: "list_collections", arguments: { sessionId: id } }),
     ).toMatchObject({ isError: true, content: [{ text: "NOT_FOUND: Session not found" }] });
     await mallory.close();
+    await client.close();
+  });
+
+  it("saves session tracks to a collection on the server, with 0 tabs open, and tells the session's open streams", async () => {
+    const id = await createSession("user_alice");
+    const client = await agent("user_alice");
+
+    // With no tab open, the save still happens.
+    const saved = await client.callTool({
+      name: "save_session_tracks",
+      arguments: { sessionId: id, newCollectionName: "From the session" },
+    });
+    expect(saved.structuredContent).toMatchObject({
+      collection: { name: "From the session", trackCount: expect.any(Number) },
+    });
+    const { collection } = saved.structuredContent as { collection: { id: string } };
+
+    // A tab's event stream hears of the next change, made by renaming the collection.
+    await signIn("user_alice");
+    const controller = new AbortController();
+    const stream = await eventsRoute.GET(
+      new Request(`http://localhost/api/sessions/${id}/events?sinceRevision=1`, {
+        signal: controller.signal,
+      }),
+      params(id),
+    );
+    const heard = nextEvent(stream.body!, "collections-changed");
+    expect(
+      await client.callTool({
+        name: "rename_collection",
+        arguments: { sessionId: id, collectionId: collection.id, name: "Renamed" },
+      }),
+    ).toMatchObject({ structuredContent: { collection: { id: collection.id, name: "Renamed" } } });
+    expect(await heard).toEqual({ type: "collections-changed" });
+    // The stream stays open for the session's own updates.
+    const updated = nextEvent(stream.body!, "updated");
+    await client.callTool(navigate(id));
+    expect(await updated).toMatchObject({ type: "updated" });
+
+    // The page's own listing shows the change.
+    await signIn("user_alice");
+    const listing = await (
+      await collections.GET(new Request("http://localhost/api/collections?assembly=hg38"))
+    ).json();
+    expect(listing.collections).toContainEqual(
+      expect.objectContaining({ id: collection.id, name: "Renamed" }),
+    );
+
+    controller.abort();
     await client.close();
   });
 

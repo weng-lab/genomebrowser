@@ -1,17 +1,25 @@
-import type { z } from "zod";
+import { z } from "zod";
 import {
   defineAccountCommand as defineGenericAccountCommand,
   defineStateCommand as defineGenericStateCommand,
   type AccountCommand as GenericAccountCommand,
+  type CommandOutcome,
   type StateCommand as GenericStateCommand,
 } from "../../../platform/commands";
 import type { BrowserSnapshot } from "../../browser/snapshot";
 import type { LibraryContents } from "../library";
-import type { Collection, TrackEntry } from "../schema";
+import {
+  collectionNameSchema,
+  type AddedTracks,
+  type Collection,
+  type MovedTracks,
+  type NewTrack,
+  type TrackEntry,
+} from "../schema";
 
 /**
- * What a collections command reads on the server: the collections of the assembly of the session
- * the agent works in, the user's and the Library's.
+ * What a collections command reads and changes on the server: the collections of the assembly
+ * of the session the agent works in, the user's and the Library's, and that session's tracks.
  */
 export type CollectionsAccountApp = {
   /** The session's assembly. The commands see only its collections. */
@@ -20,6 +28,18 @@ export type CollectionsAccountApp = {
   collections(): Promise<readonly Collection[]>;
   /** A Library collection's tracks. Rejects for an ID the Library doesn't list. */
   readLibrary(id: string): Promise<LibraryContents>;
+  /** The session's tracks, as it last saved them. */
+  sessionTracks(): Promise<BrowserSnapshot["tracks"]>;
+  /**
+   * Changes to the user's collections, as the Collections page makes them. Each tells the
+   * session's open tabs once it succeeds, so they show the change, and fails as the server
+   * refuses it, such as for a limit or a collection the user doesn't have.
+   */
+  createCollection(name: string, tracks?: NewTrack[]): Promise<CommandOutcome<Collection>>;
+  renameCollection(id: string, name: string): Promise<CommandOutcome<Collection>>;
+  /** Add to the end of a collection, or of the default collection when none is named. */
+  addTracks(id: string | undefined, tracks: NewTrack[]): Promise<CommandOutcome<AddedTracks>>;
+  moveTracks(from: string, to: string, trackIds: string[]): Promise<CommandOutcome<MovedTracks>>;
 };
 
 /** A collection or Library track an agent named, as `read` found it, ready to add. */
@@ -42,4 +62,83 @@ export function defineSessionCommand<Params extends z.ZodObject, Result extends 
   >,
 ): GenericStateCommand<BrowserSnapshot, Params, Result, CollectionsAccountApp, Read> {
   return defineGenericStateCommand(command);
+}
+
+/** Where tracks a command saves go: a collection of the user's, a new one, or the default one. */
+export const destinationParams = {
+  collectionId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The ID of one of the user's collections from list_collections. Omit it, and newCollectionName, to use the default collection, which is created if the user has none. Library collections can't be changed.",
+    ),
+  newCollectionName: collectionNameSchema
+    .optional()
+    .describe(
+      "Make a new collection of this name for the tracks instead. Names need not be unique.",
+    ),
+};
+
+/** A collection as a command's result describes it. */
+export const collectionSummarySchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  trackCount: z.number().int(),
+  isDefault: z.boolean().optional().describe("The user's default collection."),
+});
+
+export const collectionSummary = ({ id, name, tracks, isDefault }: Collection) => ({
+  id,
+  name,
+  trackCount: tracks.length,
+  ...(isDefault && { isDefault }),
+});
+
+/**
+ * Save `tracks` where `destination` says, in order: to a new collection, to the user's collection
+ * it names, or to the default collection. Resolves the collection after the save and the IDs of
+ * the new tracks, in order.
+ */
+export async function saveTo(
+  app: CollectionsAccountApp,
+  { collectionId, newCollectionName }: { collectionId?: string; newCollectionName?: string },
+  tracks: NewTrack[],
+): Promise<CommandOutcome<{ collection: Collection; added: string[] }>> {
+  if (collectionId !== undefined && newCollectionName !== undefined)
+    return {
+      ok: false,
+      code: "INVALID_PARAMS",
+      error: "Give collectionId or newCollectionName, not both.",
+    };
+  if (newCollectionName !== undefined) {
+    const created = await app.createCollection(newCollectionName, tracks);
+    if (!created.ok) return created;
+    return {
+      ok: true,
+      value: { collection: created.value, added: created.value.tracks.map(({ id }) => id) },
+    };
+  }
+  if (collectionId !== undefined) {
+    const known = await userCollection(app, collectionId);
+    if (!known.ok) return known;
+  }
+  return app.addTracks(collectionId, tracks);
+}
+
+/**
+ * The user's collection `id` names, of the session's assembly. Fails naming what the ID is
+ * instead: a Library collection, which can't change, or nothing the user has.
+ */
+export async function userCollection(
+  app: CollectionsAccountApp,
+  id: string,
+): Promise<CommandOutcome<Collection>> {
+  const found = (await app.collections()).find((collection) => collection.id === id);
+  if (found) return { ok: true, value: found };
+  return {
+    ok: false,
+    code: "NOT_FOUND",
+    error: `No ${app.assembly} collection of the user's has the ID ${id}. Use the ID of one of the user's collections from list_collections; Library collections can't be changed.`,
+  };
 }

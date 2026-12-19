@@ -91,7 +91,17 @@ function app({
     assembly,
     collections: vi.fn<CollectionsAccountApp["collections"]>(async () => mine),
     readLibrary,
+    // Changes are tested on the real store, in collectionWriteCommands.test.ts.
+    sessionTracks: notReached,
+    createCollection: notReached,
+    renameCollection: notReached,
+    addTracks: notReached,
+    moveTracks: notReached,
   } satisfies CollectionsAccountApp;
+}
+
+function notReached(): never {
+  throw new Error("Not reached");
 }
 
 const find = (params: object, target = app()) =>
