@@ -12,6 +12,14 @@ import type { SavedSession } from "../features/sessions/schema";
 
 const commands = [...browserCommands, ...controlCommands, ...collectionCommands] as const;
 const notReached = () => Promise.reject(new Error("Not reached"));
+/** An account app's changes, which these tools never make. */
+const noChanges = {
+  sessionTracks: notReached,
+  createCollection: notReached,
+  renameCollection: notReached,
+  addTracks: notReached,
+  moveTracks: notReached,
+};
 
 type Dependencies = Parameters<typeof createMcpEndpoint<CollectionsAccountApp>>[0];
 
@@ -135,6 +143,7 @@ it("runs account tools on the server for the session they name, without a tab", 
     assembly: "mm10",
     collections: async () => [],
     readLibrary: notReached,
+    ...noChanges,
   }));
   const client = await connect({
     authenticate: async () => ({ userId: "user_alice", agent: "external" as const }),
@@ -173,6 +182,7 @@ it("adds collection tracks to the saved session on the server, reading the accou
       },
     ],
     readLibrary: notReached,
+    ...noChanges,
   }));
   let saved = {
     name: "Session",

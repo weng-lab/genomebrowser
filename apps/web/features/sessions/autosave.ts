@@ -203,8 +203,11 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
   onSaved: (session: Session) => void;
   /** Called when another tab or agent renames the open session. */
   onRemoteRename?: (name: string) => void;
+  /** Called when an agent working in the session changes the user's collections. */
+  onCollectionsChanged?: () => void;
 }) {
-  const { id, stores, transport, onStatus, onSaved, onRemoteRename } = options;
+  const { id, stores, transport, onStatus, onSaved, onRemoteRename, onCollectionsChanged } =
+    options;
   const clientId = crypto.randomUUID();
   const currentDoc = (): SessionDocument => ({ name: options.name(), snapshot: snapshot(stores) });
   const readLocal = (): LocalSnapshot => {
@@ -558,6 +561,9 @@ export const startAutosave = Effect.fnUntraced(function* (options: {
                 }),
               );
               restart();
+            });
+            source.addEventListener("collections-changed", () => {
+              if (active && state.phase.tag !== "ended") onCollectionsChanged?.();
             });
             source.onerror = () => {
               if (!active) return;

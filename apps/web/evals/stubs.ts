@@ -9,6 +9,8 @@ export const tracks = [
   { id: "signal", title: "H3K27ac signal", type: "bigwig", pinned: false, metadata: {} },
 ];
 
+const collection = { id: "collection", name: "Default collection", trackCount: 0 };
+
 /** Answers for every browser tool; put rules an eval needs ahead of these. */
 export const browser: ToolStub[] = [
   {
@@ -53,6 +55,31 @@ export const browser: ToolStub[] = [
     id: "add-collection-tracks",
     tool: tool("add_collection_tracks"),
     outcome: { response: { added: [], skipped: [] } },
+  },
+  {
+    id: "create-collection",
+    tool: tool("create_collection"),
+    outcome: { response: { collection } },
+  },
+  {
+    id: "rename-collection",
+    tool: tool("rename_collection"),
+    outcome: { response: { collection } },
+  },
+  {
+    id: "save-session-tracks",
+    tool: tool("save_session_tracks"),
+    outcome: { response: { collection, saved: [] } },
+  },
+  {
+    id: "copy-collection-tracks",
+    tool: tool("copy_collection_tracks"),
+    outcome: { response: { collection, copied: [] } },
+  },
+  {
+    id: "move-collection-tracks",
+    tool: tool("move_collection_tracks"),
+    outcome: { response: { from: collection, to: collection, moved: [] } },
   },
   { id: "take-control", tool: tool("take_control"), outcome: { response: { held: true } } },
   { id: "release-control", tool: tool("release_control"), outcome: { response: { held: false } } },
