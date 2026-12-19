@@ -98,12 +98,8 @@ export async function openSessionEventStream(
     };
 
     const writeEvent = (event: SessionEvent) => {
-      if (event.type === "updated") {
-        write(`event: updated\ndata: ${JSON.stringify(event)}\n\n`);
-        return;
-      }
-      write(`event: deleted\ndata: ${JSON.stringify(event)}\n\n`);
-      close();
+      write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+      if (event.type === "deleted") close();
     };
 
     const stream = new ReadableStream<Uint8Array>({

@@ -1,13 +1,16 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { RemoteControlProvider } from "../../features/mcp/RemoteControlProvider";
 import { BrowserSvgProvider } from "../../features/browser/BrowserSvg";
-import { CollectionsProvider } from "../../features/collections/CollectionsProvider";
+import {
+  CollectionsProvider,
+  useRefreshCollections,
+} from "../../features/collections/CollectionsProvider";
 import { findLibraryOnlyTrack } from "../../features/collections/libraryOnlyTracks";
 import { useBrowserCommandRunner } from "../../features/browser/useBrowserCommandRunner";
-import { SessionProvider } from "../../features/sessions/SessionProvider";
+import { SessionProvider, useSession } from "../../features/sessions/SessionProvider";
 import { WorkspaceSkeleton } from "../../shared/workspace/WorkspaceSkeleton";
 
 function BrowserRemoteControl({ children }: { children: ReactNode }) {
@@ -18,6 +21,14 @@ function BrowserRemoteControl({ children }: { children: ReactNode }) {
       {dialog}
     </>
   );
+}
+
+/** Shows what an agent working in the open session changes in the user's collections. */
+function AgentCollectionChanges() {
+  const onCollectionsChanged = useSession((state) => state.onCollectionsChanged);
+  const refresh = useRefreshCollections();
+  useEffect(() => onCollectionsChanged(refresh), [onCollectionsChanged, refresh]);
+  return null;
 }
 
 /**
@@ -33,6 +44,7 @@ export function WorkspaceProviders({ children }: { children: ReactNode }) {
   return (
     <SessionProvider key={userId ?? "signed-out"}>
       <CollectionsProvider>
+        <AgentCollectionChanges />
         <BrowserSvgProvider>
           <BrowserRemoteControl>{children}</BrowserRemoteControl>
         </BrowserSvgProvider>

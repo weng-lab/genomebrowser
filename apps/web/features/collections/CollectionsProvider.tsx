@@ -22,6 +22,17 @@ function createRegistry() {
       }
       return store;
     },
+    /**
+     * List the user's collections again in every store that has listed them, as after a change
+     * made outside the tab, such as by an agent.
+     */
+    refreshAll() {
+      for (const store of stores.values()) {
+        const { status, load } = store.getState();
+        // oxlint-disable-next-line typescript/no-floating-promises -- `load` reports failures in `status` and always resolves.
+        if (status !== "idle") void load();
+      }
+    },
     /** Confirm every waiting deletion. The requests outlive a closing page. */
     confirmAll() {
       for (const store of stores.values()) {
@@ -70,6 +81,16 @@ export function CollectionsScope({
   const registry = useContext(RegistryContext);
   if (!registry) throw new Error("CollectionsScope must be used within CollectionsProvider");
   return <ScopeContext value={registry.get(assembly)}>{children}</ScopeContext>;
+}
+
+/**
+ * Lists the user's collections again in every view that shows them, as after a change made
+ * outside the tab. The function stays the same across renders.
+ */
+export function useRefreshCollections(): () => void {
+  const registry = useContext(RegistryContext);
+  if (!registry) throw new Error("useRefreshCollections must be used within CollectionsProvider");
+  return registry.refreshAll;
 }
 
 /** Select collections state or operations. Select single values so unrelated changes do not render. */

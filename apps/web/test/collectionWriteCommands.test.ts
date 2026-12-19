@@ -1,0 +1,401 @@
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { runAccountCommand, type AnyAccountCommand } from "../platform/commands";
+import { createStores } from "../features/browser/assemblies";
+import type { BrowserSnapshot } from "../features/browser/snapshot";
+import type { CollectionsAccountApp } from "../features/collections/commands";
+import { copyCollectionTracks } from "../features/collections/commands/copyCollectionTracks";
+import { createCollection } from "../features/collections/commands/createCollection";
+import { moveCollectionTracks } from "../features/collections/commands/moveCollectionTracks";
+import { renameCollection } from "../features/collections/commands/renameCollection";
+import { saveSessionTracks } from "../features/collections/commands/saveSessionTracks";
+import { readLibraryCollection } from "../features/collections/library";
+import type { TrackEntry } from "../features/collections/schema";
+import { createCollectionsAccountApp } from "../features/collections/server/commandApp";
+import { createCollections } from "../features/collections/server/collections";
+import { collectionTracksTable, collectionsTable } from "../features/collections/server/table";
+import { snapshot } from "../features/sessions/storeSnapshot";
+import { createTestDatabase, testServerUrl } from "./sessionFixtures";
+
+// The commands change the user's collections in real PostgreSQL through the account app the
+// server builds for an agent; only telling the session's tabs is a spy.
+
+let database: Awaited<ReturnType<typeof createTestDatabase>>;
+let db: NodePgDatabase;
+const signal = new AbortController().signal;
+
+const collectionsOf = (userId: string) =>
+  createCollections({ db, identity: { userId: async () => userId } });
+
+/** The session the agent works in: hg38's starting tracks, the ruler first, for `assembly`. */
+function starting(assembly = "hg38"): BrowserSnapshot {
+  const session = snapshot(createStores("hg38")!);
+  return { ...session, browser: { ...session.browser, assembly } };
+}
+
+function accountApp({ session = starting(), userId = "user_alice" } = {}) {
+  const changed = vi.fn(async () => {});
+  const app: CollectionsAccountApp = createCollectionsAccountApp({
+    collections: collectionsOf(userId),
+    session,
+    changed,
+  });
+  return { app, changed };
+}
+
+function run(
+  command: AnyAccountCommand<CollectionsAccountApp>,
+  app: CollectionsAccountApp,
+  params: object,
+) {
+  return runAccountCommand(command, app, params, signal);
+}
+
+const entry = (title: string): TrackEntry => ({
+  type: "bigwig",
+  base: { title, display: "full", height: 50, color: "#06da93" },
+  config: { url: `https://data.example.test/${encodeURIComponent(title)}.bigWig` },
+  metadata: { Assay: "DNase-seq" },
+});
+
+/** A collection of the user's with tracks of these titles. */
+const made = (name: string, titles: string[], userId = "user_alice", assembly = "hg38") =>
+  collectionsOf(userId).create({
+    assembly,
+    name,
+    ...(titles.length > 0 && { tracks: titles.map((title) => ({ entry: entry(title) })) }),
+  });
+
+const listed = async (userId = "user_alice", assembly = "hg38") =>
+  (await collectionsOf(userId).list(assembly)).collections.map(({ name, isDefault, tracks }) => ({
+    name,
+    isDefault,
+    titles: tracks.map(({ entry }) => entry.base.title),
+  }));
+
+/** A session track as a collection holds it: without its ID or data source. */
+const asEntry = ({
+  source: _source,
+  base: { id: _id, ...base },
+  ...track
+}: BrowserSnapshot["tracks"][number]) => ({
+  ...track,
+  base,
+});
+
+describe.skipIf(!testServerUrl)("collection write commands", () => {
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    db = database.connect();
+  });
+
+  afterAll(async () => {
+    await database?.drop();
+  });
+
+  beforeEach(async () => {
+    await db.delete(collectionTracksTable);
+    await db.delete(collectionsTable);
+  });
+
+  describe("save_session_tracks", () => {
+    it("saves every session track with a file to the default collection, made on first use, and tells the tabs", async () => {
+      const session = starting();
+      const { app, changed } = accountApp({ session });
+
+      const result = await run(saveSessionTracks, app, {});
+
+      const [, genes, ccres] = session.tracks;
+      expect(result).toEqual({
+        ok: true,
+        value: {
+          collection: {
+            id: expect.any(String),
+            name: "Default collection",
+            trackCount: 2,
+            isDefault: true,
+          },
+          // The ruler shows no file, so it's left out.
+          saved: [
+            {
+              id: expect.any(String),
+              sessionTrackId: genes.base.id,
+              title: genes.base.title,
+              type: genes.type,
+            },
+            {
+              id: expect.any(String),
+              sessionTrackId: ccres.base.id,
+              title: ccres.base.title,
+              type: ccres.type,
+            },
+          ],
+        },
+      });
+      const [saved] = (await collectionsOf("user_alice").list("hg38")).collections;
+      expect(saved.tracks).toEqual(
+        (result.ok ? (result.value as { saved: { id: string }[] }).saved : []).map(
+          ({ id }, index) => ({
+            id,
+            entry: asEntry([genes, ccres][index]),
+          }),
+        ),
+      );
+      expect(changed).toHaveBeenCalledOnce();
+    });
+
+    it("saves the named tracks, in the order given, to a collection of the user's or a new one", async () => {
+      const session = starting();
+      const [, genes, ccres] = session.tracks;
+      const study = await made("Study", ["Liver"]);
+      const { app, changed } = accountApp({ session });
+
+      expect(
+        await run(saveSessionTracks, app, {
+          sessionTrackIds: [ccres.base.id, genes.base.id],
+          collectionId: study.id,
+        }),
+      ).toMatchObject({
+        ok: true,
+        value: { collection: { id: study.id, name: "Study", trackCount: 3 } },
+      });
+      expect(
+        await run(saveSessionTracks, app, {
+          sessionTrackIds: [genes.base.id],
+          newCollectionName: "Genes",
+        }),
+      ).toMatchObject({ ok: true, value: { collection: { name: "Genes", trackCount: 1 } } });
+
+      expect(await listed()).toEqual([
+        { name: "Study", isDefault: false, titles: ["Liver", ccres.base.title, genes.base.title] },
+        { name: "Genes", isDefault: false, titles: [genes.base.title] },
+      ]);
+      expect(changed).toHaveBeenCalledTimes(2);
+    });
+
+    it("saves nothing, and tells no tab, for unknown or fileless tracks, two destinations, or a collection that isn't the user's", async () => {
+      const session = starting();
+      const [ruler, genes] = session.tracks;
+      const bobs = await made("Bob's", ["Kidney"], "user_bob");
+      const mouse = await made("Mouse", ["Cortex"], "user_alice", "mm10");
+      const study = await made("Study", []);
+      const { app, changed } = accountApp({ session });
+      const save = (params: object) => run(saveSessionTracks, app, params);
+
+      expect(await save({ sessionTrackIds: [genes.base.id, "nowhere"] })).toEqual({
+        ok: false,
+        code: "TRACK_NOT_FOUND",
+        error: "The session has no track with the ID nowhere. Use IDs from list_tracks.",
+      });
+      expect(await save({ sessionTrackIds: [ruler.base.id, genes.base.id] })).toEqual({
+        ok: false,
+        code: "NO_FILE",
+        error: "Coordinates shows no file, so can't be saved to a collection.",
+      });
+      expect(await save({ collectionId: study.id, newCollectionName: "Both" })).toMatchObject({
+        ok: false,
+        code: "INVALID_PARAMS",
+      });
+      // The Library's, another user's, and one of another assembly than the session's.
+      for (const collectionId of ["gencode-genes", bobs.id, mouse.id])
+        expect(await save({ collectionId })).toEqual({
+          ok: false,
+          code: "NOT_FOUND",
+          error: `No hg38 collection of the user's has the ID ${collectionId}. Use the ID of one of the user's collections from list_collections; Library collections can't be changed.`,
+        });
+
+      expect(await listed()).toEqual([{ name: "Study", isDefault: false, titles: [] }]);
+      expect((await collectionsOf("user_bob").list("hg38")).collections[0].tracks).toHaveLength(1);
+      expect(changed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("copy_collection_tracks", () => {
+    it("copies the user's and Library tracks together, in the order given, to a new collection", async () => {
+      const study = await made("Study", ["Liver", "Kidney"]);
+      const { app, changed } = accountApp();
+      const library = await readLibraryCollection("gencode-genes");
+      const gencode40 = library.tracks.find(
+        ({ id }) => id === "gencode-genes::gencode-40-comprehensive",
+      )!;
+
+      const result = await run(copyCollectionTracks, app, {
+        trackIds: [gencode40.id, study.tracks[1].id],
+        newCollectionName: "Mixed",
+      });
+
+      expect(result).toEqual({
+        ok: true,
+        value: {
+          collection: { id: expect.any(String), name: "Mixed", trackCount: 2 },
+          copied: [
+            {
+              id: expect.any(String),
+              from: gencode40.id,
+              title: "GENCODE 40 comprehensive",
+              type: "gene",
+            },
+            { id: expect.any(String), from: study.tracks[1].id, title: "Kidney", type: "bigwig" },
+          ],
+        },
+      });
+      const mixed = (await collectionsOf("user_alice").list("hg38")).collections.find(
+        ({ name }) => name === "Mixed",
+      )!;
+      // Copies: new IDs, the same entries.
+      expect(mixed.tracks.map(({ entry }) => entry)).toEqual([
+        gencode40.entry,
+        study.tracks[1].entry,
+      ]);
+      expect(mixed.tracks.map(({ id }) => id)).not.toContain(study.tracks[1].id);
+      // The original stays.
+      expect(await listed()).toContainEqual({
+        name: "Study",
+        isDefault: false,
+        titles: ["Liver", "Kidney"],
+      });
+      expect(changed).toHaveBeenCalledOnce();
+    });
+
+    it("copies to the default collection when none is named, and copies nothing for an unknown ID", async () => {
+      const study = await made("Study", ["Liver"]);
+      const { app } = accountApp();
+
+      expect(
+        await run(copyCollectionTracks, app, { trackIds: [study.tracks[0].id] }),
+      ).toMatchObject({
+        ok: true,
+        value: { collection: { name: "Default collection", isDefault: true, trackCount: 1 } },
+      });
+      const unknown = crypto.randomUUID();
+      expect(
+        await run(copyCollectionTracks, app, { trackIds: [study.tracks[0].id, unknown] }),
+      ).toMatchObject({ ok: false, code: "TRACK_NOT_FOUND" });
+      expect(await listed()).toEqual([
+        { name: "Study", isDefault: false, titles: ["Liver"] },
+        { name: "Default collection", isDefault: true, titles: ["Liver"] },
+      ]);
+    });
+
+    it("reports what the server refuses, such as a collection with no room, as the command's failure", async () => {
+      // 400 tracks, which leaves room for 100.
+      const full = await made(
+        "Full",
+        Array.from({ length: 200 }, (_, index) => `Track ${index}`),
+      );
+      const trackIds = full.tracks.map(({ id }) => id);
+      await collectionsOf("user_alice").copyTracks(full.id, { to: full.id, trackIds });
+      const { app, changed } = accountApp();
+
+      expect(
+        await run(copyCollectionTracks, app, {
+          trackIds: trackIds.slice(0, 101),
+          collectionId: full.id,
+        }),
+      ).toEqual({
+        ok: false,
+        code: "LIMIT",
+        error: "A collection holds at most 500. 400 leaves room for 100, not 101.",
+      });
+      expect(changed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("move_collection_tracks", () => {
+    it("moves tracks of one collection to another, keeping their IDs and their order", async () => {
+      const study = await made("Study", ["Liver", "Kidney", "Heart"]);
+      const keep = await made("Keep", ["Lung"]);
+      const { app, changed } = accountApp();
+      const [liver, kidney, heart] = study.tracks;
+
+      const result = await run(moveCollectionTracks, app, {
+        trackIds: [heart.id, liver.id],
+        collectionId: keep.id,
+      });
+
+      expect(result).toEqual({
+        ok: true,
+        value: {
+          from: { id: study.id, name: "Study", trackCount: 1 },
+          to: { id: keep.id, name: "Keep", trackCount: 3 },
+          moved: [
+            { id: liver.id, title: "Liver", type: "bigwig" },
+            { id: heart.id, title: "Heart", type: "bigwig" },
+          ],
+        },
+      });
+      const after = (await collectionsOf("user_alice").list("hg38")).collections;
+      expect(after.find(({ id }) => id === keep.id)!.tracks.map(({ id }) => id)).toEqual([
+        keep.tracks[0].id,
+        liver.id,
+        heart.id,
+      ]);
+      expect(after.find(({ id }) => id === study.id)!.tracks.map(({ id }) => id)).toEqual([
+        kidney.id,
+      ]);
+      expect(changed).toHaveBeenCalledOnce();
+    });
+
+    it("moves nothing for tracks of two collections, Library tracks, another assembly's, or to the same collection", async () => {
+      const study = await made("Study", ["Liver"]);
+      const keep = await made("Keep", ["Lung"]);
+      const mouse = await made("Mouse", ["Cortex"], "user_alice", "mm10");
+      const { app, changed } = accountApp();
+      const move = (trackIds: string[], collectionId = keep.id) =>
+        run(moveCollectionTracks, app, { trackIds, collectionId });
+
+      expect(await move([study.tracks[0].id, keep.tracks[0].id], study.id)).toEqual({
+        ok: false,
+        code: "INVALID_PARAMS",
+        error: "The tracks are in Study and Keep. Move the tracks of one collection at a time.",
+      });
+      for (const trackId of ["gencode-genes::gencode-50-basic", mouse.tracks[0].id])
+        expect(await move([trackId])).toEqual({
+          ok: false,
+          code: "TRACK_NOT_FOUND",
+          error: `No hg38 collection of the user's has a track with the ID ${trackId}. Use IDs from find_collection_tracks; Library tracks can't be moved, only copied.`,
+        });
+      expect(await move([study.tracks[0].id], study.id)).toEqual({
+        ok: false,
+        code: "INVALID_INPUT",
+        error: "Tracks cannot move to the same collection",
+      });
+
+      expect(await listed()).toEqual([
+        { name: "Study", isDefault: false, titles: ["Liver"] },
+        { name: "Keep", isDefault: false, titles: ["Lung"] },
+      ]);
+      expect(changed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("create_collection and rename_collection", () => {
+    it("creates an empty collection for the session's assembly, and renames the user's collections only", async () => {
+      const { app, changed } = accountApp({ session: starting("mm10") });
+
+      const created = await run(createCollection, app, { name: "  Mouse work " });
+      expect(created).toEqual({
+        ok: true,
+        value: { collection: { id: expect.any(String), name: "Mouse work", trackCount: 0 } },
+      });
+      if (!created.ok) throw new Error(created.error);
+      const { id } = (created.value as { collection: { id: string } }).collection;
+
+      expect(await run(renameCollection, app, { collectionId: id, name: "Cortex" })).toEqual({
+        ok: true,
+        value: { collection: { id, name: "Cortex", trackCount: 0 } },
+      });
+      expect(
+        await run(renameCollection, app, { collectionId: "gencode-genes", name: "Mine" }),
+      ).toMatchObject({
+        ok: false,
+        code: "NOT_FOUND",
+      });
+      expect(await listed("user_alice", "mm10")).toEqual([
+        { name: "Cortex", isDefault: false, titles: [] },
+      ]);
+      expect(await listed()).toEqual([]);
+      expect(changed).toHaveBeenCalledTimes(2);
+    });
+  });
+});

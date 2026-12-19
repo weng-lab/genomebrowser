@@ -242,6 +242,44 @@ async function serverSetsRegion(chromosome: string, start: number) {
   });
 }
 
+it("shows the collections an agent changes on the server once the session's stream says so", async () => {
+  await click('nav a[aria-label="Collections"]');
+  await vi.waitFor(() => expect(route.pathname()).toBe("/collections"));
+  const tree = () =>
+    document.querySelector('nav[aria-label="Tracks and collections"]')?.textContent ?? "";
+  await vi.waitFor(() => expect(tree()).toContain("My collections"));
+
+  // An agent working in Alpha makes a collection on the server.
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "Agent picks",
+      isDefault: false,
+      tracks: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  // Nothing else tells the page.
+  await act(async () => {});
+  expect(tree()).not.toContain("Agent picks");
+
+  const streams = Stream.events.filter(
+    (stream) => stream.url === `/api/sessions/${alpha}/events` && !stream.closed,
+  );
+  expect(streams).not.toHaveLength(0);
+  await act(async () => {
+    for (const stream of streams)
+      stream.dispatchEvent(
+        new MessageEvent("collections-changed", {
+          data: JSON.stringify({ type: "collections-changed" }),
+        }),
+      );
+  });
+  await vi.waitFor(() => expect(tree()).toContain("Agent picks"));
+});
+
 it("locks the browser while an agent holds control, until it releases it or the user takes it back", async () => {
   await enableRemoteControl();
   await act(async () => route.back());
