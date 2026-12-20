@@ -42,6 +42,8 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
   const client = createClient();
   const paintWindow = createWindowPainter();
   let revision = 0;
+  // This callback belongs to the mounted camera, never to a particular DOM row.
+  let requestPaint: (() => void) | undefined;
   const windows = new ByteCache<Drawing>(8 * 1024 * 1024, 256);
   const interests = new Map<string, Interest>();
   const surveys = new Map<string, AbortController>();
@@ -121,8 +123,10 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
         .read(req, controller.signal)
         .then(
           (data) => {
-            if (data) remember(key, source, region, data);
-            else interest.retryAt = performance.now() + 10000;
+            if (data) {
+              remember(key, source, region, data);
+              requestPaint?.();
+            } else interest.retryAt = performance.now() + 10000;
           },
           () => {
             if (!controller.signal.aborted) interest.retryAt = performance.now() + 3500;
@@ -202,6 +206,7 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
     render: { full: TiledBigWig, dense: TiledDenseBigWig },
     paintPreview(group, props) {
       const { visibleRegion: view, region, data } = props;
+      requestPaint = props.requestPaint;
       observe(data.source, view, false, data.seriesId);
       if (view.start >= region.start && view.end <= region.end && size(data.view) <= size(view) * 7)
         return false;
@@ -225,6 +230,7 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
         idle?.abort();
       }
       for (const controller of surveys.values()) controller.abort();
+      requestPaint = undefined;
       interests.clear();
       client.dispose();
     },

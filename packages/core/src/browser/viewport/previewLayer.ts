@@ -90,7 +90,7 @@ export function createPreviewLayer({
     overlay?.removeAttribute("display");
     replaced = false;
   }
-  function paint(view: GenomicRegion, width: number, moving: boolean) {
+  function paint(view: GenomicRegion, width: number, moving: boolean, requestPaint: () => void) {
     if (!moving && !retained) return restore();
     if (!release) {
       release = guard(content);
@@ -109,6 +109,7 @@ export function createPreviewLayer({
           data: drawing.data,
           region: drawing.region,
           visibleRegion: view,
+          requestPaint,
         });
       } catch (error) {
         // A bad custom preview must not interrupt navigation or other rows.

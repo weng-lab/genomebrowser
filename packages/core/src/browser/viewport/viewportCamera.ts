@@ -20,6 +20,7 @@ export class ViewportCamera {
   private shown?: GenomicRegion;
   private target?: GenomicRegion;
   private frame?: number;
+  private refresh?: number;
   private timer?: ReturnType<typeof setTimeout>;
   private last = 0;
   private velocity = 0;
@@ -174,8 +175,19 @@ export class ViewportCamera {
     const scale = stationary ? 1 : zoom * (layer?.scale ?? 1);
     const transform = `translate(${tx},0)` + (scale === 1 ? "" : ` scale(${scale},1)`);
     if (node.getAttribute("transform") !== transform) node.setAttribute("transform", transform);
-    layer?.paint(view, this.width, this.isMoving());
+    layer?.paint(view, this.width, this.isMoving(), this.requestPaint);
   }
+  // An overview may arrive after the last pointer movement, or between a
+  // commit and the exact read. Redraw once without stepping or settling the
+  // camera. A scheduled motion frame already paints all registered layers.
+  private readonly requestPaint = () => {
+    if (!this.svg || this.frame !== undefined || this.refresh !== undefined) return;
+    this.refresh = requestAnimationFrame(() => {
+      this.refresh = undefined;
+      if (this.frame === undefined) this.paint();
+    });
+  };
+
   private paint() {
     for (const [node, placement] of this.groups) this.project(node, placement);
   }
@@ -183,6 +195,8 @@ export class ViewportCamera {
     clearTimeout(this.timer);
     if (this.frame !== undefined) cancelAnimationFrame(this.frame);
     this.frame = undefined;
+    if (this.refresh !== undefined) cancelAnimationFrame(this.refresh);
+    this.refresh = undefined;
     this.velocity = 0;
   }
   readonly cancel = () => {

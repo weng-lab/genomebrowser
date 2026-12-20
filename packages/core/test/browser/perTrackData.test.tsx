@@ -9,6 +9,7 @@ import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
 import { createBrowserStore } from "../../src/browser/state/browserStore";
 import { createTrackStore } from "../../src/browser/state/trackStore";
 import { defineTrackModule } from "../../src/modules/defineTrackModule";
+import type { TrackViewport } from "../../src/modules/types";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -67,7 +68,7 @@ const module = defineTrackModule({
 });
 
 /** A 1000px track where one pixel is one base, showing 1000-2000 of a 10 kb chromosome. */
-async function mountBrowser(engine: "v1" | "v2" = "v1") {
+async function mountBrowser(engine: "v1" | "v2" = "v1", trackModule = module) {
   activate.mockClear();
   fetch.mockClear();
   const browserStore = createBrowserStore({
@@ -77,7 +78,7 @@ async function mountBrowser(engine: "v1" | "v2" = "v1") {
     trackWidth: 1_000,
   });
   const trackStore = createTrackStore({
-    modules: [module],
+    modules: [trackModule],
     tracks: ["fast", "slow"].map((id) => module.create({ base: { id, title: id }, config: {} })),
   });
   container = document.createElement("div");
@@ -254,6 +255,41 @@ describe("per-track data", () => {
 });
 
 describe("v2 navigation", () => {
+  it("repaints a held preview when data arrives without committing or moving the camera", async () => {
+    vi.useFakeTimers();
+    let requestPaint: (() => void) | undefined;
+    let ready = false;
+    const labels: string[] = [];
+    const preview: TrackViewport<unknown, number> = {
+      fetch,
+      render: { full: Renderer },
+      paintPreview(group, props) {
+        requestPaint = props.requestPaint;
+        const label = ready ? "summary" : "unknown";
+        if (props.id === "fast") labels.push(label);
+        group.textContent = label;
+        return true;
+      },
+    };
+    const { browserStore, svg } = await mountBrowser("v2", {
+      ...module,
+      createViewport: () => preview,
+    });
+    const gesture = await drag(panTarget(svg), 600, 250);
+    await act(() => vi.advanceTimersByTimeAsync(40));
+    expect(svg.textContent).toContain("unknown");
+    ready = true;
+    for (let i = 0; i < 6; i++) requestPaint?.();
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(svg.textContent).toContain("summary");
+    expect(labels).toEqual(["unknown", "summary"]);
+    expect(browserStore.getState().region.start).toBe(1000);
+    await gesture.release();
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(browserStore.getState().region.start).toBe(1350);
+    expect(svg.textContent).not.toContain("summary");
+  });
+
   it("keeps a pre-projected midpoint aligned during a resize and until each replacement arrives", async () => {
     vi.useFakeTimers();
     const { browserStore, svg } = await mountBrowser("v2");

@@ -135,7 +135,11 @@ export type TrackViewport<Config, Data> = {
    */
   paintPreview?(
     group: SVGGElement,
-    props: TrackRendererProps<Config, Data> & { display: string },
+    props: TrackRendererProps<Config, Data> & {
+      display: string;
+      /** Coalesced with the camera frame. Use when additional preview data arrives. */
+      requestPaint(): void;
+    },
   ): boolean;
   /** Release readers, workers, and speculative work when the last row leaves. */
   dispose?(): void;
