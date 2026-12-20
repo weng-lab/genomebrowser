@@ -33,7 +33,9 @@ export function listenToNavigation(svg: SVGSVGElement, camera: ViewportCamera) {
   }
   function rebase() {
     const { x, distance } = center();
-    gesture = { view: camera.view, x, distance, previousX: x, time: performance.now(), speed: 0 };
+    // A finger can lift or join before the last direct move has been painted.
+    const view = camera.destination;
+    gesture = { view, x, distance, previousX: x, time: performance.now(), speed: 0 };
   }
   function reset() {
     const ids = Array.from(pointers.keys());

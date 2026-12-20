@@ -412,6 +412,34 @@ describe("v2 navigation", () => {
     expect(activate).toHaveBeenCalledWith("fast");
   });
 
+  it("keeps a pending pinch when one finger continues panning before the next frame", async () => {
+    vi.useFakeTimers();
+    const { browserStore, svg } = await mountBrowser("v2");
+    const target = panTarget(svg);
+    const regions: number[] = [];
+    browserStore.subscribe((next, prev) => {
+      if (next.region !== prev.region) regions.push(next.region.start);
+    });
+    await act(async () => {
+      target.dispatchEvent(pointerEvent("pointerdown", 450, 1));
+      target.dispatchEvent(pointerEvent("pointerdown", 750, 2));
+      target.dispatchEvent(pointerEvent("pointermove", 300, 1));
+      target.dispatchEvent(pointerEvent("pointermove", 900, 2));
+      target.dispatchEvent(pointerEvent("pointerup", 900, 2));
+      target.dispatchEvent(pointerEvent("pointermove", 400, 1));
+      // Let the camera paint, then release at rest to exclude inertia.
+      await vi.advanceTimersByTimeAsync(80);
+    });
+    expect(regions).toEqual([]);
+    await act(async () => {
+      target.dispatchEvent(pointerEvent("pointerup", 400, 1));
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    // The pinch covers 1250–1750. At the new scale 100 pixels move 50 bases.
+    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 1200, end: 1700 });
+    expect(regions).toEqual([1200]);
+  });
+
   it("cancels a drag without fetching and restores the original keyboard targets", async () => {
     vi.useFakeTimers();
     const { browserStore, svg } = await mountBrowser("v2");
