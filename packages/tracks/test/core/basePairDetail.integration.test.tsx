@@ -36,7 +36,7 @@ vi.mock("@weng-lab/genomic-reader", async (original) => ({
 }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
-it("switches ruler, BAM and dynseq together and reuses sequence through width-only changes", async () => {
+it.each(["v1", "v2"] as const)("syncs ruler, BAM and dynseq on resize in %s", async (engine) => {
   vi.useFakeTimers();
   reads.sequence.mockImplementation(async (region) => [
     { ...region, sequence: "A".repeat(region.end - region.start) },
@@ -76,7 +76,12 @@ it("switches ruler, BAM and dynseq together and reuses sequence through width-on
   try {
     await act(async () =>
       root.render(
-        <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
+        <GenomeBrowser
+          engine={engine}
+          sizing="fixed"
+          browserStore={browserStore}
+          trackStore={trackStore}
+        />,
       ),
     );
     letters(false);

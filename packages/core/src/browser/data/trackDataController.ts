@@ -36,6 +36,8 @@ type ReadyTrack = TrackResultBase & {
   status: "ready";
   data: unknown;
   viewport?: MountedViewport;
+  /** Native data can already be in pixels at the exact demand width. */
+  projectionWidth?: number;
 };
 
 export type TrackResult = ReadyTrack | (TrackResultBase & { status: "error"; error: string });
@@ -266,7 +268,8 @@ export function createTrackDataController({
           resources: resourceStore.resourcesFor({ type: track.type, id: trackId }),
           signal: request.controller.signal,
         });
-        return { ...base, status: "ready", data, viewport };
+        const projectionWidth = viewports?.isNative(module) ? demand.width : undefined;
+        return { ...base, status: "ready", data, viewport, projectionWidth };
       } catch (error) {
         return {
           ...base,

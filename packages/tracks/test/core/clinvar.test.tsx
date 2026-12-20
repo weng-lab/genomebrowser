@@ -273,7 +273,7 @@ it("matches clicked submissions by variant, category and accession within their 
   expect(request.mock.calls.filter(isHeaderRequest)).toHaveLength(0);
 });
 
-it("shows selected details in the host's container, which keeps them while the track reloads", async () => {
+it.each(["v1", "v2"] as const)("retains host details through a zoom in %s", async (engine) => {
   serveClinVar();
   const input = await clinVarModule.fetch(context(2));
   if (input.kind !== "interpretations") throw new Error("Expected interpretation rows");
@@ -283,8 +283,9 @@ it("shows selected details in the host's container, which keeps them while the t
   const details = document.createElement("div");
   document.body.append(details);
   onTestFinished(() => details.remove());
-  const onOpen = vi.fn();
+  const onOpen = vi.fn<(trackId: string) => void>();
   const view = await mountTrack({
+    engine,
     module: clinVarModule,
     track: { base: { ...base, display: "full" }, config },
     data: { ...input, records: [{ ...record, subIds: record.subIds.slice(0, 1) }] },
@@ -300,10 +301,10 @@ it("shows selected details in the host's container, which keeps them while the t
   await vi.waitFor(() => expect(details.textContent).toContain(record.subIds[0]));
   expect(details.querySelector("h2")?.textContent).toBe(record.changes || record.name);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
-  // A zoom shows the loading state in place of the renderer, which then mounts again.
-  const renders = view.content;
+  // The host keeps the selection through both v1 remounts and v2 previews.
+  const original = view.content;
   await view.setView({ region: { ...region, start: region.start - 500, end: region.end + 500 } });
-  expect(view.content).not.toBe(renders);
+  expect(view.content === original).toBe(engine === "v2");
   expect(details.textContent).toContain(record.subIds[0]);
   // A new source drops the details, as it closes the track's own window.
   await view.update({ config: { url: `${config.url}?moved` } });

@@ -37,13 +37,14 @@ export function TrackRow({
   const placement = getContentPlacement(region, visibleRegion, trackWidth, marginWidth);
 
   const drawing = dataState.status === "ready" && dataState.viewport ? dataState : undefined;
-  // A v2 fetch may have already projected features into pixels. During the
-  // width debounce and retained zoom, scale its original coordinate system
-  // as a unit so marks, the pointer surface and the ruler stay aligned.
+  // Native marks and their hit surface share the original column coordinates
+  // during a resize. Standard renderers keep laying out at the live width,
+  // except while a retained drawing needs its original zoom and dimensions.
   const drawingWidth =
-    drawing && (retained || drawing.trackWidth !== trackWidth)
-      ? (drawing.trackWidth * (region.end - region.start)) / drawing.visibleSpan
-      : placement.width;
+    drawing?.projectionWidth ??
+    (retained
+      ? (state.result.trackWidth * (region.end - region.start)) / state.result.visibleSpan
+      : placement.width);
 
   return (
     <TrackDragHandle track={track}>

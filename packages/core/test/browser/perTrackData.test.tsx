@@ -9,7 +9,7 @@ import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
 import { createBrowserStore } from "../../src/browser/state/browserStore";
 import { createTrackStore } from "../../src/browser/state/trackStore";
 import { defineTrackModule } from "../../src/modules/defineTrackModule";
-import type { TrackViewport } from "../../src/modules/types";
+import type { TrackFetch, TrackViewport } from "../../src/modules/types";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -40,6 +40,7 @@ function Renderer({ id, data }: { id: string; data: number }) {
       data-testid={`render-${id}`}
       x={data}
       tabIndex={0}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The test target must be an SVG feature.
       role="button"
       aria-label={id}
       onKeyDown={(event) => {
@@ -50,8 +51,8 @@ function Renderer({ id, data }: { id: string; data: number }) {
   );
 }
 
-const fetch = vi.fn(
-  ({ track, demand }: { track: { base: { id: string } }; demand: { width: number } }) =>
+const fetch = vi.fn<TrackFetch<unknown, number>>(
+  ({ track, demand }) =>
     new Promise<number>((resolve) => {
       const id = track.base.id;
       const midpoint = demand.width / 2;
@@ -292,7 +293,10 @@ describe("v2 navigation", () => {
 
   it("keeps a pre-projected midpoint aligned during a resize and until each replacement arrives", async () => {
     vi.useFakeTimers();
-    const { browserStore, svg } = await mountBrowser("v2");
+    const { browserStore, svg } = await mountBrowser("v2", {
+      ...module,
+      createViewport: () => ({ fetch, render: module.render }),
+    });
     held.add("slow");
     const markX = (id: string) => {
       const mark = svg.querySelector(`[data-testid="render-${id}"]`)!;
