@@ -12,6 +12,7 @@ Take implementation patterns from the code. Read [docs/glossary.md](docs/glossar
 - Tests and verification: [testing](docs/contributing/testing.md), [verify](docs/contributing/verify.md)
 - Consumer package docs (`packages/*/docs/`): [writing docs](docs/writing/README.md)
 - Recorded decisions: [ADRs](docs/adr/README.md)
+- Code review guidance: [REVIEW.md](REVIEW.md)
 
 ## Standing rules
 
