@@ -100,7 +100,15 @@ export function BrowserCanvas({
           viewBox={`0 0 ${browserWidth} ${totalHeight}`}
           width={browserWidth * scale}
           height={totalHeight * scale}
-          style={{ display: "block", background: "#ffffff", outline: "none", maxWidth: "none" }}
+          style={{
+            display: "block",
+            background: "#ffffff",
+            outline: "none",
+            maxWidth: "none",
+            // Browsers negotiate gestures on the outer SVG. Reserve horizontal
+            // pans and pinch for v2 while letting one finger scroll the page.
+            touchAction: seamless ? "pan-y" : undefined,
+          }}
         >
           <RegionSelection
             svg={svg}

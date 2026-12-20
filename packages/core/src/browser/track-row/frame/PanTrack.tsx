@@ -20,7 +20,7 @@ export function PanTrack({
 
   if (!panDrag)
     return (
-      <g style={{ cursor: "grab", touchAction: "none" }}>
+      <g style={{ cursor: "grab", touchAction: "pan-y" }}>
         <rect width={width} height={height} fill="transparent" pointerEvents="all" />
         {children}
       </g>

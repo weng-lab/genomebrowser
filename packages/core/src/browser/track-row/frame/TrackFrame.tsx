@@ -139,7 +139,6 @@ export function TrackFrame({
         height={wrapperHeight}
         fill="transparent"
         onContextMenu={handleContextMenu}
-        style={viewportEngine ? { touchAction: "none" } : undefined}
       />
       <g clipPath={`url(#${contentClipId})`} onContextMenu={handleContextMenu}>
         <g ref={contentGroupRef}>
@@ -175,7 +174,7 @@ export function TrackFrame({
               height={track.base.height}
               fill="transparent"
               display="none"
-              style={{ cursor: "grab", touchAction: "none" }}
+              style={{ cursor: "grab" }}
             />
           </>
         )}
