@@ -172,10 +172,8 @@ export class ViewportCamera {
       ? x
       : margin + (x - margin) * zoom + ((region.start - view.start) * this.width) / span(view);
     const scale = stationary ? 1 : zoom * (layer?.scale ?? 1);
-    node.setAttribute(
-      "transform",
-      `translate(${tx},0)` + (scale === 1 ? "" : ` scale(${scale},1)`),
-    );
+    const transform = `translate(${tx},0)` + (scale === 1 ? "" : ` scale(${scale},1)`);
+    if (node.getAttribute("transform") !== transform) node.setAttribute("transform", transform);
     layer?.paint(view, this.width, this.isMoving());
   }
   private paint() {

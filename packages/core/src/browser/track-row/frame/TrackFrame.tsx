@@ -118,6 +118,7 @@ export function TrackFrame({
   return (
     <g
       data-track-id={track.base.id}
+      aria-busy={viewportEngine && (retained || !limitsDrag) ? true : undefined}
       data-track-pending={viewportEngine && (retained || !limitsDrag) ? "" : undefined}
       data-track-ruler={isRuler ? "" : undefined}
       data-track-width={trackWidth}
@@ -138,7 +139,7 @@ export function TrackFrame({
         height={wrapperHeight}
         fill="transparent"
         onContextMenu={handleContextMenu}
-        style={viewportEngine ? { cursor: "grab", touchAction: "none" } : undefined}
+        style={viewportEngine ? { touchAction: "none" } : undefined}
       />
       <g clipPath={`url(#${contentClipId})`} onContextMenu={handleContextMenu}>
         <g ref={contentGroupRef}>

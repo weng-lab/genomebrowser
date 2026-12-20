@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { trackBaseSchema, trackMetadataSchema, parsePublicInput } from "./schemas";
 import type {
+  AnyTrackModule,
   TrackFetch,
   TrackBase,
   TrackCreateInput,
@@ -91,15 +92,7 @@ export function defineTrackModule<Item = unknown, DetailsItem = Item>(): <
     DetailsItem,
     ViewportData
   >,
-) => TrackModule<
-  Type,
-  ConfigSchema,
-  FetchData<Fetch>,
-  Item,
-  DisplayKey<Renderers>,
-  DetailsItem,
-  ViewportData
->;
+) => TrackModule<Type, ConfigSchema, FetchData<Fetch>, Item, DisplayKey<Renderers>, DetailsItem>;
 export function defineTrackModule<
   const Type extends string,
   ConfigSchema extends TrackConfigSchema,
@@ -116,15 +109,7 @@ export function defineTrackModule<
     unknown,
     ViewportData
   >,
-): TrackModule<
-  Type,
-  ConfigSchema,
-  FetchData<Fetch>,
-  unknown,
-  DisplayKey<Renderers>,
-  unknown,
-  ViewportData
->;
+): TrackModule<Type, ConfigSchema, FetchData<Fetch>, unknown, DisplayKey<Renderers>>;
 export function defineTrackModule(
   definition?: TrackModuleDefinition<
     string,
@@ -225,7 +210,14 @@ function createTrackModule<
     },
     fetch: definition.fetch,
     render: definition.render,
-    ...(definition.createViewport && { createViewport: definition.createViewport }),
+    ...(definition.createViewport && {
+      // Spreading a module to supply custom data or renderers is supported.
+      // The private viewport format is valid only for the original pair.
+      createViewport(this: Pick<AnyTrackModule, "fetch" | "render">) {
+        if (this.fetch === definition.fetch && this.render === definition.render)
+          return definition.createViewport?.();
+      },
+    }),
     settingsComponent: definition.settingsComponent,
     tooltipComponent: definition.tooltipComponent,
     detailsComponent: definition.detailsComponent,

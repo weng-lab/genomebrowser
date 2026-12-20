@@ -41,7 +41,7 @@ type ReadyTrack = TrackResultBase & {
 export type TrackResult = ReadyTrack | (TrackResultBase & { status: "error"; error: string });
 
 /** A preview carries immutable old inputs and is never a hit target. */
-type Preview = { status: "preview"; result: ReadyTrack };
+type Preview = { status: "preview"; result: ReadyTrack; detail: BasePairDetailStatus };
 export type TrackDataState = { status: "loading" } | Preview | TrackResult;
 
 type PendingRequest = { fetchKey: string; demandKey: string; controller: AbortController };
@@ -62,8 +62,8 @@ type Demand = {
 export type TrackDataController = {
   /** Mirrors the measured track width. Changes are debounced before they refetch. */
   setTrackWidth(width: number): void;
-  getBasePairDetail(): boolean;
-  getBasePairDetailStatus(): BasePairDetailStatus;
+  getBasePairDetail(trackId?: string): boolean;
+  getBasePairDetailStatus(trackId?: string): BasePairDetailStatus;
   subscribe(listener: () => void): () => void;
   /** Stable until that track's displayed state changes. */
   getTrack(trackId: string): TrackDataState;
@@ -179,11 +179,22 @@ export function createTrackDataController({
       region,
       width,
       trackWidth: debouncedTrackWidth,
-      key: JSON.stringify({ assembly: assemblyKey, region, width, basePairDetail }),
+      key: JSON.stringify({
+        assembly: assemblyKey,
+        region,
+        width,
+        basePairDetail,
+        view: viewports ? view : undefined,
+      }),
     };
   };
 
-  const displayState = (entry: TrackEntry | undefined, fetchKey: string, demand: Demand) => {
+  const displayState = (
+    entry: TrackEntry | undefined,
+    fetchKey: string,
+    demand: Demand,
+    detail: BasePairDetailStatus,
+  ) => {
     const current = entry?.current;
     const view = demand.view;
     if (viewports && entry?.pending) {
@@ -196,7 +207,7 @@ export function createTrackDataController({
           (current.region.end <= view.start || current.region.start >= view.end))
       )
         return loadingState;
-      return (entry.preview ??= { status: "preview", result: current });
+      return (entry.preview ??= { status: "preview", result: current, detail });
     }
     // In v1 only a pan can reuse the previous window.
     return current &&
@@ -222,7 +233,7 @@ export function createTrackDataController({
       demandKey: demand.key,
       controller: new AbortController(),
     };
-    entries.set(trackId, { current: entry.current, pending: request });
+    entries.set(trackId, { current: entry.current, preview: entry.preview, pending: request });
     const base = {
       basePairDetail: demand.basePairDetail,
       view: demand.view,
@@ -280,6 +291,7 @@ export function createTrackDataController({
   /** Brings every track in line with the stores and notifies if anything visible changed. */
   const update = () => {
     if (!connected) return;
+    const previousDetail = detailStatus;
     const detailChanged = updateDetail();
     const { tracks, registry, trackSets, hiddenTrackIds } = trackStore.getState();
     const demand = getDemand();
@@ -315,9 +327,13 @@ export function createTrackDataController({
       const isCurrentRequest = (result: { fetchKey: string; demandKey: string } | undefined) =>
         result?.fetchKey === fetchKey && result.demandKey === demand.key;
       if (isCurrentRequest(pending)) continue;
+      // A native projection can include viewport-specific extrema even when
+      // the underlying tiles already cover the new viewport.
+      const reproject = viewports?.isNative(registry.get(track.type));
       if (
         current &&
-        (isCurrentRequest(current) || coversView(current, fetchKey, demand, chromosomeLength))
+        (isCurrentRequest(current) ||
+          (!reproject && coversView(current, fetchKey, demand, chromosomeLength)))
       ) {
         if (pending) {
           pending.controller.abort();
@@ -337,7 +353,12 @@ export function createTrackDataController({
     }
     for (const track of tracks) {
       const trackId = track.base.id;
-      const next = displayState(entries.get(trackId), fetchKeyFor(registry, track), demand);
+      const next = displayState(
+        entries.get(trackId),
+        fetchKeyFor(registry, track),
+        demand,
+        previousDetail,
+      );
       if (states.get(trackId) === next) continue;
       states.set(trackId, next);
       changed = true;
@@ -355,6 +376,13 @@ export function createTrackDataController({
     clearTimeout(widthTimer);
     widthTimer = undefined;
     debouncedTrackWidth = trackWidth;
+  };
+
+  // A renderer using the shared detail hook must keep its old representation
+  // until its replacement data is ready. Browser-level consumers stay live.
+  const detailFor = (trackId?: string) => {
+    const state = trackId !== undefined ? states.get(trackId) : undefined;
+    return state?.status === "preview" ? state.detail : detailStatus;
   };
 
   return {
@@ -375,8 +403,8 @@ export function createTrackDataController({
         update();
       }, widthDebounceMs);
     },
-    getBasePairDetail: () => detailVisible,
-    getBasePairDetailStatus: () => detailStatus,
+    getBasePairDetail: (id) => detailFor(id).reason === "ready",
+    getBasePairDetailStatus: detailFor,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

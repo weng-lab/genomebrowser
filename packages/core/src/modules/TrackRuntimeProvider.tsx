@@ -23,6 +23,7 @@ export function TrackRuntimeProvider({
     metadata: readMetadata() ?? {},
   });
   const value = {
+    id: track.base.id,
     type: track.type,
     getContext,
     interaction: bindTrackInteraction(track.interaction, getContext),

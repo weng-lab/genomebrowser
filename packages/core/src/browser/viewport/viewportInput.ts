@@ -182,7 +182,8 @@ export function listenToNavigation(svg: SVGSVGElement, camera: ViewportCamera) {
   svg.addEventListener(
     "click",
     (event) => {
-      if (!blockClick && !camera.isMoving()) return;
+      // Keyboard and assistive-technology clicks have no pointer click count.
+      if (!camera.isMoving() && (!blockClick || event.detail === 0)) return;
       blockClick = false;
       event.preventDefault();
       event.stopPropagation();

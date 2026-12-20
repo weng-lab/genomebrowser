@@ -231,7 +231,6 @@ export type TrackModule<
   Item = unknown,
   Display extends string = string,
   DetailsItem = Item,
-  ViewportData = Data,
 > = {
   type: Type;
   /** Marks a coordinate ruler that can accompany track image downloads. */
@@ -246,7 +245,8 @@ export type TrackModule<
   validate(instance: unknown): TrackInstance<z.output<ConfigSchema>, Item> & { type: Type };
   fetch: TrackFetch<z.output<ConfigSchema>, Data>;
   render: Record<string, TrackRenderer<z.output<ConfigSchema>, Data>>;
-  createViewport?: () => TrackViewport<z.output<ConfigSchema>, ViewportData>;
+  /** Private viewport data stays paired with its renderers inside the mounted browser. */
+  createViewport?: AnyTrackModule["createViewport"];
   settingsComponent?: TrackSettingsComponent<z.output<ConfigSchema>, Item>;
   tooltipComponent?: TrackTooltipComponent<Item, z.output<ConfigSchema>>;
   /** Shows a selected feature's details in the host's container. See `useFeatureDetails`. */
@@ -263,12 +263,14 @@ export type AnyTrackModule = {
   validate(instance: unknown): AnyTrackInstance;
   fetch: unknown;
   render: Record<string, unknown>;
-  createViewport?: () => {
-    fetch: unknown;
-    render: Record<string, unknown>;
-    paintPreview?: unknown;
-    dispose?(): void;
-  };
+  createViewport?: () =>
+    | {
+        fetch: unknown;
+        render: Record<string, unknown>;
+        paintPreview?: unknown;
+        dispose?(): void;
+      }
+    | undefined;
   settingsComponent?: unknown;
   tooltipComponent?: unknown;
   detailsComponent?: unknown;
