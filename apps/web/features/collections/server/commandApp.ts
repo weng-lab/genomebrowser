@@ -74,5 +74,9 @@ export function createCollectionsAccountApp({
       ),
     moveTracks: (from, to, trackIds) =>
       change(() => collections.moveTracks(from, { to, trackIds })),
+    deleteCollection: (id) => change(() => collections.remove(id)),
+    removeTracks: (id, trackIds) => change(() => collections.removeTracks(id, { trackIds })),
+    trash: () => collections.trash(assembly),
+    restore: (items) => change(() => collections.restore(items)),
   };
 }

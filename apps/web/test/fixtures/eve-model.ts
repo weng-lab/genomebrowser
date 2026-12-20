@@ -22,7 +22,9 @@ export default defineAgent({
       const navigate = prompt.includes("navigate");
       // `set_region` is a state tool the server runs; `take_control` is a browser tool the tab runs.
       const takeControl = JSON.stringify(turn[0]).includes("take control");
-      const act = navigate || takeControl;
+      // `remove_tracks` is a removal, which the user's Agent removals setting may ask about.
+      const removeSignal = JSON.stringify(turn[0]).includes("remove signal");
+      const act = navigate || takeControl || removeSignal;
       const results = turn.filter((message) => message.role === "tool");
       const searched = results.some((message) => JSON.stringify(message).includes("eve__search"));
       const called = results.some((message) => JSON.stringify(message).includes("eve__tool"));
@@ -68,10 +70,12 @@ export default defineAgent({
                   searched
                     ? takeControl
                       ? { name: "genomebrowser__take_control", input: {} }
-                      : {
-                          name: "genomebrowser__set_region",
-                          input: { region: "chr1:1001-2000" },
-                        }
+                      : removeSignal
+                        ? { name: "genomebrowser__remove_tracks", input: { trackIds: ["signal"] } }
+                        : {
+                            name: "genomebrowser__set_region",
+                            input: { region: "chr1:1001-2000" },
+                          }
                     : { query: "genomebrowser__" },
                 ),
               });

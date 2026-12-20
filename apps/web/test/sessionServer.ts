@@ -1,6 +1,10 @@
 import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { vi } from "vitest";
-import { accountSettingsSchema, agentPreferencesSchema } from "../features/account/settings";
+import {
+  accountSettingsChangeSchema,
+  agentPreferencesSchema,
+  type AgentRemovals,
+} from "../features/account/settings";
 import { maxSessionBytes } from "../features/browser/limits";
 import {
   defaultCollectionName,
@@ -62,6 +66,7 @@ export function installSessionServer() {
     agentPreferences: new Map<string, string>(),
     /** Saved Remote Control preferences by user. Users without one have it on. */
     remoteControl: new Map<string, boolean>(),
+    agentRemovals: new Map<string, AgentRemovals>(),
     /** Settings requests, oldest first: `GET`, or the preference a `PUT` saved. */
     settingsRequests: [] as (boolean | "GET")[],
     /** Saved sessions of any owner, by ID. */
@@ -230,11 +235,16 @@ export function installSessionServer() {
     const owner = server.user;
     if (!owner) return rejected("UNAUTHENTICATED", 401);
     if (method === "PUT") {
-      const input = accountSettingsSchema.safeParse(body);
+      const input = accountSettingsChangeSchema.safeParse(body);
       if (!input.success) return rejected("INVALID_INPUT", 400);
-      server.remoteControl.set(owner, input.data.remoteControl);
+      const { remoteControl, agentRemovals } = input.data;
+      if (remoteControl !== undefined) server.remoteControl.set(owner, remoteControl);
+      if (agentRemovals !== undefined) server.agentRemovals.set(owner, agentRemovals);
     }
-    return json({ remoteControl: server.remoteControl.get(owner) ?? true });
+    return json({
+      remoteControl: server.remoteControl.get(owner) ?? true,
+      agentRemovals: server.agentRemovals.get(owner) ?? "ask",
+    });
   }
 
   function handle({ method, id, body, bytes }: Request) {
@@ -380,6 +390,9 @@ export function installSessionServer() {
       if (signal?.aborted) reject(signal.reason);
       signal?.addEventListener("abort", () => reject(signal.reason));
     });
+    // Only a gated request waits on it. A caller may abort a request that already finished, as
+    // a component does when it unmounts, which real `fetch` ignores.
+    aborted.catch(() => {});
     const index = gates.findIndex((gate) => gate.method === request.method);
     const gate = index < 0 ? undefined : gates.splice(index, 1)[0];
     const respond = () =>

@@ -1,4 +1,7 @@
 import { defineDynamic, defineMcpClientConnection } from "eve/connections";
+import { fetchAgentContext } from "../../features/agent/server/agentContext";
+import { removalApproval } from "../../features/agent/server/removalApproval";
+import { removalApprovalHeader } from "../../features/mcp/removalApproval";
 import { issueCommandCredential } from "../../features/mcp/server/credential";
 import { agentAppOrigin, agentDeploymentHeaders } from "../../platform/server/deployment";
 import { sessionIdSchema } from "../../features/sessions/id";
@@ -6,9 +9,20 @@ import { sessionIdSchema } from "../../features/sessions/id";
 export default defineDynamic(() =>
   defineMcpClientConnection({
     url: new URL("/api/mcp", agentAppOrigin()).href,
-    headers: agentDeploymentHeaders,
+    // A call the user approved says who approved it, so the server can require approval too.
+    headers: async (ctx) => {
+      const approvedBy = ctx.approval?.responder.attributes.userId;
+      return {
+        ...(await agentDeploymentHeaders()),
+        ...(typeof approvedBy === "string" && { [removalApprovalHeader]: approvedBy }),
+      };
+    },
+    approval: removalApproval(
+      async (userId, sessionId, signal) =>
+        (await fetchAgentContext(userId, sessionId, signal)).agentRemovals,
+    ),
     description:
-      "Control the user's open genome browser session: inspect tracks, navigate to coordinates, add URL tracks, sort tracks, edit track metadata, and export images.",
+      "Control the user's open genome browser session and their track collections: inspect, add, sort, and remove tracks, navigate to coordinates, edit track metadata, export images, and find, save, organize, and remove collection tracks.",
     instanceKey: "genomebrowser",
     auth: (ctx) => ({
       principalType: "user",

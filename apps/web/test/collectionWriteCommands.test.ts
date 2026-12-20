@@ -6,6 +6,10 @@ import type { BrowserSnapshot } from "../features/browser/snapshot";
 import type { CollectionsAccountApp } from "../features/collections/commands";
 import { copyCollectionTracks } from "../features/collections/commands/copyCollectionTracks";
 import { createCollection } from "../features/collections/commands/createCollection";
+import { deleteCollections } from "../features/collections/commands/deleteCollections";
+import { listRecentlyDeleted } from "../features/collections/commands/listRecentlyDeleted";
+import { removeCollectionTracks } from "../features/collections/commands/removeCollectionTracks";
+import { restoreRecentlyDeleted } from "../features/collections/commands/restoreRecentlyDeleted";
 import { moveCollectionTracks } from "../features/collections/commands/moveCollectionTracks";
 import { renameCollection } from "../features/collections/commands/renameCollection";
 import { saveSessionTracks } from "../features/collections/commands/saveSessionTracks";
@@ -424,6 +428,151 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
       ]);
       expect(await listed()).toEqual([]);
       expect(changed).toHaveBeenCalledTimes(2);
+    });
+  });
+  describe("removals and Recently deleted", () => {
+    const ids = <T extends { id: string }>(items: readonly T[]) => items.map(({ id }) => id);
+
+    it("removes tracks of several collections to Recently deleted, all or none, and tells the tabs", async () => {
+      const liver = await made("Liver work", ["Liver A", "Liver B", "Liver C"]);
+      const brain = await made("Brain work", ["Brain A"]);
+      const theirs = await made("Bob's", ["Bob A"], "user_bob");
+      const { app, changed } = accountApp();
+      const [, liverB, liverC] = liver.tracks;
+
+      for (const trackIds of [
+        [liverB.id, "gencode-genes::gencode-v40"],
+        [liverB.id, theirs.tracks[0].id],
+      ])
+        expect(await run(removeCollectionTracks, app, { trackIds })).toMatchObject({
+          ok: false,
+          code: "TRACK_NOT_FOUND",
+        });
+      expect(changed).not.toHaveBeenCalled();
+
+      const result = await run(removeCollectionTracks, app, {
+        trackIds: [liverB.id, brain.tracks[0].id, liverC.id],
+      });
+      expect(result).toEqual({
+        ok: true,
+        value: {
+          collections: [
+            {
+              collection: { id: liver.id, name: "Liver work", trackCount: 1 },
+              removed: [
+                { id: liverB.id, title: "Liver B", type: "bigwig" },
+                { id: liverC.id, title: "Liver C", type: "bigwig" },
+              ],
+            },
+            {
+              collection: { id: brain.id, name: "Brain work", trackCount: 0 },
+              removed: [{ id: brain.tracks[0].id, title: "Brain A", type: "bigwig" }],
+            },
+          ],
+        },
+      });
+      expect(await listed()).toEqual([
+        { name: "Liver work", isDefault: false, titles: ["Liver A"] },
+        { name: "Brain work", isDefault: false, titles: [] },
+      ]);
+      expect(ids((await collectionsOf("user_alice").trash("hg38")).tracks).toSorted()).toEqual(
+        [liverB.id, liverC.id, brain.tracks[0].id].toSorted(),
+      );
+      expect(await listed("user_bob")).toEqual([
+        { name: "Bob's", isDefault: false, titles: ["Bob A"] },
+      ]);
+      expect(changed).toHaveBeenCalledTimes(2);
+    });
+
+    it("deletes the user's collections of the session's assembly to Recently deleted, all or none", async () => {
+      const liver = await made("Liver work", ["Liver A"]);
+      const brain = await made("Brain work", []);
+      const mouse = await made("Mouse work", [], "user_alice", "mm10");
+      const { app, changed } = accountApp();
+
+      for (const collectionIds of [
+        [liver.id, "gencode-genes"],
+        [liver.id, mouse.id],
+      ])
+        expect(await run(deleteCollections, app, { collectionIds })).toMatchObject({
+          ok: false,
+          code: "NOT_FOUND",
+        });
+      expect(await listed()).toHaveLength(2);
+
+      expect(await run(deleteCollections, app, { collectionIds: [liver.id, brain.id] })).toEqual({
+        ok: true,
+        value: {
+          deleted: [
+            { id: liver.id, name: "Liver work", trackCount: 1 },
+            { id: brain.id, name: "Brain work", trackCount: 0 },
+          ],
+        },
+      });
+      expect(await listed()).toEqual([]);
+      expect(await listed("user_alice", "mm10")).toHaveLength(1);
+      expect(changed).toHaveBeenCalledTimes(2);
+    });
+
+    it("lists Recently deleted for the session's assembly and restores items to their place", async () => {
+      const liver = await made("Liver work", ["Liver A", "Liver B", "Liver C"]);
+      const brain = await made("Brain work", ["Brain A"]);
+      const mouse = await made("Mouse work", [], "user_alice", "mm10");
+      await collectionsOf("user_alice").removeTracks(liver.id, { trackIds: [liver.tracks[1].id] });
+      await collectionsOf("user_alice").remove(brain.id);
+      await collectionsOf("user_alice").remove(mouse.id);
+      const { app, changed } = accountApp();
+
+      expect(await run(listRecentlyDeleted, app, {})).toEqual({
+        ok: true,
+        value: {
+          assembly: "hg38",
+          collections: [
+            {
+              id: brain.id,
+              name: "Brain work",
+              trackCount: 1,
+              deletedAt: expect.any(String),
+              daysLeft: 30,
+            },
+          ],
+          tracks: [
+            {
+              id: liver.tracks[1].id,
+              title: "Liver B",
+              type: "bigwig",
+              collectionId: liver.id,
+              collectionName: "Liver work",
+              deletedAt: expect.any(String),
+              daysLeft: 30,
+            },
+          ],
+        },
+      });
+
+      // Only what this assembly's Recently deleted holds.
+      for (const params of [
+        { collectionIds: [mouse.id] },
+        { trackIds: [liver.tracks[0].id] },
+        { collectionIds: [] },
+      ])
+        expect(await run(restoreRecentlyDeleted, app, params)).toMatchObject({ ok: false });
+      expect(changed).not.toHaveBeenCalled();
+
+      expect(
+        await run(restoreRecentlyDeleted, app, {
+          collectionIds: [brain.id],
+          trackIds: [liver.tracks[1].id],
+        }),
+      ).toMatchObject({ ok: true });
+      expect(await listed()).toEqual([
+        { name: "Liver work", isDefault: false, titles: ["Liver A", "Liver B", "Liver C"] },
+        { name: "Brain work", isDefault: false, titles: ["Brain A"] },
+      ]);
+      expect(await run(listRecentlyDeleted, app, {})).toMatchObject({
+        value: { collections: [], tracks: [] },
+      });
+      expect(changed).toHaveBeenCalledOnce();
     });
   });
 });
