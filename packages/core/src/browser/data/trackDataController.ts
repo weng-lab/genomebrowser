@@ -12,7 +12,11 @@ import type { ModuleRegistry } from "../../modules/registry";
 import type { AnyTrackInstance, TrackFetch } from "../../modules/types";
 import type { BrowserStoreInstance } from "../state/browserStore";
 import type { TrackStoreInstance } from "../state/trackStore";
-import { getRenderWindow, PAN_OVERSCAN_MULTIPLIER } from "../viewport/renderWindow";
+import {
+  getContentPlacement,
+  getRenderWindow,
+  PAN_OVERSCAN_MULTIPLIER,
+} from "../viewport/renderWindow";
 import { createTrackResourceStore, type TrackResourceStoreInstance } from "./trackResourceStore";
 
 const WIDTH_DEBOUNCE_MS = 200;
@@ -252,6 +256,11 @@ export function createTrackDataController({
         const module = registry.get(track.type);
         const viewport = viewports?.resolve(module);
         const fetchTrack = viewport?.fetch ?? (module.fetch as TrackFetch<unknown, unknown>);
+        // Use the SVG renderer's exact width. Rounding in a different order
+        // can change the column count or the bin under the pointer.
+        const projectionWidth = viewports?.isNative(module)
+          ? getContentPlacement(demand.region, demand.view, demand.trackWidth, 0).width
+          : undefined;
         const data = await fetchTrack({
           track: {
             base: { id: trackId, display: track.base.display },
@@ -263,12 +272,11 @@ export function createTrackDataController({
             assembly: demand.assembly,
             region: demand.region,
             visibleRegion: demand.view,
-            width: demand.width,
+            width: projectionWidth ?? demand.width,
           },
           resources: resourceStore.resourcesFor({ type: track.type, id: trackId }),
           signal: request.controller.signal,
         });
-        const projectionWidth = viewports?.isNative(module) ? demand.width : undefined;
         return { ...base, status: "ready", data, viewport, projectionWidth };
       } catch (error) {
         return {

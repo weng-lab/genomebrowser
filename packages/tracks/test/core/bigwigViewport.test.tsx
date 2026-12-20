@@ -14,7 +14,7 @@ import { exportTrackSvg } from "../exportTrackSvg";
   true;
 afterEach(() => vi.unstubAllGlobals());
 
-async function mountSignals() {
+async function mountSignals(engine: "v1" | "v2" = "v2", trackWidth = 1000) {
   const file = readerFixture("bigwig/basic.bw");
   const requests = serveRanges(() => file);
   const container = document.createElement("div");
@@ -27,7 +27,7 @@ async function mountSignals() {
   const browser = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 12000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
-    trackWidth: 1000,
+    trackWidth,
   });
   const hover = vi.fn<(item: unknown) => void>();
   const tracks = createTrackStore({
@@ -57,7 +57,7 @@ async function mountSignals() {
   }
   await act(async () =>
     root.render(
-      <GenomeBrowser engine="v2" sizing="fixed" browserStore={browser} trackStore={tracks} />,
+      <GenomeBrowser engine={engine} sizing="fixed" browserStore={browser} trackStore={tracks} />,
     ),
   );
   await settle();
@@ -101,6 +101,33 @@ it("uses real range data for a compact vector export and preserves values across
   }
   expect(requests.mock.calls.length).toBe(count);
   expect(await exportTrackSvg(svg)).toContain('fill="#2266aa"');
+});
+
+it("selects the same signal bins as the SVG renderer at fractional scales", async () => {
+  async function sample(engine: "v1" | "v2") {
+    const { row, browser, hover, settle } = await mountSignals(engine, 128);
+    // The overscan width rounds just above 384 at 91 bases and just below it at 98.
+    for (const span of [91, 98]) {
+      await act(async () => {
+        browser.getState().setRegion({ chromosome: "chr1", start: 1000, end: 1000 + span });
+      });
+      await settle();
+      const surface = row("full").querySelector<SVGRectElement>(
+        'g[clip-path] rect[pointer-events="all"]:last-child',
+      )!;
+      surface.getBoundingClientRect = () => new DOMRect(-128, 0, 384, 80);
+      await act(async () => {
+        for (const clientX of [2, 3, 8, 13]) {
+          surface.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX }));
+        }
+        surface.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+      });
+    }
+    return hover.mock.calls.map(([item]) => item);
+  }
+  const original = await sample("v1");
+  expect(original.length).toBeGreaterThan(0);
+  expect(await sample("v2")).toEqual(original);
 });
 
 it("keeps extrema outside the viewport off the axis and supports changing display settings without a new request", async () => {

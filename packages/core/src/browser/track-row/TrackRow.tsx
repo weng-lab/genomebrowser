@@ -43,7 +43,7 @@ export function TrackRow({
   const drawingWidth =
     drawing?.projectionWidth ??
     (retained
-      ? (state.result.trackWidth * (region.end - region.start)) / state.result.visibleSpan
+      ? getContentPlacement(region, state.result.view, state.result.trackWidth, marginWidth).width
       : placement.width);
 
   return (
