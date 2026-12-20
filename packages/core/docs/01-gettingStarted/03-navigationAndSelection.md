@@ -4,6 +4,8 @@ This chapter uses the browser from [Add and configure tracks](02-configureTracks
 
 ## Pan through the genome
 
+The following controls describe the default engine. For continuous wheel and pinch zoom, independent row readiness and momentum, [opt in to v2](../03-reference/01-browserSetup/GenomeBrowser.md#opt-in-to-continuous-navigation).
+
 The browser starts in pan mode. Panning moves the view along the current chromosome while keeping the genomic span unchanged.
 
 | Input                | Behavior                                                                                                         |

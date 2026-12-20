@@ -77,6 +77,8 @@ Core copies SVG definitions and computed presentation styles into the image. Fir
 
 The hook throws if called outside a `GenomeBrowser`. A download reports an error when the track is missing, loading, or has a failed data request, or when PNG decoding or canvas encoding fails. The settings buttons are disabled while browser interactions are blocked and while their own download is being prepared.
 
+With [`engine="v2"`](GenomeBrowser.md#opt-in-to-continuous-navigation), wait for camera motion to finish and for the selected track and any included ruler to be ready. A pending row elsewhere in the browser does not prevent this download.
+
 Closing the settings dialog cancels its pending PNG conversion. Unmounting the hook, changing its track ID, replacing the hosting stores, or removing or updating either included track also cancels pending work. Cancellation resolves `false` without a new error. Repeated completed downloads are allowed. Temporary image URLs and download elements are released by core.
 
 Each hook is scoped to its hosting browser, including when several browser instances share stores or track IDs. Export reads the current drawing and does not fetch track data.

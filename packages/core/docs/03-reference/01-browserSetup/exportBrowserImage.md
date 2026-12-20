@@ -55,7 +55,7 @@ export function PreviewThenDownload({
 }
 ```
 
-Check the browser store's `isLoading` before exporting: the image shows tracks as rendered, including any still loading. Revoke object URLs you create once the preview closes. Call `saveBrowserImage` from a user action; browsers may block or ask about downloads that start without one.
+Check the browser store's `isLoading` before exporting. The default engine captures tracks as rendered, including any still loading. With [`engine="v2"`](GenomeBrowser.md#opt-in-to-continuous-navigation), exporting while the camera is moving or a row is pending rejects the request. Wait for the final drawing before retrying. Revoke object URLs you create once the preview closes. Call `saveBrowserImage` from a user action to avoid browser restrictions on automatic downloads.
 
 ## API
 

@@ -55,7 +55,7 @@ Responsive views measure their own width and do not write that measurement into 
 
 ### isLoading
 
-`isLoading` is `true` while a mounted browser is loading track data, and `false` otherwise, including before a browser mounts. The browser blocks its own pointer interaction for the same period. It sets the value in the same store update as the region change that starts the requests, so a control reading it disables before the next paint. The browser owns this field: it is readonly, not accepted as input, and not meant to be set by the application.
+`isLoading` is `true` while a mounted browser is loading track data, and `false` otherwise, including before a browser mounts. The default engine blocks pointer interaction during this period. With [`engine="v2"`](GenomeBrowser.md#opt-in-to-continuous-navigation), this aggregate flag still reports pending visible requests. Navigation and ready rows stay available. Speculative reads and camera motion alone do not set it. It sets the value in the same store update as the region change that starts the requests, so a control reading it disables before the next paint. The browser owns this field: it is readonly, not accepted as input, and not meant to be set by the application.
 
 Read it to disable application controls until the browser has settled:
 
