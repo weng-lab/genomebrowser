@@ -29,12 +29,14 @@ function around(center: number, length: number, limit: number, chromosome: strin
 }
 
 type Interest = {
+  seriesId: string;
   view: GenomicRegion;
   time: number;
   direction: number;
   retryAt: number;
   timer?: ReturnType<typeof setTimeout>;
   idle?: AbortController;
+  bands: Map<number, { key: string; region: GenomicRegion; controller: AbortController }>;
 };
 
 /** The UI owns a small set of transferred projections. Native tiles stay in the worker. */
@@ -45,8 +47,22 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
   // This callback belongs to the mounted camera, never to a particular DOM row.
   let requestPaint: (() => void) | undefined;
   const windows = new ByteCache<Drawing>(8 * 1024 * 1024, 256);
+  // Every row in this browser shares the current assembly and chromosome.
+  // A file has at most one active series, regardless of how many rows use it.
   const interests = new Map<string, Interest>();
   const surveys = new Map<string, AbortController>();
+
+  function cancelSpeculation(url: string) {
+    const interest = interests.get(url);
+    if (!interest) return;
+    interests.delete(url);
+    clearTimeout(interest.timer);
+    interest.idle?.abort();
+    for (const { key, controller } of interest.bands.values()) {
+      surveys.delete(key);
+      controller.abort();
+    }
+  }
 
   function remember(key: string, source: Source, view: GenomicRegion, data: SignalWindow) {
     const drawing = { ...data, view, source, seriesId: series(source, view) };
@@ -55,29 +71,30 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
     return drawing;
   }
 
-  function observe(
-    source: Source,
-    view: GenomicRegion,
-    settled: boolean,
-    id = series(source, view),
-  ) {
+  function observe(source: Source, view: GenomicRegion, settled: boolean, seriesId: string) {
     if (
       typeof navigator === "undefined" ||
       (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
     )
       return;
     const now = performance.now();
-    const interest = interests.get(id) ?? { view, time: 0, direction: 0, retryAt: 0 };
+    const { url } = source;
+    const previous = interests.get(url);
+    if (previous && previous.seriesId !== seriesId) cancelSpeculation(url);
+    const interest: Interest = interests.get(url) ?? {
+      seriesId,
+      view,
+      time: 0,
+      direction: 0,
+      retryAt: 0,
+      bands: new Map(),
+    };
     if (!settled && now - interest.time < 80) return;
-    if (!interests.has(id) && interests.size >= 64) {
-      const oldest = interests.keys().next().value!;
-      const previous = interests.get(oldest)!;
-      clearTimeout(previous.timer);
-      previous.idle?.abort();
-      interests.delete(oldest);
+    if (!interests.has(url) && interests.size >= 64) {
+      cancelSpeculation(interests.keys().next().value!);
     }
-    interests.delete(id);
-    interests.set(id, interest);
+    interests.delete(url);
+    interests.set(url, interest);
     clearTimeout(interest.timer);
     interest.idle?.abort();
     const dx = center(view) - center(interest.view);
@@ -109,22 +126,23 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
       };
       const key = keyFor(req);
       if (windows.get(key) || surveys.has(key)) continue;
-      const slot = id + ":" + radius;
       // A settled read may outlive several frames. Give it time to finish
       // unless the new band is disjoint from the first one.
-      const prior = activeBands.get(slot);
+      const prior = interest.bands.get(radius);
       if (prior) {
         if (prior.region.start < view.end && prior.region.end > view.start) continue;
+        surveys.delete(prior.key);
         prior.controller.abort();
       }
       if (surveys.size >= 24) break;
       const controller = new AbortController();
-      activeBands.set(slot, { region, controller });
+      interest.bands.set(radius, { key, region, controller });
       surveys.set(key, controller);
       client
         .read(req, controller.signal)
         .then(
           (data) => {
+            if (controller.signal.aborted) return;
             if (data) {
               remember(key, source, region, data);
               requestPaint?.();
@@ -135,13 +153,14 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
           },
         )
         .finally(() => {
-          surveys.delete(key);
-          if (activeBands.get(slot)?.controller === controller) activeBands.delete(slot);
+          // A new owner may have requested this very same band before the
+          // aborted promise settled.
+          if (surveys.get(key) === controller) surveys.delete(key);
+          if (interest.bands.get(radius)?.controller === controller) interest.bands.delete(radius);
         });
     }
     return interest;
   }
-  const activeBands = new Map<string, { region: GenomicRegion; controller: AbortController }>();
 
   function predict(request: WindowRequest, interest: Interest) {
     const { region, visibleRegion: view, limit } = request;
@@ -172,6 +191,11 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
   }
 
   return {
+    retainTracks(configs) {
+      const unused = new Set(interests.keys());
+      for (const config of configs.values()) unused.delete(config.url);
+      for (const url of unused) cancelSpeculation(url);
+    },
     async fetch({ track, demand, signal = new AbortController().signal }) {
       const { assembly, region, width, visibleRegion } = demand;
       const source = {
@@ -189,14 +213,10 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
       const key = keyFor(request);
       const cached = windows.get(key);
       const result = cached ? null : client.read(request, signal);
-      const interest = observe(source, visibleRegion, true);
+      const interest = observe(source, visibleRegion, true, series(source, visibleRegion));
       const data = await result;
       signal.throwIfAborted();
-      if (
-        interest &&
-        interest.view === visibleRegion &&
-        interests.get(series(source, visibleRegion)) === interest
-      ) {
+      if (interest && interest.view === visibleRegion && interests.get(source.url) === interest) {
         // Multiple tracks may share a file and finish in the same turn.
         clearTimeout(interest.timer);
         interest.timer = setTimeout(() => predict(request, interest), 600);
@@ -209,7 +229,8 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
     paintPreview(group, props) {
       const { visibleRegion: view, region, data } = props;
       requestPaint = props.requestPaint;
-      observe(data.source, view, false, data.seriesId);
+      if (interests.get(data.source.url)?.seriesId === data.seriesId)
+        observe(data.source, view, false, data.seriesId);
       if (view.start >= region.start && view.end <= region.end && size(data.view) <= size(view) * 7)
         return false;
       return paintWindow(group, props, data.source.limit, revision, (extent) => {
@@ -227,13 +248,8 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
       });
     },
     dispose() {
-      for (const { timer, idle } of interests.values()) {
-        clearTimeout(timer);
-        idle?.abort();
-      }
-      for (const controller of surveys.values()) controller.abort();
+      for (const url of interests.keys()) cancelSpeculation(url);
       requestPaint = undefined;
-      interests.clear();
       client.dispose();
     },
   };

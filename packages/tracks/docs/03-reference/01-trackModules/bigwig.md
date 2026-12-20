@@ -93,7 +93,9 @@ With the default engine, each mounted track keeps a file reader per URL in its f
 
 Set `engine="v2"` on `GenomeBrowser` to use the tiled BigWig renderer. Register `bigWigModule` as usual. The module's public `fetch` function, `BigWigData` type, settings, callbacks, and full and dense displays stay the same. Both displays draw vector paths. Hover resolves the signal at the pointer's column.
 
-The browser lazily starts one shared BigWig worker per mount. The worker reads aligned genomic tiles at the chosen resolution, decodes them, and transfers per-pixel minima and maxima. The tile cache has a 48 MiB budget and the recent drawing cache has an 8 MiB budget. Reader metadata, live rows and in-flight reads use additional memory. The last BigWig row leaving the store or the browser unmounting releases the worker.
+The browser lazily starts one shared BigWig worker per mount. The worker reads aligned genomic tiles at the chosen resolution, decodes them, and transfers per-pixel minima and maxima. The tile cache has a 48 MiB budget and the recent drawing cache has an 8 MiB budget. Reader metadata, live rows and in-flight reads use additional memory.
+
+Rows that use the same file on the same assembly and chromosome share overview reads and prefetches. Removing the last row for that source cancels its speculative work. BigWig rows for other files keep using the worker until the last BigWig row leaves the store or the browser unmounts.
 
 During navigation, a previous drawing or a coarser cached summary can appear until the requested resolution arrives. A pale area marks missing coverage in a preview. It has no signal value. The browser prioritizes visible reads and can request nearby regions and adjacent zooms in advance. Browsers reporting data saver mode skip speculative work.
 

@@ -318,7 +318,7 @@ export function createTrackDataController({
       }
       // Removing a track releases its stored fetcher resources.
       resourceStore.retain(tracks.map((track) => ({ type: track.type, id: track.base.id })));
-      viewports?.retain(new Set(tracks.map((track) => registry.get(track.type))));
+      viewports?.retain(tracks, registry);
     }
 
     for (const track of tracks) {
@@ -458,7 +458,7 @@ export function createTrackDataController({
         states.clear();
         retainedTracks = undefined;
         setIsLoading(false);
-        viewports?.retain(new Set());
+        viewports?.retain([], trackStore.getState().registry);
         resourceStore.clear();
       };
     },

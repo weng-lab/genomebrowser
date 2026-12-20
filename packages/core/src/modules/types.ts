@@ -141,6 +141,8 @@ export type TrackViewport<Config, Data> = {
       requestPaint(): void;
     },
   ): boolean;
+  /** Reconcile shared work with this module's current rows, keyed by track ID. */
+  retainTracks?(configs: ReadonlyMap<string, Config>): void;
   /** Release readers, workers, and speculative work when the last row leaves. */
   dispose?(): void;
 };
@@ -272,6 +274,7 @@ export type AnyTrackModule = {
         fetch: unknown;
         render: Record<string, unknown>;
         paintPreview?: unknown;
+        retainTracks?: unknown;
         dispose?(): void;
       }
     | undefined;

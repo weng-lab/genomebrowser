@@ -2,7 +2,7 @@
 
 Import individual modules from `@weng-lab/genomebrowser-tracks/<track>`, shared utilities from `@weng-lab/genomebrowser-tracks/shared`, and `firstPartyTrackModules` from the package root. The folders below organize documentation; they are not additional import paths. Internal source files are not public package entries.
 
-For worker-backed signal tracks, see [BigWig with the v2 engine](01-trackModules/bigwig.md#v2-engine).
+For worker-backed signal tracks and how rows share or cancel reads, see [BigWig with the v2 engine](01-trackModules/bigwig.md#v2-engine).
 
 ## Browse by area
 
