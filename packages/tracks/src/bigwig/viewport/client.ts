@@ -46,8 +46,13 @@ export function createClient() {
     starting = true;
     if (typeof Worker === "undefined") return fallback();
     try {
+      // The last interested row may have gone away *during* the import.
+      // react-doctor-disable-next-line react-doctor/async-defer-await
       const { default: BigWigWorker } = await import("./bigWig.worker?worker&inline");
-      if (closed) return;
+      if (closed || !tasks.size) {
+        starting = false;
+        return;
+      }
       const worker = new BigWigWorker({ name: "genomebrowser-bigwig" });
       worker.onmessage = (event: MessageEvent<Reply>) => receive(event.data);
       worker.onerror = (event) => {

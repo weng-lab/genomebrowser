@@ -137,6 +137,32 @@ describe("BigWig tile ownership", () => {
     pending.resolve([]);
   });
 
+  it("leaves room for four visible rows even when slower overviews arrived first", async () => {
+    const reader = file();
+    const held = deferred<BigWigSummaryRecord[]>();
+    const busy = deferred<void>();
+    const started: number[] = [];
+    reader.readZoomLevel.mockImplementation((region) => {
+      started.push(region.start);
+      if (started.length === 6) busy.resolve();
+      return held.promise;
+    });
+    const scheduler = createScheduler(() => {});
+    for (let id = 0; id < 7; id++) {
+      scheduler.send({
+        id,
+        request: {
+          ...query(id * 8192, (id + 1) * 8192),
+          priority: id < 3 ? "overview" : "visible",
+        },
+      });
+    }
+    await busy.promise;
+    scheduler.dispose();
+    held.resolve([]);
+    expect(started).toEqual(expect.arrayContaining([24576, 32768, 40960, 49152]));
+  });
+
   it("lets a fresh view overtake speculative work and drops a cancelled queued prefetch", async () => {
     const reader = file();
     const held = deferred<BigWigSummaryRecord[]>();

@@ -10,14 +10,17 @@ export function createScheduler(post: (reply: Reply) => void) {
   const jobs = new Map<number, Job>();
   const queue: Job[] = [];
   const running = { visible: 0, overview: 0, prefetch: 0 };
-  const limits = { visible: 4, overview: 3, prefetch: 1 };
+  function canStart({ request: { priority } }: Job) {
+    // The first three files can each request an overview while the fourth
+    // file still needs visible data. Never let those reads fill all slots.
+    if (priority === "visible") return running.visible < 4;
+    if (priority === "overview") return running.overview + running.prefetch < 2;
+    return !running.visible && !running.overview && !running.prefetch;
+  }
+
   function pump() {
-    while (running.visible + running.overview + running.prefetch < 6) {
-      const i = queue.findIndex(
-        ({ request: { priority } }) =>
-          running[priority] < limits[priority] &&
-          (priority !== "prefetch" || (!running.visible && !running.overview)),
-      );
+    while (queue.length) {
+      const i = queue.findIndex(canStart);
       if (i < 0) return;
       const [job] = queue.splice(i, 1);
       const {

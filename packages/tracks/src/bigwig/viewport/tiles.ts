@@ -153,6 +153,9 @@ export function createTiles() {
       }
       const active = pending.get(key(i));
       const batch = active && !active.controller.signal.aborted ? active : startBatch(i);
+      // Serialize batches within a job to bound transient decoded records.
+      // The scheduler already overlaps independent windows and files.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       const loaded = await join(batch, signal);
       signal.throwIfAborted();
       while (i <= last && i <= batch.end) {
