@@ -26,10 +26,11 @@ function Renderer() {
     />
   );
 }
+const fetchData = vi.fn<() => Promise<null>>().mockResolvedValue(null);
 const module = defineTrackModule<string>()({
   type: "tooltip-dismissal",
   configSchema: z.object({}),
-  fetch: async () => null,
+  fetch: fetchData,
   render: { full: Renderer },
   tooltipComponent: ({ item }) => <text>{item} details</text>,
 });
@@ -37,6 +38,7 @@ const originalBBox = Object.getOwnPropertyDescriptor(SVGElement.prototype, "getB
 let root: Root;
 let container: HTMLDivElement;
 let store: ReturnType<typeof createTrackStore>;
+let browser: ReturnType<typeof createBrowserStore>;
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -51,7 +53,7 @@ beforeEach(async () => {
     modules: [module],
     tracks: [module.create({ base: { id: "one", title: "One", height: 16 }, config: {} })],
   });
-  const browser = createBrowserStore({
+  browser = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10000 } },
     region: { chromosome: "chr1", start: 1000, end: 2000 },
     trackWidth: 600,
@@ -139,6 +141,42 @@ it("discards data tooltip content when its renderer context changes", async () =
   await act(async () => store.getState().updateTrack("one", { base: { color: "#ff0000" } }));
   expect(document.querySelector("[data-genomebrowser-tooltip-overlay]")).toBeNull();
 });
+
+it.each(["visible", "queued"])(
+  "dismisses a %s tooltip when the host navigates and v2 retains the same feature",
+  async (phase) => {
+    await act(async () =>
+      root.render(
+        <GenomeBrowser engine="v2" sizing="fixed" browserStore={browser} trackStore={store} />,
+      ),
+    );
+    const feature = container.querySelector("[data-item]")!;
+    const tooltip = () =>
+      document.querySelector("[data-genomebrowser-tooltip-overlay]")?.textContent;
+    await hoverData();
+    if (phase === "visible") await advance();
+    expect(tooltip()).toBe(phase === "visible" ? "Feature details" : undefined);
+    fetchData.mockImplementationOnce(
+      () =>
+        new Promise<null>((resolve) => {
+          setTimeout(() => resolve(null), 100);
+        }),
+    );
+    await act(async () => {
+      browser.getState().setRegion({ chromosome: "chr1", start: 1250, end: 1750 });
+    });
+    expect(container.querySelector("[data-item]")).toBe(feature);
+    expect(feature.closest("[data-track-pending]")).not.toBeNull();
+    expect(tooltip()).toBeUndefined();
+    await advance();
+    expect(tooltip()).toBeUndefined();
+    await advance(100);
+    expect(feature.closest("[data-track-pending]")).toBeNull();
+    await hoverData();
+    await advance();
+    expect(tooltip()).toContain("Feature details");
+  },
+);
 
 it("dismisses control tooltips on window blur without reopening until a fresh hover", async () => {
   const button = container.querySelector('[aria-label="Actions for track One"]')!;

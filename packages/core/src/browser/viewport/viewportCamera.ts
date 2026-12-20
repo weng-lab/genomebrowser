@@ -56,12 +56,11 @@ export class ViewportCamera {
     const input = listenToNavigation(svg, this);
     this.interruptInput = input.reset;
     const unsubscribe = this.store.subscribe((state, previous) => {
-      if (
-        state.selectionMode !== previous.selectionMode ||
-        state.assembly !== previous.assembly ||
-        state.region !== previous.region
-      )
-        this.cancel();
+      const viewChanged = state.region !== previous.region || state.assembly !== previous.assembly;
+      // Host navigation can retain the same renderer and skip move() entirely.
+      // Cancel its queued hover frame as well as any visible tooltip.
+      if (viewChanged) this.dismiss();
+      if (viewChanged || state.selectionMode !== previous.selectionMode) this.cancel();
     });
     return () => {
       this.cancel();
