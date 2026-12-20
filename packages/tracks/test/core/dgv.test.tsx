@@ -126,7 +126,7 @@ it("shows type and coordinates on hover and Gold study evidence on click", async
   const view = await mountGold("pack");
   const mark = view.content.querySelector('[aria-label="gssvG123, CNV · Gain"]')!;
   const tooltip = await view.hover(mark);
-  expect(tooltip).toContain("chr1:101–200");
+  expect(tooltip).toContain("chr1:101-200");
   expect(tooltip).toContain("100 bp");
   await view.click(mark);
   const dialog = document.querySelector('[role="dialog"]')?.textContent;

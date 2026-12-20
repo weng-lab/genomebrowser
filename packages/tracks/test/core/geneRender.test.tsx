@@ -145,7 +145,7 @@ describe("Gene rendering", () => {
 
     // tx1 is on the minus strand, so its 100-120 exon is the second one transcribed.
     expect(await mounted.hover(partHitTarget)).toContain(
-      "gene1PartCDSLocationchr1:111–120Length10 bpTranscript Nametx1Transcript IDtx1Exon2 of 2",
+      "gene1PartCDSLocationchr1:111-120Length10 bpTranscript Nametx1Transcript IDtx1Exon2 of 2",
     );
     expect(interaction.onHover).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "part", feature: firstTranscript }),
@@ -264,7 +264,7 @@ describe("Gene rendering", () => {
       },
     });
 
-    expect(await mounted.hover(hitTarget)).toBe("gene1Locationchr1:101–200Strand-Transcripts2");
+    expect(await mounted.hover(hitTarget)).toBe("gene1Locationchr1:101-200Strand-Transcripts2");
     expect(interaction.onHover).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "gene", feature: expect.objectContaining({ kind: "gene" }) }),
       geneTrack,

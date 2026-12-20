@@ -31,7 +31,7 @@ describe("BigBed row layout", () => {
       expect(interval().style.cursor).not.toBe("pointer");
       expect(interval().hasAttribute("role")).toBe(false);
       expect(interval().hasAttribute("tabindex")).toBe(false);
-      expect(await view.hover(interval())).toBe(`Locationchr1:1–${end}`);
+      expect(await view.hover(interval())).toBe(`Locationchr1:1-${end}`);
       expect(await view.leave(interval())).toBe("");
 
       const interaction = {
@@ -44,7 +44,7 @@ describe("BigBed row layout", () => {
       expect(feature.style.cursor).toBe("pointer");
       expect(feature.getAttribute("role")).toBe("button");
       expect(feature.getAttribute("tabindex")).toBe("0");
-      expect(feature.getAttribute("aria-label")).toBe(`chr1:1–${end}`);
+      expect(feature.getAttribute("aria-label")).toBe(`chr1:1-${end}`);
       await view.hover(feature);
       expect(await view.click(feature)).toBe("");
       await view.leave(feature);
@@ -86,7 +86,7 @@ describe("BigBed row layout", () => {
       term.nextElementSibling?.textContent,
     ]);
     expect(fields).toEqual([
-      ["Location", "chr1:1–20"],
+      ["Location", "chr1:1-20"],
       ["Score", "5"],
     ]);
 

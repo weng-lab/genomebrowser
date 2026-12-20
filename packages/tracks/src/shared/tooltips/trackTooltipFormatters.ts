@@ -1,4 +1,4 @@
-import type { GenomicRegion } from "@weng-lab/genomebrowser";
+import { formatDisplayRegion, type GenomicRegion } from "@weng-lab/genomebrowser";
 import type { TrackTooltipRow } from "./trackTooltip";
 
 const signalFormatter = new Intl.NumberFormat("en-US", {
@@ -35,11 +35,13 @@ export function formatOptionalBedValue(value: number | string | undefined) {
 
 /**
  * Formats a zero-based, half-open interval as one-based, inclusive positions, as the UCSC Genome
- * Browser displays them: `[100, 200)` becomes `101–200`.
+ * Browser displays them: `[100, 200)` becomes `101-200`.
  */
 export function formatGenomicInterval(start: number, end: number, chromosome?: string) {
-  const interval = `${coordinateFormatter.format(start + 1)}–${coordinateFormatter.format(end)}`;
-  return chromosome ? `${chromosome}:${interval}` : interval;
+  if (chromosome) {
+    return formatDisplayRegion({ chromosome, start, end });
+  }
+  return `${coordinateFormatter.format(start + 1)}-${coordinateFormatter.format(end)}`;
 }
 
 /** Common BED fields, omitting missing strand and score values. */

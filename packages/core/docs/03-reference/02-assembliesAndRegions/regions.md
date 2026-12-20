@@ -33,7 +33,7 @@ const fields = parseRegion("  chr12\t53372922\t53423700  ");
 // Both produce { chromosome: "chr12", start: 53372922, end: 53423700 }.
 ```
 
-The parser trims surrounding whitespace, permits whitespace around `:` and `-`, and accepts signed integers with optional correctly grouped thousands separators. It preserves sequence-name case. Decimal coordinates, malformed comma groups, extra fields, and mixed syntax throw an `Error`; non-string input also throws.
+The parser trims surrounding whitespace, permits whitespace around `:` and the range separator (`-`, en dash `–`, em dash `—`, or minus sign `−`), and accepts signed integers with optional correctly grouped thousands separators. It preserves sequence-name case. Decimal coordinates, malformed comma groups, extra fields, and mixed syntax throw an `Error`; non-string input also throws.
 
 Parsing checks text structure only. It does not validate safe-integer range, ordering, assembly membership, or bounds, and does not clamp. A successfully parsed region can still be invalid. Pass the result to `normalizeRegion` or the browser store's `setRegion` before using it as a viewport.
 
@@ -54,7 +54,7 @@ parseDisplayRegion("chr1 100 200"); // { chromosome: "chr1", start: 100, end: 20
 formatDisplayRegion({ chromosome: "chr1", start: 100, end: 200 }); // "chr1:101-200"
 ```
 
-A single position or an equal start and end selects one base. Three whitespace-delimited fields are BED coordinates and are read unchanged, as by `parseRegion`. The parser accepts the same whitespace and thousands separators as `parseRegion`, but not signs. A start of 0, an end before the start, and malformed text throw an `Error`. As with `parseRegion`, pass the result to `normalizeRegion` or `setRegion` to check it against an assembly.
+A single position or an equal start and end selects one base. Three whitespace-delimited fields are BED coordinates and are read unchanged, as by `parseRegion`. Between start and end, the parser accepts a hyphen (`-`), en dash (`–`, U+2013), em dash (`—`, U+2014), or minus sign (`−`, U+2212), along with the same whitespace and thousands separators as `parseRegion`, but not signs. A start of 0, an end before the start, and malformed text throw an `Error`. As with `parseRegion`, pass the result to `normalizeRegion` or `setRegion` to check it against an assembly.
 
 ## normalizeRegion
 
