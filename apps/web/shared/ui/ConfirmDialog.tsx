@@ -4,6 +4,7 @@ import DialogContentText from "@mui/material/DialogContentText";
 import type { ReactNode } from "react";
 import { Button } from "./Button";
 import { ModalDialog } from "./ModalDialog";
+import { useOverlayDismissed } from "./OverlayDismissalBoundary";
 
 export type ConfirmAlternative = {
   label: string;
@@ -51,6 +52,7 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
+  const dismissed = useOverlayDismissed();
   return (
     <ModalDialog
       open={open}
@@ -63,6 +65,7 @@ export function ConfirmDialog({
             <Button
               variant="danger-outline"
               onClick={() => {
+                if (dismissed) return;
                 alternative.onConfirm();
                 onClose();
               }}
@@ -78,6 +81,7 @@ export function ConfirmDialog({
             <Button
               variant="ghost"
               onClick={() => {
+                if (dismissed) return;
                 secondaryAction.onClick();
                 onClose();
               }}
@@ -88,6 +92,7 @@ export function ConfirmDialog({
           <Button
             variant={tone === "danger" ? "danger" : "primary"}
             onClick={() => {
+              if (dismissed) return;
               onConfirm();
               onClose();
             }}

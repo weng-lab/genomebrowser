@@ -4,7 +4,6 @@ import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import Typography from "@mui/material/Typography";
 import { AgentControlBoundary } from "../../../features/mcp/components/AgentControlBoundary";
-import { useAgentControl } from "../../../features/mcp/RemoteControlProvider";
 import { RegionsPanel } from "../../../features/browser/regions/components/RegionsPanel";
 import { CurrentSessionCard } from "../../../features/sessions/components/CurrentSessionCard";
 import { useSession } from "../../../features/sessions/SessionProvider";
@@ -21,19 +20,17 @@ export function BrowserTools() {
       <AgentControlBoundary
         sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0 }}
       >
-        <HeldRegions />
+        <SessionRegions />
       </AgentControlBoundary>
     </Box>
   );
 }
 
 /**
- * The saved regions, started afresh when the agent takes control or the session
- * changes, so a menu or dialog the user had open, which renders outside the inert
- * panel, closes.
+ * The saved regions for the open session, keyed by session ID so switching
+ * sessions starts fresh while agent control changes keep local scroll and form state.
  */
-function HeldRegions() {
-  const { held } = useAgentControl();
+function SessionRegions() {
   const id = useSession((session) => session.active?.id);
   const stores = useSession((session) => session.active?.stores);
   if (!stores) {
@@ -45,7 +42,7 @@ function HeldRegions() {
   }
   return (
     <RegionsPanel
-      key={`${id ?? ""}:${held ? "held" : "free"}`}
+      key={id ?? ""}
       browserStore={stores.useBrowserStore}
       regionGroupStore={stores.useRegionGroupStore}
     />

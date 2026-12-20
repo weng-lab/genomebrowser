@@ -7,6 +7,7 @@ import { alpha, type Theme } from "@mui/material/styles";
 import { useState, type KeyboardEvent } from "react";
 import { colorDotSx, defaultPickerColor, isHexColor } from "./color";
 import { ColorPickerPopover } from "./ColorPicker";
+import { useOverlayDismissed } from "./OverlayDismissalBoundary";
 
 export type Swatch = { name: string; color: string };
 
@@ -60,10 +61,11 @@ export function SwatchPicker({
   disabled = false,
   align = "spread",
 }: SwatchPickerProps) {
+  const dismissed = useOverlayDismissed();
   // The + while it has the color picker open.
   const [customAnchor, setCustomAnchor] = useState<HTMLElement | null>(null);
-  // Disabling the row closes the picker, so its Apply cannot change what the row no longer may.
-  if (disabled && customAnchor !== null) setCustomAnchor(null);
+  // Disabling or dismissing the row closes the picker, so its Apply cannot change what the row no longer may.
+  if ((disabled || dismissed) && customAnchor !== null) setCustomAnchor(null);
   // Only hex can be shown as a custom color: MUI's color helpers throw on named colors.
   const custom =
     value !== null && isHexColor(value) && !colors.some(({ color }) => sameColor(color, value))
@@ -130,9 +132,11 @@ export function SwatchPicker({
           <ButtonBase
             aria-label={custom === null ? customLabel : `${customLabel}, ${custom.toUpperCase()}`}
             aria-haspopup="dialog"
-            aria-expanded={customAnchor !== null}
+            aria-expanded={customAnchor !== null && !dismissed}
             disabled={disabled}
-            onClick={(event) => setCustomAnchor(event.currentTarget)}
+            onClick={(event) => {
+              if (!dismissed) setCustomAnchor(event.currentTarget);
+            }}
             sx={[swatchSx, ringSx(custom !== null, custom), customSx(custom)]}
           >
             <Add sx={{ fontSize: 18 }} />
@@ -142,7 +146,7 @@ export function SwatchPicker({
             initialColor={value ?? defaultPickerColor}
             label={customLabel}
             onApply={(color) => {
-              if (!disabled) onChange(color);
+              if (!disabled && !dismissed) onChange(color);
             }}
             onClose={() => setCustomAnchor(null)}
           />

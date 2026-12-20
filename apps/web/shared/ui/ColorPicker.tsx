@@ -6,6 +6,7 @@ import Slider from "@mui/material/Slider";
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Button } from "./Button";
 import { defaultPickerColor, readHex } from "./color";
+import { useDismissOverlay } from "./OverlayDismissalBoundary";
 import { TextField } from "./TextField";
 import { tokens } from "./tokens";
 
@@ -146,19 +147,22 @@ export function ColorPickerPopover({
   onClose,
   ...picker
 }: ColorPickerPopoverProps) {
+  const dismissed = useDismissOverlay(anchor !== null, onClose);
   return (
     <Popover
-      open={anchor !== null}
+      open={anchor !== null && !dismissed}
       anchorEl={anchor}
       onClose={onClose}
+      disableRestoreFocus={dismissed}
       anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
       transformOrigin={{ vertical: "top", horizontal: "left" }}
-      slotProps={{ paper: { sx: { borderRadius: tokens.radius.overlay } } }}
+      slotProps={{ paper: { inert: dismissed, sx: { borderRadius: tokens.radius.overlay } } }}
     >
       {/* The popover mounts it only while open, so each opening starts from `initialColor`. */}
       <ColorPicker
         {...picker}
         onApply={(color) => {
+          if (dismissed) return;
           onApply(color);
           onClose();
         }}
