@@ -12,7 +12,7 @@ export function PATCH(request: Request, { params }: RouteContext<"/api/collectio
   );
 }
 
-/** Delete the collection and its tracks. */
+/** Move the collection, with its tracks, to Recently deleted. */
 export function DELETE(_request: Request, { params }: RouteContext<"/api/collections/[id]">) {
   return respond(async () => (await getCollections()).remove((await params).id));
 }

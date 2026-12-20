@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createCollectionsClient } from "../features/collections/client";
-import { createCollectionsStore } from "../features/collections/collectionsStore";
+import { createCollectionsStore, type TrashItems } from "../features/collections/collectionsStore";
 import {
   defaultCollectionName,
   type Collection,
@@ -30,13 +30,18 @@ const study: Collection = {
   updatedAt: now,
 };
 
-// The collections routes in memory, as far as these tests use them. Each deletion is recorded.
-// `holdRemoval` holds the answer to the removal of a track, which the server has already made,
-// until the function it returns is called. `holdList` holds the next listing the same way; it
-// lists the collections as they were when it was asked for. `lists` counts listings, and
-// `failLists` answers every later one with an error of that status.
+// The collections routes in memory, as far as these tests use them. Deleted collections and
+// removed tracks wait in `trash` until restored or deleted forever; each removal is recorded with
+// whether it was permanent. `holdRemoval` holds the answer to the removal of a track, which the
+// server has already made, until the function it returns is called. `holdList` holds the next
+// listing the same way; it lists the collections as they were when it was asked for. `lists`
+// counts listings, and `failLists` answers every later one with an error of that status.
 function installCollectionsServer(collections: Collection[]) {
-  const deletions: string[] = [];
+  const removals: { id: string; permanently: boolean }[] = [];
+  const trash = {
+    collections: [] as Collection[],
+    tracks: [] as { collectionId: string; track: CollectionTrack; index: number }[],
+  };
   let lists = 0;
   let failing: number | undefined;
   let held: { trackId: string; answer: Promise<void> } | undefined;
@@ -53,6 +58,7 @@ function installCollectionsServer(collections: Collection[]) {
     collections = collections.map((each) => (each.id === id ? change(each) : each));
     return collections.find((each) => each.id === id)!;
   };
+  const deletedAt = now.toISOString();
   vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
     const path = new URL(input, "http://localhost").pathname;
     const body = init.body ? JSON.parse(init.body as string) : undefined;
@@ -67,6 +73,46 @@ function installCollectionsServer(collections: Collection[]) {
       heldList = undefined;
       if (waiting) await waiting;
       return answer;
+    }
+    if (path === "/api/collections/trash")
+      return json({
+        collections: trash.collections.map(({ id, name, isDefault, tracks }) => ({
+          id,
+          name,
+          isDefault,
+          trackCount: tracks.length,
+          deletedAt,
+        })),
+        tracks: trash.tracks.map(({ collectionId, track }) => ({
+          ...track,
+          collectionId,
+          collectionName: collections.find(({ id }) => id === collectionId)!.name,
+          deletedAt,
+        })),
+      });
+    if (path === "/api/collections/trash/restore") {
+      const { collectionIds = [], trackIds = [] } = body as TrashItems;
+      const back = trash.collections.filter(({ id }) => collectionIds.includes(id));
+      trash.collections = trash.collections.filter((each) => !back.includes(each));
+      collections = [...collections, ...back];
+      const returning = trash.tracks.filter(({ track }) => trackIds.includes(track.id));
+      trash.tracks = trash.tracks.filter((each) => !returning.includes(each));
+      for (const { collectionId, track, index } of returning)
+        update(collectionId, (each) => ({
+          ...each,
+          tracks: each.tracks.toSpliced(index, 0, track),
+        }));
+      const touched = new Set([
+        ...back.map(({ id }) => id),
+        ...returning.map(({ collectionId }) => collectionId),
+      ]);
+      return json({ collections: collections.filter(({ id }) => touched.has(id)) });
+    }
+    if (path === "/api/collections/trash/delete") {
+      const { collectionIds = [], trackIds = [] } = body as TrashItems;
+      trash.collections = trash.collections.filter(({ id }) => !collectionIds.includes(id));
+      trash.tracks = trash.tracks.filter(({ track }) => !trackIds.includes(track.id));
+      return new Response(null, { status: 204 });
     }
     if (path === "/api/collections/default/tracks") {
       const tracks = (body.tracks as NewTrack[]).map((each) => ({
@@ -85,7 +131,12 @@ function installCollectionsServer(collections: Collection[]) {
     const [, id, action] = /^\/api\/collections\/([^/]+)(?:\/tracks\/(remove))?$/.exec(path) ?? [];
     if (action === "remove") {
       const ids = body.trackIds as string[];
-      deletions.push(...ids);
+      const permanently = body.permanently === true;
+      removals.push(...ids.map((each) => ({ id: each, permanently })));
+      const before = collections.find((each) => each.id === id)!.tracks;
+      if (!permanently)
+        for (const [index, track] of before.entries())
+          if (ids.includes(track.id)) trash.tracks.push({ collectionId: id, track, index });
       const collection = update(id, (each) => ({
         ...each,
         tracks: each.tracks.filter((each) => !ids.includes(each.id)),
@@ -95,14 +146,16 @@ function installCollectionsServer(collections: Collection[]) {
       return answer;
     }
     if (id && init.method === "DELETE") {
-      deletions.push(id);
+      removals.push({ id, permanently: false });
+      trash.collections.push(collections.find((each) => each.id === id)!);
       collections = collections.filter((each) => each.id !== id);
       return new Response(null, { status: 204 });
     }
     return new Response(JSON.stringify({ message: "unexpected" }), { status: 500 });
   });
   return {
-    deletions,
+    removals,
+    trash,
     get lists() {
       return lists;
     },
@@ -140,67 +193,43 @@ describe("collections store", () => {
   const titles = (collection: Collection | undefined) =>
     collection?.tracks.map(({ entry }) => entry.base.title);
 
-  it("hides removed tracks and deleted collections at once, restores them on Undo, and deletes them once the notice ends", async () => {
+  it("sends removed tracks and deleted collections to Recently deleted at once, and Undo restores them to their place", async () => {
     const store = storeFor();
     await store.getState().load();
 
     await store.getState().removeTracks(study.id, [liver.id]);
     expect(titles(store.getState().collections[0])).toEqual(["Kidney peaks"]);
+    expect(server.removals).toEqual([{ id: liver.id, permanently: false }]);
     expect(store.getState().notice).toMatchObject({
       message: "Removed Liver enhancers from Liver study",
       undoable: true,
     });
-    expect(server.deletions).toEqual([]);
 
     await store.getState().undo();
     expect(titles(store.getState().collections[0])).toEqual(["Liver enhancers", "Kidney peaks"]);
     expect(store.getState().notice?.message).toBe("Restored");
 
-    await store.getState().removeTracks(study.id, [kidney.id]);
     await store.getState().deleteCollection(study.id);
-    // A second deletion confirms the first.
-    expect(server.deletions).toEqual([kidney.id]);
     expect(store.getState().collections).toEqual([]);
-    await store.getState().dismiss();
-    expect(server.deletions).toEqual([kidney.id, study.id]);
+    expect(server.trash.collections.map(({ id }) => id)).toEqual([study.id]);
+    await store.getState().undo();
+    expect(store.getState().collections.map(({ id }) => id)).toEqual([study.id]);
+    expect(server.trash.collections).toEqual([]);
   });
 
-  it("hides and sends every removal made while an earlier one is still being deleted", async () => {
-    server = installCollectionsServer([{ ...study, tracks: [liver, kidney, heart] }]);
+  it("hides a deletion until the server answers, and keeps tracks removed when an earlier removal's answer arrives after a later one's", async () => {
     const store = storeFor();
     await store.getState().load();
     const release = server.holdRemoval(liver.id);
 
-    await store.getState().removeTracks(study.id, [liver.id]);
-    // Each removal sends the one before it; the server holds Liver's open.
-    const second = store.getState().removeTracks(study.id, [kidney.id]);
-    expect(titles(store.getState().collections[0])).toEqual(["Heart DNase"]);
-    const third = store.getState().removeTracks(study.id, [heart.id]);
+    const first = store.getState().removeTracks(study.id, [liver.id]);
+    expect(titles(store.getState().collections[0])).toEqual(["Kidney peaks"]);
+    await store.getState().removeTracks(study.id, [kidney.id]);
     expect(titles(store.getState().collections[0])).toEqual([]);
-
     release();
-    await Promise.all([second, third]);
-    expect(titles(store.getState().collections[0])).toEqual([]);
-    await store.getState().dismiss();
-    expect(server.deletions).toEqual([liver.id, kidney.id, heart.id]);
-    expect(titles(store.getState().collections[0])).toEqual([]);
-  });
+    await first;
 
-  it("keeps tracks removed when an earlier removal's answer arrives after a later one's", async () => {
-    const store = storeFor();
-    await store.getState().load();
-    const release = server.holdRemoval(liver.id);
-
-    await store.getState().removeTracks(study.id, [liver.id]);
-    // Sends Liver's removal, which the server makes but holds the answer to. Hiding the page then
-    // sends Kidney's at once, and its answer arrives first.
-    const second = store.getState().removeTracks(study.id, [kidney.id]);
-    await vi.waitFor(() => expect(server.deletions).toEqual([liver.id]));
-    await store.getState().dismiss({ keepalive: true });
-    release();
-    await second;
-
-    expect(server.deletions).toEqual([liver.id, kidney.id]);
+    expect(server.removals.map(({ id }) => id)).toEqual([liver.id, kidney.id]);
     expect(titles(store.getState().collections[0])).toEqual([]);
   });
 
@@ -212,11 +241,9 @@ describe("collections store", () => {
     // The refresh lists Liver, but its answer arrives only after Liver's removal is done.
     const refreshing = store.getState().load();
     await store.getState().removeTracks(study.id, [liver.id]);
-    await store.getState().dismiss();
     release();
     await refreshing;
 
-    expect(server.deletions).toEqual([liver.id]);
     expect(titles(store.getState().collections[0])).toEqual(["Kidney peaks"]);
   });
 
@@ -259,6 +286,40 @@ describe("collections store", () => {
     expect(store.getState().status).toBe("unavailable");
   });
 
+  it("lists Recently deleted, keeps it current, and restores or deletes forever from it", async () => {
+    server = installCollectionsServer([{ ...study, tracks: [liver, kidney, heart] }]);
+    const store = storeFor();
+    await store.getState().load();
+    await store.getState().loadTrash();
+    expect(store.getState().trash).toEqual({
+      status: "ready",
+      trash: { collections: [], tracks: [] },
+    });
+
+    // A view lists it, so each deletion lists it again.
+    await store.getState().removeTracks(study.id, [liver.id]);
+    await store.getState().removeTracks(study.id, [heart.id]);
+    const listed = () => {
+      const { trash } = store.getState();
+      return trash.status === "ready"
+        ? trash.trash.tracks.map(({ entry }) => entry.base.title)
+        : undefined;
+    };
+    expect(listed()).toEqual(["Liver enhancers", "Heart DNase"]);
+
+    await store.getState().restore({ trackIds: [liver.id] });
+    expect(titles(store.getState().collections[0])).toEqual(["Liver enhancers", "Kidney peaks"]);
+    expect(store.getState().notice?.message).toBe("Restored Liver enhancers");
+    expect(listed()).toEqual(["Heart DNase"]);
+
+    await store.getState().deleteForever({ trackIds: [heart.id] });
+    expect(store.getState().notice).toMatchObject({
+      message: "Deleted Heart DNase forever",
+      undoable: false,
+    });
+    expect(listed()).toEqual([]);
+  });
+
   it("saves tracks to the default collection, and Undo takes them out", async () => {
     const store = storeFor();
     await store.getState().load();
@@ -273,6 +334,9 @@ describe("collections store", () => {
 
     await store.getState().undo();
     expect(titles(store.getState().collections.find(({ isDefault }) => isDefault))).toEqual([]);
+    // Taking back an add leaves nothing in Recently deleted.
+    expect(server.removals.map(({ permanently }) => permanently)).toEqual([true]);
+    expect(server.trash.tracks).toEqual([]);
   });
 
   it("lists the default collection last, after collections made after it", async () => {

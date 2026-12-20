@@ -12,6 +12,8 @@ import { trackFile } from "./trackFile";
 export type CollectionsView =
   | { kind: "mine" }
   | { kind: "collection"; id: string }
+  /** Recently deleted: the user's deleted collections and tracks. */
+  | { kind: "trash" }
   | { kind: "library" }
   | { kind: "libraryGroup"; id: string }
   | { kind: "libraryCollection"; id: string };

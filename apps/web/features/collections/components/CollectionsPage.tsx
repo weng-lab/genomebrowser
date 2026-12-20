@@ -11,6 +11,7 @@ import type { CollectionsView } from "../views";
 import { CollectionContent } from "./CollectionContent";
 import { CollectionsNotice } from "./CollectionsNotice";
 import { CollectionTree } from "./CollectionTree";
+import { TrashContent } from "./TrashContent";
 
 type CollectionsPageProps = {
   /** The assembly whose collections and Library the page shows, such as the open session's. */
@@ -73,14 +74,18 @@ function CollectionsLayout({
       left={{ title: "Browse", children: <CollectionTree view={view} onSelect={onSelect} /> }}
       surface="plain"
     >
-      {/* Each view starts with nothing selected, sorted, or filtered, searched as its URL says. */}
-      <CollectionContent
-        key={"id" in view ? `${view.kind}:${view.id}` : view.kind}
-        view={view}
-        onSelect={onSelect}
-        session={session}
-        initialSearch={initialSearch}
-      />
+      {view.kind === "trash" ? (
+        <TrashContent onSelect={onSelect} />
+      ) : (
+        // Each view starts with nothing selected, sorted, or filtered, searched as its URL says.
+        <CollectionContent
+          key={"id" in view ? `${view.kind}:${view.id}` : view.kind}
+          view={view}
+          onSelect={onSelect}
+          session={session}
+          initialSearch={initialSearch}
+        />
+      )}
     </WorkspacePage>
   );
 }

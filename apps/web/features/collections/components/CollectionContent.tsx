@@ -27,7 +27,7 @@ import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState, LibraryLoad } from "../collectionsStore";
 import { libraryCollections, type LibraryGroup } from "../library";
 import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
-import type { NewTrack } from "../schema";
+import { trashDays, type NewTrack } from "../schema";
 import {
   addLabel,
   asksBeforeRemoving,
@@ -293,7 +293,7 @@ const isLibraryView = (view: CollectionsView) =>
   view.kind === "library" || view.kind === "libraryGroup" || view.kind === "libraryCollection";
 
 /** A breadcrumb: a place above the view, which `view` opens, or the view itself. */
-type Crumb = { label: string; view?: CollectionsView };
+export type Crumb = { label: string; view?: CollectionsView };
 
 /** Where the view is, as breadcrumbs: its section, the Library group, then the collection. */
 function viewTitle(view: CollectionsView, collectionName = "", group?: LibraryGroup): Crumb[] {
@@ -303,6 +303,8 @@ function viewTitle(view: CollectionsView, collectionName = "", group?: LibraryGr
       return [{ label: "My collections" }];
     case "collection":
       return [{ label: "My collections", view: { kind: "mine" } }, { label: collectionName }];
+    case "trash":
+      return [{ label: "My collections", view: { kind: "mine" } }, { label: "Recently deleted" }];
     case "library":
       return [{ label: "Library" }];
     case "libraryGroup":
@@ -405,7 +407,7 @@ function ViewActions({
   );
 }
 
-function ViewHeader({
+export function ViewHeader({
   title,
   onNavigate,
   menu,
@@ -764,7 +766,7 @@ function ContentDialogs({
       <ConfirmDialog
         open={dialog?.kind === "deleteCollection"}
         title={`Delete ${dialog?.kind === "deleteCollection" ? dialog.name : "collection"}?`}
-        text="The collection and its tracks are deleted. Sessions keep the tracks they have."
+        text={`The collection and its tracks go to Recently deleted, where you can restore them for ${trashDays} days. Sessions keep the tracks they have.`}
         confirmLabel="Delete collection"
         tone="danger"
         onConfirm={() => {

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import type { Identity } from "../../account/server/identity";
@@ -8,7 +8,6 @@ import {
   addTracksInputSchema,
   collectionIdSchema,
   collectionTrackIdSchema,
-  collectionTracksInputSchema,
   createCollectionInputSchema,
   defaultCollectionName,
   editTrackInputSchema,
@@ -16,9 +15,12 @@ import {
   maxAccountTrackBytes,
   maxCollections,
   maxCollectionTracks,
+  removeTracksInputSchema,
   renameCollectionInputSchema,
   saveTracksInputSchema,
   transferTracksInputSchema,
+  trashDays,
+  trashItemsInputSchema,
   type AddedTracks,
   type AddTracksInput,
   type Collection,
@@ -28,16 +30,21 @@ import {
   type MovedTracks,
   type NewTrack,
   type RemovedTracks,
+  type Restored,
   type SaveTracksInput,
   type TrackEntry,
+  type Trash,
+  type TrashItemsInput,
 } from "../schema";
 import { collectionTracksTable, collectionsTable } from "./table";
 
 /**
  * The acting user's collections. Every operation resolves the user from the injected identity;
  * another user's collections are reported as not found. Collections hold their tracks by value:
- * adding or copying a track makes a new one, and editing a track changes only that one. Nothing
- * here reads or changes sessions.
+ * adding or copying a track makes a new one, and editing a track changes only that one. Deleting
+ * a collection or removing tracks puts them in Recently deleted, where they still count toward
+ * the account's limits, until they're restored, deleted forever, or purged after `trashDays`;
+ * every other operation acts only on what isn't deleted. Nothing here reads or changes sessions.
  */
 export type Collections = {
   /** The user's collections for one assembly, with their tracks, oldest first. */
@@ -45,7 +52,7 @@ export type Collections = {
   /** Create a collection, with tracks when given. */
   create(input: CreateCollectionInput): Promise<Collection>;
   rename(id: string, input: { name: string }): Promise<Collection>;
-  /** Delete a collection and its tracks. */
+  /** Move a collection, with its tracks, to Recently deleted. */
   remove(id: string): Promise<void>;
   /** Add tracks to the end of a collection. */
   addTracks(id: string, input: AddTracksInput): Promise<AddedTracks>;
@@ -53,8 +60,14 @@ export type Collections = {
   saveTracks(input: SaveTracksInput): Promise<AddedTracks>;
   /** Replace one track's entry. Its ID and place stay. */
   editTrack(id: string, trackId: string, input: { entry: TrackEntry }): Promise<Collection>;
-  /** Delete tracks from a collection. Tracks it lacks are ignored. */
-  removeTracks(id: string, input: { trackIds: string[] }): Promise<RemovedTracks>;
+  /**
+   * Move tracks of a collection to Recently deleted, or delete them for good with
+   * `permanently`. Tracks it lacks are ignored.
+   */
+  removeTracks(
+    id: string,
+    input: { trackIds: string[]; permanently?: boolean },
+  ): Promise<RemovedTracks>;
   /**
    * Copy tracks to the end of a collection of the same assembly, which may be the same one. The
    * copies get new IDs. Every track must be in the first collection.
@@ -65,7 +78,40 @@ export type Collections = {
    * keep their IDs. Every track must be in the first collection.
    */
   moveTracks(id: string, input: { to: string; trackIds: string[] }): Promise<MovedTracks>;
+  /** What the user deleted for one assembly and can still restore. */
+  trash(assembly: string): Promise<Trash>;
+  /**
+   * Bring deleted collections and tracks back where they were. A deleted default collection comes
+   * back as an ordinary one if the assembly has a default again. A track comes back only into its
+   * collection, while that isn't deleted. Items not in Recently deleted are ignored.
+   */
+  restore(input: TrashItemsInput): Promise<Restored>;
+  /** Delete collections and tracks in Recently deleted for good. Others are ignored. */
+  deleteForever(input: TrashItemsInput): Promise<void>;
 };
+
+/** Collections and tracks that aren't deleted. Every operation but the trash's reads only these. */
+const liveCollection = isNull(collectionsTable.deletedAt);
+const liveTrack = isNull(collectionTracksTable.deletedAt);
+
+/**
+ * Delete for good every user's collections and tracks deleted `trashDays` or more before `now`,
+ * as a daily job does. Returns how many of each it deleted.
+ */
+export async function purgeCollectionsTrash(db: NodePgDatabase, now = new Date()) {
+  const before = new Date(now.getTime() - trashDays * 24 * 60 * 60 * 1000);
+  const [collections, tracks] = await Promise.all([
+    db
+      .delete(collectionsTable)
+      .where(lte(collectionsTable.deletedAt, before))
+      .returning({ id: collectionsTable.id }),
+    db
+      .delete(collectionTracksTable)
+      .where(lte(collectionTracksTable.deletedAt, before))
+      .returning({ id: collectionTracksTable.id }),
+  ]);
+  return { collections: collections.length, tracks: tracks.length };
+}
 
 type Transaction = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 type Database = NodePgDatabase | Transaction;
@@ -98,13 +144,15 @@ const collectionTrack = ({ id, entry }: { id: string; entry: TrackEntry }): Coll
   entry,
 });
 
-function roomFor(kind: string, limit: number, held: number, adding: number) {
+function roomFor(kind: string, limit: number, held: number, adding: number, hint = "") {
   if (held + adding <= limit) return;
   throw new CollectionsError(
     "LIMIT",
-    `${kind} at most ${limit}. ${held} leaves room for ${Math.max(0, limit - held)}, not ${adding}.`,
+    `${kind} at most ${limit}. ${held} leaves room for ${Math.max(0, limit - held)}, not ${adding}.${hint}`,
   );
 }
+
+const trashHint = " Collections in Recently deleted count until you delete them forever.";
 
 export function createCollections({
   db,
@@ -133,7 +181,7 @@ export function createCollections({
     const [row] = await tx
       .select(collectionColumns)
       .from(collectionsTable)
-      .where(and(eq(collectionsTable.id, id), eq(collectionsTable.owner, owner)))
+      .where(and(eq(collectionsTable.id, id), eq(collectionsTable.owner, owner), liveCollection))
       .for("update");
     if (!row) throw notFound();
     return row;
@@ -143,7 +191,7 @@ export function createCollections({
     const rows = await tx
       .select(trackColumns)
       .from(collectionTracksTable)
-      .where(eq(collectionTracksTable.collectionId, collectionId))
+      .where(and(eq(collectionTracksTable.collectionId, collectionId), liveTrack))
       .orderBy(asc(collectionTracksTable.position));
     return rows.map(collectionTrack);
   }
@@ -152,13 +200,14 @@ export function createCollections({
     const [{ held }] = await tx
       .select({ held: count() })
       .from(collectionTracksTable)
-      .where(eq(collectionTracksTable.collectionId, collectionId));
+      .where(and(eq(collectionTracksTable.collectionId, collectionId), liveTrack));
     return held;
   }
 
   /**
    * Fails, undoing the transaction's writes, if they took the user's collections past the
-   * account's track bytes. Call it after a write that may add bytes, under `lockOwner`.
+   * account's track bytes, deleted ones included. Call it after a write that may add bytes,
+   * under `lockOwner`.
    */
   async function checkAccountBytes(tx: Transaction, owner: string) {
     const [{ held }] = await tx
@@ -171,7 +220,7 @@ export function createCollections({
     if (held <= maxAccountTrackBytes) return;
     throw new CollectionsError(
       "LIMIT",
-      `Your collections hold at most ${maxAccountTrackBytes / 1_000_000} MB of tracks, and this would go over by ${Math.ceil((held - maxAccountTrackBytes) / 1000)} KB. Remove tracks to make room.`,
+      `Your collections hold at most ${maxAccountTrackBytes / 1_000_000} MB of tracks, and this would go over by ${Math.ceil((held - maxAccountTrackBytes) / 1000)} KB. Remove tracks, then delete them forever from Recently deleted, to make room.`,
     );
   }
 
@@ -225,7 +274,7 @@ export function createCollections({
       .select({ held: count() })
       .from(collectionsTable)
       .where(eq(collectionsTable.owner, owner));
-    roomFor("You can keep", maxCollections, held, 1);
+    roomFor("You can keep", maxCollections, held, 1, trashHint);
     const [row] = await tx
       .insert(collectionsTable)
       .values({ owner, ...values })
@@ -239,7 +288,13 @@ export function createCollections({
     const rows = await tx
       .select(collectionColumns)
       .from(collectionsTable)
-      .where(and(inArray(collectionsTable.id, [id, to]), eq(collectionsTable.owner, owner)))
+      .where(
+        and(
+          inArray(collectionsTable.id, [id, to]),
+          eq(collectionsTable.owner, owner),
+          liveCollection,
+        ),
+      )
       .orderBy(asc(collectionsTable.id))
       .for("update");
     const source = rows.find((row) => row.id === id);
@@ -262,6 +317,7 @@ export function createCollections({
         and(
           eq(collectionTracksTable.collectionId, collection.id),
           inArray(collectionTracksTable.id, trackIds),
+          liveTrack,
         ),
       )
       .orderBy(asc(collectionTracksTable.position));
@@ -282,13 +338,26 @@ export function createCollections({
         db
           .select(collectionColumns)
           .from(collectionsTable)
-          .where(and(eq(collectionsTable.owner, owner), eq(collectionsTable.assembly, assembly)))
+          .where(
+            and(
+              eq(collectionsTable.owner, owner),
+              eq(collectionsTable.assembly, assembly),
+              liveCollection,
+            ),
+          )
           .orderBy(asc(collectionsTable.createdAt), asc(collectionsTable.id)),
         db
           .select(trackColumns)
           .from(collectionTracksTable)
           .innerJoin(collectionsTable, eq(collectionsTable.id, collectionTracksTable.collectionId))
-          .where(and(eq(collectionsTable.owner, owner), eq(collectionsTable.assembly, assembly)))
+          .where(
+            and(
+              eq(collectionsTable.owner, owner),
+              eq(collectionsTable.assembly, assembly),
+              liveCollection,
+              liveTrack,
+            ),
+          )
           .orderBy(asc(collectionTracksTable.position)),
       ]);
       const held = Map.groupBy(tracks, ({ collectionId }) => collectionId);
@@ -327,8 +396,9 @@ export function createCollections({
       const owner = await actingUser();
       if (!collectionIdSchema.safeParse(id).success) throw notFound();
       const removed = await db
-        .delete(collectionsTable)
-        .where(and(eq(collectionsTable.id, id), eq(collectionsTable.owner, owner)))
+        .update(collectionsTable)
+        .set({ deletedAt: sql`now()` })
+        .where(and(eq(collectionsTable.id, id), eq(collectionsTable.owner, owner), liveCollection))
         .returning({ id: collectionsTable.id });
       if (removed.length === 0) throw notFound();
     },
@@ -356,6 +426,7 @@ export function createCollections({
               eq(collectionsTable.owner, owner),
               eq(collectionsTable.assembly, assembly),
               eq(collectionsTable.isDefault, true),
+              liveCollection,
             ),
           )
           .for("update");
@@ -380,6 +451,7 @@ export function createCollections({
                 and(
                   eq(collectionTracksTable.id, trackId),
                   eq(collectionTracksTable.collectionId, id),
+                  liveTrack,
                 ),
               )
               .returning({ id: collectionTracksTable.id })
@@ -396,18 +468,22 @@ export function createCollections({
 
     async removeTracks(id, input) {
       const owner = await actingUser();
-      const { trackIds } = parse(collectionTracksInputSchema, input);
+      const { trackIds, permanently } = parse(removeTracksInputSchema, input);
       return db.transaction(async (tx) => {
         await lockCollection(tx, owner, id);
-        const removed = await tx
-          .delete(collectionTracksTable)
-          .where(
-            and(
-              eq(collectionTracksTable.collectionId, id),
-              inArray(collectionTracksTable.id, trackIds),
-            ),
-          )
-          .returning({ id: collectionTracksTable.id });
+        const named = and(
+          eq(collectionTracksTable.collectionId, id),
+          inArray(collectionTracksTable.id, trackIds),
+          liveTrack,
+        );
+        const returning = { id: collectionTracksTable.id };
+        const removed = permanently
+          ? await tx.delete(collectionTracksTable).where(named).returning(returning)
+          : await tx
+              .update(collectionTracksTable)
+              .set({ deletedAt: sql`now()` })
+              .where(named)
+              .returning(returning);
         const gone = new Set(removed.map((track) => track.id));
         return {
           collection: await touch(tx, id),
@@ -454,6 +530,199 @@ export function createCollections({
         await tx.delete(collectionTracksTable).where(inArray(collectionTracksTable.id, moved));
         await insertTracks(tx, target.id, moving);
         return { from: await touch(tx, source.id), to: await touch(tx, target.id), moved };
+      });
+    },
+    async trash(assembly) {
+      const owner = await actingUser();
+      const mine = and(eq(collectionsTable.owner, owner), eq(collectionsTable.assembly, assembly));
+      const [collections, tracks] = await Promise.all([
+        db
+          .select({
+            id: collectionsTable.id,
+            name: collectionsTable.name,
+            isDefault: collectionsTable.isDefault,
+            deletedAt: collectionsTable.deletedAt,
+            // The tracks that come back with it, not those removed on their own before. Written
+            // out, as Drizzle leaves the outer column unqualified inside a subquery.
+            trackCount: sql<number>`(
+              select count(*) from collection_tracks
+              where collection_tracks.collection_id = collections.id
+                and collection_tracks.deleted_at is null
+            )`.mapWith(Number),
+          })
+          .from(collectionsTable)
+          .where(and(mine, isNotNull(collectionsTable.deletedAt)))
+          .orderBy(desc(collectionsTable.deletedAt)),
+        db
+          .select({
+            id: collectionTracksTable.id,
+            collectionId: collectionTracksTable.collectionId,
+            collectionName: collectionsTable.name,
+            entry: collectionTracksTable.entry,
+            deletedAt: collectionTracksTable.deletedAt,
+          })
+          .from(collectionTracksTable)
+          .innerJoin(collectionsTable, eq(collectionsTable.id, collectionTracksTable.collectionId))
+          .where(and(mine, liveCollection, isNotNull(collectionTracksTable.deletedAt)))
+          .orderBy(desc(collectionTracksTable.deletedAt), asc(collectionTracksTable.position)),
+      ]);
+      return {
+        collections: collections.map(({ deletedAt, ...rest }) => ({
+          ...rest,
+          deletedAt: deletedAt!,
+        })),
+        tracks: tracks.map(({ deletedAt, ...rest }) => ({ ...rest, deletedAt: deletedAt! })),
+      };
+    },
+
+    async restore(input) {
+      const owner = await actingUser();
+      const { collectionIds, trackIds } = parse(trashItemsInputSchema, input);
+      return db.transaction(async (tx) => {
+        await lockOwner(tx, owner);
+        const restoring = collectionIds.length
+          ? await tx
+              .select(collectionColumns)
+              .from(collectionsTable)
+              .where(
+                and(
+                  inArray(collectionsTable.id, collectionIds),
+                  eq(collectionsTable.owner, owner),
+                  isNotNull(collectionsTable.deletedAt),
+                ),
+              )
+              .orderBy(asc(collectionsTable.createdAt))
+              .for("update")
+          : [];
+        // A default comes back as the default only while its assembly has none.
+        const defaults = new Set(
+          (
+            await tx
+              .select({ assembly: collectionsTable.assembly })
+              .from(collectionsTable)
+              .where(
+                and(
+                  eq(collectionsTable.owner, owner),
+                  eq(collectionsTable.isDefault, true),
+                  liveCollection,
+                ),
+              )
+          ).map(({ assembly }) => assembly),
+        );
+        const demoted = restoring.flatMap(({ id, assembly, isDefault }) => {
+          if (!isDefault) return [];
+          if (!defaults.has(assembly)) {
+            defaults.add(assembly);
+            return [];
+          }
+          return [id];
+        });
+        // Demoted first, while still deleted, so the one-default index never sees two.
+        if (demoted.length)
+          await tx
+            .update(collectionsTable)
+            .set({ isDefault: false })
+            .where(inArray(collectionsTable.id, demoted));
+        if (restoring.length)
+          await tx
+            .update(collectionsTable)
+            .set({ deletedAt: null })
+            .where(
+              inArray(
+                collectionsTable.id,
+                restoring.map(({ id }) => id),
+              ),
+            );
+        const tracks = trackIds.length
+          ? await tx
+              .select({
+                id: collectionTracksTable.id,
+                collectionId: collectionTracksTable.collectionId,
+              })
+              .from(collectionTracksTable)
+              .innerJoin(
+                collectionsTable,
+                eq(collectionsTable.id, collectionTracksTable.collectionId),
+              )
+              .where(
+                and(
+                  inArray(collectionTracksTable.id, trackIds),
+                  eq(collectionsTable.owner, owner),
+                  liveCollection,
+                  isNotNull(collectionTracksTable.deletedAt),
+                ),
+              )
+          : [];
+        const byCollection = Map.groupBy(tracks, ({ collectionId }) => collectionId);
+        if (byCollection.size > 0) {
+          // Each collection holds its limit of live tracks, which the restored ones join.
+          const ids = [...byCollection.keys()];
+          const [locked, counts] = await Promise.all([
+            tx
+              .select({ id: collectionsTable.id, name: collectionsTable.name })
+              .from(collectionsTable)
+              .where(inArray(collectionsTable.id, ids))
+              .orderBy(asc(collectionsTable.id))
+              .for("update"),
+            tx
+              .select({ id: collectionTracksTable.collectionId, held: count() })
+              .from(collectionTracksTable)
+              .where(and(inArray(collectionTracksTable.collectionId, ids), liveTrack))
+              .groupBy(collectionTracksTable.collectionId),
+          ]);
+          const held = new Map(counts.map(({ id, held }) => [id, held]));
+          for (const { id, name } of locked)
+            roomFor(
+              `${name} holds`,
+              maxCollectionTracks,
+              held.get(id) ?? 0,
+              byCollection.get(id)!.length,
+            );
+          await tx
+            .update(collectionTracksTable)
+            .set({ deletedAt: null })
+            .where(
+              inArray(
+                collectionTracksTable.id,
+                tracks.map(({ id }) => id),
+              ),
+            );
+        }
+        const touched = [...new Set([...restoring.map(({ id }) => id), ...byCollection.keys()])];
+        return { collections: await Promise.all(touched.map((id) => touch(tx, id))) };
+      });
+    },
+
+    async deleteForever(input) {
+      const owner = await actingUser();
+      const { collectionIds, trackIds } = parse(trashItemsInputSchema, input);
+      await db.transaction(async (tx) => {
+        if (collectionIds.length)
+          await tx
+            .delete(collectionsTable)
+            .where(
+              and(
+                inArray(collectionsTable.id, collectionIds),
+                eq(collectionsTable.owner, owner),
+                isNotNull(collectionsTable.deletedAt),
+              ),
+            );
+        if (trackIds.length)
+          await tx
+            .delete(collectionTracksTable)
+            .where(
+              and(
+                inArray(collectionTracksTable.id, trackIds),
+                isNotNull(collectionTracksTable.deletedAt),
+                inArray(
+                  collectionTracksTable.collectionId,
+                  tx
+                    .select({ id: collectionsTable.id })
+                    .from(collectionsTable)
+                    .where(eq(collectionsTable.owner, owner)),
+                ),
+              ),
+            );
       });
     },
   };

@@ -16,6 +16,9 @@ export const maxTracksPerRequest = 200;
  */
 export const maxAccountTrackBytes = 10 * maxSessionBytes;
 
+/** How long deleted collections and tracks wait in Recently deleted before they're purged. */
+export const trashDays = 30;
+
 /** The name the default collection starts with. Users can rename it. */
 export const defaultCollectionName = "Default collection";
 
@@ -127,6 +130,14 @@ export const editTrackInputSchema = z.strictObject({ entry: storedEntrySchema })
 
 export const collectionTracksInputSchema = z.strictObject({ trackIds: trackIdsSchema });
 
+/**
+ * Tracks to remove from a collection. They go to Recently deleted, unless `permanently`, as
+ * when Undo takes back tracks just added.
+ */
+export const removeTracksInputSchema = collectionTracksInputSchema.extend({
+  permanently: z.boolean().optional(),
+});
+
 /** Tracks to copy or move to another collection of the same assembly. */
 export const transferTracksInputSchema = z.strictObject({
   to: collectionIdSchema,
@@ -139,6 +150,48 @@ export const addedTracksSchema = z.strictObject({
   added: z.array(z.string()),
 });
 export type AddedTracks = z.infer<typeof addedTracksSchema>;
+
+/** Deleted collections and tracks, by ID, to restore or delete forever. */
+export const trashItemsInputSchema = z
+  .strictObject({
+    collectionIds: z.array(collectionIdSchema).max(maxTracksPerRequest).default([]),
+    trackIds: z.array(collectionTrackIdSchema).max(maxTracksPerRequest).default([]),
+  })
+  .refine(({ collectionIds, trackIds }) => collectionIds.length + trackIds.length > 0, {
+    message: "Name at least one collection or track",
+  });
+export type TrashItemsInput = z.input<typeof trashItemsInputSchema>;
+
+/**
+ * What the user deleted for an assembly, newest first: collections, each coming back with the
+ * tracks it held, and tracks removed on their own from collections that still exist. Each waits
+ * `trashDays` from `deletedAt` before it's purged.
+ */
+export const trashSchema = z.strictObject({
+  collections: z.array(
+    z.strictObject({
+      id: collectionIdSchema,
+      name: z.string(),
+      isDefault: z.boolean(),
+      trackCount: z.number().int(),
+      deletedAt: z.coerce.date(),
+    }),
+  ),
+  tracks: z.array(
+    z.strictObject({
+      id: collectionTrackIdSchema,
+      collectionId: collectionIdSchema,
+      collectionName: z.string(),
+      entry: trackEntrySchema,
+      deletedAt: z.coerce.date(),
+    }),
+  ),
+});
+export type Trash = z.infer<typeof trashSchema>;
+
+/** The collections a restore brought back or put tracks back into, with their tracks. */
+export const restoredSchema = z.strictObject({ collections: z.array(collectionSchema) });
+export type Restored = z.infer<typeof restoredSchema>;
 
 export const removedTracksSchema = z.strictObject({
   collection: collectionSchema,

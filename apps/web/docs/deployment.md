@@ -122,6 +122,10 @@ Set `REDIS_URL` to a Redis server that supports publish/subscribe and Lua script
 
 Requests and streams for one session can run in different function instances. Redis publishes each saved revision to every instance streaming that session's events, so all its open tabs stay in sync, and passes browser-only agent commands and replies between an MCP call and the client's command stream. It holds no application data, only short-lived leases naming each session's connection. Every key starts with the deployment's namespace, so Preview and Production can share a server without one deployment's agents reaching another's clients. Without `REDIS_URL`, sessions still save and agent state tools still run, but tabs sync only within one instance and browser-only tools fail.
 
+## Collections trash
+
+Deleted collections and tracks wait 30 days in Recently deleted. A daily Vercel cron job, set in `vercel.json`, calls `/api/cron/purge-collections` to delete older ones for good. Set `CRON_SECRET` in Production to a random string of at least 16 characters; Vercel sends it with each call, and the route refuses calls without it. Vercel runs cron jobs only for Production, so Preview's database keeps deleted items until someone runs the job there by hand: `curl -H "Authorization: Bearer $CRON_SECRET" <preview URL>/api/cron/purge-collections`, with the secret set for Preview too. Without `CRON_SECRET`, nothing is purged and deleted items keep counting toward their owners' limits.
+
 ## Gene, SNP, and cCRE search
 
 Set `SCREEN_API_KEY` to a key for the lab's GraphQL gateway, from [console.wenglab.org](https://console.wenglab.org/). The toolbar's region search and the Regions panel's gene search post to `/api/screen-graphql`, which relays signed-in users' gene, SNP, and cCRE lookups, and nothing else, to `https://screen.api.wenglab.org/graphql` with the key, so the key never reaches the page or serves other queries. Without it, the route answers `Search is not configured`: the toolbar suggests coordinates only, the Regions panel's box says gene search is not available, and the rest of the app still works.
