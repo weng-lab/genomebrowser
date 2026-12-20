@@ -2,7 +2,7 @@ import type { GenomicRegion, TrackViewport } from "@weng-lab/genomebrowser";
 import type { BigWigConfig } from "../schema";
 import { ByteCache } from "./cache";
 import { createClient } from "./client";
-import { paintWindow } from "./preview";
+import { createWindowPainter } from "./preview";
 import type { SignalWindow, Source, WindowRequest } from "./protocol";
 import { TiledBigWig, TiledDenseBigWig } from "./render";
 
@@ -40,12 +40,15 @@ type Interest = {
 /** The UI owns a small set of transferred projections. Native tiles stay in the worker. */
 export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
   const client = createClient();
+  const paintWindow = createWindowPainter();
+  let revision = 0;
   const windows = new ByteCache<Drawing>(8 * 1024 * 1024, 256);
   const interests = new Map<string, Interest>();
   const surveys = new Map<string, AbortController>();
 
   function remember(key: string, source: Source, view: GenomicRegion, data: SignalWindow) {
     const drawing = { ...data, view, source, seriesId: series(source, view) };
+    revision++;
     windows.put(key, drawing, data.low.byteLength + data.high.byteLength);
     return drawing;
   }
@@ -202,13 +205,19 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
       observe(data.source, view, false, data.seriesId);
       if (view.start >= region.start && view.end <= region.end && size(data.view) <= size(view) * 7)
         return false;
-      const sources = [data];
-      for (const value of windows.values()) {
-        if (value === data || value.region.start >= view.end || value.region.end <= view.start)
-          continue;
-        if (value.seriesId === data.seriesId) sources.push(value);
-      }
-      return paintWindow(group, props, sources);
+      return paintWindow(group, props, data.source.limit, revision, (extent) => {
+        const sources = [data];
+        for (const value of windows.values()) {
+          if (
+            value !== data &&
+            value.seriesId === data.seriesId &&
+            value.region.start < extent.end &&
+            value.region.end > extent.start
+          )
+            sources.push(value);
+        }
+        return sources;
+      });
     },
     dispose() {
       for (const { timer, idle } of interests.values()) {

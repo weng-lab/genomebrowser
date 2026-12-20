@@ -5,6 +5,9 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { createBrowserStore, createTrackStore, GenomeBrowser } from "@weng-lab/genomebrowser";
 import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { readerFixture, serveRanges } from "../fixtures/rangeHost";
+import { columns } from "../../src/bigwig/viewport/columns";
+import { createWindowPainter } from "../../src/bigwig/viewport/preview";
+import { configSchema } from "../../src/bigwig/schema";
 import { exportTrackSvg } from "../exportTrackSvg";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -115,4 +118,50 @@ it("keeps extrema outside the viewport off the axis and supports changing displa
   });
   expect(labels()).toEqual(["7", "0"]);
   expect(requests.mock.calls.length).toBe(count);
+});
+
+it("moves a cached preview by transform and refills unknown areas when a survey arrives", () => {
+  const paint = createWindowPainter();
+  const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  const close = columns({ chromosome: "chr1", start: 1000, end: 1150 }, 150);
+  close.low.fill(1);
+  close.high.fill(2);
+  const parent = columns({ chromosome: "chr1", start: 0, end: 5000 }, 500);
+  parent.low.fill(0);
+  parent.high.fill(20);
+  const sources = vi.fn<() => (typeof close)[]>().mockReturnValue([close]);
+  const move = (start: number, revision: number) =>
+    paint(
+      group,
+      {
+        id: "bigwig",
+        display: "full",
+        config: configSchema.parse({ url: "https://example.test/test.bw" }),
+        width: 100,
+        height: 60,
+        color: "#2266aa",
+        data: close,
+        region: close.region,
+        visibleRegion: { chromosome: "chr1", start, end: start + 100 },
+      },
+      5000,
+      revision,
+      sources,
+    );
+  move(1050, 1);
+  const layer = group.firstElementChild!;
+  const original = layer.getAttribute("transform");
+  expect(group.querySelector('[fill="#edf1f3"]')).not.toBeNull();
+  move(1060, 1);
+  expect(layer.getAttribute("transform")).not.toBe(original);
+  expect(sources).toHaveBeenCalledTimes(1);
+  sources.mockReturnValue([parent, close]);
+  move(1060, 2);
+  expect(group.querySelector('[fill="#edf1f3"]')).toBeNull();
+  expect(sources).toHaveBeenCalledTimes(2);
+  // A new cache entry cannot invalidate a fully covered strip at this scale.
+  move(1080, 3);
+  expect(sources).toHaveBeenCalledTimes(2);
+  move(1250, 3);
+  expect(sources).toHaveBeenCalledTimes(3);
 });

@@ -14,9 +14,18 @@ export function signalRange(data: SignalWindow, config: BigWigConfig) {
   return resolveBigWigRange({ min, max }, config.yRange);
 }
 
-export function fullPaths(data: SignalWindow, config: BigWigConfig, height: number) {
+export function fullPaths(
+  data: SignalWindow,
+  config: BigWigConfig,
+  height: number,
+  preview = false,
+) {
   const scale = createSignalScale(signalRange(data, config), height);
-  const { y, baseline, range } = scale;
+  const { baseline, range } = scale;
+  // Avoid strings of subpixel noise and redundant vertical steps in temporary
+  // paths. Scientific values and the final SVG use the unrounded scale.
+  const y = preview ? (value: number) => Math.round(scale.y(value) * 8) / 8 : scale.y;
+  const markClamps = !preview && config.showClampIndicators !== false;
   let highPath = "M0 " + baseline,
     lowPath = highPath;
   let above = "",
@@ -39,7 +48,7 @@ export function fullPaths(data: SignalWindow, config: BigWigConfig, height: numb
         lastLow = low;
       }
     }
-    if ((!missing || config.fillWithZero) && config.showClampIndicators !== false) {
+    if (markClamps && (!missing || config.fillWithZero)) {
       if (max > range.max) above += "M" + (i + 0.5) + " 0v2";
       if (min < range.min) below += "M" + (i + 0.5) + " " + height + "v-2";
     }
@@ -63,7 +72,7 @@ export function densePaths(
 ) {
   const range = signalRange(data, config);
   const paths = new Map<string, string>();
-  const palette = Array.from({ length: 167 }, (_, i) => lighten(color, i / 255));
+  const palette: string[] = [];
   const top = height / 3;
   let start = 0,
     last = "";
@@ -74,7 +83,8 @@ export function densePaths(
         ? signalIntensity(0, range)
         : 0
       : signalIntensity(value, range);
-    const fill = i === data.high.length ? "" : palette[Math.round((0.65 - intensity * 0.65) * 255)];
+    const shade = Math.round((0.65 - intensity * 0.65) * 255);
+    const fill = i === data.high.length ? "" : (palette[shade] ??= lighten(color, shade / 255));
     if (last === fill) continue;
     if (i > start) {
       const width = i - start;

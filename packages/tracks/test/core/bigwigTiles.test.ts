@@ -150,8 +150,8 @@ describe("BigWig tile ownership", () => {
     scheduler.send({ id: 1, request: { ...query(0, 8192), priority: "prefetch" } });
     scheduler.send({ id: 2, request: { ...query(8192, 16384), priority: "prefetch" } });
     scheduler.send({ id: 3, request: query(16384, 24576) });
-    scheduler.send({ cancel: 2 });
     await done.promise;
+    scheduler.send({ cancel: 2 });
     expect(replies.map((r) => r.id)).toEqual([3]);
     expect(reader.readZoomLevel).toHaveBeenCalledTimes(2);
     held.resolve([]);

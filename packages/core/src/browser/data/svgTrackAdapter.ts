@@ -16,10 +16,13 @@ export function adaptSvgTrack(module: AnyTrackModule): TrackViewport<unknown, un
   };
 }
 
+let tickFormatter: Intl.NumberFormat | undefined;
+
 const paintRuler: NonNullable<TrackViewport<unknown, unknown>["paintPreview"]> = (
   group,
   { visibleRegion: view, width, color },
 ) => {
+  const format = (tickFormatter ??= new Intl.NumberFormat("en-US"));
   const span = view.end - view.start;
   const target = span / Math.max(1, width / 110);
   const magnitude = 10 ** Math.floor(Math.log10(target));
@@ -39,13 +42,16 @@ const paintRuler: NonNullable<TrackViewport<unknown, unknown>["paintPreview"]> =
     const x = ((value - 0.5 - view.start) * width) / span;
     marks += `M${x} 14V20`;
     if (x < 30 || x > width - 30) continue;
-    const text = group.children[index++] ?? group.appendChild(document.createElementNS(ns, "text"));
-    text.setAttribute("font-size", "11");
-    text.setAttribute("fill", color);
-    text.setAttribute("text-anchor", "middle");
+    let text = group.children[index++];
+    if (!text) {
+      text = group.appendChild(document.createElementNS(ns, "text"));
+      text.setAttribute("font-size", "11");
+      text.setAttribute("fill", color);
+      text.setAttribute("text-anchor", "middle");
+      text.setAttribute("y", "9");
+    }
     text.setAttribute("x", String(x));
-    text.setAttribute("y", "9");
-    const label = value.toLocaleString("en-US");
+    const label = format.format(value);
     if (text.textContent !== label) text.textContent = label;
   }
   while (group.children.length > index) group.lastElementChild?.remove();
