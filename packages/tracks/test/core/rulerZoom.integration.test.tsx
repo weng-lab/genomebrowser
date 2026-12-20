@@ -8,10 +8,15 @@ import { expect, it, vi } from "vitest";
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-it.each([
+const previousViews = [
   { start: 53_370_000, end: 53_380_000 },
   { start: 40_000_000, end: 60_000_000 },
-])("bounds ruler ticks during a delayed zoom from $start–$end to 50 bases", async (previous) => {
+];
+const engines = ["v1", "v2"] as const;
+const cases = engines.flatMap((engine) =>
+  previousViews.map((previous) => ({ engine, ...previous })),
+);
+it.each(cases)("bounds $engine ticks from $start", async ({ engine, ...previous }) => {
   const pending: Array<(reason: Error) => void> = [];
   const fetch = vi.fn(
     () =>
@@ -48,7 +53,12 @@ it.each([
   try {
     await act(async () =>
       root.render(
-        <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
+        <GenomeBrowser
+          engine={engine}
+          sizing="fixed"
+          browserStore={browserStore}
+          trackStore={trackStore}
+        />,
       ),
     );
     expect(fetch).not.toHaveBeenCalled();
@@ -56,8 +66,18 @@ it.each([
       browserStore.getState().setRegion(next);
     });
     expect(fetch).toHaveBeenCalledTimes(1);
-    // Old wide-window data is hidden immediately until the zoom request settles.
-    expect(tickPositions()).toEqual([]);
+    // v1 removes its renderer. v2 keeps it hidden behind live, noninteractive ticks.
+    const previewTicks = Array.from(
+      container.querySelectorAll(
+        "[data-track-pending] g[data-track-export-exclude]:not([display]) text",
+      ),
+      (node) => Number(node.textContent?.replaceAll(",", "")),
+    );
+    expect(previewTicks.length > 0).toBe(engine === "v2");
+    expect(previewTicks.every((tick) => tick > next.start && tick <= next.end)).toBe(true);
+    expect(tickPositions().length > 0).toBe(engine === "v2");
+    const area = container.querySelector("[data-ruler-zoom-area]");
+    expect(Boolean(area?.closest('[aria-hidden="true"]'))).toBe(engine === "v2");
     expect(container.querySelectorAll("svg *").length).toBeLessThan(250);
     await act(async () => {
       pending.forEach((reject) => reject(new Error("Sequence unavailable")));
@@ -78,9 +98,16 @@ it.each([
   }
 });
 
-it.each(["pointerup", "pointercancel", "Escape", "blur"])(
-  "switches an axis drag from Pan to shared Zoom selection on %s",
-  async (finishEvent) => {
+it.each(
+  engines.flatMap((engine) =>
+    ["pointerup", "pointercancel", "Escape", "blur"].map((finishEvent) => ({
+      engine,
+      finishEvent,
+    })),
+  ),
+)(
+  "switches an axis drag from Pan to shared Zoom selection on $finishEvent in $engine",
+  async ({ engine, finishEvent }) => {
     const region = { chromosome: "chr1", start: 100, end: 1100 };
     const browserStore = createBrowserStore({
       assembly: { id: "test", chromosomes: { chr1: 10000 } },
@@ -102,7 +129,12 @@ it.each(["pointerup", "pointercancel", "Escape", "blur"])(
     try {
       await act(async () => {
         root.render(
-          <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
+          <GenomeBrowser
+            engine={engine}
+            sizing="fixed"
+            browserStore={browserStore}
+            trackStore={trackStore}
+          />,
         );
       });
       const area = container.querySelector<SVGRectElement>("[data-ruler-zoom-area]")!;
@@ -145,9 +177,11 @@ it.each(["pointerup", "pointercancel", "Escape", "blur"])(
       expect(browserStore.getState().region).toEqual(
         finishEvent === "pointerup" ? { chromosome: "chr1", start: 200, end: 400 } : region,
       );
-      if (finishEvent === "pointerup") {
-        expect(container.querySelector("[data-ruler-zoom-area]")).toBeNull();
-      }
+      const selected = finishEvent === "pointerup";
+      expect(Boolean(container.querySelector("[data-ruler-zoom-area]"))).toBe(
+        !selected || engine === "v2",
+      );
+      expect(Boolean(area.closest('[aria-hidden="true"]'))).toBe(selected && engine === "v2");
       expect(browserStore.getState().selectionMode).toBe("zoom");
       expect(container.querySelector("[data-region-selection]")).toBeNull();
     } finally {
