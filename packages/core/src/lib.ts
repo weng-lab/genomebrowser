@@ -106,6 +106,7 @@ export type {
   TrackMutationResult,
   TrackMutationErrorCode,
   TrackModule,
+  TrackViewport,
   TrackResources,
   TrackSettingsComponent,
   TrackSource,

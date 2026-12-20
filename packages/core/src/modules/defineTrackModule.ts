@@ -13,6 +13,7 @@ import type {
   TrackRenderer,
   TrackSettingsComponent,
   TrackTooltipComponent,
+  TrackViewport,
 } from "./types";
 
 type TrackConfigSchema = z.ZodObject;
@@ -47,6 +48,7 @@ type TrackModuleDefinition<
   Renderers extends object,
   Item,
   DetailsItem = Item,
+  ViewportData = FetchData<Fetch>,
 > = {
   type: Type;
   isRuler?: boolean;
@@ -54,6 +56,7 @@ type TrackModuleDefinition<
   configSchema: ConfigSchema;
   fetch: Fetch;
   render: Renderers;
+  createViewport?: () => TrackViewport<z.output<ConfigSchema>, ViewportData>;
   settingsComponent?: TrackSettingsComponent<z.output<ConfigSchema>, Item>;
   tooltipComponent?: TrackTooltipComponent<Item, z.output<ConfigSchema>>;
   detailsComponent?: TrackDetailsComponent<DetailsItem, z.output<ConfigSchema>>;
@@ -77,17 +80,51 @@ export function defineTrackModule<Item = unknown, DetailsItem = Item>(): <
   ConfigSchema extends TrackConfigSchema,
   Fetch extends TrackFetch<z.output<ConfigSchema>, unknown>,
   const Renderers extends object,
+  ViewportData = FetchData<Fetch>,
 >(
-  definition: TrackModuleDefinition<Type, ConfigSchema, Fetch, Renderers, Item, DetailsItem>,
-) => TrackModule<Type, ConfigSchema, FetchData<Fetch>, Item, DisplayKey<Renderers>, DetailsItem>;
+  definition: TrackModuleDefinition<
+    Type,
+    ConfigSchema,
+    Fetch,
+    Renderers,
+    Item,
+    DetailsItem,
+    ViewportData
+  >,
+) => TrackModule<
+  Type,
+  ConfigSchema,
+  FetchData<Fetch>,
+  Item,
+  DisplayKey<Renderers>,
+  DetailsItem,
+  ViewportData
+>;
 export function defineTrackModule<
   const Type extends string,
   ConfigSchema extends TrackConfigSchema,
   Fetch extends TrackFetch<z.output<ConfigSchema>, unknown>,
   const Renderers extends object,
+  ViewportData = FetchData<Fetch>,
 >(
-  definition: TrackModuleDefinition<Type, ConfigSchema, Fetch, Renderers, unknown>,
-): TrackModule<Type, ConfigSchema, FetchData<Fetch>, unknown, DisplayKey<Renderers>>;
+  definition: TrackModuleDefinition<
+    Type,
+    ConfigSchema,
+    Fetch,
+    Renderers,
+    unknown,
+    unknown,
+    ViewportData
+  >,
+): TrackModule<
+  Type,
+  ConfigSchema,
+  FetchData<Fetch>,
+  unknown,
+  DisplayKey<Renderers>,
+  unknown,
+  ViewportData
+>;
 export function defineTrackModule(
   definition?: TrackModuleDefinition<
     string,
@@ -108,7 +145,18 @@ function createTrackModule<
   const Renderers extends object,
   Item,
   DetailsItem,
->(definition: TrackModuleDefinition<Type, ConfigSchema, Fetch, Renderers, Item, DetailsItem>) {
+  ViewportData,
+>(
+  definition: TrackModuleDefinition<
+    Type,
+    ConfigSchema,
+    Fetch,
+    Renderers,
+    Item,
+    DetailsItem,
+    ViewportData
+  >,
+) {
   const configSchema = definition.configSchema.strict() as ConfigSchema;
   const displays = Object.keys(definition.render) as DisplayKey<Renderers>[];
   assertDisplayModes(definition.type, displays);
@@ -177,6 +225,7 @@ function createTrackModule<
     },
     fetch: definition.fetch,
     render: definition.render,
+    ...(definition.createViewport && { createViewport: definition.createViewport }),
     settingsComponent: definition.settingsComponent,
     tooltipComponent: definition.tooltipComponent,
     detailsComponent: definition.detailsComponent,

@@ -121,6 +121,26 @@ export type TrackRendererProps<Config, Data> = {
 
 export type TrackRenderer<Config, Data> = ComponentType<TrackRendererProps<Config, Data>>;
 
+/**
+ * A mounted v2 implementation can pair its own data representation with matching
+ * renderers. One instance serves all rows of this module in one browser.
+ */
+export type TrackViewport<Config, Data> = {
+  fetch: TrackFetch<Config, Data>;
+  render: Record<string, TrackRenderer<Config, Data>>;
+  /**
+   * Optionally draw a non-interactive, viewport-sized SVG while moving or
+   * awaiting detail. Return false to keep the transformed original instead.
+   * The supplied group is private to this row. Do not mutate the React tree.
+   */
+  paintPreview?(
+    group: SVGGElement,
+    props: TrackRendererProps<Config, Data> & { display: string },
+  ): boolean;
+  /** Release readers, workers, and speculative work when the last row leaves. */
+  dispose?(): void;
+};
+
 export type TrackMutationErrorCode =
   | "INVALID_TRACK"
   | "UNKNOWN_TRACK_MODULE"
@@ -211,6 +231,7 @@ export type TrackModule<
   Item = unknown,
   Display extends string = string,
   DetailsItem = Item,
+  ViewportData = Data,
 > = {
   type: Type;
   /** Marks a coordinate ruler that can accompany track image downloads. */
@@ -225,6 +246,7 @@ export type TrackModule<
   validate(instance: unknown): TrackInstance<z.output<ConfigSchema>, Item> & { type: Type };
   fetch: TrackFetch<z.output<ConfigSchema>, Data>;
   render: Record<string, TrackRenderer<z.output<ConfigSchema>, Data>>;
+  createViewport?: () => TrackViewport<z.output<ConfigSchema>, ViewportData>;
   settingsComponent?: TrackSettingsComponent<z.output<ConfigSchema>, Item>;
   tooltipComponent?: TrackTooltipComponent<Item, z.output<ConfigSchema>>;
   /** Shows a selected feature's details in the host's container. See `useFeatureDetails`. */
@@ -241,6 +263,12 @@ export type AnyTrackModule = {
   validate(instance: unknown): AnyTrackInstance;
   fetch: unknown;
   render: Record<string, unknown>;
+  createViewport?: () => {
+    fetch: unknown;
+    render: Record<string, unknown>;
+    paintPreview?: unknown;
+    dispose?(): void;
+  };
   settingsComponent?: unknown;
   tooltipComponent?: unknown;
   detailsComponent?: unknown;

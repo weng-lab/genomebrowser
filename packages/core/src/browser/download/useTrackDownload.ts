@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useBrowserSvg } from "../svg/browserSvgState";
-import { useDataController, useGenomeBrowser } from "../state/browserContextState";
+import {
+  useViewportEngine,
+  useDataController,
+  useGenomeBrowser,
+} from "../state/browserContextState";
 import type { TrackStore } from "../state/trackStore";
 import { createTrackSvg, saveTrackImage, svgToPng } from "./trackImage";
 
@@ -27,6 +31,7 @@ export function useTrackDownload(trackId: string): TrackDownload {
   const svg = useBrowserSvg();
   const { useBrowserStore, useTrackStore } = useGenomeBrowser();
   const rulerTrackId = useTrackStore((state) => findRulerTrack(state, trackId));
+  const viewport = useViewportEngine();
   const dataController = useDataController();
   const active = useRef<{
     controller: AbortController;
@@ -68,8 +73,9 @@ export function useTrackDownload(trackId: string): TrackDownload {
       const ids = rulerId && rulerId !== trackId ? [rulerId, trackId] : [trackId];
       active.current.tracks = ids.map((id) => state.getTrack(id)!);
       if (
-        useBrowserStore.getState().isLoading ||
-        ids.some((id) => dataController.getTrack(id).status === "loading")
+        (!viewport && useBrowserStore.getState().isLoading) ||
+        svg.hasAttribute("data-viewport-moving") ||
+        ids.some((id) => ["loading", "preview"].includes(dataController.getTrack(id).status))
       ) {
         throw new Error("Wait for the track to finish loading before downloading.");
       }

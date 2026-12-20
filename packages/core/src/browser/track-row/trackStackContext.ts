@@ -14,7 +14,7 @@ export type TrackStackContextValue = {
   trackWidth: number;
   titleSize: number;
   registerContentGroup: RegisterContentGroup;
-  panDrag: BrowserPan;
+  panDrag: BrowserPan | null;
 };
 
 export const TrackStackContext = createContext<TrackStackContextValue | null>(null);

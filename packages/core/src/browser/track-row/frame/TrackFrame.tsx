@@ -5,9 +5,12 @@ import type { DrawnTrack } from "../../../modules/types";
 import {
   useContextMenuStore,
   useRegistry,
+  useViewportEngine,
   useSettingsStore,
 } from "../../state/browserContextState";
 import { shownSettingsTrack } from "../../state/settingsStore";
+import type { TrackResult } from "../../data/trackDataController";
+import { createPreviewLayer } from "../../viewport/previewLayer";
 import { PanTrack } from "./PanTrack";
 import { TrackControls } from "./TrackControls";
 import { getTrackTitleMargin, getTrackWrapperHeight } from "../layout/trackLayout";
@@ -19,6 +22,9 @@ export function TrackFrame({
   contentX,
   contentWidth,
   limitsDrag,
+  retained,
+  drawing,
+  drawingWidth,
   onDragPointerDown,
   children,
 }: {
@@ -29,6 +35,9 @@ export function TrackFrame({
   contentWidth: number;
   /** Whether the content is loaded data that a drag must not scroll past. */
   limitsDrag: boolean;
+  retained: boolean;
+  drawingWidth: number;
+  drawing?: Extract<TrackResult, { status: "ready" }>;
   onDragPointerDown?: (event: React.PointerEvent<SVGRectElement>) => void;
   children: React.ReactNode;
 }) {
@@ -54,6 +63,9 @@ export function TrackFrame({
       controls.removeEventListener("mouseleave", leave);
     };
   }, []);
+  const viewportEngine = useViewportEngine();
+  const previewRef = useRef<SVGGElement>(null);
+  const shieldRef = useRef<SVGRectElement>(null);
   const contentGroupRef = useRef<SVGGElement>(null);
   const wrapperHeight = getTrackWrapperHeight(track, titleSize);
   const compactControls = wrapperHeight < 80;
@@ -67,11 +79,36 @@ export function TrackFrame({
   // a render. A layout effect paints a new position in the same frame as its data.
   useLayoutEffect(() => {
     if (!contentGroupRef.current) return;
+    const layer =
+      previewRef.current && shieldRef.current && drawing
+        ? createPreviewLayer({
+            content: contentGroupRef.current,
+            group: previewRef.current,
+            shield: shieldRef.current,
+            overlay: overlayTarget,
+            track,
+            drawing,
+            retained,
+            scale: drawingWidth > 0 ? contentWidth / drawingWidth : 1,
+          })
+        : undefined;
     return registerContentGroup(contentGroupRef.current, {
+      layer,
+      stationary: !drawing,
       x: contentX,
       width: limitsDrag ? contentWidth : undefined,
     });
-  }, [contentWidth, contentX, limitsDrag, registerContentGroup]);
+  }, [
+    contentWidth,
+    contentX,
+    limitsDrag,
+    registerContentGroup,
+    drawing,
+    drawingWidth,
+    overlayTarget,
+    retained,
+    track,
+  ]);
 
   const handleContextMenu = (event: React.MouseEvent) => {
     event.preventDefault();
@@ -81,6 +118,7 @@ export function TrackFrame({
   return (
     <g
       data-track-id={track.base.id}
+      data-track-pending={viewportEngine && (retained || !limitsDrag) ? "" : undefined}
       data-track-ruler={isRuler ? "" : undefined}
       data-track-width={trackWidth}
       data-track-height={wrapperHeight}
@@ -100,11 +138,12 @@ export function TrackFrame({
         height={wrapperHeight}
         fill="transparent"
         onContextMenu={handleContextMenu}
+        style={viewportEngine ? { cursor: "grab", touchAction: "none" } : undefined}
       />
       <g clipPath={`url(#${contentClipId})`} onContextMenu={handleContextMenu}>
         <g ref={contentGroupRef}>
           <g transform={`translate(0,${titleMargin})`}>
-            <PanTrack panDrag={panDrag} width={contentWidth} height={track.base.height}>
+            <PanTrack panDrag={panDrag} width={drawingWidth} height={track.base.height}>
               <trackOverlayContext.Provider value={overlayContext}>
                 {children}
               </trackOverlayContext.Provider>
@@ -116,6 +155,29 @@ export function TrackFrame({
           transform={`translate(${marginWidth},${titleMargin})`}
           pointerEvents="none"
         />
+        {viewportEngine && (
+          <>
+            <g
+              ref={previewRef}
+              data-track-export-exclude=""
+              transform={`translate(${marginWidth},${titleMargin})`}
+              pointerEvents="none"
+              aria-hidden="true"
+              display="none"
+            />
+            <rect
+              ref={shieldRef}
+              data-track-export-exclude=""
+              x={marginWidth}
+              y={titleMargin}
+              width={trackWidth}
+              height={track.base.height}
+              fill="transparent"
+              display="none"
+              style={{ cursor: "grab", touchAction: "none" }}
+            />
+          </>
+        )}
       </g>
       <g
         data-export-title=""

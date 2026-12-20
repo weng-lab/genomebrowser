@@ -26,13 +26,22 @@ export function TrackRow({
   const track = useDrawnTrack(layout);
   // Each row subscribes to its own entry, so one track's result renders only its row.
   const getDataState = () => dataController.getTrack(layout.id);
-  const dataState = useSyncExternalStore(dataController.subscribe, getDataState, getDataState);
+  const state = useSyncExternalStore(dataController.subscribe, getDataState, getDataState);
 
   if (!track) return null;
 
+  const retained = state.status === "preview";
+  const dataState = retained ? state.result : state;
   // Each track is placed from the region its own data covers.
   const region = dataState.status === "loading" ? visibleRegion : dataState.region;
   const placement = getContentPlacement(region, visibleRegion, trackWidth, marginWidth);
+
+  // Project the last drawing instead of asking a legacy renderer to re-bin or
+  // lay out old data at an arbitrarily large width during a zoom.
+  const drawingWidth = retained
+    ? (state.result.trackWidth * (region.end - region.start)) / state.result.visibleSpan
+    : placement.width;
+  const viewport = dataState.status === "ready" ? dataState.viewport : undefined;
 
   return (
     <TrackDragHandle track={track}>
@@ -43,6 +52,9 @@ export function TrackRow({
           y={layout.y}
           contentX={placement.x}
           contentWidth={placement.width}
+          retained={retained}
+          drawingWidth={drawingWidth}
+          drawing={viewport && dataState.status === "ready" ? dataState : undefined}
           limitsDrag={dataState.status !== "loading"}
         >
           <RenderErrorBoundary
@@ -54,9 +66,9 @@ export function TrackRow({
             <TrackContent
               track={track}
               dataState={dataState}
-              visibleRegion={visibleRegion}
+              visibleRegion={retained ? state.result.view : visibleRegion}
               region={region}
-              width={placement.width}
+              width={drawingWidth}
               height={track.base.height}
             />
           </RenderErrorBoundary>

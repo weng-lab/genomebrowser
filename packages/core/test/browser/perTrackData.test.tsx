@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { exportBrowserImage } from "../../src/browser/download/browserImage";
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
 import { createBrowserStore } from "../../src/browser/state/browserStore";
 import { createTrackStore } from "../../src/browser/state/trackStore";
@@ -21,6 +22,7 @@ let held = new Set<string>();
 let pending: { id: string; resolve: () => void }[] = [];
 
 afterEach(async () => {
+  vi.useRealTimers();
   if (root) await act(async () => root?.unmount());
   container?.remove();
   container = undefined;
@@ -29,8 +31,21 @@ afterEach(async () => {
   pending = [];
 });
 
+const activate = vi.fn<(id: string) => void>();
+
 function Renderer({ id }: { id: string }) {
-  return <rect data-testid={`render-${id}`} />;
+  return (
+    <rect
+      data-testid={`render-${id}`}
+      tabIndex={0}
+      role="button"
+      aria-label={id}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") activate(id);
+      }}
+      onClick={() => activate(id)}
+    />
+  );
 }
 
 const fetch = vi.fn(
@@ -50,7 +65,8 @@ const module = defineTrackModule({
 });
 
 /** A 1000px track where one pixel is one base, showing 1000-2000 of a 10 kb chromosome. */
-async function mountBrowser() {
+async function mountBrowser(engine: "v1" | "v2" = "v1") {
+  activate.mockClear();
   fetch.mockClear();
   const browserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
@@ -67,7 +83,12 @@ async function mountBrowser() {
   root = createRoot(container);
   await act(async () =>
     root?.render(
-      <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
+      <GenomeBrowser
+        engine={engine}
+        sizing="fixed"
+        browserStore={browserStore}
+        trackStore={trackStore}
+      />,
     ),
   );
   const svg = container.querySelector<SVGSVGElement>("#browserSVG");
@@ -227,6 +248,94 @@ describe("per-track data", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("v2 navigation", () => {
+  it("keeps ready rows interactive and makes a retained zoom drawing inert until its own result lands", async () => {
+    const { browserStore, svg } = await mountBrowser("v2");
+    const feature = (id: string) =>
+      svg.querySelector<SVGRectElement>(`[data-testid="render-${id}"]`)!;
+    held.add("slow");
+    const slow = feature("slow");
+    slow.focus();
+    await act(async () => {
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 1250, end: 1750 });
+    });
+    expect(browserStore.getState().isLoading).toBe(true);
+    expect(isBlocked()).toBe(false);
+    expect(feature("slow")).toBe(slow);
+    expect(slow.tabIndex).toBe(-1);
+    expect(document.activeElement).not.toBe(slow);
+    expect(contentX("slow")).toBe(MARGIN - 2500);
+    expect(slow.closest("[aria-hidden=true]")).not.toBeNull();
+    const select = (node: SVGRectElement) => {
+      node.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      node.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    };
+    select(slow);
+    select(feature("fast"));
+    expect(activate.mock.calls).toEqual([["fast"], ["fast"]]);
+    await expect(exportBrowserImage(svg, "svg")).rejects.toThrow(/finish loading/);
+    await release("slow");
+    expect(feature("slow").tabIndex).toBe(0);
+    select(feature("slow"));
+    expect(activate.mock.calls.slice(2)).toEqual([["slow"], ["slow"]]);
+    expect(browserStore.getState().isLoading).toBe(false);
+  });
+
+  it("tracks a horizontal sweep past overscan without fetching per frame, even while a row is loading", async () => {
+    vi.useFakeTimers();
+    held.add("slow");
+    const { browserStore, svg } = await mountBrowser("v2");
+    const regions: number[] = [];
+    browserStore.subscribe((next, prev) => {
+      if (next.region !== prev.region) regions.push(next.region.start);
+    });
+    const wheel = (x: number) =>
+      svg.dispatchEvent(new WheelEvent("wheel", { clientX: 600, deltaX: x, cancelable: true }));
+    await act(async () => {
+      for (let i = 0; i < 12; i++) {
+        wheel(375);
+        await vi.advanceTimersByTimeAsync(26);
+      }
+    });
+    expect(contentX("fast")).toBeLessThan(MARGIN - 4800);
+    expect(regions).toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // Reverse while the last animation is still running.
+    await act(async () => {
+      wheel(-850);
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(regions).toEqual([4650]);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(browserStore.getState().isLoading).toBe(true);
+    await release("slow");
+    expect(browserStore.getState().isLoading).toBe(false);
+  });
+
+  it("zooms around the pointer and cannot overwrite an external region change", async () => {
+    vi.useFakeTimers();
+    const { browserStore, svg } = await mountBrowser("v2");
+    const zoom = () =>
+      svg.dispatchEvent(
+        new WheelEvent("wheel", { clientX: 350, deltaY: -Math.log(2) / 0.0027, cancelable: true }),
+      );
+    await act(async () => {
+      zoom();
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 1125, end: 1625 });
+    const next = { chromosome: "chr1", start: 8000, end: 8100 };
+    await act(async () => {
+      zoom();
+      await vi.advanceTimersByTimeAsync(48);
+      browserStore.getState().setRegion(next);
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(browserStore.getState().region).toEqual(next);
+    expect(contentX("fast")).toBe(MARGIN - 1000);
   });
 });
 

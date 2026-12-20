@@ -43,6 +43,9 @@ export async function exportBrowserImage(
     throw new Error("The PNG scale must be a positive number.");
   }
   if (!svg?.isConnected) throw new Error("The genome browser is not currently rendered.");
+  if (svg.hasAttribute("data-viewport-moving") || svg.querySelector("[data-track-pending]")) {
+    throw new Error("Wait for the tracks to finish loading before downloading.");
+  }
   // Tracks with data errors are exported as rendered, with their error message.
   const snapshot = createBrowserSvg(svg, {
     includeRuler: options.includeRuler ?? true,

@@ -8,7 +8,7 @@ export function PanTrack({
   height,
   children,
 }: {
-  panDrag: BrowserPan;
+  panDrag: BrowserPan | null;
   width: number;
   height: number;
   children: ReactNode;
@@ -16,7 +16,15 @@ export function PanTrack({
   const [isDragging, setIsDragging] = useState(false);
   const disabled = useIsInteractionBlocked();
 
-  useEffect(() => panDrag.subscribeEnd(() => setIsDragging(false)), [panDrag]);
+  useEffect(() => panDrag?.subscribeEnd(() => setIsDragging(false)), [panDrag]);
+
+  if (!panDrag)
+    return (
+      <g style={{ cursor: "grab", touchAction: "none" }}>
+        <rect width={width} height={height} fill="transparent" pointerEvents="all" />
+        {children}
+      </g>
+    );
 
   const cursor = disabled ? "default" : isDragging ? "grabbing" : "grab";
 

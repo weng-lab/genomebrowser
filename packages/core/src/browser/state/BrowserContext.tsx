@@ -14,7 +14,9 @@ export function BrowserProvider({
   browserStore,
   trackStore,
   trackWidth,
+  engine = "v1",
 }: {
+  engine?: "v1" | "v2";
   children: ReactNode;
   browserStore: BrowserStoreInstance;
   trackStore: TrackStoreInstance;
@@ -29,18 +31,24 @@ export function BrowserProvider({
   const [source, setSource] = useState(() => ({
     browserStore,
     trackStore,
-    dataController: createTrackDataController({ browserStore, trackStore, trackWidth }),
+    engine,
+    dataController: createTrackDataController({ browserStore, trackStore, trackWidth, engine }),
     featureDetailsStore: createFeatureDetailsStore(),
   }));
 
   // A new supplied store pair needs a new controller before descendants render. Selected
   // features belong to the track store's tracks, so another track store starts with none, and
   // no render pairs one store's feature with another's track of the same ID.
-  if (source.browserStore !== browserStore || source.trackStore !== trackStore) {
+  if (
+    source.browserStore !== browserStore ||
+    source.trackStore !== trackStore ||
+    source.engine !== engine
+  ) {
     setSource({
       browserStore,
       trackStore,
-      dataController: createTrackDataController({ browserStore, trackStore, trackWidth }),
+      engine,
+      dataController: createTrackDataController({ browserStore, trackStore, trackWidth, engine }),
       featureDetailsStore:
         source.trackStore === trackStore ? source.featureDetailsStore : createFeatureDetailsStore(),
     });

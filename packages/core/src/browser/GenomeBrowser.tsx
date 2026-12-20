@@ -12,6 +12,8 @@ import { useContainerWidth } from "./viewport/useContainerWidth";
 export type GenomeBrowserProps = {
   browserStore: BrowserStoreInstance;
   trackStore: TrackStoreInstance;
+  /** Opt in to continuous SVG navigation and independent track interaction. Defaults to v1. */
+  engine?: "v1" | "v2";
   /** Follow the container by default, or use the store's configured track width. */
   sizing?: "responsive" | "fixed";
   /** Magnification of the entire SVG. Must be finite and positive. */
@@ -42,6 +44,7 @@ export type GenomeBrowserProps = {
 export function GenomeBrowser({
   browserStore,
   trackStore,
+  engine = "v1",
   sizing = "responsive",
   scale = 1,
   className,
@@ -91,6 +94,7 @@ export function GenomeBrowser({
       <style>{":where(.genomebrowser) { font-family: system-ui, sans-serif; }"}</style>
       {trackWidth !== null && (
         <BrowserProvider
+          engine={engine}
           browserStore={browserStore}
           trackStore={trackStore}
           trackWidth={trackWidth}
