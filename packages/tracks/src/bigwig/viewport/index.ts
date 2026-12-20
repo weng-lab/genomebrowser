@@ -88,12 +88,14 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
     if (now < interest.retryAt) return;
     // Aligned native summaries cover short and long excursions. At speed,
     // spend the next request on the destination instead of abandoned detail.
-    const radii: number[] = [];
-    if (size(view) <= 12500 && Math.abs(speed) < 260) radii.push(65536);
-    if (size(view) <= 500000 && Math.abs(speed) < 1800) radii.push(1048576);
+    const overviews: [radius: number, width: number][] = [];
+    // A single 16 bp/column overview covers a close-up and its first zooms
+    // out. Leave the other overview slot available to a different signal.
+    if (size(view) <= 12500 && Math.abs(speed) < 260) overviews.push([131072, 16384]);
+    else if (size(view) <= 500000 && Math.abs(speed) < 1800) overviews.push([1048576, 8192]);
     if (size(view) >= 75000 || Math.abs(speed) > 650)
-      radii.push(Math.max(6291456, 2 ** Math.ceil(Math.log2(size(view) * 4))));
-    for (const radius of radii) {
+      overviews.push([Math.max(6291456, 2 ** Math.ceil(Math.log2(size(view) * 4))), 12288]);
+    for (const [radius, width] of overviews) {
       const ahead = Math.max(-0.55 * radius, Math.min(0.55 * radius, speed * 500));
       const align = radius / 2;
       const target = Math.round((center(view) + ahead) / align) * align;
@@ -102,7 +104,7 @@ export function createBigWigViewport(): TrackViewport<BigWigConfig, Drawing> {
         ...source,
         region,
         visibleRegion: region,
-        width: radius > 1048576 ? 12288 : 8192,
+        width,
         priority: "overview",
       };
       const key = keyFor(req);

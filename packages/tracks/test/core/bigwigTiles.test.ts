@@ -1,6 +1,9 @@
 // Tile ownership and shared cancellation are invisible in a final min/max path.
 import type { BigWigFile, BigWigSummaryRecord } from "@weng-lab/genomic-reader";
 import { describe, expect, it, vi } from "vitest";
+import { createResources } from "../trackResources";
+import { createBigWigViewport } from "../../src/bigwig/viewport";
+import { configSchema } from "../../src/bigwig/schema";
 import { ByteCache } from "../../src/bigwig/viewport/cache";
 import { pack, project } from "../../src/bigwig/viewport/columns";
 import { createTiles } from "../../src/bigwig/viewport/tiles";
@@ -99,6 +102,40 @@ describe("BigWig tile ownership", () => {
     expect(reader.getZoomLevels).toHaveBeenCalledTimes(2);
     expect(reader.readZoomLevel).toHaveBeenCalledTimes(1);
     held.resolve([4]);
+  });
+
+  it("covers a rapid zoom out of a 2 kb view with one detailed overview read", async () => {
+    const reader = file();
+    reader.getZoomLevels.mockResolvedValue([16, 64, 256]);
+    const viewport = createBigWigViewport();
+    try {
+      const { url, region } = query(127000, 133000);
+      await viewport.fetch({
+        track: {
+          type: "bigwig",
+          base: { id: "example", display: "full" },
+          config: configSchema.parse({ url }),
+        },
+        demand: {
+          assembly: { id: "test", chromosomes: { chr1: 5000000 } },
+          basePairDetail: false,
+          region,
+          visibleRegion: query(129000, 131000).region,
+          width: 3000,
+        },
+        resources: createResources(),
+      });
+      expect(reader.read).toHaveBeenCalledTimes(1);
+      // One range at the fine summary level can serve the entire 190 kb
+      // destination, leaving the second overview slot free for another row.
+      expect(reader.readZoomLevel).toHaveBeenCalledTimes(1);
+      const [overview, level] = reader.readZoomLevel.mock.calls[0];
+      expect(level).toBe(16);
+      expect(overview.start).toBeLessThanOrEqual(35000);
+      expect(overview.end).toBeGreaterThanOrEqual(225000);
+    } finally {
+      viewport.dispose?.();
+    }
   });
 
   it("does not prefetch chromosome-sized raw data from files without zooms", async () => {
