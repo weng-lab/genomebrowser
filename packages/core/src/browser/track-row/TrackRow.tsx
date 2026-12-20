@@ -36,12 +36,14 @@ export function TrackRow({
   const region = dataState.status === "loading" ? visibleRegion : dataState.region;
   const placement = getContentPlacement(region, visibleRegion, trackWidth, marginWidth);
 
-  // Project the last drawing instead of asking a legacy renderer to re-bin or
-  // lay out old data at an arbitrarily large width during a zoom.
-  const drawingWidth = retained
-    ? (state.result.trackWidth * (region.end - region.start)) / state.result.visibleSpan
-    : placement.width;
-  const viewport = dataState.status === "ready" ? dataState.viewport : undefined;
+  const drawing = dataState.status === "ready" && dataState.viewport ? dataState : undefined;
+  // A v2 fetch may have already projected features into pixels. During the
+  // width debounce and retained zoom, scale its original coordinate system
+  // as a unit so marks, the pointer surface and the ruler stay aligned.
+  const drawingWidth =
+    drawing && (retained || drawing.trackWidth !== trackWidth)
+      ? (drawing.trackWidth * (region.end - region.start)) / drawing.visibleSpan
+      : placement.width;
 
   return (
     <TrackDragHandle track={track}>
@@ -54,7 +56,7 @@ export function TrackRow({
           contentWidth={placement.width}
           retained={retained}
           drawingWidth={drawingWidth}
-          drawing={viewport && dataState.status === "ready" ? dataState : undefined}
+          drawing={drawing}
           limitsDrag={dataState.status !== "loading"}
         >
           <RenderErrorBoundary

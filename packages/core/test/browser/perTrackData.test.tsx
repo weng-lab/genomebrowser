@@ -33,10 +33,11 @@ afterEach(async () => {
 
 const activate = vi.fn<(id: string) => void>();
 
-function Renderer({ id }: { id: string }) {
+function Renderer({ id, data }: { id: string; data: number }) {
   return (
     <rect
       data-testid={`render-${id}`}
+      x={data}
       tabIndex={0}
       role="button"
       aria-label={id}
@@ -49,11 +50,12 @@ function Renderer({ id }: { id: string }) {
 }
 
 const fetch = vi.fn(
-  ({ track }: { track: { base: { id: string } } }) =>
-    new Promise<string>((resolve) => {
+  ({ track, demand }: { track: { base: { id: string } }; demand: { width: number } }) =>
+    new Promise<number>((resolve) => {
       const id = track.base.id;
-      if (held.has(id)) pending.push({ id, resolve: () => resolve(id) });
-      else resolve(id);
+      const midpoint = demand.width / 2;
+      if (held.has(id)) pending.push({ id, resolve: () => resolve(midpoint) });
+      else resolve(midpoint);
     }),
 );
 
@@ -252,6 +254,30 @@ describe("per-track data", () => {
 });
 
 describe("v2 navigation", () => {
+  it("keeps a pre-projected midpoint aligned during a resize and until each replacement arrives", async () => {
+    vi.useFakeTimers();
+    const { browserStore, svg } = await mountBrowser("v2");
+    held.add("slow");
+    const markX = (id: string) => {
+      const mark = svg.querySelector(`[data-testid="render-${id}"]`)!;
+      const group = mark.closest("g[clip-path] > g")!;
+      const scale = group.getAttribute("transform")?.match(/scale\(([-\d.e]+)/)?.[1];
+      return contentX(id) + Number(mark.getAttribute("x")) * Number(scale ?? 1);
+    };
+    expect(markX("slow")).toBe(MARGIN + 500);
+    await act(async () => {
+      browserStore.getState().setTrackWidth(2400);
+    });
+    expect(markX("slow")).toBe(MARGIN + 1200);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(markX("fast")).toBe(markX("slow"));
+    expect(browserStore.getState().isLoading).toBe(true);
+    await release("slow");
+    expect(markX("slow")).toBe(MARGIN + 1200);
+  });
+
   it("keeps ready rows interactive and makes a retained zoom drawing inert until its own result lands", async () => {
     const { browserStore, svg } = await mountBrowser("v2");
     const feature = (id: string) =>
