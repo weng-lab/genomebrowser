@@ -13,7 +13,7 @@ Saved regions and groups lets a user bookmark the current genomic view or custom
 
 ## How to get to it (user POV)
 
-- Open a session at `/browser/<id>` with the left `Genome Browser` panel open (toggle with the left sidebar button or `Ctrl+B` if collapsed).
+- Open a session at `/browser/<id>` with the left `Genome Browser` panel open (toggle with the left sidebar button or `Control+B` on macOS / `Ctrl+B` on Windows and Linux if collapsed; the button's tooltip names each platform's keys).
 - Under `Regions`, click `Add region` (`+`) or `Add group` (folder icon).
 - Click any saved region row in `Saved regions` to navigate there, or open `Actions for region <name>` to rename, recolor, edit coordinates, hide/show, move to a group, or delete.
 - On a group header, click its title to collapse/expand, click `Hide highlights in <group>` / `Show highlights in <group>`, or open `Actions for group <name>`.
@@ -40,5 +40,5 @@ Preconditions:
 - After opening `Actions for region <name>` or `Actions for group <name>`, use the [opening wait](../SKILL.md#wait-for-mui-menus-and-popovers) before clicking a field or action inside.
 - `Add by coordinates or gene` submits via the `Apply` button inside the `Coordinates or gene` fieldset, whereas saving the current view submits via `Add current region`.
 - Pressing `Escape` inside the `Coordinates or gene` fieldset closes the suggestions first, then the box, not the whole `Add region` form. A region's `Edit coordinates` menu still uses a `Coordinates`-only box.
-- Panel open/closed state persists across reloads; if the left panel was collapsed earlier, reopen it (`Show left panel` or `Ctrl+B`) before looking for `Add region`.
+- Panel open/closed state persists across reloads; if the left panel was collapsed earlier, reopen it (`Show left panel`, or `Control+B` on macOS / `Ctrl+B` on Windows and Linux) before looking for `Add region`.
 - Saved regions and groups autosave with the session; wait for `All changes saved` before reloading to assert persistence.

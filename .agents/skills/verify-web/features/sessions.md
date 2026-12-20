@@ -29,7 +29,7 @@ Sessions lets a signed-in user create a named genome browser session for an asse
 - In the Sessions panel, use the `Search sessions` field, the heading's `New session` (+) button, a session row, or `Delete all sessions` at the bottom.
 - Click the open session's name in the title bar of any workspace page to rename it inline (`Enter` saves, `Escape` cancels).
 - Open `Actions for session <name>` on any session row in the session menu or the Sessions panel to `Save a copy` or `Delete`.
-- The header's left-panel toggle and `Ctrl+B` hide and show whichever left panel was shown last.
+- The header's left-panel toggle (whose tooltip shows `Control+B` on macOS and `Ctrl+B` on Windows/Linux) and that shortcut hide and show whichever left panel was shown last.
 
 ## Driving it with verify-web
 
