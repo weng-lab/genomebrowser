@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "problematic",
+  "label": "Problematic Regions",
+  "description": "ENCODE Blacklist V2 and GRC Exclusions from UCSC hg38.",
+  "tracks": [
+    {
+      "type": "problematic-regions",
+      "base": {
+        "id": "encBlacklist",
+        "title": "ENCODE Blacklist V2",
+        "display": "pack",
+        "height": 14,
+        "color": "#000000"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/problematic/encBlacklist.bb",
+        "dataset": "encBlacklist"
+      },
+      "metadata": { "Category": "Mapping and Sequencing", "Source": "UCSC" }
+    },
+    {
+      "type": "problematic-regions",
+      "base": {
+        "id": "grcExclusions",
+        "title": "GRC Exclusions",
+        "display": "pack",
+        "height": 14,
+        "color": "#000000"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/problematic/grcExclusions.bb",
+        "dataset": "grcExclusions"
+      },
+      "metadata": { "Category": "Mapping and Sequencing", "Source": "UCSC" }
+    }
+  ]
+}

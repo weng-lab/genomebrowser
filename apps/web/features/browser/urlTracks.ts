@@ -4,7 +4,6 @@ import { bigBedModule, checkBigBedFiles } from "@weng-lab/genomebrowser-tracks/b
 import { bigWigModule, checkBigWigFiles } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { ccreBigBedModule, checkCcreBigBedFiles } from "@weng-lab/genomebrowser-tracks/ccre";
 import { checkGeneFiles, geneModule } from "@weng-lab/genomebrowser-tracks/gene";
-import { gnomadDatasetUrls } from "@weng-lab/genomebrowser-tracks/gnomad";
 import { TrackFileError } from "@weng-lab/genomebrowser-tracks/shared";
 import { trackLimitError } from "./limits";
 import { maxTrackMetadataBytes, metadataBytes } from "./trackMetadata";
@@ -40,9 +39,26 @@ export type TrackRequest = {
 
 export type AddedUrlTrack = { id: string; title: string; type: UrlTrackType };
 
-type Failure = { ok: false; code: string; error: string };
+/** The curated Library entry matching a URL, with a link when the assembly can show it. */
+export type LibraryTrackMatch = {
+  id: string;
+  title: string;
+  assembly: string;
+  group: string;
+  collection: string;
+  href?: string;
+};
+
+export type FindLibraryTrack = (
+  url: URL,
+  assembly: string,
+) => Promise<LibraryTrackMatch | undefined>;
+
+export type UrlTrackLibrary = { assembly: string; findTrack: FindLibraryTrack };
+
+type Failure = { ok: false; code: string; error: string; libraryTrack?: LibraryTrackMatch };
 /** Why one request can't be added. `index` is its position in the batch. */
-export type RequestFailure = { index: number; code: string; error: string };
+export type RequestFailure = Omit<Failure, "ok"> & { index: number };
 /**
  * The tracks a batch added, in order, or why it added none. A `TRACKS_NOT_ADDED` failure also
  * lists each failing request, in order.
@@ -61,16 +77,6 @@ const extensionTypes: [extension: string, type: UrlTrackType][] = [
   [".bb", "bigbed"],
   [".bam", "bam"],
 ];
-
-// Use the Library entry so the predefined UCSC sources get their gnomAD schemas and settings.
-const gnomadSourcePaths = new Set(
-  Object.values(gnomadDatasetUrls).map((source) => new URL(source).pathname),
-);
-const ucscDownloadHosts = new Set([
-  "hgdownload.soe.ucsc.edu",
-  "hgdownload.cse.ucsc.edu",
-  "hgdownload3.gi.ucsc.edu",
-]);
 
 // Plain-text formats the browser cannot read, matched the same way after any `.gz`, with the
 // indexed format each converts to and the UCSC tool that converts it.
@@ -159,10 +165,11 @@ export async function addTracksFromUrls(
   trackStore: TrackStoreInstance,
   requests: readonly TrackRequest[],
   signal: AbortSignal,
+  library: UrlTrackLibrary,
 ): Promise<UrlTracksOutcome> {
   const refused = limitFailure(trackStore, requests.length);
   if (refused) return refused;
-  const checked = await checkTracksFromUrls(requests, signal);
+  const checked = await checkTracksFromUrls(requests, signal, library);
   if (!checked.ok) return checked;
   // Commands run concurrently, so another add may have filled the session during the checks.
   const filled = limitFailure(trackStore, requests.length);
@@ -181,10 +188,11 @@ export async function addTracksFromUrls(
 export async function checkTracksFromUrls(
   requests: readonly TrackRequest[],
   signal: AbortSignal,
+  library: UrlTrackLibrary,
 ): Promise<{ ok: true; tracks: ResolvedTrack[] } | (Failure & { failures?: RequestFailure[] })> {
   let results: (ResolvedTrack | Failure)[];
   try {
-    results = await Promise.all(requests.map((request) => resolveTrack(request, signal)));
+    results = await Promise.all(requests.map((request) => resolveTrack(request, signal, library)));
   } catch (error) {
     if (signal.aborted) return cancelled();
     throw error;
@@ -195,14 +203,28 @@ export async function checkTracksFromUrls(
   const failures: RequestFailure[] = [];
   for (const [index, result] of results.entries()) {
     if (result.ok) resolved.push(result);
-    else failures.push({ index, code: result.code, error: result.error });
+    else
+      failures.push({
+        index,
+        code: result.code,
+        error: result.error,
+        ...(result.libraryTrack && { libraryTrack: result.libraryTrack }),
+      });
   }
   if (failures.length > 0) {
     const reasons = failures.map(
       ({ index, code, error }) => `${requests[index].url}: ${code}: ${error}`,
     );
+    const libraryIds = [
+      ...new Set(
+        failures.flatMap(({ libraryTrack }) => (libraryTrack?.href ? [libraryTrack.id] : [])),
+      ),
+    ];
+    const libraryHelp = libraryIds.length
+      ? ` Use add_collection_tracks with trackIds ${JSON.stringify(libraryIds)}.`
+      : "";
     return {
-      ...failure("TRACKS_NOT_ADDED", `No tracks were added. ${reasons.join(" ")}`),
+      ...failure("TRACKS_NOT_ADDED", `No tracks were added. ${reasons.join(" ")}${libraryHelp}`),
       failures,
     };
   }
@@ -213,11 +235,18 @@ export async function checkTracksFromUrls(
 async function resolveTrack(
   request: TrackRequest,
   signal: AbortSignal,
+  library: UrlTrackLibrary,
 ): Promise<ResolvedTrack | Failure> {
   const url = parseUrl(request.url);
   if (!url) return failure("INVALID_URL", "The URL is not an absolute HTTP or HTTPS URL.");
-  if (ucscDownloadHosts.has(url.hostname) && gnomadSourcePaths.has(url.pathname)) {
-    return failure("LIBRARY_TRACK", "Add gnomAD through Add tracks → Library → UCSC → gnomAD.");
+  signal.throwIfAborted();
+  const match = await library.findTrack(url, library.assembly);
+  signal.throwIfAborted();
+  if (match) {
+    const message = match.href
+      ? `Add ${match.title} from Library → ${match.group} → ${match.collection}.`
+      : `${match.title} is available in the ${match.assembly} Library.`;
+    return { ...failure("LIBRARY_TRACK", message), libraryTrack: match };
   }
   if (request.metadata && metadataBytes(request.metadata) > maxTrackMetadataBytes)
     return failure(
@@ -284,8 +313,13 @@ function colorSchema(type: UrlTrackType) {
 export async function headerBedPreset(
   url: string,
   signal: AbortSignal,
+  library: UrlTrackLibrary,
 ): Promise<BigBedPreset | undefined> {
-  if (!parseUrl(url)) return undefined;
+  const parsed = parseUrl(url);
+  if (!parsed) return undefined;
+  const match = await library.findTrack(parsed, library.assembly);
+  signal.throwIfAborted();
+  if (match) return undefined;
   try {
     const { bedSchema } = await checkBigBedFiles({ url }, { signal });
     return bigBedPresetSchema.safeParse(bedSchema).data;

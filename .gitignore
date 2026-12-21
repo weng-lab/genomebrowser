@@ -48,5 +48,10 @@ storybook-static
 # Generated test coverage
 coverage/
 
+# Playwright artifacts
+playwright-report/
+test-results/
+.playwright-cli/
+
 # Generated UCSC RefSeq track data
 /apps/web/public/refseq/hg38/

@@ -1,13 +1,10 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { chromium } from "@playwright/test";
 import react from "@vitejs/plugin-react";
+import { createServer } from "vite";
 
-const run = promisify(execFile);
-const session = `dynseq-e2e-${process.pid}`;
 const root = fileURLToPath(new URL(".", import.meta.url));
 const requests = [];
 const scores = await readFile(
@@ -70,49 +67,36 @@ const server = await createServer({
     fs: { allow: [fileURLToPath(new URL("../../../..", import.meta.url))] },
   },
 });
-const browserEnv = { ...process.env };
-// Chromium's SingletonSocket fails when TMPDIR exceeds Unix domain socket limits (~108 bytes).
-if ((browserEnv.TMPDIR?.length ?? 0) > 40) browserEnv.TMPDIR = "/tmp";
 
-async function browser(...args) {
-  const { stdout } = await run("agent-browser", ["--session", session, "--json", ...args], {
-    env: browserEnv,
-    maxBuffer: 4 * 1024 * 1024,
-  });
-  const result = JSON.parse(stdout);
-  assert.equal(result.success, true, stdout);
-  return result.data;
-}
-async function evaluate(source) {
-  return (await browser("eval", source)).result;
-}
-async function click(name) {
-  await browser("find", "role", "button", "click", "--name", name, "--exact");
-}
 const glyphSelector = '#dynseq g[transform*="scale("] > path';
-async function letters(present) {
-  await browser(
-    "wait",
-    "--fn",
-    `${present ? "" : "!"}document.querySelector('${glyphSelector}') && !document.querySelector('#dynseq [role="progressbar"]')`,
-  );
-}
-async function sameSignal() {
-  // Compare scientific SVG paths, including clamp indicators, independently of generated IDs.
-  await browser(
-    "wait",
-    "--fn",
-    `(() => {
-    const plot = id => document.querySelector(id + ' rect[fill="transparent"][pointer-events="none"]')?.parentElement;
-    const a = plot('#dynseq'), b = plot('#bigwig');
-    return a && b && a.innerHTML === b.innerHTML && !document.querySelector('${glyphSelector}');
-  })()`,
-  );
-}
+let browser;
+
 try {
   await server.listen();
   const address = server.httpServer.address();
-  await browser("open", `http://127.0.0.1:${address.port}`);
+  browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+
+  const click = (name) => page.getByRole("button", { name, exact: true }).click();
+  const letters = (present) =>
+    page.waitForFunction(
+      ({ selector, expected }) =>
+        Boolean(document.querySelector(selector)) === expected &&
+        !document.querySelector('#dynseq [role="progressbar"]'),
+      { selector: glyphSelector, expected: present },
+    );
+  const sameSignal = () =>
+    // Compare scientific SVG paths, including clamp indicators, independently of generated IDs.
+    page.waitForFunction((selector) => {
+      const plot = (id) =>
+        document.querySelector(`${id} rect[fill="transparent"][pointer-events="none"]`)
+          ?.parentElement;
+      const a = plot("#dynseq");
+      const b = plot("#bigwig");
+      return Boolean(a && b && a.innerHTML === b.innerHTML && !document.querySelector(selector));
+    }, glyphSelector);
+
+  await page.goto(`http://127.0.0.1:${address.port}`);
   await sameSignal();
   assert.equal(
     requests.filter((url) => url.endsWith(".2bit")).length,
@@ -122,11 +106,15 @@ try {
   await click("Sequence");
   await letters(true);
   assert.ok(requests.includes("/reference.2bit"));
-  const geometry = await evaluate(`(() => {
-    const glyph = document.querySelector('${glyphSelector}').parentElement;
-    const cell = glyph.parentElement.querySelector('rect');
-    return { height: glyph.transform.baseVal.consolidate().matrix.d * 100, width: Number(cell.getAttribute('width')), viewport: document.querySelector('#dynseq').getBoundingClientRect().width };
-  })()`);
+  const geometry = await page.evaluate((selector) => {
+    const glyph = document.querySelector(selector).parentElement;
+    const cell = glyph.parentElement.querySelector("rect");
+    return {
+      height: glyph.transform.baseVal.consolidate().matrix.d * 100,
+      width: Number(cell.getAttribute("width")),
+      viewport: document.querySelector("#dynseq").getBoundingClientRect().width,
+    };
+  }, glyphSelector);
   assert.ok(
     Math.abs(geometry.width - (geometry.viewport - 100) / 100) < 0.1,
     "Sparse glyphs occupy one genomic base",
@@ -144,43 +132,49 @@ try {
   const sequenceRequests = requests.filter((url) => url.endsWith(".2bit")).length;
   await click("Buffer width");
   await letters(true);
-  await browser("wait", "--load", "networkidle");
+  await page.waitForLoadState("networkidle");
   await click("Narrow");
   await letters(false);
   await sameSignal();
   await click("Buffer width");
   await letters(false);
-  await browser("wait", "--load", "networkidle");
+  await page.waitForLoadState("networkidle");
   await click("Expand");
   await letters(true);
-  await browser("wait", "--load", "networkidle");
+  await page.waitForLoadState("networkidle");
   assert.equal(
     requests.filter((url) => url.endsWith(".2bit")).length,
     sequenceRequests,
     "Resizing must reuse the loaded reference window",
   );
   await click("Negative");
-  await browser("wait", "--text", "450:550");
-  await browser(
-    "wait",
-    "--fn",
-    `(() => {
+  await page.getByText("450:550").first().waitFor({ state: "visible" });
+  await page.waitForFunction((selector) => {
     if (document.querySelector('#dynseq [role="progressbar"]')) return false;
-    const section = document.querySelector('#dynseq').getBoundingClientRect();
-    const cells = [...document.querySelectorAll('${glyphSelector}')].map(path => path.parentElement.parentElement.querySelector('rect'));
-    return cells.some(cell => { const r = cell.getBoundingClientRect(); return r.left > section.left + 100 && r.right < section.right; });
-  })()`,
-  );
-  const hover = await evaluate(`(() => {
-    const section = document.querySelector('#dynseq').getBoundingClientRect();
-    const cells = [...document.querySelectorAll('${glyphSelector}')].map(path => path.parentElement.parentElement.querySelector('rect'));
-    const cell = cells.find(cell => { const r = cell.getBoundingClientRect(); return r.left > section.left + 100 && r.right < section.right; });
+    const section = document.querySelector("#dynseq").getBoundingClientRect();
+    const cells = [...document.querySelectorAll(selector)].map((path) =>
+      path.parentElement.parentElement.querySelector("rect"),
+    );
+    return cells.some((cell) => {
+      const r = cell.getBoundingClientRect();
+      return r.left > section.left + 100 && r.right < section.right;
+    });
+  }, glyphSelector);
+  const hover = await page.evaluate((selector) => {
+    const section = document.querySelector("#dynseq").getBoundingClientRect();
+    const cells = [...document.querySelectorAll(selector)].map((path) =>
+      path.parentElement.parentElement.querySelector("rect"),
+    );
+    const cell = cells.find((c) => {
+      const r = c.getBoundingClientRect();
+      return r.left > section.left + 100 && r.right < section.right;
+    });
     const rect = cell.getBoundingClientRect();
     return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-  })()`);
-  await browser("mouse", "move", String(Math.round(hover.x)), String(Math.round(hover.y)));
-  await browser("wait", "--text", "Score");
-  await browser("wait", "--text", "-8.0000");
+  }, glyphSelector);
+  await page.mouse.move(Math.round(hover.x), Math.round(hover.y));
+  await page.getByText("Score").first().waitFor({ state: "visible" });
+  await page.getByText("-8.0000").first().waitFor({ state: "visible" });
   await click("Dense");
   await letters(false);
   await sameSignal();
@@ -191,17 +185,17 @@ try {
   await click("Full");
   await sameSignal();
   assert.ok(!requests.includes("/broken.2bit"), "Wide full display must not request reference");
-  await browser("click", '#dynseq [aria-label="Settings for Signal"]');
-  await browser("wait", "--text", "Y-axis range");
-  const settings = await browser("snapshot", "-i");
-  assert.doesNotMatch(settings.snapshot, /Minimum pixels per base|Letters below/);
-  assert.match(settings.snapshot, /Fill missing values with zero/);
-  assert.match(settings.snapshot, /Show clamp indicators/);
-  assert.match(settings.snapshot, /Scores BigWig URL/);
+  await page.locator('#dynseq [aria-label="Settings for Signal"]').click();
+  await page.getByText("Y-axis range").first().waitFor({ state: "visible" });
+  const snapshot = await page.locator("body").ariaSnapshot();
+  assert.doesNotMatch(snapshot, /Minimum pixels per base|Letters below/);
+  assert.match(snapshot, /Fill missing values with zero/);
+  assert.match(snapshot, /Show clamp indicators/);
+  assert.match(snapshot, /Scores BigWig URL/);
   console.log(
     "PASS: BigWig parity, sequence zoom, sparse glyph widths, thresholds, resize, negative scores, dense display, and reference independence",
   );
 } finally {
-  await browser("close").catch(() => {});
+  await browser?.close().catch(() => {});
   await server.close();
 }

@@ -124,6 +124,17 @@ const settingsFixtures: Record<
         (track.config as { alignments: { rowHeight: number } }).alignments.rowHeight,
     },
   },
+  hgnc: {
+    input: {
+      base: { id: "hgnc", title: "HGNC" },
+      config: { url: "https://example.test/hgnc.bb", rowHeight: 14 },
+    },
+    contract: {
+      kind: "variable-row",
+      nextRowHeight: 20,
+      readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
+    },
+  },
   "ucsc-annotations": {
     input: {
       base: { id: "gaps", title: "Gaps" },
@@ -199,6 +210,21 @@ const settingsFixtures: Record<
     input: {
       base: { id: "gnomad", title: "gnomAD" },
       config: { url: "https://example.test/gnomad.bb", dataset: "gnomadExomesVariantsV4_1" },
+    },
+    contract: {
+      kind: "variable-row",
+      nextRowHeight: 16,
+      readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
+    },
+  },
+  "problematic-regions": {
+    input: {
+      base: { id: "encBlacklist", title: "ENCODE Blacklist V2", height: 14 },
+      config: {
+        url: "https://example.test/encBlacklist.bb",
+        dataset: "encBlacklist",
+        rowHeight: 14,
+      },
     },
     contract: {
       kind: "variable-row",

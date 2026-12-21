@@ -14,7 +14,7 @@ Agent chat lets a signed-in user ask the integrated agent in the browser's `AI A
 
 ## How to get to it (user POV)
 
-- On `/browser/<id>`, the right panel starts hidden. Click the `AI Assist` button at the right end of the title row to open the `AI Assist` tab. The toggle at the window's far right (`Show right panel` or `Hide right panel`) and `Ctrl+Alt+B` show or hide the whole right panel and keep its tabs; showing it with no tab open shows the launcher. The message box is enabled once the tab reads `Connected.`.
+- On `/browser/<id>`, the right panel starts hidden. Click the `AI Assist` button at the right end of the title row to open the `AI Assist` tab. The toggle at the window's far right (`Show right panel` or `Hide right panel`, whose tooltip shows `Control+Option+B` on macOS and `Ctrl+Alt+B` on Windows/Linux) and that shortcut show or hide the whole right panel and keep its tabs; showing it with no tab open shows the launcher. The message box is enabled once the tab reads `Connected.`.
 - Click `Settings` in the navigation rail (or visit `/settings`) and find `Agent preferences`.
 
 ## Driving it with verify-web

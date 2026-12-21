@@ -4,7 +4,8 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import MenuItem from "@mui/material/MenuItem";
 import MuiTextField from "@mui/material/TextField";
 import type { SxProps, Theme } from "@mui/material/styles";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useOverlayDismissed } from "./OverlayDismissalBoundary";
 import { tokens } from "./tokens";
 
 export type SelectOption<Value extends string = string> = {
@@ -58,6 +59,9 @@ export function SelectField<Value extends string = string>({
   fullWidth = true,
   sx,
 }: SelectFieldProps<Value>) {
+  const dismissed = useOverlayDismissed();
+  const [open, setOpen] = useState(false);
+  if ((disabled || dismissed) && open) setOpen(false);
   return (
     <MuiTextField
       select
@@ -74,7 +78,17 @@ export function SelectField<Value extends string = string>({
         select: native
           ? { native: true }
           : {
-              MenuProps: { slotProps: { paper: { sx: { borderRadius: tokens.radius.overlay } } } },
+              open: open && !dismissed,
+              onOpen: () => {
+                if (!dismissed) setOpen(true);
+              },
+              onClose: () => setOpen(false),
+              MenuProps: {
+                disableRestoreFocus: dismissed,
+                slotProps: {
+                  paper: { inert: dismissed, sx: { borderRadius: tokens.radius.overlay } },
+                },
+              },
               // The field shows the chosen option's label, without the icon its menu item has.
               renderValue: (chosen) =>
                 options.find((option) => option.value === chosen)?.label ?? emptyOption,

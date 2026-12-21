@@ -58,6 +58,10 @@ GWAS Catalog is supplied through the Library with a predefined hg38 data source.
 
 In an hg38 session, open **Tracks** › **Library** › **UCSC** › **Repeat annotations** to add Simple Repeats, Gaps, and Segmental Duplications. Select an interval for its annotation details. The tracks use predefined [BigBeds converted from UCSC hg38 tables](../../tools/ucsc-annotations-to-bigbed/README.md).
 
+## HGNC
+
+In an hg38 session, open **Add tracks** › **Library** › **UCSC** › **HGNC**. Select an annotation for its approved name, aliases, locus type, and external database links. The track settings control labels, locus-type filters, color, and density.
+
 ## NCBI RefSeq tracks
 
 In an hg38 session, open **Tracks** and find **NCBI RefSeq** under **Library** › **UCSC**.

@@ -40,6 +40,7 @@ export { BasePairDetailSettings } from "./basePairDetailSettings";
 export { ClampIndicatorSettings } from "./clampIndicatorSettings";
 export { parseFiniteNumber } from "./draftInput";
 export { MaxRowsField } from "./rowFields";
+export { TrackSettingsMultiSelectField } from "./trackSettingsMultiSelectField";
 export { TrackSettingsSelectField } from "./trackSettingsSelectField";
 export { TrackSourceUrlField } from "./trackSettingsUrlField";
 export { useSettingsEditor } from "./useSettingsEditor";

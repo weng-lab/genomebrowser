@@ -13,7 +13,7 @@ Signed-in users can allow or disable agent control in `/settings` and check conn
 ## How to get to it (user POV)
 
 - Click `Settings` at the bottom of the left navigation rail (or visit `/settings`) and toggle `Allow agents to control my open session`.
-- On `/browser/<id>`, the right panel starts hidden; click the title row's `AI Assist` button to view the `AI Assist` tab. That button shows or hides it; `Ctrl+Alt+B` or the far-right `Show right panel` / `Hide right panel` toggle shows or hides the whole right panel.
+- On `/browser/<id>`, the right panel starts hidden; click the title row's `AI Assist` button to view the `AI Assist` tab. That button shows or hides it; `Control+Option+B` on macOS (`Ctrl+Alt+B` on Windows/Linux) or the far-right `Show right panel` / `Hide right panel` toggle (whose tooltip names each platform's keys) shows or hides the whole right panel.
 - Connect an MCP client to `http://localhost:<port>/api/mcp` with `Authorization: Bearer <clerk-session-token>` and the open session's `sessionId` from `/browser/<id>`.
 
 ## Driving it with verify-web

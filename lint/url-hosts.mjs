@@ -27,6 +27,10 @@ export const knownHosts = new Set([
   "search.clinicalgenome.org",
   "cspec.genome.network",
   "clinicalgenome.org",
+  // HGNC gene and protein cross-references
+  "www.genenames.org",
+  "www.ensembl.org",
+  "www.uniprot.org",
   // gnomAD variant and transcript details
   "gnomad.broadinstitute.org",
   // NHGRI-EBI GWAS Catalog

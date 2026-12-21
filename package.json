@@ -35,11 +35,12 @@
     "lint:policy": "node --test lint/policy.test.mjs .agents/skills/github-contribution/scripts/detect-attribution.test.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "catalog:",
     "oxc-parser": "0.148.0",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "7.0.2004",
-    "react-doctor": "^0.9.14",
+    "react-doctor": "0.9.14",
     "turbo": "2.11.7"
   },
   "packageManager": "pnpm@12.4.2"

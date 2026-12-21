@@ -37,6 +37,8 @@ export type LibraryCollection = {
    * track of the collection at once groups them in a track set named after it.
    */
   addsAsTrackSet?: true;
+  /** These files are offered as curated tracks when entered as custom URLs. */
+  libraryOnly?: true;
   group: LibraryGroup;
 };
 
@@ -108,6 +110,16 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         load: () => import("./library/gwas-catalog.json"),
       },
       {
+        id: "problematic",
+        assembly: "hg38",
+        name: "Problematic Regions",
+        description: "ENCODE Blacklist V2 and GRC Exclusions from UCSC hg38.",
+        trackCount: 2,
+        addsAsTrackSet: true,
+        libraryOnly: true,
+        load: () => import("./library/problematic.json"),
+      },
+      {
         id: "gnomad",
         assembly: "hg38",
         name: "gnomAD",
@@ -115,6 +127,7 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
           "Genome Aggregation Database exome and genome variants, rare CNVs, and transcript constraint in hg38.",
         trackCount: 5,
         addsAsTrackSet: true,
+        libraryOnly: true,
         load: () => import("./library/gnomad.json"),
       },
       {
@@ -142,6 +155,14 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         trackCount: 2,
         addsAsTrackSet: true,
         load: () => import("./library/ncbi-refseq.json"),
+      },
+      {
+        id: "hgnc",
+        assembly: "hg38",
+        name: "HGNC",
+        description: "HUGO Gene Nomenclature annotations and database identifiers for human genes.",
+        trackCount: 1,
+        load: () => import("./library/hgnc.json"),
       },
     ],
   },

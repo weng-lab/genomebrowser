@@ -21,11 +21,15 @@ describe("parseRegion", () => {
   it.each([
     ["colon-and-dash", "chr12:53372922-53423700", "chr12", 53372922, 53423700],
     ["colon-and-dash with commas", "chr12:53,372,922-53,423,700", "chr12", 53372922, 53423700],
+    ["en dash separator", "chr12:53,372,922\u201353,423,700", "chr12", 53372922, 53423700],
+    ["em dash separator", "chr12:53,372,922\u201453,423,700", "chr12", 53372922, 53423700],
+    ["minus sign separator", "chr12:53,372,922\u221253,423,700", "chr12", 53372922, 53423700],
     ["tab-delimited", "chr12\t53372922\t53423700", "chr12", 53372922, 53423700],
     ["varied whitespace", " chr12 \t 53,372,922   53,423,700\n", "chr12", 53372922, 53423700],
     ["punctuation whitespace", " chr12 \t:  1,000 \n-\t2,000 ", "chr12", 1000, 2000],
     ["chromosome case", "ChrX:10-20", "ChrX", 10, 20],
     ["signed coordinates", "chr1:-10-20", "chr1", -10, 20],
+    ["signed coordinates with en dash", "chr1:-10\u201320", "chr1", -10, 20],
     ["signed whitespace fields", "chr1 -10 +20", "chr1", -10, 20],
   ])("parses %s input", (_name, input, chromosome, start, end) => {
     expect(parseRegion(input)).toEqual({ chromosome, start, end });
@@ -82,6 +86,20 @@ describe("display regions", () => {
   });
 
   it.each([
+    ["hyphen-minus", "chr11:5,225,001-5,305,000"],
+    ["en dash", "chr11:5,225,001\u20135,305,000"],
+    ["em dash", "chr11:5,225,001\u20145,305,000"],
+    ["minus sign", "chr11:5,225,001\u22125,305,000"],
+    ["en dash with surrounding whitespace", "chr11 : 5,225,001 \u2013 5,305,000"],
+  ])("parses %s range separators", (_name, input) => {
+    expect(parseDisplayRegion(input)).toEqual({
+      chromosome: "chr11",
+      start: 5225000,
+      end: 5305000,
+    });
+  });
+
+  it.each([
     ["a single position", "chr1:101"],
     ["an equal start and end", "chr1:101-101"],
   ])("selects exactly one base from %s", (_name, input) => {
@@ -118,6 +136,7 @@ describe("display regions", () => {
     ["a reversed interval", "chr1:200-100", /end must not precede start/],
     ["a signed start", "chr1:-10-20", /expected "chromosome:start-end"/],
     ["a missing end", "chr1:100-", /expected "chromosome:start-end"/],
+    ["a missing end after an en dash", "chr1:100\u2013", /expected "chromosome:start-end"/],
     ["a malformed thousands separator", "chr1:1,00-2,000", /expected "chromosome:start-end"/],
   ])("rejects %s", (_name, input, message) => {
     expect(() => parseDisplayRegion(input)).toThrow(message);

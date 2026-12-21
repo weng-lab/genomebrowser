@@ -29,6 +29,7 @@ import { CollectionsRequestError } from "../client";
 import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState } from "../collectionsStore";
 import { libraryGroups } from "../library";
+import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
 import { collectionsPageName, viewPath } from "../routes";
 import {
   asksBeforeRemoving,
@@ -63,11 +64,13 @@ const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
  */
 export function CollectionTracksPanel({ session }: { session: OpenSession | undefined }) {
   const status = useCollections((state) => state.status);
+  const assembly = useCollections((state) => state.assembly);
   const load = useCollections((state) => state.load);
   const [search, setSearch] = useState("");
   // Signed out, there's only the Library, so it shows until the user picks a tab.
   const [chosenTab, setTab] = useState<PanelTab>();
   const tab = chosenTab ?? (status === "signed-out" ? "library" : "mine");
+  const library = { assembly, findTrack: findLibraryOnlyTrack };
   const [saving, setSaving] = useState(false);
   const [addingCustom, setAddingCustom] = useAddingCustom(session);
   useEffect(() => void load(), [load]);
@@ -181,7 +184,10 @@ export function CollectionTracksPanel({ session }: { session: OpenSession | unde
           />
           {/* It renders outside the panel, which an agent's control makes inert, so it closes then. */}
           <AddTracksDialog
-            add={(requests, signal) => addTracksFromUrls(session.trackStore, requests, signal)}
+            add={(requests, signal) =>
+              addTracksFromUrls(session.trackStore, requests, signal, library)
+            }
+            library={library}
             open={addingCustom && !session.locked}
             onClose={() => setAddingCustom(false)}
           />
