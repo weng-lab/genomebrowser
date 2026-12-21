@@ -50,25 +50,33 @@ const sp1 = {
 };
 
 const screenLink = (markup: string) => {
-  const link = new DOMParser()
-    .parseFromString(markup, "text/html")
-    .querySelector<HTMLAnchorElement>("a");
-  return link && { text: link.textContent, href: link.href, target: link.target };
+  const heading = new DOMParser().parseFromString(markup, "text/html").querySelector("h2");
+  const link = heading?.querySelector<HTMLAnchorElement>("a");
+  return (
+    link && {
+      name: link.firstChild?.textContent,
+      hint: link.querySelector("svg title")?.textContent,
+      href: link.href,
+      target: link.target,
+    }
+  );
 };
 
-it("links a cCRE's and a gene's details to their SCREEN pages, beside their fields", () => {
+it("links a cCRE's and a gene's names in their details to their SCREEN pages", () => {
   const ccreDetails = details("hg38", "ccre-bigbed", ccre);
   expect(ccreDetails).toContain("Distal Enhancer");
   expect(screenLink(ccreDetails)).toEqual({
-    text: "View in SCREEN",
+    name: "EH38E3018683",
+    hint: "opens in a new tab",
     href: "https://screen.wenglab.org/GRCh38/ccre/EH38E3018683",
     target: "_blank",
   });
 
   const geneDetails = details("hg38", "gene", sp1);
-  expect(geneDetails).toContain("SP1");
+  expect(geneDetails).toContain("Transcripts");
   expect(screenLink(geneDetails)).toEqual({
-    text: "View in SCREEN",
+    name: "SP1",
+    hint: "opens in a new tab",
     href: "https://screen.wenglab.org/GRCh38/gene/SP1",
     target: "_blank",
   });

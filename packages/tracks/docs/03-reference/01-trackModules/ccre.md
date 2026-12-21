@@ -59,13 +59,37 @@ The module parses the seven columns after BED3 as `name`, numeric `score`, `stra
 
 The cCRE tooltip shows the accession beside a square in the record color. It then shows the classification and genomic location. Classifications use SCREEN's names: `PLS` shows as Promoter, `pELS` as Proximal Enhancer, `dELS` as Distal Enhancer, `InActive` as Low CA, and `noclass` as Unclassified. Other values, such as `CA-CTCF`, show as written. Feature details show the same fields.
 
+## Feature details
+
+When the host shows feature details through `GenomeBrowser`'s `featureDetails`, a selected cCRE shows its accession over the same fields as its tooltip. To link the accession to a page about the cCRE, register a copy of the module whose details come from `ccreBigBedDetails`:
+
+```ts
+import { ccreBigBedDetails, ccreBigBedModule } from "@weng-lab/genomebrowser-tracks/ccre";
+
+const linkedCcreModule = {
+  ...ccreBigBedModule,
+  detailsComponent: ccreBigBedDetails({
+    featureLink: (item) => `https://example.test/ccre/${item.name}`,
+  }),
+};
+```
+
+Register `linkedCcreModule` in place of `ccreBigBedModule`. It keeps the module's type and everything but its details, so existing cCRE tracks use it unchanged.
+
+`ccreBigBedDetails(options?)` takes `FeatureDetailsOptions` from `@weng-lab/genomebrowser-tracks/shared`:
+
+| Option        | Type                                                | Description                                                                                                                                                                                                    |
+| ------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `featureLink` | `(item, context) => string \| undefined` (optional) | Receives the selected feature and the track's runtime context. The feature's name links to the returned URL, opening it in a new tab with an icon that says so. Return `undefined` to leave the name unlinked. |
+
 ## Exported API
 
-| Export                  | Description                                                  |
-| ----------------------- | ------------------------------------------------------------ |
-| `ccreBigBedModule`      | Ready-to-register cCRE module.                               |
-| `CcreBigBedCreateInput` | Input accepted by `ccreBigBedModule.create`.                 |
-| `CcreBigBedConfig`      | Parsed config containing `url` and `rowHeight`.              |
-| `CcreBigBedRow`         | BigBed coordinates plus the parsed cCRE fields listed above. |
+| Export                  | Description                                                                                              |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `ccreBigBedModule`      | Ready-to-register cCRE module.                                                                           |
+| `ccreBigBedDetails`     | cCRE details component, with an optional link on the accession. See [Feature details](#feature-details). |
+| `CcreBigBedCreateInput` | Input accepted by `ccreBigBedModule.create`.                                                             |
+| `CcreBigBedConfig`      | Parsed config containing `url` and `rowHeight`.                                                          |
+| `CcreBigBedRow`         | BigBed coordinates plus the parsed cCRE fields listed above.                                             |
 
 Return to [Area index](README.md) or [Tracks API reference](../README.md).
