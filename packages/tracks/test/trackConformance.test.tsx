@@ -124,6 +124,17 @@ const settingsFixtures: Record<
         (track.config as { alignments: { rowHeight: number } }).alignments.rowHeight,
     },
   },
+  hgnc: {
+    input: {
+      base: { id: "hgnc", title: "HGNC" },
+      config: { url: "https://example.test/hgnc.bb", rowHeight: 14 },
+    },
+    contract: {
+      kind: "variable-row",
+      nextRowHeight: 20,
+      readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
+    },
+  },
   "ucsc-annotations": {
     input: {
       base: { id: "gaps", title: "Gaps" },

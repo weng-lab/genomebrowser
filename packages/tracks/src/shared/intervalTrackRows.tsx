@@ -9,6 +9,7 @@ import {
   trackHeightFromRowCount,
   useTrackHeight,
 } from "./layout";
+import type { IntervalLabel } from "./layout/intervalLabel";
 import { layoutIntervalRows, type IntervalDisplay } from "./layout/intervalRows";
 import { intersectsRegionIncludingInsertions, intersectsVisibleRegion } from "./viewport";
 
@@ -21,6 +22,7 @@ type GlyphProps<Item> = {
   end: number;
   height: number;
   color: string;
+  label?: IntervalLabel;
 };
 
 const statusHeight = 16;
@@ -40,6 +42,7 @@ export function IntervalTrackRows<Item extends Interval, Config extends RowConfi
   renderGlyph,
   renderDetails,
   includeBoundaryInsertions = false,
+  interiorLabelColor,
   minHitWidth = 4,
   emptyMessage,
   itemPlural,
@@ -52,6 +55,7 @@ export function IntervalTrackRows<Item extends Interval, Config extends RowConfi
   renderGlyph?: (props: GlyphProps<Item>) => ReactNode;
   renderDetails: (item: Item, close: () => void) => ReactNode;
   includeBoundaryInsertions?: boolean;
+  interiorLabelColor?: (featureColor: string) => string;
   minHitWidth?: number;
   emptyMessage: string;
   itemPlural: string;
@@ -71,7 +75,10 @@ export function IntervalTrackRows<Item extends Interval, Config extends RowConfi
     let label;
     if (visible && showLabels) {
       for (const text of featureLabel(item, display)) {
-        label = placeIntervalLabel(text, fontSize, { start, end }, viewport, { prefer: "left" });
+        label = placeIntervalLabel(text, fontSize, { start, end }, viewport, {
+          prefer: "left",
+          allowInterior: interiorLabelColor !== undefined,
+        });
         if (label) break;
       }
     }
@@ -105,7 +112,7 @@ export function IntervalTrackRows<Item extends Interval, Config extends RowConfi
                     fill="transparent"
                   />
                 )}
-                {renderGlyph?.({ item, x, start, end, height: rowHeight, color: fill }) ?? (
+                {renderGlyph?.({ item, x, start, end, height: rowHeight, color: fill, label }) ?? (
                   <rect
                     x={start}
                     y={rowHeight * 0.16}
@@ -124,7 +131,7 @@ export function IntervalTrackRows<Item extends Interval, Config extends RowConfi
                     fontSize={fontSize}
                     textLength={label.width}
                     lengthAdjust="spacingAndGlyphs"
-                    fill={fill}
+                    fill={label.interior ? (interiorLabelColor?.(fill) ?? fill) : fill}
                     pointerEvents="none"
                   >
                     {label.text}
