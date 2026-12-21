@@ -22,6 +22,7 @@ Give docs, copy, tests, and the design gallery a quick pass; for docs, the main 
 - Cancel, stop, or close paths that leave work running, or late responses overwriting newer state.
 - Parsing that silently accepts malformed input instead of rejecting it.
 - Keyboard and focus regressions, or state updates during render.
+- Missing effect cleanup (listeners, timers, observers), unstable store selectors returning fresh objects, or prop-to-state synchronization issues.
 - Server routes forwarding client input with server credentials.
 - Shared config or lint policy widened beyond the PR's goal.
 - Code duplicating helpers already in `shared/` or sibling tracks/features, especially after merging `main` into a parallel branch.
@@ -29,7 +30,7 @@ Give docs, copy, tests, and the design gallery a quick pass; for docs, the main 
 ## Skip
 
 - Gaps named in **Risk** or tracked in a follow-up issue.
-- Anything `pnpm verify` or `pnpm run doctor` checks.
+- Anything `pnpm verify` checks.
 - Generated files (`pnpm-lock.yaml`, `apps/web/drizzle/meta/`, `apps/web/public/templates/*.xlsx`); review the migration SQL and `apps/web/scripts/trackTemplates.py` instead.
 - More than three **Non-blocking** findings.
 

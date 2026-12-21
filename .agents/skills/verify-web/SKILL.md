@@ -7,7 +7,7 @@ description: Drive, screenshot, record, and verify @weng-lab/web (the Next.js ge
 
 Drive the real Next.js application (`@weng-lab/web`) through an isolated `agent-browser` session backed by local PostgreSQL, Redis, and a dedicated Clerk dev test account (`verify-web+clerk_test@example.com`). Read the [feature map](features/README.md) before driving a feature.
 
-This skill complements static verification ([verify](../../../docs/contributing/verify.md)): use `pnpm format`, `pnpm verify`, and `pnpm run doctor` for code checks, and `verify-web` to prove live UI and interactive behavior with screenshots, recordings, ARIA snapshots, and persistence checks.
+This skill complements static verification ([verify](../../../docs/contributing/verify.md)): use `pnpm format` and `pnpm verify` for code checks (`pnpm run doctor` is optional for manual React diagnostics), and `verify-web` to prove live UI and interactive behavior with screenshots, recordings, ARIA snapshots, and persistence checks.
 
 ## Prerequisites & installing `agent-browser`
 
