@@ -22,17 +22,31 @@ export const PackedGnomad = (props: Props) => <GnomadTrack {...props} display="p
 export const FullGnomad = (props: Props) => <GnomadTrack {...props} display="full" />;
 
 function GnomadTrack({ data, config, ...props }: Props & { display: IntervalDisplay }) {
-  const { active: filtered, items } = useMemo(() => {
-    const { active, passes } = filterGnomad(config);
-    return { active, items: data.kind === "items" ? data.items.filter(passes) : [] };
+  const {
+    active: filtered,
+    requiresDetail,
+    items,
+  } = useMemo(() => {
+    const { active, requiresDetail, passes } = filterGnomad(config);
+    return {
+      active,
+      requiresDetail,
+      items: data.kind === "items" ? data.items.filter(passes) : [],
+    };
   }, [data, config]);
   if (data.kind !== "items") {
     return (
       <BigBedIntervalCoverage
         {...props}
-        data={filtered ? { kind: "zoom-in" } : data}
+        data={requiresDetail ? { kind: "zoom-in" } : data}
         graphHeight={24}
-        messages={filtered ? { ...messages, zoom: "Zoom in to apply gnomAD filters" } : messages}
+        messages={{
+          ...messages,
+          density: filtered
+            ? "gnomAD density (unfiltered) · zoom in for details"
+            : messages.density,
+          zoom: requiresDetail ? "Zoom in to apply gnomAD filters" : messages.zoom,
+        }}
       />
     );
   }

@@ -16,7 +16,12 @@ import {
   TrackSettingsSection,
   TrackSettingsSelectField,
 } from "../shared/settings";
-import { defaultAnnotations, defaultQualityFlags } from "./presentation";
+import {
+  defaultAnnotations,
+  defaultPliRange,
+  defaultQualityFlags,
+  defaultZScoreRange,
+} from "./presentation";
 import {
   annotations,
   cnvTypes,
@@ -143,6 +148,7 @@ function ConstraintSettings({ track: { config }, updateTrack }: Props) {
         <>
           <TrackSettingsRangeFields
             mode="independent"
+            allowEqual
             minimumLabel="Minimum LOEUF"
             maximumLabel="Maximum LOEUF"
             range={config.loeuf}
@@ -150,6 +156,7 @@ function ConstraintSettings({ track: { config }, updateTrack }: Props) {
           />
           <TrackSettingsRangeFields
             mode="independent"
+            allowEqual
             minimumLabel="Minimum pLI (0–1)"
             maximumLabel="Maximum pLI (0–1)"
             range={config.pli}
@@ -159,6 +166,7 @@ function ConstraintSettings({ track: { config }, updateTrack }: Props) {
       ) : (
         <TrackSettingsRangeFields
           mode="independent"
+          allowEqual
           minimumLabel="Minimum missense Z-score"
           maximumLabel="Maximum missense Z-score"
           range={config.zScore}
@@ -208,6 +216,7 @@ export function GnomadSettings(settings: Props) {
           />
           <TrackSettingsRangeFields
             mode="independent"
+            allowEqual
             minimumLabel="Minimum site frequency (0–1)"
             maximumLabel="Maximum site frequency (0–1)"
             range={config.siteFrequency}
@@ -215,6 +224,7 @@ export function GnomadSettings(settings: Props) {
           />
           <TrackSettingsRangeFields
             mode="independent"
+            allowEqual
             minimumLabel="Minimum sample count"
             maximumLabel="Maximum sample count"
             range={config.sampleCount}
@@ -235,12 +245,12 @@ export function GnomadSettings(settings: Props) {
               annotations: undefined,
               qualityFlags: undefined,
               consequences: undefined,
-              pli: config.dataset === "pliByTranscriptV4_1_1" ? { min: 0, max: 1 } : undefined,
+              pli: config.dataset === "pliByTranscriptV4_1_1" ? defaultPliRange : undefined,
               loeuf: undefined,
               siteFrequency: undefined,
               sampleCount: undefined,
               zScore:
-                config.dataset === "missenseByTranscriptV4_1_1" ? { min: -20, max: 11 } : undefined,
+                config.dataset === "missenseByTranscriptV4_1_1" ? defaultZScoreRange : undefined,
             },
           })
         }

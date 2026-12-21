@@ -7,6 +7,7 @@ import {
   type GnomadDisplay,
 } from "@weng-lab/genomebrowser-tracks/gnomad";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { variantLink } from "../../src/gnomad/presentation";
 import { exportTrackSvg } from "../exportTrackSvg";
 import { singleRecordBigBed } from "../fixtures/bigBed";
 import { serveRanges } from "../fixtures/rangeHost";
@@ -59,7 +60,7 @@ const fixture = {
 
 function serve(
   dataset: GnomadDataset,
-  options: { columns?: string; fields?: string; end?: number } = {},
+  options: { columns?: string; fields?: string; end?: number; additionalRecords?: string[] } = {},
 ) {
   const { columns, fields, standardColumns } = fixture[dataset];
   const autoSql = (options.fields ?? fields)
@@ -71,16 +72,12 @@ function serve(
       autoSql,
       standardColumns,
       end: options.end,
+      additionalRecords: options.additionalRecords?.map((record) => record.split("|")),
     }),
   );
 }
 
-async function read(
-  dataset: GnomadDataset,
-  window = region,
-  assembly = hg38,
-  signal?: AbortSignal,
-) {
+function read(dataset: GnomadDataset, window = region, assembly = hg38, signal?: AbortSignal) {
   return gnomadModule.fetch({
     track: gnomadModule.create({ base, config: { url, dataset } }),
     demand: { region: window, visibleRegion: window, width: 1000, basePairDetail: false, assembly },
@@ -166,13 +163,90 @@ it("preserves valid negative missense Z-scores and removes the LoF placeholder",
   });
 });
 
-it("checks ordered AutoSQL columns and rejects malformed exon blocks and unsupported assemblies", async () => {
+it("rejects a file whose AutoSQL columns are out of order", async () => {
   serve(exomes, { fields: variantFields.replace("ref alt", "alt ref") });
   await expect(read(exomes)).rejects.toThrow("UCSC gnomadExomesVariantsV4_1 schema");
-  serve(lof, { columns: fixture[lof].columns.replace("0,70,", "0,95,") });
-  await expect(read(lof)).rejects.toThrow("Invalid exon coordinates");
-  await expect(read(cnv, region, { ...hg38, id: "mm10" })).rejects.toThrow("hg38");
 });
+
+it.each([lof, missense] as const)(
+  "keeps valid %s transcripts alongside malformed exon blocks",
+  async (dataset) => {
+    const { columns } = fixture[dataset];
+    serve(dataset, {
+      additionalRecords: ["0,", "0,10,", "0,95,", "0,N/A,"].map((starts, index) =>
+        columns.replace("ENST00000000001", `bad-${index}`).replace("0,70,", starts),
+      ),
+    });
+    await expect(read(dataset)).resolves.toMatchObject({
+      kind: "items",
+      items: [{ name: "ENST00000000001" }],
+    });
+  },
+);
+
+it("rejects unsupported assemblies through the fetch promise without a source request", async () => {
+  const request = serve(cnv);
+  await expect(read(cnv, region, { ...hg38, id: "mm10" })).rejects.toThrow("hg38");
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("links mitochondrial variants using the M contig", async () => {
+  serve(genomes);
+  const data = await read(genomes);
+  const item = data.kind === "items" ? data.items[0] : undefined;
+  if (item?.kind !== "variant") throw new Error("Expected a variant fixture.");
+  const variant = { ...item, _startPos: 3243, ref: "A", alt: "G" };
+  for (const chromosome of ["chrM", "chrMT"]) {
+    expect(variantLink({ ...variant, chromosome })).toBe(
+      "https://gnomad.broadinstitute.org/variant/M-3243-A-G?dataset=gnomad_r4",
+    );
+  }
+});
+
+it.each([
+  [exomes, { minimumFrequency: 0 }, { minimumFrequency: 1e-5 }],
+  [
+    genomes,
+    { annotations: ["synonymous", "missense", "pLoF"], qualityFlags: ["PASS"] },
+    { qualityFlags: ["AC0"] },
+  ],
+  [lof, { pli: { min: 0, max: 1 } }, { pli: { min: 1, max: 1 } }],
+  [missense, { zScore: { min: -20, max: 11 } }, { zScore: { min: -1, max: 2 } }],
+] satisfies [GnomadDataset, Partial<GnomadConfig>, Partial<GnomadConfig>][])(
+  "shows unfiltered density for the default %s settings and prompts for custom filters",
+  async (dataset, defaults, custom) => {
+    const view = await mountTrack({
+      module: gnomadModule,
+      track: { base, config: { url, dataset, ...defaults } },
+      data: {
+        kind: "summary",
+        bins: [
+          {
+            kind: "summary",
+            chromosome: "chr1",
+            start: 100,
+            end: 200,
+            validCount: 100,
+            min: 1,
+            max: 1,
+            sum: 100,
+            sumSquares: 100,
+            mean: 1,
+          },
+        ],
+      },
+      region,
+      assembly: hg38,
+    });
+    expect(view.container.textContent).toContain("gnomAD density (unfiltered)");
+    expect(view.content.querySelector("rect")).not.toBeNull();
+    await view.update({ config: custom });
+    expect(view.container.textContent).toContain("Zoom in to apply gnomAD filters");
+    expect(view.content.querySelector("rect")).toBeNull();
+    await view.update({ config: defaults });
+    expect(view.container.textContent).toContain("gnomAD density (unfiltered)");
+  },
+);
 
 it("uses bounded indexed reads and stops cancelled reads", async () => {
   serve(exomes);
@@ -237,6 +311,18 @@ it("relabels and filters without fetching again", async () => {
   expect(request).toHaveBeenCalledTimes(fetched);
 });
 
+it("deduplicates the display-name rsID fallback and removes empty labels", async () => {
+  serve(exomes, { columns: variantColumns.replace("chr1-101-G-T", "NA") });
+  const view = await mount(exomes);
+  await view.update({ config: { variantLabels: ["displayName", "rsId"] } });
+  expect([...view.content.querySelectorAll("text")].map(({ textContent }) => textContent)).toEqual([
+    "rs123",
+  ]);
+  await view.update({ config: { variantLabels: [] } });
+  expect(view.content.querySelectorAll("text")).toHaveLength(0);
+  expect(view.content.querySelector('[aria-label="rs123"]')).not.toBeNull();
+});
+
 it("draws native CNV intervals and filters by structural type", async () => {
   serve(cnv);
   const view = await mount(cnv);
@@ -244,7 +330,7 @@ it("draws native CNV intervals and filters by structural type", async () => {
   expect(mark.querySelector('rect[fill="rgb(255,0,0)"]')?.getAttribute("width")).toBe("250");
   await view.update({ config: { siteFrequency: { min: 1e-5 } } });
   expect(view.content.querySelector('[aria-label="12345__DEL"]')).toBeNull();
-  await view.update({ config: { siteFrequency: undefined, sampleCount: { max: 2 } } });
+  await view.update({ config: { siteFrequency: undefined, sampleCount: { min: 1, max: 1 } } });
   expect(view.content.querySelector('[aria-label="12345__DEL"]')).not.toBeNull();
   await view.update({ config: { cnvType: "DUP" } });
   expect(view.content.querySelector('[aria-label="12345__DEL"]')).toBeNull();

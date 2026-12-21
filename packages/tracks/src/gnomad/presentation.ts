@@ -15,6 +15,8 @@ export const defaultAnnotations: NonNullable<GnomadConfig["annotations"]> = [
   "synonymous",
 ];
 export const defaultQualityFlags: NonNullable<GnomadConfig["qualityFlags"]> = ["PASS"];
+export const defaultPliRange = { min: 0, max: 1 };
+export const defaultZScoreRange = { min: -20, max: 11 };
 const displayOrder = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 6 });
 const gnomad = "https://gnomad.broadinstitute.org";
 
@@ -40,26 +42,31 @@ export function featureName(item: GnomadItem) {
 
 export function featureLabels(item: GnomadItem, config: GnomadConfig) {
   if (item.kind === "cnv") return [item.name];
-  if (item.kind === "variant") {
-    const values = { rsId: item.rsId, displayName: featureName(item) };
-    const selected = new Set(config.variantLabels);
-    return [
-      variantLabels
-        .filter((key) => selected.has(key))
-        .map((key) => values[key])
-        .filter(Boolean)
-        .join("/"),
-    ];
+  const labels =
+    item.kind === "variant"
+      ? selectedLabels(variantLabels, config.variantLabels, {
+          rsId: item.rsId,
+          displayName: featureName(item),
+        })
+      : selectedLabels(transcriptLabels, config.transcriptLabels, {
+          transcript: item.name,
+          gene: item.geneName,
+        });
+  return labels.length ? [labels.join("/")] : [];
+}
+
+function selectedLabels<Key extends string>(
+  order: readonly Key[],
+  selected: readonly Key[],
+  values: Record<Key, string | undefined>,
+) {
+  const labels = new Set<string>();
+  const selectedKeys = new Set(selected);
+  for (const key of order) {
+    const value = values[key];
+    if (selectedKeys.has(key) && value) labels.add(value);
   }
-  const values = { transcript: item.name, gene: item.geneName };
-  const selected = new Set(config.transcriptLabels);
-  return [
-    transcriptLabels
-      .filter((key) => selected.has(key))
-      .map((key) => values[key])
-      .filter(Boolean)
-      .join("/"),
-  ];
+  return [...labels];
 }
 
 type Bounds = { min?: number; max?: number };
@@ -71,15 +78,27 @@ function inRange(value: number | undefined, bounds: Bounds | undefined) {
   );
 }
 
+function matchesDefaults(selection: ReadonlySet<string>, defaults: readonly string[]) {
+  return selection.size === defaults.length && defaults.every((value) => selection.has(value));
+}
+
+function hasBounds(range: Bounds | undefined): range is Bounds {
+  return range?.min !== undefined || range?.max !== undefined;
+}
+
 function variantFilter(config: GnomadConfig) {
   const selectedAnnotations = new Set<string>(config.annotations ?? defaultAnnotations);
   const selectedFlags = new Set<string>(config.qualityFlags ?? defaultQualityFlags);
   const selectedConsequences = new Set<string>(config.consequences);
   const anyAnnotation = annotations.every((annotation) => selectedAnnotations.has(annotation));
   const anyFlag = qualityFlags.every((flag) => selectedFlags.has(flag));
+  const customCriteria = selectedConsequences.size > 0 || config.minimumFrequency > 0;
   return {
-    active:
-      !anyAnnotation || !anyFlag || selectedConsequences.size > 0 || config.minimumFrequency > 0,
+    active: !anyAnnotation || !anyFlag || customCriteria,
+    requiresDetail:
+      (!anyAnnotation && !matchesDefaults(selectedAnnotations, defaultAnnotations)) ||
+      (!anyFlag && !matchesDefaults(selectedFlags, defaultQualityFlags)) ||
+      customCriteria,
     passes: (item: Variant) =>
       (anyAnnotation || (item.annot !== undefined && selectedAnnotations.has(item.annot))) &&
       (anyFlag ||
@@ -93,19 +112,23 @@ function variantFilter(config: GnomadConfig) {
 
 export function filterGnomad(config: GnomadConfig) {
   const variant = isVariantDataset(config.dataset) ? variantFilter(config) : undefined;
-  const ranges =
+  const ranges: [Bounds | undefined, Bounds?][] =
     config.dataset === "gnomadCopyNumberVariants"
-      ? [config.siteFrequency, config.sampleCount]
+      ? [[config.siteFrequency], [config.sampleCount]]
       : config.dataset === "pliByTranscriptV4_1_1"
-        ? [config.loeuf, config.pli]
-        : [config.zScore];
-  const active =
-    variant?.active ??
-    ((config.dataset === "gnomadCopyNumberVariants" && config.cnvType !== "all") ||
-      ranges.some((range) => range?.min !== undefined || range?.max !== undefined));
+        ? [[config.loeuf], [config.pli, defaultPliRange]]
+        : [[config.zScore, defaultZScoreRange]];
+  const cnvTypeFiltered = config.dataset === "gnomadCopyNumberVariants" && config.cnvType !== "all";
 
   return {
-    active,
+    active: variant?.active ?? (cnvTypeFiltered || ranges.some(([range]) => hasBounds(range))),
+    requiresDetail:
+      variant?.requiresDetail ??
+      (cnvTypeFiltered ||
+        ranges.some(
+          ([range, defaults]) =>
+            hasBounds(range) && (range.min !== defaults?.min || range.max !== defaults?.max),
+        )),
     passes(item: GnomadItem) {
       switch (item.kind) {
         case "variant":
@@ -141,7 +164,7 @@ export function variantLink(item: Variant) {
     !/^[ACGTN]+$/i.test(item.alt)
   )
     return;
-  return `${gnomad}/variant/${chromosome === "M" ? "MT" : chromosome}-${item._startPos}-${item.ref}-${item.alt}?dataset=gnomad_r4`;
+  return `${gnomad}/variant/${chromosome === "MT" ? "M" : chromosome}-${item._startPos}-${item.ref}-${item.alt}?dataset=gnomad_r4`;
 }
 
 export function transcriptLink(id: string) {

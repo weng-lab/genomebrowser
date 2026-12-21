@@ -65,8 +65,8 @@ function range(bound: z.ZodNumber) {
   return z
     .object({ min: bound.optional(), max: bound.optional() })
     .refine(
-      ({ min, max }) => min === undefined || max === undefined || min < max,
-      "Minimum must be less than maximum.",
+      ({ min, max }) => min === undefined || max === undefined || min <= max,
+      "Minimum must be less than or equal to maximum.",
     );
 }
 
@@ -179,9 +179,9 @@ export const gnomadCnvSchema = itemRgbBed9.extend({
 
 const bed12 = itemRgbBed9.extend({
   strand: z.enum(["+", "-"]),
-  blockCount: unsignedInteger,
-  blockSizes: blockArray,
-  chromStarts: blockArray,
+  blockCount: unsignedInteger.catch(0),
+  blockSizes: blockArray.catch([]),
+  chromStarts: blockArray.catch([]),
   _mouseOver: text,
 });
 const transcriptQuality = { constraintFlags: text, geneFlags: text, qualityMetrics: text };
