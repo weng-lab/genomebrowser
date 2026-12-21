@@ -20,7 +20,7 @@ export const listTracks = defineStateCommand({
         urls: z
           .record(z.string(), z.string())
           .describe(
-            'The file URLs, by setting, such as { "url": "https://…" }; none for the ruler.',
+            'The URLs of the files it shows, by setting, such as { "url": "https://…" }; none for the ruler. Other URLs, such as a BAM index, aren\'t listed.',
           ),
         metadata: z.record(z.string(), metadataValueSchema),
       }),

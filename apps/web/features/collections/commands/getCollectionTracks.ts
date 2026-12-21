@@ -27,8 +27,12 @@ export const getCollectionTracks = defineAccountCommand({
         display: z.string().describe("The display mode, such as full or dense."),
         height: z.number(),
         color: z.string(),
-        urls: z.record(z.string(), z.string()).describe("The file URLs, by setting."),
-        config: z.record(z.string(), z.json()).describe("The type's own settings, URLs included."),
+        urls: z
+          .record(z.string(), z.string())
+          .describe("The URLs of the files it shows, by setting, as sameFile compares them."),
+        config: z
+          .record(z.string(), z.json())
+          .describe("The type's own settings, every URL included, such as a BAM index."),
         metadata: z.record(z.string(), metadataValueSchema),
       }),
     ),

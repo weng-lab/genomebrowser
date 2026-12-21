@@ -412,7 +412,7 @@ describe("get_collection_tracks", () => {
     ).toMatchObject({ ok: false, code: "TRACK_NOT_FOUND" });
   });
 
-  it("finds a methylC track's file URLs wherever its settings keep them", async () => {
+  it("lists the URLs of the files a track shows, wherever its settings keep them", async () => {
     const methylC: TrackEntry = {
       type: "methylc",
       base: { title: "Methylation", display: "full", height: 50, color: "#06da93" },
@@ -421,30 +421,46 @@ describe("get_collection_tracks", () => {
           cpgPlus: { url: "https://data.example.test/cpg-plus.bw" },
           coverage: { url: "https://data.example.test/coverage.bw" },
         },
-        indexUrl: "https://data.example.test/reads.bai",
         label: "not a file",
       },
     };
-    const work = collection("Methylation", [methylC]);
+    // A file and its index: only the file it shows counts, as it does for sameFile.
+    const bam: TrackEntry = {
+      type: "bam",
+      base: { title: "Reads", display: "full", height: 50, color: "#06da93" },
+      config: {
+        url: "https://data.example.test/reads.bam",
+        indexUrl: "https://data.example.test/reads.bai",
+      },
+    };
+    const layered: TrackEntry = {
+      type: "bigwig",
+      base: { title: "Organs", display: "full", height: 50, color: "#06da93" },
+      config: {
+        url: "https://data.example.test/blood.bw",
+        signal: { overlays: [{ id: "brain", url: "https://data.example.test/brain.bw" }] },
+      },
+    };
+    const work = collection("Methylation", [methylC, bam, layered]);
     const result = await runAccountCommand(
       getCollectionTracks,
       app({ mine: [work] }),
-      { trackIds: [work.tracks[0].id] },
+      { trackIds: work.tracks.map(({ id }) => id) },
       signal,
     );
-    expect(result).toMatchObject({
-      value: {
-        tracks: [
-          {
-            urls: {
-              "channels.cpgPlus.url": "https://data.example.test/cpg-plus.bw",
-              "channels.coverage.url": "https://data.example.test/coverage.bw",
-              indexUrl: "https://data.example.test/reads.bai",
-            },
-          },
-        ],
+    if (!result.ok) throw new Error(result.error);
+    const { tracks } = result.value as { tracks: { urls: object }[] };
+    expect(tracks.map(({ urls }) => urls)).toEqual([
+      {
+        "channels.cpgPlus.url": "https://data.example.test/cpg-plus.bw",
+        "channels.coverage.url": "https://data.example.test/coverage.bw",
       },
-    });
+      { url: "https://data.example.test/reads.bam" },
+      {
+        url: "https://data.example.test/blood.bw",
+        "signal.overlays.0.url": "https://data.example.test/brain.bw",
+      },
+    ]);
   });
 });
 

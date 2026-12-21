@@ -61,7 +61,9 @@ export const findCollectionTracks = defineAccountCommand({
         type: z.string(),
         urls: z
           .record(z.string(), z.string())
-          .describe('The file URLs, by setting, such as { "url": "https://…" }.'),
+          .describe(
+            'The URLs of the files it shows, by setting, such as { "url": "https://…" }, as sameFile compares them. Other URLs, such as a BAM index, are in get_collection_tracks\' config.',
+          ),
         sameFileGroup: z
           .number()
           .int()
