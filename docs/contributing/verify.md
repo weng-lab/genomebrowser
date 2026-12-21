@@ -1,6 +1,6 @@
 # Verifying changes
 
-Run `pnpm format`, `pnpm verify`, and `pnpm run doctor` from the repository root before handoff. If formatting fails, run `pnpm format` and re-verify.
+Run `pnpm format` and `pnpm verify` from the repository root before handoff. If formatting fails, run `pnpm format` and re-verify.
 
 `pnpm verify` runs two phases. `pnpm verify:checks` runs formatting, lint, type checks and builds with up to four Turbo tasks at once. `pnpm verify:tests` reuses those builds and runs one package suite at a time. Vitest still runs files in parallel, with up to six workers in the web suite. This keeps builds and other suites from competing with slow browser tests for CPU.
 
@@ -24,11 +24,11 @@ Show the change working in the PR's **Evidence** section—do not substitute cli
 
 Upload media directly to GitHub (never commit to git, enforced by `pnpm lint:media`). Collapse extra screenshots, videos, or long tables inside `<details>` so the summary, evidence, and risk stay scannable.
 
-## Lint & React Doctor notes
+## Lint & manual React Doctor notes
 
-- Use `react-doctor-disable-next-line` for React Doctor-only findings. Do not add catch-and-log wrappers just to silence `no-floating-promises`.
+- `pnpm run doctor` is an optional manual diagnostic tool (pinned in `package.json`, configured by `doctor.config.json`) for targeted investigations of React effects, subscriptions, and stores. It does not run in CI and is not required for handoff. Use `react-doctor-disable-next-line` only for intentional exceptions to React Doctor-only findings, and keep the pinned version when comparing branches.
+- Do not add catch-and-log wrappers just to silence `no-floating-promises`.
 - When changing import boundaries in `.oxlintrc.json` or `apps/web/lint/rules/import-boundaries.mjs`, update `lint/policy.test.mjs` and `apps/web/lint/policy.test.mjs` fixtures together.
-- React Doctor does not block merging; report findings your change introduced and leave pre-existing ones alone.
 
 ## Previewing automated reviews
 

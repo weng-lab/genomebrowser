@@ -123,9 +123,9 @@ it("uses the displayed location as the tooltip title for an unnamed region", asy
     assembly: hg38,
     region,
   });
-  const mark = view.content.querySelector('[aria-label="chr1:501–501"]')!;
+  const mark = view.content.querySelector('[aria-label="chr1:501-501"]')!;
   const tooltip = await view.hover(mark);
-  expect(tooltip.match(/chr1:501–501/g)).toHaveLength(2);
+  expect(tooltip.match(/chr1:501-501/g)).toHaveLength(2);
 });
 
 it("refetches on dataset changes, recolors without reading, and shows feature details", async () => {
@@ -147,7 +147,7 @@ it("refetches on dataset changes, recolors without reading, and shows feature de
   });
   const mark = () => view.content.querySelector('[aria-label="Low Mappability"]')!;
   const tooltip = await view.hover(mark());
-  expect(tooltip).toContain("chr1:101–200");
+  expect(tooltip).toContain("chr1:101-200");
   expect(tooltip).toContain("100 bp");
   await view.click(mark());
   expect(onOpen).toHaveBeenCalledExactlyOnceWith(base.id);

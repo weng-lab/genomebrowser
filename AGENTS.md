@@ -16,7 +16,7 @@ Take implementation patterns from the code. Read [docs/glossary.md](docs/glossar
 
 ## Standing rules
 
-- Before handing off a change, run `pnpm format`, `pnpm verify`, and `pnpm run doctor` from the repository root. For user-facing UI or interaction changes in `@weng-lab/web` (or package UI rendered in it), also run the `verify-web` skill to verify the flow live and capture PR evidence.
+- Before handing off a change, run `pnpm format` and `pnpm verify` from the repository root (`pnpm run doctor` remains available as an optional manual diagnostic tool). For user-facing UI or interaction changes in `@weng-lab/web` (or package UI rendered in it), also run the `verify-web` skill to verify the flow live and capture PR evidence.
 - Ask the user before adding a new cross-feature dependency edge to `allowedFeatureDeps` in `apps/web/lint/rules/import-boundaries.mjs` or committing changes from outside this session.
 - Consumer docs live in `packages/*/docs/` and ship with npm packages; update affected reference pages and `docs/03-reference/README.md` when public exports or behavior change.
 - Before changing the Next.js app, read its installed `apps/web/node_modules/next/dist/docs/index.md` and follow that version.

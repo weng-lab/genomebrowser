@@ -7,6 +7,9 @@ const read = (text: string) => regionFromText(text, hg38);
 it("reads one-based coordinates pasted whole, with or without commas", () => {
   const region = { ok: true, region: { chromosome: "chr11", start: 5_225_000, end: 5_305_000 } };
   expect(read("chr11:5,225,001-5,305,000")).toEqual(region);
+  expect(read("chr11:5,225,001\u20135,305,000")).toEqual(region);
+  expect(read("chr11:5,225,001\u20145,305,000")).toEqual(region);
+  expect(read("chr11:5,225,001\u22125,305,000")).toEqual(region);
   expect(read(" chr11:5225001-5305000 ")).toEqual(region);
   expect(read("chr11 : 5,225,001 - 5,305,000")).toEqual(region);
   // Three BED fields, as copied from a BED file, are zero-based already.

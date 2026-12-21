@@ -1,11 +1,16 @@
+"use client";
+
 import MenuOpenIcon from "@mui/icons-material/MenuOpen";
+import type { RegisterableHotkey } from "@tanstack/react-hotkeys";
 import { IconButton } from "../../ui/IconButton";
+import { formatAriaKeyShortcuts, formatHotkeyDisplay, useHotkeyPlatform } from "../../ui/hotkeys";
 
 type Side = "left" | "right";
 
 type PanelToggleButtonProps = {
   side: Side;
   open: boolean;
+  shortcut?: RegisterableHotkey;
   onToggle: () => void;
   tooltipPlacement: "right" | "bottom";
 };
@@ -14,22 +19,26 @@ type PanelToggleButtonProps = {
 export function PanelToggleButton({
   side,
   open,
+  shortcut,
   onToggle,
   tooltipPlacement,
 }: PanelToggleButtonProps) {
+  const platform = useHotkeyPlatform();
   const label = `${open ? "Hide" : "Show"} ${side} panel`;
-  const shortcut = side === "left" ? "Ctrl+B" : "Ctrl+Alt+B";
+  const shortcutLabel =
+    shortcut && platform ? formatHotkeyDisplay(shortcut, { platform }) : undefined;
+  const ariaKeyShortcuts = shortcut ? formatAriaKeyShortcuts(shortcut, platform) : undefined;
   const pointsLeft = side === "left" ? open : !open;
   return (
     <IconButton
       label={label}
-      tooltip={`${label} (${shortcut})`}
+      tooltip={shortcutLabel ? `${label} (${shortcutLabel})` : label}
       tooltipPlacement={tooltipPlacement}
       // While the panel is open, the button sits over the panel's navy title row.
       tone={open ? "onPrimary" : "default"}
       aria-expanded={open}
       aria-controls={`${side}-panel`}
-      aria-keyshortcuts={side === "left" ? "Control+b" : "Control+Alt+b"}
+      aria-keyshortcuts={ariaKeyShortcuts}
       onClick={onToggle}
     >
       <MenuOpenIcon sx={{ transform: pointsLeft ? "none" : "scaleX(-1)" }} />
