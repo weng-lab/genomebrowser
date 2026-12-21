@@ -35,6 +35,7 @@
     "lint:policy": "node --test lint/policy.test.mjs .agents/skills/github-contribution/scripts/detect-attribution.test.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "catalog:",
     "oxc-parser": "0.148.0",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
