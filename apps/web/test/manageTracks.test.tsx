@@ -162,6 +162,11 @@ it("pins a track, and a track in a set with its whole set", async () => {
   await vi.waitFor(() =>
     expect(saved().pinnedTrackIds).toEqual(expect.arrayContaining(["genes", "ccres"])),
   );
+
+  // A track in a pinned set stays in it until the set is unpinned.
+  await click(button("Actions for track Human cCREs"));
+  for (const item of ["Move to set", "Take out of set"])
+    expect(withText('[role="menuitem"]', item)?.getAttribute("aria-disabled")).toBe("true");
 });
 
 it("keeps an unapplied sort while another form opens", async () => {

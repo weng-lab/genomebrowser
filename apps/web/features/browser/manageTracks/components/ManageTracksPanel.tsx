@@ -100,6 +100,14 @@ export function ManageTracksPanel({
   );
   const hidden = useMemo(() => new Set(hiddenTrackIds), [hiddenTrackIds]);
   const pinned = useMemo(() => new Set(pinnedTrackIds), [pinnedTrackIds]);
+  // A pinned set takes no tracks in until it is unpinned.
+  const unpinnedSets = useMemo(
+    () =>
+      blocks.flatMap(({ trackSet, pinned: setPinned }) =>
+        trackSet && !setPinned ? [trackSet] : [],
+      ),
+    [blocks],
+  );
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [form, setForm] = useState<OpenForm | null>(null);
   // The sort form stays mounted, though hidden, once opened, so closing it or opening the new
@@ -175,7 +183,7 @@ export function ManageTracksPanel({
       // A track in a set pins with the whole set.
       pinned={(trackSet?.trackIds ?? [trackId]).some((id) => pinned.has(id))}
       trackSet={trackSet}
-      trackSets={trackSets}
+      trackSets={unpinnedSets}
       onOpenSettings={onOpenTrackSettings}
       actionsRef={rowFocus.actionsRef(trackId)}
       onToggleHidden={(id, value) => report(trackStore.getState().setTrackVisibility(id, !value))}
@@ -280,7 +288,9 @@ export function ManageTracksPanel({
                   expanded={!collapsed.has(id)}
                   onToggle={() => toggleCollapsed(id)}
                   onTogglePinned={() => report(togglePinned(trackStore, trackIds))}
-                  onRename={(name) => trackStore.getState().updateTrackSet(id, { title: name })}
+                  onRename={(name) =>
+                    report(trackStore.getState().updateTrackSet(id, { title: name }))
+                  }
                   onToggleHidden={(value) =>
                     report(trackStore.getState().updateTrackSet(id, { visible: !value }))
                   }

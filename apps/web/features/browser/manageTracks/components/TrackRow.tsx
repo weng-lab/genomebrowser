@@ -35,7 +35,7 @@ export type TrackRowProps = {
   pinned: boolean;
   /** The set it is in, if any. */
   trackSet: TrackSet | undefined;
-  /** Every set in the session, which it can move into. */
+  /** The session's unpinned sets, which it can move into. */
   trackSets: readonly TrackSet[];
   onOpenSettings: (trackId: string) => void;
   /** Records its more-actions button, which takes focus when the row mounts again elsewhere. */
@@ -113,6 +113,7 @@ export function TrackRow(props: TrackRowProps) {
 function TrackActions({
   id,
   title,
+  pinned,
   trackSet,
   trackSets,
   onOpenSettings,
@@ -130,8 +131,9 @@ function TrackActions({
           label={label}
           close={close}
           others={trackSets.filter((other) => other !== trackSet)}
-          // A set that keeps its tracks lets none leave, and one that keeps them out lets none in.
-          locked={trackSet?.allowTrackTransfer === false}
+          // A pinned track, or one in a pinned set, stays where it is until unpinned. A set that
+          // keeps its tracks lets none leave, and one that keeps them out lets none in.
+          locked={pinned || trackSet?.allowTrackTransfer === false}
           inSet={trackSet !== undefined}
           onOpenSettings={() => onOpenSettings(id)}
           onMoveToSet={(trackSetId) => onMoveToSet(id, trackSetId)}

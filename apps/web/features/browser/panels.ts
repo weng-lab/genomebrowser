@@ -16,7 +16,8 @@ const FEATURE_DETAILS = "details/";
 export const browserTabs = {
   assist: "assist",
   downloadImage: "download-image",
-  manageTracks: "manage-tracks",
+  // Its id from when it was Sort tracks, so tabs saved then, and their last sort, still restore.
+  manageTracks: "sort-tracks",
   trackSettings: (trackId: string) => `${TRACK_SETTINGS}${trackId}`,
   trackSetSettings: (trackSetId: string) => `${TRACK_SET_SETTINGS}${trackSetId}`,
   featureDetails: (trackId: string) => `${FEATURE_DETAILS}${trackId}`,

@@ -114,9 +114,14 @@ export function removeTracks(
   const trackSets = state.trackSets.filter((trackSet) =>
     trackSet.trackIds.some((id) => leaving.has(id)),
   );
-  // A set that shrinks to one ungroups and shows its last track, so its members' visibility
-  // is kept as well as the removed tracks'.
-  const affected = new Set([...leaving, ...trackSets.flatMap(({ trackIds }) => trackIds)]);
+  // A set that shrinks to one ungroups and shows its last track, so that track's visibility is
+  // kept as well as the removed tracks'. Tracks in sets that stay keep theirs, so Undo leaves
+  // them as they are by then.
+  const affected = new Set(leaving);
+  for (const { trackIds: members } of trackSets) {
+    const staying = members.filter((id) => !leaving.has(id));
+    if (staying.length === 1) affected.add(staying[0]);
+  }
   const result = state.applyTrackChanges({ remove: tracks.map(({ base }) => base.id) });
   if (!result.ok) return result;
   return {
@@ -171,10 +176,7 @@ export function restoreTracks(
   const check = (result: TrackListResult) => {
     if (!result.ok) failures.push(result.error);
   };
-  for (const { trackId, setId } of rejoining)
-    check(
-      trackStore.getState().moveTrackItem({ kind: "track", id: trackId }, { trackSetId: setId }),
-    );
+  for (const { trackId, setId } of rejoining) check(rejoinTrackSet(trackStore, trackId, setId));
   // Back to the order they had, with tracks added since after them. A set's tracks stay
   // together, at its first track's place, such as one that gained a track since.
   const now = trackStore.getState().order;
@@ -200,6 +202,37 @@ export function restoreTracks(
         ok: false,
         error: `The tracks are back, but not all where they were: ${failures[0]}`,
       };
+}
+
+/**
+ * Puts a track Undo brought back into the set it left. Core keeps a pinned track out of a set,
+ * and any track out of a pinned set or one that keeps its tracks, so the move lifts the set's
+ * pin and lock and puts them back after. The track then pins with its set, as it is now.
+ */
+function rejoinTrackSet(
+  trackStore: TrackStoreInstance,
+  trackId: string,
+  trackSetId: string,
+): TrackListResult {
+  const state = trackStore.getState();
+  const trackSet = state.trackSets.find(({ id }) => id === trackSetId);
+  if (!trackSet) return { ok: false, error: "Its track set is no longer in the session." };
+  const pins = state.pinnedTrackIds;
+  const involved = new Set([trackId, ...trackSet.trackIds]);
+  const pinned = new Set(pins);
+  const setPinned = trackSet.trackIds.some((id) => pinned.has(id));
+  const locked = trackSet.allowTrackTransfer === false;
+  if (locked) {
+    const opened = state.updateTrackSet(trackSetId, { allowTrackTransfer: true });
+    if (!opened.ok) return opened;
+  }
+  const lifted = pins.some((id) => involved.has(id));
+  if (lifted) trackStore.getState().setPinnedTrackIds(pins.filter((id) => !involved.has(id)));
+  const moved = trackStore.getState().moveTrackItem({ kind: "track", id: trackId }, { trackSetId });
+  if (lifted)
+    trackStore.getState().setPinnedTrackIds(setPinned ? pins : pins.filter((id) => id !== trackId));
+  if (locked) trackStore.getState().updateTrackSet(trackSetId, { allowTrackTransfer: false });
+  return moved;
 }
 
 /** The titles of removed tracks as a notice names them: one by name, more by count. */

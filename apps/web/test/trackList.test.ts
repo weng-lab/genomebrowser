@@ -1,5 +1,5 @@
 import { getTrackBlocks } from "@weng-lab/genomebrowser";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 import {
   createTrackSet,
@@ -122,16 +122,66 @@ it("brings a track back on its own when its old set would hold only it", () => {
   expect(store.getState().order).toContain("genes");
 });
 
-it("says so when Undo brings tracks back but can't put one in its set", () => {
+it("puts a track back in a pinned set, or one that keeps its tracks, as the set was", () => {
   const store = trackStore();
   createTrackSet(store, "Genes", ["genes", "genes2", "genes3"]);
   const [set] = store.getState().trackSets;
+  store
+    .getState()
+    .setPinnedTrackIds([...store.getState().pinnedTrackIds, "genes", "genes2", "genes3"]);
+  store.getState().updateTrackSet(set.id, { allowTrackTransfer: false });
+  const before = layout(store);
+  const pins = store.getState().pinnedTrackIds;
+
   const result = removeTracks(store, ["genes2"]);
   if (!result.ok) throw new Error(result.error);
-  store.getState().updateTrackSet(set.id, { allowTrackTransfer: false });
+  expect(restoreTracks(store, result.removed)).toEqual({ ok: true });
+  expect(layout(store)).toEqual(before);
+  expect(store.getState().pinnedTrackIds).toEqual(pins);
+  expect(store.getState().trackSets[0].allowTrackTransfer).toBe(false);
+});
+
+it("puts a track back in a set unpinned since without pinning the set again", () => {
+  const store = trackStore();
+  createTrackSet(store, "Genes", ["genes", "genes2", "genes3"]);
+  store.getState().setPinnedTrackIds(["ruler", "genes", "genes2", "genes3"]);
+  const result = removeTracks(store, ["genes2"]);
+  if (!result.ok) throw new Error(result.error);
+  // Unpinning the set leaves the removed track's pin, which core keeps for it.
+  store.getState().setPinnedTrackIds(["ruler", "genes2"]);
+
+  expect(restoreTracks(store, result.removed)).toEqual({ ok: true });
+  expect(store.getState().pinnedTrackIds).toEqual(["ruler"]);
+  expect(store.getState().trackSets[0].trackIds).toContain("genes2");
+});
+
+it("leaves the visibility of tracks in a set that stays as it is by Undo", () => {
+  const store = trackStore();
+  createTrackSet(store, "Genes", ["genes", "genes2", "genes3"]);
+  store.getState().setTrackVisibility("genes2", false);
+  const result = removeTracks(store, ["genes"]);
+  if (!result.ok) throw new Error(result.error);
+  store.getState().setTrackVisibility("genes2", true);
+
+  expect(restoreTracks(store, result.removed)).toEqual({ ok: true });
+  expect(store.getState().hiddenTrackIds).toEqual([]);
+});
+
+it("says so when Undo brings tracks back but can't put one in its set", () => {
+  const store = trackStore();
+  createTrackSet(store, "Genes", ["genes", "genes2", "genes3"]);
+  const result = removeTracks(store, ["genes2"]);
+  if (!result.ok) throw new Error(result.error);
+  vi.spyOn(store.getState(), "moveTrackItem").mockReturnValue({
+    ok: false,
+    code: "INTERACTION_BLOCKED",
+    error: "No moving now.",
+  });
 
   const restored = restoreTracks(store, result.removed);
-  expect(restored.ok).toBe(false);
-  if (!restored.ok) expect(restored.error).toMatch(/^The tracks are back, but not all where/);
+  expect(restored).toEqual({
+    ok: false,
+    error: "The tracks are back, but not all where they were: No moving now.",
+  });
   expect(store.getState().order).toContain("genes2");
 });
