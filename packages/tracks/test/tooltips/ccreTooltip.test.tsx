@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CcreBigBedTooltip } from "../../src/ccre/tooltip";
 
 describe("cCRE BigBed tooltip", () => {
-  it("shows the classification and a title swatch using the row color", () => {
+  it("shows the classification's name and a title swatch using the row color", () => {
     const markup = renderToStaticMarkup(
       <CcreBigBedTooltip
         item={{
@@ -37,7 +37,8 @@ describe("cCRE BigBed tooltip", () => {
     expect(markup).toContain('fill="rgb(255,167,0)"');
     expect(markup).toContain("EH38E4064164");
     expect(markup).toContain("Classification");
-    expect(markup).toContain("pELS");
+    expect(markup).toContain("Proximal Enhancer");
+    expect(markup).not.toContain("pELS");
     expect(markup).toContain("chr12:53,322,310-53,322,659");
   });
 });
