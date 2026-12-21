@@ -27,6 +27,13 @@ Give docs, copy, tests, and the design gallery a quick pass; for docs, the main 
 - Shared config or lint policy widened beyond the PR's goal.
 - Code duplicating helpers already in `shared/` or sibling tracks/features, especially after merging `main` into a parallel branch.
 
+## Reporting findings
+
+- Cite a specific file and line as evidence for every finding. Read the implementation and callers instead of guessing from symbol or file names.
+- Start the review summary with a finding count (for example, `1 blocking, 2 non-blocking`) and state plainly when there is nothing to fix.
+- Flag the whole class of bug when a pattern repeats across the diff—listing every affected site—so the author or agent can fix all instances in one round.
+- Check existing review threads before commenting and do not repeat findings that are already posted (or resolved, unless new evidence contradicts them).
+
 ## Skip
 
 - Gaps named in **Risk** or tracked in a follow-up issue.
@@ -42,4 +49,11 @@ Give docs, copy, tests, and the design gallery a quick pass; for docs, the main 
 
 ## What people review
 
-People focus on what the review agent can't judge: whether the change is worth building, architecture/public API others will depend on, and the **Evidence** (screenshots, video, or before/after measurements) and **Risk** sections. Add a rule here only after the same comment comes up on two PRs; changes take effect after merge.
+People focus on what the review agent can't judge: whether the change is worth building, architecture/public API others will depend on, and the **Evidence** (screenshots, video, or before/after measurements) and **Risk** sections.
+
+## Maintaining this guide
+
+- Add a rule here only after the same comment comes up on two PRs; changes take effect after merge.
+- Keep this file for judgment calls. Promote recurring, mechanically checkable items in **Worth reporting** (such as state updates during render or widened lint/config policy) into lint rules or CI checks, then remove the prose rule.
+- Pair high-risk paths such as `.github/workflows/` and server/credential code with [.github/CODEOWNERS](.github/CODEOWNERS) and branch protection rather than relying on prose alone.
+- Audit separately that reviewers actually follow `REVIEW.md` (for example, via [previewing automated reviews](docs/contributing/verify.md#previewing-automated-reviews)). Periodically test whether older rules and pitfalls still catch real bugs, and prune any that no longer earn their keep.
