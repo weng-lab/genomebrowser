@@ -5,7 +5,7 @@ Saved regions and groups lets a user bookmark the current genomic view or custom
 ## Sub-features
 
 - `regions-add-current` saves the current browser view as a named highlight in the `Saved regions` list.
-- `regions-add-coordinates` saves a region by typing or pasting coordinates such as `chr12:53,380,001-53,395,000` into the one `Coordinates or gene` box, on any chromosome of the assembly; the chromosome's name may be in any case, such as `chrx`.
+- `regions-add-coordinates` saves a region by typing or pasting coordinates such as `chr12:53,380,001-53,395,000` (with `-`, en dash `–`, em dash `—`, or minus sign `−` between positions) into the one `Coordinates or gene` box, on any chromosome of the assembly; the chromosome's name may be in any case, such as `chrx`.
 - `regions-add-gene` saves a gene's span as a region from the same box: type a gene name, then choose it from the suggestions or Apply a name that matches one exactly. A blank region name takes the gene's name. Gene search needs `SCREEN_API_KEY` and is offered on hg38 and mm10; on other assemblies the button and box say `Coordinates` only.
 - `regions-jump` clicking a saved region row moves the genome browser to that region and marks the row `aria-current="location"`.
 - `regions-group` creates a colored group containing selected regions, collapses/expands it, and toggles group highlight visibility.

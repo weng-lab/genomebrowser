@@ -90,7 +90,7 @@ describe("RepeatMasker joined view", () => {
     expect(view.querySelector("text")).toBeNull();
     const tooltip = await dense.hover(block);
     expect(tooltip).toContain("24.2%");
-    expect(tooltip).toContain("chr1:11,503\u201311,676");
+    expect(tooltip).toContain("chr1:11,503-11,676");
     expect(tooltip).toContain("LINE");
     expect(
       (
