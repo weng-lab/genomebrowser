@@ -6,7 +6,8 @@ import { useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button";
 import { FormCard, FormCardActions } from "../../../../shared/ui/FormCard";
 import { TextField } from "../../../../shared/ui/TextField";
-import { isSearchOpen, RegionSearchFields, useRegionSearch } from "./RegionSearchFields";
+import { isSearchOpen, useRegionSearch } from "../useRegionSearch";
+import { RegionSearchFields } from "./RegionSearchFields";
 
 type AddRegionFormProps = {
   id: string;
