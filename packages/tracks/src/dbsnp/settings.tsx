@@ -1,11 +1,7 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import FormControl from "@mui/material/FormControl";
-import InputLabel from "@mui/material/InputLabel";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
 import Typography from "@mui/material/Typography";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import { maxDetailedRowsSchema } from "../shared/layout";
@@ -15,6 +11,7 @@ import {
   TrackSettingsColorField,
   TrackSettingsFieldRow,
   TrackSettingsLayout,
+  TrackSettingsMultiSelectField,
   TrackSettingsNumberField,
   TrackSettingsSection,
   TrackSettingsSelectField,
@@ -80,10 +77,10 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
         <TrackRowHeightSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="Labels and frequency">
-        <MultipleOptions
+        <TrackSettingsMultiSelectField
           label="Variant labels"
           value={config.labels}
-          options={labelOptions}
+          options={Object.entries(labelOptions)}
           onChange={(labels) => {
             change({ labels: labels.map((label) => labelParts.parse(label)) });
           }}
@@ -110,28 +107,29 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
           Zero clears the frequency filter. A positive minimum excludes variants without data for
           the selected source.
         </Typography>
-        <MultipleOptions
+        <TrackSettingsMultiSelectField
           label="Variant classes"
           value={config.classes}
-          options={classLabels}
+          options={Object.entries(classLabels)}
           onChange={(classes) => {
             change({ classes: classes.map((value) => variantClasses.parse(value)) });
           }}
         />
-        <MultipleOptions
+        <TrackSettingsMultiSelectField
           label="Functional consequences"
           value={config.consequences.map(String)}
-          options={Object.fromEntries(
-            Array.from(consequenceInfo, ([id, { label }]) => [id, label]),
-          )}
+          options={Array.from(consequenceInfo, ([id, { label }]) => [String(id), label])}
           onChange={(values) => {
             change({ consequences: values.map(Number) });
           }}
         />
-        <MultipleOptions
+        <TrackSettingsMultiSelectField
           label="Variant properties"
           value={config.properties}
-          options={{ ...propertyLabels, multiallelic: "Multiple alternate alleles" }}
+          options={Object.entries({
+            ...propertyLabels,
+            multiallelic: "Multiple alternate alleles",
+          })}
           onChange={(properties) => {
             change({ properties });
           }}
@@ -239,40 +237,5 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
       </Button>
       {error && <Alert severity="error">{error}</Alert>}
     </TrackSettingsLayout>
-  );
-}
-
-function MultipleOptions({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string[];
-  options: Record<string, string>;
-  onChange: (value: string[]) => void;
-}) {
-  const labelId = useId();
-  return (
-    <FormControl size="small" fullWidth>
-      <InputLabel id={labelId}>{label}</InputLabel>
-      <Select<string[]>
-        multiple
-        labelId={labelId}
-        label={label}
-        value={value}
-        onChange={(event) => {
-          const selected = event.target.value;
-          onChange(typeof selected === "string" ? selected.split(",") : selected);
-        }}
-      >
-        {Object.entries(options).map(([id, label]) => (
-          <MenuItem key={id} value={id}>
-            {label}
-          </MenuItem>
-        ))}
-      </Select>
-    </FormControl>
   );
 }

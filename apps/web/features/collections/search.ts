@@ -50,6 +50,7 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   "problematic-regions": { kind: "Problematic regions", fileType: "BigBed" },
   dgv: { kind: "Structural variants", fileType: "BigBed" },
   gwas: { kind: "GWAS Catalog", fileType: "BigBed" },
+  hgnc: { kind: "Gene annotation", fileType: "BigBed" },
   "ucsc-annotations": { kind: "Repeat annotations", fileType: "BigBed" },
   bam: { kind: "Alignments", fileType: "BAM" },
   methylc: { kind: "Methylation", fileType: "BigWig" },

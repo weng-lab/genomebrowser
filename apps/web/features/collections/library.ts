@@ -142,6 +142,14 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         addsAsTrackSet: true,
         load: () => import("./library/ncbi-refseq.json"),
       },
+      {
+        id: "hgnc",
+        assembly: "hg38",
+        name: "HGNC",
+        description: "HUGO Gene Nomenclature annotations and database identifiers for human genes.",
+        trackCount: 1,
+        load: () => import("./library/hgnc.json"),
+      },
     ],
   },
   {
