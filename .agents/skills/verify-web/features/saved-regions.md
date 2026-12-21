@@ -10,6 +10,7 @@ Saved regions and groups lets a user bookmark the current genomic view or custom
 - `regions-jump` clicking a saved region row moves the genome browser to that region and marks the row `aria-current="location"`.
 - `regions-group` creates a colored group containing selected regions, collapses/expands it, and toggles group highlight visibility.
 - `regions-delete` deletes a single region, a group with its regions, or all regions via confirmation dialog.
+- `regions-agent-control` closes any open menu, submenu, confirmation dialog, custom color picker, or gene suggestion dropdown in `Regions` when an agent takes browser control (and keeps them closed on release) while preserving the list scroll position and half-filled `Add region` or `New group` forms.
 
 ## How to get to it (user POV)
 
@@ -33,6 +34,7 @@ Preconditions:
 - **Create, collapse, and hide a group.** Open `Add group`: `verify-web.mjs browser find role button click --name "Add group" --exact`. Name it `Regulatory`: `verify-web.mjs browser find role textbox fill --name "Group name" "Regulatory"`. Check `Promoter A` and `Enhancer B` from the `Add regions` checkboxes (locate via `verify-web.mjs browser snapshot -i`), then click `verify-web.mjs browser find role button click --name "Create group"`. Confirm the `Regulatory` group header shows count `2` with both regions underneath. Click `verify-web.mjs browser find role button click --name "Hide highlights in Regulatory" --exact` and confirm both rows append `· Hidden`.
 - **Confirm persistence.** Wait for `All changes saved` (`verify-web.mjs browser wait --text "All changes saved"`), reload (`verify-web.mjs browser reload`), and confirm the `Regulatory` group and both hidden regions persist.
 - **Delete all regions.** Click `verify-web.mjs browser find role button click --name "Delete all regions"`, confirm the `Delete all regions?` dialog opens, and click `verify-web.mjs browser find role button click --name "Delete all"`. Confirm `No regions yet` returns and `Delete all regions` becomes disabled.
+- **Agent control dismissal without resetting forms.** Open an `Add region` or `New group` form with draft text and open an overlay (such as `Actions for region <name>` → `Move to group`, `Actions for group <name>`, `Delete all regions`, or the custom color `+` picker). Call `take_control` over `/api/mcp` and confirm the open menus/dialogs/popovers close immediately while the draft form and list scroll position remain intact. Call `release_control` and confirm the dismissed overlays stay closed while the draft form is still editable.
 - **Proof.** Capture a `.webm` recording of the add/group/hide/delete flow or screenshots before and after grouping: `verify-web.mjs screenshot regions/grouped`, `verify-web.mjs snapshot regions/grouped`, and `verify-web.mjs screenshot regions/cleared`.
 
 ## Gotchas

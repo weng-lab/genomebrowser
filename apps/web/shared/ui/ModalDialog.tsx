@@ -6,16 +6,9 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import type { SxProps, Theme } from "@mui/material/styles";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { IconButton } from "./IconButton";
+import { useDismissOverlay } from "./OverlayDismissalBoundary";
 import { dialogActionsSx, dialogFieldsSx, tokens } from "./tokens";
 
 export type ModalDialogProps = {
@@ -45,22 +38,22 @@ export type ModalDialogProps = {
 };
 
 /** Whether the form inside a `ModalDialog` is busy, which `useDialogBusy` sets. */
-const DialogBusyContext = createContext<RefObject<boolean> | undefined>(undefined);
+const DialogBusyContext = createContext<((busy: boolean) => void) | undefined>(undefined);
 
 /**
- * Keeps the `ModalDialog` around the caller open while `busy`: Escape and backdrop clicks leave it
- * as it is, as while a save that can't be called back is in flight. `DialogForm` uses it while
- * submitting.
+ * Keeps the `ModalDialog` around the caller open while `busy`: Escape, backdrop clicks, and
+ * `OverlayDismissalBoundary` leave it as it is, as while a save that can't be called back is
+ * in flight. `DialogForm` uses it while submitting.
  */
 export function useDialogBusy(busy: boolean) {
-  const busyRef = useContext(DialogBusyContext);
+  const setBusy = useContext(DialogBusyContext);
   useEffect(() => {
-    if (!busyRef) return;
-    busyRef.current = busy;
+    if (!setBusy) return;
+    setBusy(busy);
     return () => {
-      busyRef.current = false;
+      setBusy(false);
     };
-  }, [busyRef, busy]);
+  }, [setBusy, busy]);
 }
 
 /**
@@ -99,6 +92,65 @@ export function ModalDialogLayout({
   );
 }
 
+const primaryHeaderSx = {
+  alignItems: "center",
+  bgcolor: "primary.dark",
+  color: "primary.contrastText",
+  display: "flex",
+  fontWeight: 700,
+  justifyContent: "space-between",
+  py: 1.25,
+  pr: 1,
+} as const;
+
+function TitledDialogBody({
+  title,
+  titleId,
+  primaryHeader,
+  closeLabel,
+  onClose,
+  stackedContent,
+  contentSx,
+  actions,
+  children,
+}: {
+  title: ReactNode;
+  titleId: string;
+  primaryHeader: boolean;
+  closeLabel: string;
+  onClose: () => void;
+  stackedContent: boolean;
+  contentSx?: SxProps<Theme>;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <DialogTitle id={titleId} sx={primaryHeader ? primaryHeaderSx : undefined}>
+        {title}
+        {primaryHeader && (
+          <IconButton label={closeLabel} tone="onPrimary" onClick={onClose}>
+            <CloseIcon />
+          </IconButton>
+        )}
+      </DialogTitle>
+      <DialogContent
+        sx={[
+          ...(stackedContent ? [dialogFieldsSx] : []),
+          ...(Array.isArray(contentSx) ? contentSx : contentSx ? [contentSx] : []),
+        ]}
+      >
+        {children}
+      </DialogContent>
+      {actions && (
+        <DialogActions disableSpacing sx={dialogActionsSx}>
+          {actions}
+        </DialogActions>
+      )}
+    </>
+  );
+}
+
 /**
  * The shared modal dialog shell: rounded surface (`tokens.radius.overlay`), consistent title,
  * content, and footer spacing.
@@ -123,65 +175,40 @@ export function ModalDialog({
 }: ModalDialogProps) {
   const generatedTitleId = useId();
   const titleId = explicitTitleId ?? generatedTitleId;
-  const primaryHeader = headerTone === "primary";
-  const busy = useRef(false);
+  const [busy, setBusy] = useState(false);
   const close = () => {
-    if (!busy.current) onClose();
+    if (!busy) onClose();
   };
+  const dismissed = useDismissOverlay(open && !busy, close);
+  const dismissNow = dismissed && !busy;
 
   return (
     <Dialog
-      open={open}
+      open={open && !dismissNow}
       onClose={close}
+      disableRestoreFocus={dismissNow}
       maxWidth={maxWidth}
       fullWidth={fullWidth}
       aria-labelledby={title ? titleId : undefined}
       slotProps={{
-        paper: { sx: { borderRadius: tokens.radius.overlay } },
+        paper: { inert: dismissNow, sx: { borderRadius: tokens.radius.overlay } },
         ...(onExited ? { transition: { onExited } } : {}),
       }}
     >
-      <DialogBusyContext value={busy}>
+      <DialogBusyContext value={setBusy}>
         {title ? (
-          <>
-            <DialogTitle
-              id={titleId}
-              sx={
-                primaryHeader
-                  ? {
-                      alignItems: "center",
-                      bgcolor: "primary.dark",
-                      color: "primary.contrastText",
-                      display: "flex",
-                      fontWeight: 700,
-                      justifyContent: "space-between",
-                      py: 1.25,
-                      pr: 1,
-                    }
-                  : undefined
-              }
-            >
-              {title}
-              {primaryHeader && (
-                <IconButton label={closeLabel} tone="onPrimary" onClick={close}>
-                  <CloseIcon />
-                </IconButton>
-              )}
-            </DialogTitle>
-            <DialogContent
-              sx={[
-                ...(stackedContent ? [dialogFieldsSx] : []),
-                ...(Array.isArray(contentSx) ? contentSx : contentSx ? [contentSx] : []),
-              ]}
-            >
-              {children}
-            </DialogContent>
-            {actions && (
-              <DialogActions disableSpacing sx={dialogActionsSx}>
-                {actions}
-              </DialogActions>
-            )}
-          </>
+          <TitledDialogBody
+            title={title}
+            titleId={titleId}
+            primaryHeader={headerTone === "primary"}
+            closeLabel={closeLabel}
+            onClose={close}
+            stackedContent={stackedContent}
+            contentSx={contentSx}
+            actions={actions}
+          >
+            {children}
+          </TitledDialogBody>
         ) : (
           children
         )}

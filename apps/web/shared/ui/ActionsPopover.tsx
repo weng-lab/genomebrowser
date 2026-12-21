@@ -3,6 +3,7 @@
 import Popover from "@mui/material/Popover";
 import { useId, useState, type ReactNode, type Ref } from "react";
 import { MoreActionsButton } from "./MoreActionsButton";
+import { useOverlayDismissed } from "./OverlayDismissalBoundary";
 import { tokens } from "./tokens";
 
 export type ActionsPopoverProps = {
@@ -24,7 +25,10 @@ export type ActionsPopoverProps = {
  */
 export function ActionsPopover({ label, buttonRef, children }: ActionsPopoverProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const dismissed = useOverlayDismissed();
+  if (dismissed && anchor !== null) setAnchor(null);
   const popoverId = useId();
+  const open = anchor !== null && !dismissed;
   const close = () => setAnchor(null);
   return (
     <>
@@ -32,13 +36,16 @@ export function ActionsPopover({ label, buttonRef, children }: ActionsPopoverPro
         ref={buttonRef}
         label={label}
         popup="dialog"
-        controls={anchor ? popoverId : undefined}
-        onClick={(event) => setAnchor(event.currentTarget)}
+        controls={open ? popoverId : undefined}
+        onClick={(event) => {
+          if (!dismissed) setAnchor(event.currentTarget);
+        }}
       />
       <Popover
-        open={anchor !== null}
+        open={open}
         anchorEl={anchor}
         onClose={close}
+        disableRestoreFocus={dismissed}
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
         transformOrigin={{ vertical: "top", horizontal: "left" }}
         slotProps={{
@@ -46,6 +53,7 @@ export function ActionsPopover({ label, buttonRef, children }: ActionsPopoverPro
             id: popoverId,
             role: "dialog",
             "aria-label": label,
+            inert: dismissed,
             sx: { width: 300, borderRadius: tokens.radius.overlay },
           },
         }}
