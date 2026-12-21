@@ -4,7 +4,7 @@ import type { TrackDetailsComponent } from "@weng-lab/genomebrowser";
 import { FeatureDetailsDialog } from "../shared/FeatureDetailsDialog";
 import { DetailsFields, FeatureDetailsPane } from "../shared/featureDetails";
 import { TrackTooltip } from "../shared/tooltips";
-import { regionLocation, regionName, regionTitle } from "./presentation";
+import { regionLocation, regionTitle } from "./presentation";
 import type { ProblematicRegion, ProblematicRegionsConfig } from "./schema";
 
 const descriptions = {
@@ -22,7 +22,7 @@ function regionRows(item: ProblematicRegion) {
 }
 
 export function ProblematicRegionTooltip({ item }: { item: ProblematicRegion }) {
-  return <TrackTooltip title={regionName(item)} rows={regionRows(item)} />;
+  return <TrackTooltip title={regionTitle(item)} rows={regionRows(item)} />;
 }
 
 function RegionDetails({

@@ -115,7 +115,20 @@ it.each([
   },
 );
 
-it("changes color without another read and reports BED length in hover and host details", async () => {
+it("uses the displayed location as the tooltip title for an unnamed region", async () => {
+  const view = await mountTrack({
+    module: problematicRegionsModule,
+    track: { base, config },
+    data: { kind: "items", items: [{ ...lowMappability, start: 500, end: 501, name: "" }] },
+    assembly: hg38,
+    region,
+  });
+  const mark = view.content.querySelector('[aria-label="chr1:501–501"]')!;
+  const tooltip = await view.hover(mark);
+  expect(tooltip.match(/chr1:501–501/g)).toHaveLength(2);
+});
+
+it("refetches on dataset changes, recolors without reading, and shows feature details", async () => {
   const requests = serveRanges(() =>
     singleRecordBigBed([lowMappability.name], { standardColumns: 4, autoSql: schema }),
   );
@@ -123,8 +136,9 @@ it("changes color without another read and reports BED length in hover and host 
   document.body.append(details);
   onTestFinished(() => details.remove());
   const onOpen = vi.fn<FeatureDetailsHost["onOpen"]>();
+  const fetch = vi.fn(problematicRegionsModule.fetch);
   const view = await mountTrack({
-    module: problematicRegionsModule,
+    module: { ...problematicRegionsModule, fetch },
     track: { base, config },
     assembly: hg38,
     region,
@@ -145,4 +159,8 @@ it("changes color without another read and reports BED length in hover and host 
   await view.update({ base: { color: "#123456" } });
   expect(view.content.querySelector('rect[fill="#123456"]')).not.toBeNull();
   expect(requests).toHaveBeenCalledTimes(reads);
+  const fetches = fetch.mock.calls.length;
+  await view.update({ config: { dataset: "grcExclusions" } });
+  expect(fetch).toHaveBeenCalledTimes(fetches + 1);
+  expect(fetch.mock.lastCall?.[0].track.config.dataset).toBe("grcExclusions");
 });

@@ -16,7 +16,7 @@ export const problematicRegionsDefaults = {
 
 export const problematicRegionsConfigSchema = z.object({
   url: fetchOnChange(httpUrlSchema),
-  dataset: z.enum(problematicRegionDatasets),
+  dataset: fetchOnChange(z.enum(problematicRegionDatasets)),
   rowHeight: rowHeightSchema.default(problematicRegionsDefaults.rowHeight),
   maxRows: maxRowsSchema.default(problematicRegionsDefaults.maxRows),
 });

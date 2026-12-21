@@ -7,7 +7,7 @@ In the web app, open **Add tracks → Library → UCSC → Problematic Regions**
 | `encBlacklist`  | [ENCODE Blacklist V2](https://hgdownload.soe.ucsc.edu/gbdb/hg38/problematic/encBlacklist.bb) | High Signal Region and Low Mappability                       |
 | `grcExclusions` | [GRC Exclusions](https://hgdownload.soe.ucsc.edu/gbdb/hg38/problematic/grcExclusions.bb)     | Exclusion names from the source, such as `false_duplication` |
 
-Each file uses BED4 with fields `chrom`, `chromStart`, `chromEnd`, and `name`. The reader validates the field count and ordered AutoS`L field names. Both tracks use black by default. Pack and Full include labels where they fit. Squish uses compact rows, and Dense puts the intervals in one row. Hover or select an interval for its coordinates and length. The details link to the source and UCSC documentation. Coordinates are displayed as 1-based inclusive.
+Each file uses BED4 with fields `chrom`, `chromStart`, `chromEnd`, and `name`. The reader validates the field count and ordered `AutoSQL` field names. Both tracks use black by default. Pack and Full include labels where they fit. Squish uses compact rows, and Dense puts the intervals in one row. Hover or select an interval for its coordinates and length. The details link to the source and UCSC documentation. Coordinates are displayed as 1-based inclusive.
 
 The GRC source includes contamination annotations on alternate and unplaced contigs, outside the built-in hg38 chromosome list.
 

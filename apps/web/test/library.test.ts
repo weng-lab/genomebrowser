@@ -12,6 +12,7 @@ import { librarySearchSchema } from "../features/collections/librarySearch";
 import { createLibrarySearches } from "../features/collections/server/librarySearch";
 import { checkTracksFromUrls } from "../features/browser/urlTracks";
 import { trackFile } from "../features/collections/trackFile";
+import { findLibraryOnlyTrack } from "../features/collections/libraryOnlyTracks";
 import { GET as searchLibraryRoute } from "../app/api/library/search/route";
 
 type LibraryFile = {
@@ -96,6 +97,7 @@ describe("Library", () => {
   it("adds both hg38 Problematic Regions tracks as a set through UCSC Library only", async () => {
     expect(libraryCollections("hg38").find(({ id }) => id === "problematic")).toMatchObject({
       group: { id: "ucsc" },
+      libraryOnly: true,
       trackCount: 2,
       addsAsTrackSet: true,
     });
@@ -116,14 +118,49 @@ describe("Library", () => {
     expect(tracks.map(({ entry }) => entry.config)).toEqual(
       datasets.map((dataset, index) => ({ dataset, url: requests[index].url })),
     );
-    const result = await checkTracksFromUrls(requests, new AbortController().signal);
+    const signal = new AbortController().signal;
+    const library = { assembly: "hg38", findTrack: findLibraryOnlyTrack };
+    const result = await checkTracksFromUrls(requests, signal, library);
+    const href = "/collections/library/ucsc/problematic";
     expect(result).toMatchObject({
       ok: false,
       failures: [
-        { index: 0, code: "LIBRARY_TRACK" },
-        { index: 1, code: "LIBRARY_TRACK" },
+        {
+          index: 0,
+          code: "LIBRARY_TRACK",
+          libraryTrack: { id: "problematic::encBlacklist", href },
+        },
+        {
+          index: 1,
+          code: "LIBRARY_TRACK",
+          libraryTrack: { id: "problematic::grcExclusions", href },
+        },
       ],
     });
+
+    const mirror = new URL(requests[0].url);
+    mirror.hostname = "genome.ucsc.edu";
+    mirror.search = "?download=1";
+    await expect(findLibraryOnlyTrack(mirror, "hg38")).resolves.toMatchObject({
+      id: "problematic::encBlacklist",
+      href,
+    });
+    const otherAssembly = await checkTracksFromUrls([requests[0]], signal, {
+      ...library,
+      assembly: "mm10",
+    });
+    expect(otherAssembly).toMatchObject({
+      ok: false,
+      failures: [{ libraryTrack: { assembly: "hg38" } }],
+    });
+    expect(otherAssembly).not.toMatchObject({
+      error: expect.stringContaining("add_collection_tracks"),
+    });
+
+    const { tracks: dgv } = await readLibraryCollection("dgv-plus");
+    const dgvUrl = dgv[0].entry.config.url;
+    if (typeof dgvUrl !== "string") throw new Error("The DGV Library entry needs a URL.");
+    await expect(findLibraryOnlyTrack(new URL(dgvUrl), "hg38")).resolves.toBeUndefined();
   });
 
   it("names a methylC track's file by all of its files, so swapped strands show other data", async () => {
