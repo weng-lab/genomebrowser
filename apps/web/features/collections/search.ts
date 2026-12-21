@@ -51,6 +51,7 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   dgv: { kind: "Structural variants", fileType: "BigBed" },
   gwas: { kind: "GWAS Catalog", fileType: "BigBed" },
   hgnc: { kind: "Gene annotation", fileType: "BigBed" },
+  gnomad: { kind: "gnomAD", fileType: "BigBed" },
   "ucsc-annotations": { kind: "Repeat annotations", fileType: "BigBed" },
   bam: { kind: "Alignments", fileType: "BAM" },
   methylc: { kind: "Methylation", fileType: "BigWig" },

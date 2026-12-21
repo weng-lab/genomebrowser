@@ -46,6 +46,10 @@ PostgreSQL holds the authoritative session. Tabs send their edits as section pat
 
 In an hg38 session, open **Tracks** › **Library** › **UCSC** › **DGV Structural Variation** and choose **Add all 3 tracks**. The set contains the merged regions, supporting variants, and Gold Standard variants. Each track has its own display, variant filter, and color settings. Select a variant to inspect the available study and sample information.
 
+## gnomAD
+
+In an hg38 session, open **Add tracks** › **Library** › **UCSC**, then choose **Add all 5 tracks** on the **gnomAD** card. The set contains Exomes, Genomes, Rare CNV Variants, Transcript LoF, and Transcript Missense. Use each track's settings for its display, labels, and filters, and select an annotation for details. The Add custom tracks dialog directs these predefined sources to the Library.
+
 ## GWAS Catalog track
 
 GWAS Catalog is supplied through the Library with a predefined hg38 data source. In an hg38 session, open **Tracks** › **Library** › **UCSC** › **GWAS Catalog** and add the track. Hover an association for its trait and p-value, or select it for study details. The track uses a [BigBed converted from the UCSC hg38 table](../../tools/gwas-catalog-to-bigbed/README.md).

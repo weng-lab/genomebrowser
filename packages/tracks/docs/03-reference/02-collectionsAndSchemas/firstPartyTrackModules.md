@@ -1,6 +1,6 @@
 # firstPartyTrackModules
 
-`firstPartyTrackModules` is a readonly tuple of [track modules](../01-trackModules/README.md). It contains Ruler, dynseq, BigBed, BigWig, BulkBed, CAVE, cCRE BigBed, Gene, MethylC, BAM, RepeatMasker, ClinGen, ClinVar, dbSNP, GWAS Catalog, DGV Structural Variation, UCSC assembly and repeat annotations, HGNC, and Problematic Regions in that order.
+`firstPartyTrackModules` is a readonly tuple of [track modules](../01-trackModules/README.md). It contains Ruler, dynseq, BigBed, BigWig, BulkBed, CAVE, cCRE BigBed, Gene, MethylC, BAM, RepeatMasker, ClinGen, ClinVar, dbSNP, GWAS Catalog, DGV Structural Variation, UCSC assembly and repeat annotations, HGNC, Problematic Regions, and gnomAD in that order.
 
 ```ts
 import { createTrackStore } from "@weng-lab/genomebrowser";

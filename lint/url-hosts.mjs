@@ -31,6 +31,8 @@ export const knownHosts = new Set([
   "www.genenames.org",
   "www.ensembl.org",
   "www.uniprot.org",
+  // gnomAD variant and transcript details
+  "gnomad.broadinstitute.org",
   // NHGRI-EBI GWAS Catalog
   "www.ebi.ac.uk",
   // ClinVar variation details

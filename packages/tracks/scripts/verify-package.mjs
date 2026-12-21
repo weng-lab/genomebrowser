@@ -35,6 +35,7 @@ const tracks = [
   { name: "ucsc-annotations", module: "ucscAnnotationModule" },
   { name: "hgnc", module: "hgncModule" },
   { name: "problematic-regions", module: "problematicRegionsModule" },
+  { name: "gnomad", module: "gnomadModule", helpers: ["gnomadDatasetUrls"] },
 ];
 const trackNames = tracks.map(({ name }) => name);
 

@@ -19,6 +19,7 @@ export type TrackSettingsRangeFieldsProps = RangeLabels &
   (
     | {
         mode: "independent";
+        allowEqual?: boolean;
         range: RangeOverride | undefined;
         onCommit: (range: RangeOverride | undefined) => TrackMutationResult;
       }
@@ -37,7 +38,12 @@ export function TrackSettingsRangeFields(props: TrackSettingsRangeFieldsProps) {
   const controller = useDraftController<RangeValues, RangeOverride | undefined>({
     value: props.range,
     toRaw: toRangeValues,
-    validate: (values) => validateRange(values, props.mode ?? "complete"),
+    validate: (values) =>
+      validateRange(
+        values,
+        props.mode ?? "complete",
+        props.mode === "independent" && props.allowEqual,
+      ),
     isEqual: rangesAreEqual,
     onCommit: (range) => {
       if (props.mode === "independent") return props.onCommit(range);
@@ -120,6 +126,7 @@ function toRangeValues(range: RangeOverride | undefined): RangeValues {
 function validateRange(
   values: RangeValues,
   mode: "complete" | "independent",
+  allowEqual: boolean | undefined,
 ): DraftValidation<RangeOverride | undefined> {
   const minimumIsBlank = values.min.trim() === "";
   const maximumIsBlank = values.max.trim() === "";
@@ -134,8 +141,17 @@ function validateRange(
   const maximum = maximumIsBlank ? undefined : parseFiniteNumber(values.max);
   if (maximum && !maximum.ok) return { ok: false, error: `Maximum: ${maximum.error}` };
 
-  if (minimum && maximum && minimum.value >= maximum.value) {
-    return { ok: false, error: "Minimum must be less than maximum." };
+  if (
+    minimum &&
+    maximum &&
+    (allowEqual ? minimum.value > maximum.value : minimum.value >= maximum.value)
+  ) {
+    return {
+      ok: false,
+      error: allowEqual
+        ? "Minimum must be less than or equal to maximum."
+        : "Minimum must be less than maximum.",
+    };
   }
 
   return {

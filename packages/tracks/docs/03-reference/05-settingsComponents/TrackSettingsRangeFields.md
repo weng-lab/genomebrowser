@@ -37,13 +37,14 @@ The range is optional in both modes. Selecting **Use automatic range** commits `
 
 ### Independent mode
 
-| Prop       | Type                                                                          | Default  | Description                                                      |
-| ---------- | ----------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------- |
-| `mode`     | `"independent"`                                                               | Required | Allows either bound to be omitted independently.                 |
-| `range`    | `{ min?: number; max?: number } \| undefined`                                 | Required | Current accepted override. `min`, `max`, or both may be present. |
-| `onCommit` | `(range: { min?: number; max?: number } \| undefined) => TrackMutationResult` | Required | Submits independent overrides or automatic range.                |
+| Prop         | Type                                                                          | Default  | Description                                                      |
+| ------------ | ----------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------- |
+| `mode`       | `"independent"`                                                               | Required | Allows either bound to be omitted independently.                 |
+| `allowEqual` | `boolean`                                                                     | `false`  | Allows the same value for both bounds.                           |
+| `range`      | `{ min?: number; max?: number } \| undefined`                                 | Required | Current accepted override. `min`, `max`, or both may be present. |
+| `onCommit`   | `(range: { min?: number; max?: number } \| undefined) => TrackMutationResult` | Required | Submits independent overrides or automatic range.                |
 
-Every entered bound must be finite. When both are present, minimum must be less than maximum. In complete mode, filling only one bound produces an error.
+Every entered bound must be finite. When both are present, minimum must be less than maximum unless `allowEqual` is enabled. In complete mode, filling only one bound produces an error.
 
 ## Commit behavior
 

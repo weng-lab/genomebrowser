@@ -206,6 +206,17 @@ const settingsFixtures: Record<
       readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
     },
   },
+  gnomad: {
+    input: {
+      base: { id: "gnomad", title: "gnomAD" },
+      config: { url: "https://example.test/gnomad.bb", dataset: "gnomadExomesVariantsV4_1" },
+    },
+    contract: {
+      kind: "variable-row",
+      nextRowHeight: 16,
+      readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
+    },
+  },
   "problematic-regions": {
     input: {
       base: { id: "encBlacklist", title: "ENCODE Blacklist V2", height: 14 },

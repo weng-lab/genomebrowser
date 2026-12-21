@@ -92,6 +92,10 @@
       "types": "./dist/src/dgv/index.d.ts",
       "import": "./dist/dgv.js"
     },
+    "./gnomad": {
+      "types": "./dist/src/gnomad/index.d.ts",
+      "import": "./dist/gnomad.js"
+    },
     "./hgnc": {
       "types": "./dist/src/hgnc/index.d.ts",
       "import": "./dist/hgnc.js"

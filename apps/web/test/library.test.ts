@@ -1,13 +1,16 @@
 import { readdirSync } from "node:fs";
 import { validateTrackCollection } from "@weng-lab/genomebrowser";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
+import { gnomadDatasetUrls } from "@weng-lab/genomebrowser-tracks/gnomad";
 import { describe, expect, it } from "vitest";
+import { urlTrackTypeSchema } from "../features/browser/urlTrackTypes";
 import {
   libraryCollections,
   libraryTrackSetTitle,
   loadLibraryFile,
   readLibraryCollection,
 } from "../features/collections/library";
+import { matchesWords } from "../features/collections/search";
 import { librarySearchSchema } from "../features/collections/librarySearch";
 import { createLibrarySearches } from "../features/collections/server/librarySearch";
 import { checkTracksFromUrls } from "../features/browser/urlTracks";
@@ -47,6 +50,45 @@ describe("Library", () => {
         trackCount: read.tracks.length,
       });
     }
+  });
+
+  it("offers exactly five predefined hg38 gnomAD sources under UCSC", async () => {
+    expect(libraryCollections("hg38").find(({ id }) => id === "gnomad")).toMatchObject({
+      group: { id: "ucsc" },
+      trackCount: 5,
+    });
+    expect(libraryCollections("mm10").some(({ id }) => id === "gnomad")).toBe(false);
+    const { tracks } = await readLibraryCollection("gnomad");
+    const ids = Object.keys(gnomadDatasetUrls);
+    expect(tracks.map(({ id }) => id)).toEqual(ids.map((id) => `gnomad::${id}`));
+    expect(
+      tracks.map(({ entry }) => {
+        const { dataset, url } = entry.config as { dataset: string; url: string };
+        return { dataset, url };
+      }),
+    ).toEqual(Object.entries(gnomadDatasetUrls).map(([dataset, url]) => ({ dataset, url })));
+    expect(tracks.every(({ entry }) => matchesWords(entry, ["gnomad", "bigbed"]))).toBe(true);
+    expect(libraryTrackSetTitle(tracks.map(({ id }) => id))).toBe("gnomAD");
+    expect(libraryTrackSetTitle(tracks.slice(1).map(({ id }) => id))).toBeUndefined();
+  });
+
+  it("routes predefined gnomAD URLs to the Library rather than the custom add flow", async () => {
+    expect(urlTrackTypeSchema.safeParse("gnomad").success).toBe(false);
+    const requests = Object.values(gnomadDatasetUrls).map((url) => ({
+      url: `${url}?version=test`,
+    }));
+    await expect(
+      checkTracksFromUrls(requests, new AbortController().signal, {
+        assembly: "hg38",
+        findTrack: findLibraryOnlyTrack,
+      }),
+    ).resolves.toMatchObject({
+      ok: false,
+      failures: Object.keys(gnomadDatasetUrls).map((id) => ({
+        code: "LIBRARY_TRACK",
+        libraryTrack: { id: `gnomad::${id}`, href: "/collections/library/ucsc/gnomad" },
+      })),
+    });
   });
 
   it("offers HGNC as a standalone hg38 annotation under UCSC", async () => {

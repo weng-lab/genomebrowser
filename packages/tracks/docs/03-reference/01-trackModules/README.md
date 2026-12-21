@@ -23,6 +23,7 @@ BAM, BigBed, BulkBed, cCRE BigBed, ClinGen, ClinVar, dbSNP, Gene, GWAS Catalog, 
 - [DGV Structural Variation](dgv.md) shows merged, supporting, and Gold Standard hg38 variants.
 - [HGNC](hgnc.md) shows human gene nomenclature, locus types, and external identifiers.
 - [Problematic Regions](problematicRegions.md) shows hg38 ENCODE Blacklist V2 and GRC Exclusions.
+- [gnomAD](gnomad.md) shows hg38 exome and genome variants, rare CNVs, and transcript constraint.
 - [GWAS Catalog](gwas.md) shows hg38 study associations with trait and publication details.
 - [UCSC assembly and repeat annotations](ucscAnnotations.md) reads Simple Repeats, Gaps, and Segmental Duplications as typed BigBeds.
 - [RepeatMasker](repeatMasker.md): switch between standard annotations and joined models within one track.
