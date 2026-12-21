@@ -572,17 +572,23 @@ export const quoted = (item: object) => \`kind\` in item;
     write(
       "packages/core/test/vitestTuning.test.tsx",
       [
-        "declare function test(name: string, fn: () => void): void;",
-        "declare namespace test { function expectResult(value: unknown): void; }",
-        "declare function expect(value: unknown, message?: string): { toBe(v: unknown): void };",
+        'import { expect, it, test, vi } from "vitest";',
         "declare function expectFetchCounts(count: number): void;",
-        "declare const vi: { fn(impl?: (x: number) => number): unknown };",
+        "declare function noOp(): void;",
         'test("recognizes custom assertion helpers and optional expect message", () => {',
         "  const spy = vi.fn((x: number) => x + 1);",
+        "  expect(spy).toBeDefined();",
         '  if (spy) expect(spy, "optional failure message").toBe(spy);',
         "});",
         'test("helper assertion", () => { expectFetchCounts(1); });',
-        'test("namespaced helper assertion", () => { test.expectResult(1); });',
+        'it("namespaced helper assertion", () => {',
+        "  const test = { expectResult: (_value: unknown) => {} };",
+        "  test.expectResult(1);",
+        "});",
+        'test("missing assertion", () => { noOp(); });',
+        'test("too many expect args", () => {',
+        '  expect(1, "msg", "extra").toBe(1);',
+        "});",
         'export function RoleOk() { return <div role="status">ok</div>; }',
       ].join("\n") + "\n",
     );
@@ -590,7 +596,21 @@ export const quoted = (item: object) => \`kind\` in item;
       cwd: join(fixture, "packages/core"),
       encoding: "utf8",
     });
-    assert.deepEqual(JSON.parse(result.stdout).diagnostics, [], result.stdout);
+    const vitestTuningDiags = JSON.parse(result.stdout)
+      .diagnostics.map((diagnostic) => [
+        diagnostic.code,
+        diagnostic.severity,
+        diagnostic.labels?.[0]?.span?.line,
+      ])
+      .sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0]));
+    assert.deepEqual(
+      vitestTuningDiags,
+      [
+        ["vitest(expect-expect)", "warning", 14],
+        ["vitest(valid-expect)", "warning", 16],
+      ],
+      result.stdout,
+    );
     rmSync(join(fixture, "packages/core/test/vitestTuning.test.tsx"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
