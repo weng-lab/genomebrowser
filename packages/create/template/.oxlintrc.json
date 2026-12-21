@@ -20,6 +20,7 @@
     "jsx-a11y/aria-role": "error",
     "jsx-a11y/role-has-required-aria-props": "error",
     "jsx-a11y/tabindex-no-positive": "error",
+    "jsx-a11y/prefer-tag-over-role": "off",
     "vitest/no-focused-tests": "error"
   },
   "ignorePatterns": ["**/dist/**", "**/node_modules/**"]

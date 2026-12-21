@@ -541,6 +541,57 @@ export const quoted = (item: object) => \`kind\` in item;
       result.stdout,
     );
     rmSync(join(fixture, "packages/core/src/dynamicIn.ts"));
+
+    write(
+      "packages/ui/src/checkedInputProbe.tsx",
+      [
+        "export function Bad({ done }: { done: boolean }) {",
+        '  return <input type="checkbox" checked={done} />;',
+        "}",
+        "export function Ok({ done, onChange }: { done: boolean; onChange: () => void }) {",
+        '  return <><input type="checkbox" checked={done} onChange={onChange} /><input type="checkbox" checked={done} readOnly /></>;',
+        "}",
+      ].join("\n") + "\n",
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: join(fixture, "packages/ui"),
+      encoding: "utf8",
+    });
+    const checkedDiags = JSON.parse(result.stdout).diagnostics.filter(
+      (diagnostic) =>
+        diagnostic.code === "react(checked-requires-onchange-or-readonly)" &&
+        diagnostic.severity === "error",
+    );
+    assert.deepEqual(
+      checkedDiags.map((diagnostic) => diagnostic.labels?.[0]?.span?.line),
+      [2],
+      result.stdout,
+    );
+    rmSync(join(fixture, "packages/ui/src/checkedInputProbe.tsx"));
+
+    write(
+      "packages/core/test/vitestTuning.test.tsx",
+      [
+        "declare function test(name: string, fn: () => void): void;",
+        "declare namespace test { function expectResult(value: unknown): void; }",
+        "declare function expect(value: unknown, message?: string): { toBe(v: unknown): void };",
+        "declare function expectFetchCounts(count: number): void;",
+        "declare const vi: { fn(impl?: (x: number) => number): unknown };",
+        'test("recognizes custom assertion helpers and optional expect message", () => {',
+        "  const spy = vi.fn((x: number) => x + 1);",
+        '  if (spy) expect(spy, "optional failure message").toBe(spy);',
+        "});",
+        'test("helper assertion", () => { expectFetchCounts(1); });',
+        'test("namespaced helper assertion", () => { test.expectResult(1); });',
+        'export function RoleOk() { return <div role="status">ok</div>; }',
+      ].join("\n") + "\n",
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: join(fixture, "packages/core"),
+      encoding: "utf8",
+    });
+    assert.deepEqual(JSON.parse(result.stdout).diagnostics, [], result.stdout);
+    rmSync(join(fixture, "packages/core/test/vitestTuning.test.tsx"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
