@@ -2,7 +2,7 @@
 
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
-import { useHotkey } from "@tanstack/react-hotkeys";
+import { type Hotkey, useHotkey } from "@tanstack/react-hotkeys";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useContext, useRef, useSyncExternalStore } from "react";
 import { Header } from "./frame/Header";
@@ -68,6 +68,12 @@ export type WorkspacePageProps = {
 
 const subscribeNever = () => () => {};
 
+/** Panel toggle shortcuts shared by the hotkey bindings and header toggle buttons. */
+const panelHotkeys = {
+  left: { hotkey: "Control+B", name: "Toggle left panel", group: "Workspace" },
+  right: { hotkey: "Control+Alt+B", name: "Toggle right panel", group: "Workspace" },
+} as const satisfies Record<"left" | "right", { hotkey: Hotkey; name: string; group: string }>;
+
 /** The title row's heading, the workspace's, and its actions: the workspace's, then the page's. */
 function useWorkspaceTitle(pageActions: ReactNode) {
   const { heading, actions } = useContext(WorkspaceTitleContext);
@@ -124,19 +130,21 @@ export function WorkspacePage({
   const leftPanels = left === undefined ? [] : "children" in left ? [left] : left;
   const shownLeft: WorkspacePanel | undefined =
     leftPanels.find(({ id }) => id === shownLeftId) ?? leftPanels[0];
-  useHotkey({ key: "B", ctrl: true }, toggleLeft, {
+  useHotkey(panelHotkeys.left.hotkey, toggleLeft, {
     enabled: shownLeft !== undefined,
     ignoreInputs: true,
     requireReset: true,
     preventDefault: true,
     stopPropagation: true,
+    meta: { name: panelHotkeys.left.name, group: panelHotkeys.left.group },
   });
-  useHotkey({ key: "B", ctrl: true, alt: true }, tabs.toggle, {
+  useHotkey(panelHotkeys.right.hotkey, tabs.toggle, {
     enabled: main !== undefined,
     ignoreInputs: true,
     requireReset: true,
     preventDefault: true,
     stopPropagation: true,
+    meta: { name: panelHotkeys.right.name, group: panelHotkeys.right.group },
   });
 
   return (
@@ -150,6 +158,7 @@ export function WorkspacePage({
               <PanelToggleButton
                 side="left"
                 open={leftOpen}
+                shortcut={panelHotkeys.left.hotkey}
                 onToggle={toggleLeft}
                 tooltipPlacement="bottom"
               />
@@ -160,6 +169,7 @@ export function WorkspacePage({
               <PanelToggleButton
                 side="right"
                 open={tabs.visible}
+                shortcut={panelHotkeys.right.hotkey}
                 onToggle={tabs.toggle}
                 tooltipPlacement="bottom"
               />

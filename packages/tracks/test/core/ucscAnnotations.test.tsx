@@ -177,7 +177,7 @@ it("opens the selected annotation in the host's details panel", async () => {
 
   expect(onOpen).toHaveBeenCalledExactlyOnceWith("gap");
   expect(panel.querySelector("h2")?.textContent).toBe("scaffold");
-  expect(panel.textContent).toContain("chr1:101–200");
+  expect(panel.textContent).toContain("chr1:101-200");
   expect(panel.textContent).toContain("AGP component");
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

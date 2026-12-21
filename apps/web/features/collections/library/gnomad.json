@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "gnomad",
+  "label": "gnomAD",
+  "description": "Genome Aggregation Database exome and genome variants, rare CNVs, and transcript constraint in hg38.",
+  "tracks": [
+    {
+      "type": "gnomad",
+      "base": {
+        "id": "gnomadExomesVariantsV4_1",
+        "title": "gnomAD v4.1.1 Exomes",
+        "display": "squish",
+        "height": 14,
+        "color": "#555555"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/gnomAD/v4.1.1/exomes/exomes.bb",
+        "dataset": "gnomadExomesVariantsV4_1"
+      },
+      "metadata": {
+        "Annotation": "Small variants"
+      }
+    },
+    {
+      "type": "gnomad",
+      "base": {
+        "id": "gnomadGenomesVariantsV4_1",
+        "title": "gnomAD v4.1.1 Genomes",
+        "display": "squish",
+        "height": 14,
+        "color": "#555555"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/gnomAD/v4.1.1/genomes/genomes.bb",
+        "dataset": "gnomadGenomesVariantsV4_1"
+      },
+      "metadata": {
+        "Annotation": "Small variants"
+      }
+    },
+    {
+      "type": "gnomad",
+      "base": {
+        "id": "gnomadCopyNumberVariants",
+        "title": "gnomAD Rare CNV Variants",
+        "display": "pack",
+        "height": 14,
+        "color": "#555555"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/gnomAD/v4/cnv/gnomad.v4.1.cnv.all.bb",
+        "dataset": "gnomadCopyNumberVariants"
+      },
+      "metadata": {
+        "Annotation": "Copy number variants"
+      }
+    },
+    {
+      "type": "gnomad",
+      "base": {
+        "id": "pliByTranscriptV4_1_1",
+        "title": "gnomAD Transcript LoF v4.1.1",
+        "display": "pack",
+        "height": 14,
+        "color": "#555555"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/gnomAD/pLI/pliByTranscript.v4.1.1.bb",
+        "dataset": "pliByTranscriptV4_1_1",
+        "pli": {
+          "min": 0,
+          "max": 1
+        }
+      },
+      "metadata": {
+        "Annotation": "Transcript constraint"
+      }
+    },
+    {
+      "type": "gnomad",
+      "base": {
+        "id": "missenseByTranscriptV4_1_1",
+        "title": "gnomAD Transcript Missense v4.1.1",
+        "display": "pack",
+        "height": 14,
+        "color": "#555555"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/gnomAD/pLI/missenseByTranscript.v4.1.1.bb",
+        "dataset": "missenseByTranscriptV4_1_1",
+        "zScore": {
+          "min": -20,
+          "max": 11
+        }
+      },
+      "metadata": {
+        "Annotation": "Transcript constraint"
+      }
+    }
+  ]
+}

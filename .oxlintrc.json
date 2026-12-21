@@ -7,6 +7,7 @@
     "react/rules-of-hooks": "error",
     "react/jsx-key": "error",
     "react/jsx-no-duplicate-props": "error",
+    "react/checked-requires-onchange-or-readonly": "error",
     "no-debugger": "error",
     "no-constant-condition": "error",
     "no-async-promise-executor": "error",
@@ -18,7 +19,30 @@
     "jsx-a11y/aria-role": "error",
     "jsx-a11y/role-has-required-aria-props": "error",
     "jsx-a11y/tabindex-no-positive": "error",
+    "jsx-a11y/prefer-tag-over-role": "off",
     "vitest/no-focused-tests": "error",
+    "vitest/expect-expect": [
+      "warn",
+      {
+        "assertFunctionNames": [
+          "expect",
+          "expectTypeOf",
+          "assert",
+          "expectDetails",
+          "expectGeometryWithin",
+          "expectFetchCounts",
+          "test.expectResult"
+        ]
+      }
+    ],
+    "vitest/no-conditional-expect": "off",
+    "vitest/require-mock-type-parameters": "off",
+    "vitest/valid-expect": [
+      "warn",
+      {
+        "maxArgs": 2
+      }
+    ],
     "no-unused-vars": "error",
     "eqeqeq": "error",
     "preserve-caught-error": "error",

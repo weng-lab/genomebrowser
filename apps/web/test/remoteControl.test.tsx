@@ -667,6 +667,31 @@ it("tells the agent why each URL in a batch cannot be added, and adds none of th
   );
 });
 
+it("offers actionable Library track IDs when an agent adds a mixed batch of URLs", async () => {
+  const signal = `${dataHost}/signal.bw`;
+  server.files.set(signal, files.bigWig);
+  await enableRemoteControl();
+
+  await addTracks([
+    { url: signal },
+    {
+      url: "https://hgdownload.soe.ucsc.edu/gbdb/hg38/problematic/encBlacklist.bb",
+      type: "bigbed",
+    },
+    { url: "https://hgdownload.soe.ucsc.edu/gbdb/hg38/problematic/grcExclusions.bb" },
+  ]);
+
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  expect(reply().result).toMatchObject({
+    ok: false,
+    code: "TRACKS_NOT_ADDED",
+    error: expect.stringContaining(
+      'Use add_collection_tracks with trackIds ["problematic::encBlacklist","problematic::grcExclusions"].',
+    ),
+  });
+  expect(savedTracks().map(({ base }) => base.title)).toEqual(startingTitles);
+});
+
 it("adds nothing from a batch whose checks outlast its command", async () => {
   server.files.set(`${dataHost}/slow.bw`, "silent");
   server.files.set(`${dataHost}/signal.bw`, files.bigWig);

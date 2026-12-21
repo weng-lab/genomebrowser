@@ -11,6 +11,7 @@ import {
 } from "@weng-lab/genomebrowser";
 import { useEntityAutocomplete, type Result } from "@weng-lab/ui-components";
 import { useId, useState } from "react";
+import { useOverlayDismissed } from "../../../../shared/ui/OverlayDismissalBoundary";
 import { TextField } from "../../../../shared/ui/TextField";
 import { screenSearchAssembly, screenSearchUrl } from "../../screenSearch";
 import { regionFromText } from "../regions";
@@ -147,6 +148,9 @@ type RegionSearchFieldsProps = {
  */
 export function RegionSearchFields({ search, onCancel, framed }: RegionSearchFieldsProps) {
   const { text, error, genes, loading, change, searchingGenes } = search;
+  const dismissed = useOverlayDismissed();
+  const [open, setOpen] = useState(false);
+  if (dismissed && open) setOpen(false);
   const errorId = useId();
   const label = searchingGenes ? "Coordinates or gene" : "Coordinates";
   return (
@@ -158,6 +162,11 @@ export function RegionSearchFields({ search, onCancel, framed }: RegionSearchFie
     >
       <Autocomplete<Gene, false, false, true>
         freeSolo
+        open={open && !dismissed}
+        onOpen={() => {
+          if (!dismissed) setOpen(true);
+        }}
+        onClose={() => setOpen(false)}
         options={genes}
         inputValue={text}
         onInputChange={(_event, value, reason) => {

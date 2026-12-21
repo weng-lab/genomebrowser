@@ -541,6 +541,77 @@ export const quoted = (item: object) => \`kind\` in item;
       result.stdout,
     );
     rmSync(join(fixture, "packages/core/src/dynamicIn.ts"));
+
+    write(
+      "packages/ui/src/checkedInputProbe.tsx",
+      [
+        "export function Bad({ done }: { done: boolean }) {",
+        '  return <input type="checkbox" checked={done} />;',
+        "}",
+        "export function Ok({ done, onChange }: { done: boolean; onChange: () => void }) {",
+        '  return <><input type="checkbox" checked={done} onChange={onChange} /><input type="checkbox" checked={done} readOnly /></>;',
+        "}",
+      ].join("\n") + "\n",
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: join(fixture, "packages/ui"),
+      encoding: "utf8",
+    });
+    const checkedDiags = JSON.parse(result.stdout).diagnostics.filter(
+      (diagnostic) =>
+        diagnostic.code === "react(checked-requires-onchange-or-readonly)" &&
+        diagnostic.severity === "error",
+    );
+    assert.deepEqual(
+      checkedDiags.map((diagnostic) => diagnostic.labels?.[0]?.span?.line),
+      [2],
+      result.stdout,
+    );
+    rmSync(join(fixture, "packages/ui/src/checkedInputProbe.tsx"));
+
+    write(
+      "packages/core/test/vitestTuning.test.tsx",
+      [
+        'import { expect, it, test, vi } from "vitest";',
+        "declare function expectFetchCounts(count: number): void;",
+        "declare function noOp(): void;",
+        'test("recognizes custom assertion helpers and optional expect message", () => {',
+        "  const spy = vi.fn((x: number) => x + 1);",
+        "  expect(spy).toBeDefined();",
+        '  if (spy) expect(spy, "optional failure message").toBe(spy);',
+        "});",
+        'test("helper assertion", () => { expectFetchCounts(1); });',
+        'it("namespaced helper assertion", () => {',
+        "  const test = { expectResult: (_value: unknown) => {} };",
+        "  test.expectResult(1);",
+        "});",
+        'test("missing assertion", () => { noOp(); });',
+        'test("too many expect args", () => {',
+        '  expect(1, "msg", "extra").toBe(1);',
+        "});",
+        'export function RoleOk() { return <div role="status">ok</div>; }',
+      ].join("\n") + "\n",
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: join(fixture, "packages/core"),
+      encoding: "utf8",
+    });
+    const vitestTuningDiags = JSON.parse(result.stdout)
+      .diagnostics.map((diagnostic) => [
+        diagnostic.code,
+        diagnostic.severity,
+        diagnostic.labels?.[0]?.span?.line,
+      ])
+      .sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0]));
+    assert.deepEqual(
+      vitestTuningDiags,
+      [
+        ["vitest(expect-expect)", "warning", 14],
+        ["vitest(valid-expect)", "warning", 16],
+      ],
+      result.stdout,
+    );
+    rmSync(join(fixture, "packages/core/test/vitestTuning.test.tsx"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

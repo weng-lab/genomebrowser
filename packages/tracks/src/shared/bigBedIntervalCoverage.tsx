@@ -1,10 +1,12 @@
 import { TrackLabel, type TrackRendererProps } from "@weng-lab/genomebrowser";
 import type { BigBedIntervalSummary } from "./cachedFiles";
 import { createGenomicXScale } from "./coordinates";
-import { bigBedCoverage } from "./coverage";
+import { bigBedCoverage, type CoverageRun } from "./coverage";
 import { useTrackHeight } from "./layout";
 
 const statusHeight = 16;
+
+type CoverageData = BigBedIntervalSummary | { kind: "coverage"; bars: CoverageRun[] };
 
 export function BigBedIntervalCoverage({
   id,
@@ -14,15 +16,13 @@ export function BigBedIntervalCoverage({
   data,
   graphHeight,
   messages,
-}: Pick<
-  TrackRendererProps<unknown, BigBedIntervalSummary>,
-  "id" | "color" | "region" | "width" | "data"
-> & {
+}: Pick<TrackRendererProps<unknown, CoverageData>, "id" | "color" | "region" | "width" | "data"> & {
   graphHeight: number;
   messages: { density: string; empty: string; zoom: string };
 }) {
   // The plot scale and height belong to the fetched region, including its panning buffer.
-  const bars = data.kind === "summary" ? bigBedCoverage(data.bins) : [];
+  const bars =
+    data.kind === "summary" ? bigBedCoverage(data.bins) : data.kind === "coverage" ? data.bars : [];
   const height = statusHeight + (bars.length ? graphHeight : 0);
   const peak = bars.reduce((max, bar) => Math.max(max, bar.depth), 0) || 1;
   const x = createGenomicXScale(region, width);

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "hgnc",
+  "label": "HGNC",
+  "description": "HUGO Gene Nomenclature annotations and database identifiers for human genes.",
+  "tracks": [
+    {
+      "type": "hgnc",
+      "base": {
+        "id": "hgnc",
+        "title": "HGNC",
+        "display": "pack",
+        "height": 14,
+        "color": "#0d1476"
+      },
+      "config": { "url": "https://hgdownload3.gi.ucsc.edu/gbdb/hg38/hgnc/hgnc.bb" },
+      "metadata": { "Source": "UCSC" }
+    }
+  ]
+}

@@ -12,8 +12,11 @@ import { dbSnpModule } from "./dbsnp";
 import { clinVarModule } from "./clinvar";
 import { dgvModule } from "./dgv";
 import { geneModule } from "./gene";
+import { gnomadModule } from "./gnomad";
 import { gwasModule } from "./gwas";
+import { hgncModule } from "./hgnc";
 import { methylCModule } from "./methylc";
+import { problematicRegionsModule } from "./problematic-regions";
 import { ucscAnnotationModule } from "./ucsc-annotations";
 
 export const firstPartyTrackModules = [
@@ -34,4 +37,7 @@ export const firstPartyTrackModules = [
   gwasModule,
   dgvModule,
   ucscAnnotationModule,
+  hgncModule,
+  problematicRegionsModule,
+  gnomadModule,
 ] as const;

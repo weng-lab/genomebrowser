@@ -307,7 +307,7 @@ describe("BAM displays", () => {
     // A consumer tooltip receives the item as given, so every field of it is contract.
     expect(view.tooltipItem).toEqual(record);
     expect(interaction.onHover).toHaveBeenCalledWith(record, bamTrack);
-    for (const text of ["a", "Locationchr1:11–20", "CIGAR10M", "SequenceAAAAAAAAAA"])
+    for (const text of ["a", "Locationchr1:11-20", "CIGAR10M", "SequenceAAAAAAAAAA"])
       expect(tip).toContain(text);
     await view.click(glyph);
     expect(interaction.onClick).toHaveBeenCalledWith(record, bamTrack);
@@ -360,7 +360,7 @@ describe("BAM displays", () => {
     });
     const { text } = await hoverTooltip(view, view.content.querySelector("[data-bam-read]")!);
     for (const value of [
-      "chr1:11–20",
+      "chr1:11-20",
       "10M",
       "Unavailable",
       "duplicate",
@@ -972,7 +972,7 @@ describe("BAM sections", () => {
         texts.push(await view.move(overlay, { clientX: 160, clientY: 0 }));
       return texts;
     })();
-    expect(forwardCoverage).toBe("CoverageLocationchr1:11–11Strand+ (forward)Depth2 alignments");
+    expect(forwardCoverage).toBe("CoverageLocationchr1:11-11Strand+ (forward)Depth2 alignments");
     expect(reverseCoverage).toContain("Strand- (reverse)Depth1 alignments");
     const group = view.content.querySelector<SVGGElement>("[data-junction-group]")!;
     // The junction section starts below the coverage section. The inverse
