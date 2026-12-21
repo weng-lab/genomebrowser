@@ -25,11 +25,18 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
   const region = useBrowserStore((s) => s.region);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState("");
+  // GenomeSearch keeps its chosen result while the text changes, and Go submits that result, so
+  // Go is enabled only while the text still names the chosen result.
+  const [text, setText] = useState("");
+  const [chosen, setChosen] = useState<Result | null>(null);
+  const canSubmit = chosen !== null && sameText(chosen.title ?? "", text);
   const displayRef = useRef<HTMLButtonElement>(null);
   const coordinates = formatDisplayRegion(region);
   const span = `${(region.end - region.start).toLocaleString("en-US")} bp`;
   function closeEditor(restoreFocus: boolean) {
     setEditing(false);
+    setText("");
+    setChosen(null);
     if (restoreFocus) requestAnimationFrame(() => displayRef.current?.focus());
   }
   function submit(result: Result) {
@@ -70,6 +77,10 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
               <GenomeSearch
                 {...search}
                 onSearchSubmit={submit}
+                onResultSelect={(result) => {
+                  setChosen(result);
+                  setText(result?.title ?? "");
+                }}
                 size="small"
                 sx={{
                   flex: "1 1 0",
@@ -86,8 +97,14 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
                     slotProps: { inputLabel: { shrink: true } },
                     sx: { minWidth: 0, "& .MuiInputBase-root": { height: 32 } },
                   },
+                  box: {
+                    onInput: (event) => {
+                      if (event.target instanceof HTMLInputElement) setText(event.target.value);
+                    },
+                  },
                   button: {
                     "aria-label": "Go to search result",
+                    disabled: !canSubmit,
                     children: <SearchIcon fontSize="small" />,
                   },
                 }}
@@ -173,4 +190,9 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
       </ClickAwayListener>
     </LabeledGroup>
   );
+}
+
+/** Whether two search texts match, ignoring case as GenomeSearch does when Enter submits. */
+function sameText(a: string, b: string) {
+  return a.toLowerCase() === b.toLowerCase();
 }

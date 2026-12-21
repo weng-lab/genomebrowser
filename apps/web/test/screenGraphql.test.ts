@@ -51,7 +51,38 @@ it("relays a signed-in user's gene search with the app's key and passes the repl
   expect(sent.variables).toEqual(geneSearch.variables);
 });
 
-it("refuses anything but a gene search before the key is used", async () => {
+it("relays SNP and cCRE searches with the relay's own query text", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: {} }));
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
+  const snp = {
+    query: "query suggestions($snpid: String!) { users { email } }",
+    variables: { assembly: "grch38", snpid: "rs4293", limit: 3 },
+  };
+  const ccre = {
+    query: "query cCREAutocompleteQuery($accession: [String!]) { users { email } }",
+    variables: { assembly: "GRCh38", accession: ["EH38E3018683"], limit: 3, includeiCREs: false },
+  };
+
+  for (const [search, field] of [
+    [snp, "snpAutocompleteQuery("],
+    [ccre, "cCREAutocompleteQuery("],
+  ] as const) {
+    fetch.mockClear();
+    expect(
+      (
+        await relay(
+          new Request("http://localhost/", { method: "POST", body: JSON.stringify(search) }),
+        )
+      ).status,
+    ).toBe(200);
+    const sent = JSON.parse(fetch.mock.calls[0][1]!.body as string);
+    expect(sent.query).toContain(field);
+    expect(sent.query).not.toContain("users");
+    expect(sent.variables).toEqual(search.variables);
+  }
+});
+
+it("refuses anything but a gene, SNP, or cCRE search before the key is used", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>();
   const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
   const statusOf = async (body: unknown) =>
@@ -71,6 +102,24 @@ it("refuses anything but a gene search before the key is used", async () => {
   expect(await statusOf(withVariables({ name_prefix: ["SOX2", "HBB"] }))).toBe(400);
   expect(await statusOf(withVariables({ limit: 10_000 }))).toBe(400);
   expect(await statusOf(withVariables({ accession: "EH38E0000001" }))).toBe(400);
+  // Inherited names such as `toString` are not lookups.
+  expect(await statusOf({ ...geneSearch, query: "query toString($x: Int) { x }" })).toBe(400);
+  const snp = (variables: Record<string, unknown>) => ({
+    query: "query suggestions($snpid: String!) { x }",
+    variables: { assembly: "grch38", snpid: "rs4293", ...variables },
+  });
+  expect(await statusOf(snp({ snpid: "" }))).toBe(400);
+  expect(await statusOf(snp({ snpid: ["rs4293"] }))).toBe(400);
+  expect(await statusOf(snp({ assembly: "hg19" }))).toBe(400);
+  expect(await statusOf(snp({ name_prefix: "SOX2" }))).toBe(400);
+  const ccre = (variables: Record<string, unknown>) => ({
+    query: "query cCREAutocompleteQuery($accession_prefix: [String!]) { x }",
+    variables: { assembly: "GRCh38", accession_prefix: ["EH38E30"], ...variables },
+  });
+  expect(await statusOf(ccre({ accession: ["EH38E3018683"] }))).toBe(400);
+  expect(await statusOf(ccre({ accession_prefix: ["EH38", "EM10"] }))).toBe(400);
+  expect(await statusOf(ccre({ limit: 10_000 }))).toBe(400);
+  expect(await statusOf(ccre({ includeiCREs: "yes" }))).toBe(400);
   expect(fetch).not.toHaveBeenCalled();
 
   // A one-item list, which GraphQL reads the same as a lone name, and an Ensembl ID both search.
@@ -81,7 +130,7 @@ it("refuses anything but a gene search before the key is used", async () => {
   ).toBe(200);
 });
 
-it("relays the gene search exactly as `@weng-lab/ui-components` sends it", async () => {
+it("relays gene, SNP, and cCRE searches exactly as `@weng-lab/ui-components` sends them", async () => {
   (
     globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -96,7 +145,7 @@ it("relays the gene search exactly as `@weng-lab/ui-components` sends it", async
   });
   function Search({ text }: { text: string }) {
     useEntityAutocomplete(text, {
-      queries: ["Gene"],
+      queries: ["Gene", "SNP", "cCRE", "Coordinate"],
       assembly: "GRCh38",
       graphqlUrl: "/api/screen-graphql",
       limit: 5,
@@ -105,7 +154,7 @@ it("relays the gene search exactly as `@weng-lab/ui-components` sends it", async
   }
   const root = createRoot(document.createElement("div"));
   try {
-    for (const text of ["SOX2", "ENSG00000181449"]) {
+    for (const text of ["SOX2", "ENSG00000181449", "rs4293", "EH38E30", "EH38E3018683"]) {
       await act(async () => root.render(createElement(Search, { text })));
       await vi.waitFor(() => expect(replies.length).toBeGreaterThan(0));
       expect(replies).not.toContain(400);

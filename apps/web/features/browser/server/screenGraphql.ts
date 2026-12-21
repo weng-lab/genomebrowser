@@ -1,7 +1,7 @@
 import "server-only";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
 
-/** The lab's GraphQL gateway, which the browser's gene search reads. */
+/** The lab's GraphQL gateway, which the browser's gene, SNP, and cCRE search reads. */
 export const screenGraphqlEndpoint = "https://screen.api.wenglab.org/graphql";
 
 /** Searches are small queries; anything larger is refused. */
@@ -11,8 +11,8 @@ const maxQueryBytes = 16 * 1024;
 const gatewayTimeoutMs = 10_000;
 
 /**
- * The gene search `@weng-lab/ui-components` sends. The relay sends this text, never the page's,
- * so the key can only look up genes.
+ * The gene, SNP, and cCRE lookups `@weng-lab/ui-components` sends, by operation name. The relay
+ * sends its own copy of each, never the page's text, so the key can only run these lookups.
  */
 const geneQuery = `
   query Genes(
@@ -45,23 +45,64 @@ const geneQuery = `
   }
 `;
 
+const snpQuery = `
+  query suggestions($assembly: String!, $snpid: String!, $limit: Int) {
+    snpAutocompleteQuery(assembly: $assembly, snpid: $snpid, limit: $limit) {
+      id
+      coordinates {
+        chromosome
+        start
+        end
+      }
+    }
+  }
+`;
+
+const ccreQuery = `
+  query cCREAutocompleteQuery(
+    $accession: [String!]
+    $accession_prefix: [String!]
+    $assembly: String!
+    $includeiCREs: Boolean
+    $limit: Int
+  ) {
+    cCREAutocompleteQuery(
+      includeiCREs: $includeiCREs
+      assembly: $assembly
+      limit: $limit
+      accession: $accession
+      accession_prefix: $accession_prefix
+    ) {
+      accession
+      isiCRE
+      coordinates {
+        chromosome
+        start
+        end
+      }
+    }
+  }
+`;
+
+/** The assemblies searched, in lower case: the search sends `GRCh38` for cCREs and `grch38` otherwise. */
 const assemblies = new Set(["grch38", "mm10"]);
 const maxPrefixLength = 100;
 const maxLimit = 50;
 
 type Prefix = string | [string];
+type Variables = Record<string, unknown>;
 
-type GeneVariables = {
-  assembly: string;
-  name_prefix?: Prefix;
-  idprefix?: Prefix;
-  version?: number;
-  limit?: number;
-  includealiassearch?: boolean;
+/** One lookup the relay runs: its own query text, and the page's variables once checked. */
+type Lookup = { query: string; variables: (variables: Variables) => Variables | undefined };
+
+const lookups: Record<string, Lookup> = {
+  Genes: { query: geneQuery, variables: geneVariables },
+  suggestions: { query: snpQuery, variables: snpVariables },
+  cCREAutocompleteQuery: { query: ccreQuery, variables: ccreVariables },
 };
 
 type ScreenGraphqlOptions = {
-  /** Returns whether the caller is signed in. Only signed-in users may relay gene searches. */
+  /** Returns whether the caller is signed in. Only signed-in users may relay searches. */
   isSignedIn: () => Promise<boolean>;
   /** The gateway's key, kept on the server. Without one, every search is refused. */
   apiKey: string | undefined;
@@ -69,11 +110,13 @@ type ScreenGraphqlOptions = {
 };
 
 /**
- * Relays signed-in users' gene searches to the lab's gateway with the app's key, so the key
- * never reaches the page and the gateway cannot be used through the app without an account.
- * Only the gene search is relayed, with checked variables; the gateway's reply passes through
- * unchanged.
+ * Relays signed-in users' gene, SNP, and cCRE searches to the lab's gateway with the app's key,
+ * so the key never reaches the page and the gateway cannot be used through the app without an
+ * account. Only those lookups are relayed, with checked variables; the gateway's reply passes
+ * through unchanged.
  */
+const refused = "Only gene, SNP, and cCRE search is available";
+
 export function createScreenGraphql({
   isSignedIn,
   apiKey,
@@ -94,17 +137,17 @@ export function createScreenGraphql({
       });
     } catch (cause) {
       if (cause instanceof RangeError) return refuse(413, "Search queries are limited to 16 KB");
-      return refuse(400, "Only gene search is available");
+      return refuse(400, refused);
     }
-    const variables = geneVariables(body);
-    if (!variables) return refuse(400, "Only gene search is available");
+    const lookup = lookupOf(body);
+    if (!lookup) return refuse(400, refused);
 
     let reply: Response;
     try {
       reply = await fetch(screenGraphqlEndpoint, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({ query: geneQuery, variables }),
+        body: JSON.stringify(lookup),
         cache: "no-store",
         // Stops when the page drops the search, as each keystroke does, or the gateway hangs.
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(gatewayTimeoutMs)]),
@@ -120,15 +163,22 @@ export function createScreenGraphql({
   };
 }
 
-/** The gene search's variables, or undefined when the body asks for anything else. */
-function geneVariables(parsed: unknown): GeneVariables | undefined {
-  if (!isRecord(parsed) || typeof parsed.query !== "string") return undefined;
-  if (!/^\s*query\s+Genes\s*\(/.test(parsed.query) || !isRecord(parsed.variables)) return undefined;
+/** The query and checked variables to send for `parsed`, or undefined when it asks for anything else. */
+function lookupOf(parsed: unknown): { query: string; variables: Variables } | undefined {
+  if (!isRecord(parsed) || typeof parsed.query !== "string" || !isRecord(parsed.variables)) {
+    return undefined;
+  }
+  const name = /^\s*query\s+(\w+)\s*\(/.exec(parsed.query)?.[1];
+  const lookup = name === undefined || !Object.hasOwn(lookups, name) ? undefined : lookups[name];
+  const variables = lookup?.variables(parsed.variables);
+  return lookup && variables ? { query: lookup.query, variables } : undefined;
+}
 
+/** The gene search's variables, or undefined when they ask for anything else. */
+function geneVariables(variables: Variables): Variables | undefined {
   const { assembly, name_prefix, idprefix, version, limit, includealiassearch, ...rest } =
-    parsed.variables;
-  if (Object.keys(rest).length > 0) return undefined;
-  if (typeof assembly !== "string" || !assemblies.has(assembly)) return undefined;
+    variables;
+  if (Object.keys(rest).length > 0 || !isAssembly(assembly)) return undefined;
   // The search names a gene or gives an Ensembl ID, never both.
   if ((name_prefix === undefined) === (idprefix === undefined)) return undefined;
   if (name_prefix !== undefined && !isPrefix(name_prefix)) return undefined;
@@ -140,6 +190,31 @@ function geneVariables(parsed: unknown): GeneVariables | undefined {
   }
   return { assembly, name_prefix, idprefix, version, limit, includealiassearch };
 }
+
+/** The SNP search's variables, such as an rsID's start, or undefined when they ask for anything else. */
+function snpVariables(variables: Variables): Variables | undefined {
+  const { assembly, snpid, limit, ...rest } = variables;
+  if (Object.keys(rest).length > 0 || !isAssembly(assembly)) return undefined;
+  if (typeof snpid !== "string" || !isPrefix(snpid)) return undefined;
+  if (limit !== undefined && !isCount(limit, maxLimit)) return undefined;
+  return { assembly, snpid, limit };
+}
+
+/** The cCRE search's variables, by a whole accession or its start, or undefined otherwise. */
+function ccreVariables(variables: Variables): Variables | undefined {
+  const { assembly, accession, accession_prefix, includeiCREs, limit, ...rest } = variables;
+  if (Object.keys(rest).length > 0 || !isAssembly(assembly)) return undefined;
+  // The search gives a whole accession or the start of one, never both.
+  if ((accession === undefined) === (accession_prefix === undefined)) return undefined;
+  if (accession !== undefined && !isPrefix(accession)) return undefined;
+  if (accession_prefix !== undefined && !isPrefix(accession_prefix)) return undefined;
+  if (includeiCREs !== undefined && typeof includeiCREs !== "boolean") return undefined;
+  if (limit !== undefined && !isCount(limit, maxLimit)) return undefined;
+  return { assembly, accession, accession_prefix, includeiCREs, limit };
+}
+
+const isAssembly = (value: unknown): value is string =>
+  typeof value === "string" && assemblies.has(value.toLowerCase());
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
