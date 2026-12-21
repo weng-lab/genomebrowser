@@ -484,21 +484,26 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
       expect(changed).toHaveBeenCalledTimes(2);
     });
 
-    it("deletes the user's collections of the session's assembly to Recently deleted, all or none", async () => {
+    it("deletes the user's collections of the session's assembly to Recently deleted, all or none, never the default", async () => {
       const liver = await made("Liver work", ["Liver A"]);
       const brain = await made("Brain work", []);
       const mouse = await made("Mouse work", [], "user_alice", "mm10");
+      const { collection: fallback } = await collectionsOf("user_alice").saveTracks({
+        assembly: "hg38",
+        tracks: [{ entry: entry("Kept") }],
+      });
       const { app, changed } = accountApp();
 
-      for (const collectionIds of [
-        [liver.id, "gencode-genes"],
-        [liver.id, mouse.id],
-      ])
-        expect(await run(deleteCollections, app, { collectionIds })).toMatchObject({
-          ok: false,
-          code: "NOT_FOUND",
-        });
-      expect(await listed()).toHaveLength(2);
+      // The default collection can't be deleted, so a request naming it deletes nothing.
+      for (const [collectionIds, code] of [
+        [[liver.id, "gencode-genes"], "NOT_FOUND"],
+        [[liver.id, mouse.id], "NOT_FOUND"],
+        [[liver.id, fallback.id], "INVALID_INPUT"],
+      ] as const)
+        expect(
+          await run(deleteCollections, app, { collectionIds: [...collectionIds] }),
+        ).toMatchObject({ ok: false, code });
+      expect(await listed()).toHaveLength(3);
 
       expect(await run(deleteCollections, app, { collectionIds: [liver.id, brain.id] })).toEqual({
         ok: true,
@@ -509,7 +514,9 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
           ],
         },
       });
-      expect(await listed()).toEqual([]);
+      expect(await listed()).toEqual([
+        { name: "Default collection", isDefault: true, titles: ["Kept"] },
+      ]);
       expect(await listed("user_alice", "mm10")).toHaveLength(1);
       expect(changed).toHaveBeenCalledTimes(2);
     });

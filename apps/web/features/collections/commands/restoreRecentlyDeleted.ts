@@ -13,7 +13,7 @@ const ids = (what: string) =>
 export const restoreRecentlyDeleted = defineAccountCommand({
   name: "restore_recently_deleted",
   description:
-    "Bring back collections and tracks from Recently deleted, as Restore on the Collections page does. A collection comes back with the tracks it held; a track goes back to its place in its collection. A deleted default collection comes back as an ordinary one if the user has a default collection again. Returns the collections that came back or got tracks back.",
+    "Bring back collections and tracks from Recently deleted, as Restore on the Collections page does. A collection comes back with the tracks it held; a track goes back to its place in its collection. Returns the collections that came back or got tracks back.",
   params: z.strictObject({
     collectionIds: ids("deleted collections"),
     trackIds: ids("removed tracks"),

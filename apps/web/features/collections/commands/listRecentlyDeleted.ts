@@ -15,7 +15,6 @@ export const listRecentlyDeleted = defineAccountCommand({
         id: z.string(),
         name: z.string(),
         trackCount: z.number().int(),
-        isDefault: z.boolean().optional().describe("It was the user's default collection."),
         deletedAt: z.string().describe("When it was deleted, as an ISO 8601 time."),
         daysLeft: z.number().int().describe("Whole days before it's deleted for good."),
       }),
@@ -42,11 +41,10 @@ export const listRecentlyDeleted = defineAccountCommand({
       ok: true,
       value: {
         assembly: app.assembly,
-        collections: trash.collections.map(({ id, name, trackCount, isDefault, deletedAt }) => ({
+        collections: trash.collections.map(({ id, name, trackCount, deletedAt }) => ({
           id,
           name,
           trackCount,
-          ...(isDefault && { isDefault }),
           deletedAt: deletedAt.toISOString(),
           daysLeft: daysLeft(deletedAt),
         })),
