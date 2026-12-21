@@ -154,15 +154,12 @@ export function installSessionServer() {
       return json({ collections: server.collections });
     if (url.pathname === "/api/collections/trash")
       return json({
-        collections: server.deletedCollections.map(
-          ({ id, name, isDefault, tracks, deletedAt }) => ({
-            id,
-            name,
-            isDefault,
-            trackCount: tracks.length,
-            deletedAt,
-          }),
-        ),
+        collections: server.deletedCollections.map(({ id, name, tracks, deletedAt }) => ({
+          id,
+          name,
+          trackCount: tracks.length,
+          deletedAt,
+        })),
         tracks: [],
       });
     if (url.pathname.startsWith("/api/collections/trash/")) {

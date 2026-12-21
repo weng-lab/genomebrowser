@@ -209,11 +209,11 @@ function TrashList({
 /** The deleted collections and tracks as one list, newest first. */
 function trashEntries({ collections, tracks }: Trash): Entry[] {
   return [
-    ...collections.map(({ id, name, trackCount, isDefault, deletedAt }) => ({
+    ...collections.map(({ id, name, trackCount, deletedAt }) => ({
       key: `collection:${id}`,
       items: { collectionIds: [id] },
       name,
-      detail: `${isDefault ? "Default collection" : "Collection"} · ${count(trackCount, "track")}`,
+      detail: `Collection · ${count(trackCount, "track")}`,
       deletedAt,
     })),
     ...tracks.map(({ id, entry, collectionName, deletedAt }) => ({

@@ -113,7 +113,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
       expect(tracks).toEqual([{ id: expect.any(String), entry: library.entry }]);
   });
 
-  it("saves to one default collection per assembly, made on first use, kept through a rename, and made again after a delete", async () => {
+  it("saves to one default collection per assembly, made on first use, kept through a rename, and never deleted", async () => {
     const [one, two] = await Promise.all([
       alice().saveTracks({ assembly: "hg38", tracks: [track("Liver")] }),
       alice().saveTracks({ assembly: "hg38", tracks: [track("Kidney")] }),
@@ -129,10 +129,13 @@ describe.skipIf(!testServerUrl)("collections", () => {
     const mouse = await alice().saveTracks({ assembly: "mm10", tracks: [track("Mouse")] });
     expect(mouse.collection.id).not.toBe(one.collection.id);
 
-    await alice().remove(one.collection.id);
-    const again = await alice().saveTracks({ assembly: "hg38", tracks: [track("Lung")] });
-    expect(again.collection).toMatchObject({ name: defaultCollectionName, isDefault: true });
-    expect(titles(again.collection.tracks)).toEqual(["Lung"]);
+    await expect(alice().remove(one.collection.id)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    expect((await alice().list("hg38")).collections).toMatchObject([
+      { id: one.collection.id, isDefault: true },
+    ]);
+    expect((await alice().trash("hg38")).collections).toEqual([]);
   });
 
   it("copies and moves tracks to the end of another collection; a move keeps their IDs", async () => {
@@ -195,7 +198,6 @@ describe.skipIf(!testServerUrl)("collections", () => {
         {
           id: study.id,
           name: "Study",
-          isDefault: false,
           trackCount: 1,
           deletedAt: expect.any(Date),
         },
@@ -427,33 +429,6 @@ describe.skipIf(!testServerUrl)("collections", () => {
       await alice().remove(study.id);
       expect(await bob().restore({ collectionIds: [study.id] })).toEqual({ collections: [] });
       expect((await alice().list("hg38")).collections).toEqual([]);
-    });
-
-    it("restores a deleted default as an ordinary collection once the assembly has a default again", async () => {
-      const first = (await alice().saveTracks({ assembly: "hg38", tracks: [track("Liver")] }))
-        .collection;
-      await alice().remove(first.id);
-      // A deleted default doesn't stop the next save from making a new one.
-      const second = (await alice().saveTracks({ assembly: "hg38", tracks: [track("Kidney")] }))
-        .collection;
-      expect(second.id).not.toBe(first.id);
-
-      const { collections } = await alice().restore({ collectionIds: [first.id] });
-      expect(collections).toMatchObject([{ id: first.id, isDefault: false }]);
-      expect(
-        (await alice().saveTracks({ assembly: "hg38", tracks: [track("Lung")] })).collection.id,
-      ).toBe(second.id);
-
-      // With no default left, a restored one is the default again.
-      await alice().remove(second.id);
-      await alice().remove(first.id);
-      await alice().restore({ collectionIds: [second.id, first.id] });
-      expect(
-        (await alice().list("hg38")).collections.map(({ id, isDefault }) => [id, isDefault]),
-      ).toEqual([
-        [first.id, false],
-        [second.id, true],
-      ]);
     });
 
     it("counts deleted collections toward the account's limit until they're deleted forever", async () => {

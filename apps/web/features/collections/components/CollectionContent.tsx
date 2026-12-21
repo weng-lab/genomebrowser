@@ -140,7 +140,11 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
             <OwnCollectionMenu
               name={own.name}
               onRename={() => setDialog({ kind: "rename", id: own.id, name: own.name })}
-              onDelete={() => setDialog({ kind: "deleteCollection", id: own.id, name: own.name })}
+              onDelete={
+                own.isDefault
+                  ? undefined
+                  : () => setDialog({ kind: "deleteCollection", id: own.id, name: own.name })
+              }
             />
           )
         }
@@ -549,12 +553,13 @@ function OwnCollectionMenu({
 }: {
   name: string;
   onRename: () => void;
-  onDelete: () => void;
+  /** Absent for the default collection, which can't be deleted. */
+  onDelete?: () => void;
 }) {
   return (
     <ActionMenu label={`Actions for collection ${name}`}>
       <MenuAction label="Rename" onClick={onRename} />
-      <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />
+      {onDelete && <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />}
     </ActionMenu>
   );
 }

@@ -22,7 +22,10 @@ export const collectionsTable = pgTable(
     owner: text().notNull(),
     assembly: text().notNull(),
     name: text().notNull(),
-    /** Gets the tracks a save puts in no named collection. At most one per owner and assembly. */
+    /**
+     * Gets the tracks a save puts in no named collection. At most one per owner and assembly, and
+     * it can't be deleted.
+     */
     isDefault: boolean("is_default").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -34,10 +37,9 @@ export const collectionsTable = pgTable(
   },
   (table) => [
     index("collections_owner_idx").on(table.owner, table.assembly),
-    // A deleted default doesn't count, so the next save can make a new one.
     uniqueIndex("collections_default_idx")
       .on(table.owner, table.assembly)
-      .where(sql`${table.isDefault} and ${table.deletedAt} is null`),
+      .where(sql`${table.isDefault}`),
   ],
 );
 

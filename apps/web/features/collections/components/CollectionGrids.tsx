@@ -557,11 +557,14 @@ export function CollectionGrid({
         label={menu && `Actions for collection ${menu.collection.name}`}
       >
         <MenuAction label="Rename" onClick={() => menu && onRename(menu.collection)} />
-        <MenuAction
-          tone="danger"
-          label="Delete collection"
-          onClick={() => menu && onDelete(menu.collection)}
-        />
+        {/* The default collection can't be deleted. */}
+        {!menu?.collection.isDefault && (
+          <MenuAction
+            tone="danger"
+            label="Delete collection"
+            onClick={() => menu && onDelete(menu.collection)}
+          />
+        )}
       </MenuSurface>
     </>
   );

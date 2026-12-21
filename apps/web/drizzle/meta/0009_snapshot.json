@@ -1,5 +1,5 @@
 {
-  "id": "383dbb31-2ea3-41cd-81bd-f65ce9f3ee79",
+  "id": "328d6e2c-4593-4bd6-8e18-0ed049522f4b",
   "prevId": "cc760b4c-d754-45bb-a046-9505fe1b9388",
   "version": "7",
   "dialect": "postgresql",
@@ -262,7 +262,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"collections\".\"is_default\" and \"collections\".\"deleted_at\" is null",
+          "where": "\"collections\".\"is_default\"",
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -53,7 +53,10 @@ export type Collections = {
   /** Create a collection, with tracks when given. */
   create(input: CreateCollectionInput): Promise<Collection>;
   rename(id: string, input: { name: string }): Promise<Collection>;
-  /** Move a collection, with its tracks, to Recently deleted. */
+  /**
+   * Move a collection, with its tracks, to Recently deleted. The default collection can't be
+   * deleted, as saves count on it.
+   */
   remove(id: string): Promise<void>;
   /** Add tracks to the end of a collection. */
   addTracks(id: string, input: AddTracksInput): Promise<AddedTracks>;
@@ -82,8 +85,7 @@ export type Collections = {
   /** What the user deleted for one assembly and can still restore. */
   trash(assembly: string): Promise<Trash>;
   /**
-   * Bring deleted collections and tracks back where they were. A deleted default collection comes
-   * back as an ordinary one if the assembly has a default again. A track comes back only into its
+   * Bring deleted collections and tracks back where they were. A track comes back only into its
    * collection, while that isn't deleted. Items not in Recently deleted are ignored.
    */
   restore(input: TrashItemsInput): Promise<Restored>;
@@ -402,12 +404,15 @@ export function createCollections({
     async remove(id) {
       const owner = await actingUser();
       if (!collectionIdSchema.safeParse(id).success) throw notFound();
-      const removed = await db
-        .update(collectionsTable)
-        .set({ deletedAt: sql`now()` })
-        .where(and(eq(collectionsTable.id, id), eq(collectionsTable.owner, owner), liveCollection))
-        .returning({ id: collectionsTable.id });
-      if (removed.length === 0) throw notFound();
+      await db.transaction(async (tx) => {
+        const { isDefault } = await lockCollection(tx, owner, id);
+        if (isDefault)
+          throw new CollectionsError("INVALID_INPUT", "The default collection can't be deleted.");
+        await tx
+          .update(collectionsTable)
+          .set({ deletedAt: sql`now()` })
+          .where(eq(collectionsTable.id, id));
+      });
     },
 
     async addTracks(id, input) {
@@ -547,7 +552,6 @@ export function createCollections({
           .select({
             id: collectionsTable.id,
             name: collectionsTable.name,
-            isDefault: collectionsTable.isDefault,
             deletedAt: collectionsTable.deletedAt,
             // The tracks that come back with it, not those removed on their own before. Written
             // out, as Drizzle leaves the outer column unqualified inside a subquery.
@@ -589,7 +593,7 @@ export function createCollections({
         await lockOwner(tx, owner);
         const restoring = collectionIds.length
           ? await tx
-              .select(collectionColumns)
+              .select({ id: collectionsTable.id })
               .from(collectionsTable)
               .where(
                 and(
@@ -598,38 +602,8 @@ export function createCollections({
                   isNotNull(collectionsTable.deletedAt),
                 ),
               )
-              .orderBy(asc(collectionsTable.createdAt))
               .for("update")
           : [];
-        // A default comes back as the default only while its assembly has none.
-        const defaults = new Set(
-          (
-            await tx
-              .select({ assembly: collectionsTable.assembly })
-              .from(collectionsTable)
-              .where(
-                and(
-                  eq(collectionsTable.owner, owner),
-                  eq(collectionsTable.isDefault, true),
-                  liveCollection,
-                ),
-              )
-          ).map(({ assembly }) => assembly),
-        );
-        const demoted = restoring.flatMap(({ id, assembly, isDefault }) => {
-          if (!isDefault) return [];
-          if (!defaults.has(assembly)) {
-            defaults.add(assembly);
-            return [];
-          }
-          return [id];
-        });
-        // Demoted first, while still deleted, so the one-default index never sees two.
-        if (demoted.length)
-          await tx
-            .update(collectionsTable)
-            .set({ isDefault: false })
-            .where(inArray(collectionsTable.id, demoted));
         if (restoring.length)
           await tx
             .update(collectionsTable)

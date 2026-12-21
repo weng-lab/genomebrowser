@@ -172,7 +172,6 @@ export const trashSchema = z.strictObject({
     z.strictObject({
       id: collectionIdSchema,
       name: z.string(),
-      isDefault: z.boolean(),
       trackCount: z.number().int(),
       deletedAt: z.coerce.date(),
     }),
