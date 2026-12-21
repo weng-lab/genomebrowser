@@ -293,7 +293,7 @@ const isLibraryView = (view: CollectionsView) =>
   view.kind === "library" || view.kind === "libraryGroup" || view.kind === "libraryCollection";
 
 /** A breadcrumb: a place above the view, which `view` opens, or the view itself. */
-export type Crumb = { label: string; view?: CollectionsView };
+type Crumb = { label: string; view?: CollectionsView };
 
 /** Where the view is, as breadcrumbs: its section, the Library group, then the collection. */
 function viewTitle(view: CollectionsView, collectionName = "", group?: LibraryGroup): Crumb[] {

@@ -35,8 +35,8 @@ const itemId = (view: CollectionsView) => ("id" in view ? `${view.kind}:${view.i
 
 /**
  * Every place the page can show: the user's collections and Recently deleted, then the Library's
- * groups and their collections. Each collection shows how many tracks it has; sections and groups show no count,
- * as a total of tracks there would read as a count of collections.
+ * groups and their collections. Each collection shows how many tracks it has; sections and groups
+ * show no count, as a total of tracks there would read as a count of collections.
  */
 export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
   const assembly = useCollections((state) => state.assembly);

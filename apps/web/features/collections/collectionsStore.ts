@@ -2,7 +2,14 @@ import { createStore } from "zustand/vanilla";
 import { CollectionsRequestError, type CollectionsClient } from "./client";
 import { readLibraryCollection, type LibraryTrack } from "./library";
 import type { LibrarySearch } from "./librarySearch";
-import type { Collection, CollectionTrack, NewTrack, TrackEntry, Trash } from "./schema";
+import {
+  maxTracksPerRequest,
+  type Collection,
+  type CollectionTrack,
+  type NewTrack,
+  type TrackEntry,
+  type Trash,
+} from "./schema";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */
 export type Notice = {
@@ -115,6 +122,22 @@ type Pending =
   | { kind: "tracks"; collectionId: string; ids: string[] };
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/**
+ * `items` split into requests the server accepts, each naming at most `maxTracksPerRequest` of
+ * a kind.
+ */
+function batches({ collectionIds = [], trackIds = [] }: TrashItems): TrashItems[] {
+  const each: TrashItems[] = [];
+  const longest = Math.max(collectionIds.length, trackIds.length);
+  for (let at = 0; at < longest; at += maxTracksPerRequest) {
+    each.push({
+      collectionIds: collectionIds.slice(at, at + maxTracksPerRequest),
+      trackIds: trackIds.slice(at, at + maxTracksPerRequest),
+    });
+  }
+  return each;
+}
 
 /**
  * The user's collections for one assembly, shared by every view in the tab, and the operations
@@ -250,8 +273,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           restoring = { collectionIds: [deleting.id] };
         } else {
           const { removed } = await client.removeTracks(deleting.collectionId, deleting.ids);
-          // Only the tracks this request removed, so a later answer never brings others back.
-          const gone = new Set(removed);
+          // Only the tracks this request named, so a later answer never brings others back. None
+          // of them is left once it succeeds, even those another tab removed first.
+          const gone = new Set(deleting.ids);
           collections = collections.map((each) =>
             each.id === deleting.collectionId
               ? { ...each, tracks: each.tracks.filter(({ id }) => !gone.has(id)) }
@@ -260,10 +284,17 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           restoring = { trackIds: removed };
         }
         changes++;
-        notify(message, async () => {
-          replace(...(await client.restore(restoring)).collections);
-          await refreshTrash();
-        });
+        // Nothing to restore when another tab already removed the tracks.
+        const restorable = (restoring.collectionIds ?? restoring.trackIds ?? []).length > 0;
+        notify(
+          message,
+          restorable
+            ? async () => {
+                replace(...(await client.restore(restoring)).collections);
+                await refreshTrash();
+              }
+            : undefined,
+        );
       } catch (error) {
         fail(error, "Deleting");
       } finally {
@@ -502,7 +533,8 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
 
       async deleteForever(items) {
         try {
-          await client.deleteForever(items);
+          // "Delete all forever" can name more than one request takes.
+          await Promise.all(batches(items).map((batch) => client.deleteForever(batch)));
           notify(`Deleted ${trashLabel(items)} forever`);
         } catch (error) {
           fail(error, "Deleting");

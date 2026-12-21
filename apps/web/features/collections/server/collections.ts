@@ -100,16 +100,17 @@ const liveTrack = isNull(collectionTracksTable.deletedAt);
  */
 export async function purgeCollectionsTrash(db: NodePgDatabase, now = new Date()) {
   const before = new Date(now.getTime() - trashDays * 24 * 60 * 60 * 1000);
-  const [collections, tracks] = await Promise.all([
-    db
-      .delete(collectionsTable)
-      .where(lte(collectionsTable.deletedAt, before))
-      .returning({ id: collectionsTable.id }),
-    db
-      .delete(collectionTracksTable)
-      .where(lte(collectionTracksTable.deletedAt, before))
-      .returning({ id: collectionTracksTable.id }),
-  ]);
+  // One after the other: a collection's delete also deletes its tracks, so running both at once
+  // could lock the same track rows in opposite orders and deadlock.
+  const collections = await db
+    .delete(collectionsTable)
+    .where(lte(collectionsTable.deletedAt, before))
+    .returning({ id: collectionsTable.id });
+  // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+  const tracks = await db
+    .delete(collectionTracksTable)
+    .where(lte(collectionTracksTable.deletedAt, before))
+    .returning({ id: collectionTracksTable.id });
   return { collections: collections.length, tracks: tracks.length };
 }
 
