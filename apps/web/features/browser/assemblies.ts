@@ -9,6 +9,7 @@ import { ccreBigBedModule } from "@weng-lab/genomebrowser-tracks/ccre";
 import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
 import { createRegionGroupStore, type RegionGroupStoreInstance } from "./regions/regionGroups";
+import { withScreenDetails } from "./screenDetails";
 
 /** A session's browser and track stores, with the groups of its saved regions. */
 export type SessionStores = GenomeBrowserStores & {
@@ -48,7 +49,8 @@ export const supportedAssemblies = Object.values(starters).map(({ assembly, labe
 /**
  * New browser, track, and region-group stores for an assembly, starting at its default
  * view, tracks, and pins with no groups, or undefined for an unsupported assembly. Every
- * first-party track module is registered so a restored session can contain any of their tracks.
+ * first-party track module is registered so a restored session can contain any of their tracks,
+ * with gene and cCRE details that link to SCREEN.
  */
 export function createStores(assemblyId: string): SessionStores | undefined {
   const starter = Object.values(starters).find(({ assembly }) => assembly.id === assemblyId);
@@ -60,7 +62,7 @@ export function createStores(assemblyId: string): SessionStores | undefined {
   return {
     useBrowserStore,
     useTrackStore: createTrackStore({
-      modules: firstPartyTrackModules,
+      modules: withScreenDetails(firstPartyTrackModules, starter.assembly.id),
       tracks: starter.tracks(),
       pinnedTrackIds: starter.pinnedTrackIds,
     }),
