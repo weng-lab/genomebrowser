@@ -284,7 +284,13 @@ it("locks the browser while an agent holds control, until it releases it or the 
     document.querySelector('#right-panel [role="tabpanel"]:not([inert]) [aria-busy="true"]');
   expect(document.querySelector("#right-panel")?.textContent).toContain("Apply order");
   expect(sortTab()).toBeNull();
-  await act(async () => toolbarButton("Add tracks").click());
+  // The Add tracks panel's dialog for tracks from URLs.
+  await act(async () =>
+    document
+      .querySelector<HTMLElement>('nav[aria-label="Workspace"] button[aria-label="Add tracks"]')!
+      .click(),
+  );
+  await act(async () => toolbarButton("Add custom tracks").click());
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
 
   await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e03");
@@ -302,6 +308,8 @@ it("locks the browser while an agent holds control, until it releases it or the 
       .click(),
   );
   await vi.waitFor(() => expect(unlocked()).toBe(true));
+  // The dialog stays closed once control comes back, rather than opening again by itself.
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
 it("lets only the agent holding control give it back", async () => {
@@ -371,6 +379,23 @@ it("rejects unknown, server-only, invalid, and expired commands on the tab strea
       params: { region: { chromosome: "chr1", start: 1000, end: 2000 } },
     }),
   );
+  // Account commands run on the server too, as does adding collection tracks.
+  await act(async () =>
+    latest().send({
+      commandId,
+      name: "list_collections",
+      expiresAt: Date.now() + 5000,
+      params: {},
+    }),
+  );
+  await act(async () =>
+    latest().send({
+      commandId,
+      name: "add_collection_tracks",
+      expiresAt: Date.now() + 5000,
+      params: { trackIds: ["gencode-genes::gencode-40-comprehensive"] },
+    }),
+  );
   await act(async () =>
     latest().send({
       commandId,
@@ -380,10 +405,10 @@ it("rejects unknown, server-only, invalid, and expired commands on the tab strea
     }),
   );
   await addTracks([{ url: `${dataHost}/signal.bw` }], Date.now() - 1000);
-  expect(server.replies).toHaveBeenCalledTimes(3);
-  expect(reply(0).result).toMatchObject({ ok: false, code: "UNKNOWN_COMMAND" });
-  expect(reply(1).result).toMatchObject({ ok: false, code: "UNKNOWN_COMMAND" });
-  expect(reply(2).result).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
+  expect(server.replies).toHaveBeenCalledTimes(5);
+  for (const index of [0, 1, 2, 3])
+    expect(reply(index).result).toMatchObject({ ok: false, code: "UNKNOWN_COMMAND" });
+  expect(reply(4).result).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
   expect(savedTracks().map(({ base }) => base.title)).toEqual(startingTitles);
 });
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { librarySearchSchema } from "./librarySearch";
 import {
   addedTracksSchema,
   collectionSchema,
@@ -98,6 +99,13 @@ export function createCollectionsClient(base = "/api") {
       request(`${collection(id)}/tracks/copy`, addedTracksSchema, { body: { to, trackIds } }),
     moveTracks: (id: string, to: string, trackIds: string[]) =>
       request(`${collection(id)}/tracks/move`, movedTracksSchema, { body: { to, trackIds } }),
+    /** What a search finds in the Library's collections for an assembly. */
+    searchLibrary: (assembly: string, query: string, signal?: AbortSignal) =>
+      request(
+        `/library/search?assembly=${encodeURIComponent(assembly)}&query=${encodeURIComponent(query)}`,
+        librarySearchSchema,
+        { signal },
+      ),
   };
 }
 

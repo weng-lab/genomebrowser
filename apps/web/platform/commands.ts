@@ -57,12 +57,14 @@ export type CommandBase<
 };
 
 /**
- * A command that operates purely on a snapshot. Runs on the server (with 0..N open tabs).
+ * A command that operates on a snapshot. Runs on the server (with 0..N open tabs).
  */
 export type StateCommand<
   Snapshot,
   Params extends z.ZodObject = z.ZodObject,
   Result extends z.ZodObject = z.ZodObject,
+  AccountApp = never,
+  Read = undefined,
 > = CommandBase<Params, Result> & {
   target: "state";
   /** `"read"` loads without writing; `"write"` persists the updated snapshot. */
@@ -70,8 +72,22 @@ export type StateCommand<
   run: (
     snapshot: Snapshot,
     params: z.output<Params>,
+    read: Read,
   ) => StateCommandOutcome<Snapshot, z.input<Result>>;
-};
+} & ([AccountApp] extends [never]
+    ? { read?: undefined }
+    : {
+        /**
+         * Reads what `run` needs beyond the snapshot from the caller's account, such as tracks of
+         * its collections, before the session loads. It runs once, however many times a write
+         * retries `run` on a newer snapshot. A failure fails the command.
+         */
+        read: (
+          app: AccountApp,
+          params: z.output<Params>,
+          signal: AbortSignal,
+        ) => Promise<CommandOutcome<Read>>;
+      });
 
 /**
  * A command that requires browser DOM/CORS access and relays to an attached browser tab.
@@ -94,11 +110,30 @@ export type BrowserCommand<
   ) => CommandOutcome<z.input<Result>> | Promise<CommandOutcome<z.input<Result>>>;
 };
 
+/**
+ * A command that runs on the server for the caller's account, against what the session snapshot
+ * doesn't hold, such as the account's collections. It needs no tab. The server builds `App` for
+ * each call, for the session the call names.
+ */
+export type AccountCommand<
+  App,
+  Params extends z.ZodObject = z.ZodObject,
+  Result extends z.ZodObject = z.ZodObject,
+> = CommandBase<Params, Result> & {
+  target: "account";
+  run: (
+    app: App,
+    params: z.output<Params>,
+    signal: AbortSignal,
+  ) => Promise<CommandOutcome<z.input<Result>>>;
+};
+
 /** A state command with erased parameter/result schemas for registries and dispatch. */
-export type AnyStateCommand<Snapshot> = CommandBase & {
+export type AnyStateCommand<Snapshot, AccountApp = never> = CommandBase & {
   target: "state";
   access: "read" | "write";
-  run: (snapshot: Snapshot, params: never) => StateCommandOutcome<Snapshot, unknown>;
+  read?: (app: AccountApp, params: never, signal: AbortSignal) => Promise<CommandOutcome<unknown>>;
+  run: (snapshot: Snapshot, params: never, read: never) => StateCommandOutcome<Snapshot, unknown>;
 };
 
 /** A browser command with erased parameter/result schemas for registries and dispatch. */
@@ -112,8 +147,17 @@ export type AnyBrowserCommand<App = never> = CommandBase & {
   ) => CommandOutcome<unknown> | Promise<CommandOutcome<unknown>>;
 };
 
+/** An account command with erased parameter/result schemas for registries and dispatch. */
+export type AnyAccountCommand<App = never> = CommandBase & {
+  target: "account";
+  run: (app: App, params: never, signal: AbortSignal) => Promise<CommandOutcome<unknown>>;
+};
+
 /** A command with erased parameter/result schemas for registries and dispatch. */
-export type AnyCommand<Snapshot, App = never> = AnyStateCommand<Snapshot> | AnyBrowserCommand<App>;
+export type AnyCommand<Snapshot, App = never, AccountApp = never> =
+  | AnyStateCommand<Snapshot, AccountApp>
+  | AnyBrowserCommand<App>
+  | AnyAccountCommand<AccountApp>;
 
 /**
  * Context for executing a browser-targeted command inside an attached tab.
@@ -153,16 +197,58 @@ export function defineStateCommand<
   Snapshot,
   Params extends z.ZodObject,
   Result extends z.ZodObject,
+  AccountApp = never,
+  Read = undefined,
 >(
-  command: Omit<StateCommand<Snapshot, Params, Result>, "target">,
-): StateCommand<Snapshot, Params, Result> {
-  return checked({ target: "state", ...command });
+  command: Omit<StateCommand<Snapshot, Params, Result, AccountApp, Read>, "target">,
+): StateCommand<Snapshot, Params, Result, AccountApp, Read> {
+  // TypeScript cannot narrow `read`'s conditional type while `AccountApp` is generic.
+  return checked({ target: "state", ...command } as StateCommand<
+    Snapshot,
+    Params,
+    Result,
+    AccountApp,
+    Read
+  >);
 }
 
 export function defineBrowserCommand<App, Params extends z.ZodObject, Result extends z.ZodObject>(
   command: Omit<BrowserCommand<App, Params, Result>, "target">,
 ): BrowserCommand<App, Params, Result> {
   return checked({ target: "browser", ...command });
+}
+
+export function defineAccountCommand<App, Params extends z.ZodObject, Result extends z.ZodObject>(
+  command: Omit<AccountCommand<App, Params, Result>, "target">,
+): AccountCommand<App, Params, Result> {
+  return checked({ target: "account", ...command });
+}
+
+/**
+ * Validate `rawParams` and run an account command against `app`. Once `signal` aborts, it fails
+ * with `CANCELLED` rather than report what the command did.
+ */
+export async function runAccountCommand<App>(
+  command: AnyAccountCommand<App>,
+  app: App,
+  rawParams: unknown,
+  signal: AbortSignal,
+): Promise<CommandResult> {
+  const cancelled = { ok: false, code: "CANCELLED", error: "The command was cancelled" } as const;
+  if (signal.aborted) return cancelled;
+  const params = command.params.safeParse(rawParams);
+  if (!params.success) {
+    return { ok: false, code: "INVALID_PARAMS", error: "Invalid command parameters" };
+  }
+  // TypeScript cannot relate a looked-up command to its own parameter schema.
+  const run = command.run as (
+    app: App,
+    params: unknown,
+    signal: AbortSignal,
+  ) => Promise<CommandResult>;
+  const outcome = await run(app, params.data, signal);
+  if (signal.aborted) return cancelled;
+  return outcome.ok ? outcome : { ok: false, code: outcome.code, error: outcome.error };
 }
 
 /** `pending`'s value, or `"aborted"` once `signal` aborts first. */

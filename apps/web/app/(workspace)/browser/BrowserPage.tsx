@@ -61,7 +61,7 @@ export function BrowserPage({ children }: { children: ReactNode }) {
             },
             {
               id: browserPanels.tracks,
-              title: "Tracks",
+              title: "Add tracks",
               children: <SessionTracksPanel />,
             },
           ]}

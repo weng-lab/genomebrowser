@@ -5,7 +5,7 @@ import { bigWigModule, checkBigWigFiles } from "@weng-lab/genomebrowser-tracks/b
 import { ccreBigBedModule, checkCcreBigBedFiles } from "@weng-lab/genomebrowser-tracks/ccre";
 import { checkGeneFiles, geneModule } from "@weng-lab/genomebrowser-tracks/gene";
 import { TrackFileError } from "@weng-lab/genomebrowser-tracks/shared";
-import { maxSessionTracks } from "./limits";
+import { trackLimitError } from "./limits";
 import { maxTrackMetadataBytes, metadataBytes } from "./trackMetadata";
 import {
   bigBedPresetSchema,
@@ -302,13 +302,8 @@ function cancelled() {
 
 /** Refuses a batch the session has no room for. */
 export function limitFailure(trackStore: TrackStoreInstance, adding: number) {
-  const count = trackStore.getState().tracks.length;
-  if (count + adding <= maxSessionTracks) return undefined;
-  const room = Math.max(0, maxSessionTracks - count);
-  return failure(
-    "TRACK_LIMIT",
-    `A session holds at most ${maxSessionTracks} tracks. This one has ${count}, which leaves room for ${room}, not ${adding}. No tracks were added.`,
-  );
+  const error = trackLimitError(trackStore.getState().tracks.length, adding);
+  return error === undefined ? undefined : failure("TRACK_LIMIT", error);
 }
 
 /** The URL, when it is an absolute HTTP or HTTPS URL. */

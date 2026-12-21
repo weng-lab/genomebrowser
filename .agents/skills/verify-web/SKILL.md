@@ -83,7 +83,7 @@ Run all browser interactions through the helper's `browser` subcommand so every 
 ```sh
 .agents/skills/verify-web/scripts/verify-web.mjs browser snapshot -i
 .agents/skills/verify-web/scripts/verify-web.mjs browser find role button click --name "Sessions" --exact
-.agents/skills/verify-web/scripts/verify-web.mjs browser find role button click --name "Add tracks"
+.agents/skills/verify-web/scripts/verify-web.mjs browser find role button click --name "Add custom tracks"
 .agents/skills/verify-web/scripts/verify-web.mjs browser find label "Name" fill "Demo session"
 .agents/skills/verify-web/scripts/verify-web.mjs browser wait --text "All changes saved"
 .agents/skills/verify-web/scripts/verify-web.mjs browser errors
@@ -153,7 +153,7 @@ Never record a PR demo by sending one interactive `browser` command per agent tu
 
    ```json
    [
-     ["find", "role", "button", "click", "--name", "Add tracks"],
+     ["find", "role", "button", "click", "--name", "Add custom tracks"],
      ["wait", "--text", "Review"],
      ["find", "label", "URLs, track lines, or spreadsheet cells", "fill", "..."],
      ["find", "role", "button", "click", "--name", "Review"],

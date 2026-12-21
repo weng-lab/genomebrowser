@@ -56,7 +56,7 @@ In an hg38 session, open **Tracks** › **Library** › **UCSC** › **Repeat an
 
 ## HGNC
 
-In an hg38 session, open **Tracks** › **Library** › **UCSC** › **HGNC**. Select an annotation for its approved name, aliases, locus type, and external database links. The track settings control labels, locus-type filters, color, and density.
+In an hg38 session, open **Add tracks** › **Library** › **UCSC** › **HGNC**. Select an annotation for its approved name, aliases, locus type, and external database links. The track settings control labels, locus-type filters, color, and density.
 
 ## NCBI RefSeq tracks
 

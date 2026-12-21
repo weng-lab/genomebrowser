@@ -1,7 +1,12 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import type { AnyCommand, CommandAgent, CommandResult } from "../../../platform/commands";
+import {
+  runAccountCommand,
+  type AnyCommand,
+  type CommandAgent,
+  type CommandResult,
+} from "../../../platform/commands";
 import { authorizeRemoteControl, type AgentAccount } from "./access";
 import type { CommandRelay } from "./relay";
 import { runServerStateCommand } from "./stateCommands";
@@ -20,26 +25,41 @@ export type McpCaller = {
 };
 
 /** Resolved when needed, so missing configuration fails the affected call rather than every request. */
-type Dependencies = {
+type Dependencies<AccountApp> = {
   /** Agent commands published as MCP tools. */
-  commands: readonly AnyCommand<SessionSnapshot>[];
+  commands: readonly AnyCommand<SessionSnapshot, never, AccountApp>[];
   /** Verified caller of the request, or null when unauthenticated. */
   authenticate(request: Request): Promise<McpCaller | null>;
   /** Operations for the verified user `userId`. */
   account(userId: string): Promise<AgentAccount>;
   relay(): CommandRelay;
-  /** Authoritative session service for state commands (`target: "state"`), acting for `userId`. */
+  /**
+   * Authoritative session service for state commands (`target: "state"`), acting for `userId`.
+   * A state command that reads from the account first reads what `accountApp` builds.
+   */
   sessionService(userId: string): Promise<SessionService>;
+  /**
+   * What account commands (`target: "account"`) act on for `userId`, scoped to the session
+   * `sessionId`, which the call has already been authorized for.
+   */
+  accountApp(userId: string, sessionId: string): Promise<AccountApp>;
 };
 
 const failed = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });
 
 /**
  * Publish every agent command as a tool for the caller's session. State tools
- * run directly on `SessionService`; browser-only tools relay to the attached tab.
+ * run directly on `SessionService`, account tools on what the server builds for
+ * the session; browser-only tools relay to the attached tab.
  */
-function createServer(
-  { commands, account, relay, sessionService }: Omit<Dependencies, "authenticate">,
+function createServer<AccountApp>(
+  {
+    commands,
+    account,
+    relay,
+    sessionService,
+    accountApp,
+  }: Omit<Dependencies<AccountApp>, "authenticate">,
   caller: McpCaller | undefined,
   request?: Request,
 ) {
@@ -77,6 +97,14 @@ function createServer(
               command,
               params,
               signal,
+              () => accountApp(caller.userId, targetSession),
+            );
+          } else if (command.target === "account") {
+            result = await runAccountCommand(
+              command,
+              await accountApp(caller.userId, targetSession),
+              params,
+              signal,
             );
           } else {
             result = await relay().dispatch(
@@ -110,9 +138,13 @@ function createServer(
  * The app's MCP endpoint. Every request needs verified credentials, and every
  * tool call is authorized for the caller's own session and Remote Control
  * preference. State commands run directly on the authoritative session service
- * and broadcast to any open tabs; browser-only commands relay to an open tab.
+ * and broadcast to any open tabs; account commands run on the server without a
+ * tab; browser-only commands relay to an open tab.
  */
-export function createMcpEndpoint({ authenticate, ...dependencies }: Dependencies) {
+export function createMcpEndpoint<AccountApp = never>({
+  authenticate,
+  ...dependencies
+}: Dependencies<AccountApp>) {
   const currentCaller = new AsyncLocalStorage<McpCaller>();
   const handler = createMcpHandler(
     ({ requestInfo }) => createServer(dependencies, currentCaller.getStore(), requestInfo),

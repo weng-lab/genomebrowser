@@ -9,6 +9,9 @@ import type { CollectionsView } from "./views";
 //   /collections/library/<group>                a Library group
 //   /collections/library/<group>/<collection>   a Library collection
 
+/** The Collections page's title, which links to it from elsewhere say. */
+export const collectionsPageName = "Tracks and collections";
+
 const base = "/collections";
 const path = (...segments: string[]) =>
   [base, ...segments.map((segment) => encodeURIComponent(segment))].join("/");
