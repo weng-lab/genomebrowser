@@ -12,6 +12,7 @@ import {
 import { useEntityAutocomplete, type Result } from "@weng-lab/ui-components";
 import { useId, useState } from "react";
 import { TextField } from "../../../../shared/ui/TextField";
+import { screenSearchAssembly, screenSearchUrl } from "../../screenSearch";
 import { regionFromText } from "../regions";
 import { FieldGroup } from "./FieldGroup";
 
@@ -20,18 +21,6 @@ export type FoundRegion = { region: GenomicRegion; gene?: string };
 
 /** A gene suggested for the typed name: its name and span. */
 type Gene = { name: string; region: GenomicRegion };
-
-/** The assemblies the gene search covers, by the name it knows each one by. */
-const searchAssemblies: Partial<Record<string, "GRCh38" | "mm10">> = {
-  hg38: "GRCh38",
-  mm10: "mm10",
-};
-
-/** The gene search's name for `assembly`, or undefined when it has no genes for it. */
-export const geneSearchAssembly = (assembly: AssemblyDefinition) => searchAssemblies[assembly.id];
-
-/** The app's route that relays searches to the lab's gateway with its key. */
-const graphqlUrl = "/api/screen-graphql";
 
 /** Text that starts like a locus, such as `chr1:` or `chr11:5,225,001-5,305,000`. */
 const startsLikeLocus = /^\S+\s*:/;
@@ -61,13 +50,13 @@ export function useRegionSearch(
 ) {
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const searchAssembly = byGene ? geneSearchAssembly(assembly) : undefined;
+  const searchAssembly = byGene ? screenSearchAssembly(assembly) : undefined;
   // Coordinates, even half typed, never need a search, and nor does an assembly the search lacks.
   const geneName = text !== null && searchAssembly && !looksLikeCoordinates(text) ? text : "";
   const search = useEntityAutocomplete(geneName, {
     queries: ["Gene"],
     assembly: searchAssembly ?? "GRCh38",
-    graphqlUrl,
+    graphqlUrl: screenSearchUrl,
     limit: 5,
   });
   // A failed lookup suggests nothing, not the genes an earlier lookup found.
