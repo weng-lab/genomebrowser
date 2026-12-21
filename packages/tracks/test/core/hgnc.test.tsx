@@ -2,6 +2,8 @@
 import { hg38, mm10, type FeatureDetailsHost } from "@weng-lab/genomebrowser";
 import { hgncModule, type HgncDisplay } from "@weng-lab/genomebrowser-tracks/hgnc";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { hgncLocusTypes } from "../../src/hgnc/schema";
+import * as coverage from "../../src/shared/coverage";
 import { exportTrackSvg } from "../exportTrackSvg";
 import { singleRecordBigBed } from "../fixtures/bigBed";
 import { serveRanges } from "../fixtures/rangeHost";
@@ -162,10 +164,80 @@ it("updates labels, filters, density and color while preserving typed records", 
   );
 });
 
-it("keeps a gene label visible when its feature fills the viewport", async () => {
+it("falls back to the gene symbol when the selected label does not fit", async () => {
   const view = await mount("pack");
+  await view.update({ config: { labels: ["symbol", "uniprot_ids", "refseq_accession"] } });
   await view.setView({ visibleRegion: { ...region, start: 101, end: 195 } });
-  expect(view.content.querySelector('text[paint-order="stroke"]')?.textContent).toBe("GENE1");
+  const mark = view.content.querySelector('[aria-label="GENE1"]')!;
+  const label = mark.querySelector("text")!;
+  expect(label.textContent).toBe("GENE1");
+  expect(label.getAttribute("text-anchor")).toBe("start");
+  const labelStart = Number(label.getAttribute("x"));
+  const labelEnd = labelStart + Number(label.getAttribute("textLength"));
+  const arrows = mark.querySelector("path")!.getAttribute("d")!;
+  const arrowXs = [...arrows.matchAll(/[ML] ([^ ]+) /g)].map((match) => Number(match[1]));
+  expect(arrowXs.length).toBeGreaterThan(0);
+  expect(arrowXs.every((x) => x < labelStart || x > labelEnd)).toBe(true);
+
+  const darkFill = label.getAttribute("fill");
+  await view.update({ config: { colorMode: "track" }, base: { color: "#ffffff" } });
+  expect(mark.querySelector("text")?.getAttribute("fill")).not.toBe(darkFill);
+});
+
+it("uses indexed density when every locus type is supplied and changes the zoom hint with the graph setting", async () => {
+  const view = await mountTrack({
+    module: hgncModule,
+    track: { base, config: { ...config, locusTypes: [...hgncLocusTypes] } },
+    data: {
+      kind: "summary",
+      bins: [
+        {
+          kind: "summary",
+          chromosome: "chr1",
+          start: 0,
+          end: 100,
+          validCount: 100,
+          min: 1,
+          max: 1,
+          sum: 100,
+          sumSquares: 100,
+          mean: 1,
+        },
+      ],
+    },
+    region,
+    assembly: hg38,
+  });
+  expect(view.container.textContent).toContain("HGNC annotation density · zoom in for details");
+  const settings = await view.openSettings();
+  const selectAll = [...settings.querySelectorAll("button")].find(
+    (button) => button.textContent === "Select all locus types",
+  );
+  expect(selectAll?.disabled).toBe(true);
+  await view.update({ config: { densityGraph: true } });
+  expect(view.container.textContent).toContain("HGNC annotation density");
+  expect(view.container.textContent).not.toContain("zoom in for details");
+  await view.update({ config: { locusTypes: ["long non-coding RNA"] } });
+  expect(view.container.textContent).toContain(
+    "Zoom in to see HGNC annotations for the selected locus types",
+  );
+});
+
+it("reuses density bins during a pan within the fetched region", async () => {
+  const calculate = vi.spyOn(coverage, "coverageRuns");
+  onTestFinished(() => calculate.mockRestore());
+  const view = await mount("pack");
+  await view.update({ config: { densityGraph: true } });
+  expect(view.container.textContent).toContain("HGNC annotation density");
+  expect(calculate).toHaveBeenCalled();
+
+  await view.setView({ visibleRegion: { ...region, start: 10, end: 550 } });
+  calculate.mockClear();
+  await view.setView({ visibleRegion: { ...region, start: 20, end: 560 } });
+  expect(calculate).not.toHaveBeenCalled();
+
+  await view.update({ config: { locusTypes: ["long non-coding RNA"] } });
+  expect(calculate).toHaveBeenCalledTimes(1);
 });
 
 it("shows the feature details tab with validated external links", async () => {

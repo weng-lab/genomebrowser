@@ -1,9 +1,7 @@
-import Autocomplete from "@mui/material/Autocomplete";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
   MaxRowsField,
@@ -11,6 +9,7 @@ import {
   TrackRowHeightSettings,
   TrackSettingsColorField,
   TrackSettingsLayout,
+  TrackSettingsMultiSelectField,
   TrackSettingsSection,
   TrackSettingsSelectField,
   TrackSourceUrlField,
@@ -19,57 +18,56 @@ import { hgncLabelNames } from "./presentation";
 import {
   hgncDefaultColor,
   hgncLabelFields,
+  hgncLocusTypeFilter,
   hgncLocusTypes,
   type HgncConfig,
   type HgncFeature,
 } from "./schema";
 
 const colorModes = ["source", "track"] as const;
+const labelOptions = hgncLabelFields.map((field) => [field, hgncLabelNames[field]] as const);
+const locusTypeOptions = hgncLocusTypes.map((type) => [type, type] as const);
+const allLocusTypes = [...hgncLocusTypes];
 
 export function HgncSettings(settings: TrackSettingsProps<HgncConfig, HgncFeature>) {
   const { track, updateTrack } = settings;
   const { config } = track;
+  const locusTypes = hgncLocusTypeFilter(config.locusTypes);
   return (
     <TrackSettingsLayout>
       <TrackBaseSettings {...settings} showColor={false}>
         <TrackRowHeightSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="HGNC annotations">
-        <Autocomplete
-          multiple
-          size="small"
-          limitTags={2}
-          disableCloseOnSelect
-          options={hgncLabelFields}
+        <TrackSettingsMultiSelectField
+          label="Feature labels"
+          options={labelOptions}
           value={config.labels}
-          getOptionLabel={(field) => hgncLabelNames[field]}
-          onChange={(_, labels) => updateTrack({ config: { labels } })}
-          renderInput={(params) => <TextField {...params} label="Feature labels" />}
+          emptyText="No labels"
+          onChange={(labels) => updateTrack({ config: { labels } })}
         />
-        <Autocomplete
-          multiple
-          size="small"
-          limitTags={2}
-          disableCloseOnSelect
-          options={hgncLocusTypes}
-          value={config.locusTypes ?? [...hgncLocusTypes]}
-          onChange={(_, selected) => {
-            const locusTypes = selected.length === hgncLocusTypes.length ? undefined : selected;
-            updateTrack({ config: { locusTypes } });
-          }}
-          renderInput={(params) => <TextField {...params} label="Locus types" />}
+        <TrackSettingsMultiSelectField
+          label="Locus types"
+          options={locusTypeOptions}
+          value={locusTypes ?? allLocusTypes}
+          searchLabel="Filter locus type options"
+          allText="All locus types"
+          emptyText="No locus types"
+          onChange={(selected) =>
+            updateTrack({ config: { locusTypes: hgncLocusTypeFilter(selected) } })
+          }
         />
         <Stack direction="row" spacing={1}>
           <Button
             size="small"
-            disabled={config.locusTypes === undefined}
+            disabled={locusTypes === undefined}
             onClick={() => updateTrack({ config: { locusTypes: undefined } })}
           >
             Select all locus types
           </Button>
           <Button
             size="small"
-            disabled={config.locusTypes?.length === 0}
+            disabled={locusTypes?.length === 0}
             onClick={() => updateTrack({ config: { locusTypes: [] } })}
           >
             Clear all locus types

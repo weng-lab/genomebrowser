@@ -54,6 +54,11 @@ export type HgncConfig = z.output<typeof hgncConfigSchema>;
 export type HgncLabelField = (typeof hgncLabelFields)[number];
 export type HgncLocusType = (typeof hgncLocusTypes)[number];
 
+/** A full selection (including one saved explicitly) has no locus type restriction. */
+export function hgncLocusTypeFilter(locusTypes: HgncConfig["locusTypes"]) {
+  return new Set(locusTypes).size === hgncLocusTypes.length ? undefined : locusTypes;
+}
+
 // UCSC hgncBig62, BED9+53. AutoSQL string and lstring fields can be empty.
 export const hgncFeatureSchema = bed9ReservedSchema.extend({
   symbol: z.string(),

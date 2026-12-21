@@ -1,19 +1,13 @@
 import Button from "@mui/material/Button";
-import Checkbox from "@mui/material/Checkbox";
-import FormControl from "@mui/material/FormControl";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import InputLabel from "@mui/material/InputLabel";
-import ListItemText from "@mui/material/ListItemText";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
 import Switch from "@mui/material/Switch";
-import { useId } from "react";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
   TrackBaseSettings,
   TrackRowHeightSettings,
   TrackSettingsFieldRow,
   TrackSettingsLayout,
+  TrackSettingsMultiSelectField,
   TrackSettingsNumberField,
   TrackSettingsRangeFields,
   TrackSettingsSection,
@@ -101,26 +95,26 @@ function VariantSettings(props: Settings) {
   return (
     <>
       <TrackSettingsSection title="Filters">
-        <MultiSetting
+        <TrackSettingsMultiSelectField
           label="Clinical significance"
           options={entries(snv ? snvSignificances : cnvSignificances)}
           value={config.filters.significance}
           onChange={(significance) => updateFilters({ significance })}
         />
-        <MultiSetting
+        <TrackSettingsMultiSelectField
           label="Allele origin"
           options={entries(origins).filter(([value]) => !snv || value !== "NOVO")}
           value={config.filters.origin}
           onChange={(origin) => updateFilters({ origin })}
         />
-        <MultiSetting
+        <TrackSettingsMultiSelectField
           label="Variant type"
           options={entries(variantTypes)}
           value={config.filters.variantType}
           onChange={(variantType) => updateFilters({ variantType })}
         />
         {snv && (
-          <MultiSetting
+          <TrackSettingsMultiSelectField
             label="Molecular consequence"
             options={consequenceOptions}
             value={config.filters.consequence}
@@ -180,7 +174,7 @@ function InterpretationSettings({ track: { config }, updateTrack }: Settings) {
   const update = (patch: Partial<ClinVarConfig>) => updateTrack({ config: patch });
   return (
     <TrackSettingsSection title="Interpretation display">
-      <MultiSetting
+      <TrackSettingsMultiSelectField
         label="Clinical classification"
         options={categoryOptions}
         value={config.categories.map(String)}
@@ -230,42 +224,4 @@ function InterpretationSettings({ track: { config }, updateTrack }: Settings) {
 
 function entries<T extends string>(options: Partial<Record<T, string>>) {
   return Object.entries(options) as [T, string][];
-}
-
-function MultiSetting<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly (readonly [T, string])[];
-  value: T[];
-  onChange: (values: T[]) => void;
-}) {
-  const id = useId();
-  const labels = new Map(options);
-  const selectedKeys = new Set(value);
-  return (
-    <FormControl size="small" fullWidth>
-      <InputLabel id={id}>{label}</InputLabel>
-      <Select<T[]>
-        labelId={id}
-        label={label}
-        multiple
-        value={value}
-        onChange={({ target }) => {
-          if (typeof target.value !== "string") onChange(target.value);
-        }}
-        renderValue={(selected) => selected.map((key) => labels.get(key) ?? key).join(", ")}
-      >
-        {options.map(([key, text]) => (
-          <MenuItem key={key} value={key}>
-            <Checkbox checked={selectedKeys.has(key)} />
-            <ListItemText primary={text} />
-          </MenuItem>
-        ))}
-      </Select>
-    </FormControl>
-  );
 }

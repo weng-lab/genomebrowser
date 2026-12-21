@@ -26,7 +26,9 @@ export function hgncLabels(item: HgncFeature, selected: ReadonlySet<HgncLabelFie
     .filter((key) => selected.has(key))
     .flatMap((key) => hgncValues(item[key]))
     .join("/");
-  return label ? [label] : [];
+  if (!label) return [];
+  const [symbol] = hgncValues(item.symbol);
+  return selected.has("symbol") && symbol && label !== symbol ? [label, symbol] : [label];
 }
 
 export function hgncGeneFields(item: HgncFeature) {
