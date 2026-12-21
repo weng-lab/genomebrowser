@@ -8,7 +8,10 @@ import {
   loadLibraryFile,
   readLibraryCollection,
 } from "../features/collections/library";
+import { librarySearchSchema } from "../features/collections/librarySearch";
+import { createLibrarySearches } from "../features/collections/server/librarySearch";
 import { trackFile } from "../features/collections/trackFile";
+import { GET as searchLibraryRoute } from "../app/api/library/search/route";
 
 type LibraryFile = {
   id: string;
@@ -94,5 +97,68 @@ describe("Library", () => {
     expect(trackFile(methylc.entry)).toContain(plusStrand.cpg.url);
     expect(trackFile(methylc.entry)).toContain(minusStrand.cpg.url);
     expect(trackFile(swapped)).not.toBe(trackFile(methylc.entry));
+  });
+});
+
+describe("Library search", () => {
+  const search = (query: string) =>
+    searchLibraryRoute(
+      new Request(
+        `http://localhost/api/library/search?${new URLSearchParams({ assembly: "hg38", query })}`,
+      ),
+    );
+
+  it("finds tracks in every Library collection, with no account, listing them when a session could take them", async () => {
+    const found = librarySearchSchema.parse(await (await search("MOHD_ER100001")).json());
+    // One sample's four RNA tracks, out of MOHD RNA's 3,688.
+    expect(found.collections).toEqual([{ id: "mohd-rna", matches: 4, tracks: expect.any(Array) }]);
+    expect(found.collections[0].tracks?.map(({ entry }) => entry.base.title)).toContain(
+      "RNA MOHD_ER100001 Signal file all reads, plus strand",
+    );
+
+    // More than a session holds are only counted.
+    const many = librarySearchSchema.parse(await (await search("MOHD RNA plus")).json());
+    const rna = many.collections.find(({ id }) => id === "mohd-rna");
+    expect(rna?.matches).toBeGreaterThan(50);
+    expect(rna?.tracks).toBeUndefined();
+  });
+
+  it("runs a few searches at once, refusing more, and stops one no one waits for", async () => {
+    // Reads wait until released, so the searches overlap.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const read = async (id: string) => {
+      await held;
+      return readLibraryCollection(id);
+    };
+    const search = createLibrarySearches({ read, max: 2 });
+    const open = () => new AbortController().signal;
+    const first = search("hg38", "dnase aggregate", open());
+    const replaced = new AbortController();
+    const second = search("hg38", "dnase aggregate", replaced.signal);
+    await expect(search("hg38", "dnase aggregate", open())).rejects.toMatchObject({
+      code: "BUSY",
+    });
+
+    // A replaced search gives up its place at once, while the files are still being read.
+    replaced.abort();
+    expect(await second).toBeUndefined();
+    const third = search("hg38", "dnase aggregate", open());
+    await expect(search("hg38", "dnase aggregate", open())).rejects.toMatchObject({
+      code: "BUSY",
+    });
+    release();
+    expect((await first)?.collections.map(({ id }) => id)).toContain("encode-aggregate-signals");
+    expect(await third).toBeDefined();
+    // Ended searches make room for the next.
+    expect(await search("hg38", "dnase aggregate", open())).toBeDefined();
+  });
+
+  it("refuses an empty search", async () => {
+    const response = await search("  ");
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "INVALID_INPUT" });
   });
 });

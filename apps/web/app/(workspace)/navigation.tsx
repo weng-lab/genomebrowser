@@ -30,7 +30,7 @@ export const navigation = {
       {
         href: "/browser",
         panel: browserPanels.tracks,
-        label: "Tracks",
+        label: "Add tracks",
         icon: <PlaylistAdd />,
       },
     ],

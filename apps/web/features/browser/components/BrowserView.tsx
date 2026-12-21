@@ -6,7 +6,6 @@ import { GenomeBrowser } from "@weng-lab/genomebrowser";
 import { ControlToolbar } from "@weng-lab/genomebrowser-ui";
 import Box from "@mui/material/Box";
 import DownloadIcon from "@mui/icons-material/Download";
-import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import LayersIcon from "@mui/icons-material/Layers";
 import { Button } from "../../../shared/ui/Button";
 import { visuallyHidden } from "../../../shared/ui/theme";
@@ -14,17 +13,15 @@ import { useOpenTab, useShownTab } from "../../../shared/workspace/panels/rightT
 import { useBrowserSvgRef } from "../BrowserSvg";
 import { browserTabs, trackSettingsTabTrack } from "../panels";
 import { useBrowserTabContainers } from "../browserTabContainers";
-import { addTracksFromUrls } from "../urlTracks";
-import { AddTracksDialog } from "./AddTracksDialog";
 import { TrackSetSettingsPane } from "./TrackSetSettingsPane";
 import { TrackSettingsPane } from "./TrackSettingsPane";
 
 export type BrowserViewProps = {
   stores: GenomeBrowserStores;
   /**
-   * When true, closes `AddTracksDialog` and resets the toolbar search popup, which render
-   * outside an `inert` subtree. The parent is responsible for making the view `inert` while
-   * `locked` is true. Tool tabs lock in the right panel instead.
+   * When true, resets the toolbar search popup, which renders outside an `inert` subtree. The
+   * parent is responsible for making the view `inert` while `locked` is true. Tool tabs lock in
+   * the right panel instead.
    */
   locked?: boolean;
 };
@@ -74,15 +71,6 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   // The browser shades the track whose settings tab the right panel shows.
   const shownTab = useShownTab();
   const shownTrackId = shownTab === undefined ? undefined : trackSettingsTabTrack(shownTab);
-  const [addOpen, setAddOpen] = useState(false);
-  // The Add tracks dialog and the search list render outside an inert browser, so locking
-  // closes the dialog and resets the search.
-  const [lockedBefore, setLockedBefore] = useState(locked);
-  if (locked !== lockedBefore) {
-    setLockedBefore(locked);
-    if (locked) setAddOpen(false);
-  }
-
   return (
     <>
       <Box key={locked ? "locked" : "free"} sx={{ mb: 2 }}>
@@ -109,10 +97,6 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
               >
                 Download
               </Button>
-              {/* A temporary placement (#368), until the collections design settles. */}
-              <Button size="small" startIcon={<PlaylistAddIcon />} onClick={() => setAddOpen(true)}>
-                Add tracks
-              </Button>
             </>
           }
         />
@@ -137,11 +121,6 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
       <Box role="status" sx={visuallyHidden}>
         {detailsShown}
       </Box>
-      <AddTracksDialog
-        add={(requests, signal) => addTracksFromUrls(useTrackStore, requests, signal)}
-        open={addOpen && !locked}
-        onClose={() => setAddOpen(false)}
-      />
     </>
   );
 }

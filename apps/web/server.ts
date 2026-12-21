@@ -11,6 +11,8 @@ import {
 } from "./features/account/server/settings";
 import { browserCommands } from "./features/browser/commands";
 import { createScreenGraphql } from "./features/browser/server/screenGraphql";
+import { collectionCommands } from "./features/collections/commands";
+import { createCollectionsAccountApp } from "./features/collections/server/commandApp";
 import { createCollections, type Collections } from "./features/collections/server/collections";
 import { controlCommands } from "./features/mcp/commands";
 import type { AgentAccount } from "./features/mcp/server/access";
@@ -195,7 +197,21 @@ async function authenticateMcpRequest(request: Request): Promise<McpCaller | nul
   return userId ? { userId, agent: "external" } : null;
 }
 
-const mcpCommands = [...browserCommands, ...controlCommands] as const;
+const mcpCommands = [...browserCommands, ...controlCommands, ...collectionCommands] as const;
+
+/**
+ * What account commands read for a verified user: their collections and the Library, for the
+ * assembly of the session the call names, which the endpoint has authorized.
+ */
+async function accountAppForUser(userId: string, sessionId: string) {
+  const { db } = await getServices();
+  const identity: Identity = { userId: async () => userId };
+  const { snapshot } = await createSessions({ db, identity }).load(sessionId);
+  return createCollectionsAccountApp(
+    createCollections({ db, identity }),
+    snapshot.browser.assembly,
+  );
+}
 
 let mcp: ReturnType<typeof createMcpEndpoint> | undefined;
 
@@ -210,5 +226,6 @@ export function getMcpEndpoint() {
     account: accountForUser,
     relay: getCommandRelay,
     sessionService: getAgentSessionService,
+    accountApp: accountAppForUser,
   }));
 }

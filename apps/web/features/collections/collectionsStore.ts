@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import { CollectionsRequestError, type CollectionsClient } from "./client";
 import { readLibraryCollection, type LibraryTrack } from "./library";
+import type { LibrarySearch } from "./librarySearch";
 import type { Collection, CollectionTrack, NewTrack, TrackEntry } from "./schema";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */
@@ -56,6 +57,11 @@ export type CollectionsState = {
    * Resolves their tracks in order, or undefined when any of them couldn't load.
    */
   loadLibrary(ids: readonly string[]): Promise<LibraryTrack[] | undefined>;
+  /**
+   * What a search finds in the Library's collections, looked through on the server, as the big
+   * ones are too large to load. Rejects when the search fails or `signal` aborts it.
+   */
+  searchLibrary(query: string, signal?: AbortSignal): Promise<LibrarySearch>;
   /** Create a collection, with tracks when given, resolving it once saved. */
   createCollection(name: string, tracks?: NewTrack[]): Promise<Collection | undefined>;
   renameCollection(id: string, name: string): Promise<boolean>;
@@ -308,6 +314,10 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         const loads = await Promise.all(ids.map(loadLibraryCollection));
         if (loads.some((tracks) => tracks === undefined)) return undefined;
         return loads.flatMap((tracks) => tracks ?? []);
+      },
+
+      searchLibrary(query, signal) {
+        return client.searchLibrary(assembly, query, signal);
       },
 
       async createCollection(name, tracks) {

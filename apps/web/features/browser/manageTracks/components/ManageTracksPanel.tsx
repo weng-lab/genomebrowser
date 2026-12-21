@@ -307,7 +307,7 @@ export function ManageTracksPanel({
           <Box sx={{ px: 1 }}>
             <EmptyState
               title="No tracks in this session"
-              description="Add tracks from the toolbar's Add tracks or the Tracks panel."
+              description="Add tracks from the Add tracks panel."
             />
           </Box>
         )}
