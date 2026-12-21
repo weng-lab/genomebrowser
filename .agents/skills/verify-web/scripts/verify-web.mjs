@@ -289,7 +289,7 @@ async function runPlaywrightCli(
   session,
   stateDir,
   args,
-  { raw = false, allowFail = false, timeout = 120_000 } = {},
+  { raw = false, allowFail = false, timeout = 120_000, signal } = {},
 ) {
   mkdirSync(stateDir, { recursive: true });
   const fullArgs = ["cli", `-s=${session}`, ...(raw ? ["--raw"] : []), ...args];
@@ -299,11 +299,13 @@ async function runPlaywrightCli(
       env: browserEnv(),
       maxBuffer: 16 * 1024 * 1024,
       timeout,
+      signal,
     });
     return { ok: true, stdout, stderr };
   } catch (error) {
-    if (allowFail)
+    if (allowFail) {
       return { ok: false, error, stdout: error?.stdout ?? "", stderr: error?.stderr ?? "" };
+    }
     const detail = error?.stderr || error?.stdout || error?.message || String(error);
     throw new Error(
       `playwright cli ${redactSecrets(args.join(" "))} failed: ${redactSecrets(detail.trim())}`,
@@ -312,7 +314,7 @@ async function runPlaywrightCli(
   }
 }
 
-async function runCode(session, stateDir, fnSource, { timeout = 120_000 } = {}) {
+async function runCode(session, stateDir, fnSource, { timeout = 120_000, signal } = {}) {
   const scriptPath = join(stateDir, `run-code-${randomBytes(4).toString("hex")}.js`);
   writeFileSync(scriptPath, fnSource, "utf8");
   try {
@@ -320,7 +322,7 @@ async function runCode(session, stateDir, fnSource, { timeout = 120_000 } = {}) 
       session,
       stateDir,
       ["run-code", `--filename=${scriptPath}`],
-      { raw: true, timeout },
+      { raw: true, timeout, signal },
     );
     const trimmed = stdout.trim();
     if (!trimmed) return undefined;
@@ -335,7 +337,11 @@ async function runCode(session, stateDir, fnSource, { timeout = 120_000 } = {}) 
 }
 
 async function browserEval(session, stateDir, expression) {
-  return runCode(session, stateDir, `async (page) => await page.evaluate(() => (${expression}))`);
+  return runCode(
+    session,
+    stateDir,
+    `async (page) => await page.evaluate(${JSON.stringify(`(${expression})`)})`,
+  );
 }
 
 async function clerkRequest(secretKey, path, { method = "GET", body } = {}) {
@@ -512,7 +518,7 @@ async function cmdLaunch(args) {
   );
 
   let serverPid = null;
-  let browserOpened = false;
+  let browserOpenAttempted = false;
 
   try {
     let clerkUser = null;
@@ -602,13 +608,13 @@ async function cmdLaunch(args) {
     let baselineSessionIds = [];
 
     if (isDesign) {
+      browserOpenAttempted = true;
       await runPlaywrightCli(browserSession, stateDir, [
         "open",
         baseUrl,
         "--browser=chromium",
         `--config=${cliConfigPath}`,
       ]);
-      browserOpened = true;
       await runCode(
         browserSession,
         stateDir,
@@ -622,13 +628,13 @@ async function cmdLaunch(args) {
         }`,
       );
     } else if (signedOut) {
+      browserOpenAttempted = true;
       await runPlaywrightCli(browserSession, stateDir, [
         "open",
         `${baseUrl}/browser`,
         "--browser=chromium",
         `--config=${cliConfigPath}`,
       ]);
-      browserOpened = true;
       await runCode(
         browserSession,
         stateDir,
@@ -642,13 +648,13 @@ async function cmdLaunch(args) {
         method: "POST",
         body: { user_id: clerkUser.id, expires_in_seconds: 300 },
       });
+      browserOpenAttempted = true;
       await runPlaywrightCli(browserSession, stateDir, [
         "open",
         `${baseUrl}/sign-in?__clerk_ticket=${encodeURIComponent(signInToken.token)}`,
         "--browser=chromium",
         `--config=${cliConfigPath}`,
       ]);
-      browserOpened = true;
       // Wait for Clerk ticket sign-in to complete and land on /browser with Account controls hydrated.
       await runCode(
         browserSession,
@@ -688,7 +694,7 @@ async function cmdLaunch(args) {
     saveState(state);
     console.log(JSON.stringify(state, null, 2));
   } catch (error) {
-    if (browserOpened) {
+    if (browserOpenAttempted) {
       await runPlaywrightCli(browserSession, stateDir, ["close"], { allowFail: true });
     }
     if (serverPid) {
@@ -1004,7 +1010,7 @@ function compileStepToJs(step) {
       }
       if (rest[0] === "--fn") {
         if (rest[1] === undefined) throw new Error("Missing expression for `wait --fn`.");
-        return `await page.waitForFunction(() => Boolean(${rest[1]}), undefined, { timeout: ${DEFAULT_STEP_TIMEOUT_MS} });`;
+        return `await page.waitForFunction(${JSON.stringify(`Boolean(${rest[1]})`)}, undefined, { timeout: ${DEFAULT_STEP_TIMEOUT_MS} });`;
       }
       if (rest[0] === "--url") {
         if (rest[1] === undefined) throw new Error("Missing pattern for `wait --url`.");
@@ -1203,7 +1209,7 @@ function compileStepToJs(step) {
       return `await page.goForward();`;
     case "eval": {
       if (!rest[0]) throw new Error("Missing expression for `eval`.");
-      return `lastResult = await page.evaluate(() => (${rest[0]}));`;
+      return `lastResult = await page.evaluate(${JSON.stringify(`(${rest[0]})`)});`;
     }
     case "get": {
       if (rest[0] === "url") return `lastResult = page.url();`;
@@ -1555,7 +1561,13 @@ function safeArtifactPath(evidenceDir, name, ext) {
 async function cmdScreenshot(args) {
   const runId = extractOption(args, "--run-id");
   const full = extractFlag(args, "--full");
-  extractFlag(args, "--annotate");
+  if (extractFlag(args, "--annotate")) {
+    fail(
+      "`screenshot --annotate` is not supported on Playwright CLI. Capture a normal screenshot and use `verify-web.mjs snapshot <name>` (or `browser snapshot --boxes`) for element refs and bounding boxes.",
+    );
+  }
+  const unknownFlag = args.find((arg) => arg.startsWith("--"));
+  if (unknownFlag) fail(`Unknown option for screenshot: ${unknownFlag}`);
   const state = loadState(runId);
   const stateDir = stateDirFor(state.runId);
   const name = args[0];
@@ -1567,7 +1579,13 @@ async function cmdScreenshot(args) {
 
 async function cmdSnapshot(args) {
   const runId = extractOption(args, "--run-id");
-  extractFlag(args, "--full");
+  if (extractFlag(args, "--full")) {
+    fail(
+      "`snapshot --full` is no longer supported because Playwright CLI `verify-web.mjs snapshot <name>` already captures the full ARIA tree (use `browser snapshot --depth <n>` if you need a shallower tree).",
+    );
+  }
+  const unknownFlag = args.find((arg) => arg.startsWith("--"));
+  if (unknownFlag) fail(`Unknown option for snapshot: ${unknownFlag}`);
   const state = loadState(runId);
   const stateDir = stateDirFor(state.runId);
   const name = args[0];
@@ -1707,7 +1725,7 @@ async function generateContactSheet(videoPath, contactSheetPath) {
   }
 }
 
-async function startScreencastPipe({ outPath, format, fps }) {
+async function startScreencastPipe({ outPath, format, fps, onError } = {}) {
   const ffmpegArgs =
     format === "webm"
       ? [
@@ -1771,17 +1789,6 @@ async function startScreencastPipe({ outPath, format, fps }) {
     ffmpegStderr += chunk.toString("utf8");
   });
 
-  const ffmpegExit = new Promise((resolveExit, rejectExit) => {
-    ffmpegProc.once("error", rejectExit);
-    ffmpegProc.once("close", (code) => {
-      if (code === 0) resolveExit();
-      else rejectExit(new Error(`ffmpeg exited with code ${code}: ${ffmpegStderr.trim()}`));
-    });
-  });
-
-  // Prevent unhandled EPIPE if ffmpeg exits early.
-  ffmpegProc.stdin.on("error", () => {});
-
   const token = randomBytes(16).toString("hex");
   let latestFrame = null;
   let receivedFrames = 0;
@@ -1789,30 +1796,62 @@ async function startScreencastPipe({ outPath, format, fps }) {
   let startedAtMs = null;
   let backpressured = false;
   let stopped = false;
+  let ffmpegDone = false;
+  let ffmpegError = null;
+  let ticker = null;
+
+  // Always resolve (never reject) so an early ffmpeg failure cannot trigger an unhandled rejection.
+  const ffmpegExit = new Promise((resolveExit) => {
+    const settle = (err) => {
+      if (ffmpegDone) return;
+      ffmpegDone = true;
+      if (err && !ffmpegError) ffmpegError = err;
+      if (ticker) {
+        clearInterval(ticker);
+        ticker = null;
+      }
+      if (ffmpegError && !stopped && onError) {
+        onError(ffmpegError);
+      }
+      resolveExit(ffmpegError);
+    };
+    ffmpegProc.once("error", (err) => {
+      settle(new Error(`ffmpeg failed to start: ${err.message}`, { cause: err }));
+    });
+    ffmpegProc.once("close", (code) => {
+      if (code === 0) settle(null);
+      else settle(new Error(`ffmpeg exited with code ${code}: ${ffmpegStderr.trim()}`));
+    });
+  });
+
+  // Prevent unhandled EPIPE if ffmpeg exits early.
+  ffmpegProc.stdin.on("error", () => {});
 
   ffmpegProc.stdin.on("drain", () => {
     backpressured = false;
   });
 
   const writeLatestFrame = () => {
-    if (stopped || !latestFrame || backpressured || ffmpegProc.stdin.destroyed) return;
+    if (stopped || ffmpegDone || !latestFrame || backpressured || ffmpegProc.stdin.destroyed) {
+      return;
+    }
     const ok = ffmpegProc.stdin.write(latestFrame);
     emittedFrames += 1;
     if (!ok) backpressured = true;
   };
 
   const pumpClock = () => {
-    if (stopped || !latestFrame || startedAtMs === null) return;
+    if (stopped || ffmpegDone || !latestFrame || startedAtMs === null) return;
     const targetFrames = Math.max(1, Math.floor(((Date.now() - startedAtMs) * fps) / 1000) + 1);
     const toEmit = Math.min(targetFrames - emittedFrames, fps);
     for (let i = 0; i < toEmit; i += 1) {
-      if (backpressured) break;
+      if (backpressured || ffmpegDone) break;
       writeLatestFrame();
     }
   };
 
   const intervalMs = Math.max(10, Math.floor(1000 / fps / 2));
-  const ticker = setInterval(pumpClock, intervalMs);
+  ticker = setInterval(pumpClock, intervalMs);
 
   const server = http.createServer((req, res) => {
     if (req.method !== "POST" || req.url !== "/frame" || req.headers["x-verify-token"] !== token) {
@@ -1820,10 +1859,16 @@ async function startScreencastPipe({ outPath, format, fps }) {
       res.end();
       return;
     }
+    if (stopped || ffmpegDone) {
+      req.resume();
+      res.statusCode = 503;
+      res.end("encoder stopped");
+      return;
+    }
     const chunks = [];
     req.on("data", (chunk) => chunks.push(chunk));
     req.on("end", () => {
-      if (chunks.length > 0) {
+      if (chunks.length > 0 && !stopped && !ffmpegDone) {
         latestFrame = Buffer.concat(chunks);
         receivedFrames += 1;
         if (startedAtMs === null) {
@@ -1836,35 +1881,60 @@ async function startScreencastPipe({ outPath, format, fps }) {
     });
   });
 
-  await new Promise((resolveListen, rejectListen) => {
-    server.once("error", rejectListen);
-    server.listen(0, "127.0.0.1", resolveListen);
-  });
+  try {
+    await new Promise((resolveListen, rejectListen) => {
+      server.once("error", rejectListen);
+      server.listen(0, "127.0.0.1", resolveListen);
+    });
+  } catch (error) {
+    stopped = true;
+    if (ticker) {
+      clearInterval(ticker);
+      ticker = null;
+    }
+    if (!ffmpegDone) {
+      ffmpegProc.stdin.destroy();
+      ffmpegProc.kill("SIGTERM");
+    }
+    await ffmpegExit;
+    throw error;
+  }
   const address = server.address();
   const url = `http://127.0.0.1:${address.port}/frame`;
 
   const stop = async ({ abort = false } = {}) => {
-    if (stopped) return { receivedFrames, emittedFrames };
-    if (!abort) pumpClock();
+    if (stopped) {
+      if (!abort && ffmpegError) throw ffmpegError;
+      return { receivedFrames, emittedFrames };
+    }
+    if (!abort && !ffmpegDone) pumpClock();
     stopped = true;
-    clearInterval(ticker);
+    if (ticker) {
+      clearInterval(ticker);
+      ticker = null;
+    }
     await new Promise((resolveClose) => {
       server.close(() => {
         resolveClose();
       });
     });
     if (abort) {
-      ffmpegProc.stdin.destroy();
-      ffmpegProc.kill("SIGTERM");
-      await ffmpegExit.catch(() => {});
-    } else {
-      ffmpegProc.stdin.end();
+      if (!ffmpegDone) {
+        ffmpegProc.stdin.destroy();
+        ffmpegProc.kill("SIGTERM");
+      }
       await ffmpegExit;
+    } else {
+      if (!ffmpegDone && !ffmpegProc.stdin.destroyed) {
+        ffmpegProc.stdin.end();
+      }
+      const exitErr = await ffmpegExit;
+      if (exitErr) throw exitErr;
     }
     return { receivedFrames, emittedFrames };
   };
 
-  return { url, token, stop };
+  return { url, token, stop, getError: () => ffmpegError };
 }
 
 async function cmdRecord(args) {
@@ -2012,7 +2082,15 @@ async function cmdReplay(args) {
   const contactSheetPath = outPath.replace(/\.(mp4|webm)$/i, ".contact-sheet.png");
   const viewport = state.viewport ?? { width: 1440, height: 900 };
 
-  const pipe = await startScreencastPipe({ outPath, format, fps });
+  const replayAbort = new AbortController();
+  const pipe = await startScreencastPipe({
+    outPath,
+    format,
+    fps,
+    onError: () => {
+      replayAbort.abort();
+    },
+  });
   let source;
   try {
     source = buildStepRunnerSource(steps, {
@@ -2034,15 +2112,35 @@ async function cmdReplay(args) {
   let runError = null;
   let pipeStats = { receivedFrames: 0, emittedFrames: 0 };
   try {
-    await runCode(state.browserSession, stateDir, source, { timeout: 240_000 });
+    if (pipe.getError()) {
+      runError = pipe.getError();
+    } else {
+      await runCode(state.browserSession, stateDir, source, {
+        timeout: 240_000,
+        signal: replayAbort.signal,
+      });
+    }
   } catch (error) {
-    runError = error;
+    runError = pipe.getError() ?? error;
+  }
+
+  if (replayAbort.signal.aborted) {
+    await runCode(
+      state.browserSession,
+      stateDir,
+      "async (page) => { await page.screencast.hideActions().catch(() => {}); await page.screencast.stop().catch(() => {}); }",
+      { timeout: 5000 },
+    ).catch(() => {});
   }
 
   try {
-    pipeStats = await pipe.stop({ abort: Boolean(runError) });
+    pipeStats = await pipe.stop({ abort: Boolean(runError || pipe.getError()) });
   } catch (error) {
     if (!runError) runError = error;
+  }
+
+  if (!runError && pipe.getError()) {
+    runError = pipe.getError();
   }
 
   if (runError) {
