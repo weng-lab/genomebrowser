@@ -34,6 +34,7 @@ const tracks = [
   { name: "dgv", module: "dgvModule" },
   { name: "ucsc-annotations", module: "ucscAnnotationModule" },
   { name: "hgnc", module: "hgncModule" },
+  { name: "problematic-regions", module: "problematicRegionsModule" },
 ];
 const trackNames = tracks.map(({ name }) => name);
 

@@ -30,7 +30,9 @@ import {
   headerBedPreset,
   titleFromUrl,
   typeFromUrl,
+  type LibraryTrackMatch,
   type TrackRequest,
+  type UrlTrackLibrary,
   type UrlTracksOutcome,
 } from "../urlTracks";
 import {
@@ -46,6 +48,7 @@ import {
 type AddTracksDialogProps = {
   /** Adds the checked requests, every one or none, such as to the open session. */
   add: AddTracks;
+  library: UrlTrackLibrary;
   open: boolean;
   onClose: () => void;
 };
@@ -61,7 +64,7 @@ export type AddTracks = (
  * reads the text into one row per track, which can be edited; adding checks every file and adds
  * all the rows or none, showing each failure on its row.
  */
-export function AddTracksDialog({ add, open, onClose }: AddTracksDialogProps) {
+export function AddTracksDialog({ add, library, open, onClose }: AddTracksDialogProps) {
   // The add in progress. Every way of closing stops it at once, since the content stays mounted
   // while the dialog fades out, and an add that ended then would still add its tracks.
   const pending = useRef<AbortController>(undefined);
@@ -82,7 +85,7 @@ export function AddTracksDialog({ add, open, onClose }: AddTracksDialogProps) {
   return (
     <ModalDialog open={open} onClose={close} fullWidth maxWidth="md">
       {/* The dialog unmounts its content once closed, so each opening starts empty. */}
-      <AddTracksForm add={add} startAdd={startAdd} onClose={close} />
+      <AddTracksForm add={add} library={library} startAdd={startAdd} onClose={close} />
     </ModalDialog>
   );
 }
@@ -95,7 +98,7 @@ type Row = {
   fields: TrackMetadataRow[];
   /** The title was filled in from the file name and hasn't been edited, so it follows the URL. */
   titleFromFile: boolean;
-  failure?: string;
+  failure?: { message: string; libraryTrack?: LibraryTrackMatch };
 };
 
 // The spreadsheet template and example, from `public/templates`. `pnpm web templates` writes
@@ -108,12 +111,13 @@ const optionalText = (value: string) => value.trim() || undefined;
 
 type AddTracksFormProps = {
   add: AddTracks;
+  library: UrlTrackLibrary;
   /** Starts an add, returning the signal that closing the dialog aborts. */
   startAdd: () => AbortSignal;
   onClose: () => void;
 };
 
-function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormProps) {
+function AddTracksForm({ add: addRequests, library, startAdd, onClose }: AddTracksFormProps) {
   const [text, setText] = useState("");
   // The lines or table rows that can't be tracks, which stop the review.
   const [failedLines, setFailedLines] = useState<{ unit: "Line" | "Row"; errors: LineError[] }>();
@@ -183,10 +187,10 @@ function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormPro
 
   async function add(toAdd: Row[]) {
     const requests: TrackRequest[] = [];
-    const problems = new Map<number, string>();
+    const problems = new Map<number, NonNullable<Row["failure"]>>();
     for (const [index, row] of toAdd.entries()) {
       const request = rowRequest(row);
-      if (typeof request === "string") problems.set(index, request);
+      if (typeof request === "string") problems.set(index, { message: request });
       else requests.push(request);
     }
     if (problems.size > 0) {
@@ -205,7 +209,12 @@ function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormPro
       if (signal.aborted) return;
       if (outcome.ok) onClose();
       else if (outcome.failures) {
-        const reasons = new Map(outcome.failures.map((f) => [f.index, `${f.code}: ${f.error}`]));
+        const reasons = new Map(
+          outcome.failures.map(({ index, code, error, libraryTrack }) => [
+            index,
+            { message: `${code}: ${error}`, libraryTrack },
+          ]),
+        );
         setRows(toAdd.map((row, index) => ({ ...row, failure: reasons.get(index) })));
       } else setError(outcome.error);
     } catch (caught) {
@@ -324,6 +333,7 @@ function AddTracksForm({ add: addRequests, startAdd, onClose }: AddTracksFormPro
               key={row.key}
               index={index}
               row={row}
+              library={library}
               disabled={adding}
               onChange={(update) => edit(row.key, (current) => updated(current, update))}
               onFieldsChange={(fields) => edit(row.key, () => ({ fields }))}
@@ -361,6 +371,7 @@ function rowRequest({ request, fields }: Row): TrackRequest | string {
 type RequestRowProps = {
   index: number;
   row: Row;
+  library: UrlTrackLibrary;
   disabled: boolean;
   onChange: (update: Partial<RowRequest>) => void;
   onFieldsChange: (fields: TrackMetadataRow[]) => void;
@@ -371,6 +382,7 @@ type RequestRowProps = {
 function RequestRow({
   index,
   row: { request, fields, failure },
+  library,
   disabled,
   onChange,
   onFieldsChange,
@@ -378,7 +390,7 @@ function RequestRow({
 }: RequestRowProps) {
   const inferred = typeFromUrl(request.url);
   const type = request.type ?? inferred;
-  const header = useHeaderPreset(request.url, type === "bigbed");
+  const header = useHeaderPreset(request.url, type === "bigbed", library);
   const preset = request.bedSchema ?? (header === "reading" ? undefined : header);
   const name = request.title || request.url;
   return (
@@ -485,7 +497,15 @@ function RequestRow({
       <TrackMetadataEditor value={fields} disabled={disabled} onChange={onFieldsChange} />
       {failure && (
         <Typography variant="body2" color="error">
-          {failure}
+          {failure.message}
+          {failure.libraryTrack?.href && (
+            <>
+              {" "}
+              <Link href={failure.libraryTrack.href} target="_blank" rel="noopener noreferrer">
+                Open {failure.libraryTrack.title} in Library
+              </Link>
+            </>
+          )}
         </Typography>
       )}
     </Box>
@@ -539,13 +559,17 @@ function ColorField({ trackName, color, fallback, effect, disabled, onChange }: 
  * until the read ends, then undefined when the file can't be read. Waits for typing in the URL
  * field to pause, and drops a read once the URL changes.
  */
-function useHeaderPreset(url: string, enabled: boolean): BigBedPreset | "reading" | undefined {
+function useHeaderPreset(
+  url: string,
+  enabled: boolean,
+  { assembly, findTrack }: UrlTrackLibrary,
+): BigBedPreset | "reading" | undefined {
   const [read, setRead] = useState<{ url: string; preset?: BigBedPreset }>();
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      headerBedPreset(url, controller.signal).then(
+      headerBedPreset(url, controller.signal, { assembly, findTrack }).then(
         (preset) => setRead({ url, preset }),
         () => {
           if (!controller.signal.aborted) setRead({ url });
@@ -556,7 +580,7 @@ function useHeaderPreset(url: string, enabled: boolean): BigBedPreset | "reading
       clearTimeout(timer);
       controller.abort();
     };
-  }, [url, enabled]);
+  }, [url, enabled, assembly, findTrack]);
   if (!enabled) return undefined;
   return read?.url === url ? read.preset : "reading";
 }
