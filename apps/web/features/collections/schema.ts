@@ -189,6 +189,13 @@ export const trashSchema = z.strictObject({
 });
 export type Trash = z.infer<typeof trashSchema>;
 
+/** How many collections and tracks emptying Recently deleted deleted for good. */
+export const emptiedTrashSchema = z.strictObject({
+  collections: z.number().int(),
+  tracks: z.number().int(),
+});
+export type EmptiedTrash = z.infer<typeof emptiedTrashSchema>;
+
 /** The collections a restore brought back or put tracks back into, with their tracks. */
 export const restoredSchema = z.strictObject({ collections: z.array(collectionSchema) });
 export type Restored = z.infer<typeof restoredSchema>;

@@ -2,14 +2,7 @@ import { createStore } from "zustand/vanilla";
 import { CollectionsRequestError, type CollectionsClient } from "./client";
 import { readLibraryCollection, type LibraryTrack } from "./library";
 import type { LibrarySearch } from "./librarySearch";
-import {
-  maxTracksPerRequest,
-  type Collection,
-  type CollectionTrack,
-  type NewTrack,
-  type TrackEntry,
-  type Trash,
-} from "./schema";
+import type { Collection, CollectionTrack, NewTrack, TrackEntry, Trash } from "./schema";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */
 export type Notice = {
@@ -103,6 +96,8 @@ export type CollectionsState = {
   restore(items: TrashItems): Promise<void>;
   /** Delete collections and tracks in Recently deleted for good. */
   deleteForever(items: TrashItems): Promise<void>;
+  /** Delete everything in Recently deleted for good. */
+  emptyTrash(): Promise<void>;
   /**
    * Report something done with collection tracks outside the collections, such as adding them
    * to a session, in the same notice, so two messages never stack. Like an operation's report,
@@ -122,22 +117,6 @@ type Pending =
   | { kind: "tracks"; collectionId: string; ids: string[] };
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
-
-/**
- * `items` split into requests the server accepts, each naming at most `maxTracksPerRequest` of
- * a kind.
- */
-function batches({ collectionIds = [], trackIds = [] }: TrashItems): TrashItems[] {
-  const each: TrashItems[] = [];
-  const longest = Math.max(collectionIds.length, trackIds.length);
-  for (let at = 0; at < longest; at += maxTracksPerRequest) {
-    each.push({
-      collectionIds: collectionIds.slice(at, at + maxTracksPerRequest),
-      trackIds: trackIds.slice(at, at + maxTracksPerRequest),
-    });
-  }
-  return each;
-}
 
 /**
  * The user's collections for one assembly, shared by every view in the tab, and the operations
@@ -533,9 +512,24 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
 
       async deleteForever(items) {
         try {
-          // "Delete all forever" can name more than one request takes.
-          await Promise.all(batches(items).map((batch) => client.deleteForever(batch)));
+          await client.deleteForever(items);
           notify(`Deleted ${trashLabel(items)} forever`);
+        } catch (error) {
+          fail(error, "Deleting");
+        }
+        await refreshTrash();
+      },
+
+      async emptyTrash() {
+        try {
+          const emptied = await client.emptyTrash(assembly);
+          const label =
+            emptied.tracks === 0
+              ? count(emptied.collections, "collection")
+              : emptied.collections === 0
+                ? count(emptied.tracks, "track")
+                : count(emptied.collections + emptied.tracks, "item");
+          notify(`Deleted ${label} forever`);
         } catch (error) {
           fail(error, "Deleting");
         }

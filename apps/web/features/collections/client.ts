@@ -5,6 +5,7 @@ import {
   collectionSchema,
   collectionsErrorSchema,
   collectionsOverviewSchema,
+  emptiedTrashSchema,
   movedTracksSchema,
   removedTracksSchema,
   restoredSchema,
@@ -70,6 +71,7 @@ export function createCollectionsClient(base = "/api") {
   }
 
   const collection = (id: string) => `/collections/${encodeURIComponent(id)}`;
+  const trash = (assembly: string) => `/collections/trash?assembly=${encodeURIComponent(assembly)}`;
   return {
     /** The user's collections for an assembly, with their tracks. */
     list: (assembly: string, signal?: AbortSignal) =>
@@ -102,8 +104,10 @@ export function createCollectionsClient(base = "/api") {
     moveTracks: (id: string, to: string, trackIds: string[]) =>
       request(`${collection(id)}/tracks/move`, movedTracksSchema, { body: { to, trackIds } }),
     /** What the user deleted for an assembly and can still restore. */
-    trash: (assembly: string) =>
-      request(`/collections/trash?assembly=${encodeURIComponent(assembly)}`, trashSchema),
+    trash: (assembly: string) => request(trash(assembly), trashSchema),
+    /** Delete for good everything the user deleted for an assembly. */
+    emptyTrash: (assembly: string) =>
+      request(trash(assembly), emptiedTrashSchema, { method: "DELETE" }),
     restore: (items: TrashItemsInput) =>
       request("/collections/trash/restore", restoredSchema, { body: items }),
     deleteForever: (items: TrashItemsInput) =>

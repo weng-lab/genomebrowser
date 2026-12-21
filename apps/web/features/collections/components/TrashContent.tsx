@@ -46,12 +46,14 @@ export function TrashContent({ onSelect }: { onSelect: (view: CollectionsView) =
   const loadTrash = useCollections((state) => state.loadTrash);
   const trash = useCollections((state) => state.trash);
   const deleteForever = useCollections((state) => state.deleteForever);
+  const emptyTrash = useCollections((state) => state.emptyTrash);
   const [search, setSearch] = useState("");
-  // What Delete forever asks about, kept while the question fades out so its words hold.
+  // What Delete forever asks about, every item or some, kept while the question fades out so
+  // its words hold.
   const [forever, setForever] = useState<{
     title: string;
     text: string;
-    items: TrashItems;
+    items: TrashItems | "all";
     open: boolean;
   }>();
 
@@ -66,10 +68,6 @@ export function TrashContent({ onSelect }: { onSelect: (view: CollectionsView) =
     const text = `${name} ${detail}`.toLocaleLowerCase("en-US");
     return words.every((word) => text.includes(word));
   });
-  const all = {
-    collectionIds: entries.flatMap(({ items }) => items.collectionIds ?? []),
-    trackIds: entries.flatMap(({ items }) => items.trackIds ?? []),
-  };
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 360 }}>
@@ -89,7 +87,7 @@ export function TrashContent({ onSelect }: { onSelect: (view: CollectionsView) =
               setForever({
                 title: "Delete everything in Recently deleted forever?",
                 text: `${count(entries.length, "item")} will be deleted for good. This can’t be undone.`,
-                items: all,
+                items: "all",
                 open: true,
               })
             }
@@ -132,7 +130,7 @@ export function TrashContent({ onSelect }: { onSelect: (view: CollectionsView) =
         tone="danger"
         onConfirm={() => {
           // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-          if (forever) void deleteForever(forever.items);
+          if (forever) void (forever.items === "all" ? emptyTrash() : deleteForever(forever.items));
           setForever(forever && { ...forever, open: false });
         }}
         onClose={() => setForever(forever && { ...forever, open: false })}

@@ -3,7 +3,6 @@ import { createCollectionsClient } from "../features/collections/client";
 import { createCollectionsStore, type TrashItems } from "../features/collections/collectionsStore";
 import {
   defaultCollectionName,
-  maxTracksPerRequest,
   type Collection,
   type CollectionTrack,
   type NewTrack,
@@ -74,6 +73,12 @@ function installCollectionsServer(collections: Collection[]) {
       heldList = undefined;
       if (waiting) await waiting;
       return answer;
+    }
+    if (path === "/api/collections/trash" && init.method === "DELETE") {
+      const emptied = { collections: trash.collections.length, tracks: trash.tracks.length };
+      trash.collections = [];
+      trash.tracks = [];
+      return json(emptied);
     }
     if (path === "/api/collections/trash")
       return json({
@@ -337,22 +342,20 @@ describe("collections store", () => {
     expect(tab.getState().notice?.undoable).toBe(false);
   });
 
-  it("deletes more tracks forever than one request takes", async () => {
+  it("empties Recently deleted in one request, reporting what it deleted", async () => {
     const store = storeFor();
-    const serve = globalThis.fetch;
-    const sent: TrashItems[] = [];
-    vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
-      if (input.endsWith("/collections/trash/delete")) sent.push(JSON.parse(init.body as string));
-      return serve(input, init);
+    await store.getState().load();
+    await store.getState().loadTrash();
+    await store.getState().removeTracks(study.id, [liver.id]);
+    await store.getState().deleteCollection(study.id);
+
+    await store.getState().emptyTrash();
+
+    expect(store.getState().notice?.message).toBe("Deleted 2 items forever");
+    expect(store.getState().trash).toEqual({
+      status: "ready",
+      trash: { collections: [], tracks: [] },
     });
-    const trackIds = Array.from({ length: maxTracksPerRequest + 1 }, () => crypto.randomUUID());
-
-    await store.getState().deleteForever({ trackIds });
-
-    expect(sent.map((each) => each.trackIds?.length)).toEqual([maxTracksPerRequest, 1]);
-    expect(store.getState().notice?.message).toBe(
-      `Deleted ${maxTracksPerRequest + 1} tracks forever`,
-    );
   });
 
   it("saves tracks to the default collection, and Undo takes them out", async () => {

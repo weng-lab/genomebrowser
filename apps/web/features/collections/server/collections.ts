@@ -27,6 +27,7 @@ import {
   type CollectionsOverview,
   type CollectionTrack,
   type CreateCollectionInput,
+  type EmptiedTrash,
   type MovedTracks,
   type NewTrack,
   type RemovedTracks,
@@ -88,6 +89,11 @@ export type Collections = {
   restore(input: TrashItemsInput): Promise<Restored>;
   /** Delete collections and tracks in Recently deleted for good. Others are ignored. */
   deleteForever(input: TrashItemsInput): Promise<void>;
+  /**
+   * Delete for good everything in one assembly's Recently deleted, as one change. Returns how
+   * many collections and tracks it listed: a deleted collection's tracks go with it uncounted.
+   */
+  emptyTrash(assembly: string): Promise<EmptiedTrash>;
 };
 
 /** Collections and tracks that aren't deleted. Every operation but the trash's reads only these. */
@@ -724,6 +730,36 @@ export function createCollections({
                 ),
               ),
             );
+      });
+    },
+
+    async emptyTrash(assembly) {
+      const owner = await actingUser();
+      const mine = and(eq(collectionsTable.owner, owner), eq(collectionsTable.assembly, assembly));
+      return db.transaction(async (tx) => {
+        const [tracks, collections] = await Promise.all([
+          // The tracks Recently deleted lists: removed on their own from collections still there.
+          tx
+            .delete(collectionTracksTable)
+            .where(
+              and(
+                isNotNull(collectionTracksTable.deletedAt),
+                inArray(
+                  collectionTracksTable.collectionId,
+                  tx
+                    .select({ id: collectionsTable.id })
+                    .from(collectionsTable)
+                    .where(and(mine, liveCollection)),
+                ),
+              ),
+            )
+            .returning({ id: collectionTracksTable.id }),
+          tx
+            .delete(collectionsTable)
+            .where(and(mine, isNotNull(collectionsTable.deletedAt)))
+            .returning({ id: collectionsTable.id }),
+        ]);
+        return { collections: collections.length, tracks: tracks.length };
       });
     },
   };

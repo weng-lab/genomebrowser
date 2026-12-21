@@ -493,6 +493,33 @@ describe.skipIf(!testServerUrl)("collections", () => {
       expect(await db.select().from(collectionTracksTable)).toHaveLength(0);
     });
 
+    it("empties one assembly's Recently deleted, leaving other assemblies and users alone", async () => {
+      const study = await alice().create({
+        assembly: "hg38",
+        name: "Study",
+        tracks: [track("Liver"), track("Kidney")],
+      });
+      const gone = await alice().create({
+        assembly: "hg38",
+        name: "Gone",
+        tracks: [track("Heart")],
+      });
+      const mouse = await alice().create({ assembly: "mm10", name: "Mouse" });
+      const theirs = await bob().create({ assembly: "hg38", name: "Theirs" });
+      await alice().removeTracks(study.id, { trackIds: [study.tracks[0].id] });
+      await alice().remove(gone.id);
+      await alice().remove(mouse.id);
+      await bob().remove(theirs.id);
+
+      expect(await alice().emptyTrash("hg38")).toEqual({ collections: 1, tracks: 1 });
+      expect(await alice().trash("hg38")).toEqual({ collections: [], tracks: [] });
+      expect(
+        (await alice().list("hg38")).collections.map(({ name, tracks }) => [name, tracks.length]),
+      ).toEqual([["Study", 1]]);
+      expect((await alice().trash("mm10")).collections).toHaveLength(1);
+      expect((await bob().trash("hg38")).collections).toHaveLength(1);
+    });
+
     it("purges, for every user, what was deleted 30 days ago or more", async () => {
       const old = await alice().create({ assembly: "hg38", name: "Old", tracks: [track("Liver")] });
       const recent = await bob().create({
