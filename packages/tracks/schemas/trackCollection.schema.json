@@ -2118,6 +2118,256 @@
             },
             "required": ["base", "config", "type"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "base": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "display": {
+                    "default": "pack",
+                    "type": "string",
+                    "enum": ["pack", "full", "squish", "dense"]
+                  },
+                  "height": {
+                    "default": 14,
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "color": {
+                    "default": "#555555",
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  }
+                },
+                "required": ["id", "title"],
+                "additionalProperties": false
+              },
+              "config": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "dataset": {
+                    "type": "string",
+                    "enum": [
+                      "gnomadExomesVariantsV4_1",
+                      "gnomadGenomesVariantsV4_1",
+                      "gnomadCopyNumberVariants",
+                      "pliByTranscriptV4_1_1",
+                      "missenseByTranscriptV4_1_1"
+                    ]
+                  },
+                  "rowHeight": {
+                    "default": 14,
+                    "type": "number",
+                    "minimum": 1
+                  },
+                  "maxRows": {
+                    "default": 100,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "colorMode": {
+                    "default": "source",
+                    "type": "string",
+                    "enum": ["source", "track"]
+                  },
+                  "variantLabels": {
+                    "default": ["displayName"],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["rsId", "displayName"]
+                    }
+                  },
+                  "transcriptLabels": {
+                    "default": ["transcript"],
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["transcript", "gene"]
+                    }
+                  },
+                  "annotations": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["pLoF", "missense", "synonymous", "other"]
+                    }
+                  },
+                  "qualityFlags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "PASS",
+                        "InbreedingCoeff",
+                        "RF",
+                        "AC0",
+                        "AS_VQSR",
+                        "indel_stack",
+                        "npg"
+                      ]
+                    }
+                  },
+                  "consequences": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "3_prime_UTR_variant",
+                        "5_prime_UTR_variant",
+                        "NMD_transcript_variant",
+                        "coding_sequence_variant",
+                        "frameshift_variant",
+                        "incomplete_terminal_codon_variant",
+                        "inframe_deletion",
+                        "inframe_insertion",
+                        "intron_variant",
+                        "mature_miRNA_variant",
+                        "missense_variant",
+                        "non_coding_transcript_exon_variant",
+                        "non_coding_transcript_variant",
+                        "protein_altering_variant",
+                        "splice_acceptor_variant",
+                        "splice_donor_variant",
+                        "splice_region_variant",
+                        "start_lost",
+                        "start_retained_variant",
+                        "stop_gained",
+                        "stop_lost",
+                        "stop_retained_variant",
+                        "synonymous_variant",
+                        "transcript_ablation"
+                      ]
+                    }
+                  },
+                  "minimumFrequency": {
+                    "default": 0,
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "cnvType": {
+                    "default": "all",
+                    "type": "string",
+                    "enum": ["all", "DEL", "DUP"]
+                  },
+                  "siteFrequency": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  },
+                  "sampleCount": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "max": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    }
+                  },
+                  "loeuf": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  "pli": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    }
+                  },
+                  "zScore": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "required": ["url", "dataset"],
+                "additionalProperties": false
+              },
+              "metadata": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "type": {
+                "type": "string",
+                "const": "gnomad"
+              }
+            },
+            "required": ["base", "config", "type"],
+            "additionalProperties": false
           }
         ]
       }

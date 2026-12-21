@@ -4,6 +4,7 @@ import { bigBedModule, checkBigBedFiles } from "@weng-lab/genomebrowser-tracks/b
 import { bigWigModule, checkBigWigFiles } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { ccreBigBedModule, checkCcreBigBedFiles } from "@weng-lab/genomebrowser-tracks/ccre";
 import { checkGeneFiles, geneModule } from "@weng-lab/genomebrowser-tracks/gene";
+import { gnomadDatasetUrls } from "@weng-lab/genomebrowser-tracks/gnomad";
 import { TrackFileError } from "@weng-lab/genomebrowser-tracks/shared";
 import { trackLimitError } from "./limits";
 import { maxTrackMetadataBytes, metadataBytes } from "./trackMetadata";
@@ -60,6 +61,16 @@ const extensionTypes: [extension: string, type: UrlTrackType][] = [
   [".bb", "bigbed"],
   [".bam", "bam"],
 ];
+
+// Use the Library entry so the predefined UCSC sources get their gnomAD schemas and settings.
+const gnomadSourcePaths = new Set(
+  Object.values(gnomadDatasetUrls).map((source) => new URL(source).pathname),
+);
+const ucscDownloadHosts = new Set([
+  "hgdownload.soe.ucsc.edu",
+  "hgdownload.cse.ucsc.edu",
+  "hgdownload3.gi.ucsc.edu",
+]);
 
 // Plain-text formats the browser cannot read, matched the same way after any `.gz`, with the
 // indexed format each converts to and the UCSC tool that converts it.
@@ -205,6 +216,9 @@ async function resolveTrack(
 ): Promise<ResolvedTrack | Failure> {
   const url = parseUrl(request.url);
   if (!url) return failure("INVALID_URL", "The URL is not an absolute HTTP or HTTPS URL.");
+  if (ucscDownloadHosts.has(url.hostname) && gnomadSourcePaths.has(url.pathname)) {
+    return failure("LIBRARY_TRACK", "Add gnomAD through Add tracks → Library → UCSC → gnomAD.");
+  }
   if (request.metadata && metadataBytes(request.metadata) > maxTrackMetadataBytes)
     return failure(
       "METADATA_TOO_LARGE",

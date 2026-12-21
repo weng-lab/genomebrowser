@@ -108,6 +108,16 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         load: () => import("./library/gwas-catalog.json"),
       },
       {
+        id: "gnomad",
+        assembly: "hg38",
+        name: "gnomAD",
+        description:
+          "Genome Aggregation Database exome and genome variants, rare CNVs, and transcript constraint in hg38.",
+        trackCount: 5,
+        addsAsTrackSet: true,
+        load: () => import("./library/gnomad.json"),
+      },
+      {
         id: "ucsc-assembly-repeats",
         assembly: "hg38",
         name: "Repeat annotations",

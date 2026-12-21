@@ -1,7 +1,10 @@
 import { readdirSync } from "node:fs";
 import { validateTrackCollection } from "@weng-lab/genomebrowser";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
+import { gnomadDatasetUrls } from "@weng-lab/genomebrowser-tracks/gnomad";
 import { describe, expect, it } from "vitest";
+import { checkTracksFromUrls } from "../features/browser/urlTracks";
+import { urlTrackTypeSchema } from "../features/browser/urlTrackTypes";
 import {
   libraryCollections,
   libraryTrackSetTitle,
@@ -10,6 +13,7 @@ import {
 } from "../features/collections/library";
 import { librarySearchSchema } from "../features/collections/librarySearch";
 import { createLibrarySearches } from "../features/collections/server/librarySearch";
+import { matchesWords } from "../features/collections/search";
 import { trackFile } from "../features/collections/trackFile";
 import { GET as searchLibraryRoute } from "../app/api/library/search/route";
 
@@ -45,6 +49,39 @@ describe("Library", () => {
         trackCount: read.tracks.length,
       });
     }
+  });
+
+  it("offers exactly five predefined hg38 gnomAD sources under UCSC", async () => {
+    expect(libraryCollections("hg38").find(({ id }) => id === "gnomad")).toMatchObject({
+      group: { id: "ucsc" },
+      trackCount: 5,
+    });
+    expect(libraryCollections("mm10").some(({ id }) => id === "gnomad")).toBe(false);
+    const { tracks } = await readLibraryCollection("gnomad");
+    const ids = Object.keys(gnomadDatasetUrls);
+    expect(tracks.map(({ id }) => id)).toEqual(ids.map((id) => `gnomad::${id}`));
+    expect(
+      tracks.map(({ entry }) => {
+        const { dataset, url } = entry.config as { dataset: string; url: string };
+        return { dataset, url };
+      }),
+    ).toEqual(Object.entries(gnomadDatasetUrls).map(([dataset, url]) => ({ dataset, url })));
+    expect(tracks.every(({ entry }) => matchesWords(entry, ["gnomad", "bigbed"]))).toBe(true);
+    expect(libraryTrackSetTitle(tracks.map(({ id }) => id))).toBe("gnomAD");
+    expect(libraryTrackSetTitle(tracks.slice(1).map(({ id }) => id))).toBeUndefined();
+  });
+
+  it("routes predefined gnomAD URLs to the Library rather than the custom add flow", async () => {
+    expect(urlTrackTypeSchema.safeParse("gnomad").success).toBe(false);
+    const requests = Object.values(gnomadDatasetUrls).map((url) => ({
+      url: `${url}?version=test`,
+    }));
+    await expect(
+      checkTracksFromUrls(requests, new AbortController().signal),
+    ).resolves.toMatchObject({
+      ok: false,
+      failures: requests.map(() => ({ code: "LIBRARY_TRACK" })),
+    });
   });
 
   it("names each track by its qualified track ID", async () => {

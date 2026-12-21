@@ -88,6 +88,10 @@
       "types": "./dist/src/dgv/index.d.ts",
       "import": "./dist/dgv.js"
     },
+    "./gnomad": {
+      "types": "./dist/src/gnomad/index.d.ts",
+      "import": "./dist/gnomad.js"
+    },
     "./gwas": {
       "types": "./dist/src/gwas/index.d.ts",
       "import": "./dist/gwas.js"
