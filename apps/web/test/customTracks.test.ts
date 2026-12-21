@@ -24,7 +24,28 @@ it.each([
           url: `${host}/r.bam`,
           type: "bam",
           title: "My reads",
-          indexUrl: `${host}/r.bai`,
+          files: { index: `${host}/r.bai` },
+        },
+      },
+    ],
+  },
+  {
+    read: "a dynseq track's reference, and a methylC track's named files without bigDataUrl",
+    text: [
+      `track type=dynseq bigDataUrl=${host}/s.bw twoBit=${host}/hg38.2bit`,
+      `track type=methylC name=WGBS cpgPlus=${host}/cpg.plus.bw CPGMINUS=${host}/cpg.minus.bw`,
+    ].join("\n"),
+    tracks: [
+      {
+        line: 1,
+        request: { url: `${host}/s.bw`, type: "dynseq", files: { twoBit: `${host}/hg38.2bit` } },
+      },
+      {
+        line: 2,
+        request: {
+          type: "methylc",
+          title: "WGBS",
+          files: { cpgPlus: `${host}/cpg.plus.bw`, cpgMinus: `${host}/cpg.minus.bw` },
         },
       },
     ],
@@ -112,6 +133,8 @@ it("reports each line that can't become a track, and reads the others", () => {
     `track bigDataUrl=${host}/s.bw priority=first`,
     `track name="Unclosed bigDataUrl=${host}/s.bw`,
     `track ${host}/s.bw`,
+    `track bigDataUrl=${host}/r.bam bigDataIndex=${host}/r.bai index=${host}/r.bam.bai`,
+    `track type=methylC cpgPlus=data/cpg.bw`,
   ];
 
   const { tracks, errors } = parseCustomTracks(lines.join("\n"));
@@ -128,6 +151,8 @@ it("reports each line that can't become a track, and reads the others", () => {
     { line: 9, message: expect.stringContaining('priority "first"') },
     { line: 10, message: expect.stringContaining("quote that doesn't close") },
     { line: 11, message: expect.stringContaining("name=value") },
+    { line: 12, message: expect.stringContaining("bigDataIndex and index both") },
+    { line: 13, message: expect.stringContaining('CpG, plus strand URL "data/cpg.bw"') },
   ]);
 });
 

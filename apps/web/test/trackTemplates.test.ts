@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { readTrackFile, readTracks } from "../features/browser/trackInput";
+import { requestType } from "../features/browser/urlTracks";
 import {
   bigBedPresetSchema,
   trackVisibilitySchema,
   urlTrackTypeLabels,
+  urlTrackTypeSchema,
 } from "../features/browser/urlTrackTypes";
 import { maxSessionTracks } from "../features/browser/limits";
 
@@ -48,7 +50,7 @@ it("reads each of the template's columns as the track setting it names", async (
           visibility: "pack",
           color: "#3366cc",
           bedSchema: "bed6",
-          indexUrl: `${host}/r.bai`,
+          files: { index: `${host}/r.bai` },
         },
       },
     ],
@@ -62,6 +64,31 @@ it("reads every track in the example, with no row the dialog would refuse", asyn
 
   expect(read).toMatchObject({ ok: true, errors: [], unit: "Row" });
   expect(read.ok && read.tracks.length).toBeGreaterThan(0);
+});
+
+it("shows every track type and every setting in the example", async () => {
+  const read = readTracks(await workbookText("genome-browser-tracks-example.xlsx"));
+  const requests = read.ok ? read.tracks.map(({ request }) => request) : [];
+
+  expect(new Set(requests.map((request) => requestType(request)))).toEqual(
+    new Set(urlTrackTypeSchema.options),
+  );
+  const settings = new Set(
+    requests.flatMap((request) => [
+      ...Object.keys(request),
+      ...Object.keys(request.files ?? {}).map((name) => `files.${name}`),
+    ]),
+  );
+  expect([...settings]).toEqual(
+    expect.arrayContaining(
+      ["url", "title", "type", "visibility", "color", "colors", "bedSchema", "metadata"].concat(
+        ["index", "twoBit", "cpgPlus", "depthPlus"].map((name) => `files.${name}`),
+      ),
+    ),
+  );
+  // A title from the file's name, and a type from its extension.
+  expect(requests.some(({ title }) => title === undefined)).toBe(true);
+  expect(requests.some(({ type }) => type === undefined)).toBe(true);
 });
 
 // The generator writes these values in Python, so a value that drifts from the reader fails here.

@@ -76,8 +76,15 @@ export function searchTracks(rows: readonly TrackRow[], search: string) {
   return rows.filter(({ entry }) => matchesWords(entry, words));
 }
 
-/** The most text values a metadata column lists to filter by; one with more filters by text. */
+// Text is a category, which filters by a list of its values and groups well, when its values are
+// short and repeat. Long or mostly unique values, such as notes, are free text, which filters by
+// what it contains.
+/** The most values a category lists. */
 const maxListedValues = 30;
+/** The longest value a category has, in characters. */
+const maxCategoryLength = 40;
+/** Fields with at least this many values are free text once most of them differ. */
+const uniqueAfter = 10;
 
 /** A metadata field as a column of the grid. */
 export type MetadataColumn = {
@@ -85,7 +92,7 @@ export type MetadataColumn = {
   name: string;
   /** Number when every value is a number, else text. */
   type: "number" | "text";
-  /** The values, in order, when they are text and few enough to filter by a list of them. */
+  /** The values, in order, when the text is a category, to filter by a list of them. */
   values?: string[];
 };
 
@@ -99,25 +106,41 @@ const byText = (a: string, b: string) => a.localeCompare(b, undefined, { numeric
 
 /**
  * The metadata fields the rows use, as columns, in the order the rows first use them or, with
- * `alphabetical`, A–Z. A field whose values are all numbers sorts and filters as numbers; one with
- * few text values filters by a list of them.
+ * `alphabetical`, A–Z. A field whose values are all numbers sorts and filters as numbers; one
+ * whose text is a category filters by a list of its values (see `metadataColumn`).
  */
 export function metadataColumns(
   rows: readonly TrackRow[],
   { alphabetical = false } = {},
 ): MetadataColumn[] {
   const names = trackMetadataFields(rows.map(({ entry }) => entry));
-  return (alphabetical ? names.toSorted(byText) : names).map((name) => {
-    const values = rows.flatMap(({ entry }) => metadataValue(entry, name) ?? []);
-    if (values.length > 0 && values.every((value) => typeof value === "number"))
-      return { name, type: "number" };
-    const texts = [...new Set(values.map(String))];
-    return texts.length <= maxListedValues
-      ? {
-          name,
-          type: "text",
-          values: texts.toSorted(byText),
-        }
-      : { name, type: "text" };
-  });
+  return (alphabetical ? names.toSorted(byText) : names).map((name) =>
+    metadataColumn(
+      name,
+      rows.flatMap(({ entry }) => metadataValue(entry, name) ?? []),
+    ),
+  );
+}
+
+/**
+ * A field as a column, from the values tracks have for it: numbers when every value is one;
+ * otherwise text, which is a category when its values are short and repeat, guessed as at most
+ * 30 distinct values of at most 40 characters, not mostly distinct once there are 10 or more.
+ * Anything else, such as notes, is free text.
+ */
+export function metadataColumn(
+  name: string,
+  values: readonly (string | number | boolean)[],
+): MetadataColumn {
+  if (values.length > 0 && values.every((value) => typeof value === "number"))
+    return { name, type: "number" };
+  const texts = values.map(String);
+  const distinct = [...new Set(texts)];
+  const category =
+    distinct.length <= maxListedValues &&
+    texts.every((text) => text.length <= maxCategoryLength && !/[\r\n]/.test(text)) &&
+    (texts.length < uniqueAfter || distinct.length <= texts.length / 2);
+  return category
+    ? { name, type: "text", values: distinct.toSorted(byText) }
+    : { name, type: "text" };
 }

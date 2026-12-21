@@ -107,7 +107,8 @@ export function SwatchPicker({
         aria-label={label}
         sx={
           align === "start"
-            ? { display: "flex", flexWrap: "wrap", gap: 1 }
+            ? // The swatches wrap with the + as one row, which fills a line before the next.
+              { display: "contents" }
             : { display: "flex", flexGrow: 1, justifyContent: "space-between", gap: 0.25 }
         }
       >

@@ -34,9 +34,29 @@ it.each([
           title: "Reads",
           type: "bam",
           visibility: "pack",
-          indexUrl: `${host}/r.bai`,
+          files: { index: `${host}/r.bai` },
         },
       },
+    ],
+  },
+  {
+    read: "named files in the URL cell, beside a main file or without one",
+    text: [
+      row("URL", "Type"),
+      row(`${host}/s.bw twoBit=${host}/hg38.2bit`, "dynseq"),
+      row(`"cpgPlus=${host}/p.bw\ncpgminus=${host}/m.bw"`, "MethylC"),
+      row(`${host}/r.bam, index=${host}/r.bai`, ""),
+    ].join("\n"),
+    tracks: [
+      {
+        line: 2,
+        request: { url: `${host}/s.bw`, files: { twoBit: `${host}/hg38.2bit` }, type: "dynseq" },
+      },
+      {
+        line: 3,
+        request: { files: { cpgPlus: `${host}/p.bw`, cpgMinus: `${host}/m.bw` }, type: "methylc" },
+      },
+      { line: 4, request: { url: `${host}/r.bam`, files: { index: `${host}/r.bai` } } },
     ],
   },
   {
@@ -75,6 +95,30 @@ it.each([
       { line: 4, request: { url: `${host}/f.bb`, bedSchema: "bed9" } },
       { line: 5, request: { url: `${host}/u.bb`, type: "gene" } },
       { line: 6, request: { url: `${host}/r.bb`, type: "ccre-bigbed" } },
+    ],
+  },
+  {
+    read: "methylC's colors by channel, as hex or R,G,B, separated by spaces, commas, or lines",
+    text: [
+      row("URL", "Color"),
+      row(`cpgPlus=${host}/c.bw`, "CpG=#648BD8 depth=82,82,82"),
+      row(`cpgPlus=${host}/c.bw`, '"chg=#ff944d,chh=255,0,255\ndepth=#525252"'),
+    ].join("\n"),
+    tracks: [
+      {
+        line: 2,
+        request: {
+          files: { cpgPlus: `${host}/c.bw` },
+          colors: { cpg: "#648BD8", depth: "#525252" },
+        },
+      },
+      {
+        line: 3,
+        request: {
+          files: { cpgPlus: `${host}/c.bw` },
+          colors: { chg: "#ff944d", chh: "#ff00ff", depth: "#525252" },
+        },
+      },
     ],
   },
   {
@@ -146,6 +190,12 @@ it("reports each row that can't become a track, and reads the others", () => {
     row(`${host}/s.bw`, "", "", "", "", "1,000", "", ""),
     row(`${host}/s.bw`, "", "", "", "", "", "yes", ""),
     row(`${host}/r.bam`, "", "", "", "", "", "", "data/r.bai"),
+    row(`${host}/r.bam index=${host}/a.bai`, "", "", "", "", "", "", `${host}/b.bai`),
+    row(`${host}/s.bw bigwig=${host}/t.bw`, "", "", "", "", "", "", ""),
+    row(`${host}/s.bw ${host}/t.bw`, "", "", "", "", "", "", ""),
+    row(`${host}/s.bw`, "", "", "cpg=#648bd8 red=#ff0000", "", "", "", ""),
+    row(`${host}/s.bw`, "", "", "cpg=#648bd8 cpg=#000000", "", "", "", ""),
+    row(`${host}/s.bw`, "", "", "depth=grey", "", "", "", ""),
   ].join("\n");
 
   expect(readTracks(text)).toEqual({
@@ -153,7 +203,7 @@ it("reports each row that can't become a track, and reads the others", () => {
     tracks: [{ line: 2, request: { url: `${host}/good.bw` } }],
     errors: [
       { line: 3, message: expect.stringContaining("The URL is empty") },
-      { line: 4, message: expect.stringContaining('URL "ftp://data.example.test/s.bw"') },
+      { line: 4, message: expect.stringContaining('URL: "ftp://data.example.test/s.bw" is not') },
       { line: 5, message: expect.stringContaining('Type "bigWig 6"') },
       { line: 6, message: expect.stringContaining('Visibility "tall"') },
       { line: 7, message: expect.stringContaining('Color "green"') },
@@ -161,6 +211,15 @@ it("reports each row that can't become a track, and reads the others", () => {
       { line: 9, message: expect.stringContaining('Replicate "1,000" is not a number') },
       { line: 10, message: expect.stringContaining('Treated "yes" is not TRUE or FALSE') },
       { line: 11, message: expect.stringContaining('BAI index URL "data/r.bai" is not') },
+      { line: 12, message: expect.stringContaining("The BAI index is given twice") },
+      { line: 13, message: expect.stringContaining('"bigwig" isn\'t a file name') },
+      { line: 14, message: expect.stringContaining("Two URLs have no name") },
+      {
+        line: 15,
+        message: expect.stringContaining('Color "red=#ff0000" doesn\'t name a methylC channel'),
+      },
+      { line: 16, message: expect.stringContaining("cpg is given twice") },
+      { line: 17, message: expect.stringContaining('depth "grey" is not #RRGGBB or R,G,B') },
     ],
     unit: "Row",
   });

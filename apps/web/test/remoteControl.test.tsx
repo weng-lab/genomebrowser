@@ -10,7 +10,7 @@ import { maxSessionTracks } from "../features/browser/limits";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { useSession } from "../features/sessions/SessionProvider";
 import { installSessionServer, type SessionServer } from "./sessionServer";
-import { bigBedWithColumns, trackFiles as files } from "./trackFiles";
+import { bigBedWithColumns, hg38TwoBit, trackFiles as files } from "./trackFiles";
 
 // EventSource and fetch are the external boundaries. The session owner, remote
 // control attachment, command execution, stores, and UI are real.
@@ -637,6 +637,79 @@ it("adds a batch of tracks for the agent in order, and saves them", async () => 
   );
 });
 
+it("adds tracks that read several files for the agent, by the files' names", async () => {
+  const channel = (name: string) => `${dataHost}/wgbs/sample.${name}.bw`;
+  for (const url of [channel("cpg.plus"), channel("depth.minus"), `${dataHost}/scores.bw`])
+    server.files.set(url, files.bigWig);
+  server.files.set(hg38TwoBit, files.twoBit);
+  server.files.set(`${dataHost}/mm10.2bit`, files.twoBit);
+  await enableRemoteControl();
+
+  await addTracks([
+    // MethylC names each file and has no main one, so the names alone say what it is. A channel
+    // without a color keeps its own.
+    {
+      files: { cpgPlus: channel("cpg.plus"), depthMinus: channel("depth.minus") },
+      colors: { cpg: "#7b3fc4", depth: "#21737a" },
+    },
+    // A BigWig file with a reference is dynseq, which otherwise reads the assembly's.
+    { url: `${dataHost}/scores.bw`, files: { twoBit: `${dataHost}/mm10.2bit` } },
+    { url: `${dataHost}/scores.bw`, type: "dynseq" },
+  ]);
+
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  expect(reply().result).toMatchObject({
+    ok: true,
+    value: {
+      tracks: [
+        { title: "sample.cpg.plus", type: "methylc" },
+        { title: "scores", type: "dynseq" },
+        { title: "scores", type: "dynseq" },
+      ],
+    },
+  });
+  await vi.waitFor(() => expect(savedTracks()).toHaveLength(startingTitles.length + 3));
+  const [methylC, ...dynseq] = savedTracks().slice(startingTitles.length);
+  expect(methylC.config).toMatchObject({
+    urls: {
+      plusStrand: { cpg: { url: channel("cpg.plus") }, depth: { url: "" } },
+      minusStrand: { cpg: { url: "" }, depth: { url: channel("depth.minus") } },
+    },
+    colors: { cpg: "#7b3fc4", chg: "#ff944d", chh: "#ff00ff", depth: "#21737a" },
+  });
+  expect(dynseq.map(({ config }) => config)).toEqual([
+    expect.objectContaining({ url: `${dataHost}/scores.bw`, twoBitUrl: `${dataHost}/mm10.2bit` }),
+    expect.objectContaining({ url: `${dataHost}/scores.bw`, twoBitUrl: hg38TwoBit }),
+  ]);
+});
+
+it("tells the agent which named file can't be read, or doesn't belong to the type", async () => {
+  server.files.set(`${dataHost}/signal.bw`, files.bigWig);
+  server.files.set(`${dataHost}/missing.2bit`, 404);
+  await enableRemoteControl();
+
+  await addTracks([
+    { url: `${dataHost}/signal.bw`, files: { twoBit: `${dataHost}/missing.2bit` } },
+    { url: `${dataHost}/signal.bw`, type: "bigwig", files: { index: `${dataHost}/s.bai` } },
+    { url: `${dataHost}/signal.bw`, files: { cpgPlus: `${dataHost}/signal.bw` } },
+    {},
+  ]);
+
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  const { result } = reply();
+  expect(result).toMatchObject({ ok: false, code: "TRACKS_NOT_ADDED" });
+  const error = (result as { error: string }).error;
+  expect(error).toContain("UNREACHABLE: The 2bit reference request returned HTTP 404.");
+  expect(error).toContain(
+    "INVALID_FILES: BigWig tracks read one file, so they have no index file.",
+  );
+  expect(error).toContain("INVALID_FILES: MethylC tracks have no main file.");
+  expect(error).toContain(
+    "MISSING_URL: Give the main file's URL, or for methylC, its named files.",
+  );
+  expect(savedTracks()).toHaveLength(startingTitles.length);
+});
+
 // State tools read the saved session, so a tool the agent calls next must find the tracks there.
 it("replies that tracks were added only once the session has saved them, through a failed write", async () => {
   server.files.set(`${dataHost}/signal.bw`, files.bigWig);
@@ -689,7 +762,7 @@ it("tells the agent why each URL in a batch cannot be added, and adds none of th
       params: { url: `${dataHost}/download?id=7` },
       code: "UNKNOWN_TYPE",
       error:
-        "The track type cannot be inferred from the URL. Choose one of: bigwig, bigbed, gene, ccre-bigbed, bam.",
+        "The track type cannot be inferred from the URL. Choose one of: bigwig, bigbed, gene, ccre-bigbed, bam, dynseq, methylc.",
     },
     {
       params: { url: `${dataHost}/Registry-V4/GRCh38-cCREs.PLS.bed` },

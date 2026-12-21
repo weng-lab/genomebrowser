@@ -160,9 +160,10 @@ describe("Library", () => {
       url: `${url}?version=test`,
     }));
     await expect(
-      checkTracksFromUrls(requests, new AbortController().signal, {
+      checkTracksFromUrls(requests, {
         assembly: "hg38",
         findTrack: findLibraryOnlyTrack,
+        signal: new AbortController().signal,
       }),
     ).resolves.toMatchObject({
       ok: false,
@@ -242,9 +243,12 @@ describe("Library", () => {
     expect(tracks.map(({ entry }) => entry.config)).toEqual(
       datasets.map((dataset, index) => ({ dataset, url: requests[index].url })),
     );
-    const signal = new AbortController().signal;
-    const library = { assembly: "hg38", findTrack: findLibraryOnlyTrack };
-    const result = await checkTracksFromUrls(requests, signal, library);
+    const context = {
+      assembly: "hg38",
+      findTrack: findLibraryOnlyTrack,
+      signal: new AbortController().signal,
+    };
+    const result = await checkTracksFromUrls(requests, context);
     const href = "/collections/library/ucsc/problematic";
     expect(result).toMatchObject({
       ok: false,
@@ -269,8 +273,8 @@ describe("Library", () => {
       id: "problematic::encBlacklist",
       href,
     });
-    const otherAssembly = await checkTracksFromUrls([requests[0]], signal, {
-      ...library,
+    const otherAssembly = await checkTracksFromUrls([requests[0]], {
+      ...context,
       assembly: "mm10",
     });
     expect(otherAssembly).toMatchObject({

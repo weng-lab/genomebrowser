@@ -8,9 +8,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
+import type { Collection } from "../features/collections/schema";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
-import { bigBedWithColumns, trackFiles } from "./trackFiles";
+import { bigBedWithColumns, hg38TwoBit, trackFiles } from "./trackFiles";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -40,23 +41,29 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const { bigWig, bed6 } = trackFiles;
+const { bigWig, bed6, twoBit } = trackFiles;
 const host = "https://data.example.test";
 const startingTitles = ["Coordinates", "GENCODE 50 basic", "Human cCREs"];
 
 const savedTracks = () => server.stored.get(id)!.snapshot.tracks;
+const added = () => savedTracks().slice(startingTitles.length);
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const button = (label: string) =>
   [...document.querySelectorAll("button")].find((element) => element.textContent === label);
-const rows = () => [...dialog()!.querySelectorAll('[aria-label="Tracks to add"] > li')];
 // MUI's multiline field also renders a hidden copy for measuring.
 const pasteBox = () => dialog()!.querySelector<HTMLTextAreaElement>("textarea:not([aria-hidden])")!;
 
-/** The button in `element` labeled `label`. */
-const within = (element: Element, label: string) =>
-  [...element.querySelectorAll("button")].find((candidate) => candidate.textContent === label);
+/** The table's rows, in order. */
+const rows = () => [...dialog()!.querySelectorAll<HTMLElement>('[role="row"][data-id]')];
+const cell = (row: Element, field: string) =>
+  row.querySelector<HTMLElement>(`[role="gridcell"][data-field="${field}"]`)!;
+const column = (field: string) => rows().map((row) => cell(row, field).textContent);
+const summary = () => dialog()!.querySelector('[role="status"]')?.textContent;
+/** The open row panel; tests open one at a time. */
+const panel = () => dialog()!.querySelector<HTMLElement>(".MuiDataGrid-detailPanel")!;
 
-async function click(element: Element | undefined) {
+async function click(element: Element | null | undefined) {
+  expect(element).toBeTruthy();
   await act(async () => (element as HTMLElement).click());
 }
 
@@ -74,25 +81,54 @@ async function enter(
   });
 }
 
-/** The control a row labels `label`. */
-function field(row: Element, label: string) {
-  const labelElement = [...row.querySelectorAll("label")].find(
+/** The control in `within` that `label` labels. */
+function field(within: Element, label: string) {
+  const labelElement = [...within.querySelectorAll("label")].find(
     (element) => element.textContent === label,
   );
-  return row.querySelector<HTMLInputElement & HTMLSelectElement>(
+  expect(labelElement, `a field labeled ${label}`).toBeDefined();
+  return within.querySelector<HTMLInputElement & HTMLSelectElement>(
     `[id="${labelElement!.htmlFor}"]`,
   )!;
 }
 
-/** Chooses the type of a row's first metadata field, in the editor's menu. */
-async function chooseFieldType(row: Element, type: string) {
-  const menu = row.querySelector('[aria-label="Field 1"] [role="combobox"]')!;
+/** The checkbox labeled `label`. */
+const checkbox = (label: string) =>
+  [...document.querySelectorAll("label")]
+    .find((element) => element.textContent === label)!
+    .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+
+/** Chooses `option` in a MUI select's menu. */
+async function choose(select: Element, option: string) {
   await act(async () =>
-    menu.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })),
+    select.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })),
   );
   await click(
-    [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent === type),
+    [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent === option),
   );
+}
+
+/** Types into a row's cell, as double-clicking it and pressing Enter does. */
+async function editCell(index: number, field: string, value: string) {
+  await act(async () =>
+    cell(rows()[index], field).dispatchEvent(new MouseEvent("dblclick", { bubbles: true })),
+  );
+  const input = await vi.waitFor(() => {
+    const found = cell(rows()[index], field).querySelector("input");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await enter(input, value);
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+  await vi.waitFor(() => expect(cell(rows()[index], field).querySelector("input")).toBeNull());
+}
+
+/** Opens a row's panel, which holds its files and every other setting. */
+async function openPanel(index: number) {
+  await click(rows()[index].querySelector('button[aria-label="Expand"]'));
+  await vi.waitFor(() => expect(panel()).not.toBeNull());
 }
 
 /** Chooses a file in the dialog's file input. */
@@ -105,9 +141,9 @@ async function upload(name: string, content: string | Uint8Array<ArrayBuffer>) {
   await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
 }
 
+/** Opens Add custom tracks from the Tracks panel, beside the open session. */
 async function openDialog() {
   await act(async () => root!.render(<WorkspaceApp />));
-  // The Add tracks panel opens from the side bar, and offers tracks from URLs once a session is open.
   await click(
     document.querySelector('nav[aria-label="Workspace"] button[aria-label="Add tracks"]') ??
       undefined,
@@ -121,92 +157,83 @@ async function openDialog() {
   await click(open);
 }
 
-it("adds pasted URLs and track lines after review, showing each failure on its row", async () => {
+/** Pastes text, reviews it, and waits for every row's check. */
+async function review(text: string) {
+  await enter(pasteBox(), text);
+  await click(button("Review"));
+  await vi.waitFor(() => expect(column("status")).not.toContain("Checking…"));
+}
+
+/** Goes on to where the tracks go, and adds them there. */
+async function addReady(continueLabel: string, addLabel: string) {
+  await click(button(continueLabel));
+  await click(button(addLabel));
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+}
+
+it("checks each pasted track at once, keeping rows in place, and adds the ready ones to the session", async () => {
   server.files.set(`${host}/signal.bw`, bigWig);
   server.files.set(`${host}/peaks.bb`, bed6);
   server.files.set(`${host}/missing.bw`, 404);
-  server.files.set(`${host}/gone.bw`, 404);
   server.files.set(`${host}/found.bw`, bigWig);
   await openDialog();
   const lines = [
     `${host}/signal.bw`,
     `track type=bigBed 6 name="peaks" bigDataUrl=${host}/peaks.bb color=0,128,0 description="Called peaks" priority=1`,
     `${host}/missing.bw`,
-    `${host}/gone.bw`,
   ];
 
   // A line that can't become a track stops the review, and the text stays to fix.
   await enter(pasteBox(), [...lines, "chr1 100 200 peak"].join("\n"));
   await click(button("Review"));
   expect(dialog()!.querySelector('[aria-label="Lines that can\'t be added"]')?.textContent).toMatch(
-    /^Line 5: /,
+    /^Line 4: /,
   );
-  await enter(pasteBox(), lines.join("\n"));
-  await click(button("Review"));
+  await review(lines.join("\n"));
 
-  // Priority puts the track line first; its settings fill the row.
-  expect(rows().map((row) => field(row, "URL").value)).toEqual([
-    `${host}/peaks.bb`,
-    `${host}/signal.bw`,
-    `${host}/missing.bw`,
-    `${host}/gone.bw`,
-  ]);
-  const [peaks, signal] = rows();
-  expect(field(peaks, "Title").value).toBe("peaks");
-  expect(field(peaks, "Type").value).toBe("bigbed");
-  expect(field(peaks, "BED columns").value).toBe("bed6");
-  expect(field(peaks, "Color").value).toBe("#008000");
-  expect([field(peaks, "Name").value, field(peaks, "Value").value]).toEqual([
-    "Description",
-    "Called peaks",
-  ]);
-  // A URL alone shows the title its file name gives it.
-  expect(rows().map((row) => field(row, "Title").value)).toEqual([
-    "peaks",
-    "signal",
-    "missing",
-    "gone",
-  ]);
-  await enter(field(signal, "Title"), "My signal");
-  await enter(field(signal, "Visibility"), "dense");
+  // Priority puts the track line first. A row whose file fails stays where it is.
+  expect(column("title")).toEqual(["peaks", "signal", "missing"]);
+  expect(column("status")).toEqual(["Ready", "Ready", "Can't reach"]);
+  expect(summary()).toBe("3 tracks · 2 ready · 1 needs attention");
+  expect(column("type")).toEqual(["BigBed", "BigWig", "BigWig"]);
+  expect(column("color")[0]).toBe("#008000");
+  expect(column("metadata:Description")).toEqual(["Called peaks", "", ""]);
+  // Only the rows that need attention, then all again.
+  await click(button("Needs attention only (1)"));
+  expect(column("title")).toEqual(["missing"]);
+  await click(button("Show all tracks"));
 
-  // A metadata field the editor can't store yet stops the add before any file is checked.
-  const failing = (reason: string) => rows().map((row) => row.textContent?.includes(reason));
-  await click(within(signal, "Add field"));
-  await enter(field(signal, "Name"), "Replicate");
-  await click(button("Add 4 tracks"));
-  expect(failing("Finish or fix the metadata fields above.")).toEqual([false, true, false, false]);
-  // A number field is added as a number, not as text.
-  await chooseFieldType(signal, "Number");
-  await enter(field(signal, "Value"), "2");
+  // A cell edits its track; the bar over the headers edits the selected ones.
+  await editCell(1, "title", "My signal");
+  await click(rows()[1].querySelector('input[type="checkbox"]'));
+  await click(button("Display"));
+  await click(
+    [...document.querySelectorAll('[role="menuitem"]')].find(
+      (item) => item.textContent === "dense",
+    ),
+  );
+  expect(column("display")).toEqual(["dense", "dense", "full"]);
+  await click(button("Clear selection"));
 
-  // The batch adds nothing while any row fails, and says why on the row.
-  await enter(field(peaks, "Color"), "green");
-  await click(button("Add 4 tracks"));
-  await vi.waitFor(() => expect(button("Remove 3 failed rows")).toBeDefined());
-  expect(failing("INVALID_COLOR")).toEqual([true, false, false, false]);
-  expect(failing("UNREACHABLE")).toEqual([false, false, true, true]);
+  // Fixing the failed row's file in its panel checks it again, and its title follows the file.
+  await openPanel(2);
+  expect(panel().textContent).toContain("The BigWig file request returned HTTP 404.");
+  expect(field(panel(), "URL").getAttribute("aria-invalid")).toBe("true");
+  await enter(field(panel(), "URL"), `${host}/found.bw`);
+  await vi.waitFor(() => expect(column("status")).toEqual(["Ready", "Ready", "Ready"]));
+  expect(column("title")).toEqual(["peaks", "My signal", "found"]);
 
-  // Fixing a row clears its failure, and its title follows the new file; the other failed row
-  // is removed.
-  await enter(field(peaks, "Color"), "#008000");
-  await enter(field(rows()[2], "URL"), `${host}/found.bw`);
-  expect(rows()[2].textContent).not.toContain("UNREACHABLE");
-  expect(field(rows()[2], "Title").value).toBe("found");
-  // A title the track line names stays, even one that matches the file name.
-  await enter(field(peaks, "URL"), `${host}/moved.bb`);
-  expect(field(peaks, "Title").value).toBe("peaks");
-  await enter(field(peaks, "URL"), `${host}/peaks.bb`);
-  await click(button("Remove 1 failed row"));
+  // From the Tracks panel, the tracks go to the session; a collection is a choice.
+  await click(button("Continue with 3 tracks"));
+  expect(checkbox("Add to the current session").checked).toBe(true);
+  expect(checkbox("Save to a collection").checked).toBe(false);
   await click(button("Add 3 tracks"));
-
   await vi.waitFor(() => expect(dialog()).toBeNull());
-  // The session saves the whole track list, so this also shows the failed batch added nothing.
-  await vi.waitFor(() => expect(savedTracks()).toHaveLength(startingTitles.length + 3));
-  expect(savedTracks().slice(startingTitles.length)).toEqual([
+  await vi.waitFor(() => expect(added()).toHaveLength(3));
+  expect(added()).toEqual([
     expect.objectContaining({
       type: "bigbed",
-      base: expect.objectContaining({ title: "peaks", color: "#008000" }),
+      base: expect.objectContaining({ title: "peaks", color: "#008000", display: "dense" }),
       config: expect.objectContaining({ url: `${host}/peaks.bb`, bedSchema: "bed6" }),
       metadata: { Description: "Called peaks" },
     }),
@@ -214,7 +241,6 @@ it("adds pasted URLs and track lines after review, showing each failure on its r
       type: "bigwig",
       base: expect.objectContaining({ title: "My signal", display: "dense" }),
       config: expect.objectContaining({ url: `${host}/signal.bw` }),
-      metadata: { Replicate: 2 },
     }),
     expect.objectContaining({
       type: "bigwig",
@@ -222,64 +248,360 @@ it("adds pasted URLs and track lines after review, showing each failure on its r
       config: expect.objectContaining({ url: `${host}/found.bw` }),
     }),
   ]);
+  expect(server.collections).toEqual([]);
 });
 
-it("adds nothing when the dialog closes while files are checked", async () => {
+it("adds the ready rows only, leaving out those that need attention", async () => {
   server.files.set(`${host}/signal.bw`, bigWig);
-  // The slow file answers only once released, after Cancel.
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const serve = globalThis.fetch;
-  vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
-    input === `${host}/slow.bw`
-      ? released.then(() => serve(`${host}/signal.bw`, init))
-      : serve(input, init),
-  );
+  server.files.set(`${host}/missing.bw`, 404);
   await openDialog();
-  await enter(pasteBox(), `${host}/signal.bw\n${host}/slow.bw`);
-  await click(button("Review"));
-  await click(button("Add 2 tracks"));
-  expect(button("Checking files…")).toBeDefined();
+  await review([`${host}/signal.bw`, `${host}/missing.bw`, `${host}/notes.bed`].join("\n"));
 
-  // The checks end while the dialog fades out, before it unmounts its content.
+  expect(column("status")).toEqual(["Ready", "Can't reach", "Text format"]);
+  await click(button("Continue with 1 track"));
+  expect(dialog()!.textContent).toContain("2 tracks aren't ready, so they stay out");
+  await click(button("Add 1 track"));
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  await vi.waitFor(() => expect(added().map(({ base }) => base.title)).toEqual(["signal"]));
+});
+
+it("links a file that only the Library adds to its place there, and keeps it out", async () => {
+  server.files.set(`${host}/signal.bw`, bigWig);
+  await openDialog();
+  const problematic = "https://hgdownload.soe.ucsc.edu/gbdb/hg38/problematic/encBlacklist.bb";
+  await review([`${host}/signal.bw`, problematic].join("\n"));
+
+  expect(column("status")).toEqual(["Ready", "In the Library"]);
+  expect(button("Continue with 1 track")).toBeDefined();
+  await openPanel(1);
+  expect(panel().textContent).toContain(
+    "Add ENCODE Blacklist V2 from Library → UCSC → Problematic Regions.",
+  );
+  const link = [...panel().querySelectorAll("a")].find(
+    ({ textContent }) => textContent === "Open ENCODE Blacklist V2 in Library",
+  );
+  expect(link?.getAttribute("href")).toBe("/collections/library/ucsc/problematic");
+  expect(link?.target).toBe("_blank");
+});
+
+it("edits a cell from its pencil or dropdown, and opens a row's panel from its status or files", async () => {
+  server.files.set(`${host}/signal.bw`, bigWig);
+  await openDialog();
+  await review(`${host}/signal.bw`);
+  const [row] = rows();
+
+  // A text cell's pencil starts editing it, as a double click does.
+  await click(cell(row, "title").querySelector('button[aria-label="Edit Track name of signal"]'));
+  const input = await vi.waitFor(() => {
+    const found = cell(rows()[0], "title").querySelector("input");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await enter(input, "Signal");
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+  await vi.waitFor(() => expect(column("title")).toEqual(["Signal"]));
+  // An emptied name gives the track its file's name again.
+  await editCell(0, "title", "");
+  await vi.waitFor(() => expect(column("title")).toEqual(["signal"]));
+
+  // A list's cell is a dropdown, which opens the list.
+  await click(cell(rows()[0], "display").querySelector('[aria-haspopup="listbox"]'));
+  await click(
+    await vi.waitFor(() => {
+      const option = [...document.querySelectorAll('[role="option"]')].find(
+        (item) => item.textContent === "dense",
+      );
+      expect(option).toBeDefined();
+      return option;
+    }),
+  );
+  await vi.waitFor(() => expect(column("display")).toEqual(["dense"]));
+
+  // The status and files open the row's panel, and a double click's second click leaves it.
+  const clicks = async (field: string, detail: number) =>
+    act(async () =>
+      cell(rows()[0], field).dispatchEvent(new MouseEvent("click", { bubbles: true, detail })),
+    );
+  await clicks("status", 1);
+  await vi.waitFor(() => expect(panel()).not.toBeNull());
+  await clicks("status", 2);
+  expect(panel()).not.toBeNull();
+  await clicks("source", 1);
+  await vi.waitFor(() => expect(panel()).toBeNull());
+});
+
+it("pastes a column copied from a spreadsheet into cells of each kind", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  server.files.set(`${host}/b.bw`, bigWig);
+  await openDialog();
+  await review(
+    [
+      `track bigDataUrl=${host}/a.bw description="First"`,
+      `track bigDataUrl=${host}/b.bw description="Second"`,
+    ].join("\n"),
+  );
+  await click(dialog()!.querySelector('button[aria-label="Add a field"]'));
+  const form = document.querySelector('form[aria-label="Add a field"]')!;
+  await enter(field(form, "Field name"), "Treated");
+  await choose(form.querySelector('[role="combobox"]')!, "True or false");
+  await click(button("Add field"));
+
+  // The grid reads a paste from an input it focuses, as a browser fills it from the clipboard.
+  async function paste(field: string, text: string) {
+    const target = cell(rows()[0], field);
+    await click(target);
+    await act(async () =>
+      target.dispatchEvent(
+        // The grid tells the shortcut by its key code, which any keyboard layout keeps.
+        new KeyboardEvent("keydown", { key: "v", keyCode: 86, ctrlKey: true, bubbles: true }),
+      ),
+    );
+    const input = await vi.waitFor(() => {
+      const active = document.activeElement;
+      expect(active).toBeInstanceOf(HTMLInputElement);
+      return active!;
+    });
+    const event = Object.assign(new Event("paste", { bubbles: true }), {
+      clipboardData: { getData: () => text },
+    });
+    await act(async () => input.dispatchEvent(event));
+  }
+
+  // A category's new values, true or false as spreadsheets write them, and types by name.
+  await paste("metadata:Description", "Third\nFourth");
+  await vi.waitFor(() => expect(column("metadata:Description")).toEqual(["Third", "Fourth"]));
+  await paste("metadata:Treated", "TRUE\nfalse");
+  await vi.waitFor(() => expect(column("metadata:Treated")).toEqual(["True", "False"]));
+  await paste("type", "Dynseq\nbigwig");
+  await vi.waitFor(() => expect(column("type")).toEqual(["Dynseq", "BigWig"]));
+
   await click(button("Cancel"));
-  expect(dialog()).not.toBeNull();
-  await act(async () => release());
+});
+
+it("keeps the table open on Escape, so only Cancel throws it away", async () => {
+  server.files.set(`${host}/signal.bw`, bigWig);
+  await openDialog();
+  const escape = () =>
+    act(async () =>
+      dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    );
+
+  // While only text is pasted, Escape closes the dialog as any does.
+  await enter(pasteBox(), `${host}/signal.bw`);
+  await escape();
   await vi.waitFor(() => expect(dialog()).toBeNull());
 
-  // A later add shows the stopped one added nothing, even after its checks would have ended.
   await click(button("Add custom tracks"));
-  await enter(pasteBox(), `${host}/signal.bw`);
-  await click(button("Review"));
-  await click(button("Add 1 track"));
-  await vi.waitFor(() =>
-    expect(savedTracks().map(({ base }) => base.title)).toEqual([...startingTitles, "signal"]),
+  await review(`${host}/signal.bw`);
+  await escape();
+  // A closing dialog stays in the page while it fades out.
+  await act(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 500);
+      }),
   );
+  expect(dialog()).not.toBeNull();
+  expect(column("title")).toEqual(["signal"]);
+  await click(button("Cancel"));
+  await vi.waitFor(() => expect(dialog()).toBeNull());
 });
 
-it("reads an uploaded file, and says which BED columns a BigBed header chooses and what color changes", async () => {
+it("adds, sets, renames, and removes metadata fields across the rows", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  server.files.set(`${host}/b.bw`, bigWig);
+  await openDialog();
+  await review(
+    [
+      `track bigDataUrl=${host}/a.bw description="First"`,
+      `track bigDataUrl=${host}/b.bw description="Second"`,
+    ].join("\n"),
+  );
+
+  // A new field asks how its values are read, and keeps its column while it has none.
+  await click(dialog()!.querySelector('button[aria-label="Add a field"]'));
+  const form = document.querySelector('form[aria-label="Add a field"]')!;
+  await enter(field(form, "Field name"), "Replicate");
+  await choose(form.querySelector('[role="combobox"]')!, "Number");
+  await click(button("Add field"));
+  expect(column("metadata:Replicate")).toEqual(["", ""]);
+
+  // Every selected row takes a value at once, read as the field's kind, from the table's fields.
+  await click(document.querySelector('[role="columnheader"] input[type="checkbox"]'));
+  await click(button("Set field"));
+  let setting = document.querySelector('form[aria-label="Set a field on 2 tracks"]')!;
+  const fieldMenu = () => setting.querySelector('[role="combobox"]')!;
+  await act(async () =>
+    fieldMenu().dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })),
+  );
+  expect([...document.querySelectorAll('[role="option"]')].map((item) => item.textContent)).toEqual(
+    ["Description", "Replicate", "New field…"],
+  );
+  await click(
+    [...document.querySelectorAll('[role="option"]')].find(
+      (item) => item.textContent === "Replicate",
+    ),
+  );
+  await enter(field(setting, "Value"), "2");
+  await click(button("Apply"));
+  expect(column("metadata:Replicate")).toEqual(["2", "2"]);
+
+  // Or a new field, named there and read as the kind chosen.
+  await click(button("Set field"));
+  setting = document.querySelector('form[aria-label="Set a field on 2 tracks"]')!;
+  await choose(fieldMenu(), "New field…");
+  await enter(field(setting, "Field name"), "Replicate");
+  await click(button("Apply"));
+  expect(setting.textContent).toContain("There's already a Replicate field.");
+  await enter(field(setting, "Field name"), "Batch");
+  await choose(setting.querySelectorAll('[role="combobox"]')[1], "Number");
+  await enter(field(setting, "Value"), "7");
+  await click(button("Apply"));
+  expect(column("metadata:Batch")).toEqual(["7", "7"]);
+  // A new field without a value keeps its column, as one added from the header does.
+  await click(button("Set field"));
+  setting = document.querySelector('form[aria-label="Set a field on 2 tracks"]')!;
+  await choose(fieldMenu(), "New field…");
+  await enter(field(setting, "Field name"), "Lane");
+  await choose(setting.querySelectorAll('[role="combobox"]')[1], "True or false");
+  await click(button("Apply"));
+  // An empty true or false cell shows a dash, not false.
+  expect(column("metadata:Lane")).toEqual(["—", "—"]);
+  await click(button("Clear selection"));
+
+  // A cell of any kind empties from its editor, removing the field, and shows it so.
+  await editCell(0, "metadata:Replicate", "");
+  await vi.waitFor(() => expect(column("metadata:Replicate")).toEqual(["", "2"]));
+  await editCell(1, "metadata:Description", "");
+  await vi.waitFor(() => expect(column("metadata:Description")).toEqual(["First", ""]));
+  const chooseIn = async (index: number, name: string, option: string) => {
+    await click(cell(rows()[index], `metadata:${name}`).querySelector('[aria-haspopup="listbox"]'));
+    await click(
+      await vi.waitFor(() => {
+        const found = [...document.querySelectorAll('[role="option"]')].find(
+          (item) => item.textContent === option,
+        );
+        expect(found).toBeDefined();
+        return found;
+      }),
+    );
+  };
+  await chooseIn(0, "Lane", "True");
+  await vi.waitFor(() => expect(column("metadata:Lane")).toEqual(["True", "—"]));
+  await chooseIn(0, "Lane", "No value");
+  await vi.waitFor(() => expect(column("metadata:Lane")).toEqual(["—", "—"]));
+
+  // A field's column menu renames it, or removes it from every track.
+  const menuFor = (name: string) =>
+    document
+      .querySelector(`[role="columnheader"][data-field="metadata:${name}"]`)!
+      .querySelector("button.MuiDataGrid-menuIconButton");
+  const menuItem = (label: string) =>
+    [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === label);
+  await click(menuFor("Replicate"));
+  await click(menuItem("Rename field"));
+  const renaming = document.querySelector('form[aria-label="Rename Replicate"]')!;
+  await enter(field(renaming, "Field name"), "Description");
+  await click(button("Rename"));
+  expect(renaming.textContent).toContain("There's already a Description field.");
+  await enter(field(renaming, "Field name"), "Rep");
+  await click(button("Rename"));
+  await click(menuFor("Description"));
+  await click(menuItem("Remove field"));
+
+  await addReady("Continue with 2 tracks", "Add 2 tracks");
+  await vi.waitFor(() => expect(added()).toHaveLength(2));
+  expect(added().map(({ metadata }) => metadata)).toEqual([{ Batch: 7 }, { Rep: 2, Batch: 7 }]);
+});
+
+it("reads named files for tracks that read several, and shows each in the row's panel", async () => {
+  const channel = (name: string) => `${host}/wgbs/sample.${name}.bw`;
+  server.files.set(channel("cpg.plus"), bigWig);
+  server.files.set(channel("cpg.minus"), 404);
+  server.files.set(`${host}/scores.bw`, bigWig);
+  server.files.set(hg38TwoBit, twoBit);
+  await openDialog();
+  await review(
+    [
+      `track type=methylC name=WGBS cpgPlus=${channel("cpg.plus")} cpgMinus=${channel("cpg.minus")}`,
+      `track type=dynseq name=Scores bigDataUrl=${host}/scores.bw`,
+    ].join("\n"),
+  );
+
+  expect(column("type")).toEqual(["MethylC", "Dynseq"]);
+  expect(column("source")).toEqual(["2 files", `${host}/scores.bw`]);
+  expect(column("color")[1]).toBe("#2266aa");
+  expect(column("status")).toEqual(["Can't reach", "Ready"]);
+
+  // MethylC's color cell sets a color per channel, staying open to set several.
+  const swatch = (channel: string, name: string) =>
+    document.querySelector(
+      `[role="radiogroup"][aria-label="${channel} color"] [aria-label="${name}"]`,
+    );
+  await click(
+    cell(rows()[0], "color").querySelector('button[aria-label="Channel colors of WGBS"]'),
+  );
+  await click(swatch("CpG", "Purple"));
+  await click(swatch("Depth", "Teal"));
+  expect(swatch("CpG", "Purple")?.getAttribute("aria-checked")).toBe("true");
+  await act(async () =>
+    swatch("CpG", "Purple")!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    ),
+  );
+  await vi.waitFor(() => expect(swatch("CpG", "Purple")).toBeNull());
+
+  // MethylC's panel has a field for each of its eight files; the one that failed says why.
+  await openPanel(0);
+  const files = [...panel().querySelectorAll("label")].map(({ textContent }) => textContent);
+  expect(files).toEqual(
+    expect.arrayContaining(["CpG, plus strand (cpgPlus)", "Depth, minus strand (depthMinus)"]),
+  );
+  expect(files).not.toContain("URL");
+  const minus = field(panel(), "CpG, minus strand (cpgMinus)");
+  expect(minus.getAttribute("aria-invalid")).toBe("true");
+  await enter(minus, "");
+  await vi.waitFor(() => expect(column("status")).toEqual(["Ready", "Ready"]));
+  expect(column("source")[0]).toBe(channel("cpg.plus"));
+
+  await addReady("Continue with 2 tracks", "Add 2 tracks");
+  await vi.waitFor(() => expect(added()).toHaveLength(2));
+  const [methylC, dynseq] = added();
+  expect(methylC).toMatchObject({
+    type: "methylc",
+    base: { title: "WGBS" },
+    config: {
+      urls: {
+        plusStrand: { cpg: { url: channel("cpg.plus") } },
+        minusStrand: { cpg: { url: "" } },
+      },
+      colors: { cpg: "#7b3fc4", chg: "#ff944d", chh: "#ff00ff", depth: "#21737a" },
+    },
+  });
+  // Dynseq reads the assembly's reference when its request names none.
+  expect(dynseq).toMatchObject({
+    type: "dynseq",
+    config: { url: `${host}/scores.bw`, twoBitUrl: hg38TwoBit },
+  });
+});
+
+it("says which BED columns a BigBed header chooses and what the color changes, in the row's panel", async () => {
   server.files.set(`${host}/peaks.bb`, bed6);
   server.files.set(`${host}/colored.bb`, bigBedWithColumns(9, 9));
   await openDialog();
   await upload("tracks.txt", `${host}/peaks.bb\n${host}/colored.bb\n`);
 
   // Uploading reviews the file's lines as if they were pasted.
-  await vi.waitFor(() => expect(rows()).toHaveLength(2));
-  const [peaks, colored] = rows();
-  const headerChoice = (row: Element) => field(row, "BED columns").options[0].textContent;
-  const colorHint = (row: Element) =>
-    field(row, "Color").closest(".MuiFormControl-root")!.textContent;
-  await vi.waitFor(() => {
-    expect(headerChoice(peaks)).toBe("From the file's header: bed6");
-    expect(headerChoice(colored)).toBe("From the file's header: bed9");
-  });
+  await vi.waitFor(() => expect(column("status")).toEqual(["Ready", "Ready"]));
+  const headerChoice = () => field(panel(), "BED columns").options[0].textContent;
+  await openPanel(1);
+  await vi.waitFor(() => expect(headerChoice()).toBe("From the file's header: bed9"));
   // A file with its own colors keeps them, so the track color only marks the track.
-  expect(colorHint(peaks)).toContain("Colors every feature.");
-  expect(colorHint(colored)).toContain("only the strip at the track's left edge");
-  await enter(field(colored, "BED columns"), "bed6");
-  expect(colorHint(colored)).toContain("Colors every feature.");
+  expect(panel().textContent).toContain("only in the strip at the track's left edge");
+  await enter(field(panel(), "BED columns"), "bed6");
+  expect(panel().textContent).toContain("The color fills every feature.");
 });
 
 it("adds tracks from pasted spreadsheet cells, numbering rows that can't be added as the spreadsheet does", async () => {
@@ -295,19 +617,15 @@ it("adds tracks from pasted spreadsheet cells, numbering rows that can't be adde
   expect(dialog()!.querySelector('[aria-label="Rows that can\'t be added"]')?.textContent).toMatch(
     /^Row 3: Replicate "two" is not a number/,
   );
-  await enter(pasteBox(), cells(header, signal, [`${host}/peaks.bb`, "", "", "", ""]));
-  await click(button("Review"));
+  await review(cells(header, signal, [`${host}/peaks.bb`, "", "", "", ""]));
 
-  // Empty cells leave the choice to the file, as an empty field in the row does.
-  expect(rows().map((row) => [field(row, "Title").value, field(row, "Visibility").value])).toEqual([
-    ["Signal", "dense"],
-    ["peaks", ""],
-  ]);
-  await click(button("Add 2 tracks"));
-  await vi.waitFor(() => expect(dialog()).toBeNull());
-  await vi.waitFor(() => expect(savedTracks()).toHaveLength(startingTitles.length + 2));
+  // Empty cells leave the choice to the file; a visibility shows as the type's display.
+  expect(column("title")).toEqual(["Signal", "peaks"]);
+  expect(column("display")).toEqual(["dense", "dense"]);
+  await addReady("Continue with 2 tracks", "Add 2 tracks");
+  await vi.waitFor(() => expect(added()).toHaveLength(2));
   // Each metadata column's name gives its values' type.
-  expect(savedTracks().slice(startingTitles.length)).toEqual([
+  expect(added()).toEqual([
     expect.objectContaining({
       type: "bigwig",
       base: expect.objectContaining({ title: "Signal", display: "dense" }),
@@ -323,6 +641,7 @@ it("adds tracks from pasted spreadsheet cells, numbering rows that can't be adde
 });
 
 it("reads an uploaded CSV as a table, and says why a file can't be read", async () => {
+  server.files.set(`${host}/peaks.bb`, bed6);
   await openDialog();
   const alert = () => dialog()!.querySelector('[role="alert"]')?.textContent;
 
@@ -334,9 +653,8 @@ it("reads an uploaded CSV as a table, and says why a file can't be read", async 
   expect(alert()).toContain("isn't UTF-8");
 
   // Excel's CSV UTF-8 starts with a byte order mark, and quotes a cell that holds a comma.
-  await upload("tracks.csv", `\uFEFFURL,Title\r\n${host}/peaks.bb,"Peaks, rep 1"\r\n`);
-  await vi.waitFor(() => expect(rows()).toHaveLength(1));
-  expect(field(rows()[0], "Title").value).toBe("Peaks, rep 1");
+  await upload("tracks.csv", `﻿URL,Title\r\n${host}/peaks.bb,"Peaks, rep 1"\r\n`);
+  await vi.waitFor(() => expect(column("title")).toEqual(["Peaks, rep 1"]));
   // The paste box holds the table as copied cells, to fix and review again.
   await click(button("Back to text"));
   expect(pasteBox().value).toBe(`URL\tTitle\n${host}/peaks.bb\tPeaks, rep 1`);
@@ -356,19 +674,98 @@ it("reads the first sheet of an uploaded Excel workbook, taking each formula's l
 
   const workbook = readFileSync(join(import.meta.dirname, "fixtures/tracks.xlsx"));
   await upload("tracks.xlsx", new Uint8Array(workbook));
-  await vi.waitFor(() => expect(rows()).toHaveLength(2));
-  expect(rows().map((row) => field(row, "Title").value)).toEqual(["Signal", "Peaks"]);
-  await click(button("Add 2 tracks"));
-  await vi.waitFor(() => expect(dialog()).toBeNull());
-  await vi.waitFor(() => expect(savedTracks()).toHaveLength(startingTitles.length + 2));
+  await vi.waitFor(() => expect(column("status")).toEqual(["Ready", "Ready"]));
+  expect(column("title")).toEqual(["Signal", "Peaks"]);
+  await addReady("Continue with 2 tracks", "Add 2 tracks");
+  await vi.waitFor(() => expect(added()).toHaveLength(2));
   // Number and true/false cells keep their column's type, and a date reads as an ISO date.
-  expect(
-    savedTracks()
-      .slice(startingTitles.length)
-      .map(({ base, metadata }) => [base.title, base.display, metadata]),
-  ).toEqual([
+  expect(added().map(({ base, metadata }) => [base.title, base.display, metadata])).toEqual([
     ["Signal", "dense", { Replicate: 2, Treated: true, Released: "2024-03-20" }],
     // Saved as 0.30000000000000004, as a formula such as =0.1+0.2 leaves it.
     ["Peaks", expect.anything(), { Replicate: 0.3, Treated: false }],
   ]);
+});
+
+/** A collection of the signed-in user's, holding tracks of `urls`' BigWig files. */
+function collection(name: string, urls: string[], isDefault = false): Collection {
+  const now = new Date();
+  return {
+    id: crypto.randomUUID(),
+    assembly: "hg38",
+    name,
+    isDefault,
+    tracks: urls.map((url) => ({
+      id: crypto.randomUUID(),
+      entry: {
+        type: "bigwig",
+        base: { title: url, display: "full", height: 80, color: "#2266aa" },
+        config: {
+          url,
+          fillWithZero: false,
+          showClampIndicators: true,
+          clampIndicatorColor: "#ff0000",
+        },
+      },
+    })),
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+it("saves to the collection it's opened from, leaving out files it has, and can add to the session too", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  server.files.set(`${host}/b.bw`, bigWig);
+  const study = collection("Liver study", [`${host}/a.bw`]);
+  server.collections = [study, collection("Default collection", [], true)];
+  await act(async () => root!.render(<WorkspaceApp />));
+  await vi.waitFor(() => expect(document.querySelector("h1")?.textContent).toBe("Session"));
+  await click(document.querySelector('nav a[aria-label="Collections"]'));
+  const open = (name: string) =>
+    [...document.querySelectorAll<HTMLElement>('[role="treeitem"] .MuiTreeItem-content')].find(
+      (item) => item.textContent.startsWith(name),
+    );
+  await vi.waitFor(() => expect(open("Liver study")).toBeDefined());
+  await click(open("Liver study"));
+  await click(await vi.waitFor(() => button("Add tracks")!));
+
+  await review(`${host}/a.bw\n${host}/b.bw`);
+  await click(button("Continue with 2 tracks"));
+  // The collection on the page, and not the session, until chosen.
+  expect(checkbox("Save to a collection").checked).toBe(true);
+  expect(checkbox("Add to the current session").checked).toBe(false);
+  expect(dialog()!.textContent).toContain("1 already in Liver study is left out there.");
+  await click(checkbox("Add to the current session"));
+  await click(button("Add 2 tracks"));
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+
+  const saved = () => server.collections.find(({ id }) => id === study.id)!.tracks;
+  await vi.waitFor(() => expect(saved()).toHaveLength(2));
+  expect(saved().map(({ entry }) => entry.config)).toEqual([
+    expect.objectContaining({ url: `${host}/a.bw` }),
+    expect.objectContaining({ url: `${host}/b.bw` }),
+  ]);
+  await vi.waitFor(() => expect(added().map(({ base }) => base.title)).toEqual(["a", "b"]));
+});
+
+it("saves to a new collection, named in the last step", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  await openDialog();
+  await review(`${host}/a.bw`);
+  await click(button("Continue with 1 track"));
+  await click(checkbox("Add to the current session"));
+  await click(checkbox("Save to a collection"));
+  await choose(dialog()!.querySelector('[role="combobox"]')!, "New collection…");
+  expect(dialog()!.textContent).toContain("Name the new collection.");
+  expect(button("Add 1 track")).toHaveProperty("disabled", true);
+  await enter(field(dialog()!, "New collection's name"), "Signals");
+  await click(button("Add 1 track"));
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+
+  await vi.waitFor(() =>
+    expect(server.collections.map(({ name, tracks }) => [name, tracks.length])).toEqual([
+      ["Signals", 1],
+    ]),
+  );
+  // Only the collection was chosen.
+  expect(added()).toEqual([]);
 });

@@ -1,6 +1,12 @@
 import type { TrackMetadata } from "@weng-lab/genomebrowser";
 import { parseUrl, type TrackRequest } from "./urlTracks";
-import type { BigBedPreset, TrackVisibility } from "./urlTrackTypes";
+import {
+  trackFileLabels,
+  trackFileNameSchema,
+  type BigBedPreset,
+  type TrackFiles,
+  type TrackVisibility,
+} from "./urlTrackTypes";
 
 /** A track request read from one line of pasted text. */
 export type ParsedTrack = {
@@ -19,9 +25,12 @@ export type LineError = { line: number; message: string };
  * them. A bare URL leaves the type, title, and other choices to the URL. A `track` line maps its
  * UCSC settings onto a request:
  *
- * - `bigDataUrl` (required), `bigDataIndex`, and `name`
+ * - `bigDataUrl`, the main file, and `name`
+ * - the track's other files by the names table cells give them: `index` (or UCSC's
+ *   `bigDataIndex`), `twoBit`, and methylC's `cpgPlus` to `depthMinus`, which stand in for
+ *   `bigDataUrl`, as methylC has no main file
  * - `type`: `bigWig`, `bigBed N` (the widest standard preset of at most N columns), `bigGenePred`
- *   (gene), or `bam`
+ *   (gene), `bam`, `dynseq`, or `methylC`
  * - `color` (`R,G,B`) and `visibility` (`hide` leaves the type's default display)
  * - `description` and `group` as the `Description` and `Group` metadata fields
  * - `priority`, kept beside the request for `sortByPriority`
@@ -67,10 +76,12 @@ function parseTrackLine(text: string): ParsedLine {
   const settings = readSettings(text);
   if (typeof settings === "string") return settings;
   const url = settings.get("bigdataurl");
-  if (!url)
-    return "A track line needs bigDataUrl, the URL of an indexed file such as BigWig or BigBed. Inline data isn't supported.";
-  if (!parseUrl(url)) return `bigDataUrl "${url}" is not an absolute HTTP or HTTPS URL.`;
-  const request: TrackRequest = { url };
+  const files = readFiles(settings);
+  if (typeof files === "string") return files;
+  if (!url && !files)
+    return "A track line needs bigDataUrl, the URL of an indexed file such as BigWig or BigBed, or for methylC its named files, such as cpgPlus. Inline data isn't supported.";
+  if (url && !parseUrl(url)) return `bigDataUrl "${url}" is not an absolute HTTP or HTTPS URL.`;
+  const request: TrackRequest = { ...(url && { url }), ...(files && { files }) };
 
   const type = settings.get("type");
   if (type !== undefined) {
@@ -80,8 +91,6 @@ function parseTrackLine(text: string): ParsedLine {
   }
   const title = settings.get("name")?.trim();
   if (title) request.title = title;
-  const indexUrl = settings.get("bigdataindex");
-  if (indexUrl) request.indexUrl = indexUrl;
 
   const color = settings.get("color");
   if (color !== undefined) {
@@ -110,6 +119,25 @@ function parseTrackLine(text: string): ParsedLine {
   if (priority.trim() === "" || !Number.isFinite(rank))
     return `priority "${priority}" is not a number.`;
   return { request, priority: rank };
+}
+
+/** A track line's named files, if it names any, or why one can't be read. */
+function readFiles(settings: Map<string, string>): TrackFiles | undefined | string {
+  const files: TrackFiles = {};
+  const bigDataIndex = settings.get("bigdataindex");
+  if (bigDataIndex) {
+    if (settings.has("index")) return "bigDataIndex and index both name the BAI index. Keep one.";
+    files.index = bigDataIndex;
+  }
+  for (const name of trackFileNameSchema.options) {
+    const url = settings.get(name.toLowerCase());
+    if (!url) continue;
+    files[name] = url;
+  }
+  for (const [name, url] of Object.entries(files))
+    if (!parseUrl(url))
+      return `The ${trackFileLabels[name as keyof TrackFiles]} URL "${url}" is not an absolute HTTP or HTTPS URL.`;
+  return Object.keys(files).length > 0 ? files : undefined;
 }
 
 // `key=value` pairs, with values quoted by " or ' when they hold spaces. A word without `=`
@@ -166,6 +194,10 @@ function parseType(value: string): Pick<TrackRequest, "type" | "bedSchema"> | st
       return { type: "gene" };
     case "bam":
       return { type: "bam" };
+    case "dynseq":
+      return { type: "dynseq" };
+    case "methylc":
+      return { type: "methylc" };
     case "bigbed": {
       if (columns === undefined || columns === "+") return { type: "bigbed" };
       const count = Number(columns);
@@ -174,7 +206,7 @@ function parseType(value: string): Pick<TrackRequest, "type" | "bedSchema"> | st
       return { type: "bigbed", bedSchema: preset[1] };
     }
     default:
-      return `type "${format}" isn't supported. Use bigWig, bigBed, bigGenePred, or bam.`;
+      return `type "${format}" isn't supported. Use bigWig, bigBed, bigGenePred, bam, dynseq, or methylC.`;
   }
 }
 

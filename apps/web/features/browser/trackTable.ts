@@ -1,13 +1,17 @@
 import { builtInTrackFields, type TrackMetadata } from "@weng-lab/genomebrowser";
 import { isHexColor } from "../../platform/color";
 import { hexColor, type LineError, type ParsedTrack } from "./customTracks";
+import { readFileList } from "./requestFiles";
 import { parseUrl, type TrackRequest } from "./urlTracks";
 import {
   bigBedPresetSchema,
+  methylCChannelSchema,
   trackVisibilitySchema,
   urlTrackTypeLabels,
   urlTrackTypeSchema,
   type BigBedPreset,
+  type ChannelColors,
+  type MethylCChannel,
   type UrlTrackType,
 } from "./urlTrackTypes";
 
@@ -73,8 +77,11 @@ const choices = (values: readonly string[]) => disjunction.format(values);
  * - An empty cell leaves the choice to the file or the type, and gives the track no field.
  * - `Type` takes the Add tracks dialog's names, the type IDs, such as `bigwig`, UCSC's names,
  *   such as `bigGenePred`, or `cCRE`.
- * - `URL` and `BAI index URL` take absolute HTTP or HTTPS URLs.
- * - `Color` takes `#RRGGBB` or `R,G,B`, and `BED columns` a preset or its count, such as `6`.
+ * - `URL` takes the track's files as `readFileList` reads them: the main file's URL, and others
+ *   as `name=URL`, such as `index=URL`, or methylC's eight, such as `cpgPlus=URL`.
+ * - `BAI index URL` takes an absolute HTTP or HTTPS URL, as `index=URL` in `URL` does.
+ * - `Color` takes `#RRGGBB` or `R,G,B`, or methylC's colors by channel, as `cpg=#RRGGBB`, and
+ *   `BED columns` a preset or its count, such as `6`.
  * - Cells are trimmed, and numbers read as the metadata editor reads them.
  *
  * Rows are numbered as the spreadsheet numbers them, from 1, and blank rows are skipped. A
@@ -147,23 +154,25 @@ function readColumn(header: string): Column {
 
 /** A row's request, or why the row can't be a track. */
 function readRow(row: readonly string[], columns: readonly (Column | undefined)[]) {
-  let url: string | undefined;
-  const request: Omit<TrackRequest, "url"> = {};
+  let request: TrackRequest = {};
+  let indexUrl: string | undefined;
   const metadata: TrackMetadata = {};
   for (const [index, column] of columns.entries()) {
     const cell = (row[index] ?? "").trim();
     if (!column || cell === "") continue;
     switch (column.field) {
-      case "url":
-        if (!parseUrl(cell)) return `URL "${cell}" is not an absolute HTTP or HTTPS URL.`;
-        url = cell;
+      case "url": {
+        const files = readFileList(cell);
+        if (typeof files === "string") return `URL: ${files}`;
+        request = { ...request, ...files };
         break;
+      }
       case "title":
         request.title = cell;
         break;
       case "indexUrl":
         if (!parseUrl(cell)) return `BAI index URL "${cell}" is not an absolute HTTP or HTTPS URL.`;
-        request.indexUrl = cell;
+        indexUrl = cell;
         break;
       case "type": {
         const type = types.get(cell.toLowerCase());
@@ -180,9 +189,9 @@ function readRow(row: readonly string[], columns: readonly (Column | undefined)[
         break;
       }
       case "color": {
-        const color = isHexColor(cell) ? cell : hexColor(cell);
-        if (!color) return `Color "${cell}" is not #RRGGBB or R,G,B.`;
-        request.color = color;
+        const colors = readColors(cell);
+        if (typeof colors === "string") return colors;
+        request = { ...request, ...colors };
         break;
       }
       case "bedSchema": {
@@ -201,9 +210,46 @@ function readRow(row: readonly string[], columns: readonly (Column | undefined)[
       }
     }
   }
-  if (!url) return "The URL is empty. Enter the file's URL, or delete the row.";
+  if (request.url === undefined && request.files === undefined)
+    return "The URL is empty. Enter the file's URL, or delete the row.";
+  if (indexUrl !== undefined) {
+    if (request.files?.index !== undefined)
+      return "The BAI index is given twice, as index= in URL and in BAI index URL. Keep one.";
+    request.files = { ...request.files, index: indexUrl };
+  }
   if (Object.keys(metadata).length > 0) request.metadata = metadata;
-  return { url, ...request };
+  return request;
+}
+
+const channels = methylCChannelSchema.options;
+const channelNames = new Map<string, MethylCChannel>(channels.map((name) => [name, name]));
+// Channel colors are separated by whitespace, or by a comma before a channel's name, so R,G,B
+// colors keep theirs.
+const channelSeparator = new RegExp(String.raw`\s+|,\s*(?=(?:${channels.join("|")})=)`, "i");
+
+/**
+ * A `Color` cell's color, `#RRGGBB` or `R,G,B`; or methylC's colors by channel, as
+ * `cpg=#RRGGBB chg=R,G,B`; or why it can't be read.
+ */
+function readColors(cell: string): Pick<TrackRequest, "color" | "colors"> | string {
+  if (!cell.includes("=")) {
+    const color = isHexColor(cell) ? cell : hexColor(cell);
+    return color ? { color } : `Color "${cell}" is not #RRGGBB or R,G,B.`;
+  }
+  const colors: ChannelColors = {};
+  for (const item of cell.split(channelSeparator)) {
+    if (item === "") continue;
+    const at = item.indexOf("=");
+    const channel = channelNames.get(item.slice(0, Math.max(at, 0)).toLowerCase());
+    if (!channel)
+      return `Color "${item}" doesn't name a methylC channel. Start it with ${choices(channels)}, as in cpg=#648bd8.`;
+    if (colors[channel] !== undefined) return `Color: ${channel} is given twice. Give it once.`;
+    const value = item.slice(at + 1);
+    const color = isHexColor(value) ? value : hexColor(value);
+    if (!color) return `Color: ${channel} "${value}" is not #RRGGBB or R,G,B.`;
+    colors[channel] = color;
+  }
+  return { colors };
 }
 
 function metadataValue(cell: string, kind: "text" | "number" | "boolean") {

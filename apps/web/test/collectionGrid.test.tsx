@@ -160,6 +160,34 @@ it("filters metadata of a few text values by a list of them, and numbers as numb
   ]);
 });
 
+it("lists text as a category when its values are short and repeat, and filters notes as free text", () => {
+  const notes = [
+    "Strong peaks at promoters",
+    "Rerun after the flow cell failed",
+    "Low depth, use with care",
+  ];
+  const tracks = Array.from({ length: 12 }, (_, index) =>
+    track(`t${index}`, {
+      Tissue: index % 3 ? "Liver" : "Lung",
+      Notes: notes[index % 3] + ` (${index})`,
+      Batch: `B${index}`,
+      Protocol: "Fixed with formaldehyde, sonicated, and size-selected before library prep",
+    }),
+  );
+  expect(
+    metadataColumns([...tracks, track("few", { Pair: "P1" }), track("two", { Pair: "P2" })]),
+  ).toEqual([
+    { name: "Tissue", type: "text", values: ["Liver", "Lung"] },
+    // Mostly distinct values, once there are ten or more, are free text.
+    { name: "Notes", type: "text" },
+    { name: "Batch", type: "text" },
+    // So are values too long to list.
+    { name: "Protocol", type: "text" },
+    // A few values list, distinct or not.
+    { name: "Pair", type: "text", values: ["P1", "P2"] },
+  ]);
+});
+
 it("shows a user's tracks with their metadata A–Z", () => {
   renderGrid(uneven, { sourceId: "8f0b6a3e-0e5f-4d6b-9c55-1d2a3b4c5d6e" });
   // Saved tracks don't keep the order of their fields. The Library's keep it.

@@ -55,6 +55,7 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   "ucsc-annotations": { kind: "Repeat annotations", fileType: "BigBed" },
   bam: { kind: "Alignments", fileType: "BAM" },
   methylc: { kind: "Methylation", fileType: "BigWig" },
+  dynseq: { kind: "Base scores", fileType: "BigWig" },
 };
 
 /** What the track shows and the type of file it reads. */
