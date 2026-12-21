@@ -157,7 +157,11 @@ it("runs account tools on the server for the session they name, without a tab", 
   expect(await client.callTool(listCall(sessionId))).toMatchObject({
     structuredContent: { assembly: "mm10", collections: [] },
   });
-  expect(accountApp).toHaveBeenCalledExactlyOnceWith("user_alice", sessionId);
+  expect(accountApp).toHaveBeenCalledExactlyOnceWith(
+    "user_alice",
+    sessionId,
+    expect.any(AbortSignal),
+  );
   await client.close();
 });
 
@@ -218,7 +222,11 @@ it("adds collection tracks to the saved session on the server, reading the accou
       skipped: [],
     },
   });
-  expect(accountApp).toHaveBeenCalledExactlyOnceWith("user_alice", sessionId);
+  expect(accountApp).toHaveBeenCalledExactlyOnceWith(
+    "user_alice",
+    sessionId,
+    expect.any(AbortSignal),
+  );
   expect(service.mutate).toHaveBeenCalledOnce();
   expect(saved.snapshot.tracks.at(-1)).toMatchObject({ base: { title: "Liver H3K27ac" } });
   await client.close();

@@ -24,7 +24,10 @@ import {
 export type CollectionsAccountApp = {
   /** The session's assembly. The commands see only its collections. */
   assembly: string;
-  /** The user's collections for the assembly, with their tracks. */
+  /**
+   * The user's collections for the assembly, with their tracks. Listed once for a command until
+   * it changes them, so reading them again costs nothing.
+   */
   collections(): Promise<readonly Collection[]>;
   /** A Library collection's tracks. Rejects for an ID the Library doesn't list. */
   readLibrary(id: string): Promise<LibraryContents>;
@@ -33,7 +36,8 @@ export type CollectionsAccountApp = {
   /**
    * Changes to the user's collections, as the Collections page makes them. Each tells the
    * session's open tabs once it succeeds, so they show the change, and fails as the server
-   * refuses it, such as for a limit or a collection the user doesn't have.
+   * refuses it, such as for a limit or a collection the user doesn't have. Once the agent's
+   * call is cancelled, none starts; each fails with `CANCELLED`.
    */
   createCollection(name: string, tracks?: NewTrack[]): Promise<CommandOutcome<Collection>>;
   renameCollection(id: string, name: string): Promise<CommandOutcome<Collection>>;

@@ -40,9 +40,10 @@ type Dependencies<AccountApp> = {
   sessionService(userId: string): Promise<SessionService>;
   /**
    * What account commands (`target: "account"`) act on for `userId`, scoped to the session
-   * `sessionId`, which the call has already been authorized for.
+   * `sessionId`, which the call has already been authorized for. It starts no change once
+   * `signal`, the call's, aborts.
    */
-  accountApp(userId: string, sessionId: string): Promise<AccountApp>;
+  accountApp(userId: string, sessionId: string, signal: AbortSignal): Promise<AccountApp>;
 };
 
 const failed = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });
@@ -97,12 +98,12 @@ function createServer<AccountApp>(
               command,
               params,
               signal,
-              () => accountApp(caller.userId, targetSession),
+              () => accountApp(caller.userId, targetSession, signal),
             );
           } else if (command.target === "account") {
             result = await runAccountCommand(
               command,
-              await accountApp(caller.userId, targetSession),
+              await accountApp(caller.userId, targetSession, signal),
               params,
               signal,
             );

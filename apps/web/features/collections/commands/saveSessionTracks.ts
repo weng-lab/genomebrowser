@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { maxSessionTracks } from "../../browser/limits";
+import { entryFromTrack } from "../trackEntry";
 import { trackFile } from "../trackFile";
 import {
   collectionSummary,
@@ -40,11 +41,12 @@ export const saveSessionTracks = defineAccountCommand({
   async run(app, { sessionTrackIds, ...destination }) {
     const tracks = await app.sessionTracks();
     const byId = new Map(tracks.map((track) => [track.base.id, track]));
-    const chosen = sessionTrackIds
-      ? [...new Set(sessionTrackIds)].flatMap((id) => byId.get(id) ?? [])
+    const wanted = sessionTrackIds && [...new Set(sessionTrackIds)];
+    const chosen = wanted
+      ? wanted.flatMap((id) => byId.get(id) ?? [])
       : tracks.filter((track) => trackFile(track) !== undefined);
-    if (sessionTrackIds) {
-      const missing = sessionTrackIds.filter((id) => !byId.has(id));
+    if (wanted) {
+      const missing = wanted.filter((id) => !byId.has(id));
       if (missing.length > 0)
         return {
           ok: false,
@@ -64,9 +66,7 @@ export const saveSessionTracks = defineAccountCommand({
     const saved = await saveTo(
       app,
       destination,
-      chosen.map(({ source: _source, base: { id: _id, ...base }, ...track }) => ({
-        entry: { ...track, base },
-      })),
+      chosen.map((track) => ({ entry: entryFromTrack(track) })),
     );
     if (!saved.ok) return saved;
     const { collection, added } = saved.value;

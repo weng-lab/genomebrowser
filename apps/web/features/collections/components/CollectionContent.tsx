@@ -36,8 +36,8 @@ import {
   type OpenSession,
   type SessionTracks,
 } from "../sessionTracks";
+import { entryFromTrack } from "../trackEntry";
 import {
-  entryFromTrack,
   markInSession,
   searchTracks,
   viewTracks,

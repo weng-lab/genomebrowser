@@ -11,6 +11,7 @@ import { renameCollection } from "../features/collections/commands/renameCollect
 import { saveSessionTracks } from "../features/collections/commands/saveSessionTracks";
 import { readLibraryCollection } from "../features/collections/library";
 import type { TrackEntry } from "../features/collections/schema";
+import { entryFromTrack } from "../features/collections/trackEntry";
 import { createCollectionsAccountApp } from "../features/collections/server/commandApp";
 import { createCollections } from "../features/collections/server/collections";
 import { collectionTracksTable, collectionsTable } from "../features/collections/server/table";
@@ -33,14 +34,21 @@ function starting(assembly = "hg38"): BrowserSnapshot {
   return { ...session, browser: { ...session.browser, assembly } };
 }
 
-function accountApp({ session = starting(), userId = "user_alice" } = {}) {
+function accountApp({
+  session = starting(),
+  userId = "user_alice",
+  signal,
+}: { session?: BrowserSnapshot; userId?: string; signal?: AbortSignal } = {}) {
   const changed = vi.fn(async () => {});
+  const collections = collectionsOf(userId);
+  const list = vi.spyOn(collections, "list");
   const app: CollectionsAccountApp = createCollectionsAccountApp({
-    collections: collectionsOf(userId),
+    collections,
     session,
     changed,
+    signal,
   });
-  return { app, changed };
+  return { app, changed, list };
 }
 
 function run(
@@ -72,16 +80,6 @@ const listed = async (userId = "user_alice", assembly = "hg38") =>
     isDefault,
     titles: tracks.map(({ entry }) => entry.base.title),
   }));
-
-/** A session track as a collection holds it: without its ID or data source. */
-const asEntry = ({
-  source: _source,
-  base: { id: _id, ...base },
-  ...track
-}: BrowserSnapshot["tracks"][number]) => ({
-  ...track,
-  base,
-});
 
 describe.skipIf(!testServerUrl)("collection write commands", () => {
   beforeAll(async () => {
@@ -137,7 +135,7 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
         (result.ok ? (result.value as { saved: { id: string }[] }).saved : []).map(
           ({ id }, index) => ({
             id,
-            entry: asEntry([genes, ccres][index]),
+            entry: entryFromTrack([genes, ccres][index]),
           }),
         ),
       );
@@ -182,7 +180,7 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
       const { app, changed } = accountApp({ session });
       const save = (params: object) => run(saveSessionTracks, app, params);
 
-      expect(await save({ sessionTrackIds: [genes.base.id, "nowhere"] })).toEqual({
+      expect(await save({ sessionTrackIds: [genes.base.id, "nowhere", "nowhere"] })).toEqual({
         ok: false,
         code: "TRACK_NOT_FOUND",
         error: "The session has no track with the ID nowhere. Use IDs from list_tracks.",
@@ -305,7 +303,7 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
     it("moves tracks of one collection to another, keeping their IDs and their order", async () => {
       const study = await made("Study", ["Liver", "Kidney", "Heart"]);
       const keep = await made("Keep", ["Lung"]);
-      const { app, changed } = accountApp();
+      const { app, changed, list } = accountApp();
       const [liver, kidney, heart] = study.tracks;
 
       const result = await run(moveCollectionTracks, app, {
@@ -334,6 +332,8 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
         kidney.id,
       ]);
       expect(changed).toHaveBeenCalledOnce();
+      // Finding the collection and the tracks shares one list of the user's collections.
+      expect(list).toHaveBeenCalledOnce();
     });
 
     it("moves nothing for tracks of two collections, Library tracks, another assembly's, or to the same collection", async () => {
@@ -366,6 +366,34 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
         { name: "Keep", isDefault: false, titles: ["Lung"] },
       ]);
       expect(changed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("cancelling", () => {
+    it("starts no change once the call is cancelled, and fails with CANCELLED", async () => {
+      const controller = new AbortController();
+      const { app, changed } = accountApp({ signal: controller.signal });
+      controller.abort();
+
+      expect(await run(saveSessionTracks, app, { newCollectionName: "Late" })).toEqual({
+        ok: false,
+        code: "CANCELLED",
+        error: "The command was cancelled",
+      });
+      expect(await listed()).toEqual([]);
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it("reports a change it made when the call is cancelled after, rather than CANCELLED", async () => {
+      const controller = new AbortController();
+      const { app, changed } = accountApp({ signal: controller.signal });
+      // The agent cancels once the change is saved, while the tabs are being told.
+      changed.mockImplementation(async () => controller.abort());
+
+      expect(
+        await runAccountCommand(createCollection, app, { name: "Saved" }, controller.signal),
+      ).toMatchObject({ ok: true, value: { collection: { name: "Saved" } } });
+      expect(await listed()).toEqual([{ name: "Saved", isDefault: false, titles: [] }]);
     });
   });
 

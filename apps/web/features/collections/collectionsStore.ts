@@ -120,6 +120,12 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   /** Takes back what the notice reports, resolving what to report then, or "Restored". */
   let undoNotice: (() => Promise<string | void>) | undefined;
   let loaded = false;
+  /** Whether a list has been shown, which a later failed list keeps. */
+  let shown = false;
+  /** The list on its way, which every refresh asked for meanwhile waits for. */
+  let listing: Promise<void> | undefined;
+  /** Whether a refresh was asked for after `listing` was sent, so it must list again. */
+  let relist = false;
   /** Counts the changes this tab has applied, so a refresh can tell that one overtook it. */
   let changes = 0;
   const libraryLoads = new Map<string, Promise<readonly LibraryTrack[] | undefined>>();
@@ -197,23 +203,41 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       void refresh();
     }
 
-    async function refresh() {
-      try {
-        // A list asked for before a change reached the server lacks it, and can arrive after the
-        // change's own answer. Ask again rather than show it over the newer collections.
-        let before: number;
-        let listed: readonly Collection[];
-        do {
-          before = changes;
-          ({ collections: listed } = await client.list(assembly));
-        } while (before !== changes);
-        show(listed);
-        set({ status: "ready" });
-      } catch (error) {
-        const signedOut =
-          error instanceof CollectionsRequestError && error.code === "UNAUTHENTICATED";
-        set({ status: signedOut ? "signed-out" : "unavailable" });
+    /**
+     * List the collections and show them. One list is on its way at a time; asked for while one
+     * is, as when an agent makes several changes in a row, it lists once more after, so an older
+     * list never shows over a newer one. Once collections are shown, a failed list keeps them,
+     * unless the user has signed out.
+     */
+    function refresh(): Promise<void> {
+      if (listing) {
+        relist = true;
+        return listing;
       }
+      listing = (async () => {
+        try {
+          // A list asked for before a change reached the server lacks it, and can arrive after
+          // the change's own answer. Ask again rather than show it over the newer collections.
+          let before: number;
+          let listed: readonly Collection[];
+          do {
+            relist = false;
+            before = changes;
+            ({ collections: listed } = await client.list(assembly));
+          } while (relist || before !== changes);
+          show(listed);
+          shown = true;
+          set({ status: "ready" });
+        } catch (error) {
+          const signedOut =
+            error instanceof CollectionsRequestError && error.code === "UNAUTHENTICATED";
+          if (signedOut) set({ status: "signed-out" });
+          else if (!shown) set({ status: "unavailable" });
+        } finally {
+          listing = undefined;
+        }
+      })();
+      return listing;
     }
 
     /**

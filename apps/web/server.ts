@@ -202,9 +202,10 @@ const mcpCommands = [...browserCommands, ...controlCommands, ...collectionComman
 /**
  * What account commands read and change for a verified user: their collections and the Library,
  * for the assembly of the session the call names, which the endpoint has authorized, and that
- * session's tracks. The session's open tabs hear of each change to the collections.
+ * session's tracks. The session's open tabs hear of each change to the collections. No change
+ * starts once `signal`, the call's, aborts.
  */
-async function accountAppForUser(userId: string, sessionId: string) {
+async function accountAppForUser(userId: string, sessionId: string, signal: AbortSignal) {
   const { db } = await getServices();
   const identity: Identity = { userId: async () => userId };
   const [{ snapshot }, sessionService] = await Promise.all([
@@ -215,6 +216,7 @@ async function accountAppForUser(userId: string, sessionId: string) {
     collections: createCollections({ db, identity }),
     session: snapshot,
     changed: () => sessionService.collectionsChanged(sessionId),
+    signal,
   });
 }
 
