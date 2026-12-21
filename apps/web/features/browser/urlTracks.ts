@@ -205,6 +205,12 @@ async function resolveTrack(
 ): Promise<ResolvedTrack | Failure> {
   const url = parseUrl(request.url);
   if (!url) return failure("INVALID_URL", "The URL is not an absolute HTTP or HTTPS URL.");
+  if (isProblematicRegionsSource(url)) {
+    return failure(
+      "LIBRARY_TRACK",
+      "Add Problematic Regions from Library → UCSC → Problematic Regions.",
+    );
+  }
   if (request.metadata && metadataBytes(request.metadata) > maxTrackMetadataBytes)
     return failure(
       "METADATA_TOO_LARGE",
@@ -271,7 +277,8 @@ export async function headerBedPreset(
   url: string,
   signal: AbortSignal,
 ): Promise<BigBedPreset | undefined> {
-  if (!parseUrl(url)) return undefined;
+  const parsed = parseUrl(url);
+  if (!parsed || isProblematicRegionsSource(parsed)) return undefined;
   try {
     const { bedSchema } = await checkBigBedFiles({ url }, { signal });
     return bigBedPresetSchema.safeParse(bedSchema).data;
@@ -285,6 +292,13 @@ export async function headerBedPreset(
 export function typeFromUrl(url: string): UrlTrackType | undefined {
   const parsed = parseUrl(url);
   return parsed && typeExtension(parsed)?.[1];
+}
+
+function isProblematicRegionsSource({ hostname, pathname }: URL) {
+  return (
+    hostname.endsWith(".ucsc.edu") &&
+    /^\/gbdb\/hg38\/problematic\/(?:encBlacklist|grcExclusions)\.bb$/.test(pathname)
+  );
 }
 
 function typeExtension(url: URL) {

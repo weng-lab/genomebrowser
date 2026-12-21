@@ -108,6 +108,15 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         load: () => import("./library/gwas-catalog.json"),
       },
       {
+        id: "problematic",
+        assembly: "hg38",
+        name: "Problematic Regions",
+        description: "ENCODE Blacklist V2 and GRC Exclusions from UCSC hg38.",
+        trackCount: 2,
+        addsAsTrackSet: true,
+        load: () => import("./library/problematic.json"),
+      },
+      {
         id: "ucsc-assembly-repeats",
         assembly: "hg38",
         name: "Repeat annotations",

@@ -47,6 +47,7 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   bigbed: { kind: "Regions", fileType: "BigBed" },
   "ccre-bigbed": { kind: "Regions", fileType: "BigBed" },
   gene: { kind: "Gene annotation", fileType: "BigGenePred" },
+  "problematic-regions": { kind: "Problematic regions", fileType: "BigBed" },
   dgv: { kind: "Structural variants", fileType: "BigBed" },
   gwas: { kind: "GWAS Catalog", fileType: "BigBed" },
   "ucsc-annotations": { kind: "Repeat annotations", fileType: "BigBed" },

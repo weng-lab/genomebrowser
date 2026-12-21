@@ -10,6 +10,7 @@ import {
 } from "../features/collections/library";
 import { librarySearchSchema } from "../features/collections/librarySearch";
 import { createLibrarySearches } from "../features/collections/server/librarySearch";
+import { checkTracksFromUrls } from "../features/browser/urlTracks";
 import { trackFile } from "../features/collections/trackFile";
 import { GET as searchLibraryRoute } from "../app/api/library/search/route";
 
@@ -78,6 +79,39 @@ describe("Library", () => {
     const dgv = ["dgvMerged", "dgvSupporting", "dgvGold"].map((id) => `dgv-plus::${id}`);
     expect(libraryTrackSetTitle(dgv)).toBe("DGV Structural Variation");
     expect(libraryTrackSetTitle(dgv.slice(1))).toBeUndefined();
+  });
+
+  it("adds both hg38 Problematic Regions tracks as a set through UCSC Library only", async () => {
+    expect(libraryCollections("hg38").find(({ id }) => id === "problematic")).toMatchObject({
+      group: { id: "ucsc" },
+      trackCount: 2,
+      addsAsTrackSet: true,
+    });
+    expect(libraryCollections("mm10").some(({ id }) => id === "problematic")).toBe(false);
+
+    const { tracks } = await readLibraryCollection("problematic");
+    expect(tracks.map(({ entry }) => entry.base.title)).toEqual([
+      "ENCODE Blacklist V2",
+      "GRC Exclusions",
+    ]);
+    expect(libraryTrackSetTitle(tracks.map(({ id }) => id))).toBe("Problematic Regions");
+    expect(libraryTrackSetTitle([tracks[0].id])).toBeUndefined();
+
+    const datasets = ["encBlacklist", "grcExclusions"];
+    const requests = datasets.map((dataset) => ({
+      url: `https://hgdownload.soe.ucsc.edu/gbdb/hg38/problematic/${dataset}.bb`,
+    }));
+    expect(tracks.map(({ entry }) => entry.config)).toEqual(
+      datasets.map((dataset, index) => ({ dataset, url: requests[index].url })),
+    );
+    const result = await checkTracksFromUrls(requests, new AbortController().signal);
+    expect(result).toMatchObject({
+      ok: false,
+      failures: [
+        { index: 0, code: "LIBRARY_TRACK" },
+        { index: 1, code: "LIBRARY_TRACK" },
+      ],
+    });
   });
 
   it("names a methylC track's file by all of its files, so swapped strands show other data", async () => {

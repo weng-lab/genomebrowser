@@ -195,6 +195,21 @@ const settingsFixtures: Record<
       readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
     },
   },
+  "problematic-regions": {
+    input: {
+      base: { id: "encBlacklist", title: "ENCODE Blacklist V2", height: 14 },
+      config: {
+        url: "https://example.test/encBlacklist.bb",
+        dataset: "encBlacklist",
+        rowHeight: 14,
+      },
+    },
+    contract: {
+      kind: "variable-row",
+      nextRowHeight: 16,
+      readRowHeight: (track) => (track.config as { rowHeight: number }).rowHeight,
+    },
+  },
   gwas: {
     input: {
       base: { id: "gwas", title: "GWAS Catalog", height: 34 },
