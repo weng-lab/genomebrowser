@@ -5,14 +5,14 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Baseline preconditions
 
 - Launch `@weng-lab/web` on `localhost` with `.agents/skills/verify-web/scripts/verify-web.mjs launch`.
-- Let `launch` apply pending Drizzle migrations (`pnpm web db:migrate`) and authenticate the isolated `agent-browser` session as the dedicated Clerk dev test user (`verify-web+clerk_test@example.com`).
+- Let `launch` apply pending Drizzle migrations (`pnpm web db:migrate`) and authenticate the isolated Playwright CLI Chromium session as the dedicated Clerk dev test user (`verify-web+clerk_test@example.com`).
 - Run `.agents/skills/verify-web/scripts/verify-web.mjs doctor` and require `healthy: true` with `mode: "signed-in"` (or `mode: "signed-out"` when explicitly testing signed-out flows).
 - Never drive a server instance that was not started by this verification run.
 
 ## Driving conventions
 
 - Start every recipe from the baseline state unless its `Preconditions:` say otherwise.
-- Prefer ARIA roles and accessible names (`find role <role> <action> --name "<label>"`), `find label` / `find placeholder`, or fresh `snapshot -i` `@ref` handles over CSS selectors or DOM positions. Omit `--exact` on standard buttons whose visible label may be uppercased or include a leading icon space; keep `--exact` on explicit `aria-label` icon buttons.
+- Prefer ARIA roles and accessible names (`find role <role> <action> --name "<label>"`), `find label` / `find placeholder`, or fresh element refs (e.g. `e12`) from `snapshot` (or `snapshot -i`) over CSS selectors or DOM positions. Omit `--exact` on standard buttons whose visible label may be uppercased or include a leading icon space; keep `--exact` on explicit `aria-label` icon buttons.
 - Wait on observable UI state (`All changes saved`, visible dialog title, URL transition, absent loading spinners via `!document.querySelector('[role="progressbar"], svg animateTransform[type="rotate"]')`) instead of fixed sleeps.
 - After opening a MUI menu or popover, use the [opening wait](../SKILL.md#wait-for-mui-menus-and-popovers) before clicking inside it. Repeat for submenus.
 - Run all browser commands through `.agents/skills/verify-web/scripts/verify-web.mjs browser ...`.

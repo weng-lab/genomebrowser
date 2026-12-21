@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
  * Harness for driving and verifying @weng-lab/web (and its Storybook)
- * with isolated agent-browser sessions, Clerk dev sign-in tokens, health checks,
- * evidence capture, and safe teardown.
+ * with isolated Playwright CLI sessions, Clerk dev sign-in tokens, health checks,
+ * evidence capture, deterministic screencast replay, and safe teardown.
  */
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   closeSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   openSync,
@@ -17,6 +18,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,33 +31,37 @@ const REPO_ROOT = resolve(SCRIPT_DIR, "../../../..");
 const WEB_DIR = join(REPO_ROOT, "apps/web");
 const ENV_LOCAL_PATH = join(WEB_DIR, ".env.local");
 const NEXT_DEV_LOCK = join(WEB_DIR, ".next/dev/lock");
+const PLAYWRIGHT_BIN = join(REPO_ROOT, "node_modules/.bin/playwright");
 const LATEST_POINTER = "/tmp/gb-verify-latest.txt";
 const EVIDENCE_ROOT = "/tmp/gb-verify-evidence";
 const DEFAULT_VERIFY_EMAIL = "verify-web+clerk_test@example.com";
 const DEFAULT_PORT = 3099;
 const DEFAULT_DESIGN_PORT = 6009;
 const DEFAULT_REDIS_URL = "redis://127.0.0.1:6379";
+const DEFAULT_STEP_TIMEOUT_MS = 30_000;
+const VISIBLE_TYPING_MAX_CHARS = 22;
+const VISIBLE_TYPING_DELAY_MS = 45;
 
 function usage() {
   console.log(`Usage: verify-web.mjs <command> [options]
 
 Commands:
   launch [--port <n>] [--run-id <id>] [--signed-out] [--design] [--skip-migrate] [--viewport <WxH>]
-      Start an isolated @weng-lab/web (or Storybook) instance and open a matching agent-browser session.
+      Start an isolated @weng-lab/web (or Storybook) instance and open a matching Playwright CLI session.
   doctor [--run-id <id>]
       Read-only health check: server process, HTTP readiness, Postgres/Redis, browser session, auth, and git HEAD.
-  browser [--run-id <id>] [--] <agent-browser args...>
-      Run an agent-browser command against this run's isolated session.
-  screenshot [--run-id <id>] <name> [--full] [--annotate]
+  browser [--run-id <id>] [--] <command args...>
+      Run a Playwright CLI command (or verify-web locator/wait command) against this run's isolated session.
+  screenshot [--run-id <id>] <name> [--full]
       Save a PNG screenshot under the run's evidence directory and print its path.
-  snapshot [--run-id <id>] <name> [--full]
-      Save an ARIA snapshot (.aria.txt) under the run's evidence directory and print its path.
+  snapshot [--run-id <id>] <name>
+      Save a YAML ARIA snapshot (.aria.txt) under the run's evidence directory and print its path.
   record [--run-id <id>] start <name> [--fps <n>] [--cursor | --no-cursor] [--contact-sheet] [--format mp4|webm]
          [--run-id <id>] restart <name> [--fps <n>] [--cursor | --no-cursor] [--contact-sheet] [--format mp4|webm]
          [--run-id <id>] stop
       Record a video (.mp4 by default, or .webm) under the run's evidence directory.
   replay [--run-id <id>] <script.json | -> [--record <name>] [--pace <ms>] [--end-pause <ms>] [--fps <n>] [--no-cursor] [--no-contact-sheet] [--format mp4|webm]
-      Deterministically run a JSON list of agent-browser commands in one batch (dry run by default, or recorded at user pace with --record).
+      Deterministically run a JSON list of commands in one Playwright run-code call (fast dry run by default, or 30 fps screencast recording with --record).
   mcp-token [--run-id <id>]
       Print a short-lived Clerk Bearer token for calling /api/mcp as the signed-in verification user.
   cleanup [--run-id <id>] [--all-verify-sessions]
@@ -134,7 +140,7 @@ function extractOption(args, flag) {
   const idx = args.indexOf(flag);
   if (idx === -1) return undefined;
   const value = args[idx + 1];
-  if (!value || value.startsWith("--")) fail(`Missing value for ${flag}`);
+  if (value === undefined || value.startsWith("--")) fail(`Missing value for ${flag}`);
   args.splice(idx, 2);
   return value;
 }
@@ -227,45 +233,17 @@ function browserEnv() {
   return env;
 }
 
-async function runAgentBrowser(session, args, { json = false, allowFail = false } = {}) {
-  const fullArgs = ["--session", session, ...(json ? ["--json"] : []), ...args];
-  try {
-    const { stdout, stderr } = await execFileAsync("agent-browser", fullArgs, {
-      cwd: REPO_ROOT,
-      env: browserEnv(),
-      maxBuffer: 16 * 1024 * 1024,
-    });
-    if (json) {
-      const parsed = JSON.parse(stdout);
-      if (!parsed.success && !allowFail) {
-        throw new Error(parsed.error || stdout || stderr);
-      }
-      return parsed;
-    }
-    return { stdout, stderr };
-  } catch (error) {
-    if (allowFail) return { ok: false, error };
-    const detail = error?.stderr || error?.stdout || error?.message || String(error);
-    throw new Error(
-      `agent-browser ${redactSecrets(args.join(" "))} failed: ${redactSecrets(detail.trim())}`,
-      { cause: error },
-    );
-  }
-}
-
-const AGENT_BROWSER_INSTALL_HINT = [
-  "Install agent-browser and download Chrome:",
-  "  npm install -g agent-browser   # or: brew install agent-browser",
-  "  agent-browser install",
-  "For video recording, ffmpeg is also required (brew install ffmpeg or apt install ffmpeg).",
-  "Run `agent-browser doctor` to verify the install.",
+const PLAYWRIGHT_INSTALL_HINT = [
+  "Install Playwright and download Chromium from the repository root:",
+  "  pnpm install",
+  "  pnpm exec playwright install chromium",
+  "For video recording, ffmpeg is also required (brew install ffmpeg or sudo apt install ffmpeg).",
 ].join("\n");
 
 const FFMPEG_INSTALL_HINT = [
   "ffmpeg is required on PATH for video recording:",
   "  brew install ffmpeg            # macOS",
   "  sudo apt install ffmpeg        # Debian / Ubuntu",
-  "Run `agent-browser doctor` to confirm recording encoders are available.",
 ].join("\n");
 
 async function isBinaryAvailable(cmd, versionArgs = ["--version"]) {
@@ -277,9 +255,27 @@ async function isBinaryAvailable(cmd, versionArgs = ["--version"]) {
   }
 }
 
-async function requireAgentBrowser() {
-  if (!(await isBinaryAvailable("agent-browser", ["--version"]))) {
-    fail(`agent-browser is not installed or not on PATH.\n${AGENT_BROWSER_INSTALL_HINT}`);
+function playwrightCommand() {
+  return existsSync(PLAYWRIGHT_BIN) ? PLAYWRIGHT_BIN : "playwright";
+}
+
+async function requirePlaywright() {
+  const bin = playwrightCommand();
+  if (!(await isBinaryAvailable(bin, ["--version"]))) {
+    fail(`Playwright CLI is not installed.\n${PLAYWRIGHT_INSTALL_HINT}`);
+  }
+  try {
+    const { chromium } = await import("@playwright/test");
+    const execPath = chromium.executablePath();
+    if (!execPath || !existsSync(execPath)) {
+      fail(
+        `Playwright Chromium is not installed (expected at ${execPath || "ms-playwright cache"}).\n${PLAYWRIGHT_INSTALL_HINT}`,
+      );
+    }
+  } catch (error) {
+    fail(
+      `Could not load @playwright/test (${error?.message || String(error)}).\n${PLAYWRIGHT_INSTALL_HINT}`,
+    );
   }
 }
 
@@ -289,67 +285,57 @@ async function requireFfmpeg() {
   }
 }
 
-async function runAgentBrowserBatch(session, commands) {
-  return new Promise((resolveBatch, rejectBatch) => {
-    const child = spawn("agent-browser", ["--session", session, "batch", "--bail", "--json"], {
-      cwd: REPO_ROOT,
+async function runPlaywrightCli(
+  session,
+  stateDir,
+  args,
+  { raw = false, allowFail = false, timeout = 120_000 } = {},
+) {
+  mkdirSync(stateDir, { recursive: true });
+  const fullArgs = ["cli", `-s=${session}`, ...(raw ? ["--raw"] : []), ...args];
+  try {
+    const { stdout, stderr } = await execFileAsync(playwrightCommand(), fullArgs, {
+      cwd: stateDir,
       env: browserEnv(),
-      stdio: ["pipe", "pipe", "pipe"],
+      maxBuffer: 16 * 1024 * 1024,
+      timeout,
     });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk) => {
-      stdout += chunk.toString("utf8");
-    });
-    child.stderr.on("data", (chunk) => {
-      stderr += chunk.toString("utf8");
-    });
-    child.once("error", (error) => {
-      rejectBatch(
-        new Error(`agent-browser batch failed to start: ${redactSecrets(error.message)}`, {
-          cause: error,
-        }),
-      );
-    });
-    child.once("close", (code) => {
-      let results = null;
-      if (stdout.trim()) {
-        try {
-          results = JSON.parse(stdout);
-        } catch {
-          // Fall through to raw output error handling below.
-        }
-      }
-      const failedIndex = Array.isArray(results)
-        ? results.findIndex((entry) => entry && entry.success === false)
-        : -1;
-      if (failedIndex !== -1) {
-        const entry = results[failedIndex];
-        const cmdText = Array.isArray(entry.command) ? entry.command.join(" ") : "";
-        rejectBatch(
-          new Error(
-            `Replay failed at step ${failedIndex + 1} (${redactSecrets(cmdText)}): ${redactSecrets(entry.error || stderr || "unknown error")}`,
-          ),
-        );
-        return;
-      }
-      if (code !== 0) {
-        rejectBatch(
-          new Error(
-            `agent-browser batch exited with code ${code}: ${redactSecrets((stderr || stdout).trim())}`,
-          ),
-        );
-        return;
-      }
-      resolveBatch(Array.isArray(results) ? results : []);
-    });
-    child.stdin.end(JSON.stringify(commands));
-  });
+    return { ok: true, stdout, stderr };
+  } catch (error) {
+    if (allowFail)
+      return { ok: false, error, stdout: error?.stdout ?? "", stderr: error?.stderr ?? "" };
+    const detail = error?.stderr || error?.stdout || error?.message || String(error);
+    throw new Error(
+      `playwright cli ${redactSecrets(args.join(" "))} failed: ${redactSecrets(detail.trim())}`,
+      { cause: error },
+    );
+  }
 }
 
-async function browserEval(session, expression) {
-  const res = await runAgentBrowser(session, ["eval", expression], { json: true });
-  return res.data?.result;
+async function runCode(session, stateDir, fnSource, { timeout = 120_000 } = {}) {
+  const scriptPath = join(stateDir, `run-code-${randomBytes(4).toString("hex")}.js`);
+  writeFileSync(scriptPath, fnSource, "utf8");
+  try {
+    const { stdout } = await runPlaywrightCli(
+      session,
+      stateDir,
+      ["run-code", `--filename=${scriptPath}`],
+      { raw: true, timeout },
+    );
+    const trimmed = stdout.trim();
+    if (!trimmed) return undefined;
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      return trimmed;
+    }
+  } finally {
+    rmSync(scriptPath, { force: true });
+  }
+}
+
+async function browserEval(session, stateDir, expression) {
+  return runCode(session, stateDir, `async (page) => await page.evaluate(() => (${expression}))`);
 }
 
 async function clerkRequest(secretKey, path, { method = "GET", body } = {}) {
@@ -461,9 +447,10 @@ async function killProcessGroup(pid) {
   }
 }
 
-async function listSessionsInBrowser(session) {
+async function listSessionsInBrowser(session, stateDir) {
   const result = await browserEval(
     session,
+    stateDir,
     `(async () => {
       const res = await fetch("/api/sessions", { credentials: "same-origin" });
       if (!res.ok) return { ok: false, status: res.status, sessions: [] };
@@ -475,6 +462,17 @@ async function listSessionsInBrowser(session) {
   return result ?? { ok: false, status: 0, sessions: [] };
 }
 
+function parseViewport(viewportStr) {
+  const match = /^(\d+)x(\d+)$/.exec(viewportStr);
+  if (!match) fail(`Invalid --viewport "${viewportStr}". Expected WxH such as 1440x900.`);
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  if (width < 320 || height < 240 || width > 7680 || height > 4320) {
+    fail(`Invalid --viewport "${viewportStr}". Dimensions out of range.`);
+  }
+  return { width, height };
+}
+
 async function cmdLaunch(args) {
   const isDesign = extractFlag(args, "--design");
   const signedOut = extractFlag(args, "--signed-out");
@@ -483,13 +481,10 @@ async function cmdLaunch(args) {
     extractOption(args, "--run-id") || `${Date.now()}-${randomBytes(2).toString("hex")}`;
   const portStr = extractOption(args, "--port");
   const port = portStr ? Number(portStr) : isDesign ? DEFAULT_DESIGN_PORT : DEFAULT_PORT;
-  const viewport = extractOption(args, "--viewport") || "1440x900";
+  const viewport = parseViewport(extractOption(args, "--viewport") || "1440x900");
   if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     fail(`Invalid port: ${portStr}`);
   }
-  const viewportMatch = /^(\d+)x(\d+)$/.exec(viewport);
-  if (!viewportMatch) fail(`Invalid --viewport "${viewport}". Expected WxH such as 1440x900.`);
-  const [, vpWidth, vpHeight] = viewportMatch;
 
   // Refuse to double-drive an already occupied port.
   if ((await isTcpOpen("127.0.0.1", port, 500)) || (await isTcpOpen("::1", port, 500))) {
@@ -498,7 +493,7 @@ async function cmdLaunch(args) {
     );
   }
 
-  await requireAgentBrowser();
+  await requirePlaywright();
 
   const env = loadWebEnv();
   const baseUrl = `http://localhost:${port}`;
@@ -506,15 +501,22 @@ async function cmdLaunch(args) {
   const stateDir = stateDirFor(runId);
   const evidenceDir = join(EVIDENCE_ROOT, runId);
   const logPath = join(stateDir, "server.log");
+  const cliConfigPath = join(stateDir, "cli.config.json");
   mkdirSync(stateDir, { recursive: true });
   mkdirSync(evidenceDir, { recursive: true });
+
+  writeFileSync(
+    cliConfigPath,
+    `${JSON.stringify({ browser: { contextOptions: { viewport } } }, null, 2)}\n`,
+    "utf8",
+  );
 
   let serverPid = null;
   let browserOpened = false;
 
   try {
     let clerkUser = null;
-    let redisUrl = env.REDIS_URL || DEFAULT_REDIS_URL;
+    const redisUrl = env.REDIS_URL || DEFAULT_REDIS_URL;
     let redisReady = false;
 
     if (!isDesign) {
@@ -597,47 +599,70 @@ async function cmdLaunch(args) {
     const readyUrl = isDesign ? baseUrl : `${baseUrl}/browser`;
     await waitForHttpReady(readyUrl, serverPid, logPath, 90_000);
 
-    await runAgentBrowser(browserSession, ["set", "viewport", vpWidth, vpHeight], {
-      allowFail: true,
-    });
     let baselineSessionIds = [];
 
     if (isDesign) {
-      await runAgentBrowser(browserSession, ["open", baseUrl]);
-      browserOpened = true;
-      await runAgentBrowser(browserSession, ["set", "viewport", vpWidth, vpHeight]);
-      await runAgentBrowser(browserSession, [
-        "wait",
-        "--fn",
-        "Boolean(document.querySelector('#storybook-explorer-tree') && document.querySelector('iframe#storybook-preview-iframe'))",
+      await runPlaywrightCli(browserSession, stateDir, [
+        "open",
+        baseUrl,
+        "--browser=chromium",
+        `--config=${cliConfigPath}`,
       ]);
+      browserOpened = true;
+      await runCode(
+        browserSession,
+        stateDir,
+        `async (page) => {
+          await page.waitForFunction(
+            () => Boolean(document.querySelector('#storybook-explorer-tree') && document.querySelector('iframe#storybook-preview-iframe')),
+            undefined,
+            { timeout: 60000 }
+          );
+          return true;
+        }`,
+      );
     } else if (signedOut) {
-      await runAgentBrowser(browserSession, ["open", `${baseUrl}/browser`]);
-      browserOpened = true;
-      await runAgentBrowser(browserSession, ["set", "viewport", vpWidth, vpHeight]);
-      await runAgentBrowser(browserSession, [
-        "wait",
-        "--text",
-        "Sign in to open and save sessions.",
+      await runPlaywrightCli(browserSession, stateDir, [
+        "open",
+        `${baseUrl}/browser`,
+        "--browser=chromium",
+        `--config=${cliConfigPath}`,
       ]);
+      browserOpened = true;
+      await runCode(
+        browserSession,
+        stateDir,
+        `async (page) => {
+          await page.getByText('Sign in to open and save sessions.').first().waitFor({ state: 'visible', timeout: 60000 });
+          return true;
+        }`,
+      );
     } else {
       const signInToken = await clerkRequest(env.CLERK_SECRET_KEY, "/sign_in_tokens", {
         method: "POST",
         body: { user_id: clerkUser.id, expires_in_seconds: 300 },
       });
-      await runAgentBrowser(browserSession, [
+      await runPlaywrightCli(browserSession, stateDir, [
         "open",
         `${baseUrl}/sign-in?__clerk_ticket=${encodeURIComponent(signInToken.token)}`,
+        "--browser=chromium",
+        `--config=${cliConfigPath}`,
       ]);
       browserOpened = true;
-      await runAgentBrowser(browserSession, ["set", "viewport", vpWidth, vpHeight]);
       // Wait for Clerk ticket sign-in to complete and land on /browser with Account controls hydrated.
-      await runAgentBrowser(browserSession, [
-        "wait",
-        "--fn",
-        `window.location.pathname.startsWith('/browser') && Boolean(document.querySelector('[aria-label="Account"]'))`,
-      ]);
-      const existing = await listSessionsInBrowser(browserSession);
+      await runCode(
+        browserSession,
+        stateDir,
+        `async (page) => {
+          await page.waitForFunction(
+            () => window.location.pathname.startsWith('/browser') && Boolean(document.querySelector('[aria-label="Account"]')),
+            undefined,
+            { timeout: 60000 }
+          );
+          return true;
+        }`,
+      );
+      const existing = await listSessionsInBrowser(browserSession, stateDir);
       baselineSessionIds = existing.sessions.map((s) => s.id);
     }
 
@@ -647,6 +672,7 @@ async function cmdLaunch(args) {
       pid: serverPid,
       port,
       baseUrl,
+      viewport,
       browserSession,
       redisNamespace: `gb:verify-${runId}`,
       redisReady,
@@ -663,7 +689,7 @@ async function cmdLaunch(args) {
     console.log(JSON.stringify(state, null, 2));
   } catch (error) {
     if (browserOpened) {
-      await runAgentBrowser(browserSession, ["close"], { allowFail: true });
+      await runPlaywrightCli(browserSession, stateDir, ["close"], { allowFail: true });
     }
     if (serverPid) {
       await killProcessGroup(serverPid);
@@ -680,6 +706,7 @@ async function cmdLaunch(args) {
 async function cmdDoctor(args) {
   const runId = extractOption(args, "--run-id");
   const state = loadState(runId);
+  const stateDir = stateDirFor(state.runId);
   const env = loadWebEnv();
   const checks = [];
   let healthy = true;
@@ -747,8 +774,8 @@ async function cmdDoctor(args) {
 
   let currentUrl = "";
   try {
-    const res = await runAgentBrowser(state.browserSession, ["get", "url"], { json: true });
-    currentUrl = res.data?.url ?? "";
+    const url = await runCode(state.browserSession, stateDir, "async (page) => page.url()");
+    currentUrl = typeof url === "string" ? url : "";
     const sameOrigin = currentUrl.startsWith(state.baseUrl);
     record("browser_session", sameOrigin, `session ${state.browserSession} at ${currentUrl}`);
   } catch (error) {
@@ -756,7 +783,7 @@ async function cmdDoctor(args) {
   }
 
   if (state.mode === "signed-in" && currentUrl.startsWith(state.baseUrl)) {
-    const authProbe = await listSessionsInBrowser(state.browserSession);
+    const authProbe = await listSessionsInBrowser(state.browserSession, stateDir);
     record(
       "auth",
       authProbe.ok,
@@ -765,7 +792,7 @@ async function cmdDoctor(args) {
         : `/api/sessions returned HTTP ${authProbe.status}`,
     );
   } else if (state.mode === "signed-out" && currentUrl.startsWith(state.baseUrl)) {
-    const authProbe = await listSessionsInBrowser(state.browserSession);
+    const authProbe = await listSessionsInBrowser(state.browserSession, stateDir);
     const isOut = authProbe.status === 401;
     record(
       "auth",
@@ -786,14 +813,717 @@ async function cmdDoctor(args) {
   if (!healthy) process.exit(1);
 }
 
+// ---------------------------------------------------------------------------
+// Playwright step compiler (shared by `browser` compat commands and `replay`)
+// ---------------------------------------------------------------------------
+
+const FIND_KINDS = new Set(["role", "label", "placeholder", "text", "testid", "title", "alt"]);
+const FIND_ACTIONS = new Set([
+  "click",
+  "dblclick",
+  "hover",
+  "fill",
+  "type",
+  "check",
+  "uncheck",
+  "select",
+  "press",
+  "focus",
+  "scrollintoview",
+  "text",
+]);
+
+function parsePositiveIntOption(value, flag, { min = 0, max = 60_000 } = {}) {
+  const num = Number(value);
+  if (!Number.isInteger(num) || num < min || num > max) {
+    fail(`Invalid ${flag} "${value}". Expected an integer between ${min} and ${max}.`);
+  }
+  return num;
+}
+
+function parseFiniteNumber(value, label) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) {
+    throw new Error(`Invalid ${label} "${value}": expected a number.`);
+  }
+  return num;
+}
+
+function parseFindStep(step) {
+  const kind = step[1];
+  if (!FIND_KINDS.has(kind)) {
+    throw new Error(`Unsupported find kind "${kind ?? ""}".`);
+  }
+  const target = step[2];
+  const action = step[3];
+  if (target === undefined || !action || !FIND_ACTIONS.has(action)) {
+    throw new Error(
+      `Invalid find command "${step.join(" ")}". Expected: find ${kind} <target> <action> [options] [value].`,
+    );
+  }
+
+  let name;
+  let exact = false;
+  let nth;
+  let first = false;
+  let last = false;
+  let button;
+  const positionals = [];
+
+  for (let i = 4; i < step.length; i += 1) {
+    const tok = step[i];
+    if (tok === "--name") {
+      if (i + 1 >= step.length) throw new Error("Missing value for --name");
+      name = step[++i];
+    } else if (tok === "--exact") {
+      exact = true;
+    } else if (tok === "--first") {
+      first = true;
+    } else if (tok === "--last") {
+      last = true;
+    } else if (tok === "--nth") {
+      if (i + 1 >= step.length) throw new Error("Missing value for --nth");
+      const n = Number(step[++i]);
+      if (!Number.isInteger(n) || n < 0) throw new Error(`Invalid --nth "${step[i]}"`);
+      nth = n;
+    } else if (tok === "--button") {
+      if (i + 1 >= step.length) throw new Error("Missing value for --button");
+      button = step[++i];
+    } else if (tok === "--human") {
+      // Handled natively by Playwright showActions during recording.
+    } else if (tok.startsWith("--")) {
+      throw new Error(`Unknown find option "${tok}"`);
+    } else {
+      positionals.push(tok);
+    }
+  }
+
+  let locatorExpr;
+  if (kind === "role") {
+    const roleOpts = {};
+    if (name !== undefined) roleOpts.name = name;
+    if (exact) roleOpts.exact = true;
+    locatorExpr =
+      Object.keys(roleOpts).length > 0
+        ? `page.getByRole(${JSON.stringify(target)}, ${JSON.stringify(roleOpts)})`
+        : `page.getByRole(${JSON.stringify(target)})`;
+  } else if (kind === "label") {
+    locatorExpr = exact
+      ? `page.getByLabel(${JSON.stringify(target)}, { exact: true })`
+      : `page.getByLabel(${JSON.stringify(target)})`;
+  } else if (kind === "placeholder") {
+    locatorExpr = exact
+      ? `page.getByPlaceholder(${JSON.stringify(target)}, { exact: true })`
+      : `page.getByPlaceholder(${JSON.stringify(target)})`;
+  } else if (kind === "text") {
+    locatorExpr = exact
+      ? `page.getByText(${JSON.stringify(target)}, { exact: true })`
+      : `page.getByText(${JSON.stringify(target)})`;
+  } else if (kind === "testid") {
+    locatorExpr = `page.getByTestId(${JSON.stringify(target)})`;
+  } else if (kind === "title") {
+    locatorExpr = exact
+      ? `page.getByTitle(${JSON.stringify(target)}, { exact: true })`
+      : `page.getByTitle(${JSON.stringify(target)})`;
+  } else {
+    locatorExpr = exact
+      ? `page.getByAltText(${JSON.stringify(target)}, { exact: true })`
+      : `page.getByAltText(${JSON.stringify(target)})`;
+  }
+
+  if (first) locatorExpr += ".first()";
+  else if (last) locatorExpr += ".last()";
+  else if (nth !== undefined) locatorExpr += `.nth(${nth})`;
+
+  const value = positionals[0];
+  if (
+    (action === "fill" || action === "type" || action === "select" || action === "press") &&
+    value === undefined
+  ) {
+    throw new Error(`Missing value for \`find ${kind} ... ${action}\`.`);
+  }
+  if (positionals.length > 1) {
+    throw new Error(`Unexpected extra arguments in \`find\`: ${positionals.slice(1).join(" ")}`);
+  }
+
+  return { locatorExpr, action, value, button };
+}
+
+function compileLocatorAction(locatorExpr, action, value, button) {
+  switch (action) {
+    case "click":
+      return button
+        ? `await (${locatorExpr}).click({ button: ${JSON.stringify(button)} });`
+        : `await (${locatorExpr}).click();`;
+    case "dblclick":
+      return `await (${locatorExpr}).dblclick();`;
+    case "hover":
+      return `await (${locatorExpr}).hover();`;
+    case "fill":
+      return `await smartFill(${locatorExpr}, ${JSON.stringify(value)});`;
+    case "type":
+      return `await smartType(${locatorExpr}, ${JSON.stringify(value)});`;
+    case "check":
+      return `await (${locatorExpr}).check();`;
+    case "uncheck":
+      return `await (${locatorExpr}).uncheck();`;
+    case "select":
+      return `await (${locatorExpr}).selectOption(${JSON.stringify(value)});`;
+    case "press":
+      return `await (${locatorExpr}).press(${JSON.stringify(value)});`;
+    case "focus":
+      return `await (${locatorExpr}).focus();`;
+    case "scrollintoview":
+      return `await (${locatorExpr}).scrollIntoViewIfNeeded();`;
+    case "text":
+      return `lastResult = await (${locatorExpr}).innerText();`;
+    default:
+      throw new Error(`Unsupported locator action "${action}".`);
+  }
+}
+
+function stripHumanFlags(args) {
+  return args.filter((arg) => arg !== "--human");
+}
+
+function compileStepToJs(step) {
+  const [verb, ...rest] = step;
+  switch (verb) {
+    case "find": {
+      const { locatorExpr, action, value, button } = parseFindStep(step);
+      return compileLocatorAction(locatorExpr, action, value, button);
+    }
+    case "wait": {
+      if (rest.length === 0) throw new Error("Missing argument for `wait`.");
+      if (rest.length === 1 && /^\d+$/.test(rest[0])) {
+        return `await page.waitForTimeout(${Number(rest[0])});`;
+      }
+      if (rest[0] === "--text") {
+        if (rest[1] === undefined) throw new Error("Missing text for `wait --text`.");
+        return `await page.getByText(${JSON.stringify(rest[1])}).first().waitFor({ state: "visible", timeout: ${DEFAULT_STEP_TIMEOUT_MS} });`;
+      }
+      if (rest[0] === "--fn") {
+        if (rest[1] === undefined) throw new Error("Missing expression for `wait --fn`.");
+        return `await page.waitForFunction(() => Boolean(${rest[1]}), undefined, { timeout: ${DEFAULT_STEP_TIMEOUT_MS} });`;
+      }
+      if (rest[0] === "--url") {
+        if (rest[1] === undefined) throw new Error("Missing pattern for `wait --url`.");
+        const pat = rest[1];
+        if (pat.includes("*")) {
+          return `await page.waitForURL(${JSON.stringify(pat)}, { timeout: ${DEFAULT_STEP_TIMEOUT_MS} });`;
+        }
+        return `await page.waitForURL((u) => u.href.includes(${JSON.stringify(pat)}), { timeout: ${DEFAULT_STEP_TIMEOUT_MS} });`;
+      }
+      if (rest[0] === "--load") {
+        const loadState = rest[1] || "load";
+        if (!["load", "domcontentloaded", "networkidle"].includes(loadState)) {
+          throw new Error(`Invalid \`wait --load\` state "${loadState}".`);
+        }
+        return `await page.waitForLoadState(${JSON.stringify(loadState)}, { timeout: ${DEFAULT_STEP_TIMEOUT_MS} });`;
+      }
+      if (rest[0].startsWith("--")) {
+        throw new Error(`Unknown \`wait\` option "${rest[0]}".`);
+      }
+      return `await page.locator(${JSON.stringify(rest[0])}).first().waitFor({ state: "visible", timeout: ${DEFAULT_STEP_TIMEOUT_MS} });`;
+    }
+    case "click": {
+      const cleaned = stripHumanFlags(rest);
+      const sel = cleaned[0];
+      if (!sel) throw new Error("Missing selector for `click`.");
+      let button;
+      if (cleaned[1] === "--button" && cleaned[2]) button = cleaned[2];
+      else if (cleaned[1] && !cleaned[1].startsWith("--")) button = cleaned[1];
+      return compileLocatorAction(
+        `page.locator(${JSON.stringify(sel)})`,
+        "click",
+        undefined,
+        button,
+      );
+    }
+    case "dblclick": {
+      const sel = stripHumanFlags(rest)[0];
+      if (!sel) throw new Error("Missing selector for `dblclick`.");
+      return `await page.locator(${JSON.stringify(sel)}).dblclick();`;
+    }
+    case "hover": {
+      const sel = stripHumanFlags(rest)[0];
+      if (!sel) throw new Error("Missing selector for `hover`.");
+      return `await page.locator(${JSON.stringify(sel)}).hover();`;
+    }
+    case "fill": {
+      const [sel, val] = rest;
+      if (!sel || val === undefined) throw new Error("Usage: fill <selector> <value>");
+      return `await smartFill(page.locator(${JSON.stringify(sel)}), ${JSON.stringify(val)});`;
+    }
+    case "type": {
+      if (rest.length === 1) {
+        return `await page.keyboard.type(${JSON.stringify(rest[0])}, { delay: recorded ? ${VISIBLE_TYPING_DELAY_MS} : 0 });`;
+      }
+      if (rest.length === 2) {
+        return `await smartType(page.locator(${JSON.stringify(rest[0])}), ${JSON.stringify(rest[1])});`;
+      }
+      throw new Error("Usage: type <text> OR type <selector> <text>");
+    }
+    case "keyboard": {
+      const [sub, arg] = rest;
+      if (sub === "type" && arg !== undefined) {
+        return `await page.keyboard.type(${JSON.stringify(arg)}, { delay: recorded ? ${VISIBLE_TYPING_DELAY_MS} : 0 });`;
+      }
+      if (sub === "press" && arg !== undefined) {
+        return `await page.keyboard.press(${JSON.stringify(arg)});`;
+      }
+      if (sub === "down" && arg !== undefined) {
+        return `await page.keyboard.down(${JSON.stringify(arg)});`;
+      }
+      if (sub === "up" && arg !== undefined) {
+        return `await page.keyboard.up(${JSON.stringify(arg)});`;
+      }
+      throw new Error(`Unsupported keyboard subcommand "${step.join(" ")}".`);
+    }
+    case "press": {
+      if (!rest[0]) throw new Error("Missing key for `press`.");
+      return `await page.keyboard.press(${JSON.stringify(rest[0])});`;
+    }
+    case "keydown": {
+      if (!rest[0]) throw new Error("Missing key for `keydown`.");
+      return `await page.keyboard.down(${JSON.stringify(rest[0])});`;
+    }
+    case "keyup": {
+      if (!rest[0]) throw new Error("Missing key for `keyup`.");
+      return `await page.keyboard.up(${JSON.stringify(rest[0])});`;
+    }
+    case "check": {
+      if (!rest[0]) throw new Error("Missing selector for `check`.");
+      return `await page.locator(${JSON.stringify(rest[0])}).check();`;
+    }
+    case "uncheck": {
+      if (!rest[0]) throw new Error("Missing selector for `uncheck`.");
+      return `await page.locator(${JSON.stringify(rest[0])}).uncheck();`;
+    }
+    case "select": {
+      if (!rest[0] || rest[1] === undefined) throw new Error("Usage: select <selector> <value>");
+      return `await page.locator(${JSON.stringify(rest[0])}).selectOption(${JSON.stringify(rest[1])});`;
+    }
+    case "focus": {
+      if (!rest[0]) throw new Error("Missing selector for `focus`.");
+      return `await page.locator(${JSON.stringify(rest[0])}).focus();`;
+    }
+    case "scrollintoview": {
+      if (!rest[0]) throw new Error("Missing selector for `scrollintoview`.");
+      return `await page.locator(${JSON.stringify(rest[0])}).scrollIntoViewIfNeeded();`;
+    }
+    case "drag": {
+      const cleaned = stripHumanFlags(rest);
+      const [src, dst] = cleaned;
+      if (!src || !dst) throw new Error("Usage: drag <srcSelector> <dstSelector>");
+      return `await page.locator(${JSON.stringify(src)}).dragTo(page.locator(${JSON.stringify(dst)}));`;
+    }
+    case "upload": {
+      const [sel, ...files] = rest;
+      if (!sel || files.length === 0) throw new Error("Usage: upload <selector> <file...>");
+      return `await page.locator(${JSON.stringify(sel)}).setInputFiles(${JSON.stringify(files)});`;
+    }
+    case "download": {
+      const [sel, outPath] = rest;
+      if (!sel || !outPath) throw new Error("Usage: download <selector> <outPath>");
+      return `{
+        const [dl] = await Promise.all([
+          page.waitForEvent("download", { timeout: ${DEFAULT_STEP_TIMEOUT_MS} }),
+          page.locator(${JSON.stringify(sel)}).click(),
+        ]);
+        await dl.saveAs(${JSON.stringify(outPath)});
+        lastResult = ${JSON.stringify(outPath)};
+      }`;
+    }
+    case "mouse": {
+      const [sub, a, b] = rest;
+      if (sub === "move") {
+        const x = parseFiniteNumber(a, "x");
+        const y = parseFiniteNumber(b, "y");
+        return `await page.mouse.move(${x}, ${y});`;
+      }
+      if (sub === "down") {
+        return a
+          ? `await page.mouse.down({ button: ${JSON.stringify(a)} });`
+          : `await page.mouse.down();`;
+      }
+      if (sub === "up") {
+        return a
+          ? `await page.mouse.up({ button: ${JSON.stringify(a)} });`
+          : `await page.mouse.up();`;
+      }
+      if (sub === "wheel") {
+        const dx = parseFiniteNumber(a, "dx");
+        const dy = parseFiniteNumber(b, "dy");
+        return `await page.mouse.wheel(${dx}, ${dy});`;
+      }
+      throw new Error(`Unsupported mouse subcommand "${step.join(" ")}".`);
+    }
+    case "mousemove": {
+      const x = parseFiniteNumber(rest[0], "x");
+      const y = parseFiniteNumber(rest[1], "y");
+      return `await page.mouse.move(${x}, ${y});`;
+    }
+    case "mousedown":
+      return rest[0]
+        ? `await page.mouse.down({ button: ${JSON.stringify(rest[0])} });`
+        : `await page.mouse.down();`;
+    case "mouseup":
+      return rest[0]
+        ? `await page.mouse.up({ button: ${JSON.stringify(rest[0])} });`
+        : `await page.mouse.up();`;
+    case "mousewheel": {
+      const dx = parseFiniteNumber(rest[0], "dx");
+      const dy = parseFiniteNumber(rest[1], "dy");
+      return `await page.mouse.wheel(${dx}, ${dy});`;
+    }
+    case "scroll": {
+      const dir = rest[0];
+      const amount = parseFiniteNumber(rest[1] ?? "300", "scroll pixels");
+      if (dir === "down") return `await page.mouse.wheel(0, ${amount});`;
+      if (dir === "up") return `await page.mouse.wheel(0, ${-amount});`;
+      if (dir === "right") return `await page.mouse.wheel(${amount}, 0);`;
+      if (dir === "left") return `await page.mouse.wheel(${-amount}, 0);`;
+      throw new Error(
+        `Unsupported scroll direction "${dir ?? ""}". Expected up, down, left, or right.`,
+      );
+    }
+    case "open":
+    case "goto": {
+      if (!rest[0]) throw new Error(`Missing URL for \`${verb}\`.`);
+      return `await page.goto(${JSON.stringify(rest[0])});`;
+    }
+    case "reload":
+      return `await page.reload();`;
+    case "back":
+    case "go-back":
+      return `await page.goBack();`;
+    case "forward":
+    case "go-forward":
+      return `await page.goForward();`;
+    case "eval": {
+      if (!rest[0]) throw new Error("Missing expression for `eval`.");
+      return `lastResult = await page.evaluate(() => (${rest[0]}));`;
+    }
+    case "get": {
+      if (rest[0] === "url") return `lastResult = page.url();`;
+      if (rest[0] === "title") return `lastResult = await page.title();`;
+      throw new Error(`Unsupported \`get\` target "${rest[0] ?? ""}". Expected url or title.`);
+    }
+    case "set": {
+      if (rest[0] === "viewport") {
+        const w = parseFiniteNumber(rest[1], "width");
+        const h = parseFiniteNumber(rest[2], "height");
+        return `await page.setViewportSize({ width: ${Math.round(w)}, height: ${Math.round(h)} });`;
+      }
+      throw new Error(`Unsupported \`set\` target "${rest[0] ?? ""}".`);
+    }
+    case "resize": {
+      const w = parseFiniteNumber(rest[0], "width");
+      const h = parseFiniteNumber(rest[1], "height");
+      return `await page.setViewportSize({ width: ${Math.round(w)}, height: ${Math.round(h)} });`;
+    }
+    default:
+      throw new Error(`Unsupported replay step command "${verb}".`);
+  }
+}
+
+function buildStepRunnerSource(
+  steps,
+  {
+    recorded = false,
+    frameSinkUrl = null,
+    frameSinkToken = null,
+    viewport = { width: 1440, height: 900 },
+    fps = 30,
+    showCursor = true,
+    paceMs = 0,
+    endPauseMs = 0,
+  } = {},
+) {
+  const compiled = steps.map((step, index) => ({
+    index,
+    label: redactSecrets(step.join(" ")),
+    code: compileStepToJs(step),
+    step,
+  }));
+
+  const actionDurationMs = Math.max(250, Math.min(paceMs > 0 ? paceMs : 400, 420));
+  const openingHoldMs =
+    recorded && paceMs > 0 && steps.length > 0 && !isNumericWaitStep(steps[0])
+      ? Math.min(paceMs, 350)
+      : 0;
+
+  const lines = [];
+  lines.push("async (page) => {");
+  lines.push(`  const recorded = ${JSON.stringify(recorded)};`);
+  lines.push(`  const showCursor = ${JSON.stringify(Boolean(recorded && showCursor))};`);
+  lines.push(`  const actionDurationMs = ${actionDurationMs};`);
+  lines.push(`  let lastResult = null;`);
+  lines.push(`  let actionsEnabled = false;`);
+  lines.push(`  const enableActions = async () => {`);
+  lines.push(`    if (!showCursor || actionsEnabled) return;`);
+  lines.push(`    await page.screencast.showActions({`);
+  lines.push(`      cursor: "pointer",`);
+  lines.push(`      duration: actionDurationMs,`);
+  lines.push(`      style: {`);
+  lines.push(`        title: "display: none",`);
+  lines.push(
+    `        point: "width: 14px; height: 14px; border-radius: 50%; background: rgba(37, 99, 235, 0.35); border: 2px solid rgba(37, 99, 235, 0.85);",`,
+  );
+  lines.push(`      },`);
+  lines.push(`    });`);
+  lines.push(`    actionsEnabled = true;`);
+  lines.push(`  };`);
+  lines.push(`  const disableActions = async () => {`);
+  lines.push(`    if (!actionsEnabled) return;`);
+  lines.push(`    await page.screencast.hideActions();`);
+  lines.push(`    actionsEnabled = false;`);
+  lines.push(`  };`);
+  lines.push(`  const isVisibleTypingCandidate = (value) => {`);
+  lines.push(`    if (typeof value !== "string") return false;`);
+  lines.push(
+    `    if (value.length === 0 || value.length > ${VISIBLE_TYPING_MAX_CHARS}) return false;`,
+  );
+  lines.push(
+    `    if (value.includes("\\n") || value.includes("\\r") || value.includes("\\t")) return false;`,
+  );
+  lines.push(`    const trimmed = value.trim();`);
+  lines.push(`    if (/^https?:\\/\\//i.test(trimmed)) return false;`);
+  lines.push(`    if (/^chr[\\w.]+:\\d/i.test(trimmed)) return false;`);
+  lines.push(`    return true;`);
+  lines.push(`  };`);
+  lines.push(`  const clearIfNonEmpty = async (locator) => {`);
+  lines.push(`    const existing = await locator.inputValue().catch(() => "");`);
+  lines.push(`    if (existing.length > 0) {`);
+  lines.push(`      const wasEnabled = actionsEnabled;`);
+  lines.push(`      if (wasEnabled) await disableActions();`);
+  lines.push(`      await locator.fill("");`);
+  lines.push(`      if (wasEnabled) await enableActions();`);
+  lines.push(`    }`);
+  lines.push(`  };`);
+  lines.push(`  const smartType = async (locator, value) => {`);
+  lines.push(`    if (recorded) {`);
+  lines.push(`      await clearIfNonEmpty(locator);`);
+  lines.push(
+    `      await locator.pressSequentially(value, { delay: ${VISIBLE_TYPING_DELAY_MS} });`,
+  );
+  lines.push(`    } else {`);
+  lines.push(`      await locator.fill(value);`);
+  lines.push(`    }`);
+  lines.push(`  };`);
+  lines.push(`  const smartFill = async (locator, value) => {`);
+  lines.push(`    if (recorded && isVisibleTypingCandidate(value)) {`);
+  lines.push(`      await smartType(locator, value);`);
+  lines.push(`    } else {`);
+  lines.push(`      await locator.fill(value);`);
+  lines.push(`    }`);
+  lines.push(`  };`);
+
+  if (recorded && frameSinkUrl) {
+    const evenWidth = Math.max(2, viewport.width - (viewport.width % 2));
+    const evenHeight = Math.max(2, viewport.height - (viewport.height % 2));
+    lines.push(`  const frameSinkUrl = ${JSON.stringify(frameSinkUrl)};`);
+    lines.push(`  const frameSinkToken = ${JSON.stringify(frameSinkToken)};`);
+    lines.push(`  let inFlight = null;`);
+    lines.push(`  let queuedFrame = null;`);
+    lines.push(`  let frameErrors = 0;`);
+    lines.push(`  const postFrame = (buf) => {`);
+    lines.push(`    if (inFlight) {`);
+    lines.push(`      queuedFrame = buf;`);
+    lines.push(`      return;`);
+    lines.push(`    }`);
+    lines.push(`    const send = async (initial) => {`);
+    lines.push(`      let current = initial;`);
+    lines.push(`      while (current) {`);
+    lines.push(`        try {`);
+    lines.push(`          await fetch(frameSinkUrl, {`);
+    lines.push(`            method: "POST",`);
+    lines.push(
+      `            headers: { "x-verify-token": frameSinkToken, "content-type": "image/jpeg" },`,
+    );
+    lines.push(`            body: current,`);
+    lines.push(`          });`);
+    lines.push(`        } catch {`);
+    lines.push(`          frameErrors += 1;`);
+    lines.push(`        }`);
+    lines.push(`        current = queuedFrame;`);
+    lines.push(`        queuedFrame = null;`);
+    lines.push(`      }`);
+    lines.push(`      inFlight = null;`);
+    lines.push(`    };`);
+    lines.push(`    inFlight = send(buf);`);
+    lines.push(`  };`);
+    lines.push(`  const flushFrames = async () => {`);
+    lines.push(`    while (inFlight) await inFlight;`);
+    lines.push(`  };`);
+    lines.push(
+      `  const vp = page.viewportSize() || { width: ${evenWidth}, height: ${evenHeight} };`,
+    );
+    lines.push(`  const recWidth = Math.max(2, vp.width - (vp.width % 2));`);
+    lines.push(`  const recHeight = Math.max(2, vp.height - (vp.height % 2));`);
+    lines.push(`  const seed = await page.screenshot({ type: "jpeg", quality: 85 });`);
+    lines.push(`  postFrame(seed);`);
+    lines.push(`  await flushFrames();`);
+    lines.push(`  await page.screencast.start({`);
+    lines.push(`    size: { width: recWidth, height: recHeight },`);
+    lines.push(`    fps: ${fps},`);
+    lines.push(`    quality: 85,`);
+    lines.push(`    onFrame: ({ data }) => postFrame(data),`);
+    lines.push(`  });`);
+  }
+
+  lines.push(`  try {`);
+  if (openingHoldMs > 0) {
+    lines.push(`    await page.waitForTimeout(${openingHoldMs});`);
+  }
+  if (recorded && showCursor) {
+    lines.push(`    await enableActions();`);
+  }
+
+  for (let i = 0; i < compiled.length; i += 1) {
+    const { index, label, code, step } = compiled[i];
+    const next = compiled[i + 1]?.step;
+    lines.push(`    try {`);
+    lines.push(`      ${code}`);
+    lines.push(`    } catch (err) {`);
+    lines.push(
+      `      throw new Error(${JSON.stringify(`Replay failed at step ${index + 1} (${label}): `)} + (err?.message || String(err)));`,
+    );
+    lines.push(`    }`);
+
+    if (recorded && paceMs > 0 && next) {
+      if (isConditionWaitStep(step) && !isNumericWaitStep(next)) {
+        lines.push(`    await page.waitForTimeout(${paceMs});`);
+      } else if (INTERACTION_VERBS.has(step[0]) && next[0] !== "wait") {
+        const betweenMs = showCursor ? Math.round(paceMs * 0.5) : paceMs;
+        if (betweenMs > 0) {
+          lines.push(`    await page.waitForTimeout(${betweenMs});`);
+        }
+      }
+    }
+  }
+
+  if (recorded && endPauseMs > 0) {
+    const lastStep = steps[steps.length - 1];
+    const existingTrailingMs = lastStep && isNumericWaitStep(lastStep) ? Number(lastStep[1]) : 0;
+    const remainingEndMs = endPauseMs - existingTrailingMs;
+    if (remainingEndMs > 0) {
+      lines.push(`    await page.waitForTimeout(${remainingEndMs});`);
+    }
+  }
+
+  if (recorded && frameSinkUrl) {
+    lines.push(`    return { ok: true, lastResult, frameErrors };`);
+    lines.push(`  } finally {`);
+    lines.push(`    await disableActions().catch(() => {});`);
+    lines.push(`    await page.screencast.stop().catch(() => {});`);
+    lines.push(`    await flushFrames();`);
+    lines.push(`  }`);
+  } else {
+    lines.push(`    return { ok: true, lastResult };`);
+    lines.push(`  } finally {}`);
+  }
+  lines.push("}");
+
+  return lines.join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// `browser` subcommand (Playwright CLI + verify-web locator/wait compatibility)
+// ---------------------------------------------------------------------------
+
+function isCompatFindCommand(args) {
+  if (args[0] !== "find") return false;
+  const kind = args[1];
+  if (!FIND_KINDS.has(kind)) return false;
+  if (kind === "text") {
+    return args.length >= 4 && FIND_ACTIONS.has(args[3]);
+  }
+  return true;
+}
+
 async function cmdBrowser(args) {
   const runId = extractOption(args, "--run-id");
   const state = loadState(runId);
+  const stateDir = stateDirFor(state.runId);
   const forwarded = args[0] === "--" ? args.slice(1) : args;
-  if (forwarded.length === 0)
-    fail("Usage: verify-web.mjs browser [--run-id <id>] <agent-browser args...>");
-  const child = spawn("agent-browser", ["--session", state.browserSession, ...forwarded], {
-    cwd: REPO_ROOT,
+  if (forwarded.length === 0) {
+    fail("Usage: verify-web.mjs browser [--run-id <id>] <command args...>");
+  }
+
+  const verb = forwarded[0];
+
+  if (verb === "errors") {
+    const { stdout } = await runPlaywrightCli(
+      state.browserSession,
+      stateDir,
+      ["console", "error"],
+      { raw: true },
+    );
+    const trimmed = stdout.trim();
+    if (
+      !trimmed ||
+      /(?:^|\()Errors:\s*0\b/.test(trimmed) ||
+      /Returning\s+0\s+messages\b/.test(trimmed)
+    ) {
+      return;
+    }
+    console.log(trimmed);
+    return;
+  }
+
+  // Compatibility commands compiled to a single Playwright `run-code` step.
+  const isCompatRunCode =
+    isCompatFindCommand(forwarded) ||
+    verb === "wait" ||
+    verb === "get" ||
+    verb === "focus" ||
+    verb === "download" ||
+    verb === "keyboard" ||
+    (verb === "type" && forwarded.length === 2) ||
+    (verb === "scroll" && forwarded.length >= 2) ||
+    verb === "scrollintoview" ||
+    (verb === "set" && forwarded[1] === "viewport");
+
+  if (isCompatRunCode) {
+    let source;
+    try {
+      source = buildStepRunnerSource([forwarded], { recorded: false });
+    } catch (error) {
+      fail(error.message);
+    }
+    const result = await runCode(state.browserSession, stateDir, source);
+    if (result && result.lastResult !== null && result.lastResult !== undefined) {
+      if (typeof result.lastResult === "string") console.log(result.lastResult);
+      else console.log(JSON.stringify(result.lastResult));
+    }
+    return;
+  }
+
+  // Translate legacy single-verb aliases directly onto Playwright CLI.
+  let cliArgs = [...forwarded];
+  if (verb === "snapshot") {
+    cliArgs = ["snapshot", ...forwarded.slice(1).filter((a) => a !== "-i")];
+  } else if (verb === "open") {
+    cliArgs = ["goto", ...forwarded.slice(1)];
+  } else if (verb === "back") {
+    cliArgs = ["go-back", ...forwarded.slice(1)];
+  } else if (verb === "forward") {
+    cliArgs = ["go-forward", ...forwarded.slice(1)];
+  } else if (verb === "mouse") {
+    const sub = forwarded[1];
+    if (sub === "move") cliArgs = ["mousemove", ...forwarded.slice(2)];
+    else if (sub === "down") cliArgs = ["mousedown", ...forwarded.slice(2)];
+    else if (sub === "up") cliArgs = ["mouseup", ...forwarded.slice(2)];
+    else if (sub === "wheel") cliArgs = ["mousewheel", ...forwarded.slice(2)];
+  } else if (verb === "click" || verb === "drag") {
+    cliArgs = [verb, ...stripHumanFlags(forwarded.slice(1))];
+  }
+
+  mkdirSync(stateDir, { recursive: true });
+  const child = spawn(playwrightCommand(), ["cli", `-s=${state.browserSession}`, ...cliArgs], {
+    cwd: stateDir,
     env: browserEnv(),
     stdio: "inherit",
   });
@@ -805,6 +1535,10 @@ async function cmdBrowser(args) {
     });
   });
 }
+
+// ---------------------------------------------------------------------------
+// Evidence capture: screenshot, snapshot, record, replay
+// ---------------------------------------------------------------------------
 
 function safeArtifactPath(evidenceDir, name, ext) {
   if (!name) fail("Missing artifact name.");
@@ -821,30 +1555,26 @@ function safeArtifactPath(evidenceDir, name, ext) {
 async function cmdScreenshot(args) {
   const runId = extractOption(args, "--run-id");
   const full = extractFlag(args, "--full");
-  const annotate = extractFlag(args, "--annotate");
+  extractFlag(args, "--annotate");
   const state = loadState(runId);
+  const stateDir = stateDirFor(state.runId);
   const name = args[0];
   const outPath = safeArtifactPath(state.evidenceDir, name, ".png");
-  const cmdArgs = [
-    "screenshot",
-    ...(full ? ["--full"] : []),
-    ...(annotate ? ["--annotate"] : []),
-    outPath,
-  ];
-  await runAgentBrowser(state.browserSession, cmdArgs);
+  const cmdArgs = ["screenshot", `--filename=${outPath}`, ...(full ? ["--full-page"] : [])];
+  await runPlaywrightCli(state.browserSession, stateDir, cmdArgs);
   console.log(outPath);
 }
 
 async function cmdSnapshot(args) {
   const runId = extractOption(args, "--run-id");
-  const full = extractFlag(args, "--full");
+  extractFlag(args, "--full");
   const state = loadState(runId);
+  const stateDir = stateDirFor(state.runId);
   const name = args[0];
   const outPath = safeArtifactPath(state.evidenceDir, name, ".aria.txt");
-  const { stdout } = await runAgentBrowser(
-    state.browserSession,
-    full ? ["snapshot"] : ["snapshot", "-i"],
-  );
+  const { stdout } = await runPlaywrightCli(state.browserSession, stateDir, ["snapshot"], {
+    raw: true,
+  });
   writeFileSync(outPath, stdout, "utf8");
   console.log(outPath);
 }
@@ -854,21 +1584,19 @@ function resolveVideoPath(evidenceDir, name, explicitFormat) {
   const lower = name.toLowerCase();
   if (lower.endsWith(".mp4") || lower.endsWith(".webm")) {
     const ext = lower.endsWith(".webm") ? ".webm" : ".mp4";
-    return safeArtifactPath(evidenceDir, name, ext);
+    return {
+      outPath: safeArtifactPath(evidenceDir, name, ext),
+      format: ext.slice(1),
+    };
   }
   const format = explicitFormat || "mp4";
   if (format !== "mp4" && format !== "webm") {
     fail(`Invalid --format "${format}". Expected mp4 or webm.`);
   }
-  return safeArtifactPath(evidenceDir, name, `.${format}`);
-}
-
-function parsePositiveIntOption(value, flag, { min = 0, max = 60_000 } = {}) {
-  const num = Number(value);
-  if (!Number.isInteger(num) || num < min || num > max) {
-    fail(`Invalid ${flag} "${value}". Expected an integer between ${min} and ${max}.`);
-  }
-  return num;
+  return {
+    outPath: safeArtifactPath(evidenceDir, name, `.${format}`),
+    format,
+  };
 }
 
 const INTERACTION_VERBS = new Set([
@@ -888,9 +1616,16 @@ const INTERACTION_VERBS = new Set([
   "scrollintoview",
   "upload",
   "mouse",
+  "mousemove",
+  "mousedown",
+  "mouseup",
+  "mousewheel",
   "open",
+  "goto",
   "back",
+  "go-back",
   "forward",
+  "go-forward",
   "reload",
 ]);
 
@@ -900,37 +1635,6 @@ function isNumericWaitStep(step) {
 
 function isConditionWaitStep(step) {
   return step[0] === "wait" && !isNumericWaitStep(step);
-}
-
-function buildPacedReplayCommands(steps, { paceMs, endPauseMs }) {
-  if (paceMs === 0 && endPauseMs === 0) return steps;
-  const paced = [];
-  if (paceMs > 0 && steps.length > 0 && steps[0][0] !== "wait") {
-    paced.push(["wait", String(Math.min(paceMs, 350))]);
-  }
-  for (let i = 0; i < steps.length; i += 1) {
-    const step = steps[i];
-    const next = steps[i + 1];
-    paced.push(step);
-    if (paceMs <= 0 || !next) continue;
-    const shouldPause =
-      (INTERACTION_VERBS.has(step[0]) && next[0] !== "wait") ||
-      (isConditionWaitStep(step) && !isNumericWaitStep(next));
-    if (shouldPause) {
-      paced.push(["wait", String(paceMs)]);
-    }
-  }
-  if (endPauseMs > 0) {
-    const last = paced[paced.length - 1];
-    if (last && isNumericWaitStep(last)) {
-      if (Number(last[1]) < endPauseMs) {
-        paced[paced.length - 1] = ["wait", String(endPauseMs)];
-      }
-    } else {
-      paced.push(["wait", String(endPauseMs)]);
-    }
-  }
-  return paced;
 }
 
 function loadReplaySteps(scriptArg) {
@@ -973,35 +1677,284 @@ function loadReplaySteps(scriptArg) {
   return parsed;
 }
 
+async function generateContactSheet(videoPath, contactSheetPath) {
+  // Sample frame 0, visual scene changes, and periodic holds into a 4x4 grid.
+  const vf =
+    "select='eq(n,0)+gt(scene,0.01)+isnan(prev_selected_t)+gte(t-prev_selected_t,1.2)',scale=480:-1:force_original_aspect_ratio=decrease,tile=4x4";
+  try {
+    await execFileAsync(
+      "ffmpeg",
+      [
+        "-y",
+        "-loglevel",
+        "error",
+        "-i",
+        videoPath,
+        "-vf",
+        vf,
+        "-fps_mode",
+        "vfr",
+        "-frames:v",
+        "1",
+        "-update",
+        "1",
+        contactSheetPath,
+      ],
+      { cwd: REPO_ROOT, timeout: 30_000 },
+    );
+  } catch {
+    rmSync(contactSheetPath, { force: true });
+  }
+}
+
+async function startScreencastPipe({ outPath, format, fps }) {
+  const ffmpegArgs =
+    format === "webm"
+      ? [
+          "-y",
+          "-loglevel",
+          "error",
+          "-f",
+          "image2pipe",
+          "-vcodec",
+          "mjpeg",
+          "-framerate",
+          String(fps),
+          "-i",
+          "pipe:0",
+          "-c:v",
+          "libvpx-vp9",
+          "-crf",
+          "30",
+          "-b:v",
+          "0",
+          "-pix_fmt",
+          "yuv420p",
+          "-r",
+          String(fps),
+          outPath,
+        ]
+      : [
+          "-y",
+          "-loglevel",
+          "error",
+          "-f",
+          "image2pipe",
+          "-vcodec",
+          "mjpeg",
+          "-framerate",
+          String(fps),
+          "-i",
+          "pipe:0",
+          "-c:v",
+          "libx264",
+          "-preset",
+          "veryfast",
+          "-crf",
+          "21",
+          "-pix_fmt",
+          "yuv420p",
+          "-movflags",
+          "+faststart",
+          "-r",
+          String(fps),
+          outPath,
+        ];
+
+  const ffmpegProc = spawn("ffmpeg", ffmpegArgs, {
+    cwd: REPO_ROOT,
+    stdio: ["pipe", "ignore", "pipe"],
+  });
+
+  let ffmpegStderr = "";
+  ffmpegProc.stderr.on("data", (chunk) => {
+    ffmpegStderr += chunk.toString("utf8");
+  });
+
+  const ffmpegExit = new Promise((resolveExit, rejectExit) => {
+    ffmpegProc.once("error", rejectExit);
+    ffmpegProc.once("close", (code) => {
+      if (code === 0) resolveExit();
+      else rejectExit(new Error(`ffmpeg exited with code ${code}: ${ffmpegStderr.trim()}`));
+    });
+  });
+
+  // Prevent unhandled EPIPE if ffmpeg exits early.
+  ffmpegProc.stdin.on("error", () => {});
+
+  const token = randomBytes(16).toString("hex");
+  let latestFrame = null;
+  let receivedFrames = 0;
+  let emittedFrames = 0;
+  let startedAtMs = null;
+  let backpressured = false;
+  let stopped = false;
+
+  ffmpegProc.stdin.on("drain", () => {
+    backpressured = false;
+  });
+
+  const writeLatestFrame = () => {
+    if (stopped || !latestFrame || backpressured || ffmpegProc.stdin.destroyed) return;
+    const ok = ffmpegProc.stdin.write(latestFrame);
+    emittedFrames += 1;
+    if (!ok) backpressured = true;
+  };
+
+  const pumpClock = () => {
+    if (stopped || !latestFrame || startedAtMs === null) return;
+    const targetFrames = Math.max(1, Math.floor(((Date.now() - startedAtMs) * fps) / 1000) + 1);
+    const toEmit = Math.min(targetFrames - emittedFrames, fps);
+    for (let i = 0; i < toEmit; i += 1) {
+      if (backpressured) break;
+      writeLatestFrame();
+    }
+  };
+
+  const intervalMs = Math.max(10, Math.floor(1000 / fps / 2));
+  const ticker = setInterval(pumpClock, intervalMs);
+
+  const server = http.createServer((req, res) => {
+    if (req.method !== "POST" || req.url !== "/frame" || req.headers["x-verify-token"] !== token) {
+      res.statusCode = 403;
+      res.end();
+      return;
+    }
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => {
+      if (chunks.length > 0) {
+        latestFrame = Buffer.concat(chunks);
+        receivedFrames += 1;
+        if (startedAtMs === null) {
+          startedAtMs = Date.now();
+          writeLatestFrame();
+        }
+      }
+      res.statusCode = 200;
+      res.end("ok");
+    });
+  });
+
+  await new Promise((resolveListen, rejectListen) => {
+    server.once("error", rejectListen);
+    server.listen(0, "127.0.0.1", resolveListen);
+  });
+  const address = server.address();
+  const url = `http://127.0.0.1:${address.port}/frame`;
+
+  const stop = async ({ abort = false } = {}) => {
+    if (stopped) return { receivedFrames, emittedFrames };
+    if (!abort) pumpClock();
+    stopped = true;
+    clearInterval(ticker);
+    await new Promise((resolveClose) => {
+      server.close(() => {
+        resolveClose();
+      });
+    });
+    if (abort) {
+      ffmpegProc.stdin.destroy();
+      ffmpegProc.kill("SIGTERM");
+      await ffmpegExit.catch(() => {});
+    } else {
+      ffmpegProc.stdin.end();
+      await ffmpegExit;
+    }
+    return { receivedFrames, emittedFrames };
+  };
+
+  return { url, token, stop };
+}
+
 async function cmdRecord(args) {
   const runId = extractOption(args, "--run-id");
   const fpsStr = extractOption(args, "--fps");
-  const format = extractOption(args, "--format");
+  const formatOpt = extractOption(args, "--format");
   const noCursor = extractFlag(args, "--no-cursor");
   const explicitCursor = extractFlag(args, "--cursor");
   const contactSheet = extractFlag(args, "--contact-sheet");
   const state = loadState(runId);
+  const stateDir = stateDirFor(state.runId);
   const sub = args[0];
+
   if (sub === "start" || sub === "restart") {
     await requireFfmpeg();
-    const name = args[1];
-    const outPath = resolveVideoPath(state.evidenceDir, name, format);
-    const cmdArgs = ["record", sub, outPath];
-    if (fpsStr) {
-      const fps = parsePositiveIntOption(fpsStr, "--fps", { min: 1, max: 60 });
-      cmdArgs.push("--fps", String(fps));
+    if (sub === "restart" && state.activeRecording) {
+      await runPlaywrightCli(state.browserSession, stateDir, ["video-stop"], { allowFail: true });
+      rmSync(state.activeRecording.tmpWebmPath, { force: true });
     }
+    const name = args[1];
+    const { outPath, format } = resolveVideoPath(state.evidenceDir, name, formatOpt);
+    const fps =
+      fpsStr === undefined ? 30 : parsePositiveIntOption(fpsStr, "--fps", { min: 1, max: 60 });
+    const vp = state.viewport ?? { width: 1440, height: 900 };
+    const tmpWebmPath = join(stateDir, `recording-${randomBytes(4).toString("hex")}.webm`);
+    const cmdArgs = ["video-start", tmpWebmPath, `--fps=${fps}`, `--size=${vp.width}x${vp.height}`];
     if (explicitCursor || !noCursor) cmdArgs.push("--cursor");
-    if (contactSheet) cmdArgs.push("--contact-sheet");
-    await runAgentBrowser(state.browserSession, cmdArgs);
+    await runPlaywrightCli(state.browserSession, stateDir, cmdArgs);
+    state.activeRecording = {
+      tmpWebmPath,
+      outPath,
+      format,
+      fps,
+      contactSheet,
+    };
+    saveState(state);
     console.log(outPath);
     return;
   }
+
   if (sub === "stop") {
-    const { stdout } = await runAgentBrowser(state.browserSession, ["record", "stop"]);
-    if (stdout.trim()) console.log(stdout.trim());
+    const active = state.activeRecording;
+    await runPlaywrightCli(state.browserSession, stateDir, ["video-stop"], {
+      allowFail: !active,
+    });
+    if (!active) return;
+
+    try {
+      if (!existsSync(active.tmpWebmPath)) {
+        fail(`Expected recorded video at ${active.tmpWebmPath}, but file was not written.`);
+      }
+      if (active.format === "mp4") {
+        await execFileAsync(
+          "ffmpeg",
+          [
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            active.tmpWebmPath,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "21",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            active.outPath,
+          ],
+          { cwd: REPO_ROOT, timeout: 60_000 },
+        );
+      } else {
+        copyFileSync(active.tmpWebmPath, active.outPath);
+      }
+      if (active.contactSheet) {
+        const sheetPath = active.outPath.replace(/\.(mp4|webm)$/i, ".contact-sheet.png");
+        await generateContactSheet(active.outPath, sheetPath);
+      }
+      console.log(active.outPath);
+    } finally {
+      rmSync(active.tmpWebmPath, { force: true });
+      delete state.activeRecording;
+      saveState(state);
+    }
     return;
   }
+
   fail(
     "Usage: verify-web.mjs record [--run-id <id>] start|restart <name> [--fps <n>] [--cursor | --no-cursor] [--contact-sheet] [--format mp4|webm] | stop",
   );
@@ -1013,18 +1966,25 @@ async function cmdReplay(args) {
   const paceStr = extractOption(args, "--pace");
   const endPauseStr = extractOption(args, "--end-pause");
   const fpsStr = extractOption(args, "--fps");
-  const format = extractOption(args, "--format");
+  const formatOpt = extractOption(args, "--format");
   const noCursor = extractFlag(args, "--no-cursor");
   const noContactSheet = extractFlag(args, "--no-contact-sheet");
   const state = loadState(runId);
+  const stateDir = stateDirFor(state.runId);
 
   const scriptArg = args[0];
   const steps = loadReplaySteps(scriptArg);
   const startedAt = Date.now();
 
   if (!recordName) {
+    let source;
     try {
-      await runAgentBrowserBatch(state.browserSession, steps);
+      source = buildStepRunnerSource(steps, { recorded: false });
+    } catch (error) {
+      fail(error.message);
+    }
+    try {
+      await runCode(state.browserSession, stateDir, source, { timeout: 180_000 });
     } catch (error) {
       fail(error.message);
     }
@@ -1048,28 +2008,52 @@ async function cmdReplay(args) {
     endPauseStr === undefined ? 900 : parsePositiveIntOption(endPauseStr, "--end-pause");
   const fps =
     fpsStr === undefined ? 30 : parsePositiveIntOption(fpsStr, "--fps", { min: 1, max: 60 });
-  const outPath = resolveVideoPath(state.evidenceDir, recordName, format);
+  const { outPath, format } = resolveVideoPath(state.evidenceDir, recordName, formatOpt);
   const contactSheetPath = outPath.replace(/\.(mp4|webm)$/i, ".contact-sheet.png");
-  const pacedCommands = buildPacedReplayCommands(steps, { paceMs, endPauseMs });
+  const viewport = state.viewport ?? { width: 1440, height: 900 };
 
-  const startArgs = ["record", "start", outPath, "--fps", String(fps)];
-  if (!noCursor) startArgs.push("--cursor");
-  if (!noContactSheet) startArgs.push("--contact-sheet");
-
-  await runAgentBrowser(state.browserSession, startArgs);
-  let batchError = null;
+  const pipe = await startScreencastPipe({ outPath, format, fps });
+  let source;
   try {
-    await runAgentBrowserBatch(state.browserSession, pacedCommands);
+    source = buildStepRunnerSource(steps, {
+      recorded: true,
+      frameSinkUrl: pipe.url,
+      frameSinkToken: pipe.token,
+      viewport,
+      fps,
+      showCursor: !noCursor,
+      paceMs,
+      endPauseMs,
+    });
   } catch (error) {
-    batchError = error;
-  } finally {
-    await runAgentBrowser(state.browserSession, ["record", "stop"], { allowFail: true });
-    if (batchError) {
-      rmSync(outPath, { force: true });
-      rmSync(contactSheetPath, { force: true });
-    }
+    await pipe.stop({ abort: true });
+    rmSync(outPath, { force: true });
+    fail(error.message);
   }
-  if (batchError) fail(batchError.message);
+
+  let runError = null;
+  let pipeStats = { receivedFrames: 0, emittedFrames: 0 };
+  try {
+    await runCode(state.browserSession, stateDir, source, { timeout: 240_000 });
+  } catch (error) {
+    runError = error;
+  }
+
+  try {
+    pipeStats = await pipe.stop({ abort: Boolean(runError) });
+  } catch (error) {
+    if (!runError) runError = error;
+  }
+
+  if (runError) {
+    rmSync(outPath, { force: true });
+    rmSync(contactSheetPath, { force: true });
+    fail(runError.message);
+  }
+
+  if (!noContactSheet && existsSync(outPath)) {
+    await generateContactSheet(outPath, contactSheetPath);
+  }
 
   const videoBytes = existsSync(outPath) ? statSync(outPath).size : 0;
   const hasContactSheet = !noContactSheet && existsSync(contactSheetPath);
@@ -1078,10 +2062,11 @@ async function cmdReplay(args) {
       {
         mode: "recorded",
         steps: steps.length,
-        executedCommands: pacedCommands.length,
         paceMs,
         endPauseMs,
         fps,
+        receivedFrames: pipeStats.receivedFrames,
+        emittedFrames: pipeStats.emittedFrames,
         durationMs: Date.now() - startedAt,
         videoPath: outPath,
         videoBytes,
@@ -1096,11 +2081,13 @@ async function cmdReplay(args) {
 async function cmdMcpToken(args) {
   const runId = extractOption(args, "--run-id");
   const state = loadState(runId);
+  const stateDir = stateDirFor(state.runId);
   if (state.mode !== "signed-in") {
     fail("mcp-token requires a signed-in verification run.");
   }
   const token = await browserEval(
     state.browserSession,
+    stateDir,
     `(async () => window.Clerk?.session ? await window.Clerk.session.getToken() : null)()`,
   );
   if (typeof token === "string" && token.length > 0) {
@@ -1135,16 +2122,22 @@ async function cmdCleanup(args) {
   const runId = extractOption(args, "--run-id");
   const allVerifySessions = extractFlag(args, "--all-verify-sessions");
   const state = loadState(runId);
+  const stateDir = stateDirFor(state.runId);
+
+  if (state.activeRecording) {
+    await runPlaywrightCli(state.browserSession, stateDir, ["video-stop"], { allowFail: true });
+  }
 
   const deletedSessions = [];
   if (state.mode === "signed-in" && isPidAlive(state.pid)) {
     try {
-      const current = await listSessionsInBrowser(state.browserSession);
+      const current = await listSessionsInBrowser(state.browserSession, stateDir);
       const baseline = new Set(state.baselineSessionIds ?? []);
       const toDelete = current.sessions.filter((s) => allVerifySessions || !baseline.has(s.id));
       for (const session of toDelete) {
         const ok = await browserEval(
           state.browserSession,
+          stateDir,
           `(async () => {
             const res = await fetch(${JSON.stringify(`/api/sessions/${session.id}`)}, {
               method: "DELETE",
@@ -1160,10 +2153,10 @@ async function cmdCleanup(args) {
     }
   }
 
-  await runAgentBrowser(state.browserSession, ["close"], { allowFail: true });
+  await runPlaywrightCli(state.browserSession, stateDir, ["close"], { allowFail: true });
   await killProcessGroup(state.pid);
 
-  rmSync(stateDirFor(state.runId), { recursive: true, force: true });
+  rmSync(stateDir, { recursive: true, force: true });
   if (existsSync(LATEST_POINTER) && readFileSync(LATEST_POINTER, "utf8").trim() === state.runId) {
     rmSync(LATEST_POINTER, { force: true });
   }
