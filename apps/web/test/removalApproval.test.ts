@@ -58,14 +58,14 @@ describe("removalApproval", () => {
         toolName: "genomebrowser__remove_collection_tracks",
         input: { trackIds: ["a"] },
       }),
-    ).toMatch(/^Remove 1 track from your collections\? You can restore them/);
+    ).toMatch(/^Remove 1 track from your collections\? You can restore it/);
     expect(
       prompt!({
         callId: "c",
         toolName: "delete_collections",
-        input: { collectionIds: ["a", "b"] },
+        input: { collectionIds: ["a", "b", "a"] },
       }),
-    ).toMatch(/^Delete 2 collections and the tracks in them\?/);
+    ).toMatch(/^Delete 2 collections and their tracks\? You can restore them/);
 
     const answer = (asker: string, responder: string) =>
       response!({

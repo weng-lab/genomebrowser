@@ -41,6 +41,16 @@ export function AgentChat({ sessionId, signal, connected }: ChatProps) {
   );
 }
 
+/** The message box's label: what the agent waits for, if anything. */
+function messageLabel(pending: ReturnType<typeof openInteractions>) {
+  const request = pending[0]?.request;
+  if (!request) return "Message the agent";
+  if (request.allowFreeform !== false) return "Answer the agent";
+  return request.kind === "approval"
+    ? "Approve or deny the request above"
+    : "Choose an answer above";
+}
+
 function Conversation({
   sessionId,
   signal,
@@ -240,15 +250,7 @@ function Conversation({
 
       <Box component="form" onSubmit={handleSubmit}>
         <TextField
-          label={
-            choosing
-              ? pending[0].request.kind === "approval"
-                ? "Approve or deny the request above"
-                : "Choose an answer above"
-              : pending.length
-                ? "Answer the agent"
-                : "Message the agent"
-          }
+          label={messageLabel(pending)}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}

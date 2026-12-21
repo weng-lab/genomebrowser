@@ -5,22 +5,31 @@ import type { AgentRemovals } from "../../account/settings";
 
 type Input = Record<string, unknown>;
 
+/** How many different IDs `input[key]` names; the tools ignore repeats. */
 const count = (input: Input, key: string) => {
   const ids = input[key];
-  return Array.isArray(ids) ? ids.length : 0;
+  return Array.isArray(ids) ? new Set(ids).size : 0;
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const them = (n: number) => (n === 1 ? "it" : "them");
 
 /** What the user is asked to approve, by the bare tool name the app's MCP server publishes. */
 function question(toolName: string, input: Input) {
-  const kept = "You can restore them from Recently deleted on the Collections page.";
+  const restore = (n: number) =>
+    `You can restore ${them(n)} from Recently deleted on the Collections page.`;
   switch (toolName) {
-    case "remove_tracks":
-      return `Remove ${plural(count(input, "trackIds"), "track", "tracks")} from this session? The session keeps no copy; Undo won't bring them back.`;
-    case "remove_collection_tracks":
-      return `Remove ${plural(count(input, "trackIds"), "track", "tracks")} from your collections? ${kept}`;
-    case "delete_collections":
-      return `Delete ${plural(count(input, "collectionIds"), "collection", "collections")} and the tracks in them? ${kept}`;
+    case "remove_tracks": {
+      const n = count(input, "trackIds");
+      return `Remove ${plural(n, "track", "tracks")} from this session? The session keeps no copy; Undo won't bring ${them(n)} back.`;
+    }
+    case "remove_collection_tracks": {
+      const n = count(input, "trackIds");
+      return `Remove ${plural(n, "track", "tracks")} from your collections? ${restore(n)}`;
+    }
+    case "delete_collections": {
+      const n = count(input, "collectionIds");
+      return `Delete ${plural(n, "collection", "collections")} and ${n === 1 ? "its" : "their"} tracks? ${restore(n)}`;
+    }
     default:
       return `Let the agent run ${toolName}? It removes something of yours.`;
   }
