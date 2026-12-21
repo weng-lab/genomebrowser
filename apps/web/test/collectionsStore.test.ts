@@ -36,6 +36,7 @@ const study: Collection = {
 // server has already made, until the function it returns is called. `holdList` holds the next
 // listing the same way; it lists the collections as they were when it was asked for. `lists`
 // counts listings, and `failLists` answers every later one with an error of that status.
+// `holdTrash`, `trashLists`, and `failTrash` do the same for Recently deleted's listings.
 function installCollectionsServer(collections: Collection[]) {
   const removals: { id: string; permanently: boolean }[] = [];
   const trash = {
@@ -44,6 +45,9 @@ function installCollectionsServer(collections: Collection[]) {
   };
   let lists = 0;
   let failing: number | undefined;
+  let trashLists = 0;
+  let failingTrash = false;
+  let heldTrash: Promise<void> | undefined;
   let held: { trackId: string; answer: Promise<void> } | undefined;
   let heldList: Promise<void> | undefined;
   const hold = () => {
@@ -80,12 +84,14 @@ function installCollectionsServer(collections: Collection[]) {
       trash.tracks = [];
       return json(emptied);
     }
-    if (path === "/api/collections/trash")
-      return json({
-        collections: trash.collections.map(({ id, name, isDefault, tracks }) => ({
+    if (path === "/api/collections/trash") {
+      trashLists++;
+      if (failingTrash)
+        return new Response(JSON.stringify({ message: "Unavailable" }), { status: 503 });
+      const answer = json({
+        collections: trash.collections.map(({ id, name, tracks }) => ({
           id,
           name,
-          isDefault,
           trackCount: tracks.length,
           deletedAt,
         })),
@@ -96,6 +102,11 @@ function installCollectionsServer(collections: Collection[]) {
           deletedAt,
         })),
       });
+      const waiting = heldTrash;
+      heldTrash = undefined;
+      if (waiting) await waiting;
+      return answer;
+    }
     if (path === "/api/collections/trash/restore") {
       const { collectionIds = [], trackIds = [] } = body as TrashItems;
       const back = trash.collections.filter(({ id }) => collectionIds.includes(id));
@@ -174,6 +185,17 @@ function installCollectionsServer(collections: Collection[]) {
     },
     failLists(status: number) {
       failing = status;
+    },
+    get trashLists() {
+      return trashLists;
+    },
+    failTrash() {
+      failingTrash = true;
+    },
+    holdTrash() {
+      const { answer, release } = hold();
+      heldTrash = answer;
+      return release;
     },
     holdRemoval(trackId: string) {
       const { answer, release } = hold();
@@ -356,6 +378,41 @@ describe("collections store", () => {
       status: "ready",
       trash: { collections: [], tracks: [] },
     });
+  });
+
+  it("lists Recently deleted once more after the list on its way when refreshes overlap, showing the newest", async () => {
+    const store = storeFor();
+    await store.getState().load();
+    await store.getState().loadTrash();
+    const release = server.holdTrash();
+
+    // A list is on its way when another tab removes a track, and this tab hears of it twice.
+    const first = store.getState().loadTrash();
+    server.trash.tracks.push({ collectionId: study.id, track: liver, index: 0 });
+    const second = store.getState().loadTrash();
+    const third = store.getState().loadTrash();
+    release();
+    await Promise.all([first, second, third]);
+
+    const { trash } = store.getState();
+    expect(trash.status === "ready" && trash.trash.tracks.map(({ id }) => id)).toEqual([liver.id]);
+    expect(server.trashLists).toBe(3);
+  });
+
+  it("keeps Recently deleted shown when a refresh fails, and fails only a first list", async () => {
+    const store = storeFor();
+    await store.getState().load();
+    await store.getState().removeTracks(study.id, [liver.id]);
+    await store.getState().loadTrash();
+
+    server.failTrash();
+    await store.getState().loadTrash();
+    const { trash } = store.getState();
+    expect(trash.status === "ready" && trash.trash.tracks.map(({ id }) => id)).toEqual([liver.id]);
+
+    const other = storeFor();
+    await other.getState().loadTrash();
+    expect(other.getState().trash).toEqual({ status: "failed" });
   });
 
   it("saves tracks to the default collection, and Undo takes them out", async () => {

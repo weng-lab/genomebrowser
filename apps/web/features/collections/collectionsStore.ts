@@ -136,6 +136,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   let listing: Promise<void> | undefined;
   /** Whether a refresh was asked for after `listing` was sent, so it must list again. */
   let relist = false;
+  /** Recently deleted's list on its way, and whether to list it again after, as for `listing`. */
+  let trashListing: Promise<void> | undefined;
+  let relistTrash = false;
   /** Counts the changes this tab has applied, so a refresh can tell that one overtook it. */
   let changes = 0;
   const libraryLoads = new Map<string, Promise<readonly LibraryTrack[] | undefined>>();
@@ -283,14 +286,32 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       await refreshTrash();
     }
 
-    /** List Recently deleted again, if a view has listed it. Never rejects. */
-    async function refreshTrash() {
-      if (get().trash.status === "idle") return;
-      try {
-        set({ trash: { status: "ready", trash: await client.trash(assembly) } });
-      } catch {
-        set({ trash: { status: "failed" } });
+    /**
+     * List Recently deleted again, if a view has listed it. Never rejects. Like `refresh`, one
+     * list is on its way at a time and one asked for meanwhile lists once more after, so an older
+     * list never shows over a newer one; a failed list keeps the one shown.
+     */
+    function refreshTrash(): Promise<void> {
+      if (get().trash.status === "idle") return Promise.resolve();
+      if (trashListing) {
+        relistTrash = true;
+        return trashListing;
       }
+      trashListing = (async () => {
+        try {
+          let listed: Trash;
+          do {
+            relistTrash = false;
+            listed = await client.trash(assembly);
+          } while (relistTrash);
+          set({ trash: { status: "ready", trash: listed } });
+        } catch {
+          if (get().trash.status !== "ready") set({ trash: { status: "failed" } });
+        } finally {
+          trashListing = undefined;
+        }
+      })();
+      return trashListing;
     }
 
     /** Load one Library collection's tracks, or join the load under way or done. */
