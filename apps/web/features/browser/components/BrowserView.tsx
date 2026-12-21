@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import type { AssemblyDefinition, GenomeBrowserStores } from "@weng-lab/genomebrowser";
+import type { GenomeBrowserStores } from "@weng-lab/genomebrowser";
 import { GenomeBrowser } from "@weng-lab/genomebrowser";
-import { ControlToolbar, type ControlToolbarProps } from "@weng-lab/genomebrowser-ui";
+import { ControlToolbar } from "@weng-lab/genomebrowser-ui";
 import Box from "@mui/material/Box";
 import DownloadIcon from "@mui/icons-material/Download";
 import SortIcon from "@mui/icons-material/Sort";
@@ -13,7 +13,7 @@ import { useOpenTab, useShownTab } from "../../../shared/workspace/panels/rightT
 import { useBrowserSvgRef } from "../BrowserSvg";
 import { browserTabs, trackSettingsTabTrack } from "../panels";
 import { useBrowserTabContainers } from "../browserTabContainers";
-import { screenSearchAssembly, screenSearchUrl } from "../screenSearch";
+import { toolbarSearch } from "../screenSearch";
 import { TrackSetSettingsPane } from "./TrackSetSettingsPane";
 import { TrackSettingsPane } from "./TrackSettingsPane";
 
@@ -122,21 +122,6 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
       </Box>
     </>
   );
-}
-
-/**
- * The toolbar's region search for `assembly`: coordinates, genes, SNPs, and cCREs where the lab's
- * search covers the assembly, and coordinates alone where it does not.
- */
-function toolbarSearch(assembly: AssemblyDefinition): ControlToolbarProps["search"] {
-  const searchAssembly = screenSearchAssembly(assembly);
-  return searchAssembly
-    ? {
-        assembly: searchAssembly,
-        graphqlUrl: screenSearchUrl,
-        queries: ["Gene", "SNP", "cCRE", "Coordinate"],
-      }
-    : { assembly: "GRCh38", graphqlUrl: screenSearchUrl, queries: ["Coordinate"] };
 }
 
 /** Each track's settings tab shows the app's own pane around the browser's settings. */
