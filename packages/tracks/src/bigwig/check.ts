@@ -1,5 +1,4 @@
-import { createBigWigFile } from "@weng-lab/genomic-reader";
-import { openTrackFile, readTrackFile, type TrackFileCheckOptions } from "../shared/fileChecks";
+import { checkBigWigFile, type TrackFileCheckOptions } from "../shared/fileChecks";
 
 const bigWigFile = { field: "url", name: "BigWig file" };
 
@@ -11,8 +10,6 @@ export async function checkBigWigFiles(
   source: { url: string },
   options?: TrackFileCheckOptions,
 ): Promise<{ url: string }> {
-  const signal = options?.signal;
-  const file = openTrackFile(bigWigFile, () => createBigWigFile({ url: source.url }));
-  await readTrackFile(bigWigFile, () => file.getZoomLevels({ signal }), signal);
+  await checkBigWigFile(bigWigFile, source.url, options?.signal);
   return { url: source.url };
 }

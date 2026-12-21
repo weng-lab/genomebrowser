@@ -3,13 +3,15 @@ import { checkBamFiles } from "@weng-lab/genomebrowser-tracks/bam";
 import { checkBigBedFiles } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { checkBigWigFiles } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { checkCcreBigBedFiles } from "@weng-lab/genomebrowser-tracks/ccre";
+import { checkDynseqFiles } from "@weng-lab/genomebrowser-tracks/dynseq";
 import { checkGeneFiles } from "@weng-lab/genomebrowser-tracks/gene";
+import { checkMethylCFiles, type MethylCUrls } from "@weng-lab/genomebrowser-tracks/methylc";
 import {
   TrackFileError,
   type TrackFileCheckOptions,
   type TrackFileErrorCode,
 } from "@weng-lab/genomebrowser-tracks/shared";
-import { readerFixture, serveRanges } from "../fixtures/rangeHost";
+import { readerFixture, serveRanges, twoBitFixture } from "../fixtures/rangeHost";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -17,6 +19,7 @@ const bigWig = readerFixture("bigwig/basic.bw");
 const bed6 = readerFixture("bigbed/basic.bb");
 const bam = readerFixture("bam/bamExample.bam");
 const bai = readerFixture("bam/bamExample.bam.bai");
+const twoBit = twoBitFixture();
 
 // A copy of the BED6 fixture whose header declares other column counts, standing in for the
 // layouts of other BigBed files. Checks read only the header.
@@ -32,6 +35,21 @@ type HostedFiles = Record<string, Uint8Array | number>;
 
 const url = "https://example.test/data/file";
 const indexUrl = `${url}.bai`;
+const twoBitUrl = "https://example.test/hg38.2bit";
+
+// A methylC track's channel URLs: those given, and empty for the rest.
+function methylCUrls(given: { [Strand in keyof MethylCUrls]?: Record<string, string> }) {
+  const strand = (urls: Record<string, string> = {}) => ({
+    cpg: { url: urls.cpg ?? "" },
+    chg: { url: urls.chg ?? "" },
+    chh: { url: urls.chh ?? "" },
+    depth: { url: urls.depth ?? "" },
+  });
+  return { plusStrand: strand(given.plusStrand), minusStrand: strand(given.minusStrand) };
+}
+const cpgPlus = `${url}.cpg.plus.bw`;
+const cpgMinus = `${url}.cpg.minus.bw`;
+const chgMinus = `${url}.chg.minus.bw`;
 
 function failure(code: TrackFileErrorCode, field: string, status?: number) {
   return { error: expect.objectContaining({ code, field, status }) };
@@ -184,6 +202,77 @@ it.each<{ added: string; files: HostedFiles; check: () => Promise<unknown>; outc
     check: () => checkBamFiles({ url, indexUrl }),
     outcome: failure("UNREADABLE", "url"),
   },
+  {
+    added: "a BAM file, its index, and a 2bit reference as BAM",
+    files: { [url]: bam, [indexUrl]: bai, [twoBitUrl]: twoBit },
+    check: () => checkBamFiles({ url, indexUrl, sequenceUrl: twoBitUrl }),
+    outcome: { url, indexUrl, sequenceUrl: twoBitUrl },
+  },
+  {
+    added: "a BAM file whose 2bit reference is missing",
+    files: { [url]: bam, [indexUrl]: bai, [twoBitUrl]: 404 },
+    check: () => checkBamFiles({ url, indexUrl, sequenceUrl: twoBitUrl }),
+    outcome: failure("UNREACHABLE", "sequenceUrl", 404),
+  },
+  {
+    added: "a BigWig file and a 2bit reference as dynseq",
+    files: { [url]: bigWig, [twoBitUrl]: twoBit },
+    check: () => checkDynseqFiles({ url, twoBitUrl }),
+    outcome: { url, twoBitUrl },
+  },
+  {
+    added: "a BigWig file given as its own 2bit reference",
+    files: { [url]: bigWig },
+    check: () => checkDynseqFiles({ url, twoBitUrl: url }),
+    outcome: failure("UNREADABLE", "twoBitUrl"),
+  },
+  {
+    added: "a dynseq 2bit reference on a host that ignores range requests",
+    files: { [url]: bigWig, [twoBitUrl]: 200 },
+    check: () => checkDynseqFiles({ url, twoBitUrl }),
+    outcome: failure("NO_RANGE_SUPPORT", "twoBitUrl", 200),
+  },
+  {
+    added: "a 2bit file as dynseq",
+    files: { [url]: twoBit, [twoBitUrl]: twoBit },
+    check: () => checkDynseqFiles({ url, twoBitUrl }),
+    outcome: failure("UNREADABLE", "url"),
+  },
+  {
+    added: "methylC CpG BigWig files for both strands",
+    files: { [cpgPlus]: bigWig, [cpgMinus]: bigWig },
+    check: () =>
+      checkMethylCFiles({
+        urls: methylCUrls({ plusStrand: { cpg: cpgPlus }, minusStrand: { cpg: cpgMinus } }),
+      }),
+    outcome: {
+      urls: methylCUrls({ plusStrand: { cpg: cpgPlus }, minusStrand: { cpg: cpgMinus } }),
+    },
+  },
+  {
+    added: "a methylC track with no channel URLs",
+    files: {},
+    check: () => checkMethylCFiles({ urls: methylCUrls({}) }),
+    outcome: failure("INVALID_URL", "urls"),
+  },
+  {
+    added: "a methylC track whose minus-strand CHG file is missing",
+    files: { [cpgPlus]: bigWig, [chgMinus]: 404 },
+    check: () =>
+      checkMethylCFiles({
+        urls: methylCUrls({ plusStrand: { cpg: cpgPlus }, minusStrand: { chg: chgMinus } }),
+      }),
+    outcome: failure("UNREACHABLE", "urls.minusStrand.chg.url", 404),
+  },
+  {
+    added: "a methylC track with two failing files, reporting the first channel's",
+    files: { [cpgPlus]: bed6, [chgMinus]: 404 },
+    check: () =>
+      checkMethylCFiles({
+        urls: methylCUrls({ plusStrand: { cpg: cpgPlus }, minusStrand: { chg: chgMinus } }),
+      }),
+    outcome: failure("UNREADABLE", "urls.plusStrand.cpg.url"),
+  },
 ])("checks $added", async ({ files, check, outcome }) => {
   // BAI indexes are downloaded in full.
   serveRanges((url) => files[url], { allowWholeFiles: true });
@@ -217,6 +306,16 @@ const checks = [
     track: "BAM",
     check: (url: string, options: TrackFileCheckOptions) =>
       checkBamFiles({ url, indexUrl: `${url}.bai` }, options),
+  },
+  {
+    track: "dynseq",
+    check: (url: string, options: TrackFileCheckOptions) =>
+      checkDynseqFiles({ url, twoBitUrl }, options),
+  },
+  {
+    track: "methylC",
+    check: (url: string, options: TrackFileCheckOptions) =>
+      checkMethylCFiles({ urls: methylCUrls({ plusStrand: { cpg: url, chg: url } }) }, options),
   },
 ];
 
