@@ -1,8 +1,8 @@
 import { getCollections } from "../../../../../../server";
 import { readBody, respond } from "../../../../../../features/collections/server/http";
-import { collectionTracksInputSchema } from "../../../../../../features/collections/schema";
+import { removeTracksInputSchema } from "../../../../../../features/collections/schema";
 
-/** Delete tracks from the collection. */
+/** Move tracks of the collection to Recently deleted, or delete them for good. */
 export function POST(
   request: Request,
   { params }: RouteContext<"/api/collections/[id]/tracks/remove">,
@@ -10,7 +10,7 @@ export function POST(
   return respond(async () =>
     (await getCollections()).removeTracks(
       (await params).id,
-      await readBody(request, collectionTracksInputSchema),
+      await readBody(request, removeTracksInputSchema),
     ),
   );
 }

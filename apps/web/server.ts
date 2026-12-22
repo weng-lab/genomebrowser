@@ -13,7 +13,11 @@ import { browserCommands } from "./features/browser/commands";
 import { createScreenGraphql } from "./features/browser/server/screenGraphql";
 import { collectionCommands } from "./features/collections/commands";
 import { createCollectionsAccountApp } from "./features/collections/server/commandApp";
-import { createCollections, type Collections } from "./features/collections/server/collections";
+import {
+  createCollections,
+  purgeCollectionsTrash as purgeTrash,
+  type Collections,
+} from "./features/collections/server/collections";
 import { controlCommands } from "./features/mcp/commands";
 import type { AgentAccount } from "./features/mcp/server/access";
 import { readCommandCredential } from "./features/mcp/server/credential";
@@ -62,6 +66,11 @@ export async function getSessions(): Promise<Sessions> {
 /** The signed-in user's collections. */
 export async function getCollections(): Promise<Collections> {
   return (await getServices()).collections;
+}
+
+/** Delete for good every user's collections and tracks deleted 30 days ago or more. */
+export async function purgeCollectionsTrash() {
+  return purgeTrash((await getServices()).db);
 }
 
 export async function getAccountSettings(): Promise<AccountSettingsStore> {

@@ -27,7 +27,7 @@ import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState, LibraryLoad } from "../collectionsStore";
 import { libraryCollections, type LibraryGroup } from "../library";
 import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
-import type { NewTrack } from "../schema";
+import { trashDays, type NewTrack } from "../schema";
 import {
   addLabel,
   asksBeforeRemoving,
@@ -140,7 +140,11 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
             <OwnCollectionMenu
               name={own.name}
               onRename={() => setDialog({ kind: "rename", id: own.id, name: own.name })}
-              onDelete={() => setDialog({ kind: "deleteCollection", id: own.id, name: own.name })}
+              onDelete={
+                own.isDefault
+                  ? undefined
+                  : () => setDialog({ kind: "deleteCollection", id: own.id, name: own.name })
+              }
             />
           )
         }
@@ -303,6 +307,8 @@ function viewTitle(view: CollectionsView, collectionName = "", group?: LibraryGr
       return [{ label: "My collections" }];
     case "collection":
       return [{ label: "My collections", view: { kind: "mine" } }, { label: collectionName }];
+    case "trash":
+      return [{ label: "My collections", view: { kind: "mine" } }, { label: "Recently deleted" }];
     case "library":
       return [{ label: "Library" }];
     case "libraryGroup":
@@ -405,7 +411,7 @@ function ViewActions({
   );
 }
 
-function ViewHeader({
+export function ViewHeader({
   title,
   onNavigate,
   menu,
@@ -547,12 +553,13 @@ function OwnCollectionMenu({
 }: {
   name: string;
   onRename: () => void;
-  onDelete: () => void;
+  /** Absent for the default collection, which can't be deleted. */
+  onDelete?: () => void;
 }) {
   return (
     <ActionMenu label={`Actions for collection ${name}`}>
       <MenuAction label="Rename" onClick={onRename} />
-      <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />
+      {onDelete && <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />}
     </ActionMenu>
   );
 }
@@ -764,7 +771,7 @@ function ContentDialogs({
       <ConfirmDialog
         open={dialog?.kind === "deleteCollection"}
         title={`Delete ${dialog?.kind === "deleteCollection" ? dialog.name : "collection"}?`}
-        text="The collection and its tracks are deleted. Sessions keep the tracks they have."
+        text={`The collection and its tracks go to Recently deleted, where you can restore them for ${trashDays} days. Sessions keep the tracks they have.`}
         confirmLabel="Delete collection"
         tone="danger"
         onConfirm={() => {

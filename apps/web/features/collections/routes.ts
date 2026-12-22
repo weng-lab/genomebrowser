@@ -5,6 +5,7 @@ import type { CollectionsView } from "./views";
 // The Collections page's URLs, which follow its breadcrumbs:
 //   /collections                                the user's collections
 //   /collections/<id>                           one of them
+//   /collections/trash                          Recently deleted
 //   /collections/library                        the Library
 //   /collections/library/<group>                a Library group
 //   /collections/library/<group>/<collection>   a Library collection
@@ -23,6 +24,8 @@ export function viewPath(view: CollectionsView): string {
       return base;
     case "collection":
       return path(view.id);
+    case "trash":
+      return path("trash");
     case "library":
       return path("library");
     case "libraryGroup":
@@ -48,6 +51,7 @@ export function pathView(pathname: string): CollectionsView {
   }
   const [first, second, third] = segments;
   if (first === undefined) return { kind: "mine" };
+  if (first === "trash" && segments.length === 1) return { kind: "trash" };
   if (first !== "library") {
     return segments.length === 1 && collectionIdSchema.safeParse(first).success
       ? { kind: "collection", id: first }

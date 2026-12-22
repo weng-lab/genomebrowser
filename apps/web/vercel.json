@@ -1,5 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "cd ../.. && pnpm exec turbo run build --filter=@weng-lab/web"
+  "buildCommand": "cd ../.. && pnpm exec turbo run build --filter=@weng-lab/web",
+  "crons": [
+    {
+      "path": "/api/cron/purge-collections",
+      "schedule": "0 9 * * *"
+    }
+  ]
 }

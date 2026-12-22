@@ -1,6 +1,10 @@
+import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createCollections } from "../features/collections/server/collections";
+import {
+  createCollections,
+  purgeCollectionsTrash,
+} from "../features/collections/server/collections";
 import { collectionTracksTable, collectionsTable } from "../features/collections/server/table";
 import { maxTrackMetadataBytes } from "../features/browser/trackMetadata";
 import {
@@ -109,7 +113,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
       expect(tracks).toEqual([{ id: expect.any(String), entry: library.entry }]);
   });
 
-  it("saves to one default collection per assembly, made on first use, kept through a rename, and made again after a delete", async () => {
+  it("saves to one default collection per assembly, made on first use, kept through a rename, and never deleted", async () => {
     const [one, two] = await Promise.all([
       alice().saveTracks({ assembly: "hg38", tracks: [track("Liver")] }),
       alice().saveTracks({ assembly: "hg38", tracks: [track("Kidney")] }),
@@ -125,10 +129,13 @@ describe.skipIf(!testServerUrl)("collections", () => {
     const mouse = await alice().saveTracks({ assembly: "mm10", tracks: [track("Mouse")] });
     expect(mouse.collection.id).not.toBe(one.collection.id);
 
-    await alice().remove(one.collection.id);
-    const again = await alice().saveTracks({ assembly: "hg38", tracks: [track("Lung")] });
-    expect(again.collection).toMatchObject({ name: defaultCollectionName, isDefault: true });
-    expect(titles(again.collection.tracks)).toEqual(["Lung"]);
+    await expect(alice().remove(one.collection.id)).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+    });
+    expect((await alice().list("hg38")).collections).toMatchObject([
+      { id: one.collection.id, isDefault: true },
+    ]);
+    expect((await alice().trash("hg38")).collections).toEqual([]);
   });
 
   it("copies and moves tracks to the end of another collection; a move keeps their IDs", async () => {
@@ -165,7 +172,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
     ).rejects.toMatchObject({ code: "ASSEMBLY_MISMATCH" });
   });
 
-  it("removes only tracks a collection has, and deletes a collection with its tracks", async () => {
+  it("removes only tracks a collection has, and deletes a collection with its tracks to Recently deleted", async () => {
     const study = await alice().create({
       assembly: "hg38",
       name: "Study",
@@ -185,7 +192,18 @@ describe.skipIf(!testServerUrl)("collections", () => {
 
     await alice().remove(study.id);
     expect((await alice().list("hg38")).collections.map(({ name }) => name)).toEqual(["Other"]);
-    expect(await db.select().from(collectionTracksTable)).toHaveLength(1);
+    // The collection waits with the track it still held; Liver, removed before, goes with it.
+    expect(await alice().trash("hg38")).toEqual({
+      collections: [
+        {
+          id: study.id,
+          name: "Study",
+          trackCount: 1,
+          deletedAt: expect.any(Date),
+        },
+      ],
+      tracks: [],
+    });
   });
 
   it("hides another user's collections from every operation", async () => {
@@ -323,5 +341,178 @@ describe.skipIf(!testServerUrl)("collections", () => {
     await expect(
       as(null).saveTracks({ assembly: "hg38", tracks: [track("Liver")] }),
     ).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+  });
+  describe("Recently deleted", () => {
+    /** Mark what `ids` name as deleted `days` ago, as if time had passed. */
+    async function deletedDaysAgo(
+      days: number,
+      { collectionId, trackId }: { collectionId?: string; trackId?: string },
+    ) {
+      const deletedAt = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      if (collectionId)
+        await db
+          .update(collectionsTable)
+          .set({ deletedAt })
+          .where(eq(collectionsTable.id, collectionId));
+      if (trackId)
+        await db
+          .update(collectionTracksTable)
+          .set({ deletedAt })
+          .where(eq(collectionTracksTable.id, trackId));
+    }
+
+    it("keeps deleted collections and removed tracks out of every other operation", async () => {
+      const study = await alice().create({
+        assembly: "hg38",
+        name: "Study",
+        tracks: [track("Liver"), track("Kidney")],
+      });
+      const other = await alice().create({ assembly: "hg38", name: "Other" });
+      const [liver, kidney] = study.tracks;
+      await alice().removeTracks(study.id, { trackIds: [liver.id] });
+
+      expect(titles((await alice().list("hg38")).collections[0].tracks)).toEqual(["Kidney"]);
+      expect(await alice().trash("hg38")).toMatchObject({
+        collections: [],
+        tracks: [
+          { id: liver.id, collectionId: study.id, collectionName: "Study", entry: entry("Liver") },
+        ],
+      });
+      for (const attempt of [
+        () => alice().editTrack(study.id, liver.id, { entry: entry("Edited") }),
+        () => alice().copyTracks(study.id, { to: other.id, trackIds: [liver.id] }),
+        () => alice().moveTracks(study.id, { to: other.id, trackIds: [liver.id] }),
+      ])
+        await expect(attempt()).rejects.toMatchObject({ code: "TRACK_NOT_FOUND" });
+      expect((await alice().removeTracks(study.id, { trackIds: [liver.id] })).removed).toEqual([]);
+
+      await alice().remove(study.id);
+      for (const attempt of [
+        () => alice().rename(study.id, { name: "Gone" }),
+        () => alice().remove(study.id),
+        () => alice().addTracks(study.id, { tracks: [track("Lung")] }),
+        () => alice().editTrack(study.id, kidney.id, { entry: entry("Edited") }),
+        () => alice().copyTracks(other.id, { to: study.id, trackIds: [] }),
+      ])
+        await expect(attempt()).rejects.toMatchObject({
+          code: expect.stringMatching(/NOT_FOUND|INVALID_INPUT/),
+        });
+      expect((await alice().list("hg38")).collections.map(({ name }) => name)).toEqual(["Other"]);
+      // Bob sees none of it.
+      expect(await bob().trash("hg38")).toEqual({ collections: [], tracks: [] });
+    });
+
+    it("restores tracks to their place, and collections with the tracks they held", async () => {
+      const study = await alice().create({
+        assembly: "hg38",
+        name: "Study",
+        tracks: [track("Liver"), track("Kidney"), track("Heart")],
+      });
+      const [liver, kidney, heart] = study.tracks;
+      await alice().removeTracks(study.id, { trackIds: [kidney.id] });
+      await alice().remove(study.id);
+
+      const { collections: restored } = await alice().restore({ collectionIds: [study.id] });
+      expect(restored.map(({ name, tracks }) => [name, titles(tracks)])).toEqual([
+        ["Study", ["Liver", "Heart"]],
+      ]);
+      // Kidney, removed on its own, still waits, and comes back to its place.
+      expect((await alice().trash("hg38")).tracks.map(({ id }) => id)).toEqual([kidney.id]);
+      await alice().restore({ trackIds: [kidney.id] });
+      expect((await alice().list("hg38")).collections[0].tracks.map(({ id }) => id)).toEqual([
+        liver.id,
+        kidney.id,
+        heart.id,
+      ]);
+      expect(await alice().trash("hg38")).toEqual({ collections: [], tracks: [] });
+      // Bob can't restore Alice's.
+      await alice().remove(study.id);
+      expect(await bob().restore({ collectionIds: [study.id] })).toEqual({ collections: [] });
+      expect((await alice().list("hg38")).collections).toEqual([]);
+    });
+
+    it("counts deleted collections toward the account's limit until they're deleted forever", async () => {
+      const made = [];
+      for (let index = 0; index < maxCollections; index++)
+        made.push(await alice().create({ assembly: "hg38", name: `Collection ${index}` }));
+      await alice().remove(made[0].id);
+      await expect(alice().create({ assembly: "hg38", name: "One more" })).rejects.toMatchObject({
+        code: "LIMIT",
+        message: expect.stringContaining("Recently deleted"),
+      });
+
+      // Deleting forever only what's deleted: a live collection named too stays.
+      await alice().deleteForever({ collectionIds: [made[0].id, made[1].id] });
+      await bob().deleteForever({ collectionIds: [made[2].id] });
+      expect((await alice().list("hg38")).collections).toHaveLength(maxCollections - 1);
+      await expect(alice().create({ assembly: "hg38", name: "One more" })).resolves.toMatchObject({
+        name: "One more",
+      });
+    });
+
+    it("deletes tracks forever, and leaves out of the trash the tracks Undo of an add takes back", async () => {
+      const study = await alice().create({
+        assembly: "hg38",
+        name: "Study",
+        tracks: [track("Liver"), track("Kidney")],
+      });
+      const [liver, kidney] = study.tracks;
+      await alice().removeTracks(study.id, { trackIds: [liver.id] });
+      await alice().removeTracks(study.id, { trackIds: [kidney.id], permanently: true });
+      expect((await alice().trash("hg38")).tracks.map(({ id }) => id)).toEqual([liver.id]);
+
+      await bob().deleteForever({ trackIds: [liver.id] });
+      expect((await alice().trash("hg38")).tracks).toHaveLength(1);
+      await alice().deleteForever({ trackIds: [liver.id] });
+      expect(await alice().trash("hg38")).toEqual({ collections: [], tracks: [] });
+      expect(await db.select().from(collectionTracksTable)).toHaveLength(0);
+    });
+
+    it("empties one assembly's Recently deleted, leaving other assemblies and users alone", async () => {
+      const study = await alice().create({
+        assembly: "hg38",
+        name: "Study",
+        tracks: [track("Liver"), track("Kidney")],
+      });
+      const gone = await alice().create({
+        assembly: "hg38",
+        name: "Gone",
+        tracks: [track("Heart")],
+      });
+      const mouse = await alice().create({ assembly: "mm10", name: "Mouse" });
+      const theirs = await bob().create({ assembly: "hg38", name: "Theirs" });
+      await alice().removeTracks(study.id, { trackIds: [study.tracks[0].id] });
+      await alice().remove(gone.id);
+      await alice().remove(mouse.id);
+      await bob().remove(theirs.id);
+
+      expect(await alice().emptyTrash("hg38")).toEqual({ collections: 1, tracks: 1 });
+      expect(await alice().trash("hg38")).toEqual({ collections: [], tracks: [] });
+      expect(
+        (await alice().list("hg38")).collections.map(({ name, tracks }) => [name, tracks.length]),
+      ).toEqual([["Study", 1]]);
+      expect((await alice().trash("mm10")).collections).toHaveLength(1);
+      expect((await bob().trash("hg38")).collections).toHaveLength(1);
+    });
+
+    it("purges, for every user, what was deleted 30 days ago or more", async () => {
+      const old = await alice().create({ assembly: "hg38", name: "Old", tracks: [track("Liver")] });
+      const recent = await bob().create({
+        assembly: "hg38",
+        name: "Recent",
+        tracks: [track("Kidney"), track("Lung")],
+      });
+      await alice().remove(old.id);
+      await bob().remove(recent.id);
+      await bob().restore({ collectionIds: [recent.id] });
+      await bob().removeTracks(recent.id, { trackIds: recent.tracks.map(({ id }) => id) });
+      await deletedDaysAgo(30, { collectionId: old.id, trackId: recent.tracks[0].id });
+      await deletedDaysAgo(29, { trackId: recent.tracks[1].id });
+
+      expect(await purgeCollectionsTrash(db)).toEqual({ collections: 1, tracks: 1 });
+      expect(await alice().trash("hg38")).toEqual({ collections: [], tracks: [] });
+      expect((await bob().trash("hg38")).tracks.map(({ id }) => id)).toEqual([recent.tracks[1].id]);
+      expect(await purgeCollectionsTrash(db)).toEqual({ collections: 0, tracks: 0 });
+    });
   });
 });

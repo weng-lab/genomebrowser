@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { createCollectionsClient } from "./client";
 import {
@@ -33,13 +33,6 @@ function createRegistry() {
         if (status !== "idle") void load();
       }
     },
-    /** Confirm every waiting deletion. The requests outlive a closing page. */
-    confirmAll() {
-      for (const store of stores.values()) {
-        // oxlint-disable-next-line typescript/no-floating-promises -- Operations report failures in `notice` and always resolve.
-        void store.getState().dismiss({ keepalive: true });
-      }
-    },
   };
 }
 
@@ -48,22 +41,10 @@ const ScopeContext = createContext<CollectionsStore | null>(null);
 
 /**
  * Owns the user's collections across the workspace's pages, so every view of an assembly shares
- * them. Deletions waiting on Undo are confirmed when the page is hidden or closes.
+ * them.
  */
 export function CollectionsProvider({ children }: { children: ReactNode }) {
   const [registry] = useState(createRegistry);
-  useEffect(() => {
-    const hidden = () => {
-      if (document.visibilityState === "hidden") registry.confirmAll();
-    };
-    document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("pagehide", registry.confirmAll);
-    return () => {
-      document.removeEventListener("visibilitychange", hidden);
-      window.removeEventListener("pagehide", registry.confirmAll);
-      registry.confirmAll();
-    };
-  }, [registry]);
   return <RegistryContext value={registry}>{children}</RegistryContext>;
 }
 

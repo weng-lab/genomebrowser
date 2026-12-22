@@ -68,6 +68,8 @@ export function installSessionServer() {
     stored,
     /** The signed-in user's collections, as the collections routes these tests use keep them. */
     collections: [] as Collection[],
+    /** The user's deleted collections, in Recently deleted, with when they were deleted. */
+    deletedCollections: [] as (Collection & { deletedAt: Date })[],
     /** How many Library searches to refuse next as `BUSY`, as a server running others' would. */
     busyLibrarySearches: 0,
     add(name: string, snapshot: SessionSnapshot, owner?: string): string {
@@ -144,11 +146,44 @@ export function installSessionServer() {
     },
   };
 
-  // Listing collections, and saving tracks to the default collection.
+  // Listing collections, saving tracks to the default collection, and deleting collections to
+  // Recently deleted, then restoring them or deleting them forever.
   function collectionsRoute(url: URL, init: RequestInit) {
     if (!server.user) return rejected("UNAUTHENTICATED", 401);
     if (url.pathname === "/api/collections" && (init.method ?? "GET") === "GET")
       return json({ collections: server.collections });
+    if (url.pathname === "/api/collections/trash")
+      return json({
+        collections: server.deletedCollections.map(({ id, name, tracks, deletedAt }) => ({
+          id,
+          name,
+          trackCount: tracks.length,
+          deletedAt,
+        })),
+        tracks: [],
+      });
+    if (url.pathname.startsWith("/api/collections/trash/")) {
+      const { collectionIds = [] } = JSON.parse(init.body as string) as {
+        collectionIds?: string[];
+      };
+      const named = server.deletedCollections.filter(({ id }) => collectionIds.includes(id));
+      server.deletedCollections = server.deletedCollections.filter((each) => !named.includes(each));
+      if (url.pathname.endsWith("/delete")) return new Response(null, { status: 204 });
+      const restored = named.map(({ deletedAt: _deletedAt, ...collection }) => collection);
+      server.collections = [...server.collections, ...restored];
+      return json({ collections: restored });
+    }
+    const deleting = /^\/api\/collections\/([^/]+)$/.exec(url.pathname)?.[1];
+    if (deleting && init.method === "DELETE") {
+      const collection = server.collections.find(({ id }) => id === deleting);
+      if (!collection) return rejected("NOT_FOUND", 404);
+      server.collections = server.collections.filter((each) => each !== collection);
+      server.deletedCollections = [
+        ...server.deletedCollections,
+        { ...collection, deletedAt: new Date() },
+      ];
+      return new Response(null, { status: 204 });
+    }
     if (url.pathname !== "/api/collections/default/tracks")
       throw new Error(`Unexpected request ${url.pathname}`);
     const { tracks } = JSON.parse(init.body as string) as { tracks: NewTrack[] };
