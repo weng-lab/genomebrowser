@@ -1,0 +1,118 @@
+/**
+ * SCREEN's cCRE classes in SCREEN's order, with the names and colors SCREEN shows them in (SCREEN
+ * 3.0's `CCRE_CLASSES`, `CLASS_DESCRIPTIONS`, and `CLASS_COLORS`).
+ */
+export const ccreClasses = [
+  { code: "PLS", name: "Promoter", color: "#FF0000" },
+  { code: "pELS", name: "Proximal Enhancer", color: "#FFA700" },
+  { code: "dELS", name: "Distal Enhancer", color: "#FFCD00" },
+  { code: "CA-H3K4me3", name: "CA-H3K4me3", color: "#ffaaaa" },
+  { code: "CA-CTCF", name: "CA-CTCF", color: "#00B0F0" },
+  { code: "CA-TF", name: "CA-TF", color: "#be28e5" },
+  { code: "CA", name: "CA", color: "#06DA93" },
+  { code: "TF", name: "TF", color: "#d876ec" },
+  { code: "InActive", name: "Low CA", color: "#e1e1e1" },
+  { code: "noclass", name: "Unclassified", color: "#8c8c8c" },
+] as const;
+
+export type CcreClass = (typeof ccreClasses)[number]["code"];
+
+/** One experiment's z-score for a cCRE, as SCREEN's gateway lists them. */
+type ZScoreEntry = [
+  experimentAccession: string,
+  /** `NA` for an experiment not run through the ENCODE pipeline, whose score means nothing. */
+  fileAccession: string,
+  assay: string,
+  biosample: string,
+  displayName: string | null,
+  ontology: string | null,
+  sampleType: string | null,
+  lifeStage: string | null,
+  score: number,
+  /** Whether a transcription factor binds the cCRE in the biosample. */
+  boundByTf: "yes" | "no" | "na",
+];
+
+/** The gateway's reply to {@link ccreZScoresQuery}: none for an accession it doesn't know. */
+export type CcreZScoresReply = {
+  getcCREZScoresQuery: {
+    midccre_nearestgenes: { distance: number }[];
+    zscores: ZScoreEntry[];
+  }[];
+};
+
+/** A cCRE's z-scores in every biosample, and its distance to the nearest gene's TSS. */
+export const ccreZScoresQuery = `
+  query CcreZScores($assembly: String!, $accession: String!) {
+    getcCREZScoresQuery(
+      assembly: $assembly
+      accession: [$accession]
+      nearbygeneslimit: 1
+      include_biosample_details: false
+    ) {
+      midccre_nearestgenes {
+        distance
+      }
+      zscores
+    }
+  }
+`;
+
+/** A z-score above which a signal counts as high. */
+const high = 1.64;
+
+type Scores = { dnase?: number; h3k4me3?: number; h3k27ac?: number; ctcf?: number };
+
+/** A cCRE's class in one biosample, by SCREEN 3.0's `classifyCcre`. */
+function classify(scores: Scores, boundByTf: boolean, distanceToTss: number): CcreClass {
+  if (scores.dnase === undefined) return "noclass";
+  const h3k4me3 = scores.h3k4me3 ?? -Infinity;
+  const h3k27ac = scores.h3k27ac ?? -Infinity;
+  const ctcf = scores.ctcf ?? -Infinity;
+  if (scores.dnase <= high) return boundByTf ? "TF" : "InActive";
+  if (h3k4me3 > high) {
+    if (distanceToTss <= 200) return "PLS";
+    if (h3k27ac <= high) return "CA-H3K4me3";
+  }
+  if (h3k27ac > high) return distanceToTss <= 2000 ? "pELS" : "dELS";
+  if (ctcf > high) return "CA-CTCF";
+  return boundByTf ? "CA-TF" : "CA";
+}
+
+const assays: Partial<Record<string, keyof Scores>> = {
+  DNase: "dnase",
+  H3K4me3: "h3k4me3",
+  H3K27ac: "h3k27ac",
+  CTCF: "ctcf",
+};
+
+/**
+ * How many of the Core Collection's biosamples, those with DNase, H3K4me3, H3K27ac, and CTCF
+ * data, put the cCRE in each class, by SCREEN's rules. Every class is counted, in SCREEN's order,
+ * zero or not. Undefined when the gateway knows no such cCRE.
+ */
+export function coreCollectionClasses(
+  reply: CcreZScoresReply,
+): Record<CcreClass, number> | undefined {
+  const [ccre] = reply.getcCREZScoresQuery;
+  if (!ccre) return undefined;
+  const distanceToTss = ccre.midccre_nearestgenes[0]?.distance ?? Infinity;
+  const biosamples = new Map<string, { scores: Scores; boundByTf: boolean }>();
+  for (const [, fileAccession, assay, name, , , , , score, boundByTf] of ccre.zscores) {
+    const key = assays[assay];
+    // ATAC plays no part in a class, and an experiment outside the pipeline has no real score.
+    if (!key || fileAccession === "NA") continue;
+    const biosample = biosamples.get(name) ?? { scores: {}, boundByTf: boundByTf === "yes" };
+    biosample.scores[key] = score;
+    biosamples.set(name, biosample);
+  }
+  const counts = Object.fromEntries(ccreClasses.map(({ code }) => [code, 0])) as Record<
+    CcreClass,
+    number
+  >;
+  for (const { scores, boundByTf } of biosamples.values()) {
+    const core = Object.values(assays).every((key) => scores[key!] !== undefined);
+    if (core) counts[classify(scores, boundByTf, distanceToTss)]++;
+  }
+  return counts;
+}

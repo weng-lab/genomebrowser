@@ -1,7 +1,10 @@
 import Box from "@mui/material/Box";
+import Stack from "@mui/material/Stack";
 import type { AnyTrackModule } from "@weng-lab/genomebrowser";
 import { ccreBigBedDetails } from "@weng-lab/genomebrowser-tracks/ccre";
 import { geneDetails } from "@weng-lab/genomebrowser-tracks/gene";
+import type { ComponentProps } from "react";
+import { CcreClassProportions } from "./components/CcreClassProportions";
 import { isCcreAccession, screenAssembly } from "./screenSearch";
 
 const screenUrl = "https://screen.wenglab.org";
@@ -9,8 +12,9 @@ const screenUrl = "https://screen.wenglab.org";
 /**
  * The track modules with gene and cCRE details that have a button, with SCREEN's logo across from
  * the gene's or cCRE's name, opening its SCREEN page, for an assembly SCREEN covers. A cCRE has the
- * button only when its name is a SCREEN accession, since a custom cCRE track's names may not be. Every other module, and every other assembly's,
- * is left as it is.
+ * button only when its name is a SCREEN accession, since a custom cCRE track's names may not be. A
+ * cCRE's details also show how SCREEN classifies it across biosamples. Every other module, and
+ * every other assembly's, is left as it is.
  */
 export function withScreenDetails<Modules extends readonly AnyTrackModule[]>(
   modules: Modules,
@@ -26,13 +30,22 @@ export function withScreenDetails<Modules extends readonly AnyTrackModule[]>(
       <Box component="img" src="/screen-logo.svg" alt="" sx={{ display: "block", height: 32 }} />
     ),
   };
+  const LinkedCcreDetails = ccreBigBedDetails({
+    featureLink: {
+      ...screenButton,
+      href: (item) => (isCcreAccession(item.name) ? page("ccre", item.name) : undefined),
+    },
+  });
+  function CcreDetails(props: ComponentProps<typeof LinkedCcreDetails>) {
+    return (
+      <Stack spacing={3}>
+        <LinkedCcreDetails {...props} />
+        <CcreClassProportions assembly={assembly!} accession={props.item.name} />
+      </Stack>
+    );
+  }
   const details: Partial<Record<string, unknown>> = {
-    "ccre-bigbed": ccreBigBedDetails({
-      featureLink: {
-        ...screenButton,
-        href: (item) => (isCcreAccession(item.name) ? page("ccre", item.name) : undefined),
-      },
-    }),
+    "ccre-bigbed": CcreDetails,
     gene: geneDetails({
       featureLink: { ...screenButton, href: (item) => page("gene", item.feature.geneName) },
     }),

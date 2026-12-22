@@ -1,13 +1,17 @@
 import "server-only";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
+import { ccreZScoresQuery } from "../ccreActivity";
 
-/** The lab's GraphQL gateway, which the browser's gene, SNP, and cCRE search reads. */
+/**
+ * The lab's GraphQL gateway, which the browser's gene, SNP, and cCRE search reads, as do the
+ * SCREEN plots in a feature's details.
+ */
 export const screenGraphqlEndpoint = "https://screen.api.wenglab.org/graphql";
 
-/** Searches are small queries; anything larger is refused. */
+/** Lookups are small queries; anything larger is refused. */
 const maxQueryBytes = 16 * 1024;
 
-/** How long the gateway has to answer a search before the relay gives up on it. */
+/** How long the gateway has to answer a lookup before the relay gives up on it. */
 const gatewayTimeoutMs = 10_000;
 
 /**
@@ -99,23 +103,25 @@ const lookups: Record<string, Lookup> = {
   Genes: { query: geneQuery, variables: geneVariables },
   suggestions: { query: snpQuery, variables: snpVariables },
   cCREAutocompleteQuery: { query: ccreQuery, variables: ccreVariables },
+  // A cCRE's z-scores in every biosample, for how its details plot SCREEN's classes.
+  CcreZScores: { query: ccreZScoresQuery, variables: ccreZScoresVariables },
 };
 
 type ScreenGraphqlOptions = {
-  /** Returns whether the caller is signed in. Only signed-in users may relay searches. */
+  /** Returns whether the caller is signed in. Only signed-in users may relay lookups. */
   isSignedIn: () => Promise<boolean>;
-  /** The gateway's key, kept on the server. Without one, every search is refused. */
+  /** The gateway's key, kept on the server. Without one, every lookup is refused. */
   apiKey: string | undefined;
   fetch?: typeof globalThis.fetch;
 };
 
 /**
- * Relays signed-in users' gene, SNP, and cCRE searches to the lab's gateway with the app's key,
- * so the key never reaches the page and the gateway cannot be used through the app without an
- * account. Only those lookups are relayed, with checked variables; the gateway's reply passes
- * through unchanged.
+ * Relays signed-in users' gene, SNP, and cCRE searches, and the lookups behind a feature's SCREEN
+ * plots, to the lab's gateway with the app's key, so the key never reaches the page and the
+ * gateway cannot be used through the app without an account. Only those lookups are relayed,
+ * with checked variables; the gateway's reply passes through unchanged.
  */
-const refused = "Only gene, SNP, and cCRE search is available";
+const refused = "Only gene, SNP, and cCRE lookups are available";
 
 export function createScreenGraphql({
   isSignedIn,
@@ -211,6 +217,17 @@ function ccreVariables(variables: Variables): Variables | undefined {
   if (includeiCREs !== undefined && typeof includeiCREs !== "boolean") return undefined;
   if (limit !== undefined && !isCount(limit, maxLimit)) return undefined;
   return { assembly, accession, accession_prefix, includeiCREs, limit };
+}
+
+/** A cCRE's whole accession, such as `EH38E3018683`. */
+const ccreAccession = /^E[HM]\d{2}E\d{1,10}$/;
+
+/** The z-score lookup's variables: one cCRE by its whole accession, or undefined otherwise. */
+function ccreZScoresVariables(variables: Variables): Variables | undefined {
+  const { assembly, accession, ...rest } = variables;
+  if (Object.keys(rest).length > 0 || !isAssembly(assembly)) return undefined;
+  if (typeof accession !== "string" || !ccreAccession.test(accession)) return undefined;
+  return { assembly, accession };
 }
 
 const isAssembly = (value: unknown): value is string =>
