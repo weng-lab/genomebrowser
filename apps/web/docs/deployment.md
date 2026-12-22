@@ -21,6 +21,8 @@ Both are behind Vercel Authentication, so viewers need a Vercel team login. The 
 
 The project's Root Directory is `apps/web`, with files outside it included so the build reaches the workspace packages; `vercel.json` builds through Turbo. Under **Settings → Security**, OIDC federation is on in **Team** issuer mode, which is what Google trusts for Cloud SQL. Keep the maximum function duration at 300 seconds or more for the command stream.
 
+Browsers block an HTTPS page from reading `http://` files, so `vercel.json` also sends `Content-Security-Policy: upgrade-insecure-requests`, which has them request a track's `http://` URL over HTTPS instead. A file whose host doesn't serve HTTPS still can't be read on a deployment, though it can locally, where the app itself is served over HTTP.
+
 Each environment has its own copy of the variables below. Vercel applies a change only to new deployments, so redeploy the environment after changing one. A push to a PR branch also creates a new preview.
 
 ## Cloud SQL

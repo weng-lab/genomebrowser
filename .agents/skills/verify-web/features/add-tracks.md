@@ -57,4 +57,5 @@ Preconditions:
 - Table rows are numbered as the spreadsheet numbers them: the header is row 1, and blank rows count.
 - An `.xlsx` upload reads only the first sheet, and each formula gives the result the spreadsheet last saved.
 - Adding to the session and to a collection at once shows the collection's notice, whose `Undo` takes back only the collection's copies.
+- On a deployment, a track's `http://` URL is requested over HTTPS, so it's `Ready` only if its host serves HTTPS too. A local server requests it over HTTP, so check this on the PR's preview.
 - If `downloads.wenglab.org` is unreachable from the test environment, report `add-tracks-success` as blocked by network reachability rather than weakening the file check.
