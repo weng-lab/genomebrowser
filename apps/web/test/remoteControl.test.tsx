@@ -451,7 +451,9 @@ it("rejects unknown, server-only, invalid, and expired commands on the tab strea
 });
 
 const dataHost = "https://data.example.test";
-const addTracksCommand = (tracks: object[], expiresAt = Date.now() + 5000) => ({
+/** When a command expires, long enough that a slow test doesn't outlast it. */
+const inAMinute = () => Date.now() + 60_000;
+const addTracksCommand = (tracks: object[], expiresAt = inAMinute()) => ({
   commandId: crypto.randomUUID(),
   name: "add_tracks_from_urls",
   expiresAt,
@@ -823,7 +825,7 @@ it("attaches as a new tab each time it attaches again", async () => {
   expect(latest().tab).not.toBe(first.tab);
 });
 
-const exportImage = (params: object, expiresAt = Date.now() + 5000) =>
+const exportImage = (params: object, expiresAt = inAMinute()) =>
   act(async () => latest().send({ commandId, name: "export_image", expiresAt, params }));
 const preview = () => document.querySelector('[aria-labelledby="agent-image-preview-title"]');
 
