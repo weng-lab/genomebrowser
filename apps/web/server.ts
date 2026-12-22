@@ -200,17 +200,24 @@ async function authenticateMcpRequest(request: Request): Promise<McpCaller | nul
 const mcpCommands = [...browserCommands, ...controlCommands, ...collectionCommands] as const;
 
 /**
- * What account commands read for a verified user: their collections and the Library, for the
- * assembly of the session the call names, which the endpoint has authorized.
+ * What account commands read and change for a verified user: their collections and the Library,
+ * for the assembly of the session the call names, which the endpoint has authorized, and that
+ * session's tracks. The session's open tabs hear of each change to the collections. No change
+ * starts once `signal`, the call's, aborts.
  */
-async function accountAppForUser(userId: string, sessionId: string) {
+async function accountAppForUser(userId: string, sessionId: string, signal: AbortSignal) {
   const { db } = await getServices();
   const identity: Identity = { userId: async () => userId };
-  const { snapshot } = await createSessions({ db, identity }).load(sessionId);
-  return createCollectionsAccountApp(
-    createCollections({ db, identity }),
-    snapshot.browser.assembly,
-  );
+  const [{ snapshot }, sessionService] = await Promise.all([
+    createSessions({ db, identity }).load(sessionId),
+    getAgentSessionService(userId),
+  ]);
+  return createCollectionsAccountApp({
+    collections: createCollections({ db, identity }),
+    session: snapshot,
+    changed: () => sessionService.collectionsChanged(sessionId),
+    signal,
+  });
 }
 
 let mcp: ReturnType<typeof createMcpEndpoint> | undefined;

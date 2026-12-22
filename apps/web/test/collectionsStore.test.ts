@@ -33,9 +33,12 @@ const study: Collection = {
 // The collections routes in memory, as far as these tests use them. Each deletion is recorded.
 // `holdRemoval` holds the answer to the removal of a track, which the server has already made,
 // until the function it returns is called. `holdList` holds the next listing the same way; it
-// lists the collections as they were when it was asked for.
+// lists the collections as they were when it was asked for. `lists` counts listings, and
+// `failLists` answers every later one with an error of that status.
 function installCollectionsServer(collections: Collection[]) {
   const deletions: string[] = [];
+  let lists = 0;
+  let failing: number | undefined;
   let held: { trackId: string; answer: Promise<void> } | undefined;
   let heldList: Promise<void> | undefined;
   const hold = () => {
@@ -54,6 +57,11 @@ function installCollectionsServer(collections: Collection[]) {
     const path = new URL(input, "http://localhost").pathname;
     const body = init.body ? JSON.parse(init.body as string) : undefined;
     if (path === "/api/collections" && (init.method ?? "GET") === "GET") {
+      lists++;
+      if (failing)
+        return new Response(JSON.stringify({ code: "UNAUTHENTICATED", message: "Sign in" }), {
+          status: failing,
+        });
       const answer = json({ collections });
       const waiting = heldList;
       heldList = undefined;
@@ -95,6 +103,16 @@ function installCollectionsServer(collections: Collection[]) {
   });
   return {
     deletions,
+    get lists() {
+      return lists;
+    },
+    /** Change the collections, as another tab or an agent does. */
+    setCollections(next: Collection[]) {
+      collections = next;
+    },
+    failLists(status: number) {
+      failing = status;
+    },
     holdRemoval(trackId: string) {
       const { answer, release } = hold();
       held = { trackId, answer };
@@ -200,6 +218,45 @@ describe("collections store", () => {
 
     expect(server.deletions).toEqual([liver.id]);
     expect(titles(store.getState().collections[0])).toEqual(["Kidney peaks"]);
+  });
+
+  it("lists once more after the list on its way when refreshes overlap, showing the newest", async () => {
+    const store = storeFor();
+    await store.getState().load();
+    const release = server.holdList();
+
+    // An agent renames the collection while the first refresh is on its way, then the tab hears
+    // of two changes at once.
+    const first = store.getState().load();
+    server.setCollections([{ ...study, name: "Renamed study" }]);
+    const second = store.getState().load();
+    const third = store.getState().load();
+    release();
+    await Promise.all([first, second, third]);
+
+    expect(store.getState().collections[0].name).toBe("Renamed study");
+    expect(server.lists).toBe(3);
+  });
+
+  it("keeps the collections shown when a refresh fails, unless the user has signed out", async () => {
+    const store = storeFor();
+    await store.getState().load();
+
+    server.failLists(503);
+    await store.getState().load();
+    expect(store.getState().status).toBe("ready");
+    expect(titles(store.getState().collections[0])).toEqual(["Liver enhancers", "Kidney peaks"]);
+
+    server.failLists(401);
+    await store.getState().load();
+    expect(store.getState().status).toBe("signed-out");
+  });
+
+  it("is unavailable when the first list fails", async () => {
+    server.failLists(503);
+    const store = storeFor();
+    await store.getState().load();
+    expect(store.getState().status).toBe("unavailable");
   });
 
   it("saves tracks to the default collection, and Undo takes them out", async () => {

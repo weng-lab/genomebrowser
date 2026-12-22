@@ -56,6 +56,11 @@ export type SessionService = {
   ): Promise<SessionMutationOutcome<T>>;
   /** Delete from PostgreSQL and notify all open clients immediately. */
   remove(id: string): Promise<void>;
+  /**
+   * Tell the session's open clients that an agent working in it changed the user's collections,
+   * so they show the change. The caller has authorized the session.
+   */
+  collectionsChanged(id: string): Promise<void>;
   authorize(id: string): Promise<void>;
   /**
    * Subscribe to live `updated` hints and `deleted` notices for `id`, checking
@@ -181,6 +186,8 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
       await bus.publish(id, { type: "deleted", sessionId: id });
     },
 
+    collectionsChanged: (id) => bus.publish(id, { type: "collections-changed" }),
+
     authorize: (id) => sessions.authorize(id),
 
     async subscribe(id, onEvent, signal, { sinceRevision, onDisconnect } = {}) {
@@ -202,7 +209,7 @@ export function createSessionService({ sessions, bus }: SessionServiceOptions): 
         if (event.type === "updated") {
           if (event.revision <= sentRevision) return;
           sentRevision = event.revision;
-        } else {
+        } else if (event.type === "deleted") {
           stopped = true;
         }
         onEvent(event);

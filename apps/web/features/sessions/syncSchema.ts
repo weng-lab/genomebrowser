@@ -51,6 +51,9 @@ export const sessionEventSchema = z.discriminatedUnion("type", [
     type: z.literal("deleted"),
     sessionId: sessionIdSchema,
   }),
+  // An agent working in the session changed the user's collections, which tabs show beside it.
+  // Not caught up after a reconnect: a tab that missed it shows the change on its next refresh.
+  z.strictObject({ type: z.literal("collections-changed") }),
 ]);
 export type SessionEvent = z.infer<typeof sessionEventSchema>;
 
