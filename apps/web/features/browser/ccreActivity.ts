@@ -33,15 +33,31 @@ type ZScoreEntry = [
   boundByTf: "yes" | "no" | "na",
 ];
 
+/** The assays whose highest z-score across biosamples SCREEN shows for a cCRE, in its order. */
+const maxZScoreAssays = [
+  { assay: "DNase", field: "dnase_max_zscore" },
+  { assay: "ATAC", field: "atac_max_zscore" },
+  { assay: "H3K4me3", field: "h3k4me3_max_zscore" },
+  { assay: "H3K27ac", field: "h3k27ac_max_zscore" },
+  { assay: "CTCF", field: "ctcf_max_zscore" },
+] as const;
+
+type MaxZScoreField = (typeof maxZScoreAssays)[number]["field"];
+
 /** The gateway's reply to {@link ccreZScoresQuery}: none for an accession it doesn't know. */
 export type CcreZScoresReply = {
-  getcCREZScoresQuery: {
+  getcCREZScoresQuery: ({
+    /** The cCRE's cell type agnostic class. */
+    ccre_group: string;
     midccre_nearestgenes: { distance: number }[];
     zscores: ZScoreEntry[];
-  }[];
+  } & Record<MaxZScoreField, number | null>)[];
 };
 
-/** A cCRE's z-scores in every biosample, and its distance to the nearest gene's TSS. */
+/**
+ * A cCRE's cell type agnostic class and its highest z-score in each assay across biosamples, its
+ * z-scores in every biosample, and its distance to the nearest gene's TSS.
+ */
 export const ccreZScoresQuery = `
   query CcreZScores($assembly: String!, $accession: String!) {
     getcCREZScoresQuery(
@@ -50,6 +66,12 @@ export const ccreZScoresQuery = `
       nearbygeneslimit: 1
       include_biosample_details: false
     ) {
+      ccre_group
+      dnase_max_zscore
+      atac_max_zscore
+      h3k4me3_max_zscore
+      h3k27ac_max_zscore
+      ctcf_max_zscore
       midccre_nearestgenes {
         distance
       }
@@ -57,6 +79,27 @@ export const ccreZScoresQuery = `
     }
   }
 `;
+
+/**
+ * A cCRE's class across all biosamples, as SCREEN's "Cell Type Agnostic Classification" table
+ * shows it: the class, and each assay's highest z-score, null where no biosample has its data.
+ */
+export type CellTypeAgnosticClassification = {
+  ccreClass: string;
+  maxZScores: { assay: string; score: number | null }[];
+};
+
+/** A cCRE's cell type agnostic class. Undefined when the gateway knows no such cCRE. */
+export function cellTypeAgnosticClassification(
+  reply: CcreZScoresReply,
+): CellTypeAgnosticClassification | undefined {
+  const [ccre] = reply.getcCREZScoresQuery;
+  if (!ccre) return undefined;
+  return {
+    ccreClass: ccre.ccre_group,
+    maxZScores: maxZScoreAssays.map(({ assay, field }) => ({ assay, score: ccre[field] ?? null })),
+  };
+}
 
 /** A z-score above which a signal counts as high. */
 const high = 1.64;

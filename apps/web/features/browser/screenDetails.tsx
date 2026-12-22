@@ -4,7 +4,7 @@ import type { AnyTrackModule } from "@weng-lab/genomebrowser";
 import { ccreBigBedDetails } from "@weng-lab/genomebrowser-tracks/ccre";
 import { geneDetails } from "@weng-lab/genomebrowser-tracks/gene";
 import type { ComponentProps } from "react";
-import { CcreClassProportions } from "./components/CcreClassProportions";
+import { CcreScreenClassification } from "./components/CcreScreenClassification";
 import { isCcreAccession, screenAssembly } from "./screenSearch";
 
 const screenUrl = "https://screen.wenglab.org";
@@ -13,8 +13,8 @@ const screenUrl = "https://screen.wenglab.org";
  * The track modules with gene and cCRE details that have a button, with SCREEN's logo across from
  * the gene's or cCRE's name, opening its SCREEN page, for an assembly SCREEN covers. A cCRE has the
  * button only when its name is a SCREEN accession, since a custom cCRE track's names may not be;
- * such a cCRE's details also show how SCREEN classifies it across biosamples. Every other module,
- * and every other assembly's, is left as it is.
+ * such a cCRE's details also show how SCREEN classifies it, across all biosamples and in each.
+ * Every other module, and every other assembly's, is left as it is.
  */
 export function withScreenDetails<Modules extends readonly AnyTrackModule[]>(
   modules: Modules,
@@ -41,7 +41,7 @@ export function withScreenDetails<Modules extends readonly AnyTrackModule[]>(
       <Stack spacing={3}>
         <LinkedCcreDetails {...props} />
         {isCcreAccession(props.item.name) && (
-          <CcreClassProportions assembly={assembly!} accession={props.item.name} />
+          <CcreScreenClassification assembly={assembly!} accession={props.item.name} />
         )}
       </Stack>
     );

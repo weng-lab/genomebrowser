@@ -145,7 +145,17 @@ const core = (biosample: string, [dnase, h3k4me3, h3k27ac, ctcf]: number[], boun
   zScore(biosample, "CTCF", ctcf, boundByTf),
 ];
 
-it("shows how SCREEN classifies a cCRE across the Core Collection's biosamples", async () => {
+/** What SCREEN's gateway says of a cCRE across all biosamples. */
+const agnostic = {
+  ccre_group: "pELS",
+  dnase_max_zscore: 4.123,
+  atac_max_zscore: null,
+  h3k4me3_max_zscore: -0.4,
+  h3k27ac_max_zscore: 3.05,
+  ctcf_max_zscore: 0.2,
+};
+
+it("shows how SCREEN classifies a cCRE across all biosamples, and the Core Collection's", async () => {
   const zscores = [
     // 1.5 kb from a TSS, high DNase and H3K27ac make a proximal enhancer; ATAC plays no part.
     ...core("liver", [3, 0, 2, 0]),
@@ -170,7 +180,9 @@ it("shows how SCREEN classifies a cCRE across the Core Collection's biosamples",
   ];
   const fetch = vi.fn<typeof globalThis.fetch>(async () =>
     Response.json({
-      data: { getcCREZScoresQuery: [{ midccre_nearestgenes: [{ distance: 1500 }], zscores }] },
+      data: {
+        getcCREZScoresQuery: [{ ...agnostic, midccre_nearestgenes: [{ distance: 1500 }], zscores }],
+      },
     }),
   );
   vi.stubGlobal("fetch", fetch);
@@ -178,7 +190,27 @@ it("shows how SCREEN classifies a cCRE across the Core Collection's biosamples",
   const page = await showDetails("hg38", "ccre-bigbed", ccre);
   await vi.waitFor(() => expect(page.querySelector("ul")).not.toBeNull());
 
-  const section = page.querySelector("section h3")!.closest("section")!;
+  // Its class across all biosamples comes first, a row per value, as SCREEN's table on its side.
+  const [agnosticSection, section] = [...page.querySelectorAll("section h3")].map((heading) =>
+    heading.closest("section")!,
+  );
+  expect(agnosticSection.querySelector("h3")!.textContent).toBe(
+    "Cell Type Agnostic Classification",
+  );
+  expect(
+    [...agnosticSection.querySelectorAll("tr")].map((row) => [
+      row.querySelector("th[scope=row]")!.textContent,
+      row.querySelector("td")!.textContent,
+    ]),
+  ).toEqual([
+    ["Classification", "Proximal Enhancer"],
+    ["DNase max-Z", "4.12"],
+    ["ATAC max-Z", "No data"],
+    ["H3K4me3 max-Z", "-0.40"],
+    ["H3K27ac max-Z", "3.05"],
+    ["CTCF max-Z", "0.20"],
+  ]);
+
   expect(section.querySelector("h3")!.textContent).toBe(
     "Classification Proportions, Core Collection",
   );
@@ -205,7 +237,7 @@ it("asks signed-out users to sign in to see a cCRE's classes, and says when they
   const signedOut = await showDetails("hg38", "ccre-bigbed", ccre);
   await vi.waitFor(() =>
     expect(signedOut.querySelector("output")?.textContent).toBe(
-      "Sign in to see how SCREEN classifies this cCRE in each biosample.",
+      "Sign in to see how SCREEN classifies this cCRE.",
     ),
   );
 
@@ -219,6 +251,20 @@ it("asks signed-out users to sign in to see a cCRE's classes, and says when they
       "SCREEN's classifications could not be loaded.",
     ),
   );
+});
+
+it("says when SCREEN has no classifications for a cCRE", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ data: { getcCREZScoresQuery: [] } })),
+  );
+  const unknown = await showDetails("hg38", "ccre-bigbed", ccre);
+  await vi.waitFor(() =>
+    expect(unknown.querySelector("output")?.textContent).toBe(
+      "SCREEN has no classifications for this cCRE.",
+    ),
+  );
+  expect(unknown.querySelector("h3")).toBeNull();
 });
 
 it("shows no SCREEN classes where the app has no key for SCREEN, or for a custom cCRE's name", async () => {

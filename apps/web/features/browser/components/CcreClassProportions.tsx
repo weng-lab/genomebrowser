@@ -1,18 +1,11 @@
-import { lazy, Suspense, useId, useMemo } from "react";
+import { lazy, Suspense, useId } from "react";
 import Box from "@mui/material/Box";
 import LinearProgress from "@mui/material/LinearProgress";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { ColorDot } from "../../../shared/ui/ColorDot";
 import { StatusMessage } from "../../../shared/ui/StatusMessage";
-import {
-  ccreClasses,
-  ccreZScoresQuery,
-  coreCollectionClasses,
-  type CcreClass,
-  type CcreZScoresReply,
-} from "../ccreActivity";
-import { useScreenQuery } from "../screenQuery";
+import { ccreClasses, type CcreClass } from "../ccreActivity";
 
 // The plotting library is large, so it loads only once a cCRE's details are shown.
 const ProportionsBar = lazy(() =>
@@ -29,35 +22,23 @@ const title = "Classification Proportions, Core Collection";
 
 /**
  * How SCREEN classifies a cCRE across the Core Collection's biosamples, as the bar on its page
- * shows it, with each class's count beside it. Signed-out users are asked to sign in, and it
- * shows nothing where the app has no key for SCREEN.
+ * shows it, with each class's count beside it. Without `counts`, it shows the bar loading.
  */
 export function CcreClassProportions({
-  assembly,
-  accession,
+  counts,
 }: {
-  /** SCREEN's name for the assembly, such as `GRCh38`. */
-  assembly: string;
-  accession: string;
+  /** How many Core Collection biosamples put the cCRE in each class. */
+  counts?: Record<CcreClass, number>;
 }) {
   const heading = useId();
-  const lookup = useScreenQuery<CcreZScoresReply>(ccreZScoresQuery, { assembly, accession });
-  const reply = lookup.status === "loaded" ? lookup.data : undefined;
-  const counts = useMemo(() => reply && coreCollectionClasses(reply), [reply]);
   const total = counts ? Object.values(counts).reduce((sum, count) => sum + count, 0) : 0;
-  // Without SCREEN's key, the app shows nothing from SCREEN rather than an error to fix.
-  if (lookup.status === "unavailable") return null;
 
   return (
     <Stack component="section" aria-labelledby={heading} spacing={1.5}>
       <Typography id={heading} variant="subtitle2" component="h3">
         {title}
       </Typography>
-      {lookup.status === "signed-out" ? (
-        <StatusMessage message="Sign in to see how SCREEN classifies this cCRE in each biosample." />
-      ) : lookup.status === "failed" ? (
-        <StatusMessage tone="error" message="SCREEN's classifications could not be loaded." />
-      ) : lookup.status === "loaded" && total === 0 ? (
+      {counts && total === 0 ? (
         <StatusMessage message="No Core Collection biosample has data for this cCRE." />
       ) : (
         <>
