@@ -138,15 +138,13 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
                       minWidth: 0,
                     }}
                   >
+                    {/* noWrap, not the same styles in sx, so a host theme can style text it
+                        clips: one that trims text to its baseline pads noWrap text so commas'
+                        tails aren't cut off into periods. */}
                     <Typography
                       variant="body2"
-                      sx={{
-                        fontWeight: 600,
-                        fontVariantNumeric: "tabular-nums",
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
+                      noWrap
+                      sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}
                     >
                       {coordinates}
                     </Typography>
