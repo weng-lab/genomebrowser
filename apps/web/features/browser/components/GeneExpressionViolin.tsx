@@ -33,7 +33,8 @@ const plotHeight = (rows: number) => axisHeight + rows * rowHeight + bottomPaddi
  * A gene's expression in each tissue as SCREEN's violin plot first shows it, without SCREEN's
  * controls: each experiment's mean TPM, total RNA-seq on GRCh38, tissues with the highest TPM
  * first, one violin to a row, all in view. Hovering a point names its experiment. Screen readers
- * get each tissue's median and highest TPM instead. Signed-out users are asked to sign in.
+ * get each tissue's median and highest TPM instead. Signed-out users are asked to sign in, and it
+ * shows nothing where the app has no key for SCREEN.
  */
 export function GeneExpressionViolin({
   assembly,
@@ -70,6 +71,8 @@ export function GeneExpressionViolin({
     [tissues],
   );
   const experiments = tissues?.reduce((sum, { samples }) => sum + samples.length, 0) ?? 0;
+  // Without SCREEN's key, the app shows nothing from SCREEN rather than an error to fix.
+  if (lookup.status === "unavailable") return null;
 
   return (
     <Stack component="section" aria-labelledby={heading} spacing={1.5}>

@@ -46,16 +46,19 @@ const tissueColors: Partial<Record<string, string>> = {
 /** SCREEN's color for a tissue it has none for. */
 const missingTissueColor = "#000000";
 
-/** The gateway's reply to {@link geneExpressionQuery}. */
+/** The gateway's reply to {@link geneExpressionQuery}, whose fields GraphQL may leave null. */
 export type GeneExpressionReply = {
   gene_dataset: {
     accession: string;
-    biosample: string;
-    tissue: string;
-    assay_term_name: string;
-    gene_quantification_files: { quantifications: { tpm: number }[] }[];
+    biosample: string | null;
+    tissue: string | null;
+    assay_term_name: string | null;
+    gene_quantification_files: { quantifications: { tpm: number | null }[] | null }[] | null;
   }[];
 };
+
+/** What a tissue is called when SCREEN doesn't name one, as SCREEN shows it. */
+const unknownTissue = "NA";
 
 /** Every RNA-seq experiment SCREEN has, with each replicate's TPM for one gene. */
 export const geneExpressionQuery = `
@@ -107,14 +110,16 @@ export function tissueExpression(reply: GeneExpressionReply, assembly: string): 
   const tissues = new Map<string, ExpressionSample[]>();
   for (const experiment of reply.gene_dataset) {
     if (assembly === "GRCh38" && experiment.assay_term_name !== "total RNA-seq") continue;
-    const tpms = experiment.gene_quantification_files.flatMap(({ quantifications }) =>
-      quantifications.length ? [quantifications[0].tpm] : [],
-    );
+    const tpms = (experiment.gene_quantification_files ?? []).flatMap(({ quantifications }) => {
+      const tpm = quantifications?.[0]?.tpm;
+      return typeof tpm === "number" ? [tpm] : [];
+    });
     if (!tpms.length) continue;
     const tpm = tpms.reduce((sum, value) => sum + value, 0) / tpms.length;
-    const samples = tissues.get(experiment.tissue) ?? [];
-    samples.push({ accession: experiment.accession, biosample: experiment.biosample, tpm });
-    tissues.set(experiment.tissue, samples);
+    const tissue = experiment.tissue ?? unknownTissue;
+    const samples = tissues.get(tissue) ?? [];
+    samples.push({ accession: experiment.accession, biosample: experiment.biosample ?? "", tpm });
+    tissues.set(tissue, samples);
   }
   return [...tissues]
     .map(([tissue, samples]) => {

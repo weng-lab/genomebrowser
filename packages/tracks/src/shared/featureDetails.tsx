@@ -19,6 +19,8 @@ export function DetailsFields({ rows }: { rows: readonly DetailsField[] }) {
     >
       {rows.map(
         ({ label, value }) =>
+          // Untyped data, such as a parsed file's, can leave a value missing.
+          value &&
           value.length > 0 && (
             <Box key={`${label}:${String(value)}`} sx={{ display: "contents" }}>
               <Typography component="dt" variant="body2" color="text.secondary">

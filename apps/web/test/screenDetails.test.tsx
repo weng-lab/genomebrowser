@@ -315,6 +315,10 @@ it("shows a gene's expression in each tissue, highest first, as SCREEN first plo
           // An experiment without a TPM for the gene is left out.
           experiment("ENCSR000005", "lung", [undefined]),
           experiment("ENCSR000006", "brain", [2]),
+          // GraphQL may leave fields null: a tissue SCREEN doesn't name shows as NA,
+          { ...experiment("ENCSR000007", "lung", [1]), tissue: null },
+          // and an experiment without quantification files is left out.
+          { ...experiment("ENCSR000008", "lung", [3]), gene_quantification_files: null },
         ],
       },
     }),
@@ -327,13 +331,14 @@ it("shows a gene's expression in each tissue, highest first, as SCREEN first plo
   const section = page.querySelector("section h3")!.closest("section")!;
   expect(section.querySelector("h3")!.textContent).toBe("Gene Expression by Tissue");
   expect(section.textContent).toContain(
-    "Total RNA-seq TPM in 4 experiments, each the mean of its replicates",
+    "Total RNA-seq TPM in 5 experiments, each the mean of its replicates",
   );
   // What screen readers get in place of the plot.
   expect([...section.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
     "liver: 1 experiment, median 20.0 TPM, highest 20.0 TPM",
     "blood: 2 experiments, median 3.0 TPM, highest 5.0 TPM",
     "brain: 1 experiment, median 2.0 TPM, highest 2.0 TPM",
+    "NA: 1 experiment, median 1.0 TPM, highest 1.0 TPM",
   ]);
   // The relay runs the lookup it knows by this name, for the gene's unversioned Ensembl ID.
   const [url, init] = fetch.mock.calls[0];
@@ -343,9 +348,18 @@ it("shows a gene's expression in each tissue, highest first, as SCREEN first plo
   expect(sent.variables).toEqual({ assembly: "GRCh38", gene_id: "ENSG00000185591" });
 });
 
-it("shows no expression for a gene without an Ensembl ID, such as a RefSeq gene", async () => {
-  const fetch = vi.fn<typeof globalThis.fetch>();
+it("shows no expression for a gene without an Ensembl ID, or where the app has no SCREEN key", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({ message: "Search is not configured" }, { status: 503 }),
+  );
   vi.stubGlobal("fetch", fetch);
+  const unconfigured = await showDetails("hg38", "gene", sp1);
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  await act(async () => {});
+  expect(unconfigured.querySelector("h3")).toBeNull();
+  expect(unconfigured.querySelector("h2")!.textContent).toContain("SP1");
+
+  fetch.mockClear();
   const refSeq = { ...sp1, feature: { ...sp1.feature, geneId: "NM_138473.3" } };
 
   const page = await showDetails("hg38", "gene", refSeq);
