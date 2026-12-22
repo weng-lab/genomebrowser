@@ -14,7 +14,10 @@ import {
   type Collection,
   type MovedTracks,
   type NewTrack,
+  type RemovedTracks,
+  type Restored,
   type TrackEntry,
+  type Trash,
 } from "../schema";
 
 /**
@@ -44,10 +47,27 @@ export type CollectionsAccountApp = {
   /** Add to the end of a collection, or of the default collection when none is named. */
   addTracks(id: string | undefined, tracks: NewTrack[]): Promise<CommandOutcome<AddedTracks>>;
   moveTracks(from: string, to: string, trackIds: string[]): Promise<CommandOutcome<MovedTracks>>;
+  /** Move a collection, with its tracks, to Recently deleted. */
+  deleteCollection(id: string): Promise<CommandOutcome<void>>;
+  /** Move tracks of a collection to Recently deleted. */
+  removeTracks(id: string, trackIds: string[]): Promise<CommandOutcome<RemovedTracks>>;
+  /** What the user deleted for the assembly and can still restore. */
+  trash(): Promise<Trash>;
+  /** Bring deleted collections and tracks back where they were. */
+  restore(items: {
+    collectionIds: string[];
+    trackIds: string[];
+  }): Promise<CommandOutcome<Restored>>;
 };
 
 /** A collection or Library track an agent named, as `read` found it, ready to add. */
-export type NamedTrack = { id: string; entry: TrackEntry; library: boolean };
+export type NamedTrack = {
+  id: string;
+  entry: TrackEntry;
+  library: boolean;
+  /** The collection that holds it. */
+  collection: { id: string; name: string };
+};
 
 export function defineAccountCommand<Params extends z.ZodObject, Result extends z.ZodObject>(
   command: Omit<GenericAccountCommand<CollectionsAccountApp, Params, Result>, "target">,

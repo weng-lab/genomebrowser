@@ -41,6 +41,16 @@ export function AgentChat({ sessionId, signal, connected }: ChatProps) {
   );
 }
 
+/** The message box's label: what the agent waits for, if anything. */
+function messageLabel(pending: ReturnType<typeof openInteractions>) {
+  const request = pending[0]?.request;
+  if (!request) return "Message the agent";
+  if (request.allowFreeform !== false) return "Answer the agent";
+  return request.kind === "approval"
+    ? "Approve or deny the request above"
+    : "Choose an answer above";
+}
+
 function Conversation({
   sessionId,
   signal,
@@ -70,6 +80,8 @@ function Conversation({
   const [draft, setDraft] = useState("");
   const transcript = useRef<HTMLDivElement>(null);
   const pending = openInteractions(agent.view).filter((item) => item.answer === undefined);
+  // A question answered only with its buttons, such as approving a removal, takes no message.
+  const choosing = pending[0]?.request.allowFreeform === false;
   // Ending the conversation for New conversation is neither a run nor a time to send.
   const [restarting, setRestarting] = useState(false);
   const busy = agent.status !== "idle" || restarting;
@@ -125,7 +137,7 @@ function Conversation({
 
   async function submitMessage() {
     const message = draft.trim();
-    if (!message || busy || !connected || signal.aborted) return;
+    if (!message || busy || choosing || !connected || signal.aborted) return;
     setFailure(undefined);
     setDraft("");
     try {
@@ -238,11 +250,11 @@ function Conversation({
 
       <Box component="form" onSubmit={handleSubmit}>
         <TextField
-          label={pending.length ? "Answer the agent" : "Message the agent"}
+          label={messageLabel(pending)}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}
-          disabled={!connected || busy}
+          disabled={!connected || busy || choosing}
           multiline
           minRows={2}
           maxRows={5}
@@ -252,7 +264,7 @@ function Conversation({
             type="submit"
             size="small"
             variant="primary"
-            disabled={!connected || busy || !draft.trim()}
+            disabled={!connected || busy || choosing || !draft.trim()}
           >
             Send
           </Button>

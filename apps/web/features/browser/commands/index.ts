@@ -1,6 +1,7 @@
 import { addTracksFromUrls } from "./addTracksFromUrls";
 import { exportImage } from "./exportImage";
 import { listTracks } from "./listTracks";
+import { removeTracks } from "./removeTracks";
 import { setRegion } from "./setRegion";
 import { setTrackMetadata } from "./setTrackMetadata";
 import { sortTracks } from "./sortTracks";
@@ -16,6 +17,7 @@ export const browserCommands = [
   addTracksFromUrls,
   listTracks,
   setTrackMetadata,
+  removeTracks,
 ] as const;
 
 export type { BrowserCommandApp } from "./define";

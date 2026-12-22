@@ -17,7 +17,7 @@ export async function findTracks(
   const wanted = [...new Set(ids)];
   // The user's track IDs are UUIDs; any other ID can only name a Library track.
   const fromLibrary = wanted.filter((id) => !collectionTrackIdSchema.safeParse(id).success);
-  const shelved = new Set(libraryCollections(assembly).map(({ id }) => id));
+  const shelved = new Map(libraryCollections(assembly).map(({ id, name }) => [id, name]));
   const opened = [...new Set(fromLibrary.map((id) => id.split("::")[0]))].filter((id) =>
     shelved.has(id),
   );
@@ -26,10 +26,13 @@ export async function findTracks(
     fromLibrary.length < wanted.length ? collections() : [],
   ]);
   const found = new Map<string, Omit<NamedTrack, "id">>();
-  for (const { tracks } of library)
-    for (const { id, entry } of tracks) found.set(id, { entry, library: true });
-  for (const { tracks } of mine)
-    for (const { id, entry } of tracks) found.set(id, { entry, library: false });
+  for (const [index, { tracks }] of library.entries()) {
+    const collection = { id: opened[index], name: shelved.get(opened[index])! };
+    for (const { id, entry } of tracks) found.set(id, { entry, library: true, collection });
+  }
+  for (const { id: collectionId, name, tracks } of mine)
+    for (const { id, entry } of tracks)
+      found.set(id, { entry, library: false, collection: { id: collectionId, name } });
   const missing = wanted.filter((id) => !found.has(id));
   if (missing.length > 0)
     return {

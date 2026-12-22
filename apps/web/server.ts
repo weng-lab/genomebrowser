@@ -21,6 +21,7 @@ import {
 import { controlCommands } from "./features/mcp/commands";
 import type { AgentAccount } from "./features/mcp/server/access";
 import { readCommandCredential } from "./features/mcp/server/credential";
+import { removalApprovalHeader } from "./features/mcp/removalApproval";
 import { createMcpEndpoint, type McpCaller } from "./features/mcp/server/mcp";
 import { createCommandRelay, type CommandRelay } from "./features/mcp/server/relay";
 import { agentRedisNamespace } from "./platform/server/deployment";
@@ -200,7 +201,8 @@ async function authenticateMcpRequest(request: Request): Promise<McpCaller | nul
   // Only Eve holds session credentials, so they act for the agent panel.
   if (bearer?.startsWith("gbmcp_")) {
     const principal = await readCommandCredential(bearer);
-    return principal && { ...principal, agent: "panel" };
+    const approvedBy = request.headers.get(removalApprovalHeader);
+    return principal && { ...principal, agent: "panel", ...(approvedBy && { approvedBy }) };
   }
   const userId = await clerkAgentIdentity.userId();
   return userId ? { userId, agent: "external" } : null;
