@@ -22,11 +22,17 @@ const ViolinPlot = lazy(() =>
 
 const formatTpm = (tpm: number) => tpm.toFixed(1);
 
+// The plot lays each tissue's violin in a 26 px row under a 56 px value axis, with 12 px below,
+// and scrolls rows that don't fit its height, so it's given room for every row.
+const rowHeight = 26;
+const axisAndPadding = 56 + 12;
+const loadingHeight = 200;
+
 /**
- * A gene's expression in each tissue as SCREEN's violin plot first shows it, standing upright
- * without SCREEN's controls: each experiment's mean TPM, total RNA-seq on GRCh38, tissues with
- * the highest TPM first. Hovering a point names its experiment. Screen readers get each tissue's
- * median and highest TPM instead. Signed-out users are asked to sign in.
+ * A gene's expression in each tissue as SCREEN's violin plot first shows it, without SCREEN's
+ * controls: each experiment's mean TPM, total RNA-seq on GRCh38, tissues with the highest TPM
+ * first, one violin to a row, all in view. Hovering a point names its experiment. Screen readers
+ * get each tissue's median and highest TPM instead. Signed-out users are asked to sign in.
  */
 export function GeneExpressionViolin({
   assembly,
@@ -83,14 +89,20 @@ export function GeneExpressionViolin({
               {experiments === 1 ? "experiment" : "experiments"}, each the mean of its replicates
             </Typography>
           )}
-          <Box aria-hidden sx={{ height: 400, minWidth: 0 }}>
+          <Box
+            aria-hidden
+            sx={{
+              height: tissues ? axisAndPadding + tissues.length * rowHeight : loadingHeight,
+              minWidth: 0,
+            }}
+          >
             <Suspense fallback={<LinearProgress />}>
               <ViolinPlot
                 distributions={distributions ?? []}
                 loading={!distributions}
                 axisLabel={`${geneName} Expression: TPM`}
-                orientation="vertical"
-                labelOrientation="leftDiagonal"
+                orientation="horizontal"
+                labelOrientation="horizontal"
                 violinProps={{ bandwidth: "scott", showAllPoints: true, jitter: 10 }}
                 crossProps={{ outliers: "all" }}
                 pointTooltipBody={pointTooltip}
