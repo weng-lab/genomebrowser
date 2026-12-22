@@ -1,9 +1,12 @@
 import { readdirSync } from "node:fs";
 import { validateTrackCollection } from "@weng-lab/genomebrowser";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
+import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { gnomadDatasetUrls } from "@weng-lab/genomebrowser-tracks/gnomad";
 import { describe, expect, it } from "vitest";
 import { urlTrackTypeSchema } from "../features/browser/urlTrackTypes";
+import { browserSnapshotSchema } from "../features/browser/snapshot";
+import { trackEntrySchema } from "../features/collections/schema";
 import {
   libraryCollections,
   libraryTrackSetTitle,
@@ -49,6 +52,75 @@ describe("Library", () => {
         description,
         trackCount: read.tracks.length,
       });
+    }
+  });
+
+  it("offers Conservation as an hg38 set and Layered H3K27ac as one Library track", async () => {
+    const ids = ["cons100way", "wgEncodeReg4MarkH3k27ac"];
+    expect(libraryCollections("hg38").filter(({ id }) => ids.includes(id))).toMatchObject([
+      { name: "Conservation", group: { id: "ucsc" }, trackCount: 2 },
+      { name: "Layered ENCODE4 H3K27ac", group: { id: "ucsc" }, trackCount: 1 },
+    ]);
+    expect(libraryCollections("mm10").some(({ id }) => ids.includes(id))).toBe(false);
+    const conservation = await readLibraryCollection(ids[0]);
+    expect(conservation.tracks.map(({ id }) => id)).toEqual([
+      "cons100way::phyloP100way",
+      "cons100way::phastCons100way",
+    ]);
+    expect(conservation.tracks.map(({ entry }) => entry.config.defaultRange)).toEqual([
+      { min: -0.5, max: 4 },
+      { min: 0, max: 1 },
+    ]);
+    expect(libraryTrackSetTitle(conservation.tracks.map(({ id }) => id))).toBe("Conservation");
+    const layered = await readLibraryCollection(ids[1]);
+    expect(libraryTrackSetTitle(layered.tracks.map(({ id }) => id))).toBeUndefined();
+    const { entry } = layered.tracks[0];
+    const { url, signal } = bigWigModule.configSchema.parse(entry.config);
+    if (!signal) throw new Error("The overlay needs its packaged signal configuration.");
+    const sources = [{ ...signal.primary, url }, ...signal.overlays];
+    expect(entry.type).toBe("bigwig");
+    expect(conservation.tracks.every(({ entry }) => entry.type === "bigwig")).toBe(true);
+    expect(sources).toHaveLength(55);
+    expect(new Set(sources.map(({ id }) => id)).size).toBe(55);
+    expect(new Set(sources.map(({ label }) => label)).size).toBe(38);
+    expect(
+      sources
+        .filter(({ defaultSelected }) => defaultSelected)
+        .map(({ label, category }) => [label, category]),
+    ).toEqual(
+      ["Blood", "Brain", "Kidney", "Liver", "Muscle"].map((organ) => [
+        organ,
+        "Tissue and Primary Cell",
+      ]),
+    );
+    expect(trackFile(entry)).toBe(
+      trackFile({
+        ...entry,
+        config: { ...entry.config, signal: { ...signal, selectedSources: [] } },
+      }),
+    );
+    expect(trackFile(entry)).not.toBe(
+      trackFile({ type: "bigwig", config: { url: entry.config.url } }),
+    );
+    expect(urlTrackTypeSchema.safeParse("bigwig-signal").success).toBe(false);
+    const previewTrack = {
+      ...entry,
+      type: "bigwig-signal",
+      config: { assembly: "hg38", sources, selectedSources: [], defaultHeight: 50 },
+    };
+    const updated = { type: "bigwig", config: { url, signal: { ...signal, selectedSources: [] } } };
+    expect(trackEntrySchema.parse(previewTrack)).toMatchObject(updated);
+    const savedTracks = browserSnapshotSchema.shape.tracks.parse([
+      { ...previewTrack, base: { ...entry.base, id: "overlay" }, source: "host" },
+    ]);
+    expect(bigWigModule.validate(savedTracks[0])).toMatchObject(updated);
+    const urls = [
+      "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phyloP100way/hg38.phyloP100way.bw",
+      "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phastCons100way/hg38.phastCons100way.bw",
+      sources[0].url,
+    ];
+    for (const url of urls) {
+      await expect(findLibraryOnlyTrack(new URL(url), "hg38")).resolves.toBeUndefined();
     }
   });
 

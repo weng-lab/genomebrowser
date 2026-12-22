@@ -66,6 +66,7 @@ const settingsFixtures: Record<
     },
     contract: { kind: "fixed", validHeight: 100 },
   },
+
   bulkbed: {
     input: {
       base: { id: "bulkbed", title: "BulkBed", height: 24 },

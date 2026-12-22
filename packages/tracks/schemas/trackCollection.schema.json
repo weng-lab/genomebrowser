@@ -163,6 +163,17 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "defaultRange": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    }
+                  },
                   "yRange": {
                     "type": "object",
                     "properties": {
@@ -174,6 +185,10 @@
                       }
                     }
                   },
+                  "negativeColor": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
                   "showClampIndicators": {
                     "default": true,
                     "type": "boolean"
@@ -182,6 +197,103 @@
                     "default": "#ff0000",
                     "type": "string",
                     "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "signal": {
+                    "type": "object",
+                    "properties": {
+                      "assembly": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "primary": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "category": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "color": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "defaultSelected": {
+                            "default": true,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["id", "label", "color"]
+                      },
+                      "overlays": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "category": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "color": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-f]{6}$"
+                            },
+                            "defaultSelected": {
+                              "default": true,
+                              "type": "boolean"
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            }
+                          },
+                          "required": ["id", "label", "color", "url"]
+                        }
+                      },
+                      "selectedSources": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "defaultHeight": {
+                        "default": 50,
+                        "type": "number",
+                        "minimum": 20
+                      }
+                    },
+                    "required": ["assembly", "primary"]
+                  },
+                  "graphType": {
+                    "type": "string",
+                    "enum": ["bar", "points"]
+                  },
+                  "windowing": {
+                    "type": "string",
+                    "enum": ["mean", "max", "min", "extrema"]
+                  },
+                  "smoothing": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16
+                  },
+                  "referenceLine": {
+                    "type": "number"
                   },
                   "twoBitUrl": {
                     "type": "string",
@@ -348,6 +460,17 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "defaultRange": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    }
+                  },
                   "yRange": {
                     "type": "object",
                     "properties": {
@@ -359,6 +482,10 @@
                       }
                     }
                   },
+                  "negativeColor": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$"
+                  },
                   "showClampIndicators": {
                     "default": true,
                     "type": "boolean"
@@ -367,6 +494,103 @@
                     "default": "#ff0000",
                     "type": "string",
                     "pattern": "^#[0-9a-f]{6}$"
+                  },
+                  "signal": {
+                    "type": "object",
+                    "properties": {
+                      "assembly": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "primary": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "category": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "color": {
+                            "type": "string",
+                            "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          "defaultSelected": {
+                            "default": true,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["id", "label", "color"]
+                      },
+                      "overlays": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "label": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "category": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "color": {
+                              "type": "string",
+                              "pattern": "^#[0-9a-f]{6}$"
+                            },
+                            "defaultSelected": {
+                              "default": true,
+                              "type": "boolean"
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            }
+                          },
+                          "required": ["id", "label", "color", "url"]
+                        }
+                      },
+                      "selectedSources": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "defaultHeight": {
+                        "default": 50,
+                        "type": "number",
+                        "minimum": 20
+                      }
+                    },
+                    "required": ["assembly", "primary"]
+                  },
+                  "graphType": {
+                    "type": "string",
+                    "enum": ["bar", "points"]
+                  },
+                  "windowing": {
+                    "type": "string",
+                    "enum": ["mean", "max", "min", "extrema"]
+                  },
+                  "smoothing": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16
+                  },
+                  "referenceLine": {
+                    "type": "number"
                   }
                 },
                 "required": ["url"],
