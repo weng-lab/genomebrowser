@@ -316,6 +316,15 @@ it.each(forms)("hides the $name files where the host edits them itself", ({ labe
   expect(field("Title")).toBeDefined();
 });
 
+it.each([
+  { files: "shown", showSources: true, heading: "BAM source" },
+  { files: "hidden", showSources: false, heading: "Zoom limit" },
+])("heads the BAM window limit $heading with its files $files", ({ showSources, heading }) => {
+  renderForm({ module: bamModule, config: { url: kept, indexUrl: kept } }, showSources);
+  const section = field("Maximum window (bp)")?.closest("fieldset");
+  expect(section?.querySelector("legend")?.textContent).toBe(heading);
+});
+
 it.each(forms.map(({ module, config }) => ({ type: module.type, module, config })))(
   "offers $type settings outside a browser without what only a browser can do",
   (form) => {

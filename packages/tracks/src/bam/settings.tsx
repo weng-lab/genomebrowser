@@ -29,7 +29,7 @@ const validateSectionHeight = (value: number) =>
     : "Enter an integer from 10 to 1000.";
 
 export function BamSettings(settings: TrackSettingsProps<BamConfig, BamRecord>) {
-  const { track, updateTrack } = settings;
+  const { track, updateTrack, showSources = true } = settings;
   const config = track.config;
   // Track patches are shallow, so nested groups are sent whole.
   const updateStrandColors = (strandColors: Partial<BamConfig["strandColors"]>) =>
@@ -205,8 +205,8 @@ export function BamSettings(settings: TrackSettingsProps<BamConfig, BamRecord>) 
                 : undefined
         }
       />
-      <TrackSettingsSection title="BAM source">
-        {settings.showSources !== false && (
+      <TrackSettingsSection title={showSources ? "BAM source" : "Zoom limit"}>
+        {showSources && (
           <TrackSettingsFieldGrid>
             <TrackSettingsFullRow>
               <TrackSettingsUrlField
