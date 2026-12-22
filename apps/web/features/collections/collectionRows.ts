@@ -1,4 +1,4 @@
-import { typesOfSameFormat } from "../browser/urlTracks";
+import { typesToSwap } from "../browser/urlTracks";
 import type { UrlTrackType } from "../browser/urlTrackTypes";
 import { trackUrls } from "../browser/trackUrls";
 import type { TrackEntry } from "./schema";
@@ -14,8 +14,8 @@ function entrySource({ config }: TrackEntry) {
 }
 
 /**
- * One of the user's collection tracks as the table edits it. Its type can change to another that
- * reads the same format; while one is being checked, or was refused, the row shows it as
+ * One of the user's collection tracks as the table edits it. Its type can change to the others
+ * `typesToSwap` gives; while one is being checked, or was refused, the row shows it as
  * `changingTo`.
  */
 export function savedTableRow(
@@ -28,7 +28,7 @@ export function savedTableRow(
     id,
     title,
     type: trackKind(changingTo ?? entry.type).kind,
-    types: typesOfSameFormat(entry.type).map((type) => ({ type, label: trackKind(type).kind })),
+    types: typesToSwap(entry.type),
     fileType,
     display: entry.base.display,
     displays: entryDisplays(entry),

@@ -431,8 +431,8 @@ function PasteStep({
       <Typography variant="body2" color="text.secondary">
         Paste hosted file URLs or UCSC track lines, one per line, or cells copied from a spreadsheet
         whose first row names the columns, starting with URL. Or upload a .txt, .tsv, .csv, or .xlsx
-        file of them. BigWig, BigBed, BigGenePred, BAM, dynseq, and methylC files can be added; you
-        can review each track before adding.
+        file of them. BigWig, BigBed, and BAM files can be added, bigGenePred, dynseq, and methylC
+        among them; you can review each track before adding.
       </Typography>
       <Typography variant="body2" color="text.secondary">
         In a track line or a spreadsheet&apos;s URL cell, a track that reads several files names the

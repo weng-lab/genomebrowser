@@ -17,7 +17,6 @@ import { TextField } from "../../../shared/ui/TextField";
 import {
   headerBedPreset,
   referenceSequenceUrl,
-  requestType,
   type RequestFile,
   type TrackRequest,
 } from "../../browser/urlTracks";
@@ -25,8 +24,8 @@ import {
   bigBedPresetSchema,
   trackFileLabels,
   typeFiles,
+  urlTrackFileTypes,
   urlTrackTypeLabels,
-  urlTrackTypeSchema,
   type BigBedPreset,
   type TrackFileName,
   type UrlTrackType,
@@ -34,7 +33,14 @@ import {
 import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
 import type { RowStatus } from "../tableRows";
 import { entryTrack, type RowEdit, type SettingsUpdate } from "../trackEdits";
-import { invalidMetadata, rowEntry, rowStatus, rowType, type UploadRow } from "../uploadRows";
+import {
+  invalidMetadata,
+  offeredTypes,
+  rowEntry,
+  rowStatus,
+  rowType,
+  type UploadRow,
+} from "../uploadRows";
 import { RowPanel } from "./RowPanel";
 import { TrackSettingsForm } from "./TrackSettingsForm";
 
@@ -72,6 +78,7 @@ export function UploadRowPanel({
   const stored = useMemo(() => metadataRows(request.metadata), [request.metadata]);
   const status = rowStatus(row, assembly);
   const type = rowType(row);
+  const types = offeredTypes(row);
   const header = useHeaderPreset(request.url ?? "", assembly, type === "bigbed");
   const preset = request.bedSchema ?? (header === "reading" ? undefined : header);
   // The same track until the row changes, as a form drops what's typed for a new one.
@@ -85,7 +92,6 @@ export function UploadRowPanel({
         track && (
           <TrackSettingsForm
             track={track}
-            typeLabel={type ? urlTrackTypeLabels[type] : track.type}
             others={others}
             showSources={false}
             onUpdate={onUpdate}
@@ -107,10 +113,19 @@ export function UploadRowPanel({
           alignItems: "start",
         }}
       >
-        <TypeField request={request} onEdit={onEdit} />
+        <SelectField<UrlTrackType | "">
+          label="Type"
+          value={type ?? ""}
+          options={types.map((value) => ({
+            value,
+            label: urlTrackTypeLabels[value],
+            group: urlTrackFileTypes[value],
+          }))}
+          disabled={types.length === 1}
+          onChange={(value) => onEdit({ type: value || undefined })}
+        />
         {type === "bigbed" ? (
           <SelectField<BigBedPreset | "">
-            native
             label="BED columns"
             value={request.bedSchema ?? ""}
             emptyOption={headerChoice(header)}
@@ -170,30 +185,6 @@ function Problem({
         </Button>
       )}
     </Box>
-  );
-}
-
-/** The track's type, or the choice the files make. */
-function TypeField({
-  request,
-  onEdit,
-}: {
-  request: TrackRequest;
-  onEdit: (edit: RowEdit) => void;
-}) {
-  const inferred = request.type === undefined ? requestType(request) : undefined;
-  return (
-    <SelectField
-      native
-      label="Type"
-      value={request.type ?? ""}
-      emptyOption={inferred ? `From the files: ${urlTrackTypeLabels[inferred]}` : "Choose a type"}
-      options={urlTrackTypeSchema.options.map((value) => ({
-        value,
-        label: urlTrackTypeLabels[value],
-      }))}
-      onChange={(value) => onEdit({ type: value || undefined })}
-    />
   );
 }
 

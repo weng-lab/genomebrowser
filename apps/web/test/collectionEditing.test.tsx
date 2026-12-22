@@ -192,7 +192,7 @@ it("changes a type's settings from a row's panel, on every selected track of tha
     );
   expect(changeAll()).toBeUndefined();
   for (const index of [0, 1, 2]) await select(index);
-  expect(changeAll()?.textContent).toBe("Change all 2 selected Signal tracks");
+  expect(changeAll()?.textContent).toBe("Change all 2 selected tracks of this type");
   await click(changeAll()!.querySelector("input"));
 
   await enter(field(panel(), "Minimum"), "0");
@@ -241,16 +241,16 @@ it("changes a track's type to another that reads its file, bringing each type's 
   expect(cell(0, "type").textContent).toBe("Regions");
 
   // Refused, the row says why, and the track stays as it was.
-  expect(await chooseInCell(0, "type", "Gene annotation")).toEqual([
+  expect(await chooseInCell(0, "type", "Genes (bigGenePred)")).toEqual([
     "Regions",
-    "Gene annotation",
+    "Genes (bigGenePred)",
     "cCREs",
   ]);
   await vi.waitFor(() => expect(titles()[0]).toBe("peaksType not changed"));
   expect(unsaved()?.textContent).toContain("1 track has a change that isn’t saved.");
   await openPanel(0);
   expect(panel().querySelector('[role="alert"]')?.textContent).toContain(
-    "This track’s file can’t show as Gene annotation. The BigBed file has 10 columns",
+    "This track’s file can’t show as Genes (bigGenePred). The BigBed file has 10 columns",
   );
   await click(button("Revert", panel()));
   expect(titles()[0]).toBe("peaks");
@@ -270,15 +270,60 @@ it("changes a track's type to another that reads its file, bringing each type's 
   expect(saved(0).config).not.toHaveProperty("bedSchema");
   expect(saved(0).config).not.toMatchObject({ rowHeight: 10 });
 
-  // Back again, it has the settings it had, without an Undo.
-  await chooseInCell(0, "type", "Regions");
+  // Back again, it has the settings it had, without an Undo. A cCRE file isn't offered as genes.
+  expect(await chooseInCell(0, "type", "Regions")).toEqual(["Regions", "cCREs"]);
   await vi.waitFor(() => expect(saved(0)).toEqual(regions("peaks", { Tissue: "Liver" })));
+});
+
+it("offers each track the types its file is likely to be, under the type of file they read", async () => {
+  const genes = { ...regions("genes"), type: "gene" };
+  await openCollection([signal("liver"), regions("peaks"), genes]);
+  const offered = async (index: number) => {
+    await click(cell(index, "type").querySelector("button"));
+    const list = await vi.waitFor(() => {
+      const found = document.querySelector('[role="listbox"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const items = [...list.children].map((item) => item.textContent);
+    // A heading can't be chosen, and leaves the list open.
+    await click(list.children[0]);
+    expect(document.querySelector('[role="listbox"]')).toBe(list);
+    await click(list.querySelector('[aria-selected="true"]'));
+    await vi.waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull());
+    return items;
+  };
+  expect(await offered(0)).toEqual(["BigWig", "Signal", "Base scores (dynseq)"]);
+  expect(await offered(1)).toEqual(["BigBed", "Regions", "Genes (bigGenePred)", "cCREs"]);
+  // A gene file would pass the cCRE check and draw wrong.
+  expect(await offered(2)).toEqual(["BigBed", "Regions", "Genes (bigGenePred)"]);
+  expect([0, 1, 2].map((index) => cell(index, "fileType").textContent)).toEqual([
+    "BigWig",
+    "BigBed",
+    "BigBed",
+  ]);
+  expect(server.trackEdits).toEqual([]);
+});
+
+it("saves a dropdown cell's choice made with Enter, whose key also reaches the grid", async () => {
+  await openCollection([signal("liver")]);
+  await click(cell(0, "display").querySelector("button"));
+  const dense = await vi.waitFor(() => {
+    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    const found = options.find((option) => option.textContent === "dense");
+    expect(found).toBeDefined();
+    return found!;
+  });
+  act(() => dense.focus());
+  await press(dense, "Enter");
+  await vi.waitFor(() => expect(cell(0, "display").textContent).toBe("dense"));
+  await vi.waitFor(() => expect(saved(0).base.display).toBe("dense"));
 });
 
 it("moves and copies no track while its type was refused", async () => {
   server.files.set(`${host}/peaks.bb`, bigBedWithColumns(10, 9));
   await openCollection([regions("peaks"), signal("liver")], "Heart study");
-  await chooseInCell(0, "type", "Gene annotation");
+  await chooseInCell(0, "type", "Genes (bigGenePred)");
   await vi.waitFor(() => expect(titles()[0]).toBe("peaksType not changed"));
 
   for (const [transfer, done] of [

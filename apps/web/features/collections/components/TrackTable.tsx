@@ -426,7 +426,7 @@ export function TrackTable({
           showColumnVerticalBorder={editable}
           isCellEditable={({ field, row, rowNode }) => {
             if (rowNode.type !== "leaf") return false;
-            if (field === "type") return row.types.length > 0;
+            if (field === "type") return row.types.length > 1;
             if (field === "display") return row.displays.length > 1;
             if (field === "height") return row.height !== undefined;
             // In groups, the grouping column shows the names, which doesn't edit.

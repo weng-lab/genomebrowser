@@ -129,7 +129,6 @@ function OwnTracks({ collectionId, ...given }: TracksProps & { collectionId: str
       <CollectionTrackPanel
         id={id}
         entry={entry}
-        typeLabel={row.track!.kind}
         status={row.status}
         others={others.length}
         onUpdate={(update, all) =>

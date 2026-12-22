@@ -7,12 +7,11 @@ import {
   bigBedPresetSchema,
   methylCChannelSchema,
   trackVisibilitySchema,
+  typeNamed,
   urlTrackTypeLabels,
-  urlTrackTypeSchema,
   type BigBedPreset,
   type ChannelColors,
   type MethylCChannel,
-  type UrlTrackType,
 } from "./urlTrackTypes";
 
 /** Tracks read from a table, with the rows that can't be tracks; or why the table can't be read. */
@@ -56,16 +55,6 @@ const typedHeader = /^(.*?)\s*\((text|number|true\/false)\)$/i;
 // object's prototype.
 const reservedNames = new Set([...builtInTrackFields, "__proto__"]);
 
-const types = new Map<string, UrlTrackType>([
-  ...urlTrackTypeSchema.options.flatMap((type): [string, UrlTrackType][] => [
-    [type, type],
-    [urlTrackTypeLabels[type].toLowerCase(), type],
-  ]),
-  // UCSC's name for gene files, as track lines use it. Its other names match the type IDs.
-  ["biggenepred", "gene"],
-  // cCRE files by the short name, as typed without the template's dropdown.
-  ["ccre", "ccre-bigbed"],
-]);
 const presets = new Map<string, BigBedPreset>(
   bigBedPresetSchema.options.flatMap((preset) => [
     [preset, preset],
@@ -84,8 +73,8 @@ const choices = (values: readonly string[]) => disjunction.format(values);
  * holding text without one. Each row below it is one track:
  *
  * - An empty cell leaves the choice to the file or the type, and gives the track no field.
- * - `Type` takes the Add tracks dialog's names, the type IDs, such as `bigwig`, UCSC's names,
- *   such as `bigGenePred`, or `cCRE`.
+ * - `Type` takes the names the app's tables show, such as `Signal`, or the type IDs, such as
+ *   `bigwig`.
  * - `URL` takes the track's files as `readFileList` reads them: the main file's URL, and others
  *   as `name=URL`, such as `index=URL`, or methylC's eight, such as `cpgPlus=URL`.
  * - `BAI index URL` takes an absolute HTTP or HTTPS URL, as `index=URL` in `URL` does.
@@ -185,7 +174,7 @@ function readRow(row: readonly string[], columns: readonly (Column | undefined)[
         indexUrl = cell;
         break;
       case "type": {
-        const type = types.get(cell.toLowerCase());
+        const type = typeNamed(cell);
         if (!type)
           return `Type "${cell}" isn't one of ${choices(Object.values(urlTrackTypeLabels))}.`;
         request.type = type;

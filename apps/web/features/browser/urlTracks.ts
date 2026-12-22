@@ -30,6 +30,7 @@ import {
   methylCFileChannels,
   trackFileLabels,
   typeFiles,
+  urlTrackFileTypes,
   urlTrackTypeLabels,
   urlTrackTypeSchema,
   type BigBedPreset,
@@ -163,27 +164,22 @@ const extensionTypes: [extension: string, type: UrlTrackType][] = [
   [".bam", "bam"],
 ];
 
-// The format of each type's main file, which its extension names.
-const mainFormats: Record<UrlTrackType, UrlTrackType | undefined> = {
-  bigwig: "bigwig",
-  dynseq: "bigwig",
-  bigbed: "bigbed",
-  gene: "bigbed",
-  "ccre-bigbed": "bigbed",
-  bam: "bam",
-  methylc: undefined,
-};
+const signals = ["bigwig", "dynseq"] as const;
+const typeSwaps = new Map<string, readonly UrlTrackType[]>([
+  ["bigwig", signals],
+  ["dynseq", signals],
+  ["bigbed", ["bigbed", "gene", "ccre-bigbed"]],
+  ["gene", ["bigbed", "gene"]],
+  ["ccre-bigbed", ["bigbed", "ccre-bigbed"]],
+]);
 
 /**
- * The types that can show a type's main file, its own among them, such as BigWig and dynseq. Empty
- * for a type whose format no other reads, or that has no main file.
+ * The types a saved track can change to, its own among them, or none when its type is fixed. They
+ * read the same type of file, and one of them is the type its extension gives, so a track added
+ * with that guess can be corrected. Genes and cCREs don't change to each other: both are BigBed
+ * files, but a gene file passes the cCRE check, which only counts columns, and draws wrong.
  */
-export function typesOfSameFormat(type: string): readonly UrlTrackType[] {
-  const format = mainFormats[type as UrlTrackType];
-  if (!format) return [];
-  const types = urlTrackTypeSchema.options.filter((each) => mainFormats[each] === format);
-  return types.length > 1 ? types : [];
-}
+export const typesToSwap = (type: string): readonly UrlTrackType[] => typeSwaps.get(type) ?? [];
 
 // The files each type reads besides its main one, to look names up in.
 const othersByType = Object.fromEntries(
@@ -449,21 +445,21 @@ export function requestFiles(
       ...failure(
         "INVALID_FILES",
         others.length === 0
-          ? `${label} tracks read one file, so they have no ${wrong} file. Give the file's URL alone, or choose another type.`
-          : `${label} tracks have no ${wrong} file. Their files are ${namesList(hasMain, others)}.`,
+          ? `The type ${label} reads one file, so it has no ${wrong} file. Give the file's URL alone, or choose another type.`
+          : `The type ${label} has no ${wrong} file. Its files are ${namesList(hasMain, others)}.`,
       ),
       file: wrong,
     };
   if (hasMain && !main)
     return failure(
       "MISSING_URL",
-      `${label} tracks need their main file's URL, given alone beside any named files.`,
+      `The type ${label} needs its main file's URL, given alone beside any named files.`,
     );
   if (!hasMain && main)
     return {
       ...failure(
         "INVALID_FILES",
-        `${label} tracks have no main file. Name each file instead, as in cpgPlus=URL.`,
+        `The type ${label} has no main file. Name each file instead, as in cpgPlus=URL.`,
       ),
       file: "url",
     };
@@ -475,7 +471,7 @@ export function requestFiles(
   if (type === "dynseq" && files.twoBit === undefined && !referenceSequenceUrl(assembly))
     return failure(
       "MISSING_URL",
-      `${label} tracks need a reference sequence, and the ${assembly} assembly has none by default. Name one, as in twoBit=URL.`,
+      `The type ${label} needs a reference sequence, and the ${assembly} assembly has none by default. Name one, as in twoBit=URL.`,
     );
   return { ok: true, type, main };
 }
@@ -486,8 +482,8 @@ const namesList = (hasMain: boolean, others: readonly TrackFileName[]) =>
 /**
  * The type a request's files name when it gives none: the main file's extension's type, if it
  * reads every file named; otherwise the one type that reads them all, preferring one that reads
- * the main file's format, such as dynseq for a BigWig file with a `twoBit` reference. A type whose
- * main file is another format isn't one, so a BigWig file with a BAM index is still a BigWig.
+ * the main file's type, such as dynseq for a BigWig file with a `twoBit` reference. A type whose
+ * main file is of another type isn't one, so a BigWig file with a BAM index is still a BigWig.
  */
 function inferType(main: URL | undefined, names: readonly TrackFileName[]) {
   const fromExtension = main && typeExtension(main)?.[1];
@@ -495,10 +491,10 @@ function inferType(main: URL | undefined, names: readonly TrackFileName[]) {
     names.every((name) => othersByType[type].has(name)),
   );
   if (fromExtension && reads.includes(fromExtension)) return fromExtension;
-  const sameFormat = reads.filter(
-    (type) => fromExtension && mainFormats[type] === mainFormats[fromExtension],
+  const sameFile = reads.filter(
+    (type) => fromExtension && urlTrackFileTypes[type] === urlTrackFileTypes[fromExtension],
   );
-  if (sameFormat.length === 1) return sameFormat[0];
+  if (sameFile.length === 1) return sameFile[0];
   const [only] = reads;
   if (names.length > 0 && reads.length === 1 && !(fromExtension && typeFiles[only].main))
     return only;
@@ -516,10 +512,9 @@ function unknownType(main: URL | undefined, names: readonly TrackFileName[]): Fa
       `The URL names a plain-text ${format} file, which the browser cannot read. Convert it to ${target} with UCSC's ${tool}, then add the ${target} file's URL.`,
     );
   }
-  const choices = urlTrackTypeSchema.options.join(", ");
   return failure(
     "UNKNOWN_TYPE",
-    `The track type cannot be inferred from the ${names.length > 0 ? "files" : "URL"}. Choose one of: ${choices}.`,
+    `The track type cannot be inferred from the ${names.length > 0 ? "files" : "URL"}. Choose a type.`,
   );
 }
 
@@ -579,7 +574,7 @@ export function requestProblem(request: TrackRequest, type: UrlTrackType): Failu
   if (height !== undefined && least !== undefined && !(Number.isFinite(height) && height >= least))
     return failure(
       "INVALID_HEIGHT",
-      `The height ${height} is less than the ${least} pixels a ${urlTrackTypeLabels[type]} track needs.`,
+      `The height ${height} is less than the ${least} pixels the type ${urlTrackTypeLabels[type]} needs.`,
     );
   if (type !== "methylc") return undefined;
   for (const channel of methylCChannelSchema.options) {

@@ -14,6 +14,7 @@ import {
   requestProblem,
   requestTitle,
   requestType,
+  typeFromUrl,
   type CheckedFiles,
   type Failure,
   type ResolvedTrack,
@@ -22,6 +23,7 @@ import {
 import { defaultColor, leastHeight, typeDisplays } from "../browser/trackModules";
 import {
   trackFileNameSchema,
+  urlTrackFileTypes,
   urlTrackTypeLabels,
   urlTrackTypeSchema,
   type ChannelColors,
@@ -29,7 +31,7 @@ import {
   type UrlTrackType,
 } from "../browser/urlTrackTypes";
 import type { TrackEntry } from "./schema";
-import { renameField, type RowStatus, type TrackTableRow, type TypeChoice } from "./tableRows";
+import { renameField, type RowStatus, type TrackTableRow } from "./tableRows";
 import { mergeMetadata, updateEntry, type RowEdit, type SettingsUpdate } from "./trackEdits";
 import { entryFromTrack } from "./trackEntry";
 
@@ -118,6 +120,25 @@ const failedStatus = ({ code, error, file, libraryTrack }: Failure): RowStatus =
   ...(file && { file }),
   ...(libraryTrack && { libraryTrack }),
 });
+
+/** The type of file a row's URLs name by extension, or undefined when they don't say. */
+function namedFileType({ url, files = {} }: TrackRequest) {
+  const type = typeFromUrl(url ?? Object.values(files)[0] ?? "");
+  return type && urlTrackFileTypes[type];
+}
+
+/**
+ * The types a row can be: those that read the type of file its URL names, or any when it doesn't
+ * say. The type it has is always one of them, as a file can have another type's extension.
+ */
+export function offeredTypes(row: UploadRow): readonly UrlTrackType[] {
+  const fileType = namedFileType(row.request);
+  if (!fileType) return urlTrackTypeSchema.options;
+  const own = rowType(row);
+  return urlTrackTypeSchema.options.filter(
+    (type) => type === own || urlTrackFileTypes[type] === fileType,
+  );
+}
 
 /** The title a row shows: its own, or the one its files give it. */
 export function rowTitle(row: UploadRow): string {
@@ -308,11 +329,6 @@ export function readyTracks(rows: readonly UploadRow[], assembly: string): Resol
   );
 }
 
-const typeChoices: readonly TypeChoice[] = urlTrackTypeSchema.options.map((type) => ({
-  type,
-  label: urlTrackTypeLabels[type],
-}));
-
 /** A row as the table shows it. */
 export function uploadTableRow(row: UploadRow, status: RowStatus): TrackTableRow {
   const type = rowType(row);
@@ -320,7 +336,9 @@ export function uploadTableRow(row: UploadRow, status: RowStatus): TrackTableRow
     id: row.id,
     title: rowTitle(row),
     type: type && urlTrackTypeLabels[type],
-    types: typeChoices,
+    types: offeredTypes(row),
+    // As the URL names it, so a type that reads another shows beside it.
+    fileType: namedFileType(row.request) ?? (type && urlTrackFileTypes[type]),
     ...rowDisplays(row),
     color: rowColor(row),
     colors: rowColors(row),

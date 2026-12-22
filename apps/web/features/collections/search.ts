@@ -1,3 +1,8 @@
+import {
+  urlTrackFileTypes,
+  urlTrackTypeLabels,
+  urlTrackTypeSchema,
+} from "../browser/urlTrackTypes";
 import type { TrackEntry } from "./schema";
 
 /** A metadata value as tracks store it. */
@@ -43,10 +48,12 @@ const folded = (value: MetadataValue) =>
 
 // What each track type shows and the file it reads. Types not listed show their type ID.
 const trackKinds: Record<string, { kind: string; fileType: string }> = {
-  bigwig: { kind: "Signal", fileType: "BigWig" },
-  bigbed: { kind: "Regions", fileType: "BigBed" },
-  "ccre-bigbed": { kind: "cCREs", fileType: "BigBed" },
-  gene: { kind: "Gene annotation", fileType: "BigGenePred" },
+  ...Object.fromEntries(
+    urlTrackTypeSchema.options.map((type) => [
+      type,
+      { kind: urlTrackTypeLabels[type], fileType: urlTrackFileTypes[type] },
+    ]),
+  ),
   "problematic-regions": { kind: "Problematic regions", fileType: "BigBed" },
   dbsnp: { kind: "Population variants", fileType: "BigBed" },
   clinvar: { kind: "Clinical variants", fileType: "BigBed" },
@@ -57,9 +64,6 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   gnomad: { kind: "gnomAD", fileType: "BigBed" },
   "ucsc-annotations": { kind: "Repeat annotations", fileType: "BigBed" },
   repeatmasker: { kind: "Repeat annotations", fileType: "BigBed" },
-  bam: { kind: "Alignments", fileType: "BAM" },
-  methylc: { kind: "Methylation", fileType: "BigWig" },
-  dynseq: { kind: "Base scores", fileType: "BigWig" },
 };
 
 /** What the track shows and the type of file it reads. */

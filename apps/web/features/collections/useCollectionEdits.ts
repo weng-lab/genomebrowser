@@ -1,6 +1,6 @@
 import type { TrackMetadata, TrackMutationResult } from "@weng-lab/genomebrowser";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { checkRequestFiles, typesOfSameFormat, type Failure } from "../browser/urlTracks";
+import { checkRequestFiles, typesToSwap, type Failure } from "../browser/urlTracks";
 import type { UrlTrackType } from "../browser/urlTrackTypes";
 import { createCheckQueue } from "./checkQueue";
 import { useCollections } from "./CollectionsProvider";
@@ -92,7 +92,7 @@ export function useCollectionEdits(collectionId: string, tracks: readonly TrackR
 
   const changeType = useCallback(
     ({ id, entry }: TrackRow, type: UrlTrackType) => {
-      if (!typesOfSameFormat(entry.type).includes(type)) return;
+      if (!typesToSwap(entry.type).includes(type)) return;
       dropTypeChange(id);
       if (type === entry.type) return;
       showTypeChange(id, { type });

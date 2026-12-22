@@ -33,12 +33,7 @@ it("offers a height in the table for exactly the types whose settings have one",
     const track = entryTrack(entry, type);
     if (!track) throw new Error(`The app can't read this ${type} track`);
     const form = renderToStaticMarkup(
-      <TrackSettingsForm
-        track={track}
-        typeLabel={type}
-        others={0}
-        onUpdate={() => ({ ok: true })}
-      />,
+      <TrackSettingsForm track={track} others={0} onUpdate={() => ({ ok: true })} />,
     );
     shown.set(type, /<label[^>]*>Height</.test(form));
     offered.set(type, takesHeight(type));

@@ -22,14 +22,11 @@ import type { SettingsUpdate } from "../trackEdits";
  */
 export function TrackSettingsForm({
   track,
-  typeLabel,
   others,
   showSources = true,
   onUpdate,
 }: {
   track: AnyTrackInstance;
-  /** What the table calls its type. */
-  typeLabel: string;
   /** How many other tracks of its type are selected with it. */
   others: number;
   /** Whether to show its files, for a page without fields of its own for them. */
@@ -65,7 +62,7 @@ export function TrackSettingsForm({
     >
       {others > 0 && (
         <SwitchField
-          label={`Change all ${others + 1} selected ${typeLabel} tracks`}
+          label={`Change all ${others + 1} selected tracks of this type`}
           checked={all}
           onChange={setAll}
         />

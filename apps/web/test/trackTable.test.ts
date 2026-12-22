@@ -101,21 +101,21 @@ it.each([
     ],
   },
   {
-    read: "type IDs, the dialog's and UCSC's type names, cCRE, R,G,B colors, and BED column counts",
+    read: "type names and IDs, R,G,B colors, and BED column counts",
     text: [
       row("URL", "Type", "Color", "BED columns"),
-      row(`${host}/g.bb`, "gene (biggenepred)", "0,128,0", ""),
+      row(`${host}/g.bb`, "genes (biggenepred)", "0,128,0", ""),
       row(`${host}/c.bb`, "ccre-bigbed", "", ""),
       row(`${host}/f.bb`, "", "", "9"),
-      row(`${host}/u.bb`, "bigGenePred", "", ""),
-      row(`${host}/r.bb`, "cCRE", "", ""),
+      row(`${host}/r.bb`, "cCREs", "", ""),
+      row(`${host}/s.bw`, "Base scores (dynseq)", "", ""),
     ].join("\n"),
     tracks: [
       { line: 2, request: { url: `${host}/g.bb`, type: "gene", color: "#008000" } },
       { line: 3, request: { url: `${host}/c.bb`, type: "ccre-bigbed" } },
       { line: 4, request: { url: `${host}/f.bb`, bedSchema: "bed9" } },
-      { line: 5, request: { url: `${host}/u.bb`, type: "gene" } },
-      { line: 6, request: { url: `${host}/r.bb`, type: "ccre-bigbed" } },
+      { line: 5, request: { url: `${host}/r.bb`, type: "ccre-bigbed" } },
+      { line: 6, request: { url: `${host}/s.bw`, type: "dynseq" } },
     ],
   },
   {

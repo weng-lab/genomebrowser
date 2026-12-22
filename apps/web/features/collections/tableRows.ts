@@ -1,11 +1,12 @@
 import { builtInTrackFields, type TrackMetadata } from "@weng-lab/genomebrowser";
 import type { LibraryTrackMatch, RequestFile } from "../browser/urlTracks";
-import type { MethylCChannel, UrlTrackType } from "../browser/urlTrackTypes";
+import {
+  urlTrackTypeLabels,
+  type MethylCChannel,
+  type UrlTrackType,
+} from "../browser/urlTrackTypes";
 import type { RowEdit } from "./trackEdits";
 import type { TrackRow } from "./views";
-
-/** A type a track can change to, as the table's Type column names it. */
-export type TypeChoice = { type: UrlTrackType; label: string };
 
 /** A track as the table shows it, whichever page it's on. */
 export type TrackTableRow = {
@@ -14,9 +15,9 @@ export type TrackTableRow = {
   /** Its type's name, or undefined until it's known, such as for a URL without a telling extension. */
   type: string | undefined;
   /** The types it can be, its own among them; none when its type is fixed. */
-  types: readonly TypeChoice[];
-  /** The type of file it reads, where the table has a column for it. */
-  fileType?: string;
+  types: readonly UrlTrackType[];
+  /** The type of file it reads, or undefined until its type is known. */
+  fileType: string | undefined;
   display: string | undefined;
   /** The displays its type has, default first. */
   displays: readonly string[];
@@ -150,8 +151,8 @@ export function cellEdit(
   const edit: RowEdit = {};
   if (next.title !== previous.title) edit.title = typeof next.title === "string" ? next.title : "";
   if (next.type !== previous.type) {
-    const choice = previous.types.find(({ label }) => label === next.type);
-    if (choice || !next.type) edit.type = choice?.type;
+    const type = previous.types.find((each) => urlTrackTypeLabels[each] === next.type);
+    if (type || !next.type) edit.type = type;
   }
   if (next.display !== previous.display && typeof next.display === "string")
     edit.display = next.display;

@@ -195,7 +195,8 @@ it("checks each pasted track at once, keeping rows in place, and adds the ready 
   expect(column("title")).toEqual(["peaks", "signal", "missing"]);
   expect(column("status")).toEqual(["Ready", "Ready", "Can't reach"]);
   expect(summary()).toBe("3 tracks · 2 ready · 1 needs attention");
-  expect(column("type")).toEqual(["BigBed", "BigWig", "BigWig"]);
+  expect(column("type")).toEqual(["Regions", "Signal", "Signal"]);
+  expect(column("fileType")).toEqual(["BigBed", "BigWig", "BigWig"]);
   expect(column("color")[0]).toBe("#008000");
   expect(column("metadata:Description")).toEqual(["Called peaks", "", ""]);
   // Only the rows that need attention, then all again.
@@ -356,7 +357,7 @@ it("pastes a column copied from a spreadsheet into cells of each kind", async ()
   await paste("metadata:Treated", "TRUE\nfalse");
   await vi.waitFor(() => expect(column("metadata:Treated")).toEqual(["True", "False"]));
   await paste("type", "Dynseq\nbigwig");
-  await vi.waitFor(() => expect(column("type")).toEqual(["Dynseq", "BigWig"]));
+  await vi.waitFor(() => expect(column("type")).toEqual(["Base scores (dynseq)", "Signal"]));
 
   await click(button("Cancel"));
 });
@@ -732,7 +733,7 @@ it("reads named files for tracks that read several, and shows each in the row's 
     ].join("\n"),
   );
 
-  expect(column("type")).toEqual(["MethylC", "Dynseq"]);
+  expect(column("type")).toEqual(["Methylation (methylC)", "Base scores (dynseq)"]);
   expect(column("source")).toEqual(["2 files", `${host}/scores.bw`]);
   expect(column("color")[1]).toBe("#2266aa");
   expect(column("status")).toEqual(["Can't reach", "Ready"]);
@@ -853,7 +854,7 @@ it("changes a type's settings in a row's panel, on every selected row of that ty
   expect(labels().filter((label) => label.includes("URL"))).toEqual(["URL"]);
 
   await click(document.querySelector('[role="columnheader"] input[type="checkbox"]'));
-  await click(checkbox("Change all 2 selected BigWig tracks"));
+  await click(checkbox("Change all 2 selected tracks of this type"));
   await enter(field(panel(), "Minimum"), "0");
   await enter(field(panel(), "Maximum"), "25");
   await leave(field(panel(), "Maximum"));
@@ -870,10 +871,10 @@ it("changes a type's settings in a row's panel, on every selected row of that ty
   expect(field(panel(), "Maximum").value).toBe("25");
 
   // Another type has its own settings, and this one's are back when it is again.
-  await enter(field(panel(), "Type"), "dynseq");
+  await choose(field(panel(), "Type"), "Base scores (dynseq)");
   await vi.waitFor(() => expect(column("status")[0]).toBe("Ready"));
   expect(field(panel(), "Maximum").value).toBe("");
-  await enter(field(panel(), "Type"), "");
+  await choose(field(panel(), "Type"), "Signal");
   await vi.waitFor(() => expect(field(panel(), "Maximum").value).toBe("25"));
 
   await addReady("Continue with 3 tracks", "Add 3 tracks");
@@ -884,17 +885,57 @@ it("changes a type's settings in a row's panel, on every selected row of that ty
   expect(peaks.config).not.toHaveProperty("yRange");
 });
 
+it("offers the types that read the type of file a URL names, or every type when it doesn't say", async () => {
+  await openDialog();
+  await review(
+    [
+      `${host}/signal.bw`,
+      `${host}/peaks.bb`,
+      `${host}/reads.bam`,
+      `track cpgPlus=${host}/plus.bw`,
+      `${host}/download?id=7`,
+      `track type=bigWig bigDataUrl=${host}/misnamed.bb`,
+    ].join("\n"),
+  );
+  const bigWigs = ["Signal", "Base scores (dynseq)", "Methylation (methylC)"];
+  const bigBeds = ["Regions", "Genes (bigGenePred)", "cCREs"];
+  const offered = async (index: number) => {
+    const open = cell(rows()[index], "type").querySelector("button");
+    if (!open) return cell(rows()[index], "type").textContent;
+    await click(open);
+    const options = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll('[role="option"]')];
+      expect(found.length).toBeGreaterThan(0);
+      return found;
+    });
+    // Closes the list on the type it has, or on the first when it has none.
+    await click(
+      options.find((option) => option.getAttribute("aria-selected") === "true") ?? options[0],
+    );
+    return options.map((option) => option.textContent);
+  };
+  expect(await offered(0)).toEqual(bigWigs);
+  expect(await offered(1)).toEqual(bigBeds);
+  // One type reads BAM files, so there's nothing to choose.
+  expect(await offered(2)).toBe("Alignments");
+  expect(await offered(3)).toEqual(bigWigs);
+  // Named as another type of file, the track keeps the type it was given.
+  expect(await offered(5)).toEqual(["Signal", ...bigBeds]);
+  expect(column("fileType").slice(4)).toEqual(["", "BigBed"]);
+  expect(await offered(4)).toEqual([...bigWigs, ...bigBeds, "Alignments"]);
+});
+
 it("shows a file the row's new type doesn't read, to clear it", async () => {
   server.files.set(`${host}/scores.bw`, bigWig);
   server.files.set(hg38TwoBit, twoBit);
   await openDialog();
   await review(`track type=dynseq bigDataUrl=${host}/scores.bw twoBit=${hg38TwoBit}`);
   await openPanel(0);
-  await enter(field(panel(), "Type"), "bigwig");
+  await choose(field(panel(), "Type"), "Signal");
   await vi.waitFor(() => expect(column("status")).toEqual(["Wrong files"]));
   const reference = field(panel(), "2bit reference (twoBit)");
   expect(reference.getAttribute("aria-invalid")).toBe("true");
-  expect(panel().textContent).toContain("BigWig tracks read one file");
+  expect(panel().textContent).toContain("The type Signal reads one file");
   await enter(reference, "");
   await vi.waitFor(() => expect(column("status")).toEqual(["Ready"]));
 });
@@ -907,12 +948,12 @@ it("says which BED columns a BigBed header chooses and what the color changes, i
 
   // Uploading reviews the file's lines as if they were pasted.
   await vi.waitFor(() => expect(column("status")).toEqual(["Ready", "Ready"]));
-  const headerChoice = () => field(panel(), "BED columns").options[0].textContent;
+  const headerChoice = () => field(panel(), "BED columns").textContent;
   await openPanel(1);
   await vi.waitFor(() => expect(headerChoice()).toBe("From the file's header: bed9"));
   // A file with its own colors keeps them, so the track color only marks the track.
   expect(panel().textContent).toContain("only in the strip at the track's left edge");
-  await enter(field(panel(), "BED columns"), "bed6");
+  await choose(field(panel(), "BED columns"), "bed6");
   expect(panel().textContent).toContain("The color fills every feature.");
 });
 

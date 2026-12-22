@@ -357,7 +357,6 @@ function SetFieldForm({
           label="Value"
           value={text === "true" ? "true" : text === "false" ? "false" : ""}
           emptyOption="Clear the field"
-          native
           options={[
             { value: "true", label: "True" },
             { value: "false", label: "False" },

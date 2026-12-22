@@ -28,7 +28,6 @@ import { TrackSettingsForm } from "./TrackSettingsForm";
 export function CollectionTrackPanel({
   id,
   entry,
-  typeLabel,
   status,
   others,
   onUpdate,
@@ -38,8 +37,6 @@ export function CollectionTrackPanel({
 }: {
   id: string;
   entry: TrackEntry;
-  /** What the table calls its type. */
-  typeLabel: string;
   status: RowStatus;
   /** How many other tracks of its type are selected with it. */
   others: number;
@@ -55,12 +52,7 @@ export function CollectionTrackPanel({
     <RowPanel
       settings={
         track ? (
-          <TrackSettingsForm
-            track={track}
-            typeLabel={typeLabel}
-            others={others}
-            onUpdate={onUpdate}
-          />
+          <TrackSettingsForm track={track} others={others} onUpdate={onUpdate} />
         ) : (
           <Typography variant="body2" color="text.secondary">
             This track’s settings can’t be changed here.

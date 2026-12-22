@@ -18,23 +18,31 @@ import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import CircularProgress from "@mui/material/CircularProgress";
+import MenuItem from "@mui/material/MenuItem";
+import Select from "@mui/material/Select";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import {
   GridEditInputCell,
-  GridEditSingleSelectCell,
   isGroupingColumn,
   useGridApiContext,
   type GridColDef,
-  type GridEditSingleSelectCellProps,
   type GridRenderCellParams,
+  type GridRenderEditCellParams,
 } from "@mui/x-data-grid-premium";
 import type { TrackMetadata } from "@weng-lab/genomebrowser";
 import type { ReactNode } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { ColorDot } from "../../../shared/ui/ColorDot";
 import { IconButton } from "../../../shared/ui/IconButton";
-import { methylCChannelSchema } from "../../browser/urlTrackTypes";
+import { SelectHeading } from "../../../shared/ui/SelectField";
+import {
+  methylCChannelSchema,
+  typeNamed,
+  urlTrackFileTypes,
+  urlTrackTypeLabels,
+  type UrlTrackType,
+} from "../../browser/urlTrackTypes";
 import type { FieldKind, RowStatus, TableField, TrackTableRow } from "../tableRows";
 import { listedValues } from "../views";
 import type { ChannelChoice, ColorChoice } from "./TrackEditControls";
@@ -45,12 +53,15 @@ export const fieldColumn = (name: string) => `metadata:${name}`;
 export const columnField = (column: string) =>
   column.startsWith("metadata:") ? column.slice("metadata:".length) : undefined;
 
+/** What a row whose type isn't known asks for. */
+const noType = "Choose a type";
+
 /** Short words for why a row needs attention, by failure code. The row's panel says more. */
 const statusLabels: Record<string, string> = {
   INVALID_URL: "Invalid URL",
   MISSING_URL: "Missing file",
   INVALID_FILES: "Wrong files",
-  UNKNOWN_TYPE: "Choose a type",
+  UNKNOWN_TYPE: noType,
   UNSUPPORTED_FORMAT: "Text format",
   LIBRARY_TRACK: "In the Library",
   UNREACHABLE: "Can't reach",
@@ -231,38 +242,73 @@ function SelectCell({
   );
 }
 
+/** An option of a dropdown cell, under a heading that options next to it can share. */
+type CellOption = { value: string | boolean; label: string; heading?: string };
+
 /**
- * The grid's dropdown editor, drawn as the cell's box at rest so its list opens from that box,
- * which saves a choice once it's made, not once the cell is left.
+ * A dropdown cell's editor, drawn as the cell's box at rest so its list opens from that box, which
+ * saves a choice once it's made, not once the cell is left. The grid's own has no headings, and
+ * loses a choice made with Enter, as it stops editing before it sets the value.
  */
-function SelectEditCell(props: GridEditSingleSelectCellProps) {
+function SelectEditCell({
+  params: { id, field, value },
+  options,
+  empty,
+}: {
+  params: GridRenderEditCellParams<TrackTableRow>;
+  options: readonly CellOption[];
+  /** What the box reads until an option is chosen. */
+  empty?: string;
+}) {
   const apiRef = useGridApiContext();
-  const { id, field } = props;
+  const chosen = options.findIndex((option) => option.value === value);
   return (
-    <GridEditSingleSelectCell
-      {...props}
-      fullWidth={false}
-      material={{
-        sx: {
-          ...selectBoxSx,
-          "& .MuiSelect-select": { py: 0, pl: 1, pr: "22px !important", minHeight: 0 },
-          "& .MuiSelect-icon": { right: 2, fontSize: 20, color: "action.active" },
-          "& .MuiOutlinedInput-notchedOutline, &.Mui-focused .MuiOutlinedInput-notchedOutline": {
-            borderWidth: 1,
-            borderColor: "text.secondary",
-          },
-        },
+    <Select
+      open
+      size="small"
+      displayEmpty
+      value={chosen === -1 ? "" : chosen}
+      renderValue={() => options[chosen]?.label ?? empty}
+      onChange={(event) => {
+        const next = options[Number(event.target.value)].value;
+        // oxlint-disable-next-line typescript/no-floating-promises -- Resolves to whether the value is valid, which any option is.
+        void apiRef.current.setEditCellValue({ id, field, value: next }, event);
       }}
-      onValueChange={() => {
-        // The grid sets the value chosen once this returns, then the cell can stop editing.
+      onClose={() => {
+        // Also follows a choice. The key or click that made it can reach the grid after this, and
+        // stop the cell first.
         setTimeout(() => {
           if (apiRef.current.getCellMode(id, field) === "edit")
             apiRef.current.stopCellEditMode({ id, field });
         });
       }}
-    />
+      sx={{
+        ...selectBoxSx,
+        "& .MuiSelect-select": { py: 0, pl: 1, pr: "22px !important", minHeight: 0 },
+        "& .MuiSelect-icon": { right: 2, fontSize: 20, color: "action.active" },
+        "& .MuiOutlinedInput-notchedOutline, &.Mui-focused .MuiOutlinedInput-notchedOutline": {
+          borderWidth: 1,
+          borderColor: "text.secondary",
+        },
+      }}
+    >
+      {options.flatMap(({ label, heading }, index) => [
+        heading !== undefined && heading !== options[index - 1]?.heading && (
+          <SelectHeading key={`heading:${heading}`}>{heading}</SelectHeading>
+        ),
+        <MenuItem key={label} value={index}>
+          {label}
+        </MenuItem>,
+      ])}
+    </Select>
   );
 }
+
+const typeOption = (type: UrlTrackType): CellOption => ({
+  value: urlTrackTypeLabels[type],
+  label: urlTrackTypeLabels[type],
+  heading: urlTrackFileTypes[type],
+});
 
 /** The header icon for a metadata field, by how its values are read. */
 const fieldIcons: Record<ColumnKind, typeof Title> = {
@@ -334,7 +380,7 @@ function fieldColumnDef(
         const held = value(row);
         return typeof held === "boolean" ? (held ? "True" : "False") : undefined;
       },
-      renderEditCell: (params) => <SelectEditCell {...params} />,
+      renderEditCell: (params) => <SelectEditCell params={params} options={booleanOptions} />,
       renderCell: ofTrack((params) => {
         const value = params.row.metadata[name];
         return typeof value === "boolean" ? (
@@ -457,7 +503,7 @@ export function tableColumns(options: ColumnOptions): GridColDef<TrackTableRow>[
     ...(status ? [statusColumn] : []),
     ...(session ? [session] : []),
     typeColumn(rows, editable),
-    ...(rows.some(({ fileType }) => fileType !== undefined) ? [fileTypeColumn(rows)] : []),
+    fileTypeColumn(rows),
     ...(editable ? settingColumns(options) : []),
     ...fields.map((field) =>
       fieldColumnDef(field, rows, kept.get(fieldColumn(field.name)), editable),
@@ -486,21 +532,25 @@ function typeColumn(rows: readonly TrackTableRow[], editable: boolean): GridColD
   return {
     field: "type",
     headerName: "Type",
-    width: 170,
+    width: 205,
     display: "flex",
     type: "singleSelect",
     editable,
     cellClassName: selectClass,
     // A row's own choices to change it, and the types there are to filter by.
-    valueOptions: (params) => params?.row?.types?.map(({ label }) => label) ?? labels,
-    // By its ID or its name, as a table's Type column takes it.
-    pastedValueParser: (value: string, row) =>
-      row.types.find(({ type, label }) => sameText(type, value) || sameText(label, value))?.label,
+    valueOptions: (params) => params?.row?.types?.map((type) => urlTrackTypeLabels[type]) ?? labels,
+    // By any name a spreadsheet's Type column takes.
+    pastedValueParser: (value: string, row) => {
+      const type = typeNamed(value);
+      return type && row.types.includes(type) ? urlTrackTypeLabels[type] : undefined;
+    },
     renderHeader: headerLabel(ArrowDropDownCircleOutlined, "Type"),
-    renderEditCell: (params) => <SelectEditCell {...params} />,
+    renderEditCell: (params) => (
+      <SelectEditCell params={params} options={params.row.types.map(typeOption)} empty={noType} />
+    ),
     renderCell: ofTrack((params) =>
       params.row.type === undefined ? (
-        <SelectCell params={params} label="Choose a type" color="warning.main" />
+        <SelectCell params={params} label={noType} color="warning.main" />
       ) : (
         <SelectCell params={params} label={params.row.type} />
       ),
@@ -534,7 +584,12 @@ function settingColumns({ setColor, setChannels }: ColumnOptions): GridColDef<Tr
       pastedValueParser: (value: string, row) =>
         row.displays.find((display) => sameText(display, value)),
       renderHeader: headerLabel(VisibilityOutlined, "Display"),
-      renderEditCell: (params) => <SelectEditCell {...params} />,
+      renderEditCell: (params) => (
+        <SelectEditCell
+          params={params}
+          options={params.row.displays.map((display) => ({ value: display, label: display }))}
+        />
+      ),
       renderCell: ofTrack((params) => (
         <SelectCell params={params} label={params.row.display ?? "—"} />
       )),
