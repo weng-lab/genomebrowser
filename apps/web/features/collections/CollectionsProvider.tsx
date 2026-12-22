@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { createCollectionsClient } from "./client";
 import {
@@ -22,11 +22,15 @@ function createRegistry() {
       }
       return store;
     },
-    /** Confirm every waiting deletion. The requests outlive a closing page. */
-    confirmAll() {
+    /**
+     * List the user's collections again in every store that has listed them, as after a change
+     * made outside the tab, such as by an agent.
+     */
+    refreshAll() {
       for (const store of stores.values()) {
-        // oxlint-disable-next-line typescript/no-floating-promises -- Operations report failures in `notice` and always resolve.
-        void store.getState().dismiss({ keepalive: true });
+        const { status, load } = store.getState();
+        // oxlint-disable-next-line typescript/no-floating-promises -- `load` reports failures in `status` and always resolves.
+        if (status !== "idle") void load();
       }
     },
   };
@@ -37,22 +41,10 @@ const ScopeContext = createContext<CollectionsStore | null>(null);
 
 /**
  * Owns the user's collections across the workspace's pages, so every view of an assembly shares
- * them. Deletions waiting on Undo are confirmed when the page is hidden or closes.
+ * them.
  */
 export function CollectionsProvider({ children }: { children: ReactNode }) {
   const [registry] = useState(createRegistry);
-  useEffect(() => {
-    const hidden = () => {
-      if (document.visibilityState === "hidden") registry.confirmAll();
-    };
-    document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("pagehide", registry.confirmAll);
-    return () => {
-      document.removeEventListener("visibilitychange", hidden);
-      window.removeEventListener("pagehide", registry.confirmAll);
-      registry.confirmAll();
-    };
-  }, [registry]);
   return <RegistryContext value={registry}>{children}</RegistryContext>;
 }
 
@@ -70,6 +62,16 @@ export function CollectionsScope({
   const registry = useContext(RegistryContext);
   if (!registry) throw new Error("CollectionsScope must be used within CollectionsProvider");
   return <ScopeContext value={registry.get(assembly)}>{children}</ScopeContext>;
+}
+
+/**
+ * Lists the user's collections again in every view that shows them, as after a change made
+ * outside the tab. The function stays the same across renders.
+ */
+export function useRefreshCollections(): () => void {
+  const registry = useContext(RegistryContext);
+  if (!registry) throw new Error("useRefreshCollections must be used within CollectionsProvider");
+  return registry.refreshAll;
 }
 
 /** Select collections state or operations. Select single values so unrelated changes do not render. */

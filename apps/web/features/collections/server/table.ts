@@ -22,10 +22,18 @@ export const collectionsTable = pgTable(
     owner: text().notNull(),
     assembly: text().notNull(),
     name: text().notNull(),
-    /** Gets the tracks a save puts in no named collection. At most one per owner and assembly. */
+    /**
+     * Gets the tracks a save puts in no named collection. At most one per owner and assembly, and
+     * it can't be deleted.
+     */
     isDefault: boolean("is_default").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * When the collection was deleted. It waits in Recently deleted, with its tracks, until it's
+     * restored or purged.
+     */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
     index("collections_owner_idx").on(table.owner, table.assembly),
@@ -37,7 +45,7 @@ export const collectionsTable = pgTable(
 
 /**
  * The tracks of each collection, held by value: copying a track to another collection makes a
- * new row. A collection's tracks are deleted with it.
+ * new row. A collection's tracks are purged with it.
  */
 export const collectionTracksTable = pgTable(
   "collection_tracks",
@@ -56,6 +64,11 @@ export const collectionTracksTable = pgTable(
     entry: jsonb().$type<TrackEntry>().notNull(),
     /** The entry's size as JSON, which counts toward the owner's storage limit. */
     bytes: integer().notNull(),
+    /**
+     * When the track was removed on its own. It waits in Recently deleted until it's restored or
+     * purged. A track deleted with its collection keeps none: it comes back with the collection.
+     */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [index("collection_tracks_collection_idx").on(table.collectionId, table.position)],
 );

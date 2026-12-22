@@ -1,6 +1,7 @@
 "use client";
 
 import CollectionsBookmarkOutlined from "@mui/icons-material/CollectionsBookmarkOutlined";
+import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import LocalLibraryOutlined from "@mui/icons-material/LocalLibraryOutlined";
 import Box from "@mui/material/Box";
@@ -22,7 +23,7 @@ type CollectionTreeProps = {
 };
 
 type Item = {
-  view: CollectionsView & { id: string };
+  view: CollectionsView;
   name: string;
   /** A collection's track count; groups have none. */
   count?: number;
@@ -33,20 +34,29 @@ type Item = {
 const itemId = (view: CollectionsView) => ("id" in view ? `${view.kind}:${view.id}` : view.kind);
 
 /**
- * Every place the page can show: the user's collections, then the Library's groups and their
- * collections. Each collection shows how many tracks it has; sections and groups show no count,
- * as a total of tracks there would read as a count of collections.
+ * Every place the page can show: the user's collections and Recently deleted, then the Library's
+ * groups and their collections. Each collection shows how many tracks it has; sections and groups
+ * show no count, as a total of tracks there would read as a count of collections.
  */
 export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
   const assembly = useCollections((state) => state.assembly);
   const status = useCollections((state) => state.status);
   const collections = useCollections((state) => state.collections);
-  const mine: Item[] = collections.map(({ id, name, tracks, isDefault }) => ({
-    view: { kind: "collection", id },
-    name,
-    count: tracks.length,
-    icon: <CollectionIcon isDefault={isDefault} count={tracks.length} />,
-  }));
+  const mine: Item[] = [
+    ...collections.map(
+      ({ id, name, tracks, isDefault }): Item => ({
+        view: { kind: "collection", id },
+        name,
+        count: tracks.length,
+        icon: <CollectionIcon isDefault={isDefault} count={tracks.length} />,
+      }),
+    ),
+    {
+      view: { kind: "trash" },
+      name: "Recently deleted",
+      icon: <DeleteOutlined fontSize="small" sx={{ color: "text.secondary" }} />,
+    },
+  ];
   const curated: Item[] = libraryGroups(assembly).map((group) => ({
     view: { kind: "libraryGroup", id: group.id },
     name: group.name,
