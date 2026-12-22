@@ -721,7 +721,7 @@ it("adds, sets, renames, and removes metadata fields across the rows", async () 
   await addReady("Continue with 2 tracks", "Add 2 tracks");
   await vi.waitFor(() => expect(added()).toHaveLength(2));
   expect(added().map(({ metadata }) => metadata)).toEqual([{ Batch: 7 }, { Rep: 2, Batch: 7 }]);
-}, 15_000);
+});
 
 it("reads named files for tracks that read several, and shows each in the row's panel", async () => {
   const channel = (name: string) => `${host}/wgbs/sample.${name}.bw`;
@@ -967,7 +967,7 @@ it("saves to the collection it's opened from, leaving out files it has, and can 
     expect.objectContaining({ url: `${host}/b.bw` }),
   ]);
   await vi.waitFor(() => expect(added().map(({ base }) => base.title)).toEqual(["a", "b"]));
-}, 15_000);
+});
 
 it("saves to a new collection, named in the last step", async () => {
   server.files.set(`${host}/a.bw`, bigWig);
