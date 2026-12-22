@@ -1,7 +1,12 @@
 import type { BigWigRecord } from "@weng-lab/genomic-reader";
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import { readCachedBigWigRecords } from "../shared/cachedFiles";
-import { selectedSignalSources, type SignalConfig, type SignalSource } from "./schema";
+import {
+  selectedSignalSources,
+  type BigWigConfig,
+  type BigWigSignalOptions,
+  type SignalSource,
+} from "./schema";
 
 export type SignalSeries =
   | { source: SignalSource; records: readonly BigWigRecord[] }
@@ -11,17 +16,20 @@ type WindowCache = { key: string; records: Map<string, BigWigRecord[]> };
 const windowCacheKey = "bigwig-signal-window";
 const concurrentReads = 4;
 
-export async function fetchSignal({
-  track: { config },
-  demand: { assembly, region, width },
-  resources,
-  signal,
-}: TrackFetchContext<SignalConfig>): Promise<SignalSeries[]> {
-  if (assembly.id !== config.assembly) {
-    throw new Error(`This signal track requires the ${config.assembly} assembly.`);
+export async function fetchSignal(
+  {
+    track: { config },
+    demand: { assembly, region, width },
+    resources,
+    signal,
+  }: TrackFetchContext<BigWigConfig>,
+  options: BigWigSignalOptions,
+): Promise<SignalSeries[]> {
+  if (assembly.id !== options.assembly) {
+    throw new Error(`This signal track requires the ${options.assembly} assembly.`);
   }
   signal?.throwIfAborted();
-  const sources = selectedSignalSources(config);
+  const sources = selectedSignalSources(config.url, options);
   if (sources.length === 0) return [];
 
   const key = JSON.stringify([assembly.id, region.chromosome, region.start, region.end, width]);

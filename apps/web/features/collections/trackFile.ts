@@ -5,8 +5,10 @@
  * same files in other channels don't match.
  */
 export function trackFile({ type, config }: { type: string; config: unknown }) {
-  const url = (config as { url?: unknown } | undefined)?.url;
-  if (typeof url === "string") return `${type} ${url}`;
+  const fields = config as { url?: unknown; signal?: { overlays?: unknown } } | undefined;
+  const overlays = type === "bigwig" ? fields?.signal?.overlays : undefined;
+  if (typeof fields?.url === "string" && !(Array.isArray(overlays) && overlays.length > 0))
+    return `${type} ${fields.url}`;
   const urls: string[] = [];
   collectUrls(config, "", urls);
   return urls.length > 0 ? `${type} ${urls.toSorted().join(" ")}` : undefined;

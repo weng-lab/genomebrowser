@@ -91,9 +91,54 @@ Each mounted track keeps a file reader per URL in its fetch resources. The reade
 
 ## Settings
 
-The built-in form includes title, display, color, height, URL, independent Y-axis bounds, the fill-missing-values switch, and clamp indicator controls. Disabling clamp indicators disables their color control while preserving its value. Dense display retains the clamp settings, although it does not draw their marks.
+The built-in form includes title, display, color, height, URL, independent Y-axis bounds, the fill-missing-values switch, and clamp indicator controls. Disabling clamp indicators disables their color control while preserving its value. Dense display of a URL-only track retains the clamp settings for Full mode.
 
-The URL field applies a draft only when **Set** is activated. With `source: "host"`, both the URL input and Set button are disabled; appearance controls remain available. Clearing either range field restores automatic calculation for that bound, and **Use automatic range** clears both overrides. See the shared [URL field](../05-settingsComponents/TrackSettingsUrlField.md) and [range fields](../05-settingsComponents/TrackSettingsRangeFields.md) for validation and commit behavior.
+The URL field applies a draft only when **Set** is activated. With `source: "host"`, both the URL input and Set button are disabled; appearance controls remain available. Clearing either range field restores automatic calculation for that bound, and **Use automatic range** clears both overrides. If a track starts with a predefined `defaultRange`, **Use automatic range** overrides those defaults for that session. See the shared [URL field](../05-settingsComponents/TrackSettingsUrlField.md) and [range fields](../05-settingsComponents/TrackSettingsRangeFields.md) for validation and commit behavior.
+
+## Conservation and layered signals
+
+The same BigWig module can draw conservation scores and overlay multiple signal sources on one
+Y-axis. Add `signal` to configure the primary source's label and any additional files.
+
+```ts
+import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
+
+const score = bigWigModule.create({
+  base: { id: "conservation-score", title: "Conservation score", height: 50, color: "#3c3c8c" },
+  config: {
+    url: "YOUR_URL_HERE",
+    signal: {
+      assembly: "hg38",
+      primary: { id: "score", label: "phyloP score", color: "#3c3c8c" },
+    },
+    defaultRange: { min: -0.5, max: 4 },
+    negativeColor: "#8c3c3c",
+  },
+});
+```
+
+Each entry in `signal.overlays` adds a URL, stable ID, label, color, optional category, and
+optional default selection. `signal.selectedSources` overrides those defaults using source IDs.
+An empty array clears the selection. Source order determines presentation, and overlapping
+sources blend their colors.
+
+Full mode draws a shared Y-axis. Dense mode draws a compact plot within the configured track
+height. Available controls include Bar and Points, Mean, Maximum, Minimum, and Min–max windows,
+a smoothing window, and a reference line. Points with Min–max marks both distinct extremes.
+Automatic scaling uses visible bins and includes zero. When one Y bound is set manually and
+the automatic bound would cross it, the plot extends the automatic side. Clamp ticks mark
+values outside the plotted range in both displays of the layered plot.
+
+The tooltip reports values before clipping and smoothing, including missing values and
+unavailable sources when other sources load. Host hover callbacks fire once per pixel with
+data. The layered fetch selects the indexed BigWig resolution, reads up to four sources at
+once, and remembers successful reads for the current render region and width. Partial
+failures leave the remaining signals visible.
+
+The web app's hg38 Conservation collection uses phyloP and phastCons with default ranges
+of −0.5 to 4 and 0 to 1. Layered ENCODE4 H3K27ac offers the 55 UCSC organ and biosample
+combinations and starts with the Blood, Brain, Kidney, Liver, and Muscle Tissue and
+Primary Cell signals selected.
 
 ## Tooltip and interactions
 
@@ -120,7 +165,7 @@ const track = bigWigModule.create(
 );
 ```
 
-`BigWigInteraction` uses core's `TrackInteraction<SignalPoint, BigWigConfig>`. Each callback receives the pixel item and a context containing the current track `type`, resolved `base`, and parsed `config`.
+`BigWigInteraction` uses core's `TrackInteraction<BigWigPoint, BigWigConfig>`. A layered item also carries the genomic interval and the per-source values. Each callback receives the pixel item and a context containing the current track `type`, resolved `base`, and parsed `config`.
 
 Both displays emit `onHover` when the pointer moves to a different pixel containing signal. They emit `onLeave` for the last signal pixel when the pointer reaches a missing pixel or leaves the overlay.
 
@@ -136,14 +181,18 @@ Use `bigWigModule.configSchema` for config or `bigWigModule.createInputSchema` f
 
 All of the following types are exported from `@weng-lab/genomebrowser-tracks/bigwig`:
 
-| Export              | Description                                                                                                          |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `BigWigCreateInput` | Creation input, including required base ID, title, and config, with defaulted values optional.                       |
-| `BigWigConfig`      | Parsed config: required URL, fill and clamp options, and optional range overrides.                                   |
-| `BigWigDisplay`     | `"full"` or `"dense"`.                                                                                               |
-| `BigWigData`        | Array of `BigWigRecord` values from `@weng-lab/genomic-reader`, containing unzoomed value records or zoom summaries. |
-| `BigWigInteraction` | Optional application callbacks receiving `SignalPoint` and current BigWig runtime context.                           |
-| `YRange`            | Numeric `{ min, max }` pair representing a complete signal range.                                                    |
-| `YRangeOverride`    | Optional independent `{ min?, max? }` numeric bounds.                                                                |
+| Export                | Description                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `BigWigCreateInput`   | Creation input, including required base ID, title, and config, with defaulted values optional.                       |
+| `BigWigConfig`        | Parsed config with a required URL and optional range and layered signal settings.                                    |
+| `BigWigDisplay`       | `"full"` or `"dense"`.                                                                                               |
+| `BigWigData`          | Array of `BigWigRecord` values from `@weng-lab/genomic-reader`, containing unzoomed value records or zoom summaries. |
+| `BigWigInteraction`   | Optional application callbacks receiving `BigWigPoint` and current BigWig runtime context.                           |
+| `YRange`              | Numeric `{ min, max }` pair representing a complete signal range.                                                    |
+| `YRangeOverride`      | Optional independent `{ min?, max? }` numeric bounds.                                                                |
+| `BigWigFetchData`     | The standard record array or a layered result with per-source records and errors.                                    |
+| `BigWigPoint`         | Pixel minima and maxima, with per-source values for a layered signal.                                                |
+| `BigWigSignalOptions` | The primary signal's display metadata, assembly, overlays, and selection.                                            |
+| `SignalSource`        | A labeled, colored BigWig source with its URL and default selection.                                                 |
 
 Return to [Track modules](README.md) or [Tracks API reference](../README.md).

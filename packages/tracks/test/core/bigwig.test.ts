@@ -25,9 +25,20 @@ it("uses the coarsest level with two summaries per pixel and switches to raw val
 
   // At two pixels the 2,624-base level fits exactly. Its first bin combines three 656-base bins.
   const coarse = await bigWigModule.fetch({ ...context, demand });
-  expect(coarse[0]).toMatchObject({ kind: "summary", start: 0, end: 1_968, mean: 346.25 / 800 });
+  expect(Array.isArray(coarse)).toBe(true);
+  expect(Array.isArray(coarse) && coarse[0]).toMatchObject({
+    kind: "summary",
+    start: 0,
+    end: 1_968,
+    mean: 346.25 / 800,
+  });
   const finer = await bigWigModule.fetch({ ...context, demand: { ...demand, width: 3 } });
-  expect(finer[0]).toMatchObject({ kind: "summary", start: 0, end: 656, mean: -6.25 / 281 });
+  expect(Array.isArray(finer) && finer[0]).toMatchObject({
+    kind: "summary",
+    start: 0,
+    end: 656,
+    mean: -6.25 / 281,
+  });
 
   const detail = { ...region, start: 5, end: 15 };
   const zoomedIn = {

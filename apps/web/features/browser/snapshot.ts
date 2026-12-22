@@ -11,6 +11,53 @@ const highlightStyleSchema = z.strictObject({
   type: z.enum(["filled", "outlined"]).optional(),
 });
 
+const trackConfigSchema = z.record(z.string(), z.json());
+
+export const snapshotTrackSchema = z.strictObject({
+  type: z.string().min(1),
+  base: z.strictObject({
+    id: z.string().min(1),
+    title: z.string().min(1),
+    display: z.string().min(1),
+    height: z.number().positive(),
+    color: hexColorSchema,
+  }),
+  config: trackConfigSchema,
+  source: z.enum(["host", "user"]),
+  // Tracks saved before metadata, and tracks without any, have none.
+  metadata: z
+    .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
+    .optional(),
+});
+
+/** Reopen tracks saved while the conservation preview used its own module type. */
+export function upgradePreviewBigWig<
+  T extends { type: string; config: z.infer<typeof trackConfigSchema> },
+>(track: T): T {
+  if (track.type !== "bigwig-signal") return track;
+  const { sources, assembly, selectedSources, defaultHeight, ...display } = track.config;
+  if (!Array.isArray(sources) || typeof assembly !== "string") return track;
+  const [first, ...overlays] = sources;
+  if (!first || typeof first !== "object" || Array.isArray(first) || typeof first.url !== "string")
+    return track;
+  const { url, ...primary } = first;
+  return {
+    ...track,
+    type: "bigwig",
+    config: {
+      ...display,
+      url,
+      signal: {
+        assembly,
+        primary,
+        overlays,
+        ...(selectedSources !== undefined && { selectedSources }),
+        ...(defaultHeight !== undefined && { defaultHeight }),
+      },
+    },
+  };
+}
+
 /**
  * Serializable browser, track, and saved-region group configuration. `browser.assembly`
  * is the snapshot's only assembly value. Runtime store state, actions, and
@@ -46,24 +93,7 @@ export const browserSnapshotSchema = z
       selectionHighlight: highlightStyleSchema,
     }),
     tracks: z
-      .array(
-        z.strictObject({
-          type: z.string().min(1),
-          base: z.strictObject({
-            id: z.string().min(1),
-            title: z.string().min(1),
-            display: z.string().min(1),
-            height: z.number().positive(),
-            color: hexColorSchema,
-          }),
-          config: z.record(z.string(), z.json()),
-          source: z.enum(["host", "user"]),
-          // Tracks saved before metadata, and tracks without any, have none.
-          metadata: z
-            .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
-            .optional(),
-        }),
-      )
+      .array(snapshotTrackSchema.overwrite(upgradePreviewBigWig))
       .superRefine((tracks, context) => {
         const result = validateTrackIds(tracks);
         if (!result.ok) context.addIssue({ code: "custom", message: result.error });

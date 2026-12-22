@@ -1,8 +1,9 @@
 import type { GenomicRegion } from "@weng-lab/genomebrowser";
 import type { BigWigRecord } from "@weng-lab/genomic-reader";
-import type { SignalPoint, YRange } from "../shared/signal";
-import { signalExtent } from "../shared/signal";
-import type { SignalConfig, SignalWindow } from "./schema";
+import type { SignalPoint } from "../shared/signal";
+import type { windows } from "./schema";
+
+type SignalWindow = (typeof windows)[number];
 
 export type SignalBin = SignalPoint & { raw: boolean; start: number; end: number };
 type Statistics = {
@@ -93,14 +94,4 @@ export function smoothBins(bins: SignalBin[], window: number): SignalBin[] {
     }
     return { ...bin, min: min / count, max: max / count };
   });
-}
-
-export function signalRange(channels: readonly SignalBin[][], config: SignalConfig): YRange {
-  const extent = signalExtent(channels);
-  const automatic = { min: Math.min(0, extent.min), max: Math.max(0, extent.max) };
-  if (automatic.min === automatic.max) automatic.max = 1;
-  const override = config.yRange ?? config.defaultRange;
-  const min = override?.min ?? automatic.min;
-  const max = override?.max ?? automatic.max;
-  return min < max ? { min, max } : automatic;
 }
