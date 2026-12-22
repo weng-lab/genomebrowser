@@ -1,3 +1,6 @@
+import Button from "@mui/material/Button";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Switch from "@mui/material/Switch";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import { maxDetailedRowsSchema } from "../shared/layout";
 import {
@@ -6,10 +9,16 @@ import {
   TrackRowHeightSettings,
   TrackSettingsFieldRow,
   TrackSettingsLayout,
+  TrackSettingsNumberField,
   TrackSettingsSection,
   TrackSourceUrlField,
 } from "../shared/settings";
-import type { UcscAnnotation, UcscAnnotationConfig } from "./schema";
+import {
+  bedScoreSchema,
+  conservedElementsDisplayDefaults,
+  type UcscAnnotation,
+  type UcscAnnotationConfig,
+} from "./schema";
 
 export function UcscAnnotationSettings(
   settings: TrackSettingsProps<UcscAnnotationConfig, UcscAnnotation>,
@@ -29,9 +38,57 @@ export function UcscAnnotationSettings(
           />
         </TrackSettingsFieldRow>
       </TrackSettingsSection>
+      {track.config.dataset === "phastConsElements100way" && (
+        <ConservedElementSettings {...settings} />
+      )}
       <TrackSettingsSection title="BigBed">
         <TrackSourceUrlField {...settings} />
       </TrackSettingsSection>
     </TrackSettingsLayout>
+  );
+}
+
+function ConservedElementSettings({
+  track: { config },
+  updateTrack,
+}: TrackSettingsProps<UcscAnnotationConfig, UcscAnnotation>) {
+  return (
+    <TrackSettingsSection title="Conserved elements">
+      <FormControlLabel
+        label="Show feature labels in Pack and Full"
+        control={
+          <Switch
+            size="small"
+            checked={config.showLabels ?? true}
+            onChange={(_, showLabels) => updateTrack({ config: { showLabels } })}
+          />
+        }
+      />
+      <FormControlLabel
+        label="Shade by BED score (grayscale)"
+        control={
+          <Switch
+            size="small"
+            checked={config.shadeByScore ?? false}
+            onChange={(_, shadeByScore) => updateTrack({ config: { shadeByScore } })}
+          />
+        }
+      />
+      <TrackSettingsFieldRow>
+        <TrackSettingsNumberField
+          label="Minimum BED score"
+          min={0}
+          inputMode="numeric"
+          value={config.minimumScore ?? 0}
+          validate={(score) =>
+            bedScoreSchema.safeParse(score).success ? undefined : "Enter an integer from 0 to 1000."
+          }
+          onCommit={(minimumScore) => updateTrack({ config: { minimumScore } })}
+        />
+      </TrackSettingsFieldRow>
+      <Button onClick={() => updateTrack(conservedElementsDisplayDefaults)}>
+        Restore display defaults
+      </Button>
+    </TrackSettingsSection>
   );
 }

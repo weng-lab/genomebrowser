@@ -88,19 +88,25 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
   },
   { id: "mohd", name: "MOHD", collections: mohdCollections },
   {
-    id: "ucsc",
-    name: "UCSC",
+    id: "evolutionary-conservation",
+    name: "Evolutionary Conservation",
     collections: [
       {
         id: "cons100way",
         assembly: "hg38",
         name: "Conservation",
         description:
-          "Basewise phyloP and phastCons scores from the hg38 100-way vertebrate alignment.",
-        trackCount: 2,
+          "Conserved elements and basewise phyloP and phastCons scores from the hg38 100-way vertebrate alignment.",
+        trackCount: 3,
         addsAsTrackSet: true,
         load: () => import("./library/cons100way.json"),
       },
+    ],
+  },
+  {
+    id: "ucsc",
+    name: "UCSC",
+    collections: [
       {
         id: "wgEncodeReg4MarkH3k27ac",
         assembly: "hg38",

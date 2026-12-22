@@ -3,7 +3,7 @@
   "assembly": "hg38",
   "id": "cons100way",
   "label": "Conservation",
-  "description": "Basewise phyloP and phastCons scores from the hg38 100-way vertebrate alignment.",
+  "description": "Conserved elements and basewise phyloP and phastCons scores from the hg38 100-way vertebrate alignment.",
   "tracks": [
     {
       "type": "bigwig",
@@ -63,6 +63,26 @@
       },
       "metadata": {
         "Category": "Comparative Genomics"
+      }
+    },
+    {
+      "type": "ucsc-annotations",
+      "base": {
+        "id": "phastConsElements100way",
+        "title": "phastCons Conserved Elements",
+        "display": "pack",
+        "height": 14,
+        "color": "#6e0a28"
+      },
+      "config": {
+        "dataset": "phastConsElements100way",
+        "url": "https://users.wenglab.org/niship/phastConsElements100way.hg38.bb"
+      },
+      "metadata": {
+        "Category": "Evolutionary Conservation",
+        "Long label": "100-way phastCons Conserved Elements",
+        "Source": "UCSC Genome Browser",
+        "Alignment": "100-way vertebrate alignment"
       }
     }
   ]

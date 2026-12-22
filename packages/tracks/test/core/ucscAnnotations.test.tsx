@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { hg38, type FeatureDetailsHost } from "@weng-lab/genomebrowser";
+import { hg38, mm10, type FeatureDetailsHost } from "@weng-lab/genomebrowser";
 import {
   ucscAnnotationModule,
   type UcscAnnotationDataset,
@@ -25,6 +25,12 @@ const fixtures = {
     names: "ix n size type bridge",
     columns: ["5", "N", "100", "scaffold", "yes"],
     parsed: { dataset: "gap", type: "scaffold", size: 100, bridge: "yes" },
+  },
+  phastConsElements100way: {
+    bed: 5,
+    names: "name score",
+    columns: ["lod=313", "562"],
+    parsed: { dataset: "phastConsElements100way", name: "lod=313", score: 562 },
   },
   genomicSuperDups: {
     bed: 6,
@@ -62,14 +68,24 @@ const fixtures = {
   },
 };
 
-function serve(dataset: UcscAnnotationDataset, { mismatched = false } = {}) {
+function serve(
+  dataset: UcscAnnotationDataset,
+  {
+    mismatched = false,
+    values,
+    start,
+    end,
+  }: { mismatched?: boolean; values?: string[]; start?: number; end?: number } = {},
+) {
   const { bed, columns, names } = fixtures[dataset];
   const fieldNames = `chrom chromStart chromEnd ${mismatched ? names.replace(/^\w+/, "different") : names}`;
   const autoSql = fieldNames
     .split(" ")
     .map((name) => `string ${name};`)
     .join("\n");
-  serveRanges(() => singleRecordBigBed(columns, { autoSql, standardColumns: bed }));
+  serveRanges(() =>
+    singleRecordBigBed(values ?? columns, { autoSql, standardColumns: bed, start, end }),
+  );
 }
 
 function trackInput(dataset: UcscAnnotationDataset, display: UcscAnnotationDisplay = "dense") {
@@ -79,7 +95,7 @@ function trackInput(dataset: UcscAnnotationDataset, display: UcscAnnotationDispl
   };
 }
 
-function fetchData(dataset: UcscAnnotationDataset, renderRegion = region) {
+function fetchData(dataset: UcscAnnotationDataset, renderRegion = region, assembly = hg38) {
   return ucscAnnotationModule.fetch({
     track: ucscAnnotationModule.create(trackInput(dataset)),
     demand: {
@@ -87,7 +103,7 @@ function fetchData(dataset: UcscAnnotationDataset, renderRegion = region) {
       visibleRegion: renderRegion,
       width: 800,
       basePairDetail: false,
-      assembly: hg38,
+      assembly,
     },
     resources: createResources(),
   });
@@ -110,7 +126,7 @@ function mount(
 
 afterEach(() => vi.unstubAllGlobals());
 
-it.each(["simpleRepeat", "gap", "genomicSuperDups"] as const)(
+it.each(["simpleRepeat", "gap", "genomicSuperDups", "phastConsElements100way"] as const)(
   "decodes typed %s fields and rejects a mismatched AutoSQL layout",
   async (dataset) => {
     serve(dataset);
@@ -213,4 +229,85 @@ it("reports an out-of-range row limit and saves the maximum valid value", async 
   await enterRows("250");
   expect(settings.textContent).not.toContain("Enter an integer from 1 to 250.");
   expect(view.trackStore.getState().getTrack("gap")?.config).toMatchObject({ maxRows: 250 });
+});
+
+const conserved = "phastConsElements100way";
+const chr1Example = { chromosome: "chr1", start: 11_999, end: 12_700 };
+
+it("preserves the official chr1 BED5 record and guards the assembly and score", async () => {
+  serve(conserved, { start: 12_622, end: 12_663 });
+  await expect(fetchData(conserved, chr1Example)).resolves.toMatchObject({
+    kind: "items",
+    items: [{ start: 12_622, end: 12_663, name: "lod=313", score: 562 }],
+  });
+  await expect(fetchData(conserved, chr1Example, mm10)).rejects.toThrow(
+    "requires the hg38 assembly",
+  );
+  await expect(fetchData(conserved, { ...region, end: 6_000_000 })).resolves.toEqual({
+    kind: "zoom-in",
+  });
+
+  for (const values of [["lod=313"], ["lod=313", "1001"], ["lod=313", ""]]) {
+    serve(conserved, { values });
+    await expect(fetchData(conserved)).rejects.toThrow();
+  }
+  serve(conserved, { start: 100, end: 100 });
+  await expect(fetchData(conserved)).rejects.toThrow("Invalid genomic coordinates");
+});
+
+it("uses independent BED score, label, and color settings for conserved elements", async () => {
+  const view = await mount(conserved, "pack");
+  const label = () => view.content.querySelector("text")?.textContent;
+  expect(label()).toBe("lod=313");
+  await view.update({ config: { showLabels: false, shadeByScore: true } });
+  expect(label()).toBeUndefined();
+  expect(view.content.querySelector('rect[fill="rgb(114, 114, 114)"]')).not.toBeNull();
+  await view.update({
+    base: { color: "#6e0a28" },
+    config: { shadeByScore: false, showLabels: true },
+  });
+  expect(view.content.querySelector('rect[fill="#6e0a28"]')).not.toBeNull();
+  expect(label()).toBe("lod=313");
+  await view.update({ config: { minimumScore: 563 } });
+  expect(view.content.querySelector('[aria-label="lod=313"]')).toBeNull();
+  await view.update({ config: { minimumScore: 562 } });
+  expect(label()).toBe("lod=313");
+});
+
+it("shows separate scores and links in conserved element details", async () => {
+  serve(conserved, { start: 12_622, end: 12_663 });
+  const view = await mountTrack({
+    module: ucscAnnotationModule,
+    track: trackInput(conserved, "pack"),
+    region: chr1Example,
+    assembly: hg38,
+  });
+  await view.click(view.content.querySelector('[aria-label="lod=313"]')!);
+  const details = document.querySelector('[role="dialog"]')!;
+  for (const text of [
+    "lod=313",
+    "chr1:12,623-12,663",
+    "41 bp",
+    "313",
+    "562 / 1000",
+    "hg38",
+    "100-way vertebrate alignment",
+  ]) {
+    expect(details.textContent).toContain(text);
+  }
+  expect(details.querySelectorAll("a")).toHaveLength(2);
+});
+
+it("retains a malformed LOD label and reports the log-odds score as unavailable", async () => {
+  serve(conserved, { values: ["other annotation", "562"] });
+  const view = await mountTrack({
+    module: ucscAnnotationModule,
+    track: trackInput(conserved, "pack"),
+    region,
+    assembly: hg38,
+  });
+  await view.click(view.content.querySelector('[aria-label="other annotation"]')!);
+  const details = document.querySelector('[role="dialog"]')!;
+  expect(details.textContent).toContain("Log-odds scoreUnavailable");
+  expect(details.textContent).toContain("562 / 1000");
 });

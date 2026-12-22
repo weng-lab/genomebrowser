@@ -8,6 +8,7 @@ import {
   type BigBedIntervalData,
 } from "../shared/cachedFiles";
 import {
+  conservedElementSchema,
   gapSchema,
   segmentalDuplicationSchema,
   simpleRepeatSchema,
@@ -19,7 +20,7 @@ export type UcscAnnotationData = BigBedIntervalData<UcscAnnotation>;
 
 export async function fetchUcscAnnotations({
   track: { config },
-  demand: { region, width },
+  demand: { region, width, assembly },
   resources,
   signal,
 }: TrackFetchContext<UcscAnnotationConfig>): Promise<UcscAnnotationData> {
@@ -49,5 +50,17 @@ export async function fetchUcscAnnotations({
       return read(gapSchema, 3, (row) => ({ ...row, dataset }));
     case "genomicSuperDups":
       return read(segmentalDuplicationSchema, 6, (row) => ({ ...row, dataset }));
+    case "phastConsElements100way":
+      if (assembly.id !== "hg38") {
+        throw new Error("phastCons Conserved Elements requires the hg38 assembly.");
+      }
+      return read(conservedElementSchema, 5, (row) => {
+        if (row.start >= row.end || row.end > assembly.chromosomes[row.chromosome]) {
+          throw new Error(
+            "Invalid genomic coordinates in the phastCons Conserved Elements BigBed.",
+          );
+        }
+        return { ...row, dataset };
+      });
   }
 }
