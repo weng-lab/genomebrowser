@@ -36,7 +36,6 @@ const tracks = [
   { name: "hgnc", module: "hgncModule" },
   { name: "problematic-regions", module: "problematicRegionsModule" },
   { name: "gnomad", module: "gnomadModule", helpers: ["gnomadDatasetUrls"] },
-  { name: "bigwig-signal", module: "bigWigSignalModule" },
 ];
 const trackNames = tracks.map(({ name }) => name);
 

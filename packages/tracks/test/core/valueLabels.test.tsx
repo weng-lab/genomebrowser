@@ -55,9 +55,9 @@ describe("renderer value labels", () => {
     expect(values()).toEqual(["-2", "0", "5"]);
     await view.update({ config: { yRange: { max: 8 } } });
     expect(values()).toEqual(["0", "8"]);
-    // A minimum equal to the visible maximum must fall back to the automatic range.
+    // Keep the manual minimum and extend the automatic maximum by the visible data span.
     await view.update({ config: { yRange: { min: 5 } } });
-    expect(values()).toEqual(["0", "5"]);
+    expect(values()).toEqual(["10", "5"]);
   });
 
   it("keeps a constant negative signal visible", async () => {

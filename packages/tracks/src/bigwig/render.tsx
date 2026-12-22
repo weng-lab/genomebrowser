@@ -10,18 +10,17 @@ import {
   signalIntensity,
   type SignalPoint,
 } from "../shared/signal";
-import type { BigWigData } from "./types";
+import { clampPaths, renderClampTicks } from "./clamp";
+import { SignalPlot } from "./layered-render";
+import type { BigWigFetchData } from "./types";
 import type { BigWigConfig } from "./schema";
 
-export function FullBigWig({
-  config,
-  color,
-  data,
-  width,
-  height,
-  visibleRegion,
-  region,
-}: TrackRendererProps<BigWigConfig, BigWigData>) {
+type BigWigProps = TrackRendererProps<BigWigConfig, BigWigFetchData>;
+
+export function FullBigWig({ data, ...props }: BigWigProps) {
+  if (!Array.isArray(data)) return <SignalPlot {...props} data={data.series} dense={false} />;
+
+  const { config, color, width, height, visibleRegion, region } = props;
   const points = getRenderedPoints(config, data, region, width);
   const range = getViewportRange(config, data, visibleRegion, region, width);
   const scale = createSignalScale(range, height);
@@ -37,24 +36,12 @@ export function FullBigWig({
         stroke="#dddddd"
         strokeWidth={1}
       />
-      {range.min < 0 && <path d={paths.minPath} fill={lighten(color, 0.2)} />}
-      <path d={paths.maxPath} fill={color} />
-      {(config.showClampIndicators ?? true) && (
-        <>
-          <path
-            d={paths.clampHighPath}
-            stroke={config.clampIndicatorColor}
-            strokeWidth={1}
-            fill="none"
-          />
-          <path
-            d={paths.clampLowPath}
-            stroke={config.clampIndicatorColor}
-            strokeWidth={1}
-            fill="none"
-          />
-        </>
+      {range.min < 0 && (
+        <path d={paths.minPath} fill={config.negativeColor ?? lighten(color, 0.2)} />
       )}
+      <path d={paths.maxPath} fill={color} />
+      {(config.showClampIndicators ?? true) &&
+        renderClampTicks(clampPaths(points, scale), config.clampIndicatorColor)}
       <ValueLabels height={height} ticks={scale.ticks} />
       <SignalHoverOverlay<SignalPoint, BigWigConfig>
         width={width}
@@ -65,15 +52,10 @@ export function FullBigWig({
   );
 }
 
-export function DenseBigWig({
-  config,
-  color,
-  data,
-  width,
-  height,
-  visibleRegion,
-  region,
-}: TrackRendererProps<BigWigConfig, BigWigData>) {
+export function DenseBigWig({ data, ...props }: BigWigProps) {
+  if (!Array.isArray(data)) return <SignalPlot {...props} data={data.series} dense />;
+
+  const { config, color, width, height, visibleRegion, region } = props;
   const points = getRenderedPoints(config, data, region, width);
   const range = getViewportRange(config, data, visibleRegion, region, width);
   return (
@@ -109,21 +91,16 @@ function signalHover(points: SignalPoint[], x: number, width: number) {
 }
 
 function createSignalPaths(points: SignalPoint[], scale: ReturnType<typeof createSignalScale>) {
-  const { y, baseline: zeroY, height, range } = scale;
+  const { y, baseline: zeroY } = scale;
   let minPath = `M 0 ${zeroY}`;
   let maxPath = `M 0 ${zeroY}`;
-  let clampHighPath = "";
-  let clampLowPath = "";
   for (const point of points) {
     if (point.min === null || point.max === null) continue;
     const minY = y(point.min);
     const maxY = y(point.max);
     const x2 = point.x + 1;
-    const centerX = point.x + 0.5;
     minPath += ` L ${point.x} ${zeroY} L ${point.x} ${minY} L ${x2} ${minY} L ${x2} ${zeroY}`;
     maxPath += ` L ${point.x} ${zeroY} L ${point.x} ${maxY} L ${x2} ${maxY} L ${x2} ${zeroY}`;
-    if (point.max > range.max) clampHighPath += `M ${centerX} 0 l 0 2 `;
-    if (point.min < range.min) clampLowPath += `M ${centerX} ${height} l 0 -2 `;
   }
-  return { minPath, maxPath, clampHighPath, clampLowPath };
+  return { minPath, maxPath };
 }

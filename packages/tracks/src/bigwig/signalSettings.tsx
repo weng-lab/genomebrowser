@@ -23,22 +23,15 @@ export function SignalSettings({
       <TrackSettingsSection title="Y-axis range">
         <TrackSettingsRangeFields
           mode="independent"
-          range={config.yRange}
-          onCommit={(yRange) => onChange({ yRange })}
+          range={config.yRange ?? config.defaultRange}
+          onCommit={(yRange) => onChange({ yRange: yRange ?? (config.defaultRange && {}) })}
         />
       </TrackSettingsSection>
       <TrackSettingsSection title="Rendering">
         <TrackSettingsFieldGrid>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={config.fillWithZero ?? false}
-                size="small"
-                onChange={(event) => onChange({ fillWithZero: event.target.checked })}
-              />
-            }
-            label="Fill missing values with zero"
-            sx={{ m: 0, minWidth: 0 }}
+          <FillWithZeroSetting
+            checked={config.fillWithZero}
+            onChange={(fillWithZero) => onChange({ fillWithZero })}
           />
           <TrackSettingsFullRow>
             <Box sx={{ borderLeft: 2, borderColor: "divider", pl: 1 }}>
@@ -48,5 +41,23 @@ export function SignalSettings({
         </TrackSettingsFieldGrid>
       </TrackSettingsSection>
     </>
+  );
+}
+
+export function FillWithZeroSetting({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <FormControlLabel
+      control={
+        <Switch checked={checked} size="small" onChange={(_, checked) => onChange(checked)} />
+      }
+      label="Fill missing values with zero"
+      sx={{ m: 0, minWidth: 0 }}
+    />
   );
 }

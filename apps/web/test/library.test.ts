@@ -1,9 +1,12 @@
 import { readdirSync } from "node:fs";
 import { validateTrackCollection } from "@weng-lab/genomebrowser";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
+import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { gnomadDatasetUrls } from "@weng-lab/genomebrowser-tracks/gnomad";
 import { describe, expect, it } from "vitest";
 import { urlTrackTypeSchema } from "../features/browser/urlTrackTypes";
+import { browserSnapshotSchema } from "../features/browser/snapshot";
+import { trackEntrySchema } from "../features/collections/schema";
 import {
   libraryCollections,
   libraryGroups,
@@ -147,13 +150,11 @@ describe("Library", () => {
     const layered = await readLibraryCollection(ids[1]);
     expect(libraryTrackSetTitle(layered.tracks.map(({ id }) => id))).toBeUndefined();
     const { entry } = layered.tracks[0];
-    const sources = entry.config.sources as {
-      id: string;
-      label: string;
-      url: string;
-      category: string;
-      defaultSelected: boolean;
-    }[];
+    const { url, signal } = bigWigModule.configSchema.parse(entry.config);
+    if (!signal) throw new Error("The overlay needs its packaged signal configuration.");
+    const sources = [{ ...signal.primary, url }, ...signal.overlays];
+    expect(entry.type).toBe("bigwig");
+    expect(conservation.tracks.every(({ entry }) => entry.type === "bigwig")).toBe(true);
     expect(sources).toHaveLength(55);
     expect(new Set(sources.map(({ id }) => id)).size).toBe(55);
     expect(new Set(sources.map(({ label }) => label)).size).toBe(38);
@@ -170,10 +171,24 @@ describe("Library", () => {
     expect(trackFile(entry)).toBe(
       trackFile({
         ...entry,
-        config: { ...entry.config, selectedSources: [] },
+        config: { ...entry.config, signal: { ...signal, selectedSources: [] } },
       }),
     );
+    expect(trackFile(entry)).not.toBe(
+      trackFile({ type: "bigwig", config: { url: entry.config.url } }),
+    );
     expect(urlTrackTypeSchema.safeParse("bigwig-signal").success).toBe(false);
+    const previewTrack = {
+      ...entry,
+      type: "bigwig-signal",
+      config: { assembly: "hg38", sources, selectedSources: [], defaultHeight: 50 },
+    };
+    const updated = { type: "bigwig", config: { url, signal: { ...signal, selectedSources: [] } } };
+    expect(trackEntrySchema.parse(previewTrack)).toMatchObject(updated);
+    const savedTracks = browserSnapshotSchema.shape.tracks.parse([
+      { ...previewTrack, base: { ...entry.base, id: "overlay" }, source: "host" },
+    ]);
+    expect(bigWigModule.validate(savedTracks[0])).toMatchObject(updated);
     const urls = [
       "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phyloP100way/hg38.phyloP100way.bw",
       "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phastCons100way/hg38.phastCons100way.bw",

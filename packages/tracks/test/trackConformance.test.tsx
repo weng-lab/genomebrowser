@@ -66,18 +66,7 @@ const settingsFixtures: Record<
     },
     contract: { kind: "fixed", validHeight: 100 },
   },
-  "bigwig-signal": {
-    input: {
-      base: { id: "score", title: "BigWig signal", height: 50 },
-      config: {
-        assembly: "hg38",
-        sources: [
-          { id: "score", label: "Score", url: "https://example.test/score.bw", color: "#000000" },
-        ],
-      },
-    },
-    contract: { kind: "fixed", validHeight: 100 },
-  },
+
   bulkbed: {
     input: {
       base: { id: "bulkbed", title: "BulkBed", height: 24 },

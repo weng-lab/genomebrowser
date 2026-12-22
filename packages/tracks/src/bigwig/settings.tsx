@@ -8,14 +8,16 @@ import {
   TrackSettingsSection,
   TrackSourceUrlField,
 } from "../shared/settings";
-import type { SignalPoint } from "../shared/signal";
+import { LayeredSignalSettings } from "./layered-settings";
+import type { BigWigPoint } from "./types";
 import type { BigWigConfig } from "./schema";
 import { SignalSettings } from "./signalSettings";
 
-type Props = TrackSettingsProps<BigWigConfig, SignalPoint>;
+type Props = TrackSettingsProps<BigWigConfig, BigWigPoint>;
 export function BigWigSettings(settings: Props) {
   const { track, updateTrack } = settings;
   const { config } = track;
+  if (config.signal) return <LayeredSignalSettings {...settings} options={config.signal} />;
   return (
     <TrackSettingsLayout>
       <TrackBaseSettings {...settings}>

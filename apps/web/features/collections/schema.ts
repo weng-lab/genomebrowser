@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { maxSessionBytes, maxSessionTracks } from "../browser/limits.ts";
-import { browserSnapshotSchema } from "../browser/snapshot.ts";
+import { snapshotTrackSchema, upgradePreviewBigWig } from "../browser/snapshot.ts";
 import { maxTrackMetadataBytes, metadataBytes } from "../browser/trackMetadata.ts";
 
 // The limits of one account's collections. Change them here.
@@ -19,16 +19,15 @@ export const maxAccountTrackBytes = 10 * maxSessionBytes;
 /** The name the default collection starts with. Users can rename it. */
 export const defaultCollectionName = "Default collection";
 
-const snapshotTrackSchema = browserSnapshotSchema.shape.tracks.element;
-
 /**
  * A track as a collection holds it, as a recipe: its type, display settings, configuration, and
  * metadata, complete so that a session can take it without the track modules filling in
  * defaults. The collection track's own ID names it.
  */
-export const trackEntrySchema = snapshotTrackSchema.omit({ source: true }).extend({
-  base: snapshotTrackSchema.shape.base.omit({ id: true }),
-});
+export const trackEntrySchema = snapshotTrackSchema
+  .omit({ source: true })
+  .extend({ base: snapshotTrackSchema.shape.base.omit({ id: true }) })
+  .overwrite(upgradePreviewBigWig);
 export type TrackEntry = z.infer<typeof trackEntrySchema>;
 
 /**

@@ -15,7 +15,7 @@ const libraryCollectionSchema = z.object({
   description: z.string().min(1).optional(),
   grouping: z.array(z.string().min(1)).optional(),
   tracks: z.array(
-    trackEntrySchema.extend({
+    trackEntrySchema.safeExtend({
       base: trackEntrySchema.shape.base.extend({ id: z.string().regex(/^[^:]+$/) }),
     }),
   ),

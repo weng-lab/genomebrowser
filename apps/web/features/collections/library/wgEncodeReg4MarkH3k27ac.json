@@ -6,7 +6,7 @@
   "description": "Organ-averaged H3K27ac ChIP-seq enrichment from the UCSC ENCODE4 Regulation track.",
   "tracks": [
     {
-      "type": "bigwig-signal",
+      "type": "bigwig",
       "base": {
         "id": "wgEncodeReg4MarkH3k27ac",
         "title": "Layered ENCODE4 H3K27ac",
@@ -15,450 +15,452 @@
         "color": "#fe4bad"
       },
       "config": {
-        "assembly": "hg38",
-        "sources": [
-          {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpBloodH3K27ac.bw",
+        "signal": {
+          "assembly": "hg38",
+          "defaultHeight": 50,
+          "primary": {
             "id": "wgEncodeReg4MarkH3k27acBlood",
             "label": "Blood",
             "color": "#fe4bad",
             "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpBloodH3K27ac.bw",
             "defaultSelected": true
           },
-          {
-            "id": "wgEncodeReg4MarkH3k27acBoneMarrow",
-            "label": "Bone marrow",
-            "color": "#b87878",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpBoneMarrowH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acBrain",
-            "label": "Brain",
-            "color": "#9b9b12",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpBrainH3K27ac.bw",
-            "defaultSelected": true
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acBreast",
-            "label": "Breast",
-            "color": "#41abad",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpBreastH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acConnectiveTissue",
-            "label": "Connective tissue",
-            "color": "#8a87a9",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpConnectiveTissueH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acEmbryo",
-            "label": "Embryo",
-            "color": "#769e65",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpEmbryoH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acHeart",
-            "label": "Heart",
-            "color": "#7432a5",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpHeartH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acKidney",
-            "label": "Kidney",
-            "color": "#5ca199",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpKidneyH3K27ac.bw",
-            "defaultSelected": true
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acLargeIntestine",
-            "label": "Large intestine",
-            "color": "#565624",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpLargeIntestineH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acLiver",
-            "label": "Liver",
-            "color": "#899852",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpLiverH3K27ac.bw",
-            "defaultSelected": true
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acLung",
-            "label": "Lung",
-            "color": "#82a32d",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpLungH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acMuscle",
-            "label": "Muscle",
-            "color": "#8987aa",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpMuscleH3K27ac.bw",
-            "defaultSelected": true
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acPancreas",
-            "label": "Pancreas",
-            "color": "#af6429",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpPancreasH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acPenis",
-            "label": "Penis",
-            "color": "#144a9f",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpPenisH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acProstate",
-            "label": "Prostate",
-            "color": "#8c8c8c",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpProstateH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acSkin",
-            "label": "Skin",
-            "color": "#7f85d1",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpSkinH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acUterus",
-            "label": "Uterus",
-            "color": "#ba6fa5",
-            "category": "Tissue and Primary Cell",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpUterusH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllAdipose",
-            "label": "Adipose",
-            "color": "#ff7727",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/adiposeH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllAdrenalGland",
-            "label": "Adrenal gland",
-            "color": "#5ab344",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/adrenalGlandH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllBloodVessel",
-            "label": "Blood vessel",
-            "color": "#ff2529",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/bloodVesselH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllEsophagus",
-            "label": "Esophagus",
-            "color": "#9f8364",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/esophagusH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllNerve",
-            "label": "Nerve",
-            "color": "#a09c00",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/nerveH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllOvary",
-            "label": "Ovary",
-            "color": "#a17e97",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/ovaryH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllParaythroidGland",
-            "label": "Parathyroid gland",
-            "color": "#828d9e",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/paraythroidGlandH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllPlacenta",
-            "label": "Placenta",
-            "color": "#68ab47",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/placentaH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllSmallIntestine",
-            "label": "Small intestine",
-            "color": "#626229",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/smallIntestineH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllSpinalCord",
-            "label": "Spinal cord",
-            "color": "#828d9e",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/spinalCordH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllSpleen",
-            "label": "Spleen",
-            "color": "#889d61",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/spleenH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllStomach",
-            "label": "Stomach",
-            "color": "#919063",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/stomachH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllTestis",
-            "label": "Testis",
-            "color": "#8b8c8c",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/testisH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllThymus",
-            "label": "Thymus",
-            "color": "#8e7cc3",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/thymusH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllThyroid",
-            "label": "Thyroid",
-            "color": "#1b773a",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/thyroidH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllUrinaryBladder",
-            "label": "Urinary bladder",
-            "color": "#c22127",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/urinaryBladderH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllVagina",
-            "label": "Vagina",
-            "color": "#ff65ae",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/vaginaH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllBlood",
-            "label": "Blood",
-            "color": "#fe4bad",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/bloodH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllBoneMarrow",
-            "label": "Bone marrow",
-            "color": "#b87878",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/boneMarrowH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllBrain",
-            "label": "Brain",
-            "color": "#9b9b12",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/brainH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllBreast",
-            "label": "Breast",
-            "color": "#41abad",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/breastH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllConnectiveTissue",
-            "label": "Connective tissue",
-            "color": "#8a87a9",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/connectiveTissueH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllEmbryo",
-            "label": "Embryo",
-            "color": "#769e65",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/embryoH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllHeart",
-            "label": "Heart",
-            "color": "#7432a5",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/heartH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllKidney",
-            "label": "Kidney",
-            "color": "#5ca199",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/kidneyH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllLargeIntestine",
-            "label": "Large intestine",
-            "color": "#565624",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/largeIntestineH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllLiver",
-            "label": "Liver",
-            "color": "#899852",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/liverH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllLung",
-            "label": "Lung",
-            "color": "#82a32d",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/lungH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllMuscle",
-            "label": "Muscle",
-            "color": "#8987aa",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/muscleH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllPancreas",
-            "label": "Pancreas",
-            "color": "#af6429",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/pancreasH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllPenis",
-            "label": "Penis",
-            "color": "#144a9f",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/penisH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllProstate",
-            "label": "Prostate",
-            "color": "#8c8c8c",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/prostateH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllSkin",
-            "label": "Skin",
-            "color": "#7f85d1",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/skinH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllUterus",
-            "label": "Uterus",
-            "color": "#ba6fa5",
-            "category": "All Biosamples",
-            "url": "https://hgdownload3.gi.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/uterusH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllBone",
-            "label": "Bone",
-            "color": "#799396",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/boneH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllEpithelium",
-            "label": "Epithelium",
-            "color": "#dd7e6b",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/epitheliumH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllEye",
-            "label": "Eye",
-            "color": "#a37f90",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/eyeH3K27ac.bw",
-            "defaultSelected": false
-          },
-          {
-            "id": "wgEncodeReg4MarkH3k27acAllMouth",
-            "label": "Mouth",
-            "color": "#828d9e",
-            "category": "All Biosamples",
-            "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/mouthH3K27ac.bw",
-            "defaultSelected": false
-          }
-        ],
-        "defaultHeight": 50
+          "overlays": [
+            {
+              "id": "wgEncodeReg4MarkH3k27acBoneMarrow",
+              "label": "Bone marrow",
+              "color": "#b87878",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpBoneMarrowH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acBrain",
+              "label": "Brain",
+              "color": "#9b9b12",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpBrainH3K27ac.bw",
+              "defaultSelected": true
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acBreast",
+              "label": "Breast",
+              "color": "#41abad",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpBreastH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acConnectiveTissue",
+              "label": "Connective tissue",
+              "color": "#8a87a9",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpConnectiveTissueH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acEmbryo",
+              "label": "Embryo",
+              "color": "#769e65",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpEmbryoH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acHeart",
+              "label": "Heart",
+              "color": "#7432a5",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpHeartH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acKidney",
+              "label": "Kidney",
+              "color": "#5ca199",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpKidneyH3K27ac.bw",
+              "defaultSelected": true
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acLargeIntestine",
+              "label": "Large intestine",
+              "color": "#565624",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpLargeIntestineH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acLiver",
+              "label": "Liver",
+              "color": "#899852",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpLiverH3K27ac.bw",
+              "defaultSelected": true
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acLung",
+              "label": "Lung",
+              "color": "#82a32d",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpLungH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acMuscle",
+              "label": "Muscle",
+              "color": "#8987aa",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpMuscleH3K27ac.bw",
+              "defaultSelected": true
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acPancreas",
+              "label": "Pancreas",
+              "color": "#af6429",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpPancreasH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acPenis",
+              "label": "Penis",
+              "color": "#144a9f",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpPenisH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acProstate",
+              "label": "Prostate",
+              "color": "#8c8c8c",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpProstateH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acSkin",
+              "label": "Skin",
+              "color": "#7f85d1",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpSkinH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acUterus",
+              "label": "Uterus",
+              "color": "#ba6fa5",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/tpUterusH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllAdipose",
+              "label": "Adipose",
+              "color": "#ff7727",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/adiposeH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllAdrenalGland",
+              "label": "Adrenal gland",
+              "color": "#5ab344",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/adrenalGlandH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllBloodVessel",
+              "label": "Blood vessel",
+              "color": "#ff2529",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/bloodVesselH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllEsophagus",
+              "label": "Esophagus",
+              "color": "#9f8364",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/esophagusH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllNerve",
+              "label": "Nerve",
+              "color": "#a09c00",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/nerveH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllOvary",
+              "label": "Ovary",
+              "color": "#a17e97",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/ovaryH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllParaythroidGland",
+              "label": "Parathyroid gland",
+              "color": "#828d9e",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/paraythroidGlandH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllPlacenta",
+              "label": "Placenta",
+              "color": "#68ab47",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/placentaH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllSmallIntestine",
+              "label": "Small intestine",
+              "color": "#626229",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/smallIntestineH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllSpinalCord",
+              "label": "Spinal cord",
+              "color": "#828d9e",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/spinalCordH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllSpleen",
+              "label": "Spleen",
+              "color": "#889d61",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/spleenH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllStomach",
+              "label": "Stomach",
+              "color": "#919063",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/stomachH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllTestis",
+              "label": "Testis",
+              "color": "#8b8c8c",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/testisH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllThymus",
+              "label": "Thymus",
+              "color": "#8e7cc3",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/thymusH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllThyroid",
+              "label": "Thyroid",
+              "color": "#1b773a",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/thyroidH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllUrinaryBladder",
+              "label": "Urinary bladder",
+              "color": "#c22127",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/urinaryBladderH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllVagina",
+              "label": "Vagina",
+              "color": "#ff65ae",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/vaginaH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllBlood",
+              "label": "Blood",
+              "color": "#fe4bad",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/bloodH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllBoneMarrow",
+              "label": "Bone marrow",
+              "color": "#b87878",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/boneMarrowH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllBrain",
+              "label": "Brain",
+              "color": "#9b9b12",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/brainH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllBreast",
+              "label": "Breast",
+              "color": "#41abad",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/breastH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllConnectiveTissue",
+              "label": "Connective tissue",
+              "color": "#8a87a9",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/connectiveTissueH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllEmbryo",
+              "label": "Embryo",
+              "color": "#769e65",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/embryoH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllHeart",
+              "label": "Heart",
+              "color": "#7432a5",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/heartH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllKidney",
+              "label": "Kidney",
+              "color": "#5ca199",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/kidneyH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllLargeIntestine",
+              "label": "Large intestine",
+              "color": "#565624",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/largeIntestineH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllLiver",
+              "label": "Liver",
+              "color": "#899852",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/liverH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllLung",
+              "label": "Lung",
+              "color": "#82a32d",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/lungH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllMuscle",
+              "label": "Muscle",
+              "color": "#8987aa",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/muscleH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllPancreas",
+              "label": "Pancreas",
+              "color": "#af6429",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/pancreasH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllPenis",
+              "label": "Penis",
+              "color": "#144a9f",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/penisH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllProstate",
+              "label": "Prostate",
+              "color": "#8c8c8c",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/prostateH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllSkin",
+              "label": "Skin",
+              "color": "#7f85d1",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/skinH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllUterus",
+              "label": "Uterus",
+              "color": "#ba6fa5",
+              "category": "All Biosamples",
+              "url": "https://hgdownload3.gi.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/uterusH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllBone",
+              "label": "Bone",
+              "color": "#799396",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/boneH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllEpithelium",
+              "label": "Epithelium",
+              "color": "#dd7e6b",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/epitheliumH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllEye",
+              "label": "Eye",
+              "color": "#a37f90",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/eyeH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "wgEncodeReg4MarkH3k27acAllMouth",
+              "label": "Mouth",
+              "color": "#828d9e",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/encode4/regulation/organAve/mouthH3K27ac.bw",
+              "defaultSelected": false
+            }
+          ]
+        }
       },
       "metadata": {
         "Category": "Regulation"

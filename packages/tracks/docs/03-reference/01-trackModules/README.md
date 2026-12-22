@@ -35,8 +35,7 @@ These files must be available to the browser and support byte-range requests.
 
 ## BigWig files
 
-- [BigWig](bigwig.md) reads one BigWig file. Use it for a quantitative signal with full or dense display.
-- [BigWig signal](bigwigSignal.md) shows conservation scores and overlaid signal sources.
+- [BigWig](bigwig.md) displays quantitative signals, including signed conservation scores and overlaid BigWig sources, in Full or Dense.
 - [MethylC](methylc.md) reads up to eight BigWig files for plus- and minus-strand CpG, CHG, CHH, and depth channels.
 - [dynseq](dynseq.md) reads a per-base score BigWig with a reference 2bit. Use it when the identity of the scored base matters, such as conservation or model attribution signals.
 - [CAVE](cave.md) reads a package-selected pair of hg38 BigWig files for hmC and OXBS. Use it only for the built-in neurotransmitter and age combinations. It does not accept source URLs.

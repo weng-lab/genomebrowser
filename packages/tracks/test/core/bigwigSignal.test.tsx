@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { bigWigSignalModule } from "@weng-lab/genomebrowser-tracks/bigwig-signal";
+import { bigWigModule, type SignalSource } from "@weng-lab/genomebrowser-tracks/bigwig";
 import type { BigWigValueRecord } from "@weng-lab/genomic-reader";
 import { hg38 } from "@weng-lab/genomebrowser";
 import { afterEach, expect, it, vi } from "vitest";
@@ -35,8 +35,11 @@ const liver = {
   url: "https://example.test/liver.bw",
   defaultSelected: false,
 };
-const sources = [blood, brain, liver];
-const config = { assembly: "hg38", sources };
+function layeredConfig([first, ...overlays]: [SignalSource, ...SignalSource[]]) {
+  const { url, ...primary } = first;
+  return { url, signal: { assembly: "hg38", primary, overlays } };
+}
+const config = layeredConfig([blood, brain, liver]);
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -46,47 +49,51 @@ it("loads selected indexed signals in native order and retains cached reads when
   const signal = new AbortController().signal;
   const resources = createResources();
   const read = (selectedSources?: string[]) =>
-    bigWigSignalModule.fetch({
-      track: bigWigSignalModule.create({ base, config: { ...config, selectedSources } }),
+    bigWigModule.fetch({
+      track: bigWigModule.create({
+        base,
+        config: { ...config, signal: { ...config.signal, selectedSources } },
+      }),
       demand,
       resources,
       signal,
     });
-  expect(await read()).toMatchObject([
-    {
-      source: { id: "blood" },
-      records: expect.arrayContaining([expect.objectContaining({ kind: "summary" })]),
-    },
-    { source: { id: "brain" }, error: true },
-  ]);
+  expect(await read()).toMatchObject({
+    series: [
+      {
+        source: { id: "blood" },
+        records: expect.arrayContaining([expect.objectContaining({ kind: "summary" })]),
+      },
+      { source: { id: "brain" }, error: true },
+    ],
+  });
   expect(new Set(request.mock.calls.map(([input]) => requestUrl(input)))).toEqual(
     new Set([blood.url, brain.url]),
   );
   const initial = request.mock.calls.length;
-  await expect(read([])).resolves.toEqual([]);
-  await expect(read(["blood"])).resolves.toHaveLength(1);
+  await expect(read([])).resolves.toEqual({ series: [] });
+  await expect(read(["blood"])).resolves.toMatchObject({ series: [{ source: { id: "blood" } }] });
   expect(request).toHaveBeenCalledTimes(initial);
   await expect(read(["brain"])).rejects.toThrow("Could not read signal for Brain");
-  await expect(read(["liver", "blood"])).resolves.toMatchObject([
-    { source: { id: "blood" } },
-    { source: { id: "liver" } },
-  ]);
+  await expect(read(["liver", "blood"])).resolves.toMatchObject({
+    series: [{ source: { id: "blood" } }, { source: { id: "liver" } }],
+  });
   for (const [, init] of request.mock.calls) expect(init?.signal).toBe(signal);
 });
 
 it("uses raw values when zoomed in and cancels a stale or unsupported request", async () => {
   const request = serveRanges(() => readerFixture("bigwig/basic.bw"));
-  const track = bigWigSignalModule.create({
+  const track = bigWigModule.create({
     base,
-    config: { ...config, selectedSources: ["blood"] },
+    config: { ...config, signal: { ...config.signal, selectedSources: ["blood"] } },
   });
   const zoomed = { ...demand, region: { ...region, start: 5, end: 15 }, width: 100 };
   await expect(
-    bigWigSignalModule.fetch({ track, demand: zoomed, resources: createResources() }),
-  ).resolves.toMatchObject([{ records: [{ kind: "value", value: -4.5 }] }]);
+    bigWigModule.fetch({ track, demand: zoomed, resources: createResources() }),
+  ).resolves.toMatchObject({ series: [{ records: [{ kind: "value", value: -4.5 }] }] });
   request.mockClear();
   await expect(
-    bigWigSignalModule.fetch({
+    bigWigModule.fetch({
       track,
       demand,
       resources: createResources(),
@@ -94,7 +101,7 @@ it("uses raw values when zoomed in and cancels a stale or unsupported request", 
     }),
   ).rejects.toHaveProperty("name", "AbortError");
   await expect(
-    bigWigSignalModule.fetch({
+    bigWigModule.fetch({
       track,
       demand: { ...demand, assembly: { ...hg38, id: "mm10" } },
       resources: createResources(),
@@ -116,13 +123,15 @@ it("draws selected organ signals on a shared scale and reports partial errors an
       value,
     }));
   const view = await mountTrack({
-    module: bigWigSignalModule,
+    module: bigWigModule,
     track: { base, config },
-    data: [
-      { source: blood, records: raw([8.789, 8.784]) },
-      { source: brain, records: raw([4.183, 4.191]) },
-      { source: liver, error: true },
-    ],
+    data: {
+      series: [
+        { source: blood, records: raw([8.789, 8.784]) },
+        { source: brain, records: raw([4.183, 4.191]) },
+        { source: liver, error: true },
+      ],
+    },
     region,
     width: 320,
     assembly: hg38,
@@ -157,17 +166,16 @@ it.each(["full", "dense"] as const)(
     );
     const source = { ...blood, label: "phyloP", color: "#3c3c8c" };
     const view = await mountTrack({
-      module: bigWigSignalModule,
+      module: bigWigModule,
       track: {
         base: { ...base, display, color: source.color },
         config: {
-          ...config,
-          sources: [source],
+          ...layeredConfig([source]),
           negativeColor: "#8c3c3c",
           defaultRange: { min: -0.5, max: 4 },
         },
       },
-      data: [{ source, records }],
+      data: { series: [{ source, records }] },
       region,
       width: 120,
       assembly: hg38,
@@ -179,3 +187,136 @@ it.each(["full", "dense"] as const)(
     );
   },
 );
+
+it("emits one hover for a signal pixel and no data callback over an empty pixel", async () => {
+  const onHover = vi.fn();
+  const onLeave = vi.fn();
+  const view = await mountTrack({
+    module: bigWigModule,
+    track: { base, config: layeredConfig([blood]) },
+    interaction: { onHover, onLeave },
+    data: {
+      series: [
+        {
+          source: blood,
+          records: [{ kind: "value", chromosome: "chr1", start: 0, end: 10, value: 3 }],
+        },
+      ],
+    },
+    region: { chromosome: "chr1", start: 0, end: 20 },
+    width: 2,
+    assembly: hg38,
+  });
+  const overlay = view.content.querySelector('rect[pointer-events="all"]')!;
+  vi.spyOn(overlay, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 20, 50));
+  expect(await view.move(overlay, { clientX: 2 })).toContain("3");
+  await view.move(overlay, { clientX: 3 });
+  expect(onHover).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ min: 3, max: 3 }),
+    expect.anything(),
+  );
+  expect(await view.move(overlay, { clientX: 12 })).toContain("No data");
+  await view.move(overlay, { clientX: 13 });
+  expect(onHover).toHaveBeenCalledTimes(1);
+  expect(onLeave).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  [2, 8],
+  [-8, -2],
+])("draws both same-sign extrema in Points mode for %s and %s", async (min, max) => {
+  const view = await mountTrack({
+    module: bigWigModule,
+    track: {
+      base,
+      config: { ...layeredConfig([blood]), windowing: "extrema", graphType: "points" },
+    },
+    data: {
+      series: [
+        {
+          source: blood,
+          records: [min, max].map((value, start) => ({
+            kind: "value" as const,
+            chromosome: "chr1",
+            start,
+            end: start + 1,
+            value,
+          })),
+        },
+      ],
+    },
+    region: { chromosome: "chr1", start: 0, end: 2 },
+    width: 1,
+    assembly: hg38,
+  });
+  const glyphs = [...view.content.querySelectorAll("[data-signal-source] path")]
+    .map((path) => path.getAttribute("d") ?? "")
+    .join("");
+  expect(glyphs.match(/M/g)).toHaveLength(2);
+});
+
+it("scales to visible bins and shows the empty notice when only the fetched margin has data", async () => {
+  const region = { chromosome: "chr1", start: 0, end: 100 };
+  let recordReads = 0;
+  const view = await mountTrack({
+    module: bigWigModule,
+    track: { base, config: layeredConfig([blood]) },
+    data: {
+      series: [
+        {
+          source: blood,
+          records: [
+            {
+              kind: "value",
+              chromosome: "chr1",
+              start: 0,
+              end: 10,
+              get value() {
+                recordReads++;
+                return 9;
+              },
+            },
+          ],
+        },
+      ],
+    },
+    region,
+    visibleRegion: { ...region, start: 20, end: 80 },
+    width: 240,
+    assembly: hg38,
+  });
+  expect(view.container.textContent).toContain("No signal in this region");
+  expect(view.content.querySelector('line[stroke="#b4b7bc"]')).toBeNull();
+  const readsBeforePan = recordReads;
+  expect(readsBeforePan).toBeGreaterThan(0);
+  await view.setView({ visibleRegion: { ...region, start: 0, end: 60 } });
+  expect(recordReads).toBe(readsBeforePan);
+  expect(view.container.textContent).not.toContain("No signal in this region");
+  expect(view.content.querySelector('line[stroke="#b4b7bc"]')).not.toBeNull();
+});
+
+it("keeps an independent bound when the automatic side would reverse the range", async () => {
+  const view = await mountTrack({
+    module: bigWigModule,
+    track: { base, config: { ...layeredConfig([blood]), yRange: { min: 5 } } },
+    data: {
+      series: [
+        {
+          source: blood,
+          records: [{ kind: "value", chromosome: "chr1", start: 0, end: 10, value: 3 }],
+        },
+      ],
+    },
+    region: { chromosome: "chr1", start: 0, end: 10 },
+    width: 150,
+    assembly: hg38,
+  });
+  const marks = [...view.content.querySelectorAll('path[stroke="#ff0000"]')].map((path) =>
+    path.getAttribute("d"),
+  );
+  expect(marks[1]).toMatch(/M 0.5 50 l 0 -2/);
+  expect(view.container.textContent).toContain("5");
+  expect(view.container.textContent).toContain("8");
+  await view.update({ config: { showClampIndicators: false } });
+  expect(view.content.querySelector('path[stroke="#ff0000"]')).toBeNull();
+});

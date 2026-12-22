@@ -6,6 +6,7 @@ import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
+  ClampIndicatorSettings,
   TrackBaseSettings,
   TrackHeightSettings,
   TrackSettingsFieldRow,
@@ -18,43 +19,46 @@ import {
 import {
   graphTypes,
   selectedSignalSources,
+  signalSources,
   seriesLabel,
   windows,
-  type SignalConfig,
+  windowLabels,
+  type BigWigConfig,
+  type BigWigSignalOptions,
 } from "./schema";
-import type { SignalHover } from "./render";
+import type { BigWigPoint } from "./types";
+import { FillWithZeroSetting } from "./signalSettings";
 
-type Props = TrackSettingsProps<SignalConfig, SignalHover>;
+type Props = TrackSettingsProps<BigWigConfig, BigWigPoint> & { options: BigWigSignalOptions };
 
-function SourcesSettings({ track: { config }, updateTrack }: Props) {
-  const selected = new Set(selectedSignalSources(config).map(({ id }) => id));
+function SourcesSettings({ track: { config }, options, updateTrack }: Props) {
+  const sources = signalSources(config.url, options);
+  const selected = new Set(selectedSignalSources(config.url, options).map(({ id }) => id));
   const setSelection = (values: ReadonlySet<string>) =>
     updateTrack({
       config: {
-        selectedSources: config.sources.filter(({ id }) => values.has(id)).map(({ id }) => id),
+        signal: {
+          ...options,
+          selectedSources: sources.filter(({ id }) => values.has(id)).map(({ id }) => id),
+        },
       },
     });
 
   return (
-    <TrackSettingsSection title="Organ signals">
+    <TrackSettingsSection title="Signals">
       <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
         <Typography variant="body2" color="text.secondary">
           {selected.size} selected
         </Typography>
-        <Button
-          size="small"
-          onClick={() =>
-            updateTrack({ config: { selectedSources: config.sources.map(({ id }) => id) } })
-          }
-        >
+        <Button size="small" onClick={() => setSelection(new Set(sources.map(({ id }) => id)))}>
           Select all
         </Button>
-        <Button size="small" onClick={() => updateTrack({ config: { selectedSources: [] } })}>
+        <Button size="small" onClick={() => setSelection(new Set())}>
           Clear selection
         </Button>
       </Box>
       <Box sx={{ display: "grid", maxHeight: 280, overflowY: "auto", pl: 1 }}>
-        {config.sources.map((source) => (
+        {sources.map((source) => (
           <FormControlLabel
             key={source.id}
             sx={{ alignItems: "center" }}
@@ -94,17 +98,18 @@ function SourcesSettings({ track: { config }, updateTrack }: Props) {
   );
 }
 
-export function SignalSettings(settings: Props) {
+export function LayeredSignalSettings(settings: Props) {
   const {
     track: { config },
+    options,
     updateTrack,
   } = settings;
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings {...settings} showColor={config.sources.length === 1}>
+      <TrackBaseSettings {...settings} showColor={options.overlays.length === 0}>
         <TrackHeightSettings {...settings} />
       </TrackBaseSettings>
-      {config.sources.length > 1 && <SourcesSettings {...settings} />}
+      {options.overlays.length > 0 && <SourcesSettings {...settings} />}
       <TrackSettingsSection title="Y-axis range">
         <TrackSettingsRangeFields
           mode="independent"
@@ -113,25 +118,33 @@ export function SignalSettings(settings: Props) {
         />
       </TrackSettingsSection>
       <TrackSettingsSection title="Rendering">
+        <FillWithZeroSetting
+          checked={config.fillWithZero}
+          onChange={(fillWithZero) => updateTrack({ config: { fillWithZero } })}
+        />
+        <ClampIndicatorSettings
+          config={config}
+          onChange={(patch) => updateTrack({ config: patch })}
+        />
         <TrackSettingsFieldRow>
           <TrackSettingsSelectField
             label="Graph type"
-            value={config.graphType}
+            value={config.graphType ?? "bar"}
             options={graphTypes}
             labels={{ bar: "Bar", points: "Points" }}
             onChange={(graphType) => updateTrack({ config: { graphType } })}
           />
           <TrackSettingsSelectField
             label="Windowing function"
-            value={config.windowing}
+            value={config.windowing ?? "mean"}
             options={windows}
-            labels={{ mean: "Mean", max: "Maximum", min: "Minimum", extrema: "Min–max" }}
+            labels={windowLabels}
             onChange={(windowing) => updateTrack({ config: { windowing } })}
           />
         </TrackSettingsFieldRow>
         <TrackSettingsNumberField
           label="Smoothing window (pixels)"
-          value={config.smoothing}
+          value={config.smoothing ?? 0}
           min={0}
           step={1}
           validate={(value) =>
@@ -167,14 +180,17 @@ export function SignalSettings(settings: Props) {
         sx={{ justifySelf: "start" }}
         onClick={() =>
           updateTrack({
-            base: { height: config.defaultHeight, color: config.sources[0].color, display: "full" },
+            base: { height: options.defaultHeight, color: options.primary.color, display: "full" },
             config: {
-              selectedSources: undefined,
+              signal: { ...options, selectedSources: undefined },
               yRange: undefined,
-              graphType: "bar",
-              windowing: "mean",
-              smoothing: 0,
+              graphType: undefined,
+              windowing: undefined,
+              smoothing: undefined,
               referenceLine: undefined,
+              fillWithZero: false,
+              showClampIndicators: true,
+              clampIndicatorColor: "#ff0000",
             },
           })
         }

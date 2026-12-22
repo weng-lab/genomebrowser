@@ -31,10 +31,6 @@
       "types": "./dist/src/bigbed/index.d.ts",
       "import": "./dist/bigbed.js"
     },
-    "./bigwig-signal": {
-      "types": "./dist/src/bigwig-signal/index.d.ts",
-      "import": "./dist/bigwig-signal.js"
-    },
     "./bigwig": {
       "types": "./dist/src/bigwig/index.d.ts",
       "import": "./dist/bigwig.js"
