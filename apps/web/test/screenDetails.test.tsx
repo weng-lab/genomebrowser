@@ -283,3 +283,72 @@ it("shows no SCREEN classes where the app has no key for SCREEN, or for a custom
   expect(custom.querySelector("h3")).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+/** One RNA-seq experiment as SCREEN's gateway lists it, with each replicate's TPM for the gene. */
+const experiment = (
+  accession: string,
+  tissue: string,
+  replicates: (number | undefined)[],
+  assay = "total RNA-seq",
+) => ({
+  accession,
+  biosample: `${tissue} sample`,
+  tissue,
+  assay_term_name: assay,
+  gene_quantification_files: replicates.map((tpm) => ({
+    quantifications: tpm === undefined ? [] : [{ tpm }],
+  })),
+});
+
+it("shows a gene's expression in each tissue, highest first, as SCREEN first plots it", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({
+      data: {
+        gene_dataset: [
+          // Each experiment is the mean of its replicates.
+          experiment("ENCSR000001", "blood", [4, 6]),
+          experiment("ENCSR000002", "blood", [1]),
+          // A replicate without a TPM for the gene is left out.
+          experiment("ENCSR000003", "liver", [20, undefined]),
+          // Only total RNA-seq on GRCh38.
+          experiment("ENCSR000004", "liver", [100], "polyA plus RNA-seq"),
+          // An experiment without a TPM for the gene is left out.
+          experiment("ENCSR000005", "lung", [undefined]),
+          experiment("ENCSR000006", "brain", [2]),
+        ],
+      },
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+
+  const page = await showDetails("hg38", "gene", sp1);
+  await vi.waitFor(() => expect(page.querySelector("section ul")).not.toBeNull());
+
+  const section = page.querySelector("section h3")!.closest("section")!;
+  expect(section.querySelector("h3")!.textContent).toBe("Gene Expression by Tissue");
+  expect(section.textContent).toContain(
+    "Total RNA-seq TPM in 4 experiments, each the mean of its replicates",
+  );
+  // What screen readers get in place of the plot.
+  expect([...section.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
+    "liver: 1 experiment, median 20.0 TPM, highest 20.0 TPM",
+    "blood: 2 experiments, median 3.0 TPM, highest 5.0 TPM",
+    "brain: 1 experiment, median 2.0 TPM, highest 2.0 TPM",
+  ]);
+  // The relay runs the lookup it knows by this name, for the gene's unversioned Ensembl ID.
+  const [url, init] = fetch.mock.calls[0];
+  expect(url).toBe("/api/screen-graphql");
+  const sent = JSON.parse(init!.body as string);
+  expect(sent.query).toMatch(/^\s*query GeneExpression\(/);
+  expect(sent.variables).toEqual({ assembly: "GRCh38", gene_id: "ENSG00000185591" });
+});
+
+it("shows no expression for a gene without an Ensembl ID, such as a RefSeq gene", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal("fetch", fetch);
+  const refSeq = { ...sp1, feature: { ...sp1.feature, geneId: "NM_138473.3" } };
+
+  const page = await showDetails("hg38", "gene", refSeq);
+  expect(page.querySelector("h3")).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+});
