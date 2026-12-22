@@ -10,7 +10,11 @@ import {
   methylCModule,
   type MethylCUrls,
 } from "@weng-lab/genomebrowser-tracks/methylc";
-import { TrackFileError } from "@weng-lab/genomebrowser-tracks/shared";
+import {
+  TrackFileError,
+  rowCountFromTrackHeight,
+  rowHeightFromTrackHeight,
+} from "@weng-lab/genomebrowser-tracks/shared";
 import { isHexColor } from "../../platform/color";
 import { trackLimitError } from "./limits";
 import { maxTrackMetadataBytes, metadataBytes } from "./trackMetadata";
@@ -62,6 +66,12 @@ export type TrackRequest = {
   color?: string;
   /** For methylC: each channel's color, `#RRGGBB`. A channel left out keeps its own. */
   colors?: ChannelColors;
+  /**
+   * In pixels. The type's default height when omitted. BigBed, gene, and cCRE tracks keep their
+   * number of rows, so their rows grow with it, as their settings do; BAM ignores it, sizing
+   * itself from its sections.
+   */
+  height?: number;
   /** Shown as the nearest display the type has. The type's default display when omitted. */
   visibility?: TrackVisibility;
   /** One of the type's own displays, which wins over `visibility`. */
@@ -510,23 +520,28 @@ function unknownType(main: URL | undefined, names: readonly TrackFileName[]): Fa
 export function createTrack(request: TrackRequest, checked: CheckedFiles): ResolvedTrack | Failure {
   const problem = requestProblem(request, checked.type);
   if (problem) return problem;
-  const { type, config, fileTitle } = checked;
+  const { type, fileTitle } = checked;
   const display = requestDisplay(request, type);
+  const height = trackHeights(type) && request.height;
+  const rows = defaultRows(type);
+  let config = checked.config as object;
+  // MethylC's channels without a color of the request's keep their own.
+  if (type === "methylc" && request.colors) config = { ...config, colors: request.colors };
+  // Rows keep their count as the height changes, as the type's settings keep them.
+  if (height && rows !== undefined)
+    config = { ...config, rowHeight: rowHeightFromTrackHeight(height, rows) };
   const base = {
     id: crypto.randomUUID(),
     title: request.title?.trim() || fileTitle,
     ...(request.color && { color: request.color }),
     ...(display && { display }),
+    ...(height && { height }),
   };
   // The module checks its input: the config its check returned, and one of its displays.
   const create = modules[type].create as (input: unknown) => AnyTrackInstance;
   const track = create({
     base,
-    // MethylC's channels without a color of the request's keep their own.
-    config:
-      type === "methylc" && request.colors
-        ? { ...(config as object), colors: request.colors }
-        : config,
+    config,
     ...(request.metadata && { metadata: request.metadata }),
   });
   return { ok: true, track, added: { id: base.id, title: base.title, type } };
@@ -543,6 +558,13 @@ export function requestProblem(request: TrackRequest, type: UrlTrackType): Failu
     return failure(
       "INVALID_COLOR",
       `The color "${request.color}" is not #RRGGBB, such as #3366cc.`,
+    );
+  const least = leastHeight(type);
+  const { height } = request;
+  if (height !== undefined && least !== undefined && !(Number.isFinite(height) && height >= least))
+    return failure(
+      "INVALID_HEIGHT",
+      `The height ${height} is less than the ${least} pixels a ${urlTrackTypeLabels[type]} track needs.`,
     );
   if (type !== "methylc") return undefined;
   for (const channel of methylCChannelSchema.options) {
@@ -593,6 +615,43 @@ export function titleFromUrl(url: string): string | undefined {
 /** The color a request without one gets, as `#rrggbb`. */
 export function defaultColor(type: UrlTrackType): string {
   return colorSchema(type).parse(undefined);
+}
+
+/** The height a request's track gets, in pixels, or undefined for BAM, which sizes itself. */
+export function requestHeight(request: TrackRequest, type: UrlTrackType): number | undefined {
+  if (!trackHeights(type)) return undefined;
+  return request.height ?? defaultHeight(type);
+}
+
+/** Whether a type's tracks take a height: all but BAM, which stacks its sections. */
+const trackHeights = (type: UrlTrackType) => type !== "bam";
+
+function defaultHeight(type: UrlTrackType): number {
+  return modules[type].createInputSchema.shape.base.shape.height.parse(undefined);
+}
+
+/**
+ * The rows a type lays its features out in at its default height, for a type whose rows grow
+ * with its height, as BigBed's do; undefined for one whose height is its own.
+ */
+function defaultRows(type: UrlTrackType): number | undefined {
+  const config = modules[type].createInputSchema.shape.config as unknown as {
+    shape: { rowHeight?: { parse: (value: unknown) => number } };
+  };
+  const rowHeight = config.shape.rowHeight?.parse(undefined);
+  return rowHeight === undefined
+    ? undefined
+    : rowCountFromTrackHeight(defaultHeight(type), rowHeight);
+}
+
+// The least height a track's settings take: 20 pixels, or a pixel per row for a type whose rows
+// grow with its height.
+const minimumHeight = 20;
+
+/** The least height a type's tracks can have, in pixels, or undefined when they take none. */
+export function leastHeight(type: UrlTrackType): number | undefined {
+  if (!trackHeights(type)) return undefined;
+  return defaultRows(type) ?? minimumHeight;
 }
 
 /** MethylC's own color for each channel, as `#rrggbb`. */

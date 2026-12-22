@@ -6,6 +6,8 @@ import {
   defaultColor,
   requestDisplay,
   requestFiles,
+  leastHeight,
+  requestHeight,
   requestProblem,
   requestTitle,
   requestType,
@@ -130,6 +132,16 @@ export function rowColors(row: UploadRow): Record<MethylCChannel, string> | unde
   return { ...channelColors, ...row.request.colors };
 }
 
+/**
+ * A row's track's height in pixels, and the least its type takes; both undefined while its type
+ * isn't known, or for a type that sizes itself, as BAM does.
+ */
+export function rowHeights(row: UploadRow) {
+  const type = rowType(row);
+  if (type === undefined) return { height: undefined, leastHeight: undefined };
+  return { height: requestHeight(row.request, type), leastHeight: leastHeight(type) };
+}
+
 /** The display a row's track shows, and those its type has, default first. */
 export function rowDisplays(row: UploadRow) {
   const type = rowType(row);
@@ -159,6 +171,8 @@ export type RowEdit = {
   color?: string | undefined;
   /** MethylC's colors by channel. Undefined gives each channel its own. */
   colors?: ChannelColors | undefined;
+  /** In pixels. Undefined gives the type's height. */
+  height?: number | undefined;
   /** Fields to set, or to remove with undefined. */
   metadata?: Record<string, TrackMetadata[string] | undefined>;
   url?: string | undefined;

@@ -20,7 +20,15 @@ export type TrackTable =
   | { ok: true; tracks: ParsedTrack[]; errors: LineError[] }
   | { ok: false; error: string };
 
-type RequestField = "url" | "title" | "type" | "visibility" | "color" | "bedSchema" | "indexUrl";
+type RequestField =
+  | "url"
+  | "title"
+  | "type"
+  | "visibility"
+  | "color"
+  | "height"
+  | "bedSchema"
+  | "indexUrl";
 type Column =
   | { field: RequestField }
   | { field: "metadata"; name: string; kind: "text" | "number" | "boolean" };
@@ -33,6 +41,7 @@ const requestColumns: [header: string, field: RequestField][] = [
   ["Type", "type"],
   ["Visibility", "visibility"],
   ["Color", "color"],
+  ["Height", "height"],
   ["BED columns", "bedSchema"],
   ["BAI index URL", "indexUrl"],
 ];
@@ -70,7 +79,7 @@ const choices = (values: readonly string[]) => disjunction.format(values);
 /**
  * Reads a table of tracks, as a spreadsheet lays it out. The first row that isn't blank names
  * the columns: `URL`, which every row needs, then any of `Title`, `Type`, `Visibility`, `Color`,
- * `BED columns`, and `BAI index URL`, matched without case. Each other column is a metadata
+ * `Height`, `BED columns`, and `BAI index URL`, matched without case. Each other column is a metadata
  * field named by its header, typed by a `(text)`, `(number)`, or `(true/false)` ending, and
  * holding text without one. Each row below it is one track:
  *
@@ -81,7 +90,8 @@ const choices = (values: readonly string[]) => disjunction.format(values);
  *   as `name=URL`, such as `index=URL`, or methylC's eight, such as `cpgPlus=URL`.
  * - `BAI index URL` takes an absolute HTTP or HTTPS URL, as `index=URL` in `URL` does.
  * - `Color` takes `#RRGGBB` or `R,G,B`, or methylC's colors by channel, as `cpg=#RRGGBB`, and
- *   `BED columns` a preset or its count, such as `6`.
+ *   `BED columns` a preset or its count, such as `6`. `Height` takes pixels; whether the type takes
+ *   that many is checked with the track.
  * - Cells are trimmed, and numbers read as the metadata editor reads them.
  *
  * Rows are numbered as the spreadsheet numbers them, from 1, and blank rows are skipped. A
@@ -138,7 +148,7 @@ function readHeader(
     columns.push(column);
   }
   if (!columns.some((column) => column?.field === "url"))
-    return "A table's first row names its columns, and one must be URL. The others can be Title, Type, Visibility, Color, BED columns, and BAI index URL. Any other column is a metadata field, typed by a (text), (number), or (true/false) ending, and holding text without one.";
+    return "A table's first row names its columns, and one must be URL. The others can be Title, Type, Visibility, Color, Height, BED columns, and BAI index URL. Any other column is a metadata field, typed by a (text), (number), or (true/false) ending, and holding text without one.";
   return columns;
 }
 
@@ -192,6 +202,13 @@ function readRow(row: readonly string[], columns: readonly (Column | undefined)[
         const colors = readColors(cell);
         if (typeof colors === "string") return colors;
         request = { ...request, ...colors };
+        break;
+      }
+      case "height": {
+        const height = Number(cell);
+        if (!Number.isFinite(height) || height <= 0)
+          return `Height "${cell}" is not a number of pixels.`;
+        request.height = height;
         break;
       }
       case "bedSchema": {

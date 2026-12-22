@@ -10,6 +10,7 @@ import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import DriveFileRenameOutline from "@mui/icons-material/DriveFileRenameOutline";
 import EditNote from "@mui/icons-material/EditNote";
 import EditOutlined from "@mui/icons-material/EditOutlined";
+import HeightIcon from "@mui/icons-material/Height";
 import ErrorOutline from "@mui/icons-material/ErrorOutline";
 import KeyboardArrowDown from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowRight from "@mui/icons-material/KeyboardArrowRight";
@@ -85,6 +86,10 @@ export type TrackTableRow = {
   color: string | undefined;
   /** MethylC's color for each channel; undefined for other types. */
   colors: Readonly<Record<MethylCChannel, string>> | undefined;
+  /** In pixels; undefined while the type isn't known, or for a type that sizes itself, as BAM. */
+  height: number | undefined;
+  /** The least height the type takes, in pixels. */
+  leastHeight: number | undefined;
   metadata: TrackMetadata;
   /** Its main file's URL, or how many files it reads. */
   source: string;
@@ -126,6 +131,7 @@ const statusLabels: Record<string, string> = {
   NO_RANGE_SUPPORT: "No byte ranges",
   UNREADABLE: "Can't read",
   INVALID_COLOR: "Invalid color",
+  INVALID_HEIGHT: "Too short",
   METADATA_TOO_LARGE: "Too much metadata",
 };
 
@@ -391,6 +397,10 @@ function cellEdit(next: TrackTableRow, previous: TrackTableRow, fields: readonly
   if (next.type !== previous.type) edit.type = next.type ?? undefined;
   if (next.display !== previous.display && typeof next.display === "string")
     edit.display = next.display;
+  if (next.height !== previous.height) {
+    const height = cellValue(next.height, "number");
+    edit.height = typeof height === "number" ? height : undefined;
+  }
   for (const { name, kind } of fields) {
     const value = cellValue(next.metadata[name], kind);
     if (Object.is(value, previous.metadata[name] ?? undefined)) continue;
@@ -489,6 +499,7 @@ function BulkBar({
           />
         ))}
       </ActionMenu>
+      <HeightAction rows={chosen} disabled={disabled} onEdit={onEdit} />
       <Button
         size="small"
         variant="neutral"
@@ -539,6 +550,130 @@ function BulkBar({
           />
         )}
       </Popover>
+    </Box>
+  );
+}
+
+/** The bulk bar's Height, for the chosen tracks whose types take one; BAM sizes itself. */
+function HeightAction({
+  rows,
+  disabled,
+  onEdit,
+}: {
+  rows: readonly TrackTableRow[];
+  disabled: boolean;
+  onEdit: (ids: readonly string[], edit: RowEdit) => void;
+}) {
+  const [anchor, setAnchor] = useState<HTMLElement>();
+  const sized = rows.filter(({ height }) => height !== undefined);
+  return (
+    <>
+      <Button
+        size="small"
+        variant="neutral"
+        startIcon={<HeightIcon />}
+        endIcon={<ArrowDropDown />}
+        disabled={disabled || sized.length === 0}
+        onClick={(event) => setAnchor(event.currentTarget)}
+      >
+        Height
+      </Button>
+      <Popover
+        open={anchor !== undefined}
+        anchorEl={anchor}
+        onClose={() => setAnchor(undefined)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+      >
+        {anchor && (
+          <HeightForm
+            rows={sized}
+            of={rows.length}
+            onApply={(height) => {
+              onEdit(
+                sized.map(({ id }) => id),
+                { height },
+              );
+              setAnchor(undefined);
+            }}
+            onClose={() => setAnchor(undefined)}
+          />
+        )}
+      </Popover>
+    </>
+  );
+}
+
+/**
+ * One height for the tracks, at least the most any of their types needs, or empty to give each
+ * its type's height again. Starts from their height when they share one.
+ */
+function HeightForm({
+  rows,
+  of,
+  onApply,
+  onClose,
+}: {
+  rows: readonly TrackTableRow[];
+  /** How many tracks are chosen, counting those whose types take no height. */
+  of: number;
+  onApply: (height: number | undefined) => void;
+  onClose: () => void;
+}) {
+  const shared = new Set(rows.map(({ height }) => height)).size === 1 ? rows[0].height : undefined;
+  const [text, setText] = useState(shared === undefined ? "" : String(shared));
+  const [problem, setProblem] = useState<string>();
+  const least = Math.max(...rows.map(({ leastHeight }) => leastHeight ?? 1));
+  const title = `Height of ${rows.length === of ? "" : `${rows.length} of `}${of} ${of === 1 ? "track" : "tracks"}`;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (text.trim() === "") {
+      onApply(undefined);
+      return;
+    }
+    const height = Number(text);
+    if (Number.isFinite(height) && height >= least) onApply(height);
+    else setProblem(`Enter at least ${least} pixels.`);
+  };
+  return (
+    <Box
+      component="form"
+      aria-label={title}
+      // Says why a height is too short itself, rather than in the browser's bubble.
+      noValidate
+      onSubmit={submit}
+      sx={{ p: 2, width: 280, display: "flex", flexDirection: "column", gap: 1.5 }}
+    >
+      <Typography variant="subtitle2">{title}</Typography>
+      <TextField
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The popover opens to enter a height.
+        autoFocus
+        size="small"
+        type="number"
+        label="Height in pixels"
+        placeholder="Each type's own"
+        value={text}
+        error={problem !== undefined}
+        helperText={
+          problem ??
+          (rows.length === of
+            ? undefined
+            : "Tracks that take no height, such as BAM, are left out.")
+        }
+        onChange={(event) => {
+          setText(event.target.value);
+          setProblem(undefined);
+        }}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: least } }}
+      />
+      <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
+        <Button variant="neutral" size="small" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="primary" size="small" type="submit">
+          Apply
+        </Button>
+      </Box>
     </Box>
   );
 }
@@ -1109,6 +1244,31 @@ function tableColumns({
         );
       },
     },
+    {
+      field: "height",
+      headerName: "Height",
+      width: 110,
+      display: "flex",
+      type: "number",
+      align: "left",
+      headerAlign: "left",
+      editable: !disabled,
+      renderHeader: headerLabel(HeightIcon, "Height"),
+      renderCell: (params: CellParams) =>
+        params.row.height === undefined ? (
+          <Typography
+            variant="inherit"
+            color="text.secondary"
+            title={
+              params.row.type === "bam" ? "A BAM track sizes itself from its sections" : undefined
+            }
+          >
+            —
+          </Typography>
+        ) : (
+          <EditableCell params={params} />
+        ),
+    },
     ...fields.map((field) => fieldColumnDef(field, rows, disabled)),
     {
       field: "source",
@@ -1281,7 +1441,11 @@ export function TrackTable({
             )
           }
           cellSelection
-          isCellEditable={({ field, row }) => field !== "display" || row.displays.length > 0}
+          isCellEditable={({ field, row }) =>
+            field === "display"
+              ? row.displays.length > 0
+              : field !== "height" || row.height !== undefined
+          }
           processRowUpdate={(next, previous) => {
             const edit = cellEdit(next, previous, fields);
             // The grid shows the row returned here a moment after this returns. The edit's own

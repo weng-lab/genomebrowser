@@ -32,6 +32,7 @@ export type LineError = { line: number; message: string };
  * - `type`: `bigWig`, `bigBed N` (the widest standard preset of at most N columns), `bigGenePred`
  *   (gene), `bam`, `dynseq`, or `methylC`
  * - `color` (`R,G,B`) and `visibility` (`hide` leaves the type's default display)
+ * - `maxHeightPixels` (`max:default:min`), whose default is the track's height
  * - `description` and `group` as the `Description` and `Group` metadata fields
  * - `priority`, kept beside the request for `sortByPriority`
  *
@@ -104,6 +105,14 @@ function parseTrackLine(text: string): ParsedLine {
     if (value === undefined)
       return `visibility "${visibility}" is not one of hide, dense, squish, pack, or full.`;
     if (value !== "hide") request.visibility = value;
+  }
+  const heights = settings.get("maxheightpixels");
+  if (heights !== undefined) {
+    // UCSC's own maximum and minimum don't apply: the type's settings bound its height.
+    const height = Number(heights.split(":")[1]);
+    if (!/^\d+:\d+:\d+$/.test(heights) || height <= 0)
+      return `maxHeightPixels "${heights}" is not max:default:min, such as 128:60:8.`;
+    request.height = height;
   }
 
   const metadata: TrackMetadata = {};

@@ -651,6 +651,7 @@ it("adds tracks that read several files for the agent, by the files' names", asy
     {
       files: { cpgPlus: channel("cpg.plus"), depthMinus: channel("depth.minus") },
       colors: { cpg: "#7b3fc4", depth: "#21737a" },
+      height: 150,
     },
     // A BigWig file with a reference is dynseq, which otherwise reads the assembly's.
     { url: `${dataHost}/scores.bw`, files: { twoBit: `${dataHost}/mm10.2bit` } },
@@ -670,6 +671,7 @@ it("adds tracks that read several files for the agent, by the files' names", asy
   });
   await vi.waitFor(() => expect(savedTracks()).toHaveLength(startingTitles.length + 3));
   const [methylC, ...dynseq] = savedTracks().slice(startingTitles.length);
+  expect(methylC.base.height).toBe(150);
   expect(methylC.config).toMatchObject({
     urls: {
       plusStrand: { cpg: { url: channel("cpg.plus") }, depth: { url: "" } },
@@ -693,6 +695,7 @@ it("tells the agent which named file can't be read, or doesn't belong to the typ
     { url: `${dataHost}/signal.bw`, type: "bigwig", files: { index: `${dataHost}/s.bai` } },
     { url: `${dataHost}/signal.bw`, files: { cpgPlus: `${dataHost}/signal.bw` } },
     {},
+    { url: `${dataHost}/signal.bw`, height: 10 },
   ]);
 
   await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
@@ -706,6 +709,9 @@ it("tells the agent which named file can't be read, or doesn't belong to the typ
   expect(error).toContain("INVALID_FILES: MethylC tracks have no main file.");
   expect(error).toContain(
     "MISSING_URL: Give the main file's URL, or for methylC, its named files.",
+  );
+  expect(error).toContain(
+    "INVALID_HEIGHT: The height 10 is less than the 20 pixels a BigWig track needs.",
   );
   expect(savedTracks()).toHaveLength(startingTitles.length);
 });

@@ -10,9 +10,9 @@ it.each([
   {
     read: "every column a table can name, without case, as Excel copies cells",
     text: [
-      row("url", "TITLE", "Type", "Visibility", "Color", "BED Columns", "BAI index URL"),
-      row(`${host}/p.bb`, "Peaks", "BigBed", "dense", "#3366CC", "bed6", ""),
-      row(`${host}/r.bam`, "Reads", "BAM", "pack", "", "", `${host}/r.bai`),
+      row("url", "TITLE", "Type", "Visibility", "Color", "height", "BED Columns", "BAI index URL"),
+      row(`${host}/p.bb`, "Peaks", "BigBed", "dense", "#3366CC", "24.5", "bed6", ""),
+      row(`${host}/r.bam`, "Reads", "BAM", "pack", "", "", "", `${host}/r.bai`),
       "",
     ].join("\r\n"),
     tracks: [
@@ -24,6 +24,7 @@ it.each([
           type: "bigbed",
           visibility: "dense",
           color: "#3366CC",
+          height: 24.5,
           bedSchema: "bed6",
         },
       },
@@ -197,6 +198,15 @@ it("reports each row that can't become a track, and reads the others", () => {
     row(`${host}/s.bw`, "", "", "cpg=#648bd8 cpg=#000000", "", "", "", ""),
     row(`${host}/s.bw`, "", "", "depth=grey", "", "", "", ""),
   ].join("\n");
+  const height = readTracks(
+    [row("URL", "Height"), row(`${host}/s.bw`, "0"), row(`${host}/s.bw`, "tall")].join("\n"),
+  );
+  expect(height).toMatchObject({
+    errors: [
+      { line: 2, message: 'Height "0" is not a number of pixels.' },
+      { line: 3, message: 'Height "tall" is not a number of pixels.' },
+    ],
+  });
 
   expect(readTracks(text)).toEqual({
     ok: true,

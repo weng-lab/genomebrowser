@@ -36,7 +36,7 @@ function dropdowns(name: string) {
 
 it("reads each of the template's columns as the track setting it names", async () => {
   const header = await workbookText("genome-browser-tracks-template.xlsx");
-  const track = [`${host}/r.bam`, "Reads", "BAM", "pack", "#3366cc", "bed6", `${host}/r.bai`];
+  const track = [`${host}/r.bam`, "Reads", "BAM", "pack", "#3366cc", "40", "bed6", `${host}/r.bai`];
 
   expect(readTracks(`${header}\n${track.join("\t")}`)).toEqual({
     ok: true,
@@ -49,6 +49,7 @@ it("reads each of the template's columns as the track setting it names", async (
           type: "bam",
           visibility: "pack",
           color: "#3366cc",
+          height: 40,
           bedSchema: "bed6",
           files: { index: `${host}/r.bai` },
         },
@@ -81,9 +82,17 @@ it("shows every track type and every setting in the example", async () => {
   );
   expect([...settings]).toEqual(
     expect.arrayContaining(
-      ["url", "title", "type", "visibility", "color", "colors", "bedSchema", "metadata"].concat(
-        ["index", "twoBit", "cpgPlus", "depthPlus"].map((name) => `files.${name}`),
-      ),
+      [
+        "url",
+        "title",
+        "type",
+        "visibility",
+        "color",
+        "colors",
+        "height",
+        "bedSchema",
+        "metadata",
+      ].concat(["index", "twoBit", "cpgPlus", "depthPlus"].map((name) => `files.${name}`)),
     ),
   );
   // A title from the file's name, and a type from its extension.

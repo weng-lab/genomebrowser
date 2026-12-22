@@ -32,7 +32,7 @@ TYPES = ["BigWig", "BigBed", "Gene (BigGenePred)", "cCRE (BigBed)", "BAM", "Dyns
 VISIBILITIES = ["dense", "squish", "pack", "full"]
 BED_COLUMNS = ["bed3", "bed4", "bed5", "bed6", "bed9"]
 
-# The track's own settings, in columns A to G: header, width, note, dropdown values.
+# The track's own settings, in columns A to H: header, width, note, dropdown values.
 SETTINGS = [
     ("URL", 70, "Required. The file's public URL. A track that reads several files names the others "
      "after it, such as twoBit=URL for dynseq; methylC names each of its files, such as "
@@ -45,6 +45,8 @@ SETTINGS = [
      VISIBILITIES),
     ("Color", 11, "#RRGGBB or R,G,B. Blank uses the type's default color. MethylC takes a color per "
      "channel instead, such as cpg=#648bd8 depth=#525252.", None),
+    ("Height", 9, "In pixels. Blank uses the type's default height. BAM sizes itself from its "
+     "sections.", None),
     ("BED columns", 14, "BigBed only. Blank reads the columns from the file's header.", BED_COLUMNS),
     ("BAI index URL", 42, "BAM only. Blank uses the BAM URL with .bai added.", None),
 ]
@@ -88,9 +90,12 @@ GUIDE_TABLE = [
     ("E", "Color", "No", "MethylC: a color per channel, as name=color separated by spaces, from cpg, "
      "chg, chh, and depth (read depth). A channel left out keeps its own color.",
      "cpg=#648bd8 depth=82,82,82"),
-    ("F", "BED columns", "No", "BigBed only: bed3, bed4, bed5, bed6, or bed9. Blank reads the columns "
+    ("F", "Height", "No", "In pixels. Blank uses the type's default height. BigWig, dynseq, and methylC "
+     "take at least 20. BigBed, gene, and cCRE tracks keep their number of rows, which grow with it. "
+     "BAM sizes itself from its sections and ignores it.", "100"),
+    ("G", "BED columns", "No", "BigBed only: bed3, bed4, bed5, bed6, or bed9. Blank reads the columns "
      "from the file's header.", "bed6"),
-    ("G", "BAI index URL", "No", "BAM only: the index file's URL, as index=URL in URL. Blank uses "
+    ("H", "BAI index URL", "No", "BAM only: the index file's URL, as index=URL in URL. Blank uses "
      "the BAM URL with .bai added.", "Leave blank unless the index is somewhere else."),
     ("Tracks with several files",),
     ("A", "URL", "", "BAM: index=URL, the BAI index, and twoBit=URL, a 2bit reference that shows "
@@ -102,7 +107,7 @@ GUIDE_TABLE = [
      "cpgMinus=https://data.example.org/cpg.minus.bw"),
     ("Metadata fields",),
     *[
-        ("H onward", f"Name ({ending})", "No", f"A metadata field named Name, holding {holds}.", example)
+        ("I onward", f"Name ({ending})", "No", f"A metadata field named Name, holding {holds}.", example)
         for (ending, holds), example in zip(
             METADATA_TYPES.items(),
             ["Assay (text): DNase-seq", "Priority (number): 3", "Histone mark (true/false): TRUE"],
@@ -111,7 +116,7 @@ GUIDE_TABLE = [
 ]
 
 GUIDE_NOTES = [
-    "Add one column for each metadata field, from column H on. A header without a type ending, "
+    "Add one column for each metadata field, from column I on. A header without a type ending, "
     "such as Assay, holds text.",
     "Only URL is required. A blank cell uses the browser's default for that track, and leaves a "
     "metadata field off it.",
@@ -151,6 +156,7 @@ EXAMPLE_TRACKS = [
         "URL": "https://downloads.wenglab.org/ChIP_ENCSR000AMP-ENCSR000AMO-ENCSR000APV-ENCSR000DUD-ENCSR000DUE-ENCSR000ATD.bigBed",
         "Title": "ChromHMM states, HepG2",
         "Visibility": "dense",
+        "Height": 20,
         "BED columns": "bed9",
         "Assay (text)": "ChromHMM",
         "Priority (number)": 3,
@@ -171,6 +177,7 @@ EXAMPLE_TRACKS = [
         "Title": "Aggregate DNase, all ENCODE biosamples",
         "Visibility": "full",
         "Color": "#06da93",
+        "Height": 100,
         "Assay (text)": "DNase-seq",
         "Histone mark (true/false)": False,
         "Priority (number)": 5,
@@ -214,6 +221,7 @@ EXAMPLE_TRACKS = [
         ),
         "Title": "WGBS MOHD_EB100001",
         "Type": "MethylC",
+        "Height": 120,
         "Color": "cpg=#2266aa depth=#9e9e9e",
         "Assay (text)": "WGBS",
         "Histone mark (true/false)": False,

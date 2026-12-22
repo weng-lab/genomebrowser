@@ -68,6 +68,13 @@ const track = z.strictObject({
     .describe(
       "methylc only, in place of color: each channel's color as #RRGGBB, of cpg, chg, chh, and depth (read depth). A channel left out keeps its own color.",
     ),
+  height: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "Track height in pixels; omit for the type's default. bigwig, dynseq, and methylc need at least 20. bigbed, gene, and ccre-bigbed keep their number of rows, which grow with it. bam ignores it, sizing itself from its sections.",
+    ),
   visibility: trackVisibilitySchema
     .optional()
     .describe(
@@ -83,7 +90,7 @@ const track = z.strictObject({
 export const addTracksFromUrls = defineBrowserCommand({
   name: "add_tracks_from_urls",
   description:
-    "Add one or more tracks from the URLs of hosted genomic files, after checking that the browser can read each one. Types: bigwig (.bw, .bigWig), bigbed (.bb, .bigBed), bam (.bam, with a BAI index), gene (a BigGenePred BigBed file), ccre-bigbed (an ENCODE cCRE BigBed file), dynseq (a BigWig file of per-base scores, drawn as reference letters with a 2bit reference), and methylc (up to eight BigWig files of methylation by context and strand, named in files). The type is inferred from the files named, then from the file extension; pass type for gene and cCRE files, or when the URL has no such extension. Plain-text BED, bedGraph, and WIG files cannot be added; convert them to BigBed or BigWig first. Each track can also be given a color (methylc: a color per channel), a UCSC visibility, the BED columns of a BigBed file, and metadata fields, which have a size limit per track. Some curated files can only be added from the Library. If a URL matches one, use add_collection_tracks with the IDs returned in the error. The host must support byte-range requests and allow the browser to fetch the file (CORS). Adds every track or none: if any cannot be added, nothing is added and the error gives each failing URL with its reason. The tracks are added below the others, in the order given, unless the session lacks room for all of them, and the reply waits until the session has saved them, so other tools see them. Returns each track's ID, title, and type, in order.",
+    "Add one or more tracks from the URLs of hosted genomic files, after checking that the browser can read each one. Types: bigwig (.bw, .bigWig), bigbed (.bb, .bigBed), bam (.bam, with a BAI index), gene (a BigGenePred BigBed file), ccre-bigbed (an ENCODE cCRE BigBed file), dynseq (a BigWig file of per-base scores, drawn as reference letters with a 2bit reference), and methylc (up to eight BigWig files of methylation by context and strand, named in files). The type is inferred from the files named, then from the file extension; pass type for gene and cCRE files, or when the URL has no such extension. Plain-text BED, bedGraph, and WIG files cannot be added; convert them to BigBed or BigWig first. Each track can also be given a color (methylc: a color per channel), a height, a UCSC visibility, the BED columns of a BigBed file, and metadata fields, which have a size limit per track. Some curated files can only be added from the Library. If a URL matches one, use add_collection_tracks with the IDs returned in the error. The host must support byte-range requests and allow the browser to fetch the file (CORS). Adds every track or none: if any cannot be added, nothing is added and the error gives each failing URL with its reason. The tracks are added below the others, in the order given, unless the session lacks room for all of them, and the reply waits until the session has saved them, so other tools see them. Returns each track's ID, title, and type, in order.",
   params: z.strictObject({
     tracks: z.array(track).min(1).describe("The tracks to add, in order."),
   }),

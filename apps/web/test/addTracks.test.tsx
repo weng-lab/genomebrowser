@@ -41,7 +41,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const { bigWig, bed6, twoBit } = trackFiles;
+const { bigWig, bed6, twoBit, bam, bai } = trackFiles;
 const host = "https://data.example.test";
 const startingTitles = ["Coordinates", "GENCODE 50 basic", "Human cCREs"];
 
@@ -378,6 +378,50 @@ it("pastes a column copied from a spreadsheet into cells of each kind", async ()
   await vi.waitFor(() => expect(column("type")).toEqual(["Dynseq", "BigWig"]));
 
   await click(button("Cancel"));
+});
+
+it("sets track heights in cells or together, as each type takes them", async () => {
+  server.files.set(`${host}/signal.bw`, bigWig);
+  server.files.set(`${host}/peaks.bb`, bed6);
+  server.files.set(`${host}/reads.bam`, bam);
+  server.files.set(`${host}/reads.bam.bai`, bai);
+  await openDialog();
+  await review([`${host}/signal.bw`, `${host}/peaks.bb`, `${host}/reads.bam`].join("\n"));
+
+  // Each type's own height; BAM sizes itself from its sections, so its cell doesn't edit.
+  expect(column("height")).toEqual(["80", "12", "—"]);
+  expect(cell(rows()[2], "height").querySelector(".track-table-edit")).toBeNull();
+  await act(async () =>
+    cell(rows()[2], "height").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })),
+  );
+  expect(cell(rows()[2], "height").querySelector("input")).toBeNull();
+
+  // A height too short for its type needs attention; emptied, it's the type's again.
+  await editCell(0, "height", "10");
+  await vi.waitFor(() => expect(column("status")[0]).toBe("Too short"));
+  await editCell(0, "height", "");
+  await vi.waitFor(() => expect(column("height")[0]).toBe("80"));
+  expect(column("status")[0]).toBe("Ready");
+
+  // Together, the least any chosen type takes, leaving out BAM.
+  await click(document.querySelector('[role="columnheader"] input[type="checkbox"]'));
+  await click(button("Height"));
+  const form = document.querySelector('form[aria-label="Height of 2 of 3 tracks"]')!;
+  await enter(field(form, "Height in pixels"), "10");
+  await click(button("Apply"));
+  expect(form.textContent).toContain("Enter at least 20 pixels.");
+  await enter(field(form, "Height in pixels"), "40");
+  await click(button("Apply"));
+  await vi.waitFor(() => expect(column("height")).toEqual(["40", "40", "—"]));
+  await click(button("Clear selection"));
+
+  await addReady("Continue with 3 tracks", "Add 3 tracks");
+  await vi.waitFor(() => expect(added()).toHaveLength(3));
+  const [signal, peaks, reads] = added();
+  expect(signal.base.height).toBe(40);
+  // A BigBed keeps its number of rows, so its one row grows with it, as its settings do.
+  expect(peaks).toMatchObject({ base: { height: 40 }, config: { rowHeight: 40 } });
+  expect(reads.base.height).toBe(14);
 });
 
 it("keeps the table open on Escape, so only Cancel throws it away", async () => {
