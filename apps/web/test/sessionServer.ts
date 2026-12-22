@@ -6,9 +6,12 @@ import {
   type AgentRemovals,
 } from "../features/account/settings";
 import { maxSessionBytes } from "../features/browser/limits";
+import { startingDefaultTracks } from "../features/collections/defaultTracks";
 import {
-  defaultCollectionName,
+  builtInNames,
+  builtInSchema,
   editTracksInputSchema,
+  type BuiltIn,
   type Collection,
   type NewTrack,
   type TrackEdit,
@@ -74,8 +77,20 @@ export function installSessionServer() {
     settingsRequests: [] as (boolean | "GET")[],
     /** Saved sessions of any owner, by ID. */
     stored,
-    /** The signed-in user's collections, as the collections routes these tests use keep them. */
+    /**
+     * The signed-in user's collections, as the collections routes these tests use keep them. The
+     * first listing adds the built-in ones.
+     */
     collections: [] as Collection[],
+    /** The user's collections but the built-in ones. */
+    ownCollections: () => server.collections.filter(({ builtIn }) => builtIn === null),
+    /** The titles of a built-in collection's tracks. */
+    builtInTitles: (which: BuiltIn) =>
+      server.collections
+        .find(({ builtIn }) => builtIn === which)
+        ?.tracks.map(({ entry }) => entry.base.title),
+    /** Why to fail every listing of the collections, while set, as a status. */
+    failCollections: undefined as number | undefined,
     /** The track edits collections were sent, a list per request, oldest first. */
     trackEdits: [] as TrackEdit[][],
     /** Why to refuse track edits, while set, as when a track is too large. */
@@ -158,12 +173,44 @@ export function installSessionServer() {
     },
   };
 
-  // Listing and creating collections, adding tracks to one or to the default collection, editing
-  // tracks, and deleting collections to Recently deleted, then restoring them or deleting them forever.
+  function newCollection(
+    name: string,
+    tracks: readonly NewTrack[],
+    builtIn: Collection["builtIn"] = null,
+  ): Collection {
+    const now = new Date();
+    return {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name,
+      builtIn,
+      tracks: tracks.map((track) => ({ ...track, id: crypto.randomUUID() })),
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
+  // Listing collections, which makes the built-in ones, and creating them, adding tracks to one,
+  // below its tracks or in place of them, editing tracks, and deleting collections to Recently
+  // deleted, then restoring them or deleting them forever.
   function collectionsRoute(url: URL, init: RequestInit) {
     if (!server.user) return rejected("UNAUTHENTICATED", 401);
-    if (url.pathname === "/api/collections" && (init.method ?? "GET") === "GET")
+    if (url.pathname === "/api/collections" && (init.method ?? "GET") === "GET") {
+      if (server.failCollections) return json({ message: "Unavailable" }, server.failCollections);
+      for (const builtIn of builtInSchema.options)
+        if (!server.collections.some((each) => each.builtIn === builtIn))
+          server.collections = [
+            ...server.collections,
+            newCollection(
+              builtInNames[builtIn],
+              builtIn === "defaultTracks"
+                ? startingDefaultTracks.hg38.map((entry) => ({ entry }))
+                : [],
+              builtIn,
+            ),
+          ];
       return json({ collections: server.collections });
+    }
     if (url.pathname === "/api/collections/trash")
       return json({
         collections: server.deletedCollections.map(({ id, name, tracks, deletedAt }) => ({
@@ -201,74 +248,45 @@ export function installSessionServer() {
         name: string;
         tracks?: NewTrack[];
       };
-      const now = new Date();
-      const created: Collection = {
-        id: crypto.randomUUID(),
-        assembly: "hg38",
-        name,
-        isDefault: false,
-        tracks: tracks.map((track) => ({ ...track, id: crypto.randomUUID() })),
-        createdAt: now,
-        updatedAt: now,
-      };
+      const created = newCollection(name, tracks);
       server.collections = [...server.collections, created];
       return json(created);
     }
     const addingTo = /^\/api\/collections\/([^/]+)\/tracks$/.exec(url.pathname)?.[1];
-    if (addingTo && addingTo !== "default") {
-      const collection = server.collections.find(({ id }) => id === addingTo);
-      if (!collection) return rejected("NOT_FOUND", 404);
-      if (init.method === "PATCH") {
-        const { edits } = editTracksInputSchema.parse(JSON.parse(init.body as string));
-        server.trackEdits.push(edits);
-        const refused = server.refuseTrackEdits;
-        if (refused) return json({ code: "LIMIT", message: refused }, 409);
-        const changes = new Map(edits.map(({ trackId, change }) => [trackId, change]));
-        const edited = {
-          ...collection,
-          tracks: collection.tracks.map((track) => {
-            const change = changes.get(track.id);
-            return change ? { ...track, entry: applyTrackChange(track.entry, change) } : track;
-          }),
-          updatedAt: new Date(),
-        };
-        server.collections = server.collections.map((each) =>
-          each === collection ? edited : each,
-        );
-        return json(edited);
-      }
-      const { tracks } = JSON.parse(init.body as string) as { tracks: NewTrack[] };
-      const added = tracks.map((track) => ({ ...track, id: crypto.randomUUID() }));
-      const changed = {
+    if (!addingTo) throw new Error(`Unexpected request ${url.pathname}`);
+    const collection = server.collections.find(({ id }) => id === addingTo);
+    if (!collection) return rejected("NOT_FOUND", 404);
+    if (init.method === "PATCH") {
+      const { edits } = editTracksInputSchema.parse(JSON.parse(init.body as string));
+      server.trackEdits.push(edits);
+      const refused = server.refuseTrackEdits;
+      if (refused) return json({ code: "LIMIT", message: refused }, 409);
+      const changes = new Map(edits.map(({ trackId, change }) => [trackId, change]));
+      const edited = {
         ...collection,
-        tracks: [...collection.tracks, ...added],
+        tracks: collection.tracks.map((track) => {
+          const change = changes.get(track.id);
+          return change ? { ...track, entry: applyTrackChange(track.entry, change) } : track;
+        }),
         updatedAt: new Date(),
       };
-      server.collections = server.collections.map((each) => (each === collection ? changed : each));
-      return json({ collection: changed, added: added.map(({ id }) => id) });
+      server.collections = server.collections.map((each) => (each === collection ? edited : each));
+      return json(edited);
     }
-    if (url.pathname !== "/api/collections/default/tracks")
-      throw new Error(`Unexpected request ${url.pathname}`);
     const { tracks } = JSON.parse(init.body as string) as { tracks: NewTrack[] };
     const added = tracks.map((track) => ({ ...track, id: crypto.randomUUID() }));
-    const now = new Date();
-    const existing = server.collections.find(({ isDefault }) => isDefault);
-    const collection: Collection = existing
-      ? { ...existing, tracks: [...existing.tracks, ...added], updatedAt: now }
-      : {
-          id: crypto.randomUUID(),
-          assembly: "hg38",
-          name: defaultCollectionName,
-          isDefault: true,
-          tracks: added,
-          createdAt: now,
-          updatedAt: now,
-        };
-    server.collections = [
-      ...server.collections.filter(({ id }) => id !== collection.id),
-      collection,
-    ];
-    return json({ collection, added: added.map(({ id }) => id) });
+    const replacing = init.method === "PUT";
+    const changed = {
+      ...collection,
+      tracks: [...(replacing ? [] : collection.tracks), ...added],
+      updatedAt: new Date(),
+    };
+    server.collections = server.collections.map((each) => (each === collection ? changed : each));
+    return json({
+      collection: changed,
+      added: added.map(({ id }) => id),
+      ...(replacing && { replaced: collection.tracks.map(({ id }) => id) }),
+    });
   }
 
   function json(body: unknown, status = 200) {

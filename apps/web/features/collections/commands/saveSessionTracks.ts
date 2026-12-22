@@ -15,7 +15,7 @@ const list = new Intl.ListFormat("en-US");
 export const saveSessionTracks = defineAccountCommand({
   name: "save_session_tracks",
   description:
-    "Save copies of the session's tracks to one of the user's collections, as the Save session tracks button does: to the collection named, to a new collection, or to the default collection when neither is given. Each copy keeps the track's title, display settings, configuration, and metadata; later changes to the session track or its copy stay separate. Copies go at the end of the collection, in the order given, even when it already holds a track of the same file. Saves the session as it last saved, so tracks added a moment ago in a tab may not be there yet. Tracks without a file, such as the ruler, can't be saved. Saves every track or none. Returns the collection and each saved track's new collection track ID with the session track ID it came from.",
+    "Save copies of the session's tracks to one of the user's collections, as the Save session tracks button does: to the collection named, to a new collection, or to My custom tracks when neither is given. Each copy keeps the track's title, display settings, configuration, and metadata; later changes to the session track or its copy stay separate. Copies go at the end of the collection, in the order given, even when it already holds a track of the same file. Saves the session as it last saved, so tracks added a moment ago in a tab may not be there yet. Tracks without a file, such as the ruler, can't be saved. Saves every track or none. Returns the collection and each saved track's new collection track ID with the session track ID it came from.",
   params: z.strictObject({
     sessionTrackIds: z
       .array(z.string().min(1))

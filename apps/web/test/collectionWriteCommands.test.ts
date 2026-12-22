@@ -14,7 +14,7 @@ import { moveCollectionTracks } from "../features/collections/commands/moveColle
 import { renameCollection } from "../features/collections/commands/renameCollection";
 import { saveSessionTracks } from "../features/collections/commands/saveSessionTracks";
 import { readLibraryCollection } from "../features/collections/library";
-import type { TrackEntry } from "../features/collections/schema";
+import { builtInSchema, type BuiltIn, type TrackEntry } from "../features/collections/schema";
 import { entryFromTrack } from "../features/collections/trackEntry";
 import { createCollectionsAccountApp } from "../features/collections/server/commandApp";
 import { createCollections } from "../features/collections/server/collections";
@@ -78,12 +78,19 @@ const made = (name: string, titles: string[], userId = "user_alice", assembly = 
     ...(titles.length > 0 && { tracks: titles.map((title) => ({ entry: entry(title) })) }),
   });
 
+/** The user's collections but the built-in ones, which every listing includes. */
 const listed = async (userId = "user_alice", assembly = "hg38") =>
-  (await collectionsOf(userId).list(assembly)).collections.map(({ name, isDefault, tracks }) => ({
-    name,
-    isDefault,
-    titles: tracks.map(({ entry }) => entry.base.title),
-  }));
+  (await collectionsOf(userId).list(assembly)).collections
+    .filter(({ builtIn }) => builtIn === null)
+    .map(({ name, tracks }) => ({
+      name,
+      titles: tracks.map(({ entry }) => entry.base.title),
+    }));
+
+const builtInOf = async (which: BuiltIn) =>
+  (await collectionsOf("user_alice").list("hg38")).collections.find(
+    ({ builtIn }) => builtIn === which,
+  )!;
 
 describe.skipIf(!testServerUrl)("collection write commands", () => {
   beforeAll(async () => {
@@ -101,7 +108,7 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
   });
 
   describe("save_session_tracks", () => {
-    it("saves every session track with a file to the default collection, made on first use, and tells the tabs", async () => {
+    it("saves every session track with a file to My custom tracks, even on the account's first use, and tells the tabs", async () => {
       const session = starting();
       const { app, changed } = accountApp({ session });
 
@@ -113,9 +120,9 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
         value: {
           collection: {
             id: expect.any(String),
-            name: "Default collection",
+            name: "My custom tracks",
             trackCount: 2,
-            isDefault: true,
+            builtIn: "customTracks",
           },
           // The ruler shows no file, so it's left out.
           saved: [
@@ -134,8 +141,7 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
           ],
         },
       });
-      const [saved] = (await collectionsOf("user_alice").list("hg38")).collections;
-      expect(saved.tracks).toEqual(
+      expect((await builtInOf("customTracks")).tracks).toEqual(
         (result.ok ? (result.value as { saved: { id: string }[] }).saved : []).map(
           ({ id }, index) => ({
             id,
@@ -169,8 +175,8 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
       ).toMatchObject({ ok: true, value: { collection: { name: "Genes", trackCount: 1 } } });
 
       expect(await listed()).toEqual([
-        { name: "Study", isDefault: false, titles: ["Liver", ccres.base.title, genes.base.title] },
-        { name: "Genes", isDefault: false, titles: [genes.base.title] },
+        { name: "Study", titles: ["Liver", ccres.base.title, genes.base.title] },
+        { name: "Genes", titles: [genes.base.title] },
       ]);
       expect(changed).toHaveBeenCalledTimes(2);
     });
@@ -206,8 +212,8 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
           error: `No hg38 collection of the user's has the ID ${collectionId}. Use the ID of one of the user's collections from list_collections; Library collections can't be changed.`,
         });
 
-      expect(await listed()).toEqual([{ name: "Study", isDefault: false, titles: [] }]);
-      expect((await collectionsOf("user_bob").list("hg38")).collections[0].tracks).toHaveLength(1);
+      expect(await listed()).toEqual([{ name: "Study", titles: [] }]);
+      expect(await listed("user_bob")).toEqual([{ name: "Bob's", titles: ["Kidney"] }]);
       expect(changed).not.toHaveBeenCalled();
     });
   });
@@ -253,13 +259,12 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
       // The original stays.
       expect(await listed()).toContainEqual({
         name: "Study",
-        isDefault: false,
         titles: ["Liver", "Kidney"],
       });
       expect(changed).toHaveBeenCalledOnce();
     });
 
-    it("copies to the default collection when none is named, and copies nothing for an unknown ID", async () => {
+    it("copies to My custom tracks when none is named, to Default tracks when it is, and copies nothing for an unknown ID", async () => {
       const study = await made("Study", ["Liver"]);
       const { app } = accountApp();
 
@@ -267,15 +272,27 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
         await run(copyCollectionTracks, app, { trackIds: [study.tracks[0].id] }),
       ).toMatchObject({
         ok: true,
-        value: { collection: { name: "Default collection", isDefault: true, trackCount: 1 } },
+        value: {
+          collection: { name: "My custom tracks", builtIn: "customTracks", trackCount: 1 },
+        },
+      });
+      const defaultTracks = await builtInOf("defaultTracks");
+      expect(
+        await run(copyCollectionTracks, app, {
+          trackIds: [study.tracks[0].id],
+          collectionId: defaultTracks.id,
+        }),
+      ).toMatchObject({
+        ok: true,
+        value: { collection: { name: "Default tracks", builtIn: "defaultTracks", trackCount: 3 } },
       });
       const unknown = crypto.randomUUID();
       expect(
         await run(copyCollectionTracks, app, { trackIds: [study.tracks[0].id, unknown] }),
       ).toMatchObject({ ok: false, code: "TRACK_NOT_FOUND" });
-      expect(await listed()).toEqual([
-        { name: "Study", isDefault: false, titles: ["Liver"] },
-        { name: "Default collection", isDefault: true, titles: ["Liver"] },
+      expect(await listed()).toEqual([{ name: "Study", titles: ["Liver"] }]);
+      expect((await builtInOf("customTracks")).tracks.map(({ entry }) => entry)).toEqual([
+        study.tracks[0].entry,
       ]);
     });
 
@@ -297,7 +314,7 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
       ).toEqual({
         ok: false,
         code: "LIMIT",
-        error: "A collection holds at most 500. 400 leaves room for 100, not 101.",
+        error: "Full holds at most 500. 400 leaves room for 100, not 101.",
       });
       expect(changed).not.toHaveBeenCalled();
     });
@@ -366,8 +383,8 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
       });
 
       expect(await listed()).toEqual([
-        { name: "Study", isDefault: false, titles: ["Liver"] },
-        { name: "Keep", isDefault: false, titles: ["Lung"] },
+        { name: "Study", titles: ["Liver"] },
+        { name: "Keep", titles: ["Lung"] },
       ]);
       expect(changed).not.toHaveBeenCalled();
     });
@@ -397,7 +414,7 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
       expect(
         await runAccountCommand(createCollection, app, { name: "Saved" }, controller.signal),
       ).toMatchObject({ ok: true, value: { collection: { name: "Saved" } } });
-      expect(await listed()).toEqual([{ name: "Saved", isDefault: false, titles: [] }]);
+      expect(await listed()).toEqual([{ name: "Saved", titles: [] }]);
     });
   });
 
@@ -423,11 +440,22 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
         ok: false,
         code: "NOT_FOUND",
       });
-      expect(await listed("user_alice", "mm10")).toEqual([
-        { name: "Cortex", isDefault: false, titles: [] },
-      ]);
+      expect(await listed("user_alice", "mm10")).toEqual([{ name: "Cortex", titles: [] }]);
       expect(await listed()).toEqual([]);
       expect(changed).toHaveBeenCalledTimes(2);
+    });
+
+    it("renames neither built-in collection", async () => {
+      const { app, changed } = accountApp();
+      for (const which of builtInSchema.options) {
+        const { id, name } = await builtInOf(which);
+        expect(await run(renameCollection, app, { collectionId: id, name: "Mine" })).toMatchObject({
+          ok: false,
+          error: expect.stringContaining(`${name} can't be renamed.`),
+        });
+        expect(await builtInOf(which)).toMatchObject({ id, name });
+      }
+      expect(changed).not.toHaveBeenCalled();
     });
   });
   describe("removals and Recently deleted", () => {
@@ -472,38 +500,35 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
         },
       });
       expect(await listed()).toEqual([
-        { name: "Liver work", isDefault: false, titles: ["Liver A"] },
-        { name: "Brain work", isDefault: false, titles: [] },
+        { name: "Liver work", titles: ["Liver A"] },
+        { name: "Brain work", titles: [] },
       ]);
       expect(ids((await collectionsOf("user_alice").trash("hg38")).tracks).toSorted()).toEqual(
         [liverB.id, liverC.id, brain.tracks[0].id].toSorted(),
       );
-      expect(await listed("user_bob")).toEqual([
-        { name: "Bob's", isDefault: false, titles: ["Bob A"] },
-      ]);
+      expect(await listed("user_bob")).toEqual([{ name: "Bob's", titles: ["Bob A"] }]);
       expect(changed).toHaveBeenCalledTimes(2);
     });
 
-    it("deletes the user's collections of the session's assembly to Recently deleted, all or none, never the default", async () => {
+    it("deletes the user's collections of the session's assembly to Recently deleted, all or none, never a built-in one", async () => {
       const liver = await made("Liver work", ["Liver A"]);
       const brain = await made("Brain work", []);
       const mouse = await made("Mouse work", [], "user_alice", "mm10");
-      const { collection: fallback } = await collectionsOf("user_alice").saveTracks({
-        assembly: "hg38",
-        tracks: [{ entry: entry("Kept") }],
-      });
+      const customTracks = await builtInOf("customTracks");
+      const defaultTracks = await builtInOf("defaultTracks");
       const { app, changed } = accountApp();
 
-      // The default collection can't be deleted, so a request naming it deletes nothing.
+      // The built-in collections can't be deleted, so a request naming one deletes nothing.
       for (const [collectionIds, code] of [
         [[liver.id, "gencode-genes"], "NOT_FOUND"],
         [[liver.id, mouse.id], "NOT_FOUND"],
-        [[liver.id, fallback.id], "INVALID_INPUT"],
+        [[liver.id, customTracks.id], "INVALID_INPUT"],
+        [[liver.id, defaultTracks.id], "INVALID_INPUT"],
       ] as const)
         expect(
           await run(deleteCollections, app, { collectionIds: [...collectionIds] }),
         ).toMatchObject({ ok: false, code });
-      expect(await listed()).toHaveLength(3);
+      expect(await listed()).toHaveLength(2);
 
       expect(await run(deleteCollections, app, { collectionIds: [liver.id, brain.id] })).toEqual({
         ok: true,
@@ -514,9 +539,7 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
           ],
         },
       });
-      expect(await listed()).toEqual([
-        { name: "Default collection", isDefault: true, titles: ["Kept"] },
-      ]);
+      expect(await listed()).toEqual([]);
       expect(await listed("user_alice", "mm10")).toHaveLength(1);
       expect(changed).toHaveBeenCalledTimes(2);
     });
@@ -573,8 +596,8 @@ describe.skipIf(!testServerUrl)("collection write commands", () => {
         }),
       ).toMatchObject({ ok: true });
       expect(await listed()).toEqual([
-        { name: "Liver work", isDefault: false, titles: ["Liver A", "Liver B", "Liver C"] },
-        { name: "Brain work", isDefault: false, titles: ["Brain A"] },
+        { name: "Liver work", titles: ["Liver A", "Liver B", "Liver C"] },
+        { name: "Brain work", titles: ["Brain A"] },
       ]);
       expect(await run(listRecentlyDeleted, app, {})).toMatchObject({
         value: { collections: [], tracks: [] },

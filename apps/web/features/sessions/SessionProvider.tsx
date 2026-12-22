@@ -13,7 +13,8 @@ import {
 import { useStore } from "zustand";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { UndoSnackbar } from "../../shared/ui/UndoSnackbar";
-import { createStores } from "../browser/assemblies";
+import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
+import { createRulerStores, createStores } from "../browser/assemblies";
 import { sessionIdSchema } from "./schema";
 import { createSession, type SessionState, type SessionStore } from "./session";
 import { rememberShownSession, showsSessionInUrl, takeShownSession } from "./shownSession";
@@ -33,7 +34,22 @@ const HoldContext = createContext<(reason: string | undefined) => void>(() => {}
  * another one replaces it, however that was requested: a session URL, a new
  * session, or a copy.
  */
-export function SessionProvider({ children }: { children: ReactNode }) {
+export function SessionProvider({
+  addStartingTracks,
+  children,
+}: {
+  /**
+   * Adds the tracks the account's new sessions start with to a new session's track store, which
+   * holds only the ruler. The app passes it in, as they are a collection's. Rejects with a message
+   * to show when it can't. The first one given is used.
+   */
+  addStartingTracks: (
+    trackStore: TrackStoreInstance,
+    assembly: string,
+    signal: AbortSignal,
+  ) => Promise<void>;
+  children: ReactNode;
+}) {
   const router = useRouter();
   // Why the open session should not be replaced without asking, while something holds it.
   const hold = useRef<string | undefined>(undefined);
@@ -47,6 +63,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     createSession({
       transport: createSessionTransport(),
       createStores,
+      async startStores(assembly, signal) {
+        const stores = createRulerStores(assembly);
+        if (stores) await addStartingTracks(stores.useTrackStore, assembly, signal);
+        return stores;
+      },
       navigation: {
         show(id) {
           // Pages without a session, such as Settings, keep their URL.

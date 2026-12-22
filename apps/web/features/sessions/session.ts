@@ -159,12 +159,19 @@ const byName = (a: Session, b: Session) =>
 export function createSession({
   transport,
   createStores,
+  startStores,
   navigation,
   confirmReplace,
 }: {
   transport: SessionTransport;
   /** Fresh stores at an assembly's defaults, or undefined when it is not supported. */
   createStores: (assembly: string) => SessionStores | undefined;
+  /**
+   * Fresh stores for a new session, with the tracks the account's new sessions start with, or
+   * undefined when the assembly is not supported. Rejects with a message to show when it can't
+   * read or add those tracks, with the code `UNAUTHENTICATED` once the user is signed out.
+   */
+  startStores: (assembly: string, signal: AbortSignal) => Promise<SessionStores | undefined>;
   /** Show the active session, or none, once an operation settles. */
   navigation: { show(id: string | undefined): void };
   /**
@@ -235,7 +242,7 @@ export function createSession({
   }
 
   function failed(
-    error: SessionRequestError,
+    error: { code?: string },
     message: string,
     source: "save" | "operation" = "operation",
   ) {
@@ -576,7 +583,14 @@ export function createSession({
 
   function create({ name, assembly }: { name: string; assembly: string }): Promise<void> {
     const operation = Effect.gen(function* () {
-      const stores = createStores(assembly);
+      const started = yield* Effect.result(
+        Effect.tryPromise({
+          try: (signal) => startStores(assembly, signal),
+          catch: (error) => error as Error & { code?: string },
+        }),
+      );
+      if (Result.isFailure(started)) return failed(started.failure, started.failure.message);
+      const stores = started.success;
       if (!stores)
         return setError({
           tag: "operation",

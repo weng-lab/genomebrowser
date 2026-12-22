@@ -12,7 +12,7 @@ import { findTracks } from "./namedTracks";
 export const copyCollectionTracks = defineAccountCommand({
   name: "copy_collection_tracks",
   description:
-    "Copy tracks of the user's collections or the Library into one of the user's collections, as Copy to on the Collections page does: to the collection named, to a new collection, or to the default collection when neither is given. Tracks of several collections can be copied together. Each copy is a new track with its own ID and the original's settings and metadata; later changes to either stay separate. Copies go at the end of the collection, in the order given, even when it already holds a track of the same file. Copies every track or none. Returns the collection and each copy's new ID with the ID it was copied from.",
+    "Copy tracks of the user's collections or the Library into one of the user's collections, as Copy to on the Collections page does: to the collection named, to a new collection, or to My custom tracks when neither is given. Tracks of several collections can be copied together. Each copy is a new track with its own ID and the original's settings and metadata; later changes to either stay separate. Copies go at the end of the collection, in the order given, even when it already holds a track of the same file. Copies every track or none. Returns the collection and each copy's new ID with the ID it was copied from.",
   params: z.strictObject({
     trackIds: z
       .array(z.string().min(1))

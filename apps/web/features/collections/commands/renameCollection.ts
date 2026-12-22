@@ -10,7 +10,7 @@ import {
 export const renameCollection = defineAccountCommand({
   name: "rename_collection",
   description:
-    "Rename one of the user's collections, the default collection included. Library collections can't be renamed. Names need not be unique. Returns the collection with its new name.",
+    "Rename one of the user's collections. My custom tracks, Default tracks, and Library collections can't be renamed. Names need not be unique. Returns the collection with its new name.",
   params: z.strictObject({
     collectionId: z
       .string()

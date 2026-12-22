@@ -3,6 +3,7 @@
 import InboxOutlined from "@mui/icons-material/InboxOutlined";
 import Layers from "@mui/icons-material/Layers";
 import LayersOutlined from "@mui/icons-material/LayersOutlined";
+import StarOutline from "@mui/icons-material/StarOutline";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
@@ -15,7 +16,7 @@ import { useId, useState } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { MoreActionsButton } from "../../../shared/ui/MoreActionsButton";
 import type { LibraryCollection } from "../library";
-import type { Collection } from "../schema";
+import type { BuiltIn, Collection } from "../schema";
 import type { GridApiRef } from "./TrackTable";
 
 // Comfortable rows, no footer, and nothing to select. Column menus sort and filter; pinning,
@@ -57,9 +58,14 @@ const actionsColumn = {
 const valuesOf = <Row,>(rows: readonly Row[], value: (row: Row) => string) =>
   [...new Set(rows.map(value))].toSorted((a, b) => a.localeCompare(b));
 
-/** A collection's icon: an inbox for the default collection, else layers, outlined when empty. */
-export function CollectionIcon({ isDefault, count }: { isDefault: boolean; count: number }) {
-  const Icon = isDefault ? InboxOutlined : count > 0 ? Layers : LayersOutlined;
+const builtInIcons = { customTracks: InboxOutlined, defaultTracks: StarOutline };
+
+/**
+ * A collection's icon: an inbox for My custom tracks, a star for Default tracks, else layers,
+ * outlined when empty.
+ */
+export function CollectionIcon({ builtIn, count }: { builtIn: BuiltIn | null; count: number }) {
+  const Icon = builtIn ? builtInIcons[builtIn] : count > 0 ? Layers : LayersOutlined;
   return (
     <Box sx={{ display: "flex", color: "primary.dark" }}>
       <Icon fontSize="small" />
@@ -73,18 +79,18 @@ export function CollectionIcon({ isDefault, count }: { isDefault: boolean; count
  */
 function CollectionName({
   name,
-  isDefault,
+  builtIn,
   count,
   onOpen,
 }: {
   name: string;
-  isDefault: boolean;
+  builtIn: BuiltIn | null;
   count: number;
   onOpen: () => void;
 }) {
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-      <CollectionIcon isDefault={isDefault} count={count} />
+      <CollectionIcon builtIn={builtIn} count={count} />
       <Link
         component="button"
         underline="hover"
@@ -133,7 +139,7 @@ export function CollectionGrid({
       renderCell: ({ row }) => (
         <CollectionName
           name={row.name}
-          isDefault={row.isDefault}
+          builtIn={row.builtIn}
           count={row.tracks.length}
           onOpen={() => onOpen(row)}
         />
@@ -145,8 +151,8 @@ export function CollectionGrid({
       flex: 1,
       minWidth: 160,
       type: "singleSelect",
-      valueOptions: ["Collection", "Default collection"],
-      valueGetter: (_, row) => (row.isDefault ? "Default collection" : "Collection"),
+      valueOptions: ["Collection", "Built-in"],
+      valueGetter: (_, row) => (row.builtIn ? "Built-in" : "Collection"),
     },
     {
       field: "tracks",
@@ -160,14 +166,16 @@ export function CollectionGrid({
     },
     {
       ...actionsColumn,
-      renderCell: ({ row }) => (
-        <MoreActionsButton
-          label={`Actions for collection ${row.name}`}
-          popup="menu"
-          controls={menu?.collection.id === row.id ? menuId : undefined}
-          onClick={(event) => setMenu({ collection: row, anchor: event.currentTarget })}
-        />
-      ),
+      // The built-in collections can't be renamed or deleted, so they have no menu.
+      renderCell: ({ row }) =>
+        row.builtIn ? null : (
+          <MoreActionsButton
+            label={`Actions for collection ${row.name}`}
+            popup="menu"
+            controls={menu?.collection.id === row.id ? menuId : undefined}
+            onClick={(event) => setMenu({ collection: row, anchor: event.currentTarget })}
+          />
+        ),
     },
   ];
   return (
@@ -189,14 +197,11 @@ export function CollectionGrid({
         label={menu && `Actions for collection ${menu.collection.name}`}
       >
         <MenuAction label="Rename" onClick={() => menu && onRename(menu.collection)} />
-        {/* The default collection can't be deleted. */}
-        {!menu?.collection.isDefault && (
-          <MenuAction
-            tone="danger"
-            label="Delete collection"
-            onClick={() => menu && onDelete(menu.collection)}
-          />
-        )}
+        <MenuAction
+          tone="danger"
+          label="Delete collection"
+          onClick={() => menu && onDelete(menu.collection)}
+        />
       </MenuSurface>
     </>
   );
@@ -234,7 +239,7 @@ export function LibraryGrid({
       renderCell: ({ row }) => (
         <CollectionName
           name={row.name}
-          isDefault={false}
+          builtIn={null}
           count={row.trackCount}
           onOpen={() => onOpen(row)}
         />

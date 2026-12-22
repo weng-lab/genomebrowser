@@ -6,13 +6,12 @@ import {
   type CollectionsStore,
   type TrashItems,
 } from "../features/collections/collectionsStore";
-import {
-  defaultCollectionName,
-  type Collection,
-  type CollectionTrack,
-  type NewTrack,
-  type TrackEdit,
-  type TrackEntry,
+import type {
+  Collection,
+  CollectionTrack,
+  NewTrack,
+  TrackEdit,
+  TrackEntry,
 } from "../features/collections/schema";
 import { applyTrackChange } from "../features/collections/trackChanges";
 
@@ -32,10 +31,25 @@ const study: Collection = {
   id: "0b2d8c5a-2a7b-4f8d-9e77-3f4c5d6e7f80",
   assembly: "hg38",
   name: "Liver study",
-  isDefault: false,
+  builtIn: null,
   tracks: [liver, kidney],
   createdAt: now,
   updatedAt: now,
+};
+
+const customTracks: Collection = {
+  ...study,
+  id: "1c3e9d6b-3b8c-4a9e-8f88-5a6b7c8d9e01",
+  name: "My custom tracks",
+  builtIn: "customTracks",
+  tracks: [],
+};
+const defaultTracks: Collection = {
+  ...study,
+  id: "3e5abf8d-5dae-4cbf-8aaa-7c8d9e0f1a23",
+  name: "Default tracks",
+  builtIn: "defaultTracks",
+  tracks: [heart],
 };
 
 // The collections routes in memory, as far as these tests use them. Deleted collections and
@@ -141,21 +155,28 @@ function installCollectionsServer(collections: Collection[]) {
       trash.tracks = trash.tracks.filter(({ track }) => !trackIds.includes(track.id));
       return new Response(null, { status: 204 });
     }
-    if (path === "/api/collections/default/tracks") {
-      const tracks = (body.tracks as NewTrack[]).map((each) => ({
+    const editing = /^\/api\/collections\/([^/]+)\/tracks$/.exec(path)?.[1];
+    if (editing && (init.method === "POST" || init.method === "PUT")) {
+      const replacing = init.method === "PUT";
+      const added = (body.tracks as NewTrack[]).map((each) => ({
         ...each,
         id: crypto.randomUUID(),
       }));
-      collections.push({
-        ...study,
-        id: crypto.randomUUID(),
-        name: defaultCollectionName,
-        isDefault: true,
-        tracks,
+      const before = collections.find(({ id }) => id === editing)!.tracks;
+      if (replacing)
+        trash.tracks.push(
+          ...before.map((track, index) => ({ collectionId: editing, track, index })),
+        );
+      const collection = update(editing, (each) => ({
+        ...each,
+        tracks: [...(replacing ? [] : each.tracks), ...added],
+      }));
+      return json({
+        collection,
+        added: added.map(({ id }) => id),
+        ...(replacing && { replaced: before.map(({ id }) => id) }),
       });
-      return json({ collection: collections.at(-1), added: tracks.map(({ id }) => id) });
     }
-    const editing = /^\/api\/collections\/([^/]+)\/tracks$/.exec(path)?.[1];
     if (editing && init.method === "PATCH") {
       const { edits } = body as { edits: TrackEdit[] };
       editRequests.push(edits);
@@ -475,38 +496,84 @@ describe("collections store", () => {
     expect(other.getState().trash).toEqual({ status: "failed" });
   });
 
-  it("saves tracks to the default collection, and Undo takes them out", async () => {
+  it("adds tracks to a collection, and Undo takes them out", async () => {
+    server = installCollectionsServer([customTracks]);
     const store = storeFor();
     await store.getState().load();
 
-    await store.getState().addTracks(undefined, [{ entry: liver.entry }]);
-    const saved = store.getState().collections.find(({ isDefault }) => isDefault);
-    expect(titles(saved)).toEqual(["Liver enhancers"]);
+    await store.getState().addTracks(customTracks.id, [{ entry: liver.entry }]);
+    expect(titles(store.getState().collections[0])).toEqual(["Liver enhancers"]);
     expect(store.getState().notice).toMatchObject({
-      message: `Added Liver enhancers to ${defaultCollectionName}`,
+      message: "Added Liver enhancers to My custom tracks",
       undoable: true,
     });
 
     await store.getState().undo();
-    expect(titles(store.getState().collections.find(({ isDefault }) => isDefault))).toEqual([]);
+    expect(titles(store.getState().collections[0])).toEqual([]);
     // Taking back an add leaves nothing in Recently deleted.
     expect(server.removals.map(({ permanently }) => permanently)).toEqual([true]);
     expect(server.trash.tracks).toEqual([]);
   });
 
-  it("lists the default collection last, after collections made after it", async () => {
-    const saved: Collection = {
-      ...study,
-      id: "1c3e9d6b-3b8c-4a9e-8f88-5a6b7c8d9e01",
-      name: defaultCollectionName,
-      isDefault: true,
-    };
+  it("replaces a collection's tracks, and Undo brings them all back, with the edits they had", async () => {
+    // More tracks than one request can restore, the first with an edit still on its way and the
+    // second with one the server refused.
+    const many = Array.from({ length: 450 }, (_, index) =>
+      track(crypto.randomUUID(), `Track ${index}`),
+    );
+    const [saved, refused] = many;
+    server = installCollectionsServer([{ ...study, tracks: many }]);
+    const store = storeFor();
+    await store.getState().load();
+    const { editTracks, retryEdits, replaceTracks } = store.getState();
+    const retitle = (title: string) => (entry: TrackEntry) => ({
+      ...entry,
+      base: { ...entry.base, title },
+    });
+    server.refuseEdits(409, "Too big");
+    editTracks(study.id, [refused.id], retitle("Refused"));
+    await vi.waitFor(() =>
+      expect(store.getState().edits[refused.id]).toMatchObject({ state: "failed" }),
+    );
+    editTracks(study.id, [saved.id], retitle("Edited"));
+
+    expect(await replaceTracks(study.id, [{ entry: heart.entry }])).toBe(true);
+    expect(titles(store.getState().collections[0])).toEqual(["Heart DNase"]);
+    expect(store.getState().edits).toEqual({});
+    expect(store.getState().notice).toMatchObject({
+      message: "Replaced the tracks in Liver study with Heart DNase",
+      undoable: true,
+    });
+    expect(server.trash.tracks).toHaveLength(many.length);
+
+    await store.getState().undo();
+    expect(store.getState().notice).toMatchObject({ message: "Restored", severity: "info" });
+    expect(titles(store.getState().collections[0])).toEqual([
+      "Edited",
+      "Refused",
+      ...many.slice(2).map(({ entry }) => entry.base.title),
+    ]);
+    expect(store.getState().edits).toEqual({
+      [refused.id]: { state: "failed", message: "Too big" },
+    });
+    // The new track is gone for good, and the refused edit can still be saved.
+    expect(server.trash.tracks).toEqual([]);
+    expect(server.removals.map(({ permanently }) => permanently)).toEqual([true]);
+    await retryEdits([refused.id]);
+    expect(store.getState().edits).toEqual({});
+  });
+
+  it("lists the built-in collections last, after collections made after them", async () => {
     const later: Collection = { ...study, id: "2d4fae7c-4c9d-4bae-9a99-6b7c8d9e0f12" };
-    server = installCollectionsServer([saved, later]);
+    server = installCollectionsServer([defaultTracks, customTracks, later]);
     const store = storeFor();
     await store.getState().load();
 
-    expect(store.getState().collections.map(({ id }) => id)).toEqual([later.id, saved.id]);
+    expect(store.getState().collections.map(({ id }) => id)).toEqual([
+      later.id,
+      customTracks.id,
+      defaultTracks.id,
+    ]);
   });
 
   describe("edits", () => {

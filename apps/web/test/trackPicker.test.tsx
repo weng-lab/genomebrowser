@@ -286,7 +286,7 @@ it("lists the user's collections first, and only points to one bigger than a ses
     id: crypto.randomUUID(),
     assembly: "hg38",
     name,
-    isDefault: false,
+    builtIn: null,
     tracks: Array.from({ length: size }, (_, n) => ({ id: crypto.randomUUID(), entry: entry(n) })),
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -458,33 +458,49 @@ it("searches both tabs, pointing to the other when one finds nothing, and adds w
   expect(document.body.textContent).toContain("Gene Annotations4 collections");
 });
 
-it("saves copies of the session's file tracks to the default collection", async () => {
+/** Opens the save dialog, once the collections it lists have loaded. */
+async function openSaveDialog() {
+  await vi.waitFor(() => expect(button("Save session tracks")).toHaveProperty("disabled", false));
+  await click(button("Save session tracks"));
+}
+
+/** Choose where the save dialog saves to. */
+async function chooseCollection(name: string) {
+  await act(async () =>
+    document
+      .querySelector('[role="dialog"] [role="combobox"]')!
+      .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 })),
+  );
+  await click(
+    [...document.querySelectorAll('[role="option"]')].find((option) => option.textContent === name),
+  );
+}
+
+it("saves copies of the session's file tracks to My custom tracks", async () => {
   await openTracksPanel();
 
-  await click(button("Save session tracks"));
+  await openSaveDialog();
   // The ruler has no file to save.
   expect(labeled("Coordinates")).toBeNull();
   await click(button("Save 2 tracks"));
 
-  await vi.waitFor(() => expect(server.collections).toHaveLength(1));
-  expect(server.collections[0]).toMatchObject({
-    name: "Default collection",
+  const saved = () => server.collections.find(({ builtIn }) => builtIn === "customTracks")!;
+  await vi.waitFor(() => expect(saved().tracks).toHaveLength(2));
+  expect(saved()).toMatchObject({
     tracks: [
       { entry: { type: "gene", base: { title: "GENCODE 50 basic" } } },
       { entry: { type: "ccre-bigbed", base: { title: "Human cCREs" } } },
     ],
   });
   // Copies of Library tracks keep no link to the Library: tracks pair by file.
-  for (const track of server.collections[0].tracks)
+  for (const track of saved().tracks)
     expect(Object.keys(track).toSorted()).toEqual(["entry", "id"]);
   await vi.waitFor(() =>
-    expect(document.body.textContent).toContain("Default collection2 tracks · 2 in session"),
+    expect(document.body.textContent).toContain("My custom tracks2 tracks · 2 in session"),
   );
-  expect(document.body.textContent).toContain("Added 2 tracks to Default collection");
-  await expand("Default collection");
-  expect(pageLink("Default collection")?.getAttribute("href")).toBe(
-    `/collections/${server.collections[0].id}`,
-  );
+  expect(document.body.textContent).toContain("Added 2 tracks to My custom tracks");
+  await expand("My custom tracks");
+  expect(pageLink("My custom tracks")?.getAttribute("href")).toBe(`/collections/${saved().id}`);
 
   // The panel's messages share the page's one notice, so an add replaces the save's Undo offer
   // instead of stacking over it.
@@ -493,7 +509,42 @@ it("saves copies of the session's file tracks to the default collection", async 
   await click(labeled(`Add ${dnase} to the session`));
   await vi.waitFor(() => expect(document.body.textContent).toContain(`Added ${dnase}.`));
   await vi.waitFor(() =>
-    expect(document.body.textContent).not.toContain("Added 2 tracks to Default collection"),
+    expect(document.body.textContent).not.toContain("Added 2 tracks to My custom tracks"),
+  );
+});
+
+it("saves over the tracks a collection already has, only when asked", async () => {
+  await openTracksPanel();
+  await openSaveDialog();
+  const replace = () =>
+    [...document.querySelectorAll("label")]
+      .find((label) => label.textContent === "Replace the tracks already there")
+      ?.querySelector("input");
+  // My custom tracks holds nothing to replace yet, and a new collection never does.
+  expect(replace()).toBeUndefined();
+
+  await chooseCollection("Default tracks");
+  expect(replace()).toHaveProperty("checked", false);
+  await click(replace());
+  expect(document.body.textContent).toContain("The 2 tracks there go to Recently deleted.");
+  // Replacing was for that collection, so choosing another one and coming back starts it off.
+  await chooseCollection("New collection…");
+  expect(replace()).toBeUndefined();
+  await chooseCollection("Default tracks");
+  expect(replace()).toHaveProperty("checked", false);
+
+  await click(replace());
+  await click(
+    [...document.querySelectorAll('[role="dialog"] label')]
+      .find((label) => label.textContent === "GENCODE 50 basic")
+      ?.querySelector("input"),
+  );
+  await click(button("Save 1 track"));
+  await vi.waitFor(() => expect(server.builtInTitles("defaultTracks")).toEqual(["Human cCREs"]));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain(
+      "Replaced the tracks in Default tracks with Human cCREs",
+    ),
   );
 });
 
@@ -506,12 +557,12 @@ it("keeps the save dialog open until its save settles, since a sent save can't b
   });
   const serve = globalThis.fetch;
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
-    if (input === "/api/collections/default/tracks") await held;
+    if (input.endsWith("/tracks")) await held;
     return serve(input, init);
   });
   const dialog = () => document.querySelector('[role="dialog"]');
 
-  await click(button("Save session tracks"));
+  await openSaveDialog();
   await click(button("Save 2 tracks"));
   // Neither Cancel nor Escape closes it while the tracks are saving.
   expect(button("Cancel")).toHaveProperty("disabled", true);
@@ -526,5 +577,5 @@ it("keeps the save dialog open until its save settles, since a sent save can't b
 
   await act(async () => release());
   await vi.waitFor(() => expect(dialog()).toBeNull());
-  expect(server.collections[0].tracks).toHaveLength(2);
+  expect(server.builtInTitles("customTracks")).toHaveLength(2);
 });

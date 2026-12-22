@@ -140,15 +140,13 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
         title={viewTitle(view, name, group)}
         onNavigate={onSelect}
         menu={
-          own && (
+          // The built-in collections can't be renamed or deleted.
+          own &&
+          !own.builtIn && (
             <OwnCollectionMenu
               name={own.name}
               onRename={() => setDialog({ kind: "rename", id: own.id, name: own.name })}
-              onDelete={
-                own.isDefault
-                  ? undefined
-                  : () => setDialog({ kind: "deleteCollection", id: own.id, name: own.name })
-              }
+              onDelete={() => setDialog({ kind: "deleteCollection", id: own.id, name: own.name })}
             />
           )
         }
@@ -161,6 +159,11 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
         }
         actions={<ViewActions view={view} onOpen={(kind) => setDialog({ kind })} />}
       />
+      {own?.builtIn === "defaultTracks" && (
+        <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
+          New sessions start with the coordinates ruler and these tracks.
+        </Typography>
+      )}
       <Box sx={{ flexGrow: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
         {message ??
           (tracks && shownRows ? (
@@ -351,10 +354,9 @@ function libraryLoadMessage(load: LibraryLoad | undefined, retry: () => void): R
 function emptyText(view: CollectionsView, search: string) {
   if (search) return "Nothing matches that search.";
   switch (view.kind) {
-    case "mine":
-      return "No collections yet. Use Add collection, or Add tracks to start your default collection.";
     case "collection":
       return "This collection is empty. Use Add tracks, or copy tracks here from the Library or another collection.";
+    case "mine":
     case "library":
     case "libraryGroup":
       return "No collections here yet.";
@@ -560,13 +562,12 @@ function OwnCollectionMenu({
 }: {
   name: string;
   onRename: () => void;
-  /** Absent for the default collection, which can't be deleted. */
-  onDelete?: () => void;
+  onDelete: () => void;
 }) {
   return (
     <ActionMenu label={`Actions for collection ${name}`}>
       <MenuAction label="Rename" onClick={onRename} />
-      {onDelete && <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />}
+      <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />
     </ActionMenu>
   );
 }

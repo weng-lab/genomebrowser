@@ -9,6 +9,8 @@ import {
 import type { BrowserSnapshot } from "../../browser/snapshot";
 import type { LibraryContents } from "../library";
 import {
+  builtInNames,
+  builtInSchema,
   collectionNameSchema,
   type AddedTracks,
   type Collection,
@@ -44,8 +46,8 @@ export type CollectionsAccountApp = {
    */
   createCollection(name: string, tracks?: NewTrack[]): Promise<CommandOutcome<Collection>>;
   renameCollection(id: string, name: string): Promise<CommandOutcome<Collection>>;
-  /** Add to the end of a collection, or of the default collection when none is named. */
-  addTracks(id: string | undefined, tracks: NewTrack[]): Promise<CommandOutcome<AddedTracks>>;
+  /** Add to the end of a collection. */
+  addTracks(id: string, tracks: NewTrack[]): Promise<CommandOutcome<AddedTracks>>;
   moveTracks(from: string, to: string, trackIds: string[]): Promise<CommandOutcome<MovedTracks>>;
   /** Move a collection, with its tracks, to Recently deleted. */
   deleteCollection(id: string): Promise<CommandOutcome<void>>;
@@ -88,14 +90,14 @@ export function defineSessionCommand<Params extends z.ZodObject, Result extends 
   return defineGenericStateCommand(command);
 }
 
-/** Where tracks a command saves go: a collection of the user's, a new one, or the default one. */
+/** Where tracks a command saves go: a collection of the user's, a new one, or My custom tracks. */
 export const destinationParams = {
   collectionId: z
     .string()
     .min(1)
     .optional()
     .describe(
-      "The ID of one of the user's collections from list_collections. Omit it, and newCollectionName, to use the default collection, which is created if the user has none. Library collections can't be changed.",
+      "The ID of one of the user's collections from list_collections. Omit it, and newCollectionName, to use My custom tracks. Library collections can't be changed.",
     ),
   newCollectionName: collectionNameSchema
     .optional()
@@ -104,25 +106,32 @@ export const destinationParams = {
     ),
 };
 
+/** Which built-in collection a result's collection is, absent for others. */
+export const builtInResult = builtInSchema
+  .optional()
+  .describe(
+    "Set for the collections every user has, which can't be renamed or deleted: customTracks is My custom tracks, which gets the tracks saved without naming a collection; defaultTracks is Default tracks, whose tracks new sessions start with.",
+  );
+
 /** A collection as a command's result describes it. */
 export const collectionSummarySchema = z.strictObject({
   id: z.string(),
   name: z.string(),
   trackCount: z.number().int(),
-  isDefault: z.boolean().optional().describe("The user's default collection."),
+  builtIn: builtInResult,
 });
 
-export const collectionSummary = ({ id, name, tracks, isDefault }: Collection) => ({
+export const collectionSummary = ({ id, name, tracks, builtIn }: Collection) => ({
   id,
   name,
   trackCount: tracks.length,
-  ...(isDefault && { isDefault }),
+  ...(builtIn && { builtIn }),
 });
 
 /**
  * Save `tracks` where `destination` says, in order: to a new collection, to the user's collection
- * it names, or to the default collection. Resolves the collection after the save and the IDs of
- * the new tracks, in order.
+ * it names, or to My custom tracks. Resolves the collection after the save and the IDs of the new
+ * tracks, in order.
  */
 export async function saveTo(
   app: CollectionsAccountApp,
@@ -143,11 +152,21 @@ export async function saveTo(
       value: { collection: created.value, added: created.value.tracks.map(({ id }) => id) },
     };
   }
-  if (collectionId !== undefined) {
-    const known = await userCollection(app, collectionId);
-    if (!known.ok) return known;
-  }
-  return app.addTracks(collectionId, tracks);
+  const target =
+    collectionId === undefined ? await customTracks(app) : await userCollection(app, collectionId);
+  if (!target.ok) return target;
+  return app.addTracks(target.value.id, tracks);
+}
+
+/** My custom tracks, which every user has for an assembly the app supports. */
+async function customTracks(app: CollectionsAccountApp): Promise<CommandOutcome<Collection>> {
+  const found = (await app.collections()).find(({ builtIn }) => builtIn === "customTracks");
+  if (found) return { ok: true, value: found };
+  return {
+    ok: false,
+    code: "NOT_FOUND",
+    error: `There is no ${builtInNames.customTracks} collection for ${app.assembly}. Give collectionId or newCollectionName.`,
+  };
 }
 
 /**

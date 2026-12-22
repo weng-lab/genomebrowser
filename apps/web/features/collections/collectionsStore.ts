@@ -3,6 +3,8 @@ import { CollectionsRequestError, type CollectionsClient } from "./client";
 import { readLibraryCollection, type LibraryTrack } from "./library";
 import type { LibrarySearch } from "./librarySearch";
 import {
+  builtInLast,
+  maxTracksPerRequest,
   storedEntrySchema,
   type Collection,
   type CollectionTrack,
@@ -60,8 +62,7 @@ export type CollectionsState = {
   status: "idle" | "loading" | "ready" | "unavailable" | "signed-out";
   assembly: string;
   /**
-   * The user's collections for the assembly, oldest first but the default collection last,
-   * without what a deletion on its way to the server takes away, and with every edit made, saved
+   * The user's collections for the assembly, oldest first but the built-in ones last, without what a deletion on its way to the server takes away, and with every edit made, saved
    * or not.
    */
   collections: readonly Collection[];
@@ -92,11 +93,13 @@ export type CollectionsState = {
   renameCollection(id: string, name: string): Promise<boolean>;
   /** Move a collection to Recently deleted, which its notice's Undo takes back. */
   deleteCollection(id: string): Promise<void>;
+  /** Add tracks to the end of a collection, resolving whether they were saved. */
+  addTracks(collectionId: string, tracks: NewTrack[]): Promise<boolean>;
   /**
-   * Add tracks to the end of a collection, or of the default collection when none is named,
-   * resolving whether they were saved.
+   * Add tracks to a collection in place of those it holds, which go to Recently deleted, resolving
+   * whether they were saved. The notice's Undo takes the new ones out and brings the others back.
    */
-  addTracks(collectionId: string | undefined, tracks: NewTrack[]): Promise<boolean>;
+  replaceTracks(collectionId: string, tracks: NewTrack[]): Promise<boolean>;
   /**
    * Edit tracks of a collection, each from its entry as shown. They show the edit at once, and it
    * saves once edits pause, with what else was edited meanwhile. An edit the server refuses stays
@@ -228,13 +231,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
             return [{ ...collection, tracks }];
           })
           // Oldest first, as the server lists them, so a restored collection returns to its
-          // place. The default collection is where saved tracks land, so it stays at the end of
-          // the list rather than among the collections the user made.
-          .toSorted(
-            (a, b) =>
-              Number(a.isDefault) - Number(b.isDefault) ||
-              a.createdAt.getTime() - b.createdAt.getTime(),
-          ),
+          // place. The built-in collections are always there, so they stay at the end of the list
+          // rather than among the collections the user made.
+          .toSorted((a, b) => builtInLast(a, b) || a.createdAt.getTime() - b.createdAt.getTime()),
         edits: Object.fromEntries([...edits].map(([id, { status }]) => [id, status])),
       });
     }
@@ -613,9 +612,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
 
       async addTracks(collectionId, tracks) {
         try {
-          const { collection: changed, added } = collectionId
-            ? await client.addTracks(collectionId, tracks)
-            : await client.saveTracks(assembly, tracks);
+          const { collection: changed, added } = await client.addTracks(collectionId, tracks);
           replace(changed);
           notify(`Added ${tracksLabel(tracks)} to ${changed.name}`, async () => {
             replace(
@@ -625,6 +622,36 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           return true;
         } catch (error) {
           fail(error, "Adding the tracks");
+          return false;
+        }
+      },
+
+      async replaceTracks(collectionId, tracks) {
+        try {
+          // As in `deleteNow`: Undo brings back the edits made just before, refused ones included.
+          await saveEdits(collectionId);
+          const refused = [...edits].filter(([, edit]) => edit.collectionId === collectionId);
+          const answer = await client.replaceTracks(collectionId, tracks);
+          const { collection: changed, added, replaced } = answer;
+          replace(changed);
+          notify(`Replaced the tracks in ${changed.name} with ${tracksLabel(tracks)}`, async () => {
+            // The new ones first, so the old ones fit.
+            const emptied = await client.removeTracks(changed.id, added, { permanently: true });
+            replace(emptied.collection);
+            for (let sent = 0; sent < replaced.length; sent += maxTracksPerRequest) {
+              const trackIds = replaced.slice(sent, sent + maxTracksPerRequest);
+              // In turn, so the last answer, which `replace` leaves shown, has every track.
+              // react-doctor-disable-next-line react-doctor/async-await-in-loop
+              replace(...(await client.restore({ trackIds })).collections);
+            }
+            for (const [id, edit] of refused) edits.set(id, edit);
+            show();
+            await refreshTrash();
+          });
+          await refreshTrash();
+          return true;
+        } catch (error) {
+          fail(error, "Replacing the tracks");
           return false;
         }
       },

@@ -1,29 +1,45 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  not,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import type { Identity } from "../../account/server/identity";
+import { maxSessionTracks } from "../../browser/limits";
 import { upgradePreviewBigWig } from "../../browser/snapshot";
+import { startingDefaultTracks } from "../defaultTracks";
 import {
   CollectionsError,
   addTracksInputSchema,
+  builtInNames,
+  builtInSchema,
   collectionIdSchema,
   createCollectionInputSchema,
-  defaultCollectionName,
   editTracksInputSchema,
   entryBytes,
   maxAccountTrackBytes,
   maxCollections,
-  maxCollectionTracks,
   removeTracksInputSchema,
   renameCollectionInputSchema,
-  saveTracksInputSchema,
   storedEntrySchema,
+  trackLimit,
   transferTracksInputSchema,
   trashDays,
   trashItemsInputSchema,
   type AddedTracks,
   type AddTracksInput,
+  type BuiltIn,
   type Collection,
   type CollectionsOverview,
   type CollectionTrack,
@@ -32,8 +48,8 @@ import {
   type MovedTracks,
   type NewTrack,
   type RemovedTracks,
+  type ReplacedTracks,
   type Restored,
-  type SaveTracksInput,
   type TrackEdit,
   type TrackEntry,
   type Trash,
@@ -48,23 +64,27 @@ import { collectionTracksTable, collectionsTable } from "./table";
  * adding or copying a track makes a new one, and editing a track changes only that one. Deleting
  * a collection or removing tracks puts them in Recently deleted, where they still count toward
  * the account's limits, until they're restored, deleted forever, or purged after `trashDays`;
- * every other operation acts only on what isn't deleted. Nothing here reads or changes sessions.
+ * every other operation acts only on what isn't deleted. The built-in collections, My custom
+ * tracks and Default tracks, can't be renamed or deleted. Nothing here reads or changes sessions.
  */
 export type Collections = {
-  /** The user's collections for one assembly, with their tracks, oldest first. */
+  /**
+   * The user's collections for one assembly, with their tracks, oldest first. The first listing
+   * makes the built-in ones, for an assembly the app supports.
+   */
   list(assembly: string): Promise<CollectionsOverview>;
   /** Create a collection, with tracks when given. */
   create(input: CreateCollectionInput): Promise<Collection>;
   rename(id: string, input: { name: string }): Promise<Collection>;
-  /**
-   * Move a collection, with its tracks, to Recently deleted. The default collection can't be
-   * deleted, as saves count on it.
-   */
+  /** Move a collection, with its tracks, to Recently deleted. */
   remove(id: string): Promise<void>;
   /** Add tracks to the end of a collection. */
   addTracks(id: string, input: AddTracksInput): Promise<AddedTracks>;
-  /** Add tracks to the assembly's default collection, created on first use. */
-  saveTracks(input: SaveTracksInput): Promise<AddedTracks>;
+  /**
+   * Add tracks to a collection in place of those it holds, which go to Recently deleted, in one
+   * transaction.
+   */
+  replaceTracks(id: string, input: AddTracksInput): Promise<ReplacedTracks>;
   /**
    * Change fields of tracks, in one transaction. Their other fields, IDs, and places stay. Every
    * track must be in the collection, and stay within the limits on one track.
@@ -144,10 +164,14 @@ const collectionColumns = {
   id: collectionsTable.id,
   assembly: collectionsTable.assembly,
   name: collectionsTable.name,
-  isDefault: collectionsTable.isDefault,
+  builtIn: sql<BuiltIn | null>`case
+    when ${collectionsTable.isDefault} then 'customTracks'
+    when ${collectionsTable.startsSessions} then 'defaultTracks'
+  end`,
   createdAt: collectionsTable.createdAt,
   updatedAt: collectionsTable.updatedAt,
 };
+const isBuiltIn = or(collectionsTable.isDefault, collectionsTable.startsSessions)!;
 const trackColumns = {
   id: collectionTracksTable.id,
   collectionId: collectionTracksTable.collectionId,
@@ -165,6 +189,28 @@ function roomFor(kind: string, limit: number, held: number, adding: number, hint
     "LIMIT",
     `${kind} at most ${limit}. ${held} leaves room for ${Math.max(0, limit - held)}, not ${adding}.${hint}`,
   );
+}
+
+/** Fails if `collection`, which holds `held` tracks, has no room for `adding` more. */
+function roomForTracks(
+  collection: Pick<Collection, "name" | "builtIn">,
+  held: number,
+  adding: number,
+) {
+  roomFor(
+    `${collection.name} holds`,
+    trackLimit(collection),
+    held,
+    adding,
+    collection.builtIn === "defaultTracks"
+      ? ` A new session holds ${maxSessionTracks} tracks, counting the ruler.`
+      : "",
+  );
+}
+
+/** Fails for a built-in collection, which can't be `changed`, such as deleted. */
+function refuseBuiltIn({ name, builtIn }: CollectionRow, changed: string) {
+  if (builtIn) throw new CollectionsError("INVALID_INPUT", `${name} can't be ${changed}.`);
 }
 
 const trashHint = " Collections in Recently deleted count until you delete them forever.";
@@ -273,28 +319,84 @@ export function createCollections({
     collection: CollectionRow,
     tracks: readonly NewTrack[],
   ) {
-    const held = await countTracks(tx, collection.id);
-    roomFor("A collection holds", maxCollectionTracks, held, tracks.length);
+    roomForTracks(collection, await countTracks(tx, collection.id), tracks.length);
     const added = await insertTracks(tx, collection.id, tracks);
     await checkAccountBytes(tx, owner);
     return { collection: await touch(tx, collection.id), added };
   }
 
-  async function createRow(
-    tx: Transaction,
-    owner: string,
-    values: { assembly: string; name: string; isDefault?: boolean },
-  ) {
-    const [{ held }] = await tx
-      .select({ held: count() })
-      .from(collectionsTable)
-      .where(eq(collectionsTable.owner, owner));
-    roomFor("You can keep", maxCollections, held, 1, trashHint);
-    const [row] = await tx
-      .insert(collectionsTable)
-      .values({ owner, ...values })
-      .returning(collectionColumns);
-    return row;
+  /** The user's collections for an assembly, oldest first. */
+  async function listCollections(owner: string, assembly: string): Promise<Collection[]> {
+    const mine = and(
+      eq(collectionsTable.owner, owner),
+      eq(collectionsTable.assembly, assembly),
+      liveCollection,
+    );
+    const [collections, tracks] = await Promise.all([
+      db
+        .select(collectionColumns)
+        .from(collectionsTable)
+        .where(mine)
+        .orderBy(asc(collectionsTable.createdAt), asc(collectionsTable.id)),
+      db
+        .select(trackColumns)
+        .from(collectionTracksTable)
+        .innerJoin(collectionsTable, eq(collectionsTable.id, collectionTracksTable.collectionId))
+        .where(and(mine, liveTrack))
+        .orderBy(asc(collectionTracksTable.position)),
+    ]);
+    const held = Map.groupBy(tracks, ({ collectionId }) => collectionId);
+    return collections.map((collection) => ({
+      ...collection,
+      tracks: (held.get(collection.id) ?? []).map(collectionTrack),
+    }));
+  }
+
+  /**
+   * Makes the built-in collections the user lacks for an assembly, in one transaction and without
+   * `touch`, so `updatedAt` equals `createdAt` until a change. They pass the account's limits, or
+   * an account at one could never get them.
+   */
+  async function makeBuiltIns(owner: string, assembly: string) {
+    await db.transaction(async (tx) => {
+      await lockOwner(tx, owner);
+      // An app version from before Default tracks, sharing the database, can delete it, so this
+      // also brings back what it deleted: the user can have only one of each.
+      const held = await tx
+        .update(collectionsTable)
+        .set({ deletedAt: null })
+        .where(
+          and(
+            eq(collectionsTable.owner, owner),
+            eq(collectionsTable.assembly, assembly),
+            isBuiltIn,
+          ),
+        )
+        .returning(collectionColumns);
+      const missing = builtInSchema.options.filter(
+        (builtIn) => !held.some((collection) => collection.builtIn === builtIn),
+      );
+      if (missing.length === 0) return;
+      const made = await tx
+        .insert(collectionsTable)
+        .values(
+          missing.map((builtIn) => ({
+            owner,
+            assembly,
+            name: builtInNames[builtIn],
+            isDefault: builtIn === "customTracks",
+            startsSessions: builtIn === "defaultTracks",
+          })),
+        )
+        .returning(collectionColumns);
+      const defaultTracks = made.find(({ builtIn }) => builtIn === "defaultTracks");
+      if (defaultTracks)
+        await insertTracks(
+          tx,
+          defaultTracks.id,
+          startingDefaultTracks[assembly].map((entry) => ({ entry })),
+        );
+    });
   }
 
   /** Locks both collections, in ID order so opposite transfers cannot deadlock. */
@@ -349,48 +451,31 @@ export function createCollections({
   return {
     async list(assembly) {
       const owner = await actingUser();
-      const [collections, tracks] = await Promise.all([
-        db
-          .select(collectionColumns)
-          .from(collectionsTable)
-          .where(
-            and(
-              eq(collectionsTable.owner, owner),
-              eq(collectionsTable.assembly, assembly),
-              liveCollection,
-            ),
-          )
-          .orderBy(asc(collectionsTable.createdAt), asc(collectionsTable.id)),
-        db
-          .select(trackColumns)
-          .from(collectionTracksTable)
-          .innerJoin(collectionsTable, eq(collectionsTable.id, collectionTracksTable.collectionId))
-          .where(
-            and(
-              eq(collectionsTable.owner, owner),
-              eq(collectionsTable.assembly, assembly),
-              liveCollection,
-              liveTrack,
-            ),
-          )
-          .orderBy(asc(collectionTracksTable.position)),
-      ]);
-      const held = Map.groupBy(tracks, ({ collectionId }) => collectionId);
-      return {
-        collections: collections.map((collection) => ({
-          ...collection,
-          tracks: (held.get(collection.id) ?? []).map(collectionTrack),
-        })),
-      };
+      const listed = await listCollections(owner, assembly);
+      // Only for assemblies the app supports, as a request can name any and these count toward no
+      // limit. Locks only when one is missing, so other listings stay cheap.
+      const complete =
+        !Object.hasOwn(startingDefaultTracks, assembly) ||
+        builtInSchema.options.every((each) => listed.some(({ builtIn }) => builtIn === each));
+      if (complete) return { collections: listed };
+      await makeBuiltIns(owner, assembly);
+      return { collections: await listCollections(owner, assembly) };
     },
 
     async create(input) {
       const owner = await actingUser();
       const { assembly, name, tracks = [] } = parse(createCollectionInputSchema, input);
-      roomFor("A collection holds", maxCollectionTracks, 0, tracks.length);
       return db.transaction(async (tx) => {
         await lockOwner(tx, owner);
-        const row = await createRow(tx, owner, { assembly, name });
+        const [{ held }] = await tx
+          .select({ held: count() })
+          .from(collectionsTable)
+          .where(and(eq(collectionsTable.owner, owner), not(isBuiltIn)));
+        roomFor("You can keep", maxCollections, held, 1, trashHint);
+        const [row] = await tx
+          .insert(collectionsTable)
+          .values({ owner, assembly, name })
+          .returning(collectionColumns);
         await insertTracks(tx, row.id, tracks);
         await checkAccountBytes(tx, owner);
         return { ...row, tracks: await tracksOf(tx, row.id) };
@@ -401,7 +486,7 @@ export function createCollections({
       const owner = await actingUser();
       const { name } = parse(renameCollectionInputSchema, input);
       return db.transaction(async (tx) => {
-        await lockCollection(tx, owner, id);
+        refuseBuiltIn(await lockCollection(tx, owner, id), "renamed");
         await tx.update(collectionsTable).set({ name }).where(eq(collectionsTable.id, id));
         return touch(tx, id);
       });
@@ -411,9 +496,7 @@ export function createCollections({
       const owner = await actingUser();
       if (!collectionIdSchema.safeParse(id).success) throw notFound();
       await db.transaction(async (tx) => {
-        const { isDefault } = await lockCollection(tx, owner, id);
-        if (isDefault)
-          throw new CollectionsError("INVALID_INPUT", "The default collection can't be deleted.");
+        refuseBuiltIn(await lockCollection(tx, owner, id), "deleted");
         await tx
           .update(collectionsTable)
           .set({ deletedAt: sql`now()` })
@@ -430,28 +513,21 @@ export function createCollections({
       });
     },
 
-    async saveTracks(input) {
+    async replaceTracks(id, input) {
       const owner = await actingUser();
-      const { assembly, tracks } = parse(saveTracksInputSchema, input);
+      const { tracks } = parse(addTracksInputSchema, input);
       return db.transaction(async (tx) => {
-        // Serialized with creations, so concurrent saves create one default collection.
         await lockOwner(tx, owner);
-        const [existing] = await tx
-          .select(collectionColumns)
-          .from(collectionsTable)
-          .where(
-            and(
-              eq(collectionsTable.owner, owner),
-              eq(collectionsTable.assembly, assembly),
-              eq(collectionsTable.isDefault, true),
-              liveCollection,
-            ),
-          )
-          .for("update");
-        const collection =
-          existing ??
-          (await createRow(tx, owner, { assembly, name: defaultCollectionName, isDefault: true }));
-        return addTo(tx, owner, collection, tracks);
+        const collection = await lockCollection(tx, owner, id);
+        const replaced = await tx
+          .update(collectionTracksTable)
+          .set({ deletedAt: sql`now()` })
+          .where(and(eq(collectionTracksTable.collectionId, id), liveTrack))
+          .returning({ id: collectionTracksTable.id });
+        // After the old tracks leave, or they'd count toward the collection's limit.
+        // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+        const added = await addTo(tx, owner, collection, tracks);
+        return { ...added, replaced: replaced.map((track) => track.id) };
       });
     },
 
@@ -518,7 +594,7 @@ export function createCollections({
           tracksIn(tx, source, trackIds),
           countTracks(tx, target.id),
         ]);
-        roomFor("A collection holds", maxCollectionTracks, held, copies.length);
+        roomForTracks(target, held, copies.length);
         const added = await insertTracks(
           tx,
           target.id,
@@ -540,7 +616,7 @@ export function createCollections({
           tracksIn(tx, source, trackIds),
           countTracks(tx, target.id),
         ]);
-        roomFor("A collection holds", maxCollectionTracks, held, moving.length);
+        roomForTracks(target, held, moving.length);
         const moved = moving.map((track) => track.id);
         // Reinsert under the same IDs, so they join the end of the target in their order.
         await tx.delete(collectionTracksTable).where(inArray(collectionTracksTable.id, moved));
@@ -644,7 +720,7 @@ export function createCollections({
           const ids = [...byCollection.keys()];
           const [locked, counts] = await Promise.all([
             tx
-              .select({ id: collectionsTable.id, name: collectionsTable.name })
+              .select(collectionColumns)
               .from(collectionsTable)
               .where(inArray(collectionsTable.id, ids))
               .orderBy(asc(collectionsTable.id))
@@ -656,12 +732,11 @@ export function createCollections({
               .groupBy(collectionTracksTable.collectionId),
           ]);
           const held = new Map(counts.map(({ id, held }) => [id, held]));
-          for (const { id, name } of locked)
-            roomFor(
-              `${name} holds`,
-              maxCollectionTracks,
-              held.get(id) ?? 0,
-              byCollection.get(id)!.length,
+          for (const collection of locked)
+            roomForTracks(
+              collection,
+              held.get(collection.id) ?? 0,
+              byCollection.get(collection.id)!.length,
             );
           await tx
             .update(collectionTracksTable)

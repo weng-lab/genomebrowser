@@ -38,22 +38,23 @@ function entry(title: string, metadata: TrackEntry["metadata"] = {}): TrackEntry
 function collection(
   name: string,
   tracks: TrackEntry[],
-  { isDefault = false, assembly = "hg38" } = {},
+  { builtIn = null, assembly = "hg38" }: Partial<Pick<Collection, "builtIn" | "assembly">> = {},
 ): Collection {
   return {
     id: crypto.randomUUID(),
     assembly,
     name,
-    isDefault,
+    builtIn,
     tracks: tracks.map((each) => ({ id: crypto.randomUUID(), entry: each })),
     createdAt: new Date(),
     updatedAt: new Date(),
   };
 }
 
-const defaultCollection = collection("Default collection", [entry("Saved signal")], {
-  isDefault: true,
+const customTracks = collection("My custom tracks", [entry("Saved signal")], {
+  builtIn: "customTracks",
 });
+const defaultTracks = collection("Default tracks", [], { builtIn: "defaultTracks" });
 const liverWork = collection("Liver work", [
   entry("Liver H3K27ac", { Assay: "ChIP-seq", Target: "H3K27ac", Replicate: 1 }),
   entry("Liver CTCF", { Assay: "ChIP-seq", Target: "CTCF", Replicate: 2 }),
@@ -80,8 +81,8 @@ function libraryFiles(own: Record<string, LibraryContents> = {}) {
 
 function app({
   assembly = "hg38",
-  // The server lists the user's collections oldest first; this default was made first.
-  mine = [defaultCollection, liverWork],
+  // The server lists the user's collections oldest first; the built-in ones were made first.
+  mine = [defaultTracks, customTracks, liverWork],
   readLibrary = libraryFiles(),
 }: {
   assembly?: string;
@@ -113,7 +114,7 @@ const find = (params: object, target = app()) =>
   runAccountCommand(findCollectionTracks, target, params, signal);
 
 describe("list_collections", () => {
-  it("lists the user's collections, the default last, then the assembly's Library collections in the tree's order", async () => {
+  it("lists the user's collections, the built-in ones last, then the assembly's Library collections in the tree's order", async () => {
     const result = await runAccountCommand(listCollections, app(), {}, signal);
     if (!result.ok) throw new Error(result.error);
     const { assembly, collections } = result.value as {
@@ -121,18 +122,25 @@ describe("list_collections", () => {
       collections: { id: string; source: string }[];
     };
     expect(assembly).toBe("hg38");
-    expect(collections.slice(0, 2)).toEqual([
+    expect(collections.slice(0, 3)).toEqual([
       { id: liverWork.id, name: "Liver work", source: "mine", trackCount: 3 },
       {
-        id: defaultCollection.id,
-        name: "Default collection",
+        id: customTracks.id,
+        name: "My custom tracks",
         source: "mine",
         trackCount: 1,
-        isDefault: true,
+        builtIn: "customTracks",
+      },
+      {
+        id: defaultTracks.id,
+        name: "Default tracks",
+        source: "mine",
+        trackCount: 0,
+        builtIn: "defaultTracks",
       },
     ]);
     const library = libraryCollections("hg38");
-    expect(collections.slice(2)).toEqual(
+    expect(collections.slice(3)).toEqual(
       library.map(({ id, name, description, trackCount, group }) => ({
         id,
         name,

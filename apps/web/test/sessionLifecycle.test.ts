@@ -21,6 +21,7 @@ function start() {
   session = createSession({
     transport: createSessionTransport(),
     createStores,
+    startStores: async (assembly) => createStores(assembly),
     navigation: { show: (id) => shown.push(id) },
   });
   stop = session.start();
@@ -1117,6 +1118,7 @@ function otherTab() {
   const tab = createSession({
     transport: createSessionTransport(),
     createStores,
+    startStores: async (assembly) => createStores(assembly),
     navigation: { show() {} },
   });
   const stopTab = tab.start();

@@ -44,11 +44,11 @@ export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
   const collections = useCollections((state) => state.collections);
   const mine: Item[] = [
     ...collections.map(
-      ({ id, name, tracks, isDefault }): Item => ({
+      ({ id, name, tracks, builtIn }): Item => ({
         view: { kind: "collection", id },
         name,
         count: tracks.length,
-        icon: <CollectionIcon isDefault={isDefault} count={tracks.length} />,
+        icon: <CollectionIcon builtIn={builtIn} count={tracks.length} />,
       }),
     ),
     {
@@ -65,7 +65,7 @@ export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
       view: { kind: "libraryCollection", id },
       name,
       count: trackCount,
-      icon: <CollectionIcon isDefault={false} count={trackCount} />,
+      icon: <CollectionIcon builtIn={null} count={trackCount} />,
     })),
   }));
   return (
