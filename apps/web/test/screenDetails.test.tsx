@@ -352,3 +352,15 @@ it("shows no expression for a gene without an Ensembl ID, such as a RefSeq gene"
   expect(page.querySelector("h3")).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it("shows a placeholder in the plot's shape, not an empty plot, while expression loads", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
+
+  const page = await showDetails("hg38", "gene", sp1);
+  const section = page.querySelector("section h3")!.closest("section")!;
+  expect(section.querySelector('output[aria-label="Loading gene expression"]')).not.toBeNull();
+  expect(section.querySelector("svg")).toBeNull();
+});
