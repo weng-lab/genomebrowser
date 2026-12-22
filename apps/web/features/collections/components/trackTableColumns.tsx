@@ -531,7 +531,7 @@ function typeColumn(rows: readonly TrackTableRow[], editable: boolean): GridColD
   const labels = valuesOf(rows, ({ type }) => type);
   return {
     field: "type",
-    headerName: "Type",
+    headerName: "Track type",
     width: 205,
     display: "flex",
     type: "singleSelect",
@@ -539,12 +539,12 @@ function typeColumn(rows: readonly TrackTableRow[], editable: boolean): GridColD
     cellClassName: selectClass,
     // A row's own choices to change it, and the types there are to filter by.
     valueOptions: (params) => params?.row?.types?.map((type) => urlTrackTypeLabels[type]) ?? labels,
-    // By any name a spreadsheet's Type column takes.
+    // By any name a spreadsheet's Track type column takes.
     pastedValueParser: (value: string, row) => {
       const type = typeNamed(value);
       return type && row.types.includes(type) ? urlTrackTypeLabels[type] : undefined;
     },
-    renderHeader: headerLabel(ArrowDropDownCircleOutlined, "Type"),
+    renderHeader: headerLabel(ArrowDropDownCircleOutlined, "Track type"),
     renderEditCell: (params) => (
       <SelectEditCell params={params} options={params.row.types.map(typeOption)} empty={noType} />
     ),

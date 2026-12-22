@@ -151,7 +151,7 @@ it("saves edits made in quick succession together, sending only what changed, wi
   await openCollection([signal("liver", { Assay: "ATAC" }), signal("lung"), regions("peaks")]);
   expect(headers()).toEqual([
     "Name",
-    "Type",
+    "Track type",
     "File type",
     "Display",
     "Color",

@@ -39,7 +39,7 @@ SETTINGS = [
      "after it, such as twoBit=URL for dynseq; methylC names each of its files, such as "
      "cpgPlus=URL cpgMinus=URL.", None),
     ("Title", 42, "The track's name. Blank uses the file name.", None),
-    ("Type", 24, "What the track shows. Blank picks the type from the files named, then from the file "
+    ("Track type", 24, "What the track shows. Blank picks the type from the files named, then from the file "
      "extension: Signal for BigWig, Regions for BigBed, and Alignments for BAM. Gene and cCRE files "
      "are BigBed too, and dynseq files BigWig, so choose their type.",
      TYPES),
@@ -81,7 +81,7 @@ GUIDE_TABLE = [
      "https://downloads.wenglab.org/DNAse_All_ENCODE_MAR20_2024_merged.bw"),
     ("B", "Title", "No", "The track's name. Blank uses the file name without its extension.",
      "Aggregate DNase, all ENCODE biosamples"),
-    ("C", "Type", "No", "What the track shows. BigWig files: Signal, Base scores (dynseq), or "
+    ("C", "Track type", "No", "What the track shows. BigWig files: Signal, Base scores (dynseq), or "
      "Methylation (methylC). BigBed files: Regions, Genes (bigGenePred), or cCREs. BAM files: "
      "Alignments. Blank picks the type from the files named, such as methylC's, then from the file "
      "extension: Signal for .bigWig or .bw, Regions for .bigBed or .bb, and Alignments for .bam.", "Genes (bigGenePred)"),
@@ -140,7 +140,7 @@ EXAMPLE_TRACKS = [
     {
         "URL": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.basic.annotation.bb",
         "Title": "GENCODE 50 basic",
-        "Type": "Genes (bigGenePred)",
+        "Track type": "Genes (bigGenePred)",
         "Visibility": "pack",
         "Assay (text)": "Annotation",
         "Priority (number)": 1,
@@ -148,7 +148,7 @@ EXAMPLE_TRACKS = [
     {
         "URL": "https://downloads.wenglab.org/GRCh38-cCREs.DCC.bigBed",
         "Title": "Human cCREs",
-        "Type": "cCREs",
+        "Track type": "cCREs",
         "Visibility": "dense",
         "Assay (text)": "Annotation",
         "Priority (number)": 2,
@@ -167,7 +167,7 @@ EXAMPLE_TRACKS = [
         # bed6 leaves out the file's colors, so the track's color fills every feature.
         "URL": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/dgv/dgvGold.bb",
         "Title": "DGV Gold Standard Variants",
-        "Type": "Regions",
+        "Track type": "Regions",
         "Visibility": "squish",
         "Color": "128,0,128",
         "BED columns": "bed6",
@@ -207,7 +207,7 @@ EXAMPLE_TRACKS = [
         "URL": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phyloP100way/hg38.phyloP100way.bw\n"
         f"twoBit={UCSC_HG38}",
         "Title": "phyloP conservation, 100 vertebrates",
-        "Type": "Base scores (dynseq)",
+        "Track type": "Base scores (dynseq)",
         "Assay (text)": "Conservation",
         "Priority (number)": 8,
     },
@@ -222,7 +222,7 @@ EXAMPLE_TRACKS = [
             ]
         ),
         "Title": "WGBS MOHD_EB100001",
-        "Type": "Methylation (methylC)",
+        "Track type": "Methylation (methylC)",
         "Height": 120,
         "Color": "cpg=#2266aa depth=#9e9e9e",
         "Assay (text)": "WGBS",

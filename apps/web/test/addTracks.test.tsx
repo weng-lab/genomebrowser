@@ -871,10 +871,10 @@ it("changes a type's settings in a row's panel, on every selected row of that ty
   expect(field(panel(), "Maximum").value).toBe("25");
 
   // Another type has its own settings, and this one's are back when it is again.
-  await choose(field(panel(), "Type"), "Base scores (dynseq)");
+  await choose(field(panel(), "Track type"), "Base scores (dynseq)");
   await vi.waitFor(() => expect(column("status")[0]).toBe("Ready"));
   expect(field(panel(), "Maximum").value).toBe("");
-  await choose(field(panel(), "Type"), "Signal");
+  await choose(field(panel(), "Track type"), "Signal");
   await vi.waitFor(() => expect(field(panel(), "Maximum").value).toBe("25"));
 
   await addReady("Continue with 3 tracks", "Add 3 tracks");
@@ -931,7 +931,7 @@ it("shows a file the row's new type doesn't read, to clear it", async () => {
   await openDialog();
   await review(`track type=dynseq bigDataUrl=${host}/scores.bw twoBit=${hg38TwoBit}`);
   await openPanel(0);
-  await choose(field(panel(), "Type"), "Signal");
+  await choose(field(panel(), "Track type"), "Signal");
   await vi.waitFor(() => expect(column("status")).toEqual(["Wrong files"]));
   const reference = field(panel(), "2bit reference (twoBit)");
   expect(reference.getAttribute("aria-invalid")).toBe("true");

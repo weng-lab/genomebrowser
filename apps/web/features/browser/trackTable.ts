@@ -37,7 +37,7 @@ type Column =
 const requestColumns: [header: string, field: RequestField][] = [
   ["URL", "url"],
   ["Title", "title"],
-  ["Type", "type"],
+  ["Track type", "type"],
   ["Visibility", "visibility"],
   ["Color", "color"],
   ["Height", "height"],
@@ -67,13 +67,13 @@ const choices = (values: readonly string[]) => disjunction.format(values);
 
 /**
  * Reads a table of tracks, as a spreadsheet lays it out. The first row that isn't blank names
- * the columns: `URL`, which every row needs, then any of `Title`, `Type`, `Visibility`, `Color`,
- * `Height`, `BED columns`, and `BAI index URL`, matched without case. Each other column is a metadata
- * field named by its header, typed by a `(text)`, `(number)`, or `(true/false)` ending, and
- * holding text without one. Each row below it is one track:
+ * the columns: `URL`, which every row needs, then any of `Title`, `Track type`, `Visibility`,
+ * `Color`, `Height`, `BED columns`, and `BAI index URL`, matched without case. Each other column is
+ * a metadata field named by its header, typed by a `(text)`, `(number)`, or `(true/false)` ending,
+ * and holding text without one. Each row below it is one track:
  *
  * - An empty cell leaves the choice to the file or the type, and gives the track no field.
- * - `Type` takes the names the app's tables show, such as `Signal`, or the type IDs, such as
+ * - `Track type` takes the names the app's tables show, such as `Signal`, or the type IDs, such as
  *   `bigwig`.
  * - `URL` takes the track's files as `readFileList` reads them: the main file's URL, and others
  *   as `name=URL`, such as `index=URL`, or methylC's eight, such as `cpgPlus=URL`.
@@ -137,7 +137,7 @@ function readHeader(
     columns.push(column);
   }
   if (!columns.some((column) => column?.field === "url"))
-    return "A table's first row names its columns, and one must be URL. The others can be Title, Type, Visibility, Color, Height, BED columns, and BAI index URL. Any other column is a metadata field, typed by a (text), (number), or (true/false) ending, and holding text without one.";
+    return "A table's first row names its columns, and one must be URL. The others can be Title, Track type, Visibility, Color, Height, BED columns, and BAI index URL. Any other column is a metadata field, typed by a (text), (number), or (true/false) ending, and holding text without one.";
   return columns;
 }
 
@@ -176,7 +176,7 @@ function readRow(row: readonly string[], columns: readonly (Column | undefined)[
       case "type": {
         const type = typeNamed(cell);
         if (!type)
-          return `Type "${cell}" isn't one of ${choices(Object.values(urlTrackTypeLabels))}.`;
+          return `Track type "${cell}" isn't one of ${choices(Object.values(urlTrackTypeLabels))}.`;
         request.type = type;
         break;
       }

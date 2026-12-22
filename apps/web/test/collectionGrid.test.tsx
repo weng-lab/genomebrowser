@@ -155,7 +155,7 @@ it("shows each metadata field as a column, in the order the tracks first use the
   ]);
   expect(headers()).toEqual([
     "Name",
-    "Type",
+    "Track type",
     "File type",
     "Assay",
     "Target",
@@ -204,7 +204,7 @@ it("offers edits on a user's tracks, with their metadata A–Z, and none on the 
   // Saved tracks don't keep the order of their fields. The Library's keep it.
   expect(headers()).toEqual([
     "Name",
-    "Type",
+    "Track type",
     "File type",
     "Display",
     "Color",
@@ -222,7 +222,7 @@ it("offers edits on a user's tracks, with their metadata A–Z, and none on the 
   act(() => root!.unmount());
   container!.remove();
   renderGrid(uneven);
-  expect(headers()).toEqual(["Name", "Type", "File type", "Source", "Assay"]);
+  expect(headers()).toEqual(["Name", "Track type", "File type", "Source", "Assay"]);
   expect(edits()).toBe(0);
   click(checkbox("gene50"));
   expect(setField()).toBeNull();
@@ -259,7 +259,7 @@ it.each([
 it("opens grouped by the collection's grouping, and a group's checkbox selects its tracks", () => {
   const grid = renderGrid(uneven, { grouping: ["Source", "Assay"] });
   // The grouping column names the tracks, and the grouped fields label the groups.
-  expect(headers()).toEqual(["Name", "Type", "File type"]);
+  expect(headers()).toEqual(["Name", "Track type", "File type"]);
 
   click(checkbox("ENCODE (4)"));
   expect(grid.selected()).toEqual([
@@ -275,15 +275,15 @@ it("opens grouped by the collection's grouping, and a group's checkbox selects i
 it("keeps grouped columns hidden, out of the Columns panel, until nothing groups by them", () => {
   renderGrid(uneven, { grouping: ["Source"] });
   chooseFromColumnMenu("Assay", "Manage columns");
-  expect(panelColumns()).toEqual(["Type", "File type", "Assay"]);
+  expect(panelColumns()).toEqual(["Track type", "File type", "Assay"]);
   act(() => {
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   });
 
   chooseFromColumnMenu("Name", "Stop grouping by Source");
-  expect(headers()).toEqual(["Name", "Type", "File type", "Source", "Assay"]);
+  expect(headers()).toEqual(["Name", "Track type", "File type", "Source", "Assay"]);
   chooseFromColumnMenu("Assay", "Manage columns");
-  expect(panelColumns()).toEqual(["Type", "File type", "Source", "Assay"]);
+  expect(panelColumns()).toEqual(["Track type", "File type", "Source", "Assay"]);
 });
 
 it("shows the former short-label column after ungrouping and keeps the column the user hid", () => {
@@ -292,7 +292,7 @@ it("shows the former short-label column after ungrouping and keeps the column th
     track("GENCODE 50 comprehensive", { Release: "v50", "Annotation set": "Comprehensive" }),
   ];
   renderGrid(genomeTracks, { grouping: ["Release"], groupedTrackLabel: "Annotation set" });
-  expect(headers()).toEqual(["Annotation set", "Type", "File type"]);
+  expect(headers()).toEqual(["Annotation set", "Track type", "File type"]);
   expand("v50 (2)");
   expect(row("Basic").textContent).not.toContain("GENCODE 50 basic");
 
@@ -306,7 +306,7 @@ it("shows the former short-label column after ungrouping and keeps the column th
   });
 
   chooseFromColumnMenu("Annotation set", "Stop grouping by Release");
-  expect(headers()).toEqual(["Name", "Type", "Release", "Annotation set"]);
+  expect(headers()).toEqual(["Name", "Track type", "Release", "Annotation set"]);
   expect(row("GENCODE 50 basic").textContent).toContain("Basic");
 });
 
@@ -331,5 +331,5 @@ it("regroups from the column menus without selecting tracks nobody chose", () =>
   expect(checkbox("DNase (1)").checked).toBe(false);
   // A grouped column shows again once nothing groups by it.
   chooseFromColumnMenu("Name", "Stop grouping by Assay");
-  expect(headers()).toEqual(["Name", "Type", "File type", "Assay"]);
+  expect(headers()).toEqual(["Name", "Track type", "File type", "Assay"]);
 });

@@ -10,7 +10,16 @@ it.each([
   {
     read: "every column a table can name, without case, as Excel copies cells",
     text: [
-      row("url", "TITLE", "Type", "Visibility", "Color", "height", "BED Columns", "BAI index URL"),
+      row(
+        "url",
+        "TITLE",
+        "Track Type",
+        "Visibility",
+        "Color",
+        "height",
+        "BED Columns",
+        "BAI index URL",
+      ),
       row(`${host}/p.bb`, "Peaks", "BigBed", "dense", "#3366CC", "24.5", "bed6", ""),
       row(`${host}/r.bam`, "Reads", "BAM", "pack", "", "", "", `${host}/r.bai`),
       "",
@@ -43,7 +52,7 @@ it.each([
   {
     read: "named files in the URL cell, beside a main file or without one",
     text: [
-      row("URL", "Type"),
+      row("URL", "Track type"),
       row(`${host}/s.bw twoBit=${host}/hg38.2bit`, "dynseq"),
       row(`"cpgPlus=${host}/p.bw\ncpgminus=${host}/m.bw"`, "MethylC"),
       row(`${host}/r.bam, index=${host}/r.bai`, ""),
@@ -103,7 +112,7 @@ it.each([
   {
     read: "type names and IDs, R,G,B colors, and BED column counts",
     text: [
-      row("URL", "Type", "Color", "BED columns"),
+      row("URL", "Track type", "Color", "BED columns"),
       row(`${host}/g.bb`, "genes (biggenepred)", "0,128,0", ""),
       row(`${host}/c.bb`, "ccre-bigbed", "", ""),
       row(`${host}/f.bb`, "", "", "9"),
@@ -201,7 +210,7 @@ it("reports each row that can't become a track, and reads the others", () => {
   const text = [
     row(
       "URL",
-      "Type",
+      "Track type",
       "Visibility",
       "Color",
       "BED columns",
@@ -244,7 +253,7 @@ it("reports each row that can't become a track, and reads the others", () => {
     errors: [
       { line: 3, message: expect.stringContaining("The URL is empty") },
       { line: 4, message: expect.stringContaining('URL: "ftp://data.example.test/s.bw" is not') },
-      { line: 5, message: expect.stringContaining('Type "bigWig 6"') },
+      { line: 5, message: expect.stringContaining('Track type "bigWig 6"') },
       { line: 6, message: expect.stringContaining('Visibility "tall"') },
       { line: 7, message: expect.stringContaining('Color "green"') },
       { line: 8, message: expect.stringContaining('BED columns "bed12"') },

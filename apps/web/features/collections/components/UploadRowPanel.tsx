@@ -114,7 +114,7 @@ export function UploadRowPanel({
         }}
       >
         <SelectField<UrlTrackType | "">
-          label="Type"
+          label="Track type"
           value={type ?? ""}
           options={types.map((value) => ({
             value,
