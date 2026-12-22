@@ -72,7 +72,7 @@ export function GeneExpressionViolin({
   const experiments = tissues?.reduce((sum, { samples }) => sum + samples.length, 0) ?? 0;
 
   return (
-    <Stack component="section" aria-labelledby={heading} spacing={1}>
+    <Stack component="section" aria-labelledby={heading} spacing={1.5}>
       <Typography id={heading} variant="subtitle2" component="h3">
         Gene Expression by Tissue
       </Typography>
