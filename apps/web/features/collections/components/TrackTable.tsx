@@ -1502,6 +1502,9 @@ export function TrackTable({
           disableRowGrouping
           disableRowSelectionOnClick
           disableColumnReorder
+          // The grid's own undo changes only the cells it shows, not the tracks, and takes Cmd+Z
+          // from the fields in a row's panel.
+          historyStackSize={0}
           checkboxSelection
           showCellVerticalBorder
           showColumnVerticalBorder

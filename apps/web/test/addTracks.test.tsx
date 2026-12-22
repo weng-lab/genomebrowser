@@ -795,6 +795,56 @@ it("reads named files for tracks that read several, and shows each in the row's 
   });
 });
 
+it("leaves Cmd+Z to the field being typed in, so the table shows what gets added", async () => {
+  server.files.set(`${host}/signal.bw`, bigWig);
+  server.files.set(`${host}/found.bw`, bigWig);
+  await openDialog();
+  await review(`${host}/signal.bw`);
+  await editCell(0, "title", "My signal");
+  /** Presses Cmd+Z, returning whether the grid leaves it to the browser. */
+  const undo = async (element: HTMLElement) => {
+    const event = new KeyboardEvent("keydown", {
+      key: "z",
+      // The grid tells its shortcuts by key code.
+      keyCode: 90,
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => element.dispatchEvent(event));
+    return !event.defaultPrevented;
+  };
+
+  // The grid's own undo would show the old name while the track kept the new one.
+  expect(await undo(cell(rows()[0], "title"))).toBe(true);
+
+  // The field keeps what's typed, spaces around the URL included. Any other text written to it, even
+  // for a moment, would lose what the browser can undo, and move the cursor to the end.
+  await openPanel(0);
+  const url = field(panel(), "URL");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      url,
+      ` ${host}/found.bw `,
+    );
+    url.setSelectionRange(3, 3);
+    url.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(url.value).toBe(` ${host}/found.bw `);
+  expect(url.selectionStart).toBe(3);
+  expect(await undo(url)).toBe(true);
+  await vi.waitFor(() => expect(column("status")).toEqual(["Ready"]));
+  expect(column("title")).toEqual(["My signal"]);
+  expect(column("source")).toEqual([`${host}/found.bw`]);
+
+  await addReady("Continue with 1 track", "Add 1 track");
+  await vi.waitFor(() => expect(added()).toHaveLength(1));
+  expect(added()[0]).toMatchObject({
+    base: { title: "My signal" },
+    config: { url: `${host}/found.bw` },
+  });
+});
+
 it("shows a file the row's new type doesn't read, to clear it", async () => {
   server.files.set(`${host}/scores.bw`, bigWig);
   server.files.set(hg38TwoBit, twoBit);

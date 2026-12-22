@@ -199,14 +199,12 @@ function FileFields({
     <>
       {hasMain && (
         <Box sx={{ gridColumn: "1 / -1", display: "grid" }}>
-          <TextField
-            size="small"
+          <FileField
             label="URL"
-            value={request.url ?? ""}
+            url={request.url}
             disabled={disabled}
-            error={problem("url") !== undefined}
-            helperText={problem("url")}
-            onChange={(event) => onEdit({ url: event.target.value.trim() || undefined })}
+            problem={problem("url")}
+            onChange={(url) => onEdit({ url })}
           />
         </Box>
       )}
@@ -218,22 +216,57 @@ function FileFields({
             display: "grid",
           }}
         >
-          <TextField
-            size="small"
+          <FileField
             label={`${trackFileLabels[name]} (${name})`}
             placeholder={filePlaceholder(name, type, assembly)}
-            value={files[name] ?? ""}
+            url={files[name]}
             disabled={disabled}
-            error={problem(name) !== undefined}
-            helperText={problem(name)}
-            onChange={(event) =>
-              onEdit({ files: { ...files, [name]: event.target.value.trim() || undefined } })
-            }
-            slotProps={{ inputLabel: { shrink: true } }}
+            problem={problem(name)}
+            onChange={(url) => onEdit({ files: { ...files, [name]: url } })}
           />
         </Box>
       ))}
     </>
+  );
+}
+
+/**
+ * A file's URL, with why its check failed. The field keeps its own text, as typed, and only starts
+ * from `url`: the grid renders a row's panel again a moment after an edit, and writing the older URL
+ * back in between would move the cursor and lose what the browser can undo.
+ */
+function FileField({
+  label,
+  placeholder,
+  url = "",
+  disabled,
+  problem,
+  onChange,
+}: {
+  label: string;
+  /** What leaving the field empty means, shown while it is. */
+  placeholder?: string;
+  url: string | undefined;
+  disabled: boolean;
+  problem: string | undefined;
+  onChange: (url: string | undefined) => void;
+}) {
+  const [text, setText] = useState(url);
+  return (
+    <TextField
+      size="small"
+      label={label}
+      placeholder={placeholder}
+      value={text}
+      disabled={disabled}
+      error={problem !== undefined}
+      helperText={problem}
+      onChange={(event) => {
+        setText(event.target.value);
+        onChange(event.target.value.trim() || undefined);
+      }}
+      slotProps={placeholder === undefined ? undefined : { inputLabel: { shrink: true } }}
+    />
   );
 }
 
