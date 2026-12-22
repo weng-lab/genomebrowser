@@ -1,4 +1,10 @@
-import { builtInTrackFields, type TrackMetadata } from "@weng-lab/genomebrowser";
+import {
+  builtInTrackFields,
+  metadataFromRows,
+  metadataRows,
+  type TrackMetadata,
+  type TrackMetadataRow,
+} from "@weng-lab/genomebrowser";
 import type { ParsedTrack } from "../browser/customTracks";
 import {
   createTrack,
@@ -32,8 +38,17 @@ import {
 /**
  * One track being added: what was pasted for it, as edited since, and how checking its files
  * went. `check.key` names the files it checked, so a check stands until they change.
+ *
+ * `fields` are the metadata editor's rows, once it has been used. They can hold what metadata
+ * can't, such as a field without a value yet, which keeps the row from being added; until that's
+ * fixed, the request keeps the metadata it had.
  */
-export type UploadRow = { id: string; request: TrackRequest; check: RowCheck };
+export type UploadRow = {
+  id: string;
+  request: TrackRequest;
+  check: RowCheck;
+  fields?: readonly TrackMetadataRow[];
+};
 
 export type RowCheck =
   | { key: string; state: "checking" }
@@ -96,10 +111,16 @@ export function rowStatus(row: UploadRow, assembly: string): RowStatus {
   if (!named.ok) return failedStatus(named);
   const problem = requestProblem(request, named.type);
   if (problem) return failedStatus(problem);
-  if (check.key !== filesKey(request) || check.state === "checking") return { kind: "checking" };
-  if (check.state === "failed") return failedStatus(check.failure);
-  return { kind: "ready" };
+  const checked = check.key === filesKey(request) ? check : undefined;
+  if (checked?.state === "failed") return failedStatus(checked.failure);
+  const metadata = metadataFromRows(row.fields ?? []);
+  if (!metadata.ok)
+    return { kind: "error", code: invalidMetadata, message: metadata.problems[0].message };
+  return { kind: checked?.state === "ready" ? "ready" : "checking" };
 }
+
+/** The status code of a row whose metadata editor holds a field that can't be stored. */
+export const invalidMetadata = "INVALID_METADATA";
 
 const failedStatus = ({ code, error, file, libraryTrack }: Failure): RowStatus => ({
   kind: "error",
@@ -206,6 +227,48 @@ export function editRequest(request: TrackRequest, edit: RowEdit): TrackRequest 
   return next;
 }
 
+/** A row with an edit applied to its request, and to the metadata editor's rows, if it has any. */
+export function editRow(row: UploadRow, edit: RowEdit): UploadRow {
+  const next = { ...row, request: editRequest(row.request, edit) };
+  if (!row.fields || !edit.metadata) return next;
+  let fields = [...row.fields];
+  for (const [name, value] of Object.entries(edit.metadata)) {
+    const index = fieldIndex(fields, name);
+    const [changed] = value === undefined ? [] : metadataRows({ [name]: value });
+    if (index === -1) fields = changed ? [...fields, changed] : fields;
+    else if (changed) fields[index] = { ...changed, key: fields[index].key };
+    else fields.splice(index, 1);
+  }
+  return setFields(next, fields);
+}
+
+/** The editor row for a field as the track stores it, or else one given its name. */
+function fieldIndex(fields: readonly TrackMetadataRow[], name: string) {
+  const stored = fields.findIndex((field) => field.stored?.name === name);
+  return stored === -1 ? fields.findIndex((field) => field.name === name) : stored;
+}
+
+/**
+ * A row with the metadata editor's rows, which become its metadata once every one of them can be
+ * stored.
+ */
+export function setFields(row: UploadRow, fields: readonly TrackMetadataRow[]): UploadRow {
+  const result = metadataFromRows(fields);
+  if (!result.ok) return { ...row, fields };
+  const { metadata } = result;
+  const { metadata: _, ...request } = row.request;
+  return {
+    ...row,
+    request: Object.keys(metadata).length > 0 ? { ...request, metadata } : request,
+    fields: fields.map((field) => ({
+      ...field,
+      stored: Object.hasOwn(metadata, field.name)
+        ? { name: field.name, value: metadata[field.name] }
+        : undefined,
+    })),
+  };
+}
+
 function mergeMetadata(
   metadata: TrackMetadata = {},
   fields: Record<string, TrackMetadata[string] | undefined>,
@@ -216,6 +279,18 @@ function mergeMetadata(
     else merged[name] = value;
   }
   return merged;
+}
+
+/** A row with a metadata field renamed, in its request and in the metadata editor's rows. */
+export function renameRowField(row: UploadRow, from: string, to: string): UploadRow {
+  const next = { ...row, request: renameField(row.request, from, to) };
+  if (!row.fields) return next;
+  const renamed = row.fields.map((field) => ({
+    ...field,
+    name: field.name === from ? to : field.name,
+    ...(field.stored?.name === from && { stored: { ...field.stored, name: to } }),
+  }));
+  return setFields(next, renamed);
 }
 
 /** Each request with a metadata field renamed, keeping its place among the others. */

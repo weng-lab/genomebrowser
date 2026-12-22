@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { useGridApiRef } from "@mui/x-data-grid-premium";
-import { act, useState } from "react";
+import { useGridApiRef, type GridApi } from "@mui/x-data-grid-premium";
+import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { CollectionsProvider, CollectionsScope } from "../features/collections/CollectionsProvider";
@@ -50,12 +50,19 @@ const noActions: TrackActions = { copy: vi.fn(), move: vi.fn(), remove: vi.fn() 
 
 /** The grid as the Collections page shows it, keeping the selection it reports. */
 function renderGrid(
-  rows: TrackRow[],
+  initialRows: TrackRow[],
   { grouping = [], sourceId }: { grouping?: string[]; sourceId?: string } = {},
 ) {
   const onSelect = vi.fn<(ids: string[]) => void>();
+  let api: GridApi | null = null;
+  let setRows: (rows: TrackRow[]) => void = () => {};
   function Page() {
     const apiRef = useGridApiRef();
+    const [rows, changeRows] = useState(initialRows);
+    useEffect(() => {
+      api = apiRef.current;
+      setRows = changeRows;
+    }, [apiRef]);
     const [selected, setSelected] = useState<readonly string[]>([]);
     return (
       <TrackGrid
@@ -88,7 +95,12 @@ function renderGrid(
       </CollectionsProvider>,
     ),
   );
-  return { selected: () => onSelect.mock.lastCall?.[0] };
+  return {
+    selected: () => onSelect.mock.lastCall?.[0],
+    filter: (field: string, operator: string, value: string) =>
+      act(() => api!.setFilterModel({ items: [{ id: 1, field, operator, value }] })),
+    setRows: (rows: TrackRow[]) => act(() => setRows(rows)),
+  };
 }
 
 const headers = () =>
@@ -186,6 +198,21 @@ it("lists text as a category when its values are short and repeat, and filters n
     // A few values list, distinct or not.
     { name: "Pair", type: "text", values: ["P1", "P2"] },
   ]);
+});
+
+it("keeps a column's filter when new values would make it another kind of column", () => {
+  const liver = track("liver", { Tissue: "Liver" });
+  const grid = renderGrid([liver, track("lung", { Tissue: "Lung" })]);
+  grid.filter("metadata:Tissue", "is", "Liver");
+  const shown = () =>
+    [...document.querySelectorAll('[role="gridcell"][data-field="title"]')].map(
+      (title) => title.textContent,
+    );
+  expect(shown()).toEqual(["liver"]);
+
+  // A value too long to list would make the column free text, which has no "is" filter.
+  grid.setRows([liver, track("long", { Tissue: "Lung, ".repeat(10) })]);
+  expect(shown()).toEqual(["liver"]);
 });
 
 it("shows a user's tracks with their metadata A–Z", () => {

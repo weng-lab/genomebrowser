@@ -3,14 +3,8 @@
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import {
-  TrackMetadataEditor,
-  metadataFromRows,
-  metadataRows,
-  type TrackMetadata,
-  type TrackMetadataRow,
-} from "@weng-lab/genomebrowser";
-import { useEffect, useState } from "react";
+import { TrackMetadataEditor, metadataRows, type TrackMetadataRow } from "@weng-lab/genomebrowser";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { SettingsPaneTheme } from "../../browser/components/SettingsPane";
 import { SelectField } from "../../../shared/ui/SelectField";
@@ -33,13 +27,15 @@ import {
   type UrlTrackType,
 } from "../../browser/urlTrackTypes";
 import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
-import { rowStatus, rowType, type RowEdit, type UploadRow } from "../uploadRows";
+import { invalidMetadata, rowStatus, rowType, type RowEdit, type UploadRow } from "../uploadRows";
 
 type UploadRowPanelProps = {
   row: UploadRow;
   assembly: string;
   disabled: boolean;
   onEdit: (edit: RowEdit) => void;
+  /** Takes the metadata editor's rows, whether or not they can all be stored yet. */
+  onFields: (fields: TrackMetadataRow[]) => void;
   /** Checks the row's files again, as after a host's outage. */
   onRetry: () => void;
 };
@@ -49,8 +45,17 @@ type UploadRowPanelProps = {
  * BigBed's columns, and its metadata. A file whose check failed shows why under its field. Empty
  * fields leave the choice to the files or the type.
  */
-export function UploadRowPanel({ row, assembly, disabled, onEdit, onRetry }: UploadRowPanelProps) {
+export function UploadRowPanel({
+  row,
+  assembly,
+  disabled,
+  onEdit,
+  onFields,
+  onRetry,
+}: UploadRowPanelProps) {
   const { request } = row;
+  // The metadata as the editor's rows, until it's edited there.
+  const stored = useMemo(() => metadataRows(request.metadata), [request.metadata]);
   const status = rowStatus(row, assembly);
   const type = rowType(row);
   const header = useHeaderPreset(request.url ?? "", assembly, type === "bigbed");
@@ -104,16 +109,15 @@ export function UploadRowPanel({ row, assembly, disabled, onEdit, onRetry }: Upl
           {colorEffect(type, preset)}
         </Typography>
       )}
-      <MetadataFields
-        metadata={request.metadata ?? {}}
-        disabled={disabled}
-        onChange={(metadata) => onEdit({ metadata })}
-      />
+      {/* In the settings pane's look, as a heading over its rows with room for their labels. */}
+      <SettingsPaneTheme>
+        <TrackMetadataEditor value={row.fields ?? stored} disabled={disabled} onChange={onFields} />
+      </SettingsPaneTheme>
       {status.kind === "error" && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          {/* A failed file's field says why already. */}
+          {/* A failed file's field, or a metadata field, says why already. */}
           <Typography variant="body2" color="error" sx={{ flexGrow: 1 }}>
-            {status.file === undefined && status.message}
+            {status.file === undefined && status.code !== invalidMetadata && status.message}
             {status.libraryTrack?.href && (
               <>
                 {" "}
@@ -162,8 +166,9 @@ function TypeField({
 }
 
 /**
- * A field per file the track's type reads, by name, or for a type not known yet, its main file
- * and any it names. A field whose file failed shows why under it.
+ * A field per file the track's type reads, by name, and any other file the track names, to clear,
+ * as after its type changes. For a type not known yet, its main file and any it names. A field
+ * whose file failed shows why under it.
  */
 function FileFields({
   request,
@@ -181,9 +186,12 @@ function FileFields({
   onEdit: (edit: RowEdit) => void;
 }) {
   const files = request.files ?? {};
-  const names: readonly TrackFileName[] = type
-    ? typeFiles[type].others
-    : (Object.keys(files) as TrackFileName[]);
+  const names = [
+    ...new Set([
+      ...(type ? typeFiles[type].others : []),
+      ...(Object.keys(files) as TrackFileName[]),
+    ]),
+  ];
   // MethylC has no main file, but one given shows, to clear.
   const hasMain = !type || typeFiles[type].main || request.url !== undefined;
   const problem = (file: RequestFile) => (failed?.file === file ? failed.message : undefined);
@@ -239,52 +247,6 @@ function filePlaceholder(name: TrackFileName, type: UrlTrackType | undefined, as
       : "Required: a 2bit file for the assembly";
   }
   return "Optional";
-}
-
-/**
- * The metadata editor, kept in step with the track's metadata: typing keeps its rows, even ones
- * not finished, and a change made elsewhere, such as in a cell, starts it over from the metadata.
- */
-function MetadataFields({
-  metadata,
-  disabled,
-  onChange,
-}: {
-  metadata: TrackMetadata;
-  disabled: boolean;
-  /** Fields to set, and those removed as undefined. */
-  onChange: (fields: Record<string, TrackMetadata[string] | undefined>) => void;
-}) {
-  const [editing, setEditing] = useState(() => ({
-    source: metadata,
-    rows: metadataRows(metadata),
-  }));
-  if (!sameMetadata(editing.source, metadata))
-    setEditing({ source: metadata, rows: metadataRows(metadata) });
-  const change = (rows: TrackMetadataRow[]) => {
-    const result = metadataFromRows(rows);
-    if (!result.ok) {
-      setEditing({ source: editing.source, rows });
-      return;
-    }
-    setEditing({ source: result.metadata, rows });
-    const removed = Object.keys(metadata).filter((name) => !Object.hasOwn(result.metadata, name));
-    onChange({
-      ...Object.fromEntries(removed.map((name) => [name, undefined])),
-      ...result.metadata,
-    });
-  };
-  // In the settings pane's look, as a heading over its rows with room for their labels.
-  return (
-    <SettingsPaneTheme>
-      <TrackMetadataEditor value={editing.rows} disabled={disabled} onChange={change} />
-    </SettingsPaneTheme>
-  );
-}
-
-function sameMetadata(a: TrackMetadata, b: TrackMetadata) {
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
 }
 
 /**

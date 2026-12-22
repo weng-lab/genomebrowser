@@ -12,16 +12,18 @@ import { TextField } from "../../../shared/ui/TextField";
 import { sortByPriority, type LineError } from "../../browser/customTracks";
 import { readTrackFile, readTracks } from "../../browser/trackInput";
 import { checkRequestFiles, requestFiles } from "../../browser/urlTracks";
+import { createCheckQueue, type CheckQueue } from "../checkQueue";
 import { useCollections } from "../CollectionsProvider";
 import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
+import { maxTracksPerRequest } from "../schema";
 import type { OpenSession } from "../sessionTracks";
 import {
-  editRequest,
+  editRow,
   fieldNameProblem,
   filesKey,
   keyRequest,
   readyTracks,
-  renameField,
+  renameRowField,
   rowColor,
   rowColors,
   rowDisplays,
@@ -30,6 +32,7 @@ import {
   rowStatus,
   rowTitle,
   rowType,
+  setFields,
   tableFields,
   uploadRows,
   type RowEdit,
@@ -96,6 +99,7 @@ function AddTracksForm({
   const [added, setAdded] = useState<TableField[]>([]);
   const [error, setError] = useState<string>();
   const fileInput = useRef<HTMLInputElement>(null);
+  const [queue] = useState(createCheckQueue);
   // A check's result stands only while the row's files are the ones it checked.
   const checked = useCallback((id: string, check: UploadRow["check"]) => {
     setRows((current) =>
@@ -114,6 +118,13 @@ function AddTracksForm({
       return;
     }
     const { tracks, errors, unit } = reading;
+    const count = tracks.length + errors.length;
+    if (count > maxTracksPerRequest) {
+      setError(
+        `At most ${maxTracksPerRequest} tracks can be reviewed at once, and this has ${count.toLocaleString("en-US")}. Add them in smaller batches.`,
+      );
+      return;
+    }
     if (errors.length > 0) {
       setFailedLines({ unit, errors });
       return;
@@ -149,11 +160,7 @@ function AddTracksForm({
 
   const edit = useCallback((ids: readonly string[], change: RowEdit) => {
     const editing = new Set(ids);
-    setRows((current) =>
-      current.map((row) =>
-        editing.has(row.id) ? { ...row, request: editRequest(row.request, change) } : row,
-      ),
-    );
+    setRows((current) => current.map((row) => (editing.has(row.id) ? editRow(row, change) : row)));
   }, []);
   const remove = useCallback((ids: readonly string[]) => {
     const removing = new Set(ids);
@@ -209,9 +216,7 @@ function AddTracksForm({
           if (from === to) return undefined;
           const problem = fieldNameProblem(to, fields);
           if (problem) return problem;
-          setRows((current) =>
-            current.map((row) => ({ ...row, request: renameField(row.request, from, to) })),
-          );
+          setRows((current) => current.map((row) => renameRowField(row, from, to)));
           setAdded((current) =>
             current.map((field) => (field.name === from ? { ...field, name: to } : field)),
           );
@@ -233,6 +238,11 @@ function AddTracksForm({
                 assembly={assembly}
                 disabled={false}
                 onEdit={(change) => edit([id], change)}
+                onFields={(edited) =>
+                  setRows((current) =>
+                    current.map((each) => (each.id === id ? setFields(each, edited) : each)),
+                  )
+                }
                 onRetry={() => retry(id)}
               />
             )
@@ -246,7 +256,7 @@ function AddTracksForm({
   useDialogBusy(step !== "paste");
 
   const checks = rows.map((row) => (
-    <RowCheck key={row.id} row={row} assembly={assembly} onChecked={checked} />
+    <RowCheck key={row.id} row={row} assembly={assembly} queue={queue} onChecked={checked} />
   ));
 
   if (step === "confirm")
@@ -323,17 +333,19 @@ function AddTracksForm({
 }
 
 /**
- * Checks one row's files as soon as it's added, and again once typing in them pauses, reporting
- * a result only while they're the row's files. Removing the row, or closing the dialog, stops the
- * check. Renders nothing.
+ * Checks one row's files as soon as the queue has a place for it, and again once typing in them
+ * pauses, reporting a result only while they're the row's files. Removing the row, or closing the
+ * dialog, stops the check. Renders nothing.
  */
 function RowCheck({
   row,
   assembly,
+  queue,
   onChecked,
 }: {
   row: UploadRow;
   assembly: string;
+  queue: CheckQueue;
   onChecked: (id: string, check: UploadRow["check"]) => void;
 }) {
   const { id, request, check } = row;
@@ -350,11 +362,9 @@ function RowCheck({
       if (!controller.signal.aborted) onChecked(id, result);
     };
     const timer = setTimeout(() => {
-      checkRequestFiles(keyRequest(key), {
-        assembly,
-        findTrack: findLibraryOnlyTrack,
-        signal: controller.signal,
-      }).then(
+      const { signal } = controller;
+      const context = { assembly, findTrack: findLibraryOnlyTrack, signal };
+      queue(() => checkRequestFiles(keyRequest(key), context), signal).then(
         (result) =>
           settle(
             result.ok
@@ -377,7 +387,7 @@ function RowCheck({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [id, key, needed, delay, assembly, onChecked]);
+  }, [id, key, needed, delay, assembly, queue, onChecked]);
   return null;
 }
 
@@ -403,10 +413,10 @@ function PasteStep({
         can review each track before adding.
       </Typography>
       <Typography variant="body2" color="text.secondary">
-        A track that reads several files names the others after its main file&apos;s URL, as in{" "}
-        <code>index=URL</code> for a BAM index or <code>twoBit=URL</code> for a dynseq reference.
-        MethylC names each of its files, such as <code>cpgPlus=URL cpgMinus=URL</code>. Start a
-        spreadsheet from the{" "}
+        In a track line or a spreadsheet&apos;s URL cell, a track that reads several files names the
+        others beside its main file&apos;s URL, as in <code>index=URL</code> for a BAM index or{" "}
+        <code>twoBit=URL</code> for a dynseq reference. MethylC names each of its files, such as{" "}
+        <code>cpgPlus=URL cpgMinus=URL</code>. Start a spreadsheet from the{" "}
         <Link href={templateUrl} download>
           template
         </Link>

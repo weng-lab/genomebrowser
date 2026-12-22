@@ -4,7 +4,7 @@ import Add from "@mui/icons-material/Add";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
 import { alpha, type Theme } from "@mui/material/styles";
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { colorDotSx, defaultPickerColor, isHexColor } from "./color";
 import { ColorPickerPopover } from "./ColorPicker";
 import { useOverlayDismissed } from "./OverlayDismissalBoundary";
@@ -21,6 +21,13 @@ export type SwatchPickerProps = {
    */
   value: string | null;
   onChange: (value: string | null) => void;
+  /**
+   * Called after a click, Enter, or Space chooses an option, or a custom color is applied, but not
+   * as arrow keys move through the options, such as to close the popover the row is in.
+   */
+  onDone?: () => void;
+  /** Focuses the row's Tab stop when it appears, such as in a popover that opens to it. */
+  autoFocus?: boolean;
   /** Starts the row with a dotted option for null. */
   allowNone?: boolean;
   /** The dotted option's accessible name. Defaults to "No color". */
@@ -54,6 +61,8 @@ export function SwatchPicker({
   colors,
   value,
   onChange,
+  onDone,
+  autoFocus = false,
   allowNone = false,
   noneLabel = "No color",
   allowCustom = false,
@@ -62,6 +71,12 @@ export function SwatchPicker({
   align = "spread",
 }: SwatchPickerProps) {
   const dismissed = useOverlayDismissed();
+  const row = useRef<HTMLDivElement>(null);
+  // From an effect, not the button's own `autoFocus`: Strict Mode runs effects twice in development,
+  // where a popover's focus trap gives focus back to its opener and would then take it itself.
+  useEffect(() => {
+    if (autoFocus) row.current?.querySelector<HTMLElement>("[role='radio'][tabindex='0']")?.focus();
+  }, [autoFocus]);
   // The + while it has the color picker open.
   const [customAnchor, setCustomAnchor] = useState<HTMLElement | null>(null);
   // Disabling or dismissing the row closes the picker, so its Apply cannot change what the row no longer may.
@@ -103,6 +118,7 @@ export function SwatchPicker({
       }}
     >
       <Box
+        ref={row}
         role="radiogroup"
         aria-label={label}
         sx={
@@ -122,7 +138,10 @@ export function SwatchPicker({
             // One Tab stop: the checked option, or the first while none is.
             tabIndex={index === Math.max(checked, 0) ? 0 : -1}
             disabled={disabled}
-            onClick={() => onChange(option.value)}
+            onClick={() => {
+              onChange(option.value);
+              onDone?.();
+            }}
             onKeyDown={(event) => handleKeyDown(event, index)}
             sx={[swatchSx, ringSx(index === checked, option.value), colorDotSx(option.value)]}
           />
@@ -147,7 +166,9 @@ export function SwatchPicker({
             initialColor={value ?? defaultPickerColor}
             label={customLabel}
             onApply={(color) => {
-              if (!disabled && !dismissed) onChange(color);
+              if (disabled || dismissed) return;
+              onChange(color);
+              onDone?.();
             }}
             onClose={() => setCustomAnchor(null)}
           />

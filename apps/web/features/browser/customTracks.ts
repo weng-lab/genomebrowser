@@ -1,5 +1,5 @@
 import type { TrackMetadata } from "@weng-lab/genomebrowser";
-import { parseUrl, type TrackRequest } from "./urlTracks";
+import { leastHeight, parseUrl, requestType, type TrackRequest } from "./urlTracks";
 import {
   trackFileLabels,
   trackFileNameSchema,
@@ -32,7 +32,8 @@ export type LineError = { line: number; message: string };
  * - `type`: `bigWig`, `bigBed N` (the widest standard preset of at most N columns), `bigGenePred`
  *   (gene), `bam`, `dynseq`, or `methylC`
  * - `color` (`R,G,B`) and `visibility` (`hide` leaves the type's default display)
- * - `maxHeightPixels` (`max:default:min`), whose default is the track's height
+ * - `maxHeightPixels` (`max:default:min`), whose default is the track's height, raised to the least
+ *   its type takes
  * - `description` and `group` as the `Description` and `Group` metadata fields
  * - `priority`, kept beside the request for `sortByPriority`
  *
@@ -108,11 +109,13 @@ function parseTrackLine(text: string): ParsedLine {
   }
   const heights = settings.get("maxheightpixels");
   if (heights !== undefined) {
-    // UCSC's own maximum and minimum don't apply: the type's settings bound its height.
+    // UCSC's own maximum and minimum don't apply: the type's settings bound its height. UCSC
+    // draws tracks shorter than they allow, so a default below their least takes the least.
     const height = Number(heights.split(":")[1]);
     if (!/^\d+:\d+:\d+$/.test(heights) || height <= 0)
       return `maxHeightPixels "${heights}" is not max:default:min, such as 128:60:8.`;
-    request.height = height;
+    const track = requestType(request);
+    request.height = Math.max(height, (track && leastHeight(track)) ?? height);
   }
 
   const metadata: TrackMetadata = {};

@@ -78,6 +78,19 @@ it.each([
     ],
   },
   {
+    read: "a height below the least its type takes as that least",
+    text: [
+      `track type=bigWig bigDataUrl=${host}/s.bw maxHeightPixels=100:16:8`,
+      `track bigDataUrl=${host}/s.bw maxHeightPixels=100:16:8`,
+      `track type=bigBed bigDataUrl=${host}/p.bb maxHeightPixels=100:16:8`,
+    ].join("\n"),
+    tracks: [
+      { line: 1, request: { url: `${host}/s.bw`, type: "bigwig", height: 20 } },
+      { line: 2, request: { url: `${host}/s.bw`, height: 20 } },
+      { line: 3, request: { url: `${host}/p.bb`, type: "bigbed", height: 16 } },
+    ],
+  },
+  {
     read: "numbered visibilities, and hide as the type's default",
     text: [1, 2, 3, 4, 0, "hide"]
       .map((visibility) => `track bigDataUrl=${host}/s.bw visibility=${visibility}`)

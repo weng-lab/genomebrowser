@@ -38,15 +38,18 @@ export type AddTracksTarget = { kind: "session" } | { kind: "collection"; id: st
 const newDefault = "default";
 const newCollection = "new";
 
-/** What a destination says under its choice: why it can't take the tracks, or what it leaves out. */
-type Note = { problem?: string; note?: string };
+/**
+ * What a destination says under its choice: why it can't take the tracks, what it leaves out, or
+ * that it `hasAll` of them, which stops adding only when the other destination takes none either.
+ */
+type Note = { problem?: string; note?: string; hasAll?: string };
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 /** What adding to the session would do, as its note. */
 function sessionNote(plan: AddPlan | undefined): Note {
   if (!plan || plan.adding === 0)
-    return { problem: "The session already shows every one of these files." };
+    return { hasAll: "The session already shows every one of these files." };
   if (plan.adding > plan.room)
     return {
       problem: `The session has room for ${plan.room} more ${plural(plan.room, "track", "tracks")}, not ${plan.adding}. Remove some here or from the session.`,
@@ -85,7 +88,7 @@ function collectionNote({
   nameMissing: boolean;
 }): Note {
   const holding = collection?.tracks.length ?? 0;
-  if (fresh === 0) return { problem: `${name} already has every one of these files.` };
+  if (fresh === 0) return { hasAll: `${name} already has every one of these files.` };
   if (fresh > maxTracksPerRequest)
     return {
       problem: `A collection takes at most ${maxTracksPerRequest} tracks at once. Add these in smaller batches.`,
@@ -102,9 +105,9 @@ function collectionNote({
   return {};
 }
 
-/** A destination's note, in red when it can't take the tracks. */
+/** A destination's note, in red when it keeps the tracks from being added. */
 function NoteText({ note }: { note: Note }) {
-  const text = note.problem ?? note.note;
+  const text = note.problem ?? note.note ?? note.hasAll;
   if (!text) return null;
   return (
     <Typography variant="body2" color={note.problem ? "error" : "text.secondary"}>
@@ -266,6 +269,7 @@ function CollectionChoice({
   signedOut,
   busy,
   picked,
+  note,
   onChange,
 }: {
   checked: boolean;
@@ -273,6 +277,7 @@ function CollectionChoice({
   signedOut: boolean;
   busy: boolean;
   picked: ReturnType<typeof useCollectionChoice>;
+  note: Note;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -310,7 +315,7 @@ function CollectionChoice({
           Sign in to save tracks to a collection.
         </Typography>
       ) : (
-        checked && <NoteText note={picked.note} />
+        checked && <NoteText note={note} />
       )}
     </>
   );
@@ -353,11 +358,9 @@ function useSessionChoice(
   };
 }
 
-/** Why adding can't go ahead: nowhere to add to, or a destination that can't take the tracks. */
-function addBlocked(sending: boolean, saving: boolean, sessionNote: Note, collectionNote: Note) {
-  if (!sending && !saving) return true;
-  return sessionNote.problem !== undefined || (saving && collectionNote.problem !== undefined);
-}
+/** A destination's note once `count` tracks go somewhere: having them all is a problem at none. */
+const settledNote = (note: Note, count: number): Note =>
+  note.hasAll !== undefined && count === 0 ? { problem: note.hasAll } : note;
 
 /**
  * The last step: the tracks ready to add, and where they go. The session and a collection can
@@ -375,7 +378,8 @@ export function AddTracksDestination({
 }: AddTracksDestinationProps) {
   const status = useCollections((state) => state.status);
   const [toCollection, setToCollection] = useState(target.kind === "collection");
-  const [adding, setAdding] = useState(false);
+  // The notes as they were when adding began, as each destination then has the tracks.
+  const [adding, setAdding] = useState<{ session: Note; collection: Note }>();
   const [error, setError] = useState<string>();
   const entries = tracks.map(({ track }) => entryFromTrack(track));
   const toSession = useSessionChoice(session, target, tracks, entries, offerOpen);
@@ -383,14 +387,19 @@ export function AddTracksDestination({
   const saving = toCollection && status === "ready";
   // The tracks that go somewhere, as each destination leaves out the files it has.
   const count = Math.max(toSession.adding, saving ? picked.fresh : 0);
-  const blocked = addBlocked(toSession.sending, saving, toSession.note, picked.note);
+  const notes = adding ?? {
+    session: settledNote(toSession.note, count),
+    collection: saving ? settledNote(picked.note, count) : {},
+  };
+  const blocked =
+    count === 0 || notes.session.problem !== undefined || notes.collection.problem !== undefined;
 
   async function add() {
-    setAdding(true);
+    setAdding(notes);
     setError(undefined);
-    if (toSession.sending) toSession.add();
-    if (saving && !(await picked.save())) {
-      setAdding(false);
+    if (toSession.adding > 0) toSession.add();
+    if (saving && picked.fresh > 0 && !(await picked.save())) {
+      setAdding(undefined);
       setError(
         `The tracks couldn't be saved to ${picked.name}.${toSession.sending ? " The session has them; adding again leaves those out." : ""}`,
       );
@@ -404,13 +413,17 @@ export function AddTracksDestination({
       title="Add custom tracks"
       actions={
         <>
-          <Button onClick={onBack} disabled={adding} sx={{ mr: "auto" }}>
+          <Button onClick={onBack} disabled={adding !== undefined} sx={{ mr: "auto" }}>
             Back to table
           </Button>
-          <Button variant="neutral" onClick={onClose} disabled={adding}>
+          <Button variant="neutral" onClick={onClose} disabled={adding !== undefined}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={adding || blocked} onClick={() => void add()}>
+          <Button
+            variant="primary"
+            disabled={adding !== undefined || blocked}
+            onClick={() => void add()}
+          >
             {adding ? "Adding…" : `Add ${count} ${plural(count, "track", "tracks")}`}
           </Button>
         </>
@@ -425,17 +438,18 @@ export function AddTracksDestination({
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
         <SessionChoice
           checked={toSession.sending}
-          disabled={toSession.unavailable !== undefined || adding}
+          disabled={toSession.unavailable !== undefined || adding !== undefined}
           why={toSession.unavailable}
-          note={toSession.note}
+          note={notes.session}
           onChange={toSession.setWanted}
         />
         <CollectionChoice
           checked={saving}
           available={status === "ready"}
           signedOut={status === "signed-out"}
-          busy={adding}
+          busy={adding !== undefined}
           picked={picked}
+          note={notes.collection}
           onChange={setToCollection}
         />
       </Box>

@@ -71,6 +71,7 @@ import {
   type RowStatus,
   type TableField,
 } from "../uploadRows";
+import { useFilteredKinds } from "../useFilteredKinds";
 import { metadataColumn } from "../views";
 
 /** A track as the table shows it, whichever page it's on. */
@@ -133,6 +134,7 @@ const statusLabels: Record<string, string> = {
   INVALID_COLOR: "Invalid color",
   INVALID_HEIGHT: "Too short",
   METADATA_TOO_LARGE: "Too much metadata",
+  INVALID_METADATA: "Check fields",
 };
 
 /** A row's status as the Status column shows it, with the reason as its tooltip. */
@@ -170,7 +172,10 @@ function StatusCell({ status }: { status: RowStatus }) {
 
 type ColorChoice = { ids: readonly string[]; anchor: HTMLElement; color: string };
 
-/** The color swatches, any color, for the rows chosen. */
+/**
+ * The color swatches, any color, for the rows chosen. Choosing one closes it, while arrow keys try
+ * each color in turn and leave it open.
+ */
 function ColorPopover({
   choice,
   onPick,
@@ -195,11 +200,14 @@ function ColorPopover({
           label={choice && choice.ids.length > 1 ? `Color of ${choice.ids.length} tracks` : "Color"}
           colors={swatchColors}
           value={choice?.color ?? null}
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- The popover opens to pick a color.
+          autoFocus
           allowCustom
           align="start"
           onChange={(color) => {
             if (color !== null) onPick(color);
           }}
+          onDone={onClose}
         />
       </Box>
     </Popover>
@@ -230,7 +238,7 @@ function ChannelColorsPopover({
       <Box sx={{ p: 1.5, width: 260, display: "flex", flexDirection: "column", gap: 1.25 }}>
         <Typography variant="subtitle2">Channel colors</Typography>
         {colors &&
-          methylCChannelSchema.options.map((channel) => (
+          methylCChannelSchema.options.map((channel, index) => (
             <Box key={channel} sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
               <Typography variant="caption" color="text.secondary">
                 {methylCChannelLabels[channel]}
@@ -240,6 +248,8 @@ function ChannelColorsPopover({
                 customLabel={`Custom ${methylCChannelLabels[channel]} color`}
                 colors={swatchColors}
                 value={colors[channel]}
+                // oxlint-disable-next-line jsx-a11y/no-autofocus -- The popover opens to pick colors.
+                autoFocus={index === 0}
                 allowCustom
                 align="start"
                 onChange={(color) => {
@@ -388,8 +398,20 @@ function cellValue(value: unknown, kind: FieldKind): TrackMetadata[string] | und
 }
 
 /**
+ * A number pasted into a cell, or null, which empties it, for an empty one. Text that isn't a
+ * number leaves the cell as it is.
+ */
+function pastedNumber(value: string) {
+  const text = value.trim();
+  if (text === "") return null;
+  const number = Number(text);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+/**
  * What a cell edit, or a paste, changed on a row, as an edit of its track. A metadata cell left
- * empty removes its field, whatever its kind.
+ * empty removes its field, whatever its kind. A field not edited stays as it is, even with a value
+ * its column's kind can't read, as a row's panel can give it.
  */
 function cellEdit(next: TrackTableRow, previous: TrackTableRow, fields: readonly TableField[]) {
   const edit: RowEdit = {};
@@ -402,6 +424,7 @@ function cellEdit(next: TrackTableRow, previous: TrackTableRow, fields: readonly
     edit.height = typeof height === "number" ? height : undefined;
   }
   for (const { name, kind } of fields) {
+    if (Object.is(next.metadata[name], previous.metadata[name])) continue;
     const value = cellValue(next.metadata[name], kind);
     if (Object.is(value, previous.metadata[name] ?? undefined)) continue;
     edit.metadata = { ...edit.metadata, [name]: value };
@@ -527,7 +550,7 @@ function BulkBar({
         choice={color}
         onPick={(picked) => {
           onEdit(ids, { color: picked });
-          setColor(undefined);
+          setColor((current) => current && { ...current, color: picked });
         }}
         onClose={() => setColor(undefined)}
       />
@@ -1021,16 +1044,21 @@ function SelectEditCell(props: GridEditSingleSelectCellProps) {
 }
 
 /** The header icon for a metadata field, by how its values are read. */
-const fieldIcons: Record<FieldKind | "category", typeof Title> = {
+const fieldIcons: Record<ColumnKind, typeof Title> = {
   text: Title,
   number: Numbers,
   boolean: CheckBoxOutlined,
   category: ArrowDropDownCircleOutlined,
 };
 
+/** How a field's column reads its values: as its kind, or as a category, text listed to filter by. */
+type ColumnKind = FieldKind | "category";
+
 type ColumnOptions = {
   rows: readonly TrackTableRow[];
   fields: readonly TableField[];
+  /** The kinds filtered columns keep, by column. */
+  kept: ReadonlyMap<string, ColumnKind>;
   disabled: boolean;
   onRemove: (ids: readonly string[]) => void;
   /** Opens the color swatches for a row, from its cell. */
@@ -1041,10 +1069,14 @@ type ColumnOptions = {
   setAdding: (anchor: HTMLElement) => void;
 };
 
-/** A metadata field's column, read as its kind: a category's lists its values to filter by. */
+/**
+ * A metadata field's column, read as its kind: a category's lists its values to filter by. `kept`
+ * is whether text is a category while the column is filtered, whatever its values.
+ */
 function fieldColumnDef(
   { name, kind }: TableField,
   rows: readonly TrackTableRow[],
+  kept: ColumnKind | undefined,
   disabled: boolean,
 ): GridColDef<TrackTableRow> {
   const values =
@@ -1055,6 +1087,7 @@ function fieldColumnDef(
             const value = metadata[name];
             return value === undefined || value === null ? [] : [value];
           }),
+          kept === "category" || kept === "text" ? kept : undefined,
         ).values
       : undefined;
   const column: GridColDef<TrackTableRow> = {
@@ -1073,7 +1106,14 @@ function fieldColumnDef(
     renderHeader: headerLabel(fieldIcons[values ? "category" : kind], name),
     renderCell: (params: CellParams) => <EditableCell params={params} />,
   };
-  if (kind === "number") return { ...column, type: "number", align: "left", headerAlign: "left" };
+  if (kind === "number")
+    return {
+      ...column,
+      type: "number",
+      align: "left",
+      headerAlign: "left",
+      pastedValueParser: pastedNumber,
+    };
   if (kind === "boolean")
     return {
       ...column,
@@ -1122,6 +1162,7 @@ const sameText = (a: string, b: string) => a.toLowerCase() === b.trim().toLowerC
 function tableColumns({
   rows,
   fields,
+  kept,
   disabled,
   onRemove,
   setColor,
@@ -1253,6 +1294,7 @@ function tableColumns({
       align: "left",
       headerAlign: "left",
       editable: !disabled,
+      pastedValueParser: pastedNumber,
       renderHeader: headerLabel(HeightIcon, "Height"),
       renderCell: (params: CellParams) =>
         params.row.height === undefined ? (
@@ -1269,7 +1311,9 @@ function tableColumns({
           <EditableCell params={params} />
         ),
     },
-    ...fields.map((field) => fieldColumnDef(field, rows, disabled)),
+    ...fields.map((field) =>
+      fieldColumnDef(field, rows, kept.get(fieldColumn(field.name)), disabled),
+    ),
     {
       field: "source",
       // Not "Source", which is a common metadata field.
@@ -1325,7 +1369,7 @@ function tableColumns({
 /**
  * Tracks to review and edit, one per row, which stay in place whatever their status: each shows
  * whether it's checked and ready, or why it needs attention, and a filter shows only those that
- * do. Titles, types, displays, and metadata edit in their cells, from a pencil or a dropdown, a
+ * do, keeping each in place while it's fixed. Titles, types, displays, and metadata edit in their cells, from a pencil or a dropdown, a
  * double click, or Enter, and a range copied from a spreadsheet can paste into them; the color
  * opens swatches; a row's panel, opened from its chevron, status, or files, holds every other
  * setting. Selected rows change together from the bar that takes the summary's place. A field's
@@ -1335,7 +1379,7 @@ function tableColumns({
  */
 export function TrackTable({
   rows,
-  fields,
+  fields: givenFields,
   onEdit,
   onRemove,
   onAddField,
@@ -1346,24 +1390,56 @@ export function TrackTable({
 }: TrackTableProps) {
   const apiRef = useGridApiRef();
   const [selected, setSelected] = useState<readonly string[]>([]);
-  const [errorsOnly, setErrorsOnly] = useState(false);
+  // The rows that have needed attention since the filter for them was turned on, which it keeps
+  // showing while they're fixed; undefined while every row shows.
+  const [attention, setAttention] = useState<ReadonlySet<string>>();
   const [color, setColor] = useState<ColorChoice>();
   const [channels, setChannels] = useState<ChannelChoice>();
   const [adding, setAdding] = useState<HTMLElement>();
   const [renaming, setRenaming] = useState<{ name: string; anchor: HTMLElement }>();
-  const failed = rows.filter(({ status }) => status.kind === "error").length;
+  const failing = rows.filter(({ status }) => status.kind === "error").map(({ id }) => id);
+  const failed = failing.length;
   const ready = rows.filter(({ status }) => status.kind === "ready").length;
   const checking = rows.length - failed - ready;
-  // The filter turns off once nothing needs attention, so no rows hide behind it.
-  const filtering = errorsOnly && failed > 0;
-  const shown = filtering ? rows.filter(({ status }) => status.kind === "error") : rows;
+  const shown = attention
+    ? rows.filter(({ id, status }) => attention.has(id) || status.kind === "error")
+    : rows;
+  // The filter turns off once its rows are all removed, so none hide behind an empty table.
+  if (attention && shown.length === 0) setAttention(undefined);
+  else if (attention && failing.some((id) => !attention.has(id)))
+    setAttention(new Set([...attention, ...failing]));
   const present = new Set(rows.map(({ id }) => id));
   const chosen = selected.filter((id) => present.has(id));
   const channelRow = channels && rows.find(({ id }) => id === channels.id);
 
+  const [kept, followFilters] = useFilteredKinds<ColumnKind>();
+  const fields = useMemo(
+    () =>
+      givenFields.map((field): TableField => {
+        const kind = kept.get(fieldColumn(field.name));
+        return kind ? { ...field, kind: kind === "category" ? "text" : kind } : field;
+      }),
+    [givenFields, kept],
+  );
+  // The widths columns were dragged to, which new column definitions would otherwise reset.
+  const [widths, setWidths] = useState<Readonly<Record<string, number>>>({});
   const columns = useMemo(
-    () => tableColumns({ rows, fields, disabled, onRemove, setColor, setChannels, setAdding }),
-    [rows, fields, disabled, onRemove],
+    () =>
+      tableColumns({
+        rows,
+        fields,
+        kept,
+        disabled,
+        onRemove,
+        setColor,
+        setChannels,
+        setAdding,
+      }).map((column) =>
+        widths[column.field] === undefined
+          ? column
+          : { ...column, width: widths[column.field], flex: 0 },
+      ),
+    [rows, fields, kept, disabled, onRemove, widths],
   );
 
   return (
@@ -1389,15 +1465,15 @@ export function TrackTable({
             <Typography variant="body2" color="text.secondary" role="status">
               {summary(rows.length, ready, failed, checking)}
             </Typography>
-            {failed > 0 && (
+            {(attention || failed > 0) && (
               <Button
                 size="small"
                 variant="ghost"
-                aria-pressed={filtering}
-                onClick={() => setErrorsOnly(!filtering)}
+                aria-pressed={attention !== undefined}
+                onClick={() => setAttention(attention ? undefined : new Set(failing))}
                 sx={{ ml: "auto" }}
               >
-                {filtering ? "Show all tracks" : `Needs attention only (${failed})`}
+                {attention ? "Show all tracks" : `Needs attention only (${failed})`}
               </Button>
             )}
           </>
@@ -1441,6 +1517,17 @@ export function TrackTable({
             )
           }
           cellSelection
+          onFilterModelChange={(model) =>
+            followFilters(model, (column) => {
+              const field = fields.find(({ name }) => fieldColumn(name) === column);
+              if (field?.kind !== "text") return field?.kind;
+              const { type } = columns.find((each) => each.field === column) ?? {};
+              return type === "singleSelect" ? "category" : "text";
+            })
+          }
+          onColumnWidthChange={({ colDef, width }) =>
+            setWidths((current) => ({ ...current, [colDef.field]: width }))
+          }
           isCellEditable={({ field, row }) =>
             field === "display"
               ? row.displays.length > 0
@@ -1508,8 +1595,9 @@ export function TrackTable({
       <ColorPopover
         choice={color}
         onPick={(picked) => {
-          if (color) onEdit(color.ids, { color: picked });
-          setColor(undefined);
+          if (!color) return;
+          onEdit(color.ids, { color: picked });
+          setColor({ ...color, color: picked });
         }}
         onClose={() => setColor(undefined)}
       />

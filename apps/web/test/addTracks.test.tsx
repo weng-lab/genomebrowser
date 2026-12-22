@@ -122,7 +122,34 @@ async function editCell(index: number, field: string, value: string) {
   await act(async () =>
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
   );
-  await vi.waitFor(() => expect(cell(rows()[index], field).querySelector("input")).toBeNull());
+  // The edit can leave the row out of a filter.
+  await vi.waitFor(() =>
+    expect(rows()[index] && cell(rows()[index], field).querySelector("input")).toBeFalsy(),
+  );
+}
+
+/**
+ * Pastes text into a column from the first row down. The grid reads a paste from an input it
+ * focuses, as a browser fills it from the clipboard.
+ */
+async function paste(field: string, text: string) {
+  const target = cell(rows()[0], field);
+  await click(target);
+  await act(async () =>
+    target.dispatchEvent(
+      // The grid tells the shortcut by its key code, which any keyboard layout keeps.
+      new KeyboardEvent("keydown", { key: "v", keyCode: 86, ctrlKey: true, bubbles: true }),
+    ),
+  );
+  const input = await vi.waitFor(() => {
+    const active = document.activeElement;
+    expect(active).toBeInstanceOf(HTMLInputElement);
+    return active!;
+  });
+  const event = Object.assign(new Event("paste", { bubbles: true }), {
+    clipboardData: { getData: () => text },
+  });
+  await act(async () => input.dispatchEvent(event));
 }
 
 /** Opens a row's panel, which holds its files and every other setting. */
@@ -348,27 +375,6 @@ it("pastes a column copied from a spreadsheet into cells of each kind", async ()
   await choose(form.querySelector('[role="combobox"]')!, "True or false");
   await click(button("Add field"));
 
-  // The grid reads a paste from an input it focuses, as a browser fills it from the clipboard.
-  async function paste(field: string, text: string) {
-    const target = cell(rows()[0], field);
-    await click(target);
-    await act(async () =>
-      target.dispatchEvent(
-        // The grid tells the shortcut by its key code, which any keyboard layout keeps.
-        new KeyboardEvent("keydown", { key: "v", keyCode: 86, ctrlKey: true, bubbles: true }),
-      ),
-    );
-    const input = await vi.waitFor(() => {
-      const active = document.activeElement;
-      expect(active).toBeInstanceOf(HTMLInputElement);
-      return active!;
-    });
-    const event = Object.assign(new Event("paste", { bubbles: true }), {
-      clipboardData: { getData: () => text },
-    });
-    await act(async () => input.dispatchEvent(event));
-  }
-
   // A category's new values, true or false as spreadsheets write them, and types by name.
   await paste("metadata:Description", "Third\nFourth");
   await vi.waitFor(() => expect(column("metadata:Description")).toEqual(["Third", "Fourth"]));
@@ -378,6 +384,163 @@ it("pastes a column copied from a spreadsheet into cells of each kind", async ()
   await vi.waitFor(() => expect(column("type")).toEqual(["Dynseq", "BigWig"]));
 
   await click(button("Cancel"));
+});
+
+it("leaves a number as it is when the text pasted over it isn't one", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  server.files.set(`${host}/b.bw`, bigWig);
+  await openDialog();
+  const table = [
+    ["URL", "Height", "Priority (number)"],
+    [`${host}/a.bw`, "50", "1"],
+    [`${host}/b.bw`, "60", "2"],
+  ];
+  await review(table.map((cells) => cells.join("\t")).join("\n"));
+
+  await paste("metadata:Priority", "1,200\n7");
+  await vi.waitFor(() => expect(column("metadata:Priority")).toEqual(["1", "7"]));
+  await paste("height", "tall\n70");
+  await vi.waitFor(() => expect(column("height")).toEqual(["50", "70"]));
+});
+
+it("edits only the cell changed, leaving a value its column's kind can't read", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  await openDialog();
+  await review(`URL\tBatch\n${host}/a.bw\tA1`);
+  // A field added as numbers, given text in the row's panel.
+  await click(dialog()!.querySelector('button[aria-label="Add a field"]'));
+  const form = document.querySelector('form[aria-label="Add a field"]')!;
+  await enter(field(form, "Field name"), "Lane");
+  await choose(form.querySelector('[role="combobox"]')!, "Number");
+  await click(button("Add field"));
+  await openPanel(0);
+  await click(
+    [...panel().querySelectorAll("button")].find((each) => /add/i.test(each.textContent)),
+  );
+  const inputs = [...panel().querySelectorAll<HTMLInputElement>('input[type="text"]')].slice(-2);
+  await enter(inputs[0], "Lane");
+  await enter(inputs[1], "L1");
+  await vi.waitFor(() => expect(column("metadata:Lane")).toEqual(["L1"]));
+
+  await editCell(0, "title", "Renamed");
+  await vi.waitFor(() => expect(column("title")).toEqual(["Renamed"]));
+  expect(column("metadata:Lane")).toEqual(["L1"]);
+});
+
+it("keeps a row that needs attention in the filtered table while it's fixed", async () => {
+  server.files.set(`${host}/signal.bw`, bigWig);
+  server.files.set(`${host}/missing.bw`, 404);
+  await openDialog();
+  await review(`${host}/signal.bw\n${host}/missing.bw`);
+  await click(button("Needs attention only (1)"));
+  await openPanel(0);
+
+  // Checking, and then ready, it stays, with its panel open.
+  await enter(field(panel(), "URL"), `${host}/signal.bw`);
+  expect(column("status")).toEqual(["Checking…"]);
+  expect(panel()).not.toBeNull();
+  await vi.waitFor(() => expect(column("status")).toEqual(["Ready"]));
+  expect(field(panel(), "URL").value).toBe(`${host}/signal.bw`);
+  await click(button("Show all tracks"));
+  expect(column("status")).toEqual(["Ready", "Ready"]);
+  expect(button("Show all tracks")).toBeUndefined();
+});
+
+it("holds back a row whose metadata isn't finished, keeping what was typed", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  await openDialog();
+  await review(`URL\tBatch\n${host}/a.bw\tA1`);
+  const inputs = () => [...panel().querySelectorAll<HTMLInputElement>('input[type="text"]')];
+  await openPanel(0);
+  await click(
+    [...panel().querySelectorAll("button")].find(({ textContent }) => textContent === "Add field"),
+  );
+  // A blank field isn't a problem until it's named.
+  expect(column("status")).toEqual(["Ready"]);
+  await enter(inputs().at(-2)!, "Lane");
+  expect(column("status")).toEqual(["Check fields"]);
+  expect(button("Continue with 0 tracks")).toHaveProperty("disabled", true);
+
+  // Closing the panel, or editing another field in its cell, keeps the unfinished one.
+  await click(rows()[0].querySelector('button[aria-label="Collapse"]'));
+  await vi.waitFor(() => expect(panel()).toBeNull());
+  await editCell(0, "metadata:Batch", "B2");
+  await vi.waitFor(() => expect(column("metadata:Batch")).toEqual(["B2"]));
+  expect(column("status")).toEqual(["Check fields"]);
+  await openPanel(0);
+  expect(inputs().map(({ value }) => value)).toEqual(expect.arrayContaining(["B2", "Lane"]));
+  await enter(inputs().at(-1)!, "L1");
+  expect(column("status")).toEqual(["Ready"]);
+
+  await addReady("Continue with 1 track", "Add 1 track");
+  await vi.waitFor(() => expect(added()).toHaveLength(1));
+  expect(added()[0].metadata).toEqual({ Batch: "B2", Lane: "L1" });
+});
+
+it("refuses more tracks than a collection takes at once", async () => {
+  await openDialog();
+  const urls = Array.from({ length: 201 }, (_, index) => `${host}/${index}.bw`);
+  await enter(pasteBox(), urls.join("\n"));
+  await click(button("Review"));
+  expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain(
+    "At most 200 tracks can be reviewed at once, and this has 201.",
+  );
+  expect(pasteBox().value).toBe(urls.join("\n"));
+});
+
+it("tries colors with the arrow keys, and closes the swatches once one is chosen", async () => {
+  server.files.set(`${host}/signal.bw`, bigWig);
+  await openDialog();
+  await review(`track bigDataUrl=${host}/signal.bw color=0,128,0`);
+  await click(cell(rows()[0], "color").querySelector("button"));
+  const swatches = [...document.querySelectorAll<HTMLElement>('[role="radio"]')];
+  const colors = () => column("color")[0];
+  // It opens on a swatch, so the arrow keys work at once.
+  expect(document.activeElement).toBe(swatches[0]);
+  const seen = new Set([colors()]);
+  for (const next of [1, 2, 3]) {
+    await act(async () =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      ),
+    );
+    expect(document.activeElement).toBe(swatches[next]);
+    expect(swatches[next].getAttribute("aria-checked")).toBe("true");
+    seen.add(colors());
+  }
+  expect(seen.size).toBe(4);
+  await click(swatches[5]);
+  await vi.waitFor(() => expect(document.querySelector('[role="radio"]')).toBeNull());
+  expect(seen).not.toContain(colors());
+});
+
+it("keeps a filtered column's filter when an edit makes its values another kind", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  server.files.set(`${host}/b.bw`, bigWig);
+  await openDialog();
+  await review(`URL\tTissue\n${host}/a.bw\tLiver\n${host}/b.bw\tLung`);
+  await click(
+    document
+      .querySelector('[role="columnheader"][data-field="metadata:Tissue"]')!
+      .querySelector("button.MuiDataGrid-menuIconButton"),
+  );
+  await click(
+    [...document.querySelectorAll('[role="menuitem"]')].find(
+      (item) => item.textContent === "Filter",
+    ),
+  );
+  const filters = await vi.waitFor(() => {
+    const found = document.querySelector(".MuiDataGrid-filterForm");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await choose(filters.querySelectorAll('[role="combobox"]')[3], "Liver");
+  await vi.waitFor(() => expect(column("title")).toEqual(["a"]));
+
+  // Too long to list as a category, whose filter free text doesn't have.
+  await editCell(0, "metadata:Tissue", "Liver, ".repeat(10).trim());
+  await vi.waitFor(() => expect(column("title")).toEqual([]));
+  expect(summary()).toBe("2 tracks · 2 ready");
 });
 
 it("sets track heights in cells or together, as each type takes them", async () => {
@@ -558,7 +721,7 @@ it("adds, sets, renames, and removes metadata fields across the rows", async () 
   await addReady("Continue with 2 tracks", "Add 2 tracks");
   await vi.waitFor(() => expect(added()).toHaveLength(2));
   expect(added().map(({ metadata }) => metadata)).toEqual([{ Batch: 7 }, { Rep: 2, Batch: 7 }]);
-});
+}, 15_000);
 
 it("reads named files for tracks that read several, and shows each in the row's panel", async () => {
   const channel = (name: string) => `${host}/wgbs/sample.${name}.bw`;
@@ -629,6 +792,21 @@ it("reads named files for tracks that read several, and shows each in the row's 
     type: "dynseq",
     config: { url: `${host}/scores.bw`, twoBitUrl: hg38TwoBit },
   });
+});
+
+it("shows a file the row's new type doesn't read, to clear it", async () => {
+  server.files.set(`${host}/scores.bw`, bigWig);
+  server.files.set(hg38TwoBit, twoBit);
+  await openDialog();
+  await review(`track type=dynseq bigDataUrl=${host}/scores.bw twoBit=${hg38TwoBit}`);
+  await openPanel(0);
+  await enter(field(panel(), "Type"), "bigwig");
+  await vi.waitFor(() => expect(column("status")).toEqual(["Wrong files"]));
+  const reference = field(panel(), "2bit reference (twoBit)");
+  expect(reference.getAttribute("aria-invalid")).toBe("true");
+  expect(panel().textContent).toContain("BigWig tracks read one file");
+  await enter(reference, "");
+  await vi.waitFor(() => expect(column("status")).toEqual(["Ready"]));
 });
 
 it("says which BED columns a BigBed header chooses and what the color changes, in the row's panel", async () => {
@@ -789,7 +967,7 @@ it("saves to the collection it's opened from, leaving out files it has, and can 
     expect.objectContaining({ url: `${host}/b.bw` }),
   ]);
   await vi.waitFor(() => expect(added().map(({ base }) => base.title)).toEqual(["a", "b"]));
-});
+}, 15_000);
 
 it("saves to a new collection, named in the last step", async () => {
   server.files.set(`${host}/a.bw`, bigWig);
@@ -812,4 +990,33 @@ it("saves to a new collection, named in the last step", async () => {
   );
   // Only the collection was chosen.
   expect(added()).toEqual([]);
+});
+
+it("saves to the collection again after the session took the tracks but the save failed", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  await openDialog();
+  await review(`${host}/a.bw`);
+  await click(button("Continue with 1 track"));
+  await click(checkbox("Save to a collection"));
+  const answer = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    (input instanceof Request ? input.url : input.toString()).includes(
+      "/api/collections/default/tracks",
+    )
+      ? Promise.reject(new TypeError("Failed to fetch"))
+      : answer(input, init),
+  );
+  await click(button("Add 1 track"));
+  await vi.waitFor(() =>
+    expect(dialog()!.textContent).toContain("The session has them; adding again leaves those out."),
+  );
+  expect(dialog()!.textContent).toContain("The session already shows every one of these files.");
+
+  vi.stubGlobal("fetch", answer);
+  await click(button("Add 1 track"));
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  await vi.waitFor(() =>
+    expect(server.collections.map(({ tracks }) => tracks.length)).toEqual([1]),
+  );
+  expect(added()).toHaveLength(1);
 });

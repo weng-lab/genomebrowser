@@ -722,11 +722,14 @@ export function limitFailure(trackStore: TrackStoreInstance, adding: number) {
   return error === undefined ? undefined : failure("TRACK_LIMIT", error);
 }
 
-/** The URL, when it is an absolute HTTP or HTTPS URL. */
+/**
+ * The URL, when it is an absolute HTTP or HTTPS URL. One missing a slash, as `https:/host`, isn't,
+ * though `URL` reads it, as the track modules' settings refuse it.
+ */
 export function parseUrl(url: string) {
+  if (!/^\s*https?:\/\//i.test(url)) return undefined;
   try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed : undefined;
+    return new URL(url);
   } catch {
     return undefined;
   }

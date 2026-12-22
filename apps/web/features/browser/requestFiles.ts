@@ -12,10 +12,10 @@ export function trackFileName(name: string): TrackFileName | undefined {
   return fileNames.get(name.toLowerCase());
 }
 
-// A file list's items are separated by whitespace, or by a comma before a name or a URL, so a
-// comma inside a URL stays.
+// A file list's items are separated by a line break or tab, or by a space or comma before a name
+// or a URL, so a space or comma inside a URL stays.
 const separator = new RegExp(
-  String.raw`\s+|,\s*(?=(?:${trackFileNameSchema.options.join("|")})=|https?://)`,
+  String.raw`\s*[\r\n\t]\s*|\s+(?=[a-z][a-z0-9]*=|https?://)|\s*,\s*(?=(?:${trackFileNameSchema.options.join("|")})=|https?://)`,
   "i",
 );
 const namedItem = /^([A-Za-z][A-Za-z0-9]*)=(.*)$/;

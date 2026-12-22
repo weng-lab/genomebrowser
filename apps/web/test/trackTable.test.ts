@@ -61,6 +61,26 @@ it.each([
     ],
   },
   {
+    read: "spaces inside a file's URL as part of it",
+    text: [
+      "URL",
+      `${host}/My sample.bw`,
+      `${host}/My reads.bam index=${host}/My reads.bai`,
+      `"cpgPlus=${host}/c g.bw\ncpgMinus=${host}/m.bw"`,
+    ].join("\n"),
+    tracks: [
+      { line: 2, request: { url: `${host}/My sample.bw` } },
+      {
+        line: 3,
+        request: { url: `${host}/My reads.bam`, files: { index: `${host}/My reads.bai` } },
+      },
+      {
+        line: 4,
+        request: { files: { cpgPlus: `${host}/c g.bw`, cpgMinus: `${host}/m.bw` } },
+      },
+    ],
+  },
+  {
     read: "other columns as metadata fields, typed by their names, leaving out empty cells",
     text: [
       row("URL", "Assay", "Replicate (number)", "Treated (true/false)", "Batch (text)"),
@@ -197,6 +217,8 @@ it("reports each row that can't become a track, and reads the others", () => {
     row(`${host}/s.bw`, "", "", "cpg=#648bd8 red=#ff0000", "", "", "", ""),
     row(`${host}/s.bw`, "", "", "cpg=#648bd8 cpg=#000000", "", "", "", ""),
     row(`${host}/s.bw`, "", "", "depth=grey", "", "", "", ""),
+    // Missing a slash, which `URL` would read.
+    row("https:/data.example.test/s.bw", "", "", "", "", "", "", ""),
   ].join("\n");
   const height = readTracks(
     [row("URL", "Height"), row(`${host}/s.bw`, "0"), row(`${host}/s.bw`, "tall")].join("\n"),
@@ -230,6 +252,7 @@ it("reports each row that can't become a track, and reads the others", () => {
       },
       { line: 16, message: expect.stringContaining("cpg is given twice") },
       { line: 17, message: expect.stringContaining('depth "grey" is not #RRGGBB or R,G,B') },
+      { line: 18, message: expect.stringContaining('"https:/data.example.test/s.bw" is not') },
     ],
     unit: "Row",
   });
