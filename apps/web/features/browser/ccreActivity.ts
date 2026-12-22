@@ -102,8 +102,10 @@ export function coreCollectionClasses(
     const key = assays[assay];
     // ATAC plays no part in a class, and an experiment outside the pipeline has no real score.
     if (!key || fileAccession === "NA") continue;
-    const biosample = biosamples.get(name) ?? { scores: {}, boundByTf: boundByTf === "yes" };
+    const biosample = biosamples.get(name) ?? { scores: {}, boundByTf: false };
     biosample.scores[key] = score;
+    // Each row says whether a transcription factor binds there; any one saying so is enough.
+    biosample.boundByTf ||= boundByTf === "yes";
     biosamples.set(name, biosample);
   }
   const counts = Object.fromEntries(ccreClasses.map(({ code }) => [code, 0])) as Record<

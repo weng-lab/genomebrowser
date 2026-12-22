@@ -154,8 +154,11 @@ it("shows how SCREEN classifies a cCRE across the Core Collection's biosamples",
     // High H3K4me3 away from a TSS, without H3K27ac.
     ...core("heart", [3, 2, 0, 0]),
     ...core("kidney", [3, 0, 0, 2]),
-    // Low DNase where a transcription factor binds.
-    ...core("spleen", [0.5, 0, 0, 0], "yes"),
+    // Low DNase where a transcription factor binds, which any of the biosample's rows can say.
+    zScore("spleen", "DNase", 0.5, "na"),
+    zScore("spleen", "H3K4me3", 0, "na"),
+    zScore("spleen", "H3K27ac", 0, "na"),
+    zScore("spleen", "CTCF", 0, "yes"),
     // Not in the Core Collection: no CTCF or H3K4me3 data,
     zScore("colon", "DNase", 3),
     zScore("colon", "H3K27ac", 2),
@@ -216,4 +219,21 @@ it("asks signed-out users to sign in to see a cCRE's classes, and says when they
       "SCREEN's classifications could not be loaded.",
     ),
   );
+});
+
+it("shows no SCREEN classes where the app has no key for SCREEN, or for a custom cCRE's name", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({ message: "Search is not configured" }, { status: 503 }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const unconfigured = await showDetails("hg38", "ccre-bigbed", ccre);
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  await act(async () => {});
+  expect(unconfigured.querySelector("h3")).toBeNull();
+  expect(unconfigured.querySelector("h2")!.textContent).toContain("EH38E3018683");
+
+  fetch.mockClear();
+  const custom = await showDetails("hg38", "ccre-bigbed", { ...ccre, name: "peak_42" });
+  expect(custom.querySelector("h3")).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
 });

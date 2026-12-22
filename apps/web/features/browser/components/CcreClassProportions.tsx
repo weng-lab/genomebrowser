@@ -29,7 +29,8 @@ const title = "Classification Proportions, Core Collection";
 
 /**
  * How SCREEN classifies a cCRE across the Core Collection's biosamples, as the bar on its page
- * shows it, with each class's count beside it. Signed-out users are asked to sign in.
+ * shows it, with each class's count beside it. Signed-out users are asked to sign in, and it
+ * shows nothing where the app has no key for SCREEN.
  */
 export function CcreClassProportions({
   assembly,
@@ -44,6 +45,8 @@ export function CcreClassProportions({
   const reply = lookup.status === "loaded" ? lookup.data : undefined;
   const counts = useMemo(() => reply && coreCollectionClasses(reply), [reply]);
   const total = counts ? Object.values(counts).reduce((sum, count) => sum + count, 0) : 0;
+  // Without SCREEN's key, the app shows nothing from SCREEN rather than an error to fix.
+  if (lookup.status === "unavailable") return null;
 
   return (
     <Stack component="section" aria-labelledby={heading} spacing={1.5}>

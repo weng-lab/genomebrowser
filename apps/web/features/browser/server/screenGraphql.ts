@@ -1,6 +1,7 @@
 import "server-only";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
 import { ccreZScoresQuery } from "../ccreActivity";
+import { isCcreAccession } from "../screenSearch";
 
 /**
  * The lab's GraphQL gateway, which the browser's gene, SNP, and cCRE search reads, as do the
@@ -219,14 +220,11 @@ function ccreVariables(variables: Variables): Variables | undefined {
   return { assembly, accession, accession_prefix, includeiCREs, limit };
 }
 
-/** A cCRE's whole accession, such as `EH38E3018683`. */
-const ccreAccession = /^E[HM]\d{2}E\d{1,10}$/;
-
 /** The z-score lookup's variables: one cCRE by its whole accession, or undefined otherwise. */
 function ccreZScoresVariables(variables: Variables): Variables | undefined {
   const { assembly, accession, ...rest } = variables;
   if (Object.keys(rest).length > 0 || !isAssembly(assembly)) return undefined;
-  if (typeof accession !== "string" || !ccreAccession.test(accession)) return undefined;
+  if (typeof accession !== "string" || !isCcreAccession(accession)) return undefined;
   return { assembly, accession };
 }
 

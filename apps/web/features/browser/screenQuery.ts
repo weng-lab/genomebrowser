@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { screenSearchUrl } from "./screenSearch";
 
-/** Where a SCREEN lookup stands. Only signed-in users may make one. */
+/**
+ * Where a SCREEN lookup stands. Only signed-in users may make one, and only where the app has
+ * SCREEN's key; without it, lookups are `unavailable`, as the toolbar search falls back to
+ * coordinates.
+ */
 export type ScreenQueryState<Data> =
   | { status: "loading" }
   | { status: "loaded"; data: Data }
   | { status: "signed-out" }
+  | { status: "unavailable" }
   | { status: "failed" };
 
 type Variables = Record<string, string>;
@@ -32,6 +37,8 @@ export function useScreenQuery<Data>(query: string, variables: Variables): Scree
     })
       .then(async (reply) => {
         if (reply.status === 401) return settle({ status: "signed-out" });
+        // The relay answers 503 when the app has no key for SCREEN.
+        if (reply.status === 503) return settle({ status: "unavailable" });
         const body = reply.ok ? ((await reply.json()) as { data?: Data; errors?: unknown }) : {};
         settle(
           body.data && !body.errors ? { status: "loaded", data: body.data } : { status: "failed" },
