@@ -16,6 +16,7 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readerFixture, serveRanges } from "../fixtures/rangeHost";
 
 const MethylCSettings = methylCModule.settingsComponent!;
 
@@ -47,6 +48,9 @@ const config: MethylCConfig = {
   range: { min: -2, max: 8 },
 };
 
+const updatedCpg = "https://example.test/cpg.bw";
+const updatedChg = "https://example.test/chg.bw";
+
 let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
@@ -56,6 +60,7 @@ afterEach(() => {
   container = undefined;
   root = undefined;
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("methylC settings", () => {
@@ -97,38 +102,22 @@ describe("methylC settings", () => {
     expect(getInput("Minimum").disabled).toBe(false);
 
     clickInput("Mask CpG by coverage");
-    expect(
-      Array.from(
-        container!.querySelectorAll<HTMLButtonElement>('button[aria-label^="Set "]'),
-      ).every((button) => button.disabled),
-    ).toBe(true);
     expect(updateTrack).toHaveBeenCalledWith({ config: { maskCpgByCoverage: false } });
   });
 
-  it("updates nested values while preserving their siblings", () => {
-    vi.useFakeTimers();
+  it("updates nested values while preserving their siblings", async () => {
+    serveRanges(() => readerFixture("bigwig/basic.bw"));
     const { updateTrack } = renderSettings();
 
-    updateInput("Plus-strand CpG URL", "UPDATED_PLUS_CPG_URL");
-    updateInput("Plus-strand CHG URL", "UPDATED_PLUS_CHG_URL");
     updateInput("Depth color", "#663399");
     blurInput("Depth color");
     updateInput("CHH color", "#112233");
     blurInput("CHH color");
     clickInput("Mask CpG by coverage");
-    act(() =>
-      container
-        ?.querySelector<HTMLButtonElement>('button[aria-label="Set Plus-strand CpG URL"]')
-        ?.click(),
-    );
-    act(() =>
-      container
-        ?.querySelector<HTMLButtonElement>('button[aria-label="Set Plus-strand CHG URL"]')
-        ?.click(),
-    );
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
+    await enterUrl("Plus-strand CpG URL", updatedCpg);
+    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledTimes(4));
+    await enterUrl("Plus-strand CHG URL", updatedChg);
+    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledTimes(5));
 
     expect(updateTrack.mock.calls).toEqual([
       [{ config: { colors: { ...config.colors, depth: "#663399" } } }],
@@ -141,7 +130,7 @@ describe("methylC settings", () => {
               ...config.urls,
               plusStrand: {
                 ...config.urls.plusStrand,
-                cpg: { url: "UPDATED_PLUS_CPG_URL" },
+                cpg: { url: updatedCpg },
               },
             },
           },
@@ -154,8 +143,8 @@ describe("methylC settings", () => {
               ...config.urls,
               plusStrand: {
                 ...config.urls.plusStrand,
-                cpg: { url: "UPDATED_PLUS_CPG_URL" },
-                chg: { url: "UPDATED_PLUS_CHG_URL" },
+                cpg: { url: updatedCpg },
+                chg: { url: updatedChg },
               },
             },
           },
@@ -164,8 +153,8 @@ describe("methylC settings", () => {
     ]);
   });
 
-  it("does not replay accepted edits after restoring an earlier config reference", () => {
-    vi.useFakeTimers();
+  it("does not replay accepted edits after restoring an earlier config reference", async () => {
+    serveRanges(() => readerFixture("bigwig/basic.bw"));
     const baselineTrack = createMethylCTrack(config);
     const advancedTrack = {
       ...baselineTrack,
@@ -179,26 +168,12 @@ describe("methylC settings", () => {
     >(() => ({ ok: true }));
 
     renderControlledSettings(baselineTrack, updateTrack);
-    updateInput("Plus-strand CpG URL", "ACCEPTED_PLUS_CPG_URL");
-    act(() =>
-      container
-        ?.querySelector<HTMLButtonElement>('button[aria-label="Set Plus-strand CpG URL"]')
-        ?.click(),
-    );
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
+    await enterUrl("Plus-strand CpG URL", updatedCpg);
+    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledOnce());
     renderControlledSettings(advancedTrack, updateTrack);
     renderControlledSettings(baselineTrack, updateTrack);
-    updateInput("Plus-strand CHG URL", "RESTORED_C0_CHG_URL");
-    act(() =>
-      container
-        ?.querySelector<HTMLButtonElement>('button[aria-label="Set Plus-strand CHG URL"]')
-        ?.click(),
-    );
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
+    await enterUrl("Plus-strand CHG URL", updatedChg);
+    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledTimes(2));
 
     expect(updateTrack).toHaveBeenLastCalledWith({
       config: {
@@ -206,7 +181,7 @@ describe("methylC settings", () => {
           ...baselineTrack.config.urls,
           plusStrand: {
             ...baselineTrack.config.urls.plusStrand,
-            chg: { url: "RESTORED_C0_CHG_URL" },
+            chg: { url: updatedChg },
           },
         },
       },
@@ -362,6 +337,14 @@ function updateInput(label: string, value: string) {
   act(() => {
     valueSetter.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+/** Types a URL and presses Enter, which checks its file at once. */
+async function enterUrl(label: string, url: string) {
+  updateInput(label, url);
+  await act(async () => {
+    getInput(label).dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
   });
 }
 

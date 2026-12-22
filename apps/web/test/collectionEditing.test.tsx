@@ -1,0 +1,401 @@
+// @vitest-environment jsdom
+
+// Import first: it mocks the Next.js router before the app's modules load.
+import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
+import type { TrackMetadata } from "@weng-lab/genomebrowser";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { TrackEntry } from "../features/collections/schema";
+import { button, click, enter, field, leave, menuItem, press } from "./domInput";
+import { installSessionServer, type SessionServer } from "./sessionServer";
+import { bigBedWithColumns, trackFiles } from "./trackFiles";
+
+// The Collections page and the workspace are real. Next routing, Clerk, and `fetch` are replaced;
+// see workspaceApp.tsx and sessionServer.ts.
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true;
+
+let root: Root | undefined;
+let container: HTMLDivElement | undefined;
+let server: SessionServer;
+
+beforeEach(() => {
+  server = installSessionServer();
+  server.remoteControl.set("user_alice", false);
+  stubLayout();
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  container?.remove();
+  root = undefined;
+  container = undefined;
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const host = "https://data.example.test";
+const collectionId = "8f0b6a3e-0e5f-4d6b-9c55-1d2a3b4c5d6e";
+
+const signal = (title: string, metadata?: TrackMetadata): TrackEntry => ({
+  type: "bigwig",
+  base: { title, display: "full", height: 80, color: "#2266aa" },
+  config: { url: `${host}/${title}.bw`, fillWithZero: false },
+  ...(metadata && { metadata }),
+});
+const regions = (title: string, metadata?: TrackMetadata): TrackEntry => ({
+  type: "bigbed",
+  base: { title, display: "squish", height: 30, color: "#aa2266" },
+  config: { url: `${host}/${title}.bb`, rowHeight: 10, bedSchema: "bed6" },
+  ...(metadata && { metadata }),
+});
+
+/** Opens the page on a collection of these tracks. */
+async function openCollection(entries: TrackEntry[]) {
+  const now = new Date();
+  server.collections = [
+    {
+      id: collectionId,
+      assembly: "hg38",
+      name: "Liver study",
+      isDefault: false,
+      tracks: entries.map((entry) => ({ id: crypto.randomUUID(), entry })),
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+  route.reset(`/collections/${collectionId}`);
+  await act(async () => root!.render(<WorkspaceApp />));
+  await vi.waitFor(() => expect(titles()).toHaveLength(entries.length));
+}
+
+const text = () => document.body.textContent ?? "";
+const saved = (index: number) => server.collections[0].tracks[index].entry;
+/** The table's rows, in order, less any panels. */
+const rows = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="row"][data-id]')].filter((row) =>
+    row.querySelector('[data-field="title"]'),
+  );
+const cell = (index: number, column: string) =>
+  rows()[index].querySelector<HTMLElement>(`[role="gridcell"][data-field="${column}"]`)!;
+const titles = () => rows().map((_, index) => cell(index, "title").textContent);
+const headers = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="columnheader"]')]
+    .map((header) => header.textContent.trim())
+    .filter(Boolean);
+/** The open row panel; tests open one at a time. */
+const panel = () => document.querySelector<HTMLElement>(".MuiDataGrid-detailPanel")!;
+/** The alert above the table for edits that aren't saved. */
+const unsaved = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="alert"]')].find(
+    (alert) => !alert.closest(".MuiDataGrid-detailPanel") && /saved\./.test(alert.textContent),
+  );
+
+async function openPanel(index: number) {
+  await click(rows()[index].querySelector('button[aria-label="Expand"]'));
+  await vi.waitFor(() => expect(panel()).not.toBeNull());
+}
+const select = (index: number) => click(rows()[index].querySelector('input[type="checkbox"]'));
+
+/** Types into a row's cell, from its pencil. */
+async function editCell(index: number, column: string, value: string) {
+  await click(cell(index, column).querySelector('button[aria-label^="Edit "]'));
+  const input = await vi.waitFor(() => {
+    const found = cell(index, column).querySelector("input");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await enter(input, value);
+  await press(input, "Enter");
+}
+
+/** Chooses from a dropdown cell's list. */
+async function chooseInCell(index: number, column: string, option: string) {
+  await click(cell(index, column).querySelector("button"));
+  const options = await vi.waitFor(() => {
+    const found = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(found.length).toBeGreaterThan(0);
+    return found;
+  });
+  const labels = options.map((each) => each.textContent);
+  await click(options.find((each) => each.textContent === option));
+  return labels;
+}
+
+/** Chooses an item of a column's menu, such as "Rename field". */
+async function chooseFromColumnMenu(column: string, item: string) {
+  await click(button(`${column} column menu`));
+  await vi.waitFor(() => expect(menuItem(item)).toBeDefined());
+  await click(menuItem(item));
+}
+
+it("saves edits made in quick succession together, sending only what changed, with one Undo", async () => {
+  await openCollection([signal("liver", { Assay: "ATAC" }), signal("lung"), regions("peaks")]);
+  expect(headers()).toEqual([
+    "Name",
+    "Type",
+    "File type",
+    "Display",
+    "Color",
+    "Height",
+    "Assay",
+    "Files",
+  ]);
+
+  await editCell(0, "title", "Liver ATAC");
+  await chooseInCell(1, "display", "dense");
+  await editCell(0, "metadata:Assay", "ATAC-seq");
+  // Shown at once, with how it stands beside the name until it's saved.
+  await vi.waitFor(() => expect(titles()).toEqual(["Liver ATACSaving…", "lungSaving…", "peaks"]));
+  await vi.waitFor(() => expect(text()).toContain("Saved 2 tracks"));
+  expect(titles()).toEqual(["Liver ATAC", "lung", "peaks"]);
+  const [liver, lung] = server.collections[0].tracks;
+  expect(server.trackEdits).toEqual([
+    [
+      {
+        trackId: liver.id,
+        change: { base: { title: "Liver ATAC" }, metadata: { set: { Assay: "ATAC-seq" } } },
+      },
+      { trackId: lung.id, change: { base: { display: "dense" } } },
+    ],
+  ]);
+
+  await click(button("Undo"));
+  await vi.waitFor(() => expect(titles()).toEqual(["liver", "lung", "peaks"]));
+  expect([saved(0), saved(1)]).toEqual([signal("liver", { Assay: "ATAC" }), signal("lung")]);
+});
+
+it("changes a type's settings from a row's panel, on every selected track of that type at once", async () => {
+  await openCollection([signal("liver"), signal("lung"), regions("peaks"), signal("heart")]);
+  await openPanel(0);
+  const changeAll = () =>
+    [...panel().querySelectorAll("label")].find((label) =>
+      label.textContent.startsWith("Change all"),
+    );
+  expect(changeAll()).toBeUndefined();
+  for (const index of [0, 1, 2]) await select(index);
+  expect(changeAll()?.textContent).toBe("Change all 2 selected Signal tracks");
+  await click(changeAll()!.querySelector("input"));
+
+  await enter(field(panel(), "Minimum"), "0");
+  await enter(field(panel(), "Maximum"), "25");
+  await leave(field(panel(), "Maximum"));
+  await vi.waitFor(() => expect(text()).toContain("Saved 2 tracks"));
+  const range = { yRange: { min: 0, max: 25 } };
+  expect(server.collections[0].tracks.map(({ entry }) => entry.config)).toEqual([
+    { ...signal("liver").config, ...range },
+    { ...signal("lung").config, ...range },
+    regions("peaks").config,
+    signal("heart").config,
+  ]);
+  expect(server.trackEdits).toHaveLength(1);
+
+  // One Undo takes it back on both, and in the form.
+  await click(button("Undo"));
+  await vi.waitFor(() => expect(saved(1)).toEqual(signal("lung")));
+  expect(saved(0)).toEqual(signal("liver"));
+  await vi.waitFor(() => expect(field(panel(), "Maximum").value).toBe(""));
+  await enter(field(panel(), "Height"), "120");
+  await leave(field(panel(), "Height"));
+  await vi.waitFor(() => expect(saved(1).base.height).toBe(120));
+  await click(button("Undo"));
+  await vi.waitFor(() => expect(field(panel(), "Height").value).toBe("80"));
+
+  // A title is the track's own. It waits for its field to be left, as a sorted row would move.
+  const title = field(panel(), "Title");
+  await enter(title, "Liver, day 3");
+  await act(
+    () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 600);
+      }),
+  );
+  expect(titles()[0]).toBe("liver");
+  await leave(title);
+  await vi.waitFor(() => expect(text()).toContain("Saved Liver, day 3"));
+  expect(titles()).toEqual(["Liver, day 3", "lung", "peaks", "heart"]);
+});
+
+it("changes a track's type to another that reads its file, bringing each type's settings back", async () => {
+  // Ten columns: enough for cCREs, and not a gene file.
+  server.files.set(`${host}/peaks.bb`, bigBedWithColumns(10, 9));
+  await openCollection([regions("peaks", { Tissue: "Liver" }), signal("liver")]);
+  expect(cell(0, "type").textContent).toBe("Regions");
+
+  // Refused, the row says why, and the track stays as it was.
+  expect(await chooseInCell(0, "type", "Gene annotation")).toEqual([
+    "Regions",
+    "Gene annotation",
+    "cCREs",
+  ]);
+  await vi.waitFor(() => expect(titles()[0]).toBe("peaksType not changed"));
+  expect(unsaved()?.textContent).toContain("1 track has a change that isn’t saved.");
+  await openPanel(0);
+  expect(panel().querySelector('[role="alert"]')?.textContent).toContain(
+    "This track’s file can’t show as Gene annotation. The BigBed file has 10 columns",
+  );
+  await click(button("Revert", panel()));
+  expect(titles()[0]).toBe("peaks");
+  expect(cell(0, "type").textContent).toBe("Regions");
+  expect(unsaved()).toBeUndefined();
+  expect(server.trackEdits).toEqual([]);
+
+  // A type its file has keeps the track's title, color, and metadata, and starts its settings over.
+  await chooseInCell(0, "type", "cCREs");
+  await vi.waitFor(() => expect(text()).toContain("Saved peaks"));
+  const { height: _height, ...base } = saved(0).base;
+  expect({ ...saved(0), base }).toMatchObject({
+    type: "ccre-bigbed",
+    base: { title: "peaks", color: "#aa2266" },
+    metadata: { Tissue: "Liver" },
+  });
+  expect(saved(0).config).not.toHaveProperty("bedSchema");
+  expect(saved(0).config).not.toMatchObject({ rowHeight: 10 });
+
+  // Back again, it has the settings it had, without an Undo.
+  await chooseInCell(0, "type", "Regions");
+  await vi.waitFor(() => expect(saved(0)).toEqual(regions("peaks", { Tissue: "Liver" })));
+});
+
+it("keeps an edit the server refuses on its row, to try again or revert, and warns before leaving", async () => {
+  await openCollection([signal("liver"), signal("lung")]);
+  const leaving = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(leaving()).toBe(false);
+  server.refuseTrackEdits = "Your collections are full.";
+  await editCell(0, "title", "Liver ATAC");
+  await editCell(1, "title", "Lung ATAC");
+  await vi.waitFor(() => expect(titles()).toEqual(["Liver ATACNot saved", "Lung ATACNot saved"]));
+  expect(unsaved()?.textContent).toContain("2 tracks have changes that aren’t saved.");
+  expect(leaving()).toBe(true);
+  expect(saved(0).base.title).toBe("liver");
+
+  // One goes back from its own panel; the other saves once it can.
+  await openPanel(1);
+  expect(panel().textContent).toContain("Your collections are full.");
+  await click(button("Revert", panel()));
+  expect(titles()).toEqual(["Liver ATACNot saved", "lung"]);
+  server.refuseTrackEdits = undefined;
+  await click(button("Try again", unsaved()));
+  await vi.waitFor(() => expect(titles()).toEqual(["Liver ATAC", "lung"]));
+  expect(saved(0).base.title).toBe("Liver ATAC");
+  expect(leaving()).toBe(false);
+});
+
+it("offers field changes in a metadata column's menu alone, with no empty section in the others", async () => {
+  await openCollection([signal("liver", { Assay: "ATAC" })]);
+  // Each menu's items, with a line for each divider between its sections.
+  const menuOf = async (column: string) => {
+    await click(button(`${column} column menu`));
+    const list = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[role="menu"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const items = [...list.children].map((each) => (each.matches("hr") ? "—" : each.textContent));
+    await click(button(`${column} column menu`));
+    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+    return items;
+  };
+  expect((await menuOf("Display")).slice(0, 4)).toEqual([
+    "Sort by ASC",
+    "Sort by DESC",
+    "—",
+    "Filter",
+  ]);
+  expect((await menuOf("Assay")).slice(0, 7)).toEqual([
+    "Sort by ASC",
+    "Sort by DESC",
+    "—",
+    "Rename field",
+    "Remove field",
+    "—",
+    "Filter",
+  ]);
+});
+
+it("adds, sets, renames, and removes metadata fields across a collection", async () => {
+  await openCollection([
+    signal("liver", { Assay: "ATAC", Tissue: "Liver" }),
+    signal("lung", { Assay: "ATAC" }),
+    signal("heart"),
+  ]);
+  // A search hides tracks, and a field still changes on all of them.
+  await enter(document.querySelector<HTMLInputElement>('input[placeholder="Search"]')!, "liver");
+  await vi.waitFor(() => expect(titles()).toEqual(["liver"]));
+
+  await chooseFromColumnMenu("Assay", "Rename field");
+  const rename = await vi.waitFor(() => {
+    const form = document.querySelector<HTMLElement>('form[aria-label="Rename Assay"]');
+    expect(form).not.toBeNull();
+    return form!;
+  });
+  await enter(field(rename, "Field name"), "Tissue");
+  await click(button("Rename", rename));
+  expect(rename.textContent).toContain("There's already a field named Tissue.");
+  await enter(field(rename, "Field name"), "Method");
+  await click(button("Rename", rename));
+  await vi.waitFor(() => expect(text()).toContain("Saved 2 tracks"));
+  expect([saved(0), saved(1), saved(2)].map(({ metadata }) => metadata)).toEqual([
+    { Method: "ATAC", Tissue: "Liver" },
+    { Method: "ATAC" },
+    undefined,
+  ]);
+
+  await chooseFromColumnMenu("Method", "Remove field");
+  await vi.waitFor(() => expect(saved(1)).toEqual(signal("lung")));
+  expect(saved(0).metadata).toEqual({ Tissue: "Liver" });
+
+  // An added field shows a column to fill in before any track has a value.
+  await click(button("Add a field"));
+  const add = document.querySelector<HTMLElement>('form[aria-label="Add a field"]')!;
+  await enter(field(add, "Field name"), "Donor");
+  await click(button("Add field", add));
+  expect(headers()).toContain("Donor");
+  await editCell(0, "metadata:Donor", "D1");
+  await vi.waitFor(() => expect(saved(0).metadata).toEqual({ Tissue: "Liver", Donor: "D1" }));
+});
+
+it("saves metadata typed in a row's panel once its field is left, and keeps the row in its search", async () => {
+  await openCollection([signal("liver", { Tissue: "Liver" }), signal("lung", { Tissue: "Lung" })]);
+  await enter(document.querySelector<HTMLInputElement>('input[placeholder="Search"]')!, "liver");
+  await vi.waitFor(() => expect(titles()).toEqual(["liver"]));
+  await openPanel(0);
+  const value = field(panel().querySelector('fieldset[aria-label="Field 1"]')!, "Value");
+  await enter(value, "Hepatic");
+  expect(cell(0, "metadata:Tissue").textContent).toBe("Liver");
+  await leave(value);
+  expect(cell(0, "metadata:Tissue").textContent).toBe("Hepatic");
+  await vi.waitFor(() => expect(saved(0).metadata).toEqual({ Tissue: "Hepatic" }));
+
+  // Neither its name nor its values say liver now, but it stays until another search.
+  const title = field(panel(), "Title");
+  await enter(title, "Hepatocytes");
+  await press(title, "Enter");
+  await vi.waitFor(() => expect(saved(0).base.title).toBe("Hepatocytes"));
+  expect(titles()).toEqual(["Hepatocytes"]);
+  await enter(document.querySelector<HTMLInputElement>('input[placeholder="Search"]')!, "lung");
+  await vi.waitFor(() => expect(titles()).toEqual(["lung"]));
+});
+
+it("saves a new URL only once its file is checked", async () => {
+  server.files.set(`${host}/missing.bw`, 404);
+  server.files.set(`${host}/found.bw`, trackFiles.bigWig);
+  await openCollection([signal("liver")]);
+  await openPanel(0);
+  await enter(field(panel(), "URL"), `${host}/missing.bw`);
+  await press(field(panel(), "URL"), "Enter");
+  await vi.waitFor(() => expect(button("Check again", panel())).toBeDefined());
+  expect(server.trackEdits).toEqual([]);
+  await enter(field(panel(), "URL"), `${host}/found.bw`);
+  await press(field(panel(), "URL"), "Enter");
+  await vi.waitFor(() => expect(saved(0).config.url).toBe(`${host}/found.bw`));
+});

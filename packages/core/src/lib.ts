@@ -50,7 +50,7 @@ export type {
 } from "./browser/state/trackSort";
 export type { TrackMoveSource, TrackMoveDestination } from "./browser/state/trackPlacement";
 export type { ModuleRegistry } from "./modules/registry";
-export { useGenomeBrowser } from "./browser/state/browserContextState";
+export { useGenomeBrowser, useHasGenomeBrowser } from "./browser/state/browserContextState";
 export type { GenomeBrowserStores } from "./browser/state/browserContextState";
 
 export { useTrackDownload } from "./browser/download/useTrackDownload";

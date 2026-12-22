@@ -17,10 +17,10 @@ import {
   TrackSettingsSelectField,
   TrackSettingsTextField,
   TrackSettingsUrlField,
-  TrackSourceUrlField,
   parseFiniteNumber,
 } from "../shared/settings";
 import type { BamRecord } from "@weng-lab/genomic-reader";
+import { checkBamFiles, checkBamReplacement, checkBamSequence } from "./check";
 import type { BamConfig } from "./schema";
 
 const validateSectionHeight = (value: number) =>
@@ -206,32 +206,43 @@ export function BamSettings(settings: TrackSettingsProps<BamConfig, BamRecord>) 
         }
       />
       <TrackSettingsSection title="BAM source">
-        <TrackSettingsFieldGrid>
-          <TrackSettingsFullRow>
-            <TrackSourceUrlField {...settings} label="BAM URL" />
-          </TrackSettingsFullRow>
-          <TrackSettingsFullRow>
-            <TrackSettingsUrlField
-              label="BAI URL"
-              required
-              disabled={track.source === "host"}
-              value={config.indexUrl}
-              onCommit={(indexUrl) => updateTrack({ config: { indexUrl } })}
-            />
-          </TrackSettingsFullRow>
-          <TrackSettingsFullRow>
-            <TrackSettingsUrlField
-              label="Reference 2bit URL"
-              disabled={track.source === "host"}
-              value={config.sequenceUrl ?? ""}
-              onCommit={(sequenceUrl) =>
-                updateTrack({
-                  config: { sequenceUrl: sequenceUrl.trim() || undefined },
-                })
-              }
-            />
-          </TrackSettingsFullRow>
-        </TrackSettingsFieldGrid>
+        {settings.showSources !== false && (
+          <TrackSettingsFieldGrid>
+            <TrackSettingsFullRow>
+              <TrackSettingsUrlField
+                check={checkBamReplacement}
+                label="BAM URL"
+                required
+                disabled={track.source === "host"}
+                value={config.url}
+                onCommit={(url, files) => updateTrack({ config: { url, ...files } })}
+              />
+            </TrackSettingsFullRow>
+            <TrackSettingsFullRow>
+              <TrackSettingsUrlField
+                check={(indexUrl, options) => checkBamFiles({ url: config.url, indexUrl }, options)}
+                label="BAI URL"
+                required
+                disabled={track.source === "host"}
+                value={config.indexUrl}
+                onCommit={(indexUrl) => updateTrack({ config: { indexUrl } })}
+              />
+            </TrackSettingsFullRow>
+            <TrackSettingsFullRow>
+              <TrackSettingsUrlField
+                check={checkBamSequence}
+                label="Reference 2bit URL"
+                disabled={track.source === "host"}
+                value={config.sequenceUrl ?? ""}
+                onCommit={(sequenceUrl) =>
+                  updateTrack({
+                    config: { sequenceUrl: sequenceUrl.trim() || undefined },
+                  })
+                }
+              />
+            </TrackSettingsFullRow>
+          </TrackSettingsFieldGrid>
+        )}
         <TrackSettingsFieldRow>
           <TrackSettingsNumberField
             label="Maximum window (bp)"

@@ -11,6 +11,35 @@ const indexFile = { field: "indexUrl", name: "BAI index" };
 const sequenceFile = { field: "sequenceUrl", name: "2bit reference" };
 
 /**
+ * Checks that a URL serves a BAM file to read in place of a track's own, by reading its header.
+ * Finds its index too when that's at the BAM URL with `.bai` added to its path. Without one there, the track
+ * keeps its index, to change next: files stored apart can only change one at a time.
+ */
+export async function checkBamReplacement(
+  url: string,
+  { signal }: TrackFileCheckOptions = {},
+): Promise<{ url: string; indexUrl?: string }> {
+  const { file, indexUrl } = openTrackFile(bamFile, () => {
+    const beside = new URL(url);
+    beside.pathname += ".bai";
+    return { file: createBamFile({ url, indexUrl: beside.href }), indexUrl: beside.href };
+  });
+  await readTrackFile(bamFile, () => file.getHeader({ signal }), signal);
+  try {
+    await file.checkIndex({ signal });
+    return { url, indexUrl };
+  } catch {
+    signal?.throwIfAborted();
+    return { url };
+  }
+}
+
+/** Checks that a URL serves a 2bit reference, by reading its sequence index. */
+export async function checkBamSequence(url: string, { signal }: TrackFileCheckOptions = {}) {
+  await checkTwoBitFile(sequenceFile, url, signal);
+}
+
+/**
  * Checks that the URLs serve a BAM file and its BAI index, by reading the BAM header and the
  * start of the index, and, when `sequenceUrl` is given, a 2bit reference, by reading its sequence
  * index. Returns the config fields to create the track with, or rejects with a `TrackFileError`

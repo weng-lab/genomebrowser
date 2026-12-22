@@ -1,34 +1,52 @@
 # TrackSettingsUrlField
 
-Edit a source URL and apply it explicitly with Set.
+Edit a source URL. With a `check`, the field reads the file first and applies only a URL that passes. Without one, a **Set** button applies the draft.
 
 ## Usage
 
 ```tsx
-import {
-  TrackSettingsUrlField,
-  type TrackSettingsUrlFieldProps,
-} from "@weng-lab/genomebrowser-tracks/shared";
+import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { checkBigWigFiles, type BigWigConfig } from "@weng-lab/genomebrowser-tracks/bigwig";
+import { TrackSettingsUrlField, type SignalPoint } from "@weng-lab/genomebrowser-tracks/shared";
 
-export function FieldExample({ value, onCommit }: TrackSettingsUrlFieldProps) {
-  return <TrackSettingsUrlField label="Source URL" required value={value} onCommit={onCommit} />;
+export function SourceField({ track, updateTrack }: TrackSettingsProps<BigWigConfig, SignalPoint>) {
+  return (
+    <TrackSettingsUrlField
+      label="Source URL"
+      required
+      value={track.config.url}
+      check={(url, options) => checkBigWigFiles({ url }, options)}
+      onCommit={(url) => updateTrack({ config: { url } })}
+    />
+  );
 }
 ```
 
 ## API
 
-| Prop          | Type                                   | Default  | Description                                          |
-| ------------- | -------------------------------------- | -------- | ---------------------------------------------------- |
-| `disabled`    | `boolean`                              | `false`  | Disables editing and commit interactions.            |
-| `label`       | `string`                               | `"URL"`  | Visible MUI field label and accessible name.         |
-| `onCommit`    | `(url: string) => TrackMutationResult` | Required | Submits the draft URL string when Set is activated.  |
-| `placeholder` | `string`                               | None     | Example or hint shown when the draft is empty.       |
-| `required`    | `boolean`                              | `false`  | Rejects a blank or whitespace-only URL when enabled. |
-| `value`       | `string`                               | Required | Current accepted URL string.                         |
+| Prop          | Type                                                      | Default  | Description                                                                                                           |
+| ------------- | --------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `check`       | `TrackSettingsUrlCheck<Checked>`                          | None     | Reads the URL's file. The field applies the URL if the promise resolves, and shows the error's message if it rejects. |
+| `disabled`    | `boolean`                                                 | `false`  | Disables editing and commit interactions.                                                                             |
+| `label`       | `string`                                                  | `"URL"`  | Visible MUI field label and accessible name.                                                                          |
+| `onCommit`    | `(url: string, checked?: Checked) => TrackMutationResult` | Required | Applies the URL. `checked` is what `check` resolved to; it is absent for a cleared URL, and without a `check`.        |
+| `placeholder` | `string`                                                  | None     | Example or hint shown when the draft is empty.                                                                        |
+| `required`    | `boolean`                                                 | `false`  | Rejects a blank or whitespace-only URL when enabled.                                                                  |
+| `value`       | `string`                                                  | Required | Current accepted URL string.                                                                                          |
 
-Activate **Set** to apply a changed URL. Typing, blur, and Enter in the input do not commit. Escape cancels the draft.
+`TrackSettingsUrlCheck<Checked = unknown>` is `(url: string, options: { signal: AbortSignal }) => Promise<Checked>`. It receives the URL without surrounding spaces. The signal aborts when the text or the track's URL changes.
 
-The component supplies URL input, autocomplete, and virtual-keyboard hints. It does not test data availability. Apart from rejecting a blank required value, it does not validate the URL format.
+## With a check
+
+The field checks half a second after typing pauses, or at once on Enter or when it loses focus. Until the check passes, the track keeps its URL. A file that fails shows why under the field, with **Check again** and **Revert**. Escape also reverts. Clearing an optional URL applies without a check.
+
+Text stays as typed once it applies, so the browser's own undo keeps working in the field. If `value` changes another way, the field shows the new value and drops the draft. A check still running when the field unmounts, as when its settings close, applies the URL if it passes.
+
+Every first-party form checks its files this way. The checks read the URL directly, so they require an absolute HTTP(S) URL even where a custom `fetch` could resolve another kind.
+
+## Without a check
+
+Activate **Set** to apply a changed URL. Typing, blur, and Enter in the input do not commit. Escape cancels the draft. Apart from rejecting a blank required value, the field does not validate the URL.
 
 ## Commit behavior
 
@@ -36,6 +54,6 @@ The field stores the draft locally. Pass the accepted value through `value` and 
 
 ## Accessibility
 
-The input has a visible label. The Set button is named `Set ${label}` and supports button keyboard activation. `disabled` disables both the input and button.
+The input has a visible label, and the state of a check is announced politely. The buttons are named `Check ${label} again` and `Revert ${label}`, or `Set ${label}` without a check. `disabled` disables the input and hides or disables its buttons.
 
 Return to [Area index](README.md) or [Tracks API reference](../README.md).

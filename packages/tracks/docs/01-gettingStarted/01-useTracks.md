@@ -96,7 +96,7 @@ bigWigModule.create({
 
 BigWig's default `full` display represents signal through height. `dense` represents it through color intensity. Each module's reference lists its displays and config options.
 
-Open **Settings for Signal** in the track controls to edit the track. URL edits apply when **Set** is activated. For an application-controlled source, add `source: "host"` alongside `base` and `config`; BigWig's settings form then disables URL editing while leaving appearance controls available.
+Open **Settings for Signal** in the track controls to edit the track. A changed URL applies once its file passes a check. For an application-controlled source, add `source: "host"` alongside `base` and `config`; BigWig's settings form then disables URL editing while leaving appearance controls available.
 
 ## If the signal does not appear
 

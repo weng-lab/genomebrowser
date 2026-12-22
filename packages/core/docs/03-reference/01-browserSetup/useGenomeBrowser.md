@@ -47,6 +47,10 @@ The returned track store uses the general `TrackStoreInstance` type. The applica
 
 The hook throws `useGenomeBrowser must be used within a GenomeBrowser` outside a hosted component. Fetchers and module-definition code cannot call React hooks.
 
+### Outside a browser
+
+`useHasGenomeBrowser(): boolean` returns whether the component renders inside a `GenomeBrowser`. Use it in a component that can also render outside one, such as a settings form in an application's own editor, and call `useGenomeBrowser` in a child that renders only when it is true.
+
 Independent browsers resolve their own supplied stores; supplying the same stores shares state. Replacing either supplied store updates the context before hosted components render with the new props. Unmounting the browser removes its context but does not discard application-owned stores. Clean up external subscriptions when the subscribing component unmounts.
 
 See [state and browser lifetime](../../02-guides/stateAndLifetime.md#choose-the-store-lifetime) for request cleanup and private UI state across replacement.

@@ -1,5 +1,5 @@
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
-import type { BigBedFileOptions, BigBedRecord } from "@weng-lab/genomic-reader";
+import type { BigBedFileOptions, BigBedMetadata, BigBedRecord } from "@weng-lab/genomic-reader";
 import type { z } from "zod";
 import { getCachedBigBedFile } from "../shared/cachedFiles";
 import { bigBedFieldNames, bigBedLayoutMismatch } from "../shared/autoSql";
@@ -17,6 +17,23 @@ export type ClinGenItem =
   | (BigBedRecord<typeof geneDiseaseSchema> & { dataset: "clinGenGeneDisease"; color: string })
   | (BigBedRecord<typeof cspecSchema> & { dataset: "clinGenCspec"; color: string });
 
+const fields = {
+  clinGenHaplo: bigBedFieldNames(haploSchema),
+  clinGenTriplo: bigBedFieldNames(triploSchema),
+  clinGenGeneDisease: bigBedFieldNames(geneDiseaseSchema),
+  clinGenCspec: bigBedFieldNames(cspecSchema),
+};
+
+/** Rejects a file whose columns aren't those of the dataset. */
+export function checkClinGenLayout(metadata: BigBedMetadata, dataset: ClinGenConfig["dataset"]) {
+  const expected = fields[dataset];
+  if (bigBedLayoutMismatch(metadata, 9, expected)) {
+    throw new Error(
+      `The BigBed AutoSQL layout does not match UCSC ${dataset} (BED9+${expected.length - 9}).`,
+    );
+  }
+}
+
 export async function fetchClinGen({
   track: { config },
   demand: { region, assembly },
@@ -27,13 +44,7 @@ export async function fetchClinGen({
 
   async function read<Schema extends z.ZodObject>(schema: BigBedFileOptions<Schema>["schema"]) {
     const file = getCachedBigBedFile(resources, config.url, schema);
-    const metadata = await file.getMetadata({ signal });
-    const expected = bigBedFieldNames(schema);
-    if (bigBedLayoutMismatch(metadata, 9, expected)) {
-      throw new Error(
-        `The BigBed AutoSQL layout does not match UCSC ${config.dataset} (BED9+${expected.length - 9}).`,
-      );
-    }
+    checkClinGenLayout(await file.getMetadata({ signal }), config.dataset);
     return file.read(region, { signal });
   }
 

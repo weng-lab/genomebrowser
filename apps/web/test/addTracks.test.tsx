@@ -11,6 +11,7 @@ import { createStores } from "../features/browser/assemblies";
 import * as sessionLoading from "../features/collections/loadTracks";
 import type { Collection } from "../features/collections/schema";
 import { snapshot } from "../features/sessions/storeSnapshot";
+import { click, enter, field, leave } from "./domInput";
 import { installSessionServer, type SessionServer } from "./sessionServer";
 import { bigBedWithColumns, hg38TwoBit, trackFiles } from "./trackFiles";
 
@@ -63,36 +64,6 @@ const column = (field: string) => rows().map((row) => cell(row, field).textConte
 const summary = () => dialog()!.querySelector('[role="status"]')?.textContent;
 /** The open row panel; tests open one at a time. */
 const panel = () => dialog()!.querySelector<HTMLElement>(".MuiDataGrid-detailPanel")!;
-
-async function click(element: Element | null | undefined) {
-  expect(element).toBeTruthy();
-  await act(async () => (element as HTMLElement).click());
-}
-
-async function enter(
-  element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
-  value: string,
-) {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")!.set!.call(
-      element,
-      value,
-    );
-    const event = element instanceof HTMLSelectElement ? "change" : "input";
-    element.dispatchEvent(new Event(event, { bubbles: true }));
-  });
-}
-
-/** The control in `within` that `label` labels. */
-function field(within: Element, label: string) {
-  const labelElement = [...within.querySelectorAll("label")].find(
-    (element) => element.textContent === label,
-  );
-  expect(labelElement, `a field labeled ${label}`).toBeDefined();
-  return within.querySelector<HTMLInputElement & HTMLSelectElement>(
-    `[id="${labelElement!.htmlFor}"]`,
-  )!;
-}
 
 /** The checkbox labeled `label`. */
 const checkbox = (label: string) =>
@@ -322,7 +293,7 @@ it("edits a cell from its pencil or dropdown, and opens a row's panel from its s
   const [row] = rows();
 
   // A text cell's pencil starts editing it, as a double click does.
-  await click(cell(row, "title").querySelector('button[aria-label="Edit Track name of signal"]'));
+  await click(cell(row, "title").querySelector('button[aria-label="Edit Name of signal"]'));
   const input = await vi.waitFor(() => {
     const found = cell(rows()[0], "title").querySelector("input");
     expect(found).not.toBeNull();
@@ -685,7 +656,7 @@ it("adds, sets, renames, and removes metadata fields across the rows", async () 
   await choose(fieldMenu(), "New field…");
   await enter(field(setting, "Field name"), "Replicate");
   await click(button("Apply"));
-  expect(setting.textContent).toContain("There's already a Replicate field.");
+  expect(setting.textContent).toContain("There's already a field named Replicate.");
   await enter(field(setting, "Field name"), "Batch");
   await choose(setting.querySelectorAll('[role="combobox"]')[1], "Number");
   await enter(field(setting, "Value"), "7");
@@ -736,7 +707,7 @@ it("adds, sets, renames, and removes metadata fields across the rows", async () 
   const renaming = document.querySelector('form[aria-label="Rename Replicate"]')!;
   await enter(field(renaming, "Field name"), "Description");
   await click(button("Rename"));
-  expect(renaming.textContent).toContain("There's already a Description field.");
+  expect(renaming.textContent).toContain("There's already a field named Description.");
   await enter(field(renaming, "Field name"), "Rep");
   await click(button("Rename"));
   await click(menuFor("Description"));
@@ -866,6 +837,51 @@ it("leaves Cmd+Z to the field being typed in, so the table shows what gets added
     base: { title: "My signal" },
     config: { url: `${host}/found.bw` },
   });
+});
+
+it("changes a type's settings in a row's panel, on every selected row of that type, and keeps them across a type change", async () => {
+  server.files.set(`${host}/liver.bw`, bigWig);
+  server.files.set(`${host}/lung.bw`, bigWig);
+  server.files.set(`${host}/peaks.bb`, bed6);
+  server.files.set(`${host}/missing.bw`, 404);
+  server.files.set(hg38TwoBit, twoBit);
+  await openDialog();
+  await review(["liver.bw", "lung.bw", "peaks.bb"].map((name) => `${host}/${name}`).join("\n"));
+  await openPanel(0);
+  // The panel's own fields give the files, so the form leaves them out.
+  const labels = () => [...panel().querySelectorAll("label")].map((label) => label.textContent);
+  expect(labels().filter((label) => label.includes("URL"))).toEqual(["URL"]);
+
+  await click(document.querySelector('[role="columnheader"] input[type="checkbox"]'));
+  await click(checkbox("Change all 2 selected BigWig tracks"));
+  await enter(field(panel(), "Minimum"), "0");
+  await enter(field(panel(), "Maximum"), "25");
+  await leave(field(panel(), "Maximum"));
+  await enter(field(panel(), "Title"), "Liver signal");
+  await leave(field(panel(), "Title"));
+  await vi.waitFor(() => expect(column("title")).toEqual(["Liver signal", "lung", "peaks"]));
+
+  // Settings show once the files pass, and are as they were once a failed file is fixed.
+  await enter(field(panel(), "URL"), `${host}/missing.bw`);
+  await vi.waitFor(() => expect(column("status")[0]).toBe("Can't reach"));
+  expect(labels()).not.toContain("Maximum");
+  await enter(field(panel(), "URL"), `${host}/liver.bw`);
+  await vi.waitFor(() => expect(labels()).toContain("Maximum"));
+  expect(field(panel(), "Maximum").value).toBe("25");
+
+  // Another type has its own settings, and this one's are back when it is again.
+  await enter(field(panel(), "Type"), "dynseq");
+  await vi.waitFor(() => expect(column("status")[0]).toBe("Ready"));
+  expect(field(panel(), "Maximum").value).toBe("");
+  await enter(field(panel(), "Type"), "");
+  await vi.waitFor(() => expect(field(panel(), "Maximum").value).toBe("25"));
+
+  await addReady("Continue with 3 tracks", "Add 3 tracks");
+  await vi.waitFor(() => expect(added()).toHaveLength(3));
+  const [liver, lung, peaks] = added();
+  for (const { config } of [liver, lung])
+    expect(config).toMatchObject({ yRange: { min: 0, max: 25 } });
+  expect(peaks.config).not.toHaveProperty("yRange");
 });
 
 it("shows a file the row's new type doesn't read, to clear it", async () => {

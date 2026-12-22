@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   TrackSettingsNumberField,
+  TrackSettingsRangeFields,
   TrackSettingsTextField,
   TrackSettingsUrlField,
+  type TrackSettingsUrlCheck,
 } from "@weng-lab/genomebrowser-tracks/shared";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -139,6 +141,64 @@ describe("track settings fields", () => {
     expect(input.value).toBe("Latest external title");
   });
 
+  it("follows a value that goes back to what it was before a commit, as an undo does", () => {
+    vi.useFakeTimers();
+    let setHeight: (height: number) => void = () => {};
+    let setRange: (range: { min?: number; max?: number } | undefined) => void = () => {};
+    function Fields() {
+      const [height, changeHeight] = useState(80);
+      const [range, changeRange] = useState<{ min?: number; max?: number }>();
+      useEffect(() => {
+        setHeight = changeHeight;
+        setRange = changeRange;
+      }, []);
+      return (
+        <>
+          <TrackSettingsNumberField
+            label="Height"
+            value={height}
+            validate={() => undefined}
+            onCommit={(next) => {
+              changeHeight(next);
+              return { ok: true };
+            }}
+          />
+          <TrackSettingsRangeFields
+            mode="independent"
+            range={range}
+            onCommit={(next) => {
+              changeRange(next);
+              return { ok: true };
+            }}
+          />
+        </>
+      );
+    }
+    mount(<Fields />);
+    const height = getInput("Height");
+    const maximum = getInput("Maximum");
+
+    updateInput(height, "120");
+    updateInput(maximum, "20");
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    act(() => {
+      setHeight(80);
+      setRange(undefined);
+    });
+    expect([height.value, maximum.value]).toEqual(["80", ""]);
+
+    // The same change can be made again.
+    updateInput(height, "120");
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(height.value).toBe("120");
+    act(() => setHeight(90));
+    expect(height.value).toBe("90");
+  });
+
   it("retries an unchanged draft after a rejected commit", () => {
     vi.useFakeTimers();
     const onCommit = vi
@@ -264,6 +324,171 @@ describe("track settings fields", () => {
     keyDown(input, "Escape");
     expect(input.value).toBe("YOUR_OTHER_URL_HERE");
     expect(onCommit).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a URL field that checks its file", () => {
+  /** A track whose URL changes only through the field, or through `set`, as Undo does. */
+  function mountChecked({ required, late }: { required?: boolean; late?: boolean } = {}) {
+    vi.useFakeTimers();
+    const checks: { url: string; signal: AbortSignal; settle: (error?: Error) => Promise<void> }[] =
+      [];
+    const check = vi.fn<TrackSettingsUrlCheck<string>>(
+      (url, { signal }) =>
+        new Promise((resolve, reject) => {
+          checks.push({
+            url,
+            signal,
+            settle: (error) => act(async () => (error ? reject(error) : resolve(`checked ${url}`))),
+          });
+        }),
+    );
+    const commits = vi.fn<(url: string, checked?: string) => void>();
+    let set: (url: string) => void = () => {};
+    function Track() {
+      const [url, setUrl] = useState("https://a.test/old");
+      useEffect(() => {
+        set = (next) => {
+          act(() => setUrl(next));
+        };
+      }, []);
+      return (
+        <>
+          <output>{url}</output>
+          <TrackSettingsUrlField
+            required={required}
+            value={url}
+            check={check}
+            onCommit={(next, checked) => {
+              commits(next, checked);
+              if (!late) setUrl(next);
+              return { ok: true };
+            }}
+          />
+        </>
+      );
+    }
+    mount(<Track />);
+    return {
+      input: getInput("URL"),
+      checks,
+      commits,
+      set: (url: string) => set(url),
+      trackUrl: () => container!.querySelector("output")!.textContent,
+      pause: (ms = 500) => {
+        act(() => {
+          vi.advanceTimersByTime(ms);
+        });
+      },
+      button: (label: string) =>
+        container!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`),
+    };
+  }
+
+  it("applies a URL once typing pauses and its file passes, leaving the text as typed", async () => {
+    // This track shows its new URL a moment after it takes it, as a table row can.
+    const { input, checks, commits, trackUrl, pause, button, set } = mountChecked({ late: true });
+    expect(button("Set URL")).toBeNull();
+    updateInput(input, "https://a.test/n");
+    pause(499);
+    updateInput(input, "https://a.test/new");
+    pause(499);
+    expect(checks).toHaveLength(0);
+    pause(1);
+    expect(checks.map(({ url }) => url)).toEqual(["https://a.test/new"]);
+    expect(container?.textContent).toContain("Checking the file");
+    expect(trackUrl()).toBe("https://a.test/old");
+
+    // Writing the value again would lose what the browser can undo.
+    const writes = vi.spyOn(input, "value", "set");
+    await checks[0].settle();
+    expect(commits).toHaveBeenCalledExactlyOnceWith(
+      "https://a.test/new",
+      "checked https://a.test/new",
+    );
+    expect(trackUrl()).toBe("https://a.test/old");
+    expect(input.value).toBe("https://a.test/new");
+    set("https://a.test/new");
+    expect(input.value).toBe("https://a.test/new");
+    expect(writes).not.toHaveBeenCalled();
+    expect(container?.textContent).not.toContain("Checking the file");
+  });
+
+  it("keeps the track's URL while a file fails, to check again or revert", async () => {
+    const { input, checks, commits, trackUrl, button } = mountChecked();
+    updateInput(input, "https://a.test/down");
+    keyDown(input, "Enter");
+    await checks[0].settle(new Error("The host is down."));
+    expect(container?.textContent).toContain("The host is down.");
+    expect(trackUrl()).toBe("https://a.test/old");
+    expect(input.value).toBe("https://a.test/down");
+
+    act(() => button("Check URL again")!.click());
+    expect(container?.textContent).not.toContain("The host is down.");
+    await checks[1].settle(new Error("Still down."));
+    act(() => button("Revert URL")!.click());
+    expect(input.value).toBe("https://a.test/old");
+    expect(document.activeElement).toBe(input);
+    expect(container?.textContent).not.toContain("Still down.");
+    expect(commits).not.toHaveBeenCalled();
+  });
+
+  it("applies only the last URL typed", async () => {
+    const { input, checks, commits } = mountChecked();
+    updateInput(input, "https://a.test/first");
+    keyDown(input, "Enter");
+    updateInput(input, "https://a.test/second");
+    expect(checks[0].signal.aborted).toBe(true);
+    blur(input);
+    await checks[0].settle();
+    expect(commits).not.toHaveBeenCalled();
+    await checks[1].settle();
+    expect(commits.mock.calls.map(([url]) => url)).toEqual(["https://a.test/second"]);
+  });
+
+  it("shows a URL the track gets another way, dropping what was typed", async () => {
+    const { input, checks, commits, set, pause } = mountChecked();
+    updateInput(input, "https://a.test/typed");
+    keyDown(input, "Enter");
+    set("https://a.test/restored");
+    expect(input.value).toBe("https://a.test/restored");
+    await checks[0].settle();
+    pause();
+    expect(commits).not.toHaveBeenCalled();
+
+    // Undoing the field's own edit is one of those ways.
+    updateInput(input, "https://a.test/typed");
+    keyDown(input, "Enter");
+    await checks[1].settle();
+    set("https://a.test/restored");
+    expect(input.value).toBe("https://a.test/restored");
+  });
+
+  it("still applies a URL being checked when its pane closes", async () => {
+    const { input, checks, commits } = mountChecked();
+    updateInput(input, "https://a.test/new");
+    keyDown(input, "Enter");
+    act(() => root?.render(null));
+    await checks[0].settle();
+    expect(commits).toHaveBeenCalledOnce();
+  });
+
+  it("clears an optional URL without a check, and refuses to clear a required one", () => {
+    const optional = mountChecked();
+    updateInput(optional.input, "");
+    optional.pause();
+    expect(optional.commits).toHaveBeenCalledExactlyOnceWith("", undefined);
+    expect(optional.checks).toHaveLength(0);
+    act(() => root?.unmount());
+    container?.remove();
+
+    const required = mountChecked({ required: true });
+    updateInput(required.input, "");
+    required.pause();
+    expect(container?.textContent).toContain("Enter a URL.");
+    expect(required.commits).not.toHaveBeenCalled();
+    keyDown(required.input, "Escape");
+    expect(required.input.value).toBe("https://a.test/old");
   });
 });
 

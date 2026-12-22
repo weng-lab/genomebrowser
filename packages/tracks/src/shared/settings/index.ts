@@ -28,7 +28,7 @@ export type { TrackSettingsSectionProps } from "./trackSettingsSection";
 export { TrackSettingsTextField } from "./trackSettingsTextField";
 export type { TrackSettingsTextFieldProps } from "./trackSettingsTextField";
 export { TrackSettingsUrlField } from "./trackSettingsUrlField";
-export type { TrackSettingsUrlFieldProps } from "./trackSettingsUrlField";
+export type { TrackSettingsUrlCheck, TrackSettingsUrlFieldProps } from "./trackSettingsUrlField";
 
 export type { TrackBaseSettingsProps } from "./trackBaseSettings";
 export { TrackHeightSettings } from "./trackHeightSettings";

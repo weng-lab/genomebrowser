@@ -13,10 +13,12 @@ import {
   TrackSettingsSection,
   TrackSettingsTextField,
   TrackSettingsUrlField,
+  type TrackSettingsUrlCheck,
   useSettingsEditor,
 } from "../shared/settings";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { BulkBedRect } from "./types";
+import { checkBigBedFiles } from "../bigbed/check";
 import type { BulkBedConfig, BulkBedDataset } from "./schema";
 
 type DatasetField = keyof BulkBedDataset;
@@ -31,18 +33,22 @@ type DatasetEditorState = { rows: DatasetRow[]; nextKey: number };
 
 export function BulkBedSettings(settings: BulkBedSettingsProps) {
   const { track, updateTrack } = settings;
+  const bedSchema = track.config.bedSchema ?? "bed9";
   return (
     <TrackSettingsLayout>
       <TrackBaseSettings {...settings}>
         <TrackRowLayoutSettings {...settings} />
       </TrackBaseSettings>
       <GapSettings gap={track.config.gap} updateTrack={updateTrack} />
-      <BulkBedDatasetsEditor
-        datasets={track.config.datasets}
-        disableUrls={track.source === "host"}
-        key={track.base.id}
-        updateTrack={updateTrack}
-      />
+      {settings.showSources !== false && (
+        <BulkBedDatasetsEditor
+          check={(url, options) => checkBigBedFiles({ url, bedSchema }, options)}
+          datasets={track.config.datasets}
+          disableUrls={track.source === "host"}
+          key={track.base.id}
+          updateTrack={updateTrack}
+        />
+      )}
     </TrackSettingsLayout>
   );
 }
@@ -71,16 +77,19 @@ function GapSettings({
 }
 
 function BulkBedDatasetsEditor({
+  check,
   datasets,
   disableUrls,
   updateTrack,
 }: {
+  check: TrackSettingsUrlCheck;
   datasets: BulkBedDataset[];
   disableUrls: boolean;
   updateTrack: BulkBedSettingsProps["updateTrack"];
 }) {
   const editor = useSettingsEditor(datasets, reconcileDatasetRows);
   const [topologyError, setTopologyError] = useState<string>();
+  const [adding, setAdding] = useState(false);
   const cannotRemove = editor.value.rows.length === 1;
 
   const commit = (next: DatasetEditorState) => {
@@ -99,11 +108,11 @@ function BulkBedDatasetsEditor({
     });
   };
 
-  const addDataset = () => {
+  const addDataset = (values: BulkBedDataset) => {
     const { rows, nextKey } = editor.read();
-    const values = { name: `Dataset ${rows.length + 1}`, url: "YOUR_URL_HERE" };
     const result = commit({ rows: [...rows, { key: nextKey, values }], nextKey: nextKey + 1 });
-    setTopologyError(result.ok ? undefined : result.error);
+    if (result.ok) setAdding(false);
+    return result;
   };
 
   const removeDataset = (key: number) => {
@@ -120,47 +129,11 @@ function BulkBedDatasetsEditor({
       <TrackSettingsSection title="Datasets">
         <Box sx={{ display: "grid", gap: 1.5, minWidth: 0 }}>
           {editor.value.rows.map((dataset, index) => (
-            <Box
+            <DatasetBox
               key={dataset.key}
-              aria-label={`Dataset ${index + 1}`}
-              component="section"
-              sx={{
-                border: 1,
-                borderColor: "divider",
-                borderRadius: 1,
-                display: "grid",
-                gap: 1.5,
-                minWidth: 0,
-                p: 1.5,
-              }}
+              label={`Dataset ${index + 1}`}
+              onRemove={cannotRemove ? undefined : () => removeDataset(dataset.key)}
             >
-              <Box
-                sx={{
-                  alignItems: "center",
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 1,
-                  justifyContent: "space-between",
-                  minWidth: 0,
-                }}
-              >
-                <Typography component="h3" variant="subtitle2">
-                  Dataset {index + 1}
-                </Typography>
-                <Button
-                  aria-label={`Remove dataset ${index + 1}`}
-                  color="error"
-                  disabled={cannotRemove}
-                  size="small"
-                  sx={{ textTransform: "none" }}
-                  type="button"
-                  variant="outlined"
-                  onClick={() => removeDataset(dataset.key)}
-                >
-                  Remove
-                </Button>
-              </Box>
-
               {cannotRemove ? (
                 <Typography color="text.secondary" variant="caption">
                   At least one dataset is required.
@@ -172,33 +145,140 @@ function BulkBedDatasetsEditor({
                   label="Name"
                   required
                   value={dataset.values.name}
-                  validate={(value) => (value.trim() === "" ? "Enter a dataset name." : undefined)}
+                  validate={validateName}
                   onCommit={(value) => updateField(dataset.key, "name", value)}
                 />
                 <TrackSettingsUrlField
+                  check={check}
                   label="URL"
-                  placeholder="YOUR_URL_HERE"
                   disabled={disableUrls}
                   required
                   value={dataset.values.url}
                   onCommit={(value) => updateField(dataset.key, "url", value)}
                 />
               </TrackSettingsFieldRow>
-            </Box>
+            </DatasetBox>
           ))}
 
-          <Button
-            size="small"
-            sx={{ justifySelf: "start", textTransform: "none" }}
-            type="button"
-            variant="contained"
-            onClick={addDataset}
-          >
-            Add dataset
-          </Button>
+          {adding ? (
+            <NewDataset
+              check={check}
+              position={editor.value.rows.length + 1}
+              onAdd={addDataset}
+              onCancel={() => setAdding(false)}
+            />
+          ) : (
+            <Button
+              disabled={disableUrls}
+              size="small"
+              sx={{ justifySelf: "start", textTransform: "none" }}
+              type="button"
+              variant="contained"
+              onClick={() => setAdding(true)}
+            >
+              Add dataset
+            </Button>
+          )}
         </Box>
       </TrackSettingsSection>
     </>
+  );
+}
+
+const validateName = (value: string) => (value.trim() === "" ? "Enter a dataset name." : undefined);
+
+/** One dataset's fields, with a button to remove it, disabled for the last one. */
+function DatasetBox({
+  label,
+  removeLabel = "Remove",
+  onRemove,
+  children,
+}: {
+  label: string;
+  removeLabel?: string;
+  onRemove: (() => void) | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <Box
+      aria-label={label}
+      component="section"
+      sx={{
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        display: "grid",
+        gap: 1.5,
+        minWidth: 0,
+        p: 1.5,
+      }}
+    >
+      <Box
+        sx={{
+          alignItems: "center",
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 1,
+          justifyContent: "space-between",
+          minWidth: 0,
+        }}
+      >
+        <Typography component="h3" variant="subtitle2">
+          {label}
+        </Typography>
+        <Button
+          aria-label={`${removeLabel} ${label.toLowerCase()}`}
+          color="error"
+          disabled={!onRemove}
+          size="small"
+          sx={{ textTransform: "none" }}
+          type="button"
+          variant="outlined"
+          onClick={onRemove}
+        >
+          {removeLabel}
+        </Button>
+      </Box>
+      {children}
+    </Box>
+  );
+}
+
+/** A dataset to add, which the track takes once its file passes the check. */
+function NewDataset({
+  check,
+  position,
+  onAdd,
+  onCancel,
+}: {
+  check: TrackSettingsUrlCheck;
+  position: number;
+  onAdd: (dataset: BulkBedDataset) => ReturnType<BulkBedSettingsProps["updateTrack"]>;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(`Dataset ${position}`);
+  return (
+    <DatasetBox label={`Dataset ${position}`} removeLabel="Cancel" onRemove={onCancel}>
+      <TrackSettingsFieldRow>
+        <TrackSettingsTextField
+          label="Name"
+          required
+          value={name}
+          validate={validateName}
+          onCommit={(value) => {
+            setName(value);
+            return { ok: true };
+          }}
+        />
+        <TrackSettingsUrlField
+          check={check}
+          label="URL"
+          required
+          value=""
+          onCommit={(url) => onAdd({ name, url })}
+        />
+      </TrackSettingsFieldRow>
+    </DatasetBox>
   );
 }
 

@@ -54,6 +54,14 @@ export function useGenomeBrowser(): GenomeBrowserStores {
   return { useBrowserStore: context.browserStore, useTrackStore: context.trackStore };
 }
 
+/**
+ * Whether the component renders inside a GenomeBrowser, where `useGenomeBrowser` works. A settings
+ * form can render outside one, as in an application's own track editor.
+ */
+export function useHasGenomeBrowser(): boolean {
+  return use(BrowserContext) !== null;
+}
+
 export function useDataController() {
   return useBrowserContext("useDataController").dataController;
 }

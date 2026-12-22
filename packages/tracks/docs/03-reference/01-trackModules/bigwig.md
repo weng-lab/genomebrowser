@@ -93,7 +93,7 @@ Each mounted track keeps a file reader per URL in its fetch resources. The reade
 
 The built-in form includes title, display, color, height, URL, independent Y-axis bounds, the fill-missing-values switch, and clamp indicator controls. Disabling clamp indicators disables their color control while preserving its value. Dense display of a URL-only track retains the clamp settings for Full mode.
 
-The URL field applies a draft only when **Set** is activated. With `source: "host"`, both the URL input and Set button are disabled; appearance controls remain available. Clearing either range field restores automatic calculation for that bound, and **Use automatic range** clears both overrides. If a track starts with a predefined `defaultRange`, **Use automatic range** overrides those defaults for that session. See the shared [URL field](../05-settingsComponents/TrackSettingsUrlField.md) and [range fields](../05-settingsComponents/TrackSettingsRangeFields.md) for validation and commit behavior.
+The URL field applies a URL once its file reads as BigWig. With `source: "host"`, the URL input is disabled; appearance controls remain available. Clearing either range field restores automatic calculation for that bound, and **Use automatic range** clears both overrides. If a track starts with a predefined `defaultRange`, **Use automatic range** overrides those defaults for that session. See the shared [URL field](../05-settingsComponents/TrackSettingsUrlField.md) and [range fields](../05-settingsComponents/TrackSettingsRangeFields.md) for validation and commit behavior.
 
 ## Conservation and layered signals
 

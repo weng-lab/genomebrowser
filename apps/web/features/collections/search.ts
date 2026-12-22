@@ -45,7 +45,7 @@ const folded = (value: MetadataValue) =>
 const trackKinds: Record<string, { kind: string; fileType: string }> = {
   bigwig: { kind: "Signal", fileType: "BigWig" },
   bigbed: { kind: "Regions", fileType: "BigBed" },
-  "ccre-bigbed": { kind: "Regions", fileType: "BigBed" },
+  "ccre-bigbed": { kind: "cCREs", fileType: "BigBed" },
   gene: { kind: "Gene annotation", fileType: "BigGenePred" },
   "problematic-regions": { kind: "Problematic regions", fileType: "BigBed" },
   dbsnp: { kind: "Population variants", fileType: "BigBed" },

@@ -1,39 +1,37 @@
 import {
-  builtInTrackFields,
   metadataFromRows,
   metadataRows,
-  type TrackMetadata,
   type TrackMetadataRow,
+  type TrackMutationResult,
 } from "@weng-lab/genomebrowser";
 import type { ParsedTrack } from "../browser/customTracks";
 import {
   createTrack,
   defaultChannelColors,
-  defaultColor,
   requestDisplay,
   requestFiles,
-  leastHeight,
   requestHeight,
   requestProblem,
   requestTitle,
   requestType,
-  typeDisplays,
   type CheckedFiles,
   type Failure,
-  type LibraryTrackMatch,
-  type RequestFile,
   type ResolvedTrack,
   type TrackRequest,
 } from "../browser/urlTracks";
+import { defaultColor, leastHeight, typeDisplays } from "../browser/trackModules";
 import {
   trackFileNameSchema,
   urlTrackTypeLabels,
-  type BigBedPreset,
+  urlTrackTypeSchema,
   type ChannelColors,
   type MethylCChannel,
-  type TrackFiles,
   type UrlTrackType,
 } from "../browser/urlTrackTypes";
+import type { TrackEntry } from "./schema";
+import { renameField, type RowStatus, type TrackTableRow, type TypeChoice } from "./tableRows";
+import { mergeMetadata, updateEntry, type RowEdit, type SettingsUpdate } from "./trackEdits";
+import { entryFromTrack } from "./trackEntry";
 
 /**
  * One track being added: what was pasted for it, as edited since, and how checking its files
@@ -42,31 +40,22 @@ import {
  * `fields` are the metadata editor's rows, once it has been used. They can hold what metadata
  * can't, such as a field without a value yet, which keeps the row from being added; until that's
  * fixed, the request keeps the metadata it had.
+ *
+ * `settings` are the settings changed that a request can't make, such as a y-axis range, by the
+ * type they're for, so a row changed to another type and back has them again.
  */
 export type UploadRow = {
   id: string;
   request: TrackRequest;
   check: RowCheck;
   fields?: readonly TrackMetadataRow[];
+  settings?: Partial<Record<UrlTrackType, Readonly<Record<string, unknown>>>>;
 };
 
 export type RowCheck =
   | { key: string; state: "checking" }
   | { key: string; state: "ready"; files: CheckedFiles }
   | { key: string; state: "failed"; failure: Failure };
-
-/** How a row stands, as the table shows it. */
-export type RowStatus =
-  | { kind: "checking" }
-  | { kind: "ready" }
-  | {
-      kind: "error";
-      code: string;
-      message: string;
-      file?: RequestFile;
-      /** The Library's own track, for a file that can only be added from there. */
-      libraryTrack?: LibraryTrackMatch;
-    };
 
 /**
  * The choices a request makes that its files hold or depend on, which a check reads, as one
@@ -138,7 +127,7 @@ export function rowTitle(row: UploadRow): string {
   return requestTitle(request) ?? "Untitled track";
 }
 
-/** The color a row's track gets, or undefined when its type draws in colors of its own. */
+/** The color a row's track gets; undefined for methylC, whose channels each have one of their own. */
 export function rowColor(row: UploadRow): string | undefined {
   const type = rowType(row);
   if (type === undefined || type === "methylc") return undefined;
@@ -176,31 +165,6 @@ export function rowSource({ request }: UploadRow): string {
   if (request.url !== undefined && count === 1) return request.url;
   return count === 1 ? Object.values(request.files ?? {})[0] : `${count} files`;
 }
-
-/** The type's label, or that it isn't known yet. */
-export function typeLabel(type: UrlTrackType | undefined) {
-  return type === undefined ? "Choose a type" : urlTrackTypeLabels[type];
-}
-
-/** A change to rows, from a cell, the bulk bar, or a row's panel. */
-export type RowEdit = {
-  title?: string;
-  /** Undefined infers the type from the files again. */
-  type?: UrlTrackType | undefined;
-  display?: string;
-  /** Undefined gives the type's color. */
-  color?: string | undefined;
-  /** MethylC's colors by channel. Undefined gives each channel its own. */
-  colors?: ChannelColors | undefined;
-  /** In pixels. Undefined gives the type's height. */
-  height?: number | undefined;
-  /** Fields to set, or to remove with undefined. */
-  metadata?: Record<string, TrackMetadata[string] | undefined>;
-  url?: string | undefined;
-  /** Files to set by name, or to remove with undefined. */
-  files?: { [Name in keyof TrackFiles]?: TrackFiles[Name] | undefined };
-  bedSchema?: BigBedPreset | undefined;
-};
 
 /**
  * A request with an edit applied. An empty title follows the files again; a type or BED columns
@@ -272,21 +236,12 @@ export function setFields(row: UploadRow, fields: readonly TrackMetadataRow[]): 
   };
 }
 
-function mergeMetadata(
-  metadata: TrackMetadata = {},
-  fields: Record<string, TrackMetadata[string] | undefined>,
-): TrackMetadata {
-  const merged = { ...metadata };
-  for (const [name, value] of Object.entries(fields)) {
-    if (value === undefined) delete merged[name];
-    else merged[name] = value;
-  }
-  return merged;
-}
-
 /** A row with a metadata field renamed, in its request and in the metadata editor's rows. */
 export function renameRowField(row: UploadRow, from: string, to: string): UploadRow {
-  const next = { ...row, request: renameField(row.request, from, to) };
+  const { metadata } = row.request;
+  const next = metadata
+    ? { ...row, request: { ...row.request, metadata: renameField(metadata, from, to) } }
+    : row;
   if (!row.fields) return next;
   const renamed = row.fields.map((field) => ({
     ...field,
@@ -296,76 +251,82 @@ export function renameRowField(row: UploadRow, from: string, to: string): Upload
   return setFields(next, renamed);
 }
 
-/** Each request with a metadata field renamed, keeping its place among the others. */
-export function renameField(request: TrackRequest, from: string, to: string): TrackRequest {
-  const metadata = request.metadata;
-  if (!metadata || !Object.hasOwn(metadata, from)) return request;
+/**
+ * The track a row makes, with a new ID, or undefined until its files are checked and while its
+ * other choices can't be a track's.
+ */
+export function rowTrack({ request, check, settings }: UploadRow): ResolvedTrack | undefined {
+  if (check.state !== "ready" || check.key !== filesKey(request)) return undefined;
+  const made = createTrack(request, check.files, settings?.[check.files.type]);
+  return made.ok ? made : undefined;
+}
+
+/** The track a row makes, as an entry its settings form can edit. */
+export function rowEntry(row: UploadRow): TrackEntry | undefined {
+  const made = rowTrack(row);
+  return made && entryFromTrack(made.track);
+}
+
+/** A row with a change from its settings form, or why its type refuses the change. */
+export function updateRow(
+  row: UploadRow,
+  update: SettingsUpdate,
+): { row: UploadRow; result: TrackMutationResult } {
+  const entry = rowEntry(row);
+  if (!entry)
+    return {
+      row,
+      result: {
+        ok: false,
+        code: "INVALID_TRACK",
+        error: "The track's files are still being checked.",
+      },
+    };
+  const { result } = updateEntry(entry, update);
+  if (!result.ok) return { row, result };
+  const type = entry.type as UrlTrackType;
+  // A request holds a methylC track's colors, and a type's rows grow with its height.
+  const { colors, rowHeight: _rowHeight, ...settings } = update.config ?? {};
+  const edited = editRow(row, {
+    ...update.base,
+    ...(colors !== undefined && { colors: colors as ChannelColors }),
+  });
+  if (Object.keys(settings).length === 0) return { row: edited, result };
   return {
-    ...request,
-    metadata: Object.fromEntries(
-      Object.entries(metadata).map(([name, value]) => [name === from ? to : name, value]),
-    ),
+    row: {
+      ...edited,
+      settings: { ...row.settings, [type]: { ...row.settings?.[type], ...settings } },
+    },
+    result,
   };
 }
 
-/**
- * The tracks the ready rows make, in order, each with a new ID, leaving out rows that aren't
- * ready.
- */
+/** The tracks the ready rows make, in order, leaving out rows that aren't ready. */
 export function readyTracks(rows: readonly UploadRow[], assembly: string): ResolvedTrack[] {
-  return rows.flatMap((row) => {
-    if (rowStatus(row, assembly).kind !== "ready" || row.check.state !== "ready") return [];
-    const made = createTrack(row.request, row.check.files);
-    return made.ok ? [made] : [];
-  });
+  return rows.flatMap((row) =>
+    rowStatus(row, assembly).kind === "ready" ? (rowTrack(row) ?? []) : [],
+  );
 }
 
-/** How a metadata field's typed values are read: as text, numbers, or true or false. */
-export type FieldKind = "text" | "number" | "boolean";
+const typeChoices: readonly TypeChoice[] = urlTrackTypeSchema.options.map((type) => ({
+  type,
+  label: urlTrackTypeLabels[type],
+}));
 
-/** A metadata field the table has a column for. */
-export type TableField = { name: string; kind: FieldKind };
-
-/**
- * The fields the rows use, in the order they first use them, each read as the kind chosen when
- * it was added or as its values are, then fields added with no values yet.
- */
-export function tableFields(
-  rows: readonly UploadRow[],
-  added: readonly TableField[],
-): TableField[] {
-  const values = new Map<string, (string | number | boolean)[]>();
-  for (const { request } of rows)
-    for (const [name, value] of Object.entries(request.metadata ?? {})) {
-      if (value === null) continue;
-      values.set(name, [...(values.get(name) ?? []), value]);
-    }
-  const chosen = new Map(added.map(({ name, kind }) => [name, kind]));
-  const fields = [...values].map(([name, list]) => ({
-    name,
-    kind: chosen.get(name) ?? fieldKind(list),
-  }));
-  return [...fields, ...added.filter(({ name }) => !values.has(name))];
-}
-
-function fieldKind(values: readonly (string | number | boolean)[]): FieldKind {
-  if (values.length > 0 && values.every((value) => typeof value === "number")) return "number";
-  if (values.length > 0 && values.every((value) => typeof value === "boolean")) return "boolean";
-  return "text";
-}
-
-// Names a field can't have: the track's own, and one that would replace an object's prototype.
-const reservedNames = new Set<string>([...builtInTrackFields, "__proto__"]);
-
-/** Whether a name is the track's own, which no metadata field can have. */
-export const reservedField = (name: string) => reservedNames.has(name);
-
-/** Why a field can't be named `name` beside `fields`, or undefined when it can. */
-export function fieldNameProblem(name: string, fields: readonly TableField[]) {
-  const trimmed = name.trim();
-  if (trimmed === "") return "Enter a name.";
-  if (trimmed.length > 100) return "Use at most 100 characters.";
-  if (reservedField(trimmed)) return `"${trimmed}" is reserved for the track's own value.`;
-  if (fields.some((field) => field.name === trimmed)) return `There's already a ${trimmed} field.`;
-  return undefined;
+/** A row as the table shows it. */
+export function uploadTableRow(row: UploadRow, status: RowStatus): TrackTableRow {
+  const type = rowType(row);
+  return {
+    id: row.id,
+    title: rowTitle(row),
+    type: type && urlTrackTypeLabels[type],
+    types: typeChoices,
+    ...rowDisplays(row),
+    color: rowColor(row),
+    colors: rowColors(row),
+    ...rowHeights(row),
+    metadata: row.request.metadata ?? {},
+    source: rowSource(row),
+    status,
+  };
 }

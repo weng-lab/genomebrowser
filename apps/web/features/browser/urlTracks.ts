@@ -1,23 +1,29 @@
 import type { AnyTrackInstance, TrackMetadata, TrackStoreInstance } from "@weng-lab/genomebrowser";
-import { bamModule, checkBamFiles } from "@weng-lab/genomebrowser-tracks/bam";
-import { bigBedModule, checkBigBedFiles } from "@weng-lab/genomebrowser-tracks/bigbed";
-import { bigWigModule, checkBigWigFiles } from "@weng-lab/genomebrowser-tracks/bigwig";
-import { ccreBigBedModule, checkCcreBigBedFiles } from "@weng-lab/genomebrowser-tracks/ccre";
-import { checkDynseqFiles, dynseqModule } from "@weng-lab/genomebrowser-tracks/dynseq";
-import { checkGeneFiles, geneModule } from "@weng-lab/genomebrowser-tracks/gene";
+import { checkBamFiles } from "@weng-lab/genomebrowser-tracks/bam";
+import { checkBigBedFiles } from "@weng-lab/genomebrowser-tracks/bigbed";
+import { checkBigWigFiles } from "@weng-lab/genomebrowser-tracks/bigwig";
+import { checkCcreBigBedFiles } from "@weng-lab/genomebrowser-tracks/ccre";
+import { checkDynseqFiles } from "@weng-lab/genomebrowser-tracks/dynseq";
+import { checkGeneFiles } from "@weng-lab/genomebrowser-tracks/gene";
 import {
   checkMethylCFiles,
   methylCModule,
   type MethylCUrls,
 } from "@weng-lab/genomebrowser-tracks/methylc";
-import {
-  TrackFileError,
-  rowCountFromTrackHeight,
-  rowHeightFromTrackHeight,
-} from "@weng-lab/genomebrowser-tracks/shared";
+import { TrackFileError, rowHeightFromTrackHeight } from "@weng-lab/genomebrowser-tracks/shared";
 import { isHexColor } from "../../platform/color";
 import { trackLimitError } from "./limits";
 import { maxTrackMetadataBytes, metadataBytes } from "./trackMetadata";
+import {
+  acceptsColor,
+  defaultDisplay,
+  defaultHeight,
+  defaultRows,
+  leastHeight,
+  takesHeight,
+  trackModule,
+  typeDisplays,
+} from "./trackModules";
 import {
   bigBedPresetSchema,
   methylCChannelSchema,
@@ -168,6 +174,17 @@ const mainFormats: Record<UrlTrackType, UrlTrackType | undefined> = {
   methylc: undefined,
 };
 
+/**
+ * The types that can show a type's main file, its own among them, such as BigWig and dynseq. Empty
+ * for a type whose format no other reads, or that has no main file.
+ */
+export function typesOfSameFormat(type: string): readonly UrlTrackType[] {
+  const format = mainFormats[type as UrlTrackType];
+  if (!format) return [];
+  const types = urlTrackTypeSchema.options.filter((each) => mainFormats[each] === format);
+  return types.length > 1 ? types : [];
+}
+
 // The files each type reads besides its main one, to look names up in.
 const othersByType = Object.fromEntries(
   urlTrackTypeSchema.options.map((type): [UrlTrackType, ReadonlySet<TrackFileName>] => [
@@ -196,16 +213,6 @@ const visibilityDisplays = {
   dynseq: { dense: "dense", squish: "full", pack: "full", full: "full" },
   methylc: { dense: "split", squish: "split", pack: "split", full: "split" },
 } as const satisfies Record<UrlTrackType, Record<TrackVisibility, string>>;
-
-const modules = {
-  bigwig: bigWigModule,
-  bigbed: bigBedModule,
-  gene: geneModule,
-  "ccre-bigbed": ccreBigBedModule,
-  bam: bamModule,
-  dynseq: dynseqModule,
-  methylc: methylCModule,
-} as const satisfies Record<UrlTrackType, unknown>;
 
 /** How one type checks its files, resolving the config they decide. */
 type CheckFiles = (
@@ -518,14 +525,19 @@ function unknownType(main: URL | undefined, names: readonly TrackFileName[]): Fa
 
 /**
  * The track a request makes once its files are checked, with a new ID; or why it can't, when its
- * color isn't `#RRGGBB` or its metadata is too large.
+ * color isn't `#RRGGBB` or its metadata is too large. `settings` are any others of the type's own,
+ * which a request can't make, over how they start.
  */
-export function createTrack(request: TrackRequest, checked: CheckedFiles): ResolvedTrack | Failure {
+export function createTrack(
+  request: TrackRequest,
+  checked: CheckedFiles,
+  settings?: Readonly<Record<string, unknown>>,
+): ResolvedTrack | Failure {
   const problem = requestProblem(request, checked.type);
   if (problem) return problem;
   const { type, fileTitle } = checked;
   const display = requestDisplay(request, type);
-  const height = trackHeights(type) && request.height;
+  const height = takesHeight(type) && request.height;
   const rows = defaultRows(type);
   let config = checked.config as object;
   // MethylC's channels without a color of the request's keep their own.
@@ -533,6 +545,7 @@ export function createTrack(request: TrackRequest, checked: CheckedFiles): Resol
   // Rows keep their count as the height changes, as the type's settings keep them.
   if (height && rows !== undefined)
     config = { ...config, rowHeight: rowHeightFromTrackHeight(height, rows) };
+  if (settings) config = { ...config, ...settings };
   const base = {
     id: crypto.randomUUID(),
     title: request.title?.trim() || fileTitle,
@@ -541,8 +554,7 @@ export function createTrack(request: TrackRequest, checked: CheckedFiles): Resol
     ...(height && { height }),
   };
   // The module checks its input: the config its check returned, and one of its displays.
-  const create = modules[type].create as (input: unknown) => AnyTrackInstance;
-  const track = create({
+  const track = trackModule(type)!.create({
     base,
     config,
     ...(request.metadata && { metadata: request.metadata }),
@@ -557,7 +569,7 @@ export function requestProblem(request: TrackRequest, type: UrlTrackType): Failu
       "METADATA_TOO_LARGE",
       `The metadata is more than ${maxTrackMetadataBytes.toLocaleString("en-US")} bytes as JSON. Remove fields or shorten values.`,
     );
-  if (request.color && !colorSchema(type).safeParse(request.color).success)
+  if (request.color && !acceptsColor(type, request.color))
     return failure(
       "INVALID_COLOR",
       `The color "${request.color}" is not #RRGGBB, such as #3366cc.`,
@@ -581,23 +593,12 @@ export function requestProblem(request: TrackRequest, type: UrlTrackType): Failu
   return undefined;
 }
 
-/** The displays a type's tracks can show, its default first. */
-export function typeDisplays(type: UrlTrackType): readonly string[] {
-  const displays: readonly string[] = modules[type].displays;
-  const fallback = defaultDisplay(type);
-  return [fallback, ...displays.filter((display) => display !== fallback)];
-}
-
 /** The display a request's track shows: its own, the nearest to its visibility, or the type's. */
 export function requestDisplay(request: TrackRequest, type: UrlTrackType): string {
-  const displays: readonly string[] = modules[type].displays;
-  if (request.display !== undefined && displays.includes(request.display)) return request.display;
+  if (request.display !== undefined && typeDisplays(type).includes(request.display))
+    return request.display;
   if (request.visibility) return visibilityDisplays[type][request.visibility];
   return defaultDisplay(type);
-}
-
-function defaultDisplay(type: UrlTrackType): string {
-  return modules[type].createInputSchema.shape.base.shape.display.parse(undefined);
 }
 
 /**
@@ -615,56 +616,15 @@ export function titleFromUrl(url: string): string | undefined {
   return parsed && fileTitle(parsed, typeExtension(parsed)?.[0]);
 }
 
-/** The color a request without one gets, as `#rrggbb`. */
-export function defaultColor(type: UrlTrackType): string {
-  return colorSchema(type).parse(undefined);
-}
-
 /** The height a request's track gets, in pixels, or undefined for BAM, which sizes itself. */
 export function requestHeight(request: TrackRequest, type: UrlTrackType): number | undefined {
-  if (!trackHeights(type)) return undefined;
+  if (!takesHeight(type)) return undefined;
   return request.height ?? defaultHeight(type);
-}
-
-/** Whether a type's tracks take a height: all but BAM, which stacks its sections. */
-const trackHeights = (type: UrlTrackType) => type !== "bam";
-
-function defaultHeight(type: UrlTrackType): number {
-  return modules[type].createInputSchema.shape.base.shape.height.parse(undefined);
-}
-
-/**
- * The rows a type lays its features out in at its default height, for a type whose rows grow
- * with its height, as BigBed's do; undefined for one whose height is its own.
- */
-function defaultRows(type: UrlTrackType): number | undefined {
-  const config = modules[type].createInputSchema.shape.config as unknown as {
-    shape: { rowHeight?: { parse: (value: unknown) => number } };
-  };
-  const rowHeight = config.shape.rowHeight?.parse(undefined);
-  return rowHeight === undefined
-    ? undefined
-    : rowCountFromTrackHeight(defaultHeight(type), rowHeight);
-}
-
-// The least height a track's settings take: 20 pixels, or a pixel per row for a type whose rows
-// grow with its height.
-const minimumHeight = 20;
-
-/** The least height a type's tracks can have, in pixels, or undefined when they take none. */
-export function leastHeight(type: UrlTrackType): number | undefined {
-  if (!trackHeights(type)) return undefined;
-  return defaultRows(type) ?? minimumHeight;
 }
 
 /** MethylC's own color for each channel, as `#rrggbb`. */
 export function defaultChannelColors(): Record<MethylCChannel, string> {
   return methylCModule.createInputSchema.shape.config.shape.colors.parse(undefined);
-}
-
-/** The colors a type's tracks accept, defaulting to the type's own. */
-function colorSchema(type: UrlTrackType) {
-  return modules[type].createInputSchema.shape.base.shape.color;
 }
 
 /**

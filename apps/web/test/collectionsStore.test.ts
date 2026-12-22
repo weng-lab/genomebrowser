@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { maxTrackMetadataBytes } from "../features/browser/trackMetadata";
 import { createCollectionsClient } from "../features/collections/client";
 import { createCollectionsStore, type TrashItems } from "../features/collections/collectionsStore";
 import {
@@ -6,7 +7,10 @@ import {
   type Collection,
   type CollectionTrack,
   type NewTrack,
+  type TrackEdit,
+  type TrackEntry,
 } from "../features/collections/schema";
+import { applyTrackChange } from "../features/collections/trackChanges";
 
 const now = new Date("2026-12-01T00:00:00Z");
 const track = (id: string, title: string): CollectionTrack => ({
@@ -50,6 +54,8 @@ function installCollectionsServer(collections: Collection[]) {
   let heldTrash: Promise<void> | undefined;
   let held: { trackId: string; answer: Promise<void> } | undefined;
   let heldList: Promise<void> | undefined;
+  const editRequests: TrackEdit[][] = [];
+  let editsAnswer: { held?: Promise<void>; refusal?: { status: number; message: string } } = {};
   const hold = () => {
     let release = () => {};
     const answer = new Promise<void>((resolve) => {
@@ -145,6 +151,29 @@ function installCollectionsServer(collections: Collection[]) {
       });
       return json({ collection: collections.at(-1), added: tracks.map(({ id }) => id) });
     }
+    const editing = /^\/api\/collections\/([^/]+)\/tracks$/.exec(path)?.[1];
+    if (editing && init.method === "PATCH") {
+      const { edits } = body as { edits: TrackEdit[] };
+      editRequests.push(edits);
+      const { held: waiting, refusal } = editsAnswer;
+      editsAnswer = {};
+      if (refusal)
+        return new Response(JSON.stringify({ code: "LIMIT", message: refusal.message }), {
+          status: refusal.status,
+        });
+      const changes = new Map(edits.map(({ trackId, change }) => [trackId, change]));
+      const answer = json(
+        update(editing, (each) => ({
+          ...each,
+          tracks: each.tracks.map((track) => ({
+            ...track,
+            entry: applyTrackChange(track.entry, changes.get(track.id) ?? {}),
+          })),
+        })),
+      );
+      if (waiting) await waiting;
+      return answer;
+    }
     const [, id, action] = /^\/api\/collections\/([^/]+)(?:\/tracks\/(remove))?$/.exec(path) ?? [];
     if (action === "remove") {
       const ids = body.trackIds as string[];
@@ -176,6 +205,18 @@ function installCollectionsServer(collections: Collection[]) {
   return {
     removals,
     trash,
+    /** The edits of each request, in order. */
+    editRequests,
+    /** Answers the next edits with an error, saving nothing. */
+    refuseEdits(status: number, message: string) {
+      editsAnswer = { refusal: { status, message } };
+    },
+    /** Holds the answer to the next edits, which the server has already made. */
+    holdEdits() {
+      const { answer, release } = hold();
+      editsAnswer = { held: answer };
+      return release;
+    },
     get lists() {
       return lists;
     },
@@ -447,5 +488,154 @@ describe("collections store", () => {
     await store.getState().load();
 
     expect(store.getState().collections.map(({ id }) => id)).toEqual([later.id, saved.id]);
+  });
+
+  describe("edits", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const recolored =
+      (color: string) =>
+      (entry: TrackEntry): TrackEntry => ({ ...entry, base: { ...entry.base, color } });
+    const renamed =
+      (title: string) =>
+      (entry: TrackEntry): TrackEntry => ({ ...entry, base: { ...entry.base, title } });
+    const colors = (collection: Collection | undefined) =>
+      collection?.tracks.map(({ entry }) => entry.base.color);
+    const loadedStore = async () => {
+      const store = storeFor();
+      await store.getState().load();
+      return store;
+    };
+    const pause = () => vi.advanceTimersByTimeAsync(400);
+
+    it("shows edits at once and saves them together once they pause, which one Undo takes back", async () => {
+      const store = await loadedStore();
+      const { editTracks } = store.getState();
+      editTracks(study.id, [liver.id, kidney.id], recolored("#cc0000"));
+      await vi.advanceTimersByTimeAsync(399);
+      editTracks(study.id, [liver.id], renamed("Liver DNase"));
+      editTracks(study.id, [liver.id, kidney.id], recolored("#00cc00"));
+      expect(colors(store.getState().collections[0])).toEqual(["#00cc00", "#00cc00"]);
+      expect(store.getState().edits).toEqual({
+        [liver.id]: { state: "saving" },
+        [kidney.id]: { state: "saving" },
+      });
+      await vi.advanceTimersByTimeAsync(399);
+      expect(server.editRequests).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(server.editRequests).toEqual([
+        [
+          { trackId: liver.id, change: { base: { title: "Liver DNase", color: "#00cc00" } } },
+          { trackId: kidney.id, change: { base: { color: "#00cc00" } } },
+        ],
+      ]);
+      expect(store.getState().edits).toEqual({});
+      expect(store.getState().notice).toMatchObject({ message: "Saved 2 tracks", undoable: true });
+
+      // Undo leaves alone what an agent changed since.
+      server.setCollections([
+        {
+          ...store.getState().collections[0],
+          tracks: store.getState().collections[0].tracks.map((track) => ({
+            ...track,
+            entry: { ...track.entry, base: { ...track.entry.base, height: 99 } },
+          })),
+        },
+      ]);
+      await store.getState().undo();
+      expect(store.getState().collections[0].tracks.map(({ entry }) => entry.base)).toEqual([
+        { ...liver.entry.base, height: 99 },
+        { ...kidney.entry.base, height: 99 },
+      ]);
+    });
+
+    it("saves nothing when tracks are edited back before the pause", async () => {
+      const store = await loadedStore();
+      store.getState().editTracks(study.id, [liver.id], recolored("#cc0000"));
+      store.getState().editTracks(study.id, [liver.id], recolored(liver.entry.base.color));
+      await pause();
+      expect(server.editRequests).toEqual([]);
+      expect(store.getState().edits).toEqual({});
+      expect(store.getState().notice).toBeUndefined();
+    });
+
+    it("keeps a refused edit on its track to retry or revert", async () => {
+      const store = await loadedStore();
+      server.refuseEdits(409, "Your collections are full.");
+      store.getState().editTracks(study.id, [liver.id, kidney.id], recolored("#cc0000"));
+      await pause();
+      const failed = { state: "failed", message: "Your collections are full." };
+      expect(store.getState().edits).toEqual({ [liver.id]: failed, [kidney.id]: failed });
+      expect(store.getState().notice).toMatchObject({ message: failed.message, severity: "error" });
+      // A refresh, as after the failure, keeps showing it.
+      await store.getState().load();
+      expect(colors(store.getState().collections[0])).toEqual(["#cc0000", "#cc0000"]);
+
+      store.getState().revertEdits([kidney.id]);
+      expect(colors(store.getState().collections[0])).toEqual(["#cc0000", "#2266aa"]);
+      await store.getState().retryEdits([liver.id]);
+      expect(store.getState().edits).toEqual({});
+      expect(colors(store.getState().collections[0])).toEqual(["#cc0000", "#2266aa"]);
+      expect(server.editRequests.map((edits) => edits.length)).toEqual([2, 1]);
+    });
+
+    it("refuses only the tracks over the limit on one track, saving the others", async () => {
+      const store = await loadedStore();
+      store.getState().editTracks(study.id, [liver.id, kidney.id], (entry, id) => ({
+        ...entry,
+        metadata: { Notes: id === liver.id ? "x".repeat(maxTrackMetadataBytes) : "short" },
+      }));
+      await pause();
+      expect(server.editRequests).toEqual([
+        [{ trackId: kidney.id, change: { metadata: { set: { Notes: "short" } } } }],
+      ]);
+      expect(store.getState().edits).toEqual({
+        [liver.id]: { state: "failed", message: expect.stringContaining("metadata is limited") },
+      });
+    });
+
+    it("keeps an edit made while another saves, and saves it next", async () => {
+      const store = await loadedStore();
+      const release = server.holdEdits();
+      store.getState().editTracks(study.id, [liver.id], recolored("#cc0000"));
+      await pause();
+      // Back to the color before the save, which still has to be saved over it.
+      store.getState().editTracks(study.id, [liver.id], recolored(liver.entry.base.color));
+      await pause();
+      expect(server.editRequests).toHaveLength(1);
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(server.editRequests).toHaveLength(2);
+      expect(colors(store.getState().collections[0])).toEqual(["#2266aa", "#2266aa"]);
+      expect(store.getState().edits).toEqual({});
+      await store.getState().load();
+      expect(colors(store.getState().collections[0])).toEqual(["#2266aa", "#2266aa"]);
+    });
+
+    it("saves an edit just made before removing its track, so restoring brings it back", async () => {
+      const store = await loadedStore();
+      store.getState().editTracks(study.id, [liver.id], renamed("Liver DNase"));
+      await store.getState().removeTracks(study.id, [liver.id]);
+      expect(store.getState().notice?.message).toBe("Removed Liver DNase from Liver study");
+      await store.getState().undo();
+      expect(titles(store.getState().collections[0])).toEqual(["Liver DNase", "Kidney peaks"]);
+    });
+
+    it("drops the edit of a track another tab removed", async () => {
+      const store = await loadedStore();
+      server.refuseEdits(404, "Track is not in Liver study");
+      server.setCollections([{ ...study, tracks: [kidney] }]);
+      store.getState().editTracks(study.id, [liver.id], recolored("#cc0000"));
+      await pause();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(titles(store.getState().collections[0])).toEqual(["Kidney peaks"]);
+      expect(store.getState().edits).toEqual({});
+    });
   });
 });

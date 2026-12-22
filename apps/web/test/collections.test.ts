@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -15,6 +15,8 @@ import {
   maxCollectionTrackBytes,
   maxCollectionTracks,
   maxTracksPerRequest,
+  type TrackChange,
+  type TrackEdit,
   type TrackEntry,
 } from "../features/collections/schema";
 import { readLibraryCollection } from "../features/collections/library";
@@ -37,6 +39,7 @@ const entry = (title: string, color = "#2266aa"): TrackEntry => ({
   metadata: { Assay: "DNase-seq" },
 });
 const track = (title: string) => ({ entry: entry(title) });
+const edit = (trackId: string, change: TrackChange): TrackEdit => ({ trackId, change });
 const titles = (tracks: { entry: TrackEntry }[]) => tracks.map(({ entry }) => entry.base.title);
 
 describe.skipIf(!testServerUrl)("collections", () => {
@@ -88,8 +91,8 @@ describe.skipIf(!testServerUrl)("collections", () => {
     const { added } = await alice().addTracks(first.id, { tracks: [track("Liver")] });
     await alice().copyTracks(first.id, { to: second.id, trackIds: [first.tracks[0].id] });
 
-    const edited = await alice().editTrack(first.id, first.tracks[0].id, {
-      entry: entry("Liver", "#cc0000"),
+    const edited = await alice().editTracks(first.id, {
+      edits: [edit(first.tracks[0].id, { base: { color: "#cc0000" } })],
     });
 
     expect(edited.tracks).toEqual([
@@ -99,6 +102,78 @@ describe.skipIf(!testServerUrl)("collections", () => {
     const [, copy] = (await alice().list("hg38")).collections;
     expect(copy.tracks).toEqual([{ id: expect.any(String), entry: entry("Liver") }]);
     expect(copy.tracks[0].id).not.toBe(first.tracks[0].id);
+  });
+
+  it("changes only the fields an edit names, on every track it names, at once or not at all", async () => {
+    const study = await alice().create({
+      assembly: "hg38",
+      name: "Study",
+      tracks: [track("Liver"), track("Kidney"), track("Heart")],
+    });
+    const [liver, kidney, heart] = study.tracks;
+
+    // A field renamed on two tracks, one also changing type, as another tab colors the first.
+    await alice().editTracks(study.id, {
+      edits: [edit(liver.id, { base: { color: "#cc0000" } })],
+    });
+    const { tracks } = await alice().editTracks(study.id, {
+      edits: [
+        edit(kidney.id, {
+          type: "dynseq",
+          base: { title: "Kidney scores" },
+          config: { set: { twoBitUrl: "https://example.org/hg38.2bit" } },
+          metadata: { set: { Method: "DNase-seq" }, remove: ["Assay"] },
+        }),
+        edit(liver.id, { metadata: { set: { Method: "DNase-seq" }, remove: ["Assay"] } }),
+      ],
+    });
+
+    const metadata = { Method: "DNase-seq" };
+    expect(tracks).toEqual([
+      { id: liver.id, entry: { ...entry("Liver", "#cc0000"), metadata } },
+      {
+        id: kidney.id,
+        entry: {
+          type: "dynseq",
+          base: { ...entry("Kidney").base, title: "Kidney scores" },
+          config: { ...entry("Kidney").config, twoBitUrl: "https://example.org/hg38.2bit" },
+          metadata,
+        },
+      },
+      heart,
+    ]);
+
+    // One refused edit keeps the rest from being saved.
+    await expect(
+      alice().editTracks(study.id, {
+        edits: [
+          edit(heart.id, { base: { height: 99 } }),
+          edit(liver.id, { metadata: { set: { Notes: "x".repeat(maxTrackMetadataBytes) } } }),
+        ],
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect((await alice().list("hg38")).collections[0].tracks).toEqual(tracks);
+  });
+
+  it("edits every track of a full collection in one request", async () => {
+    const titled = (from: number, length: number) =>
+      Array.from({ length }, (_, index) => track(`Track ${from + index}`));
+    const { id } = await alice().create({ assembly: "hg38", name: "Full", tracks: titled(0, 200) });
+    await alice().addTracks(id, { tracks: titled(200, 200) });
+    const { collection } = await alice().addTracks(id, { tracks: titled(400, 100) });
+    expect(collection.tracks).toHaveLength(maxCollectionTracks);
+
+    const { tracks } = await alice().editTracks(id, {
+      edits: collection.tracks.map((each) => edit(each.id, { base: { height: 20 } })),
+    });
+    expect(tracks.map((each) => each.entry.base)).toEqual(
+      collection.tracks.map((each) => ({ ...each.entry.base, height: 20 })),
+    );
+    // The size of each track, which the account's limit counts, follows the edit.
+    const [{ held }] = await db
+      .select({ held: sql<number>`sum(bytes)`.mapWith(Number) })
+      .from(collectionTracksTable);
+    expect(held).toBe(tracks.reduce((sum, each) => sum + entryBytes(each.entry), 0));
   });
 
   it("saves a copy of a Library track like any other track, keeping no link to the Library", async () => {
@@ -215,7 +290,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
       () => bob().rename(mine.id, { name: "Taken" }),
       () => bob().remove(mine.id),
       () => bob().addTracks(mine.id, { tracks: [track("Kidney")] }),
-      () => bob().editTrack(mine.id, liver, { entry: entry("Taken") }),
+      () => bob().editTracks(mine.id, { edits: [edit(liver, { base: { title: "Taken" } })] }),
       () => bob().removeTracks(mine.id, { trackIds: [liver] }),
       () => bob().copyTracks(mine.id, { to: other.id, trackIds: [liver] }),
       () => bob().moveTracks(other.id, { to: mine.id, trackIds: [liver] }),
@@ -272,8 +347,18 @@ describe.skipIf(!testServerUrl)("collections", () => {
       alice().saveTracks({ assembly: "hg38", tracks: [{ entry: notes }] }),
     ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     await expect(
-      alice().editTrack(study.id, study.tracks[0].id, { entry: longUrl }),
+      alice().editTracks(study.id, {
+        edits: [edit(study.tracks[0].id, { config: { set: longUrl.config } })],
+      }),
     ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      alice().editTracks(study.id, {
+        edits: [edit(study.tracks[0].id, { metadata: { set: notes.metadata } })],
+      }),
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      message: expect.stringContaining("metadata"),
+    });
 
     const { collections } = await alice().list("hg38");
     expect(collections.map(({ name, tracks }) => [name, titles(tracks)])).toEqual([
@@ -318,9 +403,11 @@ describe.skipIf(!testServerUrl)("collections", () => {
     await expect(
       alice().copyTracks(first.id, { to: second.id, trackIds: [held.tracks[0].id] }),
     ).rejects.toMatchObject(refused);
-    await expect(alice().editTrack(first.id, small.id, largest("Small"))).rejects.toMatchObject(
-      refused,
-    );
+    await expect(
+      alice().editTracks(first.id, {
+        edits: [edit(small.id, { config: { set: largest("Small").entry.config } })],
+      }),
+    ).rejects.toMatchObject(refused);
 
     // A move adds no bytes, a track that just fits is kept, and other accounts have their own room.
     await alice().moveTracks(first.id, { to: second.id, trackIds: [held.tracks[0].id] });
@@ -379,7 +466,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
         ],
       });
       for (const attempt of [
-        () => alice().editTrack(study.id, liver.id, { entry: entry("Edited") }),
+        () => alice().editTracks(study.id, { edits: [edit(liver.id, { base: { height: 20 } })] }),
         () => alice().copyTracks(study.id, { to: other.id, trackIds: [liver.id] }),
         () => alice().moveTracks(study.id, { to: other.id, trackIds: [liver.id] }),
       ])
@@ -391,7 +478,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
         () => alice().rename(study.id, { name: "Gone" }),
         () => alice().remove(study.id),
         () => alice().addTracks(study.id, { tracks: [track("Lung")] }),
-        () => alice().editTrack(study.id, kidney.id, { entry: entry("Edited") }),
+        () => alice().editTracks(study.id, { edits: [edit(kidney.id, { base: { height: 20 } })] }),
         () => alice().copyTracks(other.id, { to: study.id, trackIds: [] }),
       ])
         await expect(attempt()).rejects.toMatchObject({

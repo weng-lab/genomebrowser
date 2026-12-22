@@ -15,6 +15,8 @@ import {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { singleRecordBigBed } from "../fixtures/bigBed";
+import { serveRanges } from "../fixtures/rangeHost";
 
 const BulkBedSettings = bulkBedModule.settingsComponent!;
 
@@ -30,6 +32,9 @@ const initialConfig: BulkBedConfig = {
   ],
 };
 
+const bed9 = singleRecordBigBed(["a", "0", "+", "0", "0", "0"]);
+const updatedUrl = "https://example.test/updated.bb";
+
 let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 
@@ -39,6 +44,7 @@ afterEach(() => {
   container = undefined;
   root = undefined;
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("BulkBed settings", () => {
@@ -54,19 +60,15 @@ describe("BulkBed settings", () => {
     expect(gapInput().disabled).toBe(false);
   });
 
-  it("updates gap and dataset fields without losing unaffected draft values", () => {
-    vi.useFakeTimers();
+  it("updates gap and dataset fields without losing unaffected draft values", async () => {
+    serveRanges(() => bed9);
     const { updateTrack } = renderSettings();
 
     updateInput(gapInput(), "6.5");
     updateInput(rowInput(datasetRows()[1], "Name"), "Dataset B updated");
-    updateInput(rowInput(datasetRows()[0], "URL"), "DATASET_A_UPDATED_URL");
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    act(() =>
-      datasetRows()[0].querySelector<HTMLButtonElement>('button[aria-label="Set URL"]')?.click(),
-    );
+    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledTimes(2));
+    await enterUrl(datasetRows()[0], updatedUrl);
+    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledTimes(3));
 
     expect(updateTrack.mock.calls).toEqual([
       [{ config: { gap: 6.5 } }],
@@ -84,7 +86,7 @@ describe("BulkBed settings", () => {
         {
           config: {
             datasets: [
-              { name: "Dataset A", url: "DATASET_A_UPDATED_URL" },
+              { name: "Dataset A", url: updatedUrl },
               { name: "Dataset B updated", url: "DATASET_B_URL" },
             ],
           },
@@ -93,8 +95,8 @@ describe("BulkBed settings", () => {
     ]);
   });
 
-  it("does not replay accepted edits after restoring an earlier datasets reference", () => {
-    vi.useFakeTimers();
+  it("does not replay accepted edits after restoring an earlier datasets reference", async () => {
+    serveRanges(() => bed9);
     const baselineTrack = createBulkBedTrack(initialConfig);
     const advancedTrack = {
       ...baselineTrack,
@@ -112,30 +114,24 @@ describe("BulkBed settings", () => {
 
     renderControlledSettings(baselineTrack, updateTrack);
     updateInput(rowInput(datasetRows()[0], "Name"), "Accepted Dataset A");
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
+    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledOnce());
     renderControlledSettings(advancedTrack, updateTrack);
     renderControlledSettings(baselineTrack, updateTrack);
-    updateInput(rowInput(datasetRows()[0], "URL"), "RESTORED_C0_URL");
-    act(() =>
-      datasetRows()[0].querySelector<HTMLButtonElement>('button[aria-label="Set URL"]')?.click(),
-    );
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
+    await enterUrl(datasetRows()[0], updatedUrl);
+    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledTimes(2));
 
     expect(updateTrack).toHaveBeenLastCalledWith({
       config: {
         datasets: [
-          { name: "Dataset A", url: "RESTORED_C0_URL" },
+          { name: "Dataset A", url: updatedUrl },
           { name: "Dataset B", url: "DATASET_B_URL" },
         ],
       },
     });
   });
 
-  it("adds and removes datasets while retaining stable rows and one required dataset", () => {
+  it("adds and removes datasets while retaining stable rows and one required dataset", async () => {
+    serveRanges((url) => (url === updatedUrl ? bed9 : 404));
     const { trackStore } = renderSettings({
       ...initialConfig,
       datasets: [...initialConfig.datasets, { name: "Dataset C", url: "DATASET_C_URL" }],
@@ -150,15 +146,23 @@ describe("BulkBed settings", () => {
 
     click(addButton());
     expect(datasetNames()).toEqual(["Dataset A", "Dataset C", "Dataset 3"]);
-    expect(rowInput(datasetRows()[2], "URL").value).toBe("YOUR_URL_HERE");
     expect(datasetRows()[0]).toBe(firstRow);
     expect(datasetRows()[1]).toBe(lastRow);
 
-    expect(trackStore.getState().getTrack("bulkbed")?.config.datasets).toEqual([
-      { name: "Dataset A", url: "DATASET_A_URL" },
-      { name: "Dataset C", url: "DATASET_C_URL" },
-      { name: "Dataset 3", url: "YOUR_URL_HERE" },
-    ]);
+    // The track takes the new dataset only once it has a file to read.
+    const stored = () => trackStore.getState().getTrack("bulkbed")?.config.datasets;
+    await enterUrl(datasetRows()[2], "https://example.test/missing.bb");
+    await vi.waitFor(() => expect(datasetRows()[2].textContent).toContain("returned HTTP 404"));
+    expect(stored()).toHaveLength(2);
+    await enterUrl(datasetRows()[2], updatedUrl);
+    await vi.waitFor(() =>
+      expect(stored()).toEqual([
+        { name: "Dataset A", url: "DATASET_A_URL" },
+        { name: "Dataset C", url: "DATASET_C_URL" },
+        { name: "Dataset 3", url: updatedUrl },
+      ]),
+    );
+    expect(addButton().disabled).toBe(false);
 
     click(removeButton(datasetRows()[2]));
     click(removeButton(datasetRows()[1]));
@@ -166,16 +170,8 @@ describe("BulkBed settings", () => {
     expect(removeButton(datasetRows()[0]).disabled).toBe(true);
   });
 
-  it("keeps both datasets added before a rerender", () => {
-    renderSettings();
-    act(() => {
-      addButton().click();
-      addButton().click();
-    });
-    expect(datasetNames()).toEqual(["Dataset A", "Dataset B", "Dataset 3", "Dataset 4"]);
-  });
-
-  it("keeps the existing datasets when adding or removing one is rejected", () => {
+  it("keeps the existing datasets when adding or removing one is rejected", async () => {
+    serveRanges(() => bed9);
     const reject = vi.fn<(update: TrackUpdate<BulkBedConfig, BulkBedRect>) => TrackMutationResult>(
       () => ({ ok: false, code: "INVALID_TRACK", error: "Update rejected" }),
     );
@@ -183,8 +179,12 @@ describe("BulkBed settings", () => {
     click(removeButton(datasetRows()[0]));
     expect(datasetNames()).toEqual(["Dataset A", "Dataset B"]);
     click(addButton());
+    await enterUrl(datasetRows()[2], updatedUrl);
+    await vi.waitFor(() => expect(reject).toHaveBeenCalledTimes(2));
+    // The dataset being added stays, saying why, until it's cancelled.
+    expect(datasetRows()[2].textContent).toContain("Update rejected");
+    click(datasetRows()[2].querySelector<HTMLElement>('[aria-label="Cancel dataset 3"]')!);
     expect(datasetNames()).toEqual(["Dataset A", "Dataset B"]);
-    expect(reject).toHaveBeenCalledTimes(2);
   });
 
   it("preserves invalid drafts through controlled prop reconciliation", () => {
@@ -419,6 +419,15 @@ function updateInput(input: HTMLInputElement, value: string) {
   act(() => {
     valueSetter.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+/** Types a dataset's URL and presses Enter, which checks its file at once. */
+async function enterUrl(row: HTMLElement, url: string) {
+  const input = rowInput(row, "URL");
+  updateInput(input, url);
+  await act(async () => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
   });
 }
 

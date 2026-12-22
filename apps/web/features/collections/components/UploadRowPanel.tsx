@@ -3,7 +3,12 @@
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import { TrackMetadataEditor, metadataRows, type TrackMetadataRow } from "@weng-lab/genomebrowser";
+import {
+  TrackMetadataEditor,
+  metadataRows,
+  type TrackMetadataRow,
+  type TrackMutationResult,
+} from "@weng-lab/genomebrowser";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { SettingsPaneTheme } from "../../browser/components/SettingsPane";
@@ -27,13 +32,20 @@ import {
   type UrlTrackType,
 } from "../../browser/urlTrackTypes";
 import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
-import { invalidMetadata, rowStatus, rowType, type RowEdit, type UploadRow } from "../uploadRows";
+import type { RowStatus } from "../tableRows";
+import { entryTrack, type RowEdit, type SettingsUpdate } from "../trackEdits";
+import { invalidMetadata, rowEntry, rowStatus, rowType, type UploadRow } from "../uploadRows";
+import { RowPanel } from "./RowPanel";
+import { TrackSettingsForm } from "./TrackSettingsForm";
 
 type UploadRowPanelProps = {
   row: UploadRow;
   assembly: string;
-  disabled: boolean;
+  /** How many other tracks of its type are selected with it, once they're checked. */
+  others: number;
   onEdit: (edit: RowEdit) => void;
+  /** Makes a change from the type's settings form, to the other selected tracks too when `all`. */
+  onUpdate: (update: SettingsUpdate, all: boolean) => TrackMutationResult;
   /** Takes the metadata editor's rows, whether or not they can all be stored yet. */
   onFields: (fields: TrackMetadataRow[]) => void;
   /** Checks the row's files again, as after a host's outage. */
@@ -41,15 +53,17 @@ type UploadRowPanelProps = {
 };
 
 /**
- * Every setting of one track being added, below its row: its type, each file it reads by name,
- * BigBed's columns, and its metadata. A file whose check failed shows why under its field. Empty
- * fields leave the choice to the files or the type.
+ * Every setting of one track being added, below its row: its type, each file it reads by name, and
+ * BigBed's columns, then the type's own settings once its files are checked, and its metadata. A
+ * file whose check failed shows why under its field. Empty fields leave the choice to the files or
+ * the type. The files stay in fields of this panel's own, as a row can hold a URL that fails.
  */
 export function UploadRowPanel({
   row,
   assembly,
-  disabled,
+  others,
   onEdit,
+  onUpdate,
   onFields,
   onRetry,
 }: UploadRowPanelProps) {
@@ -60,18 +74,30 @@ export function UploadRowPanel({
   const type = rowType(row);
   const header = useHeaderPreset(request.url ?? "", assembly, type === "bigbed");
   const preset = request.bedSchema ?? (header === "reading" ? undefined : header);
+  // The same track until the row changes, as a form drops what's typed for a new one.
+  const track = useMemo(() => {
+    const entry = rowEntry(row);
+    return entry && entryTrack(entry, row.id);
+  }, [row]);
   return (
-    <Box
-      sx={{
-        px: 2,
-        py: 1.5,
-        display: "flex",
-        flexDirection: "column",
-        gap: 1.5,
-        bgcolor: "action.hover",
-        borderBottom: 1,
-        borderColor: "divider",
-      }}
+    <RowPanel
+      settings={
+        track && (
+          <TrackSettingsForm
+            track={track}
+            typeLabel={type ? urlTrackTypeLabels[type] : track.type}
+            others={others}
+            showSources={false}
+            onUpdate={onUpdate}
+          />
+        )
+      }
+      metadata={
+        // In the settings pane's look, as a heading over its rows with room for their labels.
+        <SettingsPaneTheme>
+          <TrackMetadataEditor value={row.fields ?? stored} onChange={onFields} />
+        </SettingsPaneTheme>
+      }
     >
       <Box
         sx={{
@@ -81,13 +107,12 @@ export function UploadRowPanel({
           alignItems: "start",
         }}
       >
-        <TypeField request={request} disabled={disabled} onEdit={onEdit} />
+        <TypeField request={request} onEdit={onEdit} />
         {type === "bigbed" ? (
           <SelectField<BigBedPreset | "">
             native
             label="BED columns"
             value={request.bedSchema ?? ""}
-            disabled={disabled}
             emptyOption={headerChoice(header)}
             options={bigBedPresetSchema.options.map((value) => ({ value, label: value }))}
             onChange={(value) => onEdit({ bedSchema: value || undefined })}
@@ -100,7 +125,6 @@ export function UploadRowPanel({
           type={type}
           assembly={assembly}
           failed={status.kind === "error" ? status : undefined}
-          disabled={disabled}
           onEdit={onEdit}
         />
       </Box>
@@ -109,30 +133,41 @@ export function UploadRowPanel({
           {colorEffect(type, preset)}
         </Typography>
       )}
-      {/* In the settings pane's look, as a heading over its rows with room for their labels. */}
-      <SettingsPaneTheme>
-        <TrackMetadataEditor value={row.fields ?? stored} disabled={disabled} onChange={onFields} />
-      </SettingsPaneTheme>
       {status.kind === "error" && (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          {/* A failed file's field, or a metadata field, says why already. */}
-          <Typography variant="body2" color="error" sx={{ flexGrow: 1 }}>
-            {status.file === undefined && status.code !== invalidMetadata && status.message}
-            {status.libraryTrack?.href && (
-              <>
-                {" "}
-                <Link href={status.libraryTrack.href} target="_blank" rel="noopener noreferrer">
-                  Open {status.libraryTrack.title} in Library
-                </Link>
-              </>
-            )}
-          </Typography>
-          {row.check.state === "failed" && (
-            <Button size="small" variant="secondary" disabled={disabled} onClick={onRetry}>
-              Check again
-            </Button>
-          )}
-        </Box>
+        <Problem status={status} onRetry={row.check.state === "failed" ? onRetry : undefined} />
+      )}
+    </RowPanel>
+  );
+}
+
+/** Why the row can't be added, less what a field says already, and a way to check it again. */
+function Problem({
+  status,
+  onRetry,
+}: {
+  status: Extract<RowStatus, { kind: "error" }>;
+  onRetry: (() => void) | undefined;
+}) {
+  const { code, message, file, libraryTrack } = status;
+  // A failed file's field, or a metadata field, says why under it.
+  const inField = file !== undefined || code === invalidMetadata;
+  return (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+      <Typography variant="body2" color="error" sx={{ flexGrow: 1 }}>
+        {!inField && message}
+        {libraryTrack?.href && (
+          <>
+            {" "}
+            <Link href={libraryTrack.href} target="_blank" rel="noopener noreferrer">
+              Open {libraryTrack.title} in Library
+            </Link>
+          </>
+        )}
+      </Typography>
+      {onRetry && (
+        <Button size="small" variant="secondary" onClick={onRetry}>
+          Check again
+        </Button>
       )}
     </Box>
   );
@@ -141,11 +176,9 @@ export function UploadRowPanel({
 /** The track's type, or the choice the files make. */
 function TypeField({
   request,
-  disabled,
   onEdit,
 }: {
   request: TrackRequest;
-  disabled: boolean;
   onEdit: (edit: RowEdit) => void;
 }) {
   const inferred = request.type === undefined ? requestType(request) : undefined;
@@ -154,7 +187,6 @@ function TypeField({
       native
       label="Type"
       value={request.type ?? ""}
-      disabled={disabled}
       emptyOption={inferred ? `From the files: ${urlTrackTypeLabels[inferred]}` : "Choose a type"}
       options={urlTrackTypeSchema.options.map((value) => ({
         value,
@@ -175,14 +207,12 @@ function FileFields({
   type,
   assembly,
   failed,
-  disabled,
   onEdit,
 }: {
   request: TrackRequest;
   type: UrlTrackType | undefined;
   assembly: string;
   failed: { message: string; file?: RequestFile } | undefined;
-  disabled: boolean;
   onEdit: (edit: RowEdit) => void;
 }) {
   const files = request.files ?? {};
@@ -202,7 +232,6 @@ function FileFields({
           <FileField
             label="URL"
             url={request.url}
-            disabled={disabled}
             problem={problem("url")}
             onChange={(url) => onEdit({ url })}
           />
@@ -220,7 +249,6 @@ function FileFields({
             label={`${trackFileLabels[name]} (${name})`}
             placeholder={filePlaceholder(name, type, assembly)}
             url={files[name]}
-            disabled={disabled}
             problem={problem(name)}
             onChange={(url) => onEdit({ files: { [name]: url } })}
           />
@@ -239,7 +267,6 @@ function FileField({
   label,
   placeholder,
   url = "",
-  disabled,
   problem,
   onChange,
 }: {
@@ -247,7 +274,6 @@ function FileField({
   /** What leaving the field empty means, shown while it is. */
   placeholder?: string;
   url: string | undefined;
-  disabled: boolean;
   problem: string | undefined;
   onChange: (url: string | undefined) => void;
 }) {
@@ -258,7 +284,6 @@ function FileField({
       label={label}
       placeholder={placeholder}
       value={text}
-      disabled={disabled}
       error={problem !== undefined}
       helperText={problem}
       onChange={(event) => {
