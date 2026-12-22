@@ -354,7 +354,8 @@ function useSessionChoice(
     note: sending ? sessionNote(plan) : {},
     /** How many tracks it would add, leaving out the files it shows. */
     adding: plan?.adding ?? 0,
-    add: () => sessionTracks?.add(rows),
+    /** Adds the tracks, returning whether it did, as an agent can take control just before. */
+    add: () => sessionTracks?.add(rows) ?? false,
   };
 }
 
@@ -397,7 +398,12 @@ export function AddTracksDestination({
   async function add() {
     setAdding(notes);
     setError(undefined);
-    if (toSession.adding > 0) toSession.add();
+    // Before the collection, so a session that can't take them leaves every choice to make again.
+    if (toSession.adding > 0 && !toSession.add()) {
+      setAdding(undefined);
+      setError("The tracks couldn't be added to the session, so nothing was added.");
+      return;
+    }
     if (saving && picked.fresh > 0 && !(await picked.save())) {
       setAdding(undefined);
       setError(

@@ -8,6 +8,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
+import * as sessionLoading from "../features/collections/loadTracks";
 import type { Collection } from "../features/collections/schema";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
@@ -990,6 +991,29 @@ it("saves to a new collection, named in the last step", async () => {
   );
   // Only the collection was chosen.
   expect(added()).toEqual([]);
+});
+
+it("adds nothing and stays open when the session can't take the tracks after all", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  await openDialog();
+  await review(`${host}/a.bw`);
+  await click(button("Continue with 1 track"));
+  await click(checkbox("Save to a collection"));
+  const load = vi
+    .spyOn(sessionLoading, "loadTracks")
+    .mockReturnValueOnce({ ok: false, code: "TRACK_LIMIT", error: "The session is full." });
+  await click(button("Add 1 track"));
+  expect(load).toHaveBeenCalledOnce();
+  expect(dialog()!.textContent).toContain("so nothing was added");
+  expect(server.collections).toEqual([]);
+
+  // Both choices still stand, so adding again reaches both.
+  await click(button("Add 1 track"));
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  await vi.waitFor(() =>
+    expect(server.collections.map(({ tracks }) => tracks.length)).toEqual([1]),
+  );
+  expect(added()).toHaveLength(1);
 });
 
 it("saves to the collection again after the session took the tracks but the save failed", async () => {
