@@ -46,7 +46,7 @@ export function CcreClassProportions({
   const total = counts ? Object.values(counts).reduce((sum, count) => sum + count, 0) : 0;
 
   return (
-    <Stack component="section" aria-labelledby={heading} spacing={1}>
+    <Stack component="section" aria-labelledby={heading} spacing={1.5}>
       <Typography id={heading} variant="subtitle2" component="h3">
         {title}
       </Typography>
@@ -82,7 +82,7 @@ export function CcreClassProportions({
                   display: "flex",
                   flexWrap: "wrap",
                   columnGap: 2,
-                  rowGap: 0.5,
+                  rowGap: 0.75,
                 }}
               >
                 {ccreClasses.map(
