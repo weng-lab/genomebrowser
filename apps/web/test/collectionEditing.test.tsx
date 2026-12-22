@@ -55,8 +55,8 @@ const regions = (title: string, metadata?: TrackMetadata): TrackEntry => ({
   ...(metadata && { metadata }),
 });
 
-/** Opens the page on a collection of these tracks. */
-async function openCollection(entries: TrackEntry[]) {
+/** Opens the page on a collection of these tracks, beside an empty one when `other` names it. */
+async function openCollection(entries: TrackEntry[], other?: string) {
   const now = new Date();
   server.collections = [
     {
@@ -68,6 +68,19 @@ async function openCollection(entries: TrackEntry[]) {
       createdAt: now,
       updatedAt: now,
     },
+    ...(other
+      ? [
+          {
+            id: crypto.randomUUID(),
+            assembly: "hg38",
+            name: other,
+            isDefault: false,
+            tracks: [],
+            createdAt: now,
+            updatedAt: now,
+          },
+        ]
+      : []),
   ];
   route.reset(`/collections/${collectionId}`);
   await act(async () => root!.render(<WorkspaceApp />));
@@ -260,6 +273,30 @@ it("changes a track's type to another that reads its file, bringing each type's 
   // Back again, it has the settings it had, without an Undo.
   await chooseInCell(0, "type", "Regions");
   await vi.waitFor(() => expect(saved(0)).toEqual(regions("peaks", { Tissue: "Liver" })));
+});
+
+it("moves and copies no track while its type was refused", async () => {
+  server.files.set(`${host}/peaks.bb`, bigBedWithColumns(10, 9));
+  await openCollection([regions("peaks"), signal("liver")], "Heart study");
+  await chooseInCell(0, "type", "Gene annotation");
+  await vi.waitFor(() => expect(titles()[0]).toBe("peaksType not changed"));
+
+  for (const [transfer, done] of [
+    ["Move to collection", "moved"],
+    ["Copy to collection", "copied"],
+  ]) {
+    await select(0);
+    await click(button(transfer));
+    await vi.waitFor(() => expect(menuItem("Heart study")).toBeDefined());
+    await click(menuItem("Heart study"));
+    await vi.waitFor(() =>
+      expect(text()).toContain(
+        `peaks has a change that isn’t saved, so nothing was ${done}. Try again or revert it first.`,
+      ),
+    );
+  }
+  expect(titles()).toEqual(["peaksType not changed", "liver"]);
+  expect(server.collections[1].tracks).toEqual([]);
 });
 
 it("keeps an edit the server refuses on its row, to try again or revert, and warns before leaving", async () => {

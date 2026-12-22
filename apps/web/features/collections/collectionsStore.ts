@@ -113,7 +113,10 @@ export type CollectionsState = {
   revertEdits(trackIds: readonly string[]): void;
   /** Move tracks to Recently deleted, which the notice's Undo takes back. */
   removeTracks(collectionId: string, trackIds: string[]): Promise<void>;
-  /** Copy tracks to the end of a collection, which may be the same one. */
+  /**
+   * Copy tracks to the end of a collection, which may be the same one. Neither this nor a move
+   * does anything while one of the tracks has an edit that can't be saved.
+   */
   copyTracks(from: string, to: string, trackIds: string[]): Promise<void>;
   /** Move tracks to the end of another collection. */
   moveTracks(from: string, to: string, trackIds: string[]): Promise<void>;
@@ -156,6 +159,15 @@ type Edit = {
 const saveDelayMs = 400;
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/**
+ * Why tracks weren't copied or moved: the server doesn't have what some of them show, so it would
+ * be lost.
+ */
+export const unsavedMessage = (titles: readonly string[], action: "copied" | "moved") =>
+  titles.length === 1
+    ? `${titles[0]} has a change that isn’t saved, so nothing was ${action}. Try again or revert it first.`
+    : `${titles.length} tracks have changes that aren’t saved, so nothing was ${action}. Try again or revert them first.`;
 
 /**
  * The user's collections for one assembly, shared by every view in the tab, and the operations
@@ -245,6 +257,25 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       const save = sendEdits(collectionId).finally(() => saves.delete(collectionId));
       saves.set(collectionId, save);
       await save;
+    }
+
+    /**
+     * Save the edits of tracks about to be copied or moved, as the server does either with what
+     * it has. Returns whether it has them all, and reports it when it doesn't.
+     */
+    async function saveBefore(
+      action: "copied" | "moved",
+      collectionId: string,
+      trackIds: readonly string[],
+    ) {
+      await saveEdits(collectionId);
+      const titles = trackIds.flatMap((id) => {
+        const track = edits.has(id) && findTrack(collectionId, id);
+        return track ? [withEdit(track).entry.base.title] : [];
+      });
+      if (titles.length === 0) return true;
+      await get().announce(unsavedMessage(titles, action), { severity: "error" });
+      return false;
     }
 
     async function sendEdits(collectionId: string) {
@@ -610,7 +641,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         ),
 
       async copyTracks(from, to, trackIds) {
-        await saveEdits(from);
+        if (!(await saveBefore("copied", from, trackIds))) return;
         const label = labelOf(from, trackIds);
         try {
           const { collection: target, added } = await client.copyTracks(from, to, trackIds);
@@ -624,7 +655,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       },
 
       async moveTracks(from, to, trackIds) {
-        await saveEdits(from);
+        if (!(await saveBefore("moved", from, trackIds))) return;
         const label = labelOf(from, trackIds);
         try {
           const moved = await client.moveTracks(from, to, trackIds);

@@ -9,6 +9,7 @@ import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { MoreActionsButton } from "../../../shared/ui/MoreActionsButton";
 import { libraryTableRow, saved, savedTableRow } from "../collectionRows";
 import { useCollections } from "../CollectionsProvider";
+import { unsavedMessage } from "../collectionsStore";
 import { addLabel, type SessionTracks } from "../sessionTracks";
 import { tableFields, type TrackTableRow } from "../tableRows";
 import { useCollectionEdits } from "../useCollectionEdits";
@@ -101,10 +102,11 @@ function LibraryTracks(props: TracksProps) {
 }
 
 /** The tracks of one of the user's collections, each edit of which saves once edits pause. */
-function OwnTracks({ collectionId, ...props }: TracksProps & { collectionId: string }) {
-  const { apiRef, panelAnchor, tracks, rows, initialGrouping, selected, onSelect, empty } = props;
-  const edits = useCollectionEdits(collectionId, tracks);
+function OwnTracks({ collectionId, ...given }: TracksProps & { collectionId: string }) {
+  const edits = useCollectionEdits(collectionId, given.tracks);
   const { statuses, typeChanges } = edits;
+  const props = { ...given, actions: useSavedTypeActions(given.actions, typeChanges) };
+  const { apiRef, panelAnchor, tracks, rows, initialGrouping, selected, onSelect, empty } = props;
   const { sessionColumn, renderActions, menu } = useRowActions(props, collectionId);
   const tableRow = useCallback(
     (track: TrackRow) =>
@@ -190,6 +192,33 @@ function OwnTracks({ collectionId, ...props }: TracksProps & { collectionId: str
       {menu}
     </>
   );
+}
+
+/**
+ * The actions, less copying or moving a track to another collection while its type is changing or
+ * was refused, which the store doesn't know of and would leave behind.
+ */
+function useSavedTypeActions(
+  actions: TrackActions,
+  typeChanges: ReadonlyMap<string, unknown>,
+): TrackActions {
+  const announce = useCollections((state) => state.announce);
+  const settled = (tracks: readonly TrackRow[], action: "copied" | "moved") => {
+    const titles = tracks.flatMap(({ id, title }) => (typeChanges.has(id) ? [title] : []));
+    if (titles.length === 0) return true;
+    // oxlint-disable-next-line typescript/no-floating-promises -- Only shows a notice.
+    void announce(unsavedMessage(titles, action), { severity: "error" });
+    return false;
+  };
+  return {
+    ...actions,
+    copy(tracks, target) {
+      if (target.kind !== "collection" || settled(tracks, "copied")) actions.copy(tracks, target);
+    },
+    move(tracks, targetId) {
+      if (settled(tracks, "moved")) actions.move(tracks, targetId);
+    },
+  };
 }
 
 /** Selected rows a search hides stay selected, but actions take only the ones shown. */

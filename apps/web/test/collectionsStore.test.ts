@@ -174,7 +174,22 @@ function installCollectionsServer(collections: Collection[]) {
       if (waiting) await waiting;
       return answer;
     }
-    const [, id, action] = /^\/api\/collections\/([^/]+)(?:\/tracks\/(remove))?$/.exec(path) ?? [];
+    const [, id, action] =
+      /^\/api\/collections\/([^/]+)(?:\/tracks\/(remove|copy|move))?$/.exec(path) ?? [];
+    if (action === "copy" || action === "move") {
+      const { to, trackIds } = body as { to: string; trackIds: string[] };
+      const moving = action === "move";
+      const taken = collections
+        .find((each) => each.id === id)!
+        .tracks.filter((each) => trackIds.includes(each.id));
+      const given = moving ? taken : taken.map((each) => ({ ...each, id: crypto.randomUUID() }));
+      const from = update(id, (each) =>
+        moving ? { ...each, tracks: each.tracks.filter((track) => !taken.includes(track)) } : each,
+      );
+      const target = update(to, (each) => ({ ...each, tracks: [...each.tracks, ...given] }));
+      const ids = given.map((each) => each.id);
+      return json(moving ? { from, to: target, moved: ids } : { collection: target, added: ids });
+    }
     if (action === "remove") {
       const ids = body.trackIds as string[];
       const permanently = body.permanently === true;
@@ -625,6 +640,48 @@ describe("collections store", () => {
       expect(store.getState().notice?.message).toBe("Removed Liver DNase from Liver study");
       await store.getState().undo();
       expect(titles(store.getState().collections[0])).toEqual(["Liver DNase", "Kidney peaks"]);
+    });
+
+    it("copies and moves no tracks while one has an edit that can't be saved", async () => {
+      const other = { ...study, id: crypto.randomUUID(), name: "Heart study", tracks: [heart] };
+      server.setCollections([study, other]);
+      const store = await loadedStore();
+      const { editTracks, copyTracks, moveTracks, revertEdits } = store.getState();
+      const both = [liver.id, kidney.id];
+      const shown = () => store.getState().collections.map(titles);
+      server.refuseEdits(409, "Your collections are full.");
+      editTracks(study.id, both, (entry, id) =>
+        id === liver.id ? renamed("Liver DNase")(entry) : recolored("#cc0000")(entry),
+      );
+
+      // Refused as the move saves it, with nothing moved and the edits still there.
+      await moveTracks(study.id, other.id, both);
+      expect(store.getState().notice).toMatchObject({
+        message:
+          "2 tracks have changes that aren’t saved, so nothing was moved. Try again or revert them first.",
+        severity: "error",
+      });
+      revertEdits([kidney.id]);
+      await copyTracks(study.id, other.id, both);
+      expect(store.getState().notice).toMatchObject({
+        message:
+          "Liver DNase has a change that isn’t saved, so nothing was copied. Try again or revert it first.",
+        severity: "error",
+      });
+      expect(shown()).toEqual([["Liver DNase", "Kidney peaks"], ["Heart DNase"]]);
+      expect(store.getState().edits).toMatchObject({ [liver.id]: { state: "failed" } });
+
+      // Another track's refused edit holds nothing back, and a move saves an edit that's waiting.
+      editTracks(study.id, [kidney.id], renamed("Kidney ATAC"));
+      await moveTracks(study.id, other.id, [kidney.id]);
+      expect(store.getState().notice?.message).toBe("Moved Kidney ATAC to Heart study");
+      expect(shown()).toEqual([["Liver DNase"], ["Heart DNase", "Kidney ATAC"]]);
+      revertEdits([liver.id]);
+      await copyTracks(study.id, other.id, [liver.id]);
+      expect(shown()).toEqual([
+        ["Liver enhancers"],
+        ["Heart DNase", "Kidney ATAC", "Liver enhancers"],
+      ]);
     });
 
     it("drops the edit of a track another tab removed", async () => {
