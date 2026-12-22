@@ -179,6 +179,8 @@ const fileSettings = new Set([
   "submissionUrl",
   "originalSourceUrl",
   "bedSchema",
+  // The files a BigWig layers over its own, and which of them it shows.
+  "signal",
 ]);
 
 // Settings that hold others, each of which a form edits on its own but sends with the rest of

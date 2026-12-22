@@ -86,6 +86,22 @@ describe("changing the other selected tracks of a type", () => {
     expect(updateForOther(regions, { config: { bedSchema: "bed9" } }, regions)).toBeUndefined();
   });
 
+  it("leaves a BigWig's layered signals on their own track", () => {
+    const layers = {
+      assembly: "hg38",
+      primary: { id: "liver", label: "Liver", color: "#2266aa" },
+      overlays: [
+        { id: "lung", label: "Lung", color: "#aa2266", url: "https://example.org/lung.bw" },
+      ],
+    };
+    const layered = { ...signal, config: { ...signal.config, signal: layers } };
+    const picked = { ...layers, selectedSources: ["lung"] };
+    expect(updateForOther(layered, { config: { signal: picked } }, signal)).toBeUndefined();
+    expect(
+      updateForOther(layered, { config: { signal: picked, smoothing: 2 } }, signal)?.config,
+    ).toEqual({ smoothing: 2 });
+  });
+
   it("carries only what changed of a group of settings, keeping the rest of each track's own", () => {
     const edited = { ...bam, config: { ...bam.config, coverage: { show: true, height: 40 } } };
     const other = { ...bam, config: { ...bam.config, coverage: { show: false, height: 90 } } };
