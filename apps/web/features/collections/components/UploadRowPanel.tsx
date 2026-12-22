@@ -222,7 +222,7 @@ function FileFields({
             url={files[name]}
             disabled={disabled}
             problem={problem(name)}
-            onChange={(url) => onEdit({ files: { ...files, [name]: url } })}
+            onChange={(url) => onEdit({ files: { [name]: url } })}
           />
         </Box>
       ))}

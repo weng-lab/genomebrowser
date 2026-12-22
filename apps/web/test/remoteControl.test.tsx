@@ -693,6 +693,8 @@ it("tells the agent which named file can't be read, or doesn't belong to the typ
   await addTracks([
     { url: `${dataHost}/signal.bw`, files: { twoBit: `${dataHost}/missing.2bit` } },
     { url: `${dataHost}/signal.bw`, type: "bigwig", files: { index: `${dataHost}/s.bai` } },
+    // Only BAM reads an index, but the file is still a BigBed.
+    { url: `${dataHost}/peaks.bb`, files: { index: `${dataHost}/s.bai` } },
     { url: `${dataHost}/signal.bw`, files: { cpgPlus: `${dataHost}/signal.bw` } },
     {},
     { url: `${dataHost}/signal.bw`, height: 10 },
@@ -705,6 +707,9 @@ it("tells the agent which named file can't be read, or doesn't belong to the typ
   expect(error).toContain("UNREACHABLE: The 2bit reference request returned HTTP 404.");
   expect(error).toContain(
     "INVALID_FILES: BigWig tracks read one file, so they have no index file.",
+  );
+  expect(error).toContain(
+    "INVALID_FILES: BigBed tracks read one file, so they have no index file.",
   );
   expect(error).toContain("INVALID_FILES: MethylC tracks have no main file.");
   expect(error).toContain(

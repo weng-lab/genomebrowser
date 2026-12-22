@@ -479,7 +479,8 @@ const namesList = (hasMain: boolean, others: readonly TrackFileName[]) =>
 /**
  * The type a request's files name when it gives none: the main file's extension's type, if it
  * reads every file named; otherwise the one type that reads them all, preferring one that reads
- * the main file's format, such as dynseq for a BigWig file with a `twoBit` reference.
+ * the main file's format, such as dynseq for a BigWig file with a `twoBit` reference. A type whose
+ * main file is another format isn't one, so a BigWig file with a BAM index is still a BigWig.
  */
 function inferType(main: URL | undefined, names: readonly TrackFileName[]) {
   const fromExtension = main && typeExtension(main)?.[1];
@@ -491,7 +492,9 @@ function inferType(main: URL | undefined, names: readonly TrackFileName[]) {
     (type) => fromExtension && mainFormats[type] === mainFormats[fromExtension],
   );
   if (sameFormat.length === 1) return sameFormat[0];
-  if (names.length > 0 && reads.length === 1) return reads[0];
+  const [only] = reads;
+  if (names.length > 0 && reads.length === 1 && !(fromExtension && typeFiles[only].main))
+    return only;
   // The extension's type, which then reports the files it doesn't read.
   return fromExtension;
 }

@@ -197,14 +197,15 @@ export type RowEdit = {
   /** Fields to set, or to remove with undefined. */
   metadata?: Record<string, TrackMetadata[string] | undefined>;
   url?: string | undefined;
-  files?: TrackFiles;
+  /** Files to set by name, or to remove with undefined. */
+  files?: { [Name in keyof TrackFiles]?: TrackFiles[Name] | undefined };
   bedSchema?: BigBedPreset | undefined;
 };
 
 /**
  * A request with an edit applied. An empty title follows the files again; a type or BED columns
- * set to undefined leave the choice to the files. Metadata fields merge in, and undefined removes
- * one. Choices that change the files make the row check them again.
+ * set to undefined leave the choice to the files. Named files and metadata fields merge in, and
+ * undefined removes one. Choices that change the files make the row check them again.
  */
 export function editRequest(request: TrackRequest, edit: RowEdit): TrackRequest {
   const { metadata: fields, ...rest } = edit;
@@ -216,7 +217,9 @@ export function editRequest(request: TrackRequest, edit: RowEdit): TrackRequest 
   }
   if ("files" in edit) {
     const files = Object.fromEntries(
-      Object.entries(edit.files ?? {}).filter(([, url]) => url !== undefined && url !== ""),
+      Object.entries({ ...request.files, ...edit.files }).filter(
+        ([, url]) => url !== undefined && url !== "",
+      ),
     );
     if (Object.keys(files).length > 0) next.files = files;
     else delete next.files;

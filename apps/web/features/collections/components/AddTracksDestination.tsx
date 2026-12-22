@@ -170,12 +170,6 @@ type AddTracksDestinationProps = {
   onClose: () => void;
 };
 
-/** The collection a choice names: one of the user's, or the default collection before it exists. */
-function chosenCollection(collections: readonly Collection[], choice: string) {
-  if (choice === newDefault) return collections.find(({ isDefault }) => isDefault);
-  return collections.find(({ id }) => id === choice);
-}
-
 /**
  * The collection chosen for the tracks, which starts as the target's, or the default collection:
  * what it has room for and leaves out, and saving to it.
@@ -184,14 +178,15 @@ function useCollectionChoice(target: AddTracksTarget, entries: readonly TrackEnt
   const collections = useCollections((state) => state.collections);
   const addTracks = useCollections((state) => state.addTracks);
   const createCollection = useCollections((state) => state.createCollection);
-  const [choice, setChoice] = useState(
-    () =>
-      (target.kind === "collection" ? target.id : undefined) ??
-      collections.find(({ isDefault }) => isDefault)?.id ??
-      newDefault,
-  );
+  const [chosen, setChoice] = useState(target.kind === "collection" ? target.id : undefined);
+  // The collections can load, or gain or lose the one chosen, while this step is open.
+  const offered = chosen === newCollection || collections.some(({ id }) => id === chosen);
+  const choice =
+    chosen !== undefined && offered
+      ? chosen
+      : (collections.find(({ isDefault }) => isDefault)?.id ?? newDefault);
   const [newName, setNewName] = useState("");
-  const collection = chosenCollection(collections, choice);
+  const collection = collections.find(({ id }) => id === choice);
   const name =
     choice === newCollection ? "the new collection" : (collection?.name ?? defaultCollectionName);
   const fresh = newEntries(entries, collection);

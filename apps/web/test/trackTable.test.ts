@@ -119,11 +119,12 @@ it.each([
     ],
   },
   {
-    read: "methylC's colors by channel, as hex or R,G,B, separated by spaces, commas, or lines",
+    read: "methylC's colors by channel, as hex or R,G,B with or without spaces, separated by spaces, commas, or lines",
     text: [
       row("URL", "Color"),
       row(`cpgPlus=${host}/c.bw`, "CpG=#648BD8 depth=82,82,82"),
       row(`cpgPlus=${host}/c.bw`, '"chg=#ff944d,chh=255,0,255\ndepth=#525252"'),
+      row(`cpgPlus=${host}/c.bw`, "cpg=255, 0, 0 chg=0, 128, 0, depth=#525252"),
     ].join("\n"),
     tracks: [
       {
@@ -138,6 +139,13 @@ it.each([
         request: {
           files: { cpgPlus: `${host}/c.bw` },
           colors: { chg: "#ff944d", chh: "#ff00ff", depth: "#525252" },
+        },
+      },
+      {
+        line: 4,
+        request: {
+          files: { cpgPlus: `${host}/c.bw` },
+          colors: { cpg: "#ff0000", chg: "#008000", depth: "#525252" },
         },
       },
     ],

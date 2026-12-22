@@ -1043,6 +1043,35 @@ it("saves to a new collection, named in the last step", async () => {
   expect(added()).toEqual([]);
 });
 
+it("chooses the default collection once the collections load, as when they're slow", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  server.collections = [collection("Liver study", []), collection("My tracks", [], true)];
+  const answer = globalThis.fetch;
+  const loading = Promise.withResolvers<void>();
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : input.toString();
+    if (url.includes("/api/collections?")) await loading.promise;
+    return answer(input, init);
+  });
+  await openDialog();
+  await review(`${host}/a.bw`);
+  await click(button("Continue with 1 track"));
+  expect(checkbox("Save to a collection").disabled).toBe(true);
+
+  await act(async () => loading.resolve());
+  await vi.waitFor(() => expect(checkbox("Save to a collection").disabled).toBe(false));
+  await click(checkbox("Save to a collection"));
+  expect(dialog()!.querySelector('[role="combobox"]')?.textContent).toBe("My tracks");
+  await click(button("Add 1 track"));
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  expect(server.collections.map(({ name, tracks }) => [name, tracks.length])).toEqual(
+    expect.arrayContaining([
+      ["Liver study", 0],
+      ["My tracks", 1],
+    ]),
+  );
+});
+
 it("adds nothing and stays open when the session can't take the tracks after all", async () => {
   server.files.set(`${host}/a.bw`, bigWig);
   await openDialog();

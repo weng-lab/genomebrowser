@@ -240,9 +240,9 @@ function readRow(row: readonly string[], columns: readonly (Column | undefined)[
 
 const channels = methylCChannelSchema.options;
 const channelNames = new Map<string, MethylCChannel>(channels.map((name) => [name, name]));
-// Channel colors are separated by whitespace, or by a comma before a channel's name, so R,G,B
-// colors keep theirs.
-const channelSeparator = new RegExp(String.raw`\s+|,\s*(?=(?:${channels.join("|")})=)`, "i");
+// Channel colors are separated by whitespace or commas before a name and its `=`, so R,G,B colors
+// keep theirs.
+const channelSeparator = /[\s,]+(?=\w+=)/;
 
 /**
  * A `Color` cell's color, `#RRGGBB` or `R,G,B`; or methylC's colors by channel, as
