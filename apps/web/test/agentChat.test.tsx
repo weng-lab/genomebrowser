@@ -254,6 +254,69 @@ describe.skipIf(!available)("Eve agent chat", () => {
     expect(await command).toEqual({ ok: true, value: { held: true } });
   }, 70_000);
 
+  it("asks before a removal as the user's setting says, and the server runs it only once approved", async () => {
+    const trackIds = async () =>
+      (await authorization!.loadSession("user_alice", sessionId)).snapshot.tracks.map(
+        ({ base }) => base.id,
+      );
+    const button = (label: string) =>
+      [...document.querySelectorAll("button")].find((element) => element.textContent === label);
+    const answer = async (label: string) => {
+      const found = await vi.waitFor(
+        () => {
+          const element = button(label);
+          if (!element || element.disabled) throw new Error(`Waiting for ${label}`);
+          return element;
+        },
+        { timeout: 30_000 },
+      );
+      await act(async () => found.click());
+    };
+    // The run is over once its question is answered and the message box takes messages again.
+    const finished = async () => {
+      await act(async () => {
+        await vi.waitFor(
+          () => {
+            expect(button("Approve")).toBeUndefined();
+            expect(document.querySelector("textarea:not([aria-hidden])")).not.toBeNull();
+            expect(
+              document.querySelector<HTMLTextAreaElement>("textarea:not([aria-hidden])")!.disabled,
+            ).toBe(false);
+          },
+          { timeout: 30_000 },
+        );
+      });
+    };
+    expect(await trackIds()).toContain("signal");
+
+    try {
+      await authorization!.setAgentRemovals("user_alice", "ask");
+      probe = await renderWithProbe(
+        <AgentChat sessionId={sessionId} signal={lifetime.signal} connected />,
+      );
+      await send("remove signal");
+      await act(async () => {
+        await vi.waitFor(
+          () => expect(document.body.textContent).toContain("Remove 1 track from this session?"),
+          { timeout: 30_000 },
+        );
+      });
+      // Nothing is removed while the user hasn't answered, and the message box waits for a button.
+      expect(await trackIds()).toContain("signal");
+      expect(document.body.textContent).toContain("Approve or deny the request above");
+      await answer("Deny");
+      await finished();
+      expect(await trackIds()).toContain("signal");
+
+      await send("remove signal");
+      await answer("Approve");
+      await finished();
+      expect(await trackIds()).not.toContain("signal");
+    } finally {
+      await authorization!.setAgentRemovals("user_alice", "ask");
+    }
+  }, 120_000);
+
   it("Stop cancels a command across Eve's real MCP connection", async () => {
     probe = await renderWithProbe(
       <AgentChat sessionId={sessionId} signal={lifetime.signal} connected />,

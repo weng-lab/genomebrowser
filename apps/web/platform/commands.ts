@@ -54,6 +54,12 @@ export type CommandBase<
    * `longestCommandMs`.
    */
   timeoutMs?: number;
+  /**
+   * Whether the command removes something of the user's, such as session tracks or a collection.
+   * The account's Agent removals setting decides whether it runs, and MCP clients see it as
+   * destructive.
+   */
+  removes?: boolean;
 };
 
 /**

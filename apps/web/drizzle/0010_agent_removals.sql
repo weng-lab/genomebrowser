@@ -1,0 +1,1 @@
+ALTER TABLE "account_settings" ADD COLUMN "agent_removals" text DEFAULT 'ask' NOT NULL;

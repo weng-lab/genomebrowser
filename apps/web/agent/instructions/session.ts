@@ -1,30 +1,5 @@
 import { defineDynamic, defineInstructions } from "eve/instructions";
-import { z } from "zod";
-import { issueCommandCredential } from "../../features/mcp/server/credential";
-import { agentAppOrigin, agentDeploymentHeaders } from "../../platform/server/deployment";
-
-const contextSchema = z.object({
-  sessionId: z.string(),
-  title: z.string(),
-  assembly: z.string(),
-  preferences: z.string().nullable(),
-});
-
-/** Ask the app for what the agent should know about its session, with Eve's scoped credential. */
-async function sessionContext(userId: string, sessionId: string, signal: AbortSignal) {
-  const { token } = await issueCommandCredential(userId, sessionId);
-  const response = await fetch(
-    new URL(`/api/sessions/${sessionId}/agent-context`, agentAppOrigin()),
-    {
-      headers: { ...(await agentDeploymentHeaders()), authorization: `Bearer ${token}` },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
-    },
-  );
-  if (!response.ok) throw new Error(`The session's context is unavailable (${response.status})`);
-  return contextSchema.parse(await response.json());
-}
+import { fetchAgentContext } from "../../features/agent/server/agentContext";
 
 /** `text` with its angle brackets escaped, so it cannot close the tag around it. */
 const inert = (text: string) => text.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -43,7 +18,7 @@ export default defineDynamic(async (ctx) => {
   const { userId, browserSessionId } = caller;
   const context = await ctx
     .memo(["session-context", ctx.turn.id], ({ abortSignal }) =>
-      sessionContext(userId, browserSessionId, abortSignal),
+      fetchAgentContext(userId, browserSessionId, abortSignal),
     )
     .catch((error: unknown) => {
       console.error("Could not load the agent's session context", error);

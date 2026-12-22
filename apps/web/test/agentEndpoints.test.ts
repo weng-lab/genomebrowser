@@ -14,6 +14,7 @@ import { addTracksFromUrls } from "../features/browser/commands/addTracksFromUrl
 import { collectionCommands } from "../features/collections/commands";
 import { controlCommands } from "../features/mcp/commands";
 import { issueCommandCredential } from "../features/mcp/server/credential";
+import { removalApprovalHeader } from "../features/mcp/removalApproval";
 import { createTestDatabase, snapshot, testServerUrl } from "./sessionFixtures";
 
 // The proxy, Clerk verification, route handlers, authorization, PostgreSQL, and
@@ -53,6 +54,16 @@ async function setRemoteControl(user: string, remoteControl: boolean) {
     new Request("http://localhost/api/account/settings", {
       method: "PUT",
       body: JSON.stringify({ remoteControl }),
+    }),
+  );
+}
+
+async function setAgentRemovals(user: string, agentRemovals: "ask" | "allow" | "never") {
+  await signIn(user);
+  await settings.PUT(
+    new Request("http://localhost/api/account/settings", {
+      method: "PUT",
+      body: JSON.stringify({ agentRemovals }),
     }),
   );
 }
@@ -736,6 +747,7 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
       title: "Agent work",
       assembly: "hg38",
       preferences: null,
+      agentRemovals: "ask",
     });
     await signIn("user_alice");
     await preferences.PUT(
@@ -744,9 +756,16 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
         body: JSON.stringify({ text: "Explain briefly." }),
       }),
     );
+    await settings.PUT(
+      new Request("http://localhost/api/account/settings", {
+        method: "PUT",
+        body: JSON.stringify({ agentRemovals: "allow" }),
+      }),
+    );
     await signIn(null);
     expect(await (await context(id, token)).json()).toMatchObject({
       preferences: "Explain briefly.",
+      agentRemovals: "allow",
     });
     await setRemoteControl("user_alice", false);
     try {
@@ -881,5 +900,78 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
       }),
     );
     expect(rejected.status).toBe(401);
+  });
+  it("removes session tracks without a tab only as the account's Agent removals setting allows", async () => {
+    const id = await createSession("user_alice");
+    const removeSignal = {
+      name: "remove_tracks",
+      arguments: { sessionId: id, trackIds: ["signal"] },
+    };
+    const tracks = async () => {
+      await signIn("user_alice");
+      const response = await sessionById.GET(
+        new Request(`http://localhost/api/sessions/${id}`),
+        params(id),
+      );
+      const { snapshot } = (await response.json()) as {
+        snapshot: { tracks: { base: { id: string } }[] };
+      };
+      return snapshot.tracks.map(({ base }) => base.id);
+    };
+    const panel = async (approvedBy?: string) => {
+      const { token } = await issueCommandCredential("user_alice", id);
+      const client = new Client({ name: "eve-test", version: "0.0.0" });
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL("http://localhost/api/mcp"), {
+          fetch: async (url, init) => {
+            await authenticate();
+            const headers = new Headers(init?.headers);
+            headers.set("authorization", `Bearer ${token}`);
+            if (approvedBy) headers.set(removalApprovalHeader, approvedBy);
+            return mcp.POST(new Request(url, { ...init, headers }));
+          },
+        }),
+      );
+      return client;
+    };
+    const external = await agent("user_alice");
+    const before = await tracks();
+    expect(before).toContain("signal");
+
+    await setAgentRemovals("user_alice", "ask");
+    try {
+      // Under Ask me, only AI Assist may remove, with the user's own approval.
+      for (const client of [external, await panel(), await panel("user_bob")])
+        expect(await client.callTool(removeSignal)).toMatchObject({
+          isError: true,
+          content: [{ text: expect.stringMatching(/^NOT_APPROVED:/) }],
+        });
+      await setAgentRemovals("user_alice", "never");
+      expect(await (await panel("user_alice")).callTool(removeSignal)).toMatchObject({
+        isError: true,
+        content: [{ text: expect.stringMatching(/^REMOVALS_DISABLED:/) }],
+      });
+      expect(await tracks()).toEqual(before);
+
+      await setAgentRemovals("user_alice", "ask");
+      expect(await (await panel("user_alice")).callTool(removeSignal)).toMatchObject({
+        structuredContent: { removed: [{ id: "signal" }] },
+      });
+      expect(await tracks()).toEqual(before.filter((track) => track !== "signal"));
+
+      await setAgentRemovals("user_alice", "allow");
+      expect(
+        await external.callTool({
+          name: "remove_tracks",
+          arguments: { sessionId: id, trackIds: ["ruler"] },
+        }),
+      ).toMatchObject({ structuredContent: { removed: [{ id: "ruler" }] } });
+      expect(await tracks()).toEqual(
+        before.filter((track) => !["signal", "ruler"].includes(track)),
+      );
+    } finally {
+      await setAgentRemovals("user_alice", "ask");
+      await external.close();
+    }
   });
 });

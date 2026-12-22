@@ -23,14 +23,16 @@ function createRegistry() {
       return store;
     },
     /**
-     * List the user's collections again in every store that has listed them, as after a change
-     * made outside the tab, such as by an agent.
+     * List the user's collections again in every store that has listed them, and Recently deleted
+     * where a view has listed it, as after a change made outside the tab, such as by an agent.
      */
     refreshAll() {
       for (const store of stores.values()) {
-        const { status, load } = store.getState();
+        const { status, load, trash, loadTrash } = store.getState();
         // oxlint-disable-next-line typescript/no-floating-promises -- `load` reports failures in `status` and always resolves.
         if (status !== "idle") void load();
+        // oxlint-disable-next-line typescript/no-floating-promises -- `loadTrash` reports failures in `trash` and always resolves.
+        if (trash.status !== "idle") void loadTrash();
       }
     },
   };

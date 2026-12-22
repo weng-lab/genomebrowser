@@ -51,18 +51,24 @@ describe.skipIf(!testServerUrl)("account settings route", () => {
 
   it("allows remote control for new accounts and keeps each account's choice", async () => {
     await signIn("user_alice");
-    expect(await read()).toEqual({ status: 200, body: { remoteControl: true } });
+    expect(await read()).toEqual({
+      status: 200,
+      body: { remoteControl: true, agentRemovals: "ask" },
+    });
     expect(await save({ remoteControl: false })).toEqual({
       status: 200,
-      body: { remoteControl: false },
+      body: { remoteControl: false, agentRemovals: "ask" },
     });
 
     await signIn("user_bob");
-    expect(await read()).toEqual({ status: 200, body: { remoteControl: true } });
+    expect(await read()).toEqual({
+      status: 200,
+      body: { remoteControl: true, agentRemovals: "ask" },
+    });
 
     // A later request, as after reloading or signing in again.
     await signIn("user_alice");
-    expect(await read()).toEqual({ status: 200, body: { remoteControl: false } });
+    expect(await read()).toMatchObject({ status: 200, body: { remoteControl: false } });
     expect(await save({ remoteControl: true })).toMatchObject({ body: { remoteControl: true } });
     expect(await read()).toMatchObject({ body: { remoteControl: true } });
   });
@@ -74,7 +80,9 @@ describe.skipIf(!testServerUrl)("account settings route", () => {
 
     await signIn("user_bob");
     for (const body of [
+      {},
       { remoteControl: "no" },
+      { agentRemovals: "sometimes" },
       { remoteControl: false, userId: "user_alice" },
       "{not json",
       { remoteControl: false, padding: "x".repeat(1024) },
@@ -83,6 +91,27 @@ describe.skipIf(!testServerUrl)("account settings route", () => {
 
     // Nothing rejected was saved.
     expect(await read()).toMatchObject({ body: { remoteControl: true } });
+  });
+
+  it("asks before agent removals for new accounts, and saves each setting without the other", async () => {
+    await signIn("user_erin");
+    expect(await save({ agentRemovals: "allow" })).toEqual({
+      status: 200,
+      body: { remoteControl: true, agentRemovals: "allow" },
+    });
+    expect(await save({ remoteControl: false })).toEqual({
+      status: 200,
+      body: { remoteControl: false, agentRemovals: "allow" },
+    });
+    expect(await save({ agentRemovals: "never" })).toMatchObject({
+      body: { remoteControl: false, agentRemovals: "never" },
+    });
+    expect(await save({ remoteControl: true, agentRemovals: "ask" })).toMatchObject({
+      body: { remoteControl: true, agentRemovals: "ask" },
+    });
+
+    await signIn("user_frank");
+    expect(await read()).toMatchObject({ body: { agentRemovals: "ask" } });
   });
 
   it("keeps each account's agent preferences apart from its other settings", async () => {
