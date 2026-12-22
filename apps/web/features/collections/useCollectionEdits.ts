@@ -57,7 +57,10 @@ export function useCollectionEdits(collectionId: string, tracks: readonly TrackR
   const [added, setAdded] = useState<readonly TableField[]>([]);
   const [typeChanges, setTypeChanges] = useState<ReadonlyMap<string, TypeChange>>(new Map());
   const [queue] = useState(createCheckQueue);
-  /** What stops each track's latest check for a type, once another change takes its place. */
+  /**
+   * What stops each track's latest check for a type, once another change takes its place. Leaving
+   * the collection doesn't: a type chosen just before still saves, and the notice says so.
+   */
   const checks = useRef(new Map<string, AbortController>());
   /** Each track as it last was each type it has been here, by track ID and type. */
   const earlier = useRef(new Map<string, Map<string, TrackEntry>>());

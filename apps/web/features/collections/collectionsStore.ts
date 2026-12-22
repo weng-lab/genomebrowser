@@ -398,20 +398,27 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
 
     /**
      * Send a deletion to Recently deleted, hiding what it takes away until the server answers,
-     * and report it with an Undo that restores it.
+     * and report it with an Undo that restores it, with any edits the server had refused.
      */
     async function deleteNow(deleting: Pending, message: string) {
+      const collectionId = deleting.kind === "collection" ? deleting.id : deleting.collectionId;
+      /** The tracks named, when it isn't the whole collection. */
+      const named = deleting.kind === "tracks" ? new Set(deleting.ids) : undefined;
       sending.add(deleting);
       show();
       try {
+        // Restoring brings back the edits made just before. Refused ones are only in this tab, and
+        // go with their tracks, so Undo puts them back.
+        await saveEdits(collectionId);
+        const refused = [...edits].filter(
+          ([id, edit]) => edit.collectionId === collectionId && (!named || named.has(id)),
+        );
         let restoring: TrashItems;
         if (deleting.kind === "collection") {
           await client.remove(deleting.id);
           collections = collections.filter(({ id }) => id !== deleting.id);
           restoring = { collectionIds: [deleting.id] };
         } else {
-          // Restoring them brings back the edits made just before.
-          await saveEdits(deleting.collectionId);
           const { removed } = await client.removeTracks(deleting.collectionId, deleting.ids);
           // Only the tracks this request named, so a later answer never brings others back. None
           // of them is left once it succeeds, even those another tab removed first.
@@ -430,7 +437,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           message,
           restorable
             ? async () => {
-                replace(...(await client.restore(restoring)).collections);
+                const { collections: restored } = await client.restore(restoring);
+                for (const [id, edit] of refused) edits.set(id, edit);
+                replace(...restored);
                 await refreshTrash();
               }
             : undefined,

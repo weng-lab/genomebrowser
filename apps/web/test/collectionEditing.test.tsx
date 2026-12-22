@@ -270,6 +270,31 @@ it("changes a track's type to another that reads its file, bringing each type's 
   await vi.waitFor(() => expect(saved(0)).toEqual(regions("peaks", { Tissue: "Liver" })));
 });
 
+it("saves a type chosen just before leaving the collection, once its file is checked", async () => {
+  server.files.set(`${host}/peaks.bb`, bigBedWithColumns(10, 9));
+  await openCollection([regions("peaks"), signal("liver")], "Heart study");
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const serve = globalThis.fetch;
+  vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) => {
+    if (request[0] === `${host}/peaks.bb`) await held;
+    return serve(...request);
+  });
+  await chooseInCell(0, "type", "cCREs");
+  expect(titles()[0]).toBe("peaksChecking…");
+
+  const other = [...document.querySelectorAll('[role="treeitem"] .MuiTreeItem-content')].find(
+    (item) => item.textContent.startsWith("Heart study"),
+  );
+  await click(other);
+  await vi.waitFor(() => expect(titles()).toEqual([]));
+  answer();
+  await vi.waitFor(() => expect(text()).toContain("Saved peaks"));
+  expect(saved(0).type).toBe("ccre-bigbed");
+});
+
 it("offers each track the types its file is likely to be, under the type of file they read", async () => {
   const genes = { ...regions("genes"), type: "gene" };
   await openCollection([signal("liver"), regions("peaks"), genes]);

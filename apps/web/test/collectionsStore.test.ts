@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { maxTrackMetadataBytes } from "../features/browser/trackMetadata";
 import { createCollectionsClient } from "../features/collections/client";
-import { createCollectionsStore, type TrashItems } from "../features/collections/collectionsStore";
+import {
+  createCollectionsStore,
+  type CollectionsStore,
+  type TrashItems,
+} from "../features/collections/collectionsStore";
 import {
   defaultCollectionName,
   type Collection,
@@ -639,6 +643,42 @@ describe("collections store", () => {
       await store.getState().removeTracks(study.id, [liver.id]);
       expect(store.getState().notice?.message).toBe("Removed Liver DNase from Liver study");
       await store.getState().undo();
+      expect(titles(store.getState().collections[0])).toEqual(["Liver DNase", "Kidney peaks"]);
+    });
+
+    it("saves an edit just made before deleting its collection, so restoring brings it back", async () => {
+      const store = await loadedStore();
+      store.getState().editTracks(study.id, [liver.id], renamed("Liver DNase"));
+      await store.getState().deleteCollection(study.id);
+      await store.getState().undo();
+      expect(titles(store.getState().collections[0])).toEqual(["Liver DNase", "Kidney peaks"]);
+      expect(store.getState().edits).toEqual({});
+    });
+
+    it.each([
+      [
+        "track is removed",
+        (store: CollectionsStore) => store.getState().removeTracks(study.id, [liver.id]),
+      ],
+      [
+        "collection is deleted",
+        (store: CollectionsStore) => store.getState().deleteCollection(study.id),
+      ],
+    ])("puts a refused edit back when its %s and Undo restores it", async (_, remove) => {
+      const store = await loadedStore();
+      server.refuseEdits(409, "Your collections are full.");
+      // Refused as the deletion saves it.
+      store.getState().editTracks(study.id, [liver.id], renamed("Liver DNase"));
+      await remove(store);
+      expect(store.getState().edits).toEqual({});
+
+      await store.getState().undo();
+      expect(titles(store.getState().collections[0])).toEqual(["Liver DNase", "Kidney peaks"]);
+      expect(store.getState().edits).toEqual({
+        [liver.id]: { state: "failed", message: "Your collections are full." },
+      });
+      await store.getState().retryEdits([liver.id]);
+      expect(store.getState().edits).toEqual({});
       expect(titles(store.getState().collections[0])).toEqual(["Liver DNase", "Kidney peaks"]);
     });
 
