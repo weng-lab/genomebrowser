@@ -16,6 +16,7 @@ import {
 } from "../features/collections/library";
 import { matchesWords } from "../features/collections/search";
 import { pathView, viewPath } from "../features/collections/routes";
+import { shortTrackLabels } from "../features/collections/views";
 import { librarySearchSchema } from "../features/collections/librarySearch";
 import { createLibrarySearches } from "../features/collections/server/librarySearch";
 import { checkTracksFromUrls } from "../features/browser/urlTracks";
@@ -79,6 +80,15 @@ describe("Library", () => {
     ]);
   });
 
+  it.each([
+    ["gencode", "gene-annotations"],
+    ["ucsc", "repeats-genome-quality"],
+  ])("redirects the old %s group to its new Library landing page", (legacy, group) => {
+    expect(viewPath(pathView(`/collections/library/${legacy}`))).toBe(
+      `/collections/library/${group}`,
+    );
+  });
+
   it("uses the new group in paths to existing Library collections", () => {
     expect(viewPath(pathView("/collections/library/gencode/gencode-genes"))).toBe(
       "/collections/library/gene-annotations/gencode-genes",
@@ -101,6 +111,13 @@ describe("Library", () => {
   it("offers Basic and Comprehensive GENCODE tracks grouped by release", async () => {
     const gencode = await readLibraryCollection("gencode-genes");
     expect(gencode.grouping).toEqual(["Release"]);
+    const collection = libraryCollections("hg38").find(({ id }) => id === "gencode-genes");
+    const labelBy = collection?.groupedTrackLabel;
+    expect(shortTrackLabels(gencode.grouping, labelBy)).toEqual({
+      groupBy: "Release",
+      labelBy: "Annotation set",
+    });
+    expect(shortTrackLabels([...gencode.grouping, "Source"], labelBy)).toBeUndefined();
     const byRelease = Map.groupBy(gencode.tracks, (track) => track.entry.metadata?.Release);
     expect([...byRelease.keys()]).toEqual(["v50", "v49", "v48", "v47", "v46", "v40", "v29"]);
     for (const tracks of byRelease.values()) {

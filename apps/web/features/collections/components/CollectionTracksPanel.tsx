@@ -39,7 +39,7 @@ import {
   type SessionTracks,
 } from "../sessionTracks";
 import type { LibrarySearch } from "../librarySearch";
-import { markInSession, searchTracks, trackRow, type TrackRow } from "../views";
+import { markInSession, searchTracks, shortTrackLabels, trackRow, type TrackRow } from "../views";
 import {
   PanelCardSkeleton,
   PanelCollectionCard,
@@ -375,7 +375,6 @@ function usePanelLists({
           loaded?.status === "ready"
             ? markInSession(loaded.tracks.map(trackRow), shared?.files)
             : undefined;
-        const groupBy = loaded?.status === "ready" ? loaded.grouping[0] : undefined;
         return {
           ...common,
           rows,
@@ -383,7 +382,9 @@ function usePanelLists({
           status: loaded?.status,
           listed: loadable,
           trackGroups:
-            groupBy && groupedTrackLabel ? { groupBy, labelBy: groupedTrackLabel } : undefined,
+            loaded?.status === "ready"
+              ? shortTrackLabels(loaded.grouping, groupedTrackLabel)
+              : undefined,
         };
       },
     ),

@@ -25,7 +25,13 @@ import { useCollections } from "../CollectionsProvider";
 import type { LibraryCollection } from "../library";
 import type { Collection } from "../schema";
 import { addLabel, type SessionTracks } from "../sessionTracks";
-import { metadataColumns, metadataValue, type MetadataColumn, type TrackRow } from "../views";
+import {
+  metadataColumns,
+  metadataValue,
+  shortTrackLabels,
+  type MetadataColumn,
+  type TrackRow,
+} from "../views";
 import { TrackMenu, type TrackActions } from "./TrackMenus";
 
 /** The grid the page's header controls, such as its Filter button. */
@@ -251,11 +257,10 @@ export function TrackGrid({
   const [menu, setMenu] = useState<{ row: TrackRow; anchor: HTMLElement }>();
   const menuId = useId();
   const [grouping, setGrouping] = useState(() => initialGrouping.map(metadataField));
+  const labels = shortTrackLabels(initialGrouping, groupedTrackLabel);
   const leafField =
-    groupedTrackLabel &&
-    initialGrouping.length === 1 &&
-    grouping[0] === metadataField(initialGrouping[0])
-      ? metadataField(groupedTrackLabel)
+    labels && grouping.length === 1 && grouping[0] === metadataField(labels.groupBy)
+      ? metadataField(labels.labelBy)
       : "title";
   // The columns someone showed or hid, over the grouped ones, which start hidden.
   const [chosenColumns, setChosenColumns] = useState<GridColumnVisibilityModel>({});
@@ -391,7 +396,20 @@ export function TrackGrid({
         // A dragged column would go back on the next regroup, which starts the grid over.
         disableColumnReorder
         columnVisibilityModel={columnVisibilityModel}
-        onColumnVisibilityModelChange={setChosenColumns}
+        onColumnVisibilityModelChange={(model) =>
+          setChosenColumns((chosen) => {
+            // The grid includes the default-hidden leaf when a different column changes.
+            if (
+              leafField === "title" ||
+              model[leafField] !== false ||
+              chosen[leafField] !== undefined
+            )
+              return model;
+            const choices = { ...model };
+            delete choices[leafField];
+            return choices;
+          })
+        }
         checkboxSelection={signedIn}
         rowSelectionModel={selectionModel}
         onRowSelectionModelChange={(model) => {
