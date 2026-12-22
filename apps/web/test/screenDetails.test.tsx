@@ -81,3 +81,9 @@ it("links a cCRE's and a gene's names in their details to their SCREEN pages", (
     target: "_blank",
   });
 });
+
+it("doesn't link a cCRE whose name isn't a SCREEN accession, as in a custom cCRE track", () => {
+  const custom = details("hg38", "ccre-bigbed", { ...ccre, name: "peak_42" });
+  expect(custom).toContain("peak_42");
+  expect(screenLink(custom)).toBeFalsy();
+});
