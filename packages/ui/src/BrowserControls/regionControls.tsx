@@ -92,7 +92,7 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
                 slotProps={{
                   input: {
                     autoFocus: true,
-                    label: `${coordinates} · ${span}`,
+                    label: `${coordinates}, ${span}`,
                     placeholder: "Region, gene, SNP or cCRE",
                     slotProps: { inputLabel: { shrink: true } },
                     sx: { minWidth: 0, "& .MuiInputBase-root": { height: 32 } },
