@@ -4,6 +4,7 @@ import { dynseqModule } from "./dynseq";
 import { rulerModule } from "./ruler";
 import { bigBedModule } from "./bigbed";
 import { bigWigModule } from "./bigwig";
+import { bigWigSignalModule } from "./bigwig-signal";
 import { bulkBedModule } from "./bulkbed";
 import { caveModule } from "./cave";
 import { ccreBigBedModule } from "./ccre";
@@ -40,4 +41,5 @@ export const firstPartyTrackModules = [
   hgncModule,
   problematicRegionsModule,
   gnomadModule,
+  bigWigSignalModule,
 ] as const;

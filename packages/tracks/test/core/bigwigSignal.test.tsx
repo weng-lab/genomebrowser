@@ -1,0 +1,181 @@
+// @vitest-environment jsdom
+import { bigWigSignalModule } from "@weng-lab/genomebrowser-tracks/bigwig-signal";
+import type { BigWigValueRecord } from "@weng-lab/genomic-reader";
+import { hg38 } from "@weng-lab/genomebrowser";
+import { afterEach, expect, it, vi } from "vitest";
+import { exportTrackSvg } from "../exportTrackSvg";
+import { readerFixture, requestUrl, serveRanges } from "../fixtures/rangeHost";
+import { mountTrack } from "../mountTrack";
+import { createResources } from "../trackResources";
+
+const base = { id: "signal", title: "BigWig signal", height: 50 };
+const region = { chromosome: "chr1", start: 0, end: 10_496 };
+const demand = { assembly: hg38, region, visibleRegion: region, width: 2, basePairDetail: false };
+const blood = {
+  id: "blood",
+  label: "Blood",
+  category: "Tissue and Primary Cell",
+  color: "#fe4bad",
+  url: "https://example.test/blood.bw",
+  defaultSelected: true,
+};
+const brain = {
+  id: "brain",
+  label: "Brain",
+  category: "Tissue and Primary Cell",
+  color: "#9b9b12",
+  url: "https://example.test/brain.bw",
+  defaultSelected: true,
+};
+const liver = {
+  id: "liver",
+  label: "Liver",
+  category: "Tissue and Primary Cell",
+  color: "#a1ad32",
+  url: "https://example.test/liver.bw",
+  defaultSelected: false,
+};
+const sources = [blood, brain, liver];
+const config = { assembly: "hg38", sources };
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("loads selected indexed signals in native order and retains cached reads when selection changes", async () => {
+  const file = readerFixture("bigwig/basic.bw");
+  const request = serveRanges((url) => (url === brain.url ? 503 : file));
+  const signal = new AbortController().signal;
+  const resources = createResources();
+  const read = (selectedSources?: string[]) =>
+    bigWigSignalModule.fetch({
+      track: bigWigSignalModule.create({ base, config: { ...config, selectedSources } }),
+      demand,
+      resources,
+      signal,
+    });
+  expect(await read()).toMatchObject([
+    {
+      source: { id: "blood" },
+      records: expect.arrayContaining([expect.objectContaining({ kind: "summary" })]),
+    },
+    { source: { id: "brain" }, error: true },
+  ]);
+  expect(new Set(request.mock.calls.map(([input]) => requestUrl(input)))).toEqual(
+    new Set([blood.url, brain.url]),
+  );
+  const initial = request.mock.calls.length;
+  await expect(read([])).resolves.toEqual([]);
+  await expect(read(["blood"])).resolves.toHaveLength(1);
+  expect(request).toHaveBeenCalledTimes(initial);
+  await expect(read(["brain"])).rejects.toThrow("Could not read signal for Brain");
+  await expect(read(["liver", "blood"])).resolves.toMatchObject([
+    { source: { id: "blood" } },
+    { source: { id: "liver" } },
+  ]);
+  for (const [, init] of request.mock.calls) expect(init?.signal).toBe(signal);
+});
+
+it("uses raw values when zoomed in and cancels a stale or unsupported request", async () => {
+  const request = serveRanges(() => readerFixture("bigwig/basic.bw"));
+  const track = bigWigSignalModule.create({
+    base,
+    config: { ...config, selectedSources: ["blood"] },
+  });
+  const zoomed = { ...demand, region: { ...region, start: 5, end: 15 }, width: 100 };
+  await expect(
+    bigWigSignalModule.fetch({ track, demand: zoomed, resources: createResources() }),
+  ).resolves.toMatchObject([{ records: [{ kind: "value", value: -4.5 }] }]);
+  request.mockClear();
+  await expect(
+    bigWigSignalModule.fetch({
+      track,
+      demand,
+      resources: createResources(),
+      signal: AbortSignal.abort(),
+    }),
+  ).rejects.toHaveProperty("name", "AbortError");
+  await expect(
+    bigWigSignalModule.fetch({
+      track,
+      demand: { ...demand, assembly: { ...hg38, id: "mm10" } },
+      resources: createResources(),
+    }),
+  ).rejects.toThrow("requires the hg38 assembly");
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("draws selected organ signals on a shared scale and reports partial errors and raw values", async () => {
+  // hg38 MYC locus values checked with UCSC bigWigToBedGraph.
+  const start = 127_735_400;
+  const region = { chromosome: "chr8", start, end: start + 2 };
+  const raw = (values: number[]): BigWigValueRecord[] =>
+    values.map((value, index) => ({
+      kind: "value",
+      chromosome: region.chromosome,
+      start: start + index,
+      end: start + index + 1,
+      value,
+    }));
+  const view = await mountTrack({
+    module: bigWigSignalModule,
+    track: { base, config },
+    data: [
+      { source: blood, records: raw([8.789, 8.784]) },
+      { source: brain, records: raw([4.183, 4.191]) },
+      { source: liver, error: true },
+    ],
+    region,
+    width: 320,
+    assembly: hg38,
+  });
+  const bloodGraph = view.content.querySelector('[data-signal-source="blood"]')!;
+  const brainGraph = view.content.querySelector('[data-signal-source="brain"]')!;
+  expect(bloodGraph.querySelector("path")?.getAttribute("d")).toContain("M0,50V0");
+  expect(brainGraph.querySelector("path")?.getAttribute("d")).not.toContain("M0,50V0");
+  expect(brainGraph.getAttribute("style")).toContain("mix-blend-mode: multiply");
+  expect(view.container.textContent).toContain("Unavailable: Liver");
+  const overlay = view.content.querySelector('rect[pointer-events="all"]')!;
+  const tooltip = await view.move(overlay, { clientX: 0 });
+  expect(tooltip).toContain("Blood · Tissue and Primary Cell");
+  expect(tooltip).toContain("8.789");
+  expect(tooltip).toContain("Unavailable");
+});
+
+it.each(["full", "dense"] as const)(
+  "draws signed UCSC phyloP scores and keeps missing bins blank in %s",
+  async (display) => {
+    // Published scores at hg38 chr17:7,660,001–7,660,012, via UCSC bigWigToBedGraph.
+    const start = 7_660_000;
+    const region = { chromosome: "chr17", start, end: start + 12 };
+    const records = [-0.05, -0.125, -2.137, -2.492, -1.844, -0.118, -0.712, 0.669].map(
+      (value, index) => ({
+        kind: "value" as const,
+        chromosome: region.chromosome,
+        start: start + index,
+        end: start + index + 1,
+        value,
+      }),
+    );
+    const source = { ...blood, label: "phyloP", color: "#3c3c8c" };
+    const view = await mountTrack({
+      module: bigWigSignalModule,
+      track: {
+        base: { ...base, display, color: source.color },
+        config: {
+          ...config,
+          sources: [source],
+          negativeColor: "#8c3c3c",
+          defaultRange: { min: -0.5, max: 4 },
+        },
+      },
+      data: [{ source, records }],
+      region,
+      width: 120,
+      assembly: hg38,
+    });
+    expect(view.content.querySelector('path[fill="#3c3c8c"]')?.getAttribute("d")).toMatch(/^M70,/);
+    expect(view.content.querySelector('path[fill="#8c3c3c"]')?.getAttribute("d")).toMatch(/^M0,/);
+    await expect(await exportTrackSvg(view.container.querySelector("svg")!)).toMatchFileSnapshot(
+      `./__snapshots__/bigwigSignal.${display}.svg`,
+    );
+  },
+);

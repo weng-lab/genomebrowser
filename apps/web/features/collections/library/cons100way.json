@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "cons100way",
+  "label": "Conservation",
+  "description": "Basewise phyloP and phastCons scores from the hg38 100-way vertebrate alignment.",
+  "tracks": [
+    {
+      "type": "bigwig-signal",
+      "base": {
+        "id": "phyloP100way",
+        "title": "100-way phyloP Scores",
+        "display": "full",
+        "height": 50,
+        "color": "#3c3c8c"
+      },
+      "config": {
+        "assembly": "hg38",
+        "sources": [
+          {
+            "id": "phyloP100way",
+            "label": "phyloP score",
+            "color": "#3c3c8c",
+            "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phyloP100way/hg38.phyloP100way.bw"
+          }
+        ],
+        "defaultHeight": 50,
+        "defaultRange": {
+          "min": -0.5,
+          "max": 4
+        },
+        "negativeColor": "#8c3c3c"
+      },
+      "metadata": {
+        "Category": "Comparative Genomics"
+      }
+    },
+    {
+      "type": "bigwig-signal",
+      "base": {
+        "id": "phastCons100way",
+        "title": "100-way phastCons Scores",
+        "display": "full",
+        "height": 40,
+        "color": "#468246"
+      },
+      "config": {
+        "assembly": "hg38",
+        "sources": [
+          {
+            "id": "phastCons100way",
+            "label": "phastCons score",
+            "color": "#468246",
+            "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phastCons100way/hg38.phastCons100way.bw"
+          }
+        ],
+        "defaultHeight": 40,
+        "defaultRange": {
+          "min": 0,
+          "max": 1
+        },
+        "negativeColor": "#824646"
+      },
+      "metadata": {
+        "Category": "Comparative Genomics"
+      }
+    }
+  ]
+}

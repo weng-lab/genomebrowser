@@ -44,6 +44,7 @@ const folded = (value: MetadataValue) =>
 // What each track type shows and the file it reads. Types not listed show their type ID.
 const trackKinds: Record<string, { kind: string; fileType: string }> = {
   bigwig: { kind: "Signal", fileType: "BigWig" },
+  "bigwig-signal": { kind: "Signal", fileType: "BigWig" },
   bigbed: { kind: "Regions", fileType: "BigBed" },
   "ccre-bigbed": { kind: "Regions", fileType: "BigBed" },
   gene: { kind: "Gene annotation", fileType: "BigGenePred" },

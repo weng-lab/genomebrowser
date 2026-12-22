@@ -92,6 +92,25 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
     name: "UCSC",
     collections: [
       {
+        id: "cons100way",
+        assembly: "hg38",
+        name: "Conservation",
+        description:
+          "Basewise phyloP and phastCons scores from the hg38 100-way vertebrate alignment.",
+        trackCount: 2,
+        addsAsTrackSet: true,
+        load: () => import("./library/cons100way.json"),
+      },
+      {
+        id: "wgEncodeReg4MarkH3k27ac",
+        assembly: "hg38",
+        name: "Layered ENCODE4 H3K27ac",
+        description:
+          "Organ-averaged H3K27ac ChIP-seq enrichment from the UCSC ENCODE4 Regulation track.",
+        trackCount: 1,
+        load: () => import("./library/wgEncodeReg4MarkH3k27ac.json"),
+      },
+      {
         id: "dgv-plus",
         assembly: "hg38",
         name: "DGV Structural Variation",
