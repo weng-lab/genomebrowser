@@ -49,41 +49,45 @@ const sp1 = {
   },
 };
 
-const screenLink = (markup: string) => {
-  const heading = new DOMParser().parseFromString(markup, "text/html").querySelector("h2");
-  const link = heading?.querySelector<HTMLAnchorElement>("a");
+/** The SCREEN button across from the name heading a feature's details. */
+const screenButton = (markup: string) => {
+  const page = new DOMParser().parseFromString(markup, "text/html");
+  const link = page.querySelector<HTMLAnchorElement>("h2 + a");
   return (
     link && {
-      name: link.firstChild?.textContent,
-      hint: link.querySelector("svg title")?.textContent,
+      heading: page.querySelector("h2")?.textContent,
+      name: link.getAttribute("aria-label"),
+      logo: link.querySelector("img")?.getAttribute("src"),
       href: link.href,
       target: link.target,
     }
   );
 };
 
-it("links a cCRE's and a gene's names in their details to their SCREEN pages", () => {
+it("puts a button with SCREEN's logo across from a cCRE's and a gene's names, opening their SCREEN pages", () => {
   const ccreDetails = details("hg38", "ccre-bigbed", ccre);
   expect(ccreDetails).toContain("Distal Enhancer");
-  expect(screenLink(ccreDetails)).toEqual({
-    name: "EH38E3018683",
-    hint: "opens in a new tab",
+  expect(screenButton(ccreDetails)).toEqual({
+    heading: "EH38E3018683",
+    name: "Open in SCREEN (opens in a new tab)",
+    logo: "/screen-logo.svg",
     href: "https://screen.wenglab.org/GRCh38/ccre/EH38E3018683",
     target: "_blank",
   });
 
   const geneDetails = details("hg38", "gene", sp1);
   expect(geneDetails).toContain("Transcripts");
-  expect(screenLink(geneDetails)).toEqual({
-    name: "SP1",
-    hint: "opens in a new tab",
+  expect(screenButton(geneDetails)).toEqual({
+    heading: "SP1",
+    name: "Open in SCREEN (opens in a new tab)",
+    logo: "/screen-logo.svg",
     href: "https://screen.wenglab.org/GRCh38/gene/SP1",
     target: "_blank",
   });
 });
 
-it("doesn't link a cCRE whose name isn't a SCREEN accession, as in a custom cCRE track", () => {
+it("has no SCREEN button for a cCRE whose name isn't a SCREEN accession, as in a custom cCRE track", () => {
   const custom = details("hg38", "ccre-bigbed", { ...ccre, name: "peak_42" });
   expect(custom).toContain("peak_42");
-  expect(screenLink(custom)).toBeFalsy();
+  expect(screenButton(custom)).toBeFalsy();
 });

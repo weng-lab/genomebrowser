@@ -61,15 +61,19 @@ The cCRE tooltip shows the accession beside a square in the record color. It the
 
 ## Feature details
 
-When the host shows feature details through `GenomeBrowser`'s `featureDetails`, a selected cCRE shows its accession over the same fields as its tooltip. To link the accession to a page about the cCRE, register a copy of the module whose details come from `ccreBigBedDetails`:
+When the host shows feature details through `GenomeBrowser`'s `featureDetails`, a selected cCRE shows its accession over the same fields as its tooltip. To add a button across from the accession, at the details' right edge, that opens a page about the cCRE, register a copy of the module whose details come from `ccreBigBedDetails`:
 
-```ts
+```tsx
 import { ccreBigBedDetails, ccreBigBedModule } from "@weng-lab/genomebrowser-tracks/ccre";
 
 const linkedCcreModule = {
   ...ccreBigBedModule,
   detailsComponent: ccreBigBedDetails({
-    featureLink: (item) => `https://example.test/ccre/${item.name}`,
+    featureLink: {
+      href: (item) => `https://example.test/ccre/${item.name}`,
+      label: "Open in Example",
+      icon: <ExampleLogo />, // Your site's logo, such as an MUI `SvgIcon`
+    },
   }),
 };
 ```
@@ -78,18 +82,26 @@ Register `linkedCcreModule` in place of `ccreBigBedModule`. It keeps the module'
 
 `ccreBigBedDetails(options?)` takes `FeatureDetailsOptions` from `@weng-lab/genomebrowser-tracks/shared`:
 
-| Option        | Type                                                | Description                                                                                                                                                                                                    |
-| ------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `featureLink` | `(item, context) => string \| undefined` (optional) | Receives the selected feature and the track's runtime context. The feature's name links to the returned URL, opening it in a new tab with an icon that says so. Return `undefined` to leave the name unlinked. |
+| Option        | Type                                   | Description                                                                                                                                                  |
+| ------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `featureLink` | `FeatureLink<Item, Config>` (optional) | A page about the feature, opened in a new tab by an outlined button across from the feature's name, at the details' right edge. Its fields are listed below. |
+
+`FeatureLink`, also from `/shared`, has these fields:
+
+| Field   | Type                                     | Description                                                                                                                           |
+| ------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `href`  | `(item, context) => string \| undefined` | Receives the selected feature and the track's runtime context, and returns the feature's page. Return `undefined` to omit the button. |
+| `label` | `string`                                 | What the button does, such as `"Open in SCREEN"`. It shows on hover, and screen readers hear it followed by `(opens in a new tab)`.   |
+| `icon`  | `ReactNode` (optional)                   | The button's icon, such as the site's logo. Defaults to an open-in-new-tab icon.                                                      |
 
 ## Exported API
 
-| Export                  | Description                                                                                              |
-| ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `ccreBigBedModule`      | Ready-to-register cCRE module.                                                                           |
-| `ccreBigBedDetails`     | cCRE details component, with an optional link on the accession. See [Feature details](#feature-details). |
-| `CcreBigBedCreateInput` | Input accepted by `ccreBigBedModule.create`.                                                             |
-| `CcreBigBedConfig`      | Parsed config containing `url` and `rowHeight`.                                                          |
-| `CcreBigBedRow`         | BigBed coordinates plus the parsed cCRE fields listed above.                                             |
+| Export                  | Description                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `ccreBigBedModule`      | Ready-to-register cCRE module.                                                                                             |
+| `ccreBigBedDetails`     | cCRE details component, with an optional button linking to a page about the cCRE. See [Feature details](#feature-details). |
+| `CcreBigBedCreateInput` | Input accepted by `ccreBigBedModule.create`.                                                                               |
+| `CcreBigBedConfig`      | Parsed config containing `url` and `rowHeight`.                                                                            |
+| `CcreBigBedRow`         | BigBed coordinates plus the parsed cCRE fields listed above.                                                               |
 
 Return to [Area index](README.md) or [Tracks API reference](../README.md).

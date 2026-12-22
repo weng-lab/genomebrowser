@@ -12,8 +12,8 @@ import type { GeneInteractionTarget } from "./interactions";
 import type { GeneConfig } from "./schema";
 
 /**
- * A gene's, transcript's, or part's details, under the gene's name. `featureLink` links the name to
- * a page about the gene, such as its SCREEN page.
+ * A gene's, transcript's, or part's details, under the gene's name. `featureLink` adds a button
+ * across from the name that opens a page about the gene, such as its SCREEN page.
  */
 export function geneDetails(options?: FeatureDetailsOptions<GeneInteractionTarget, GeneConfig>) {
   return featureFieldDetails<GeneInteractionTarget, GeneConfig>(

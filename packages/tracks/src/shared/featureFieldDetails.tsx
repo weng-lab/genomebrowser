@@ -1,4 +1,5 @@
 import type { TrackDetailsComponent, TrackRuntimeContext } from "@weng-lab/genomebrowser";
+import type { ReactNode } from "react";
 import { DetailsFields, FeatureDetailsPane } from "./featureDetails";
 import type { TrackTooltipProps } from "./tooltips";
 
@@ -8,13 +9,20 @@ export type FeatureFields<Item, Config> = (
   context: TrackRuntimeContext<Config>,
 ) => TrackTooltipProps;
 
+/** A page about a feature, such as its entry in a database, opened by a button across from its name. */
+export type FeatureLink<Item, Config> = {
+  /** The feature's page. Return undefined to leave the feature without the button. */
+  href: (item: Item, context: TrackRuntimeContext<Config>) => string | undefined;
+  /** What the button does, such as "Open in SCREEN", shown on hover and read by screen readers. */
+  label: string;
+  /** The button's icon, such as the site's logo. Defaults to an open-in-new-tab icon. */
+  icon?: ReactNode;
+};
+
 /** How a host customizes a module's feature details. */
 export type FeatureDetailsOptions<Item, Config> = {
-  /**
-   * A page about the feature, such as its entry in a database. The feature's name in its
-   * details links to it, opening in a new tab. Return undefined to leave the name unlinked.
-   */
-  featureLink?: (item: Item, context: TrackRuntimeContext<Config>) => string | undefined;
+  /** A page about the feature, opened in a new tab by a button across from the feature's name. */
+  featureLink?: FeatureLink<Item, Config>;
 };
 
 /**
@@ -27,11 +35,12 @@ export function featureFieldDetails<Item, Config>(
 ): TrackDetailsComponent<Item, Config> {
   return function FeatureFieldDetails({ item, context }) {
     const { title, titleColor, rows } = fields(item, context);
+    const href = title && featureLink?.href(item, context);
     return (
       <FeatureDetailsPane
         title={title || context.base.title}
         color={titleColor}
-        href={title ? featureLink?.(item, context) : undefined}
+        link={featureLink && href ? { ...featureLink, href } : undefined}
       >
         <DetailsFields rows={rows} />
       </FeatureDetailsPane>

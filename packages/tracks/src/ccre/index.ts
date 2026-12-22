@@ -21,8 +21,8 @@ async function fetchCcreBigBed({
 }
 
 /**
- * A cCRE's details: its accession over its classification and location. `featureLink` links the
- * accession to a page about the cCRE, such as its SCREEN page.
+ * A cCRE's details: its accession over its classification and location. `featureLink` adds a
+ * button across from the accession that opens a page about the cCRE, such as its SCREEN page.
  */
 export function ccreBigBedDetails(
   options?: FeatureDetailsOptions<CcreBigBedRow, CcreBigBedConfig>,

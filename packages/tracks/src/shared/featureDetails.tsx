@@ -1,8 +1,9 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import Box from "@mui/material/Box";
-import Link from "@mui/material/Link";
+import Button from "@mui/material/Button";
 import SvgIcon from "@mui/material/SvgIcon";
 import Stack from "@mui/material/Stack";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 
 export type DetailsField = { label: string; value: string };
@@ -38,14 +39,18 @@ export function DetailsFields({ rows }: { rows: readonly DetailsField[] }) {
 export function FeatureDetailsPane({
   title,
   color,
-  href,
+  link,
   children,
 }: {
   title: string;
   /** A swatch beside the title, such as the feature's color in the track. */
   color?: string;
-  /** A page about the feature, such as its entry in a database, that the title opens in a new tab. */
-  href?: string;
+  /**
+   * A page about the feature, such as its entry in a database, that a button across from the title
+   * opens in a new tab. `label` names the button, and `icon`, such as the site's logo, shows on
+   * it in place of an open-in-new-tab icon.
+   */
+  link?: { href: string; label: string; icon?: ReactNode };
   children: ReactNode;
 }) {
   const heading = useId();
@@ -58,23 +63,32 @@ export function FeatureDetailsPane({
             sx={{ width: 12, height: 12, borderRadius: 0.5, flexShrink: 0, bgcolor: color }}
           />
         )}
-        <Typography variant="h6" component="h2" sx={{ overflowWrap: "anywhere" }}>
-          {href ? (
-            // A flex row underlines the title, not the gap or icon after it.
-            <Link
-              href={href}
+        {/* Growing, the title pushes the link's button to the row's far end. */}
+        <Typography
+          id={heading}
+          variant="h6"
+          component="h2"
+          sx={{ flexGrow: 1, overflowWrap: "anywhere" }}
+        >
+          {title}
+        </Typography>
+        {link && (
+          <Tooltip title={link.label}>
+            {/* Outlined, so the icon reads as a button to press rather than a picture. */}
+            <Button
+              component="a"
+              href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
+              variant="outlined"
+              size="small"
+              aria-label={`${link.label} (opens in a new tab)`}
+              sx={{ flexShrink: 0, minWidth: 0, px: 1, py: 0.25, borderRadius: 2 }}
             >
-              {/* The section is named by the title alone, without the link's new-tab hint. */}
-              <span id={heading}>{title}</span>
-              <OpenInNewIcon titleAccess="opens in a new tab" sx={{ fontSize: "0.75em" }} />
-            </Link>
-          ) : (
-            <span id={heading}>{title}</span>
-          )}
-        </Typography>
+              {link.icon ?? <OpenInNewIcon fontSize="small" />}
+            </Button>
+          </Tooltip>
+        )}
       </Stack>
       {children}
     </Stack>
