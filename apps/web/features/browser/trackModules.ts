@@ -33,6 +33,12 @@ export const defaultColor = (type: string): string => baseDefaults(type).color.p
 export const acceptsColor = (type: string, color: string) =>
   baseDefaults(type).color.safeParse(color).success;
 
+/** Whether a type's tracks have a setting, by its name in their `config`. */
+export function hasSetting(type: string, name: string): boolean {
+  const config = knownModule(type).createInputSchema.shape.config as unknown as { shape: object };
+  return Object.hasOwn(config.shape, name);
+}
+
 // The types whose tracks are as tall as what they draw: their settings give the height of a row,
 // or for BAM of its sections, and none of the track.
 const selfSized = new Set([

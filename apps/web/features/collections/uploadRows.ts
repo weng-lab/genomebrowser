@@ -20,7 +20,7 @@ import {
   type ResolvedTrack,
   type TrackRequest,
 } from "../browser/urlTracks";
-import { defaultColor, leastHeight, typeDisplays } from "../browser/trackModules";
+import { defaultColor, hasSetting, leastHeight, typeDisplays } from "../browser/trackModules";
 import {
   trackFileNameSchema,
   urlTrackFileTypes,
@@ -43,15 +43,16 @@ import { entryFromTrack } from "./trackEntry";
  * can't, such as a field without a value yet, which keeps the row from being added; until that's
  * fixed, the request keeps the metadata it had.
  *
- * `settings` are the settings changed that a request can't make, such as a y-axis range, by the
- * type they're for, so a row changed to another type and back has them again.
+ * `settings` are the settings changed that a request can't make, such as a y-axis range, by name.
+ * A row changed to another type keeps them all, and uses those that type has, so it has the rest
+ * again when it's changed back.
  */
 export type UploadRow = {
   id: string;
   request: TrackRequest;
   check: RowCheck;
   fields?: readonly TrackMetadataRow[];
-  settings?: Partial<Record<UrlTrackType, Readonly<Record<string, unknown>>>>;
+  settings?: Readonly<Record<string, unknown>>;
 };
 
 export type RowCheck =
@@ -278,7 +279,9 @@ export function renameRowField(row: UploadRow, from: string, to: string): Upload
  */
 export function rowTrack({ request, check, settings }: UploadRow): ResolvedTrack | undefined {
   if (check.state !== "ready" || check.key !== filesKey(request)) return undefined;
-  const made = createTrack(request, check.files, settings?.[check.files.type]);
+  const { type } = check.files;
+  const own = Object.entries(settings ?? {}).filter(([name]) => hasSetting(type, name));
+  const made = createTrack(request, check.files, Object.fromEntries(own));
   return made.ok ? made : undefined;
 }
 
@@ -305,7 +308,6 @@ export function updateRow(
     };
   const { result } = updateEntry(entry, update);
   if (!result.ok) return { row, result };
-  const type = entry.type as UrlTrackType;
   // A request holds a methylC track's colors, and a type's rows grow with its height.
   const { colors, rowHeight: _rowHeight, ...settings } = update.config ?? {};
   const edited = editRow(row, {
@@ -313,13 +315,7 @@ export function updateRow(
     ...(colors !== undefined && { colors: colors as ChannelColors }),
   });
   if (Object.keys(settings).length === 0) return { row: edited, result };
-  return {
-    row: {
-      ...edited,
-      settings: { ...row.settings, [type]: { ...row.settings?.[type], ...settings } },
-    },
-    result,
-  };
+  return { row: { ...edited, settings: { ...row.settings, ...settings } }, result };
 }
 
 /** The tracks the ready rows make, in order, leaving out rows that aren't ready. */

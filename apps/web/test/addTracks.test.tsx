@@ -870,10 +870,10 @@ it("changes a type's settings in a row's panel, on every selected row of that ty
   await vi.waitFor(() => expect(labels()).toContain("Maximum"));
   expect(field(panel(), "Maximum").value).toBe("25");
 
-  // Another type has its own settings, and this one's are back when it is again.
+  // Another type keeps the settings it has too, as this one does when it's changed back.
   await choose(field(panel(), "Track type"), "Base scores (dynseq)");
   await vi.waitFor(() => expect(column("status")[0]).toBe("Ready"));
-  expect(field(panel(), "Maximum").value).toBe("");
+  expect(field(panel(), "Maximum").value).toBe("25");
   await choose(field(panel(), "Track type"), "Signal");
   await vi.waitFor(() => expect(field(panel(), "Maximum").value).toBe("25"));
 

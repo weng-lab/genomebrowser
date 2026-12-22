@@ -1,6 +1,6 @@
 import type { TrackMetadata, TrackMutationResult } from "@weng-lab/genomebrowser";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { checkRequestFiles, typesToSwap, type Failure } from "../browser/urlTracks";
+import { checkRequestFiles, type Failure } from "../browser/urlTracks";
 import type { UrlTrackType } from "../browser/urlTrackTypes";
 import { createCheckQueue } from "./checkQueue";
 import { useCollections } from "./CollectionsProvider";
@@ -17,6 +17,7 @@ import {
 } from "./tableRows";
 import {
   editEntry,
+  entryTypes,
   switchEntry,
   switchRequest,
   updateEntry,
@@ -43,8 +44,9 @@ const noLibraryTrack = async () => undefined;
  * that no track has a value for yet. The store saves edits once they pause, and keeps a refused
  * one on its track.
  *
- * A type changes once the track's file is checked as the new one. While the table is open, each
- * track keeps the settings it had as each type, so changing back brings them back.
+ * A type changes once the track's file is checked as the new one, and the settings both types have
+ * stay. While the table is open, each track keeps those only one of its types has, so changing
+ * back brings them back.
  */
 export function useCollectionEdits(collectionId: string, tracks: readonly TrackRow[]) {
   const assembly = useCollections((state) => state.assembly);
@@ -92,7 +94,7 @@ export function useCollectionEdits(collectionId: string, tracks: readonly TrackR
 
   const changeType = useCallback(
     ({ id, entry }: TrackRow, type: UrlTrackType) => {
-      if (!typesToSwap(entry.type).includes(type)) return;
+      if (!entryTypes(entry).includes(type)) return;
       dropTypeChange(id);
       if (type === entry.type) return;
       showTypeChange(id, { type });

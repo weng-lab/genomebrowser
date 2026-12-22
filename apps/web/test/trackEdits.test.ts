@@ -12,6 +12,8 @@ import {
 } from "../features/collections/tableRows";
 import {
   editEntry,
+  entryColor,
+  entryTypes,
   switchEntry,
   updateEntry,
   updateForOther,
@@ -28,6 +30,12 @@ const regions: TrackEntry = {
   base: { title: "Peaks", display: "squish", height: 36, color: "#aa2266" },
   config: { url: "https://example.org/peaks.bb", rowHeight: 12, bedSchema: "bed6" },
 };
+const layers = {
+  assembly: "hg38",
+  primary: { id: "liver", label: "Liver", color: "#2266aa" },
+  overlays: [{ id: "lung", label: "Lung", color: "#aa2266", url: "https://example.org/lung.bw" }],
+};
+const layered: TrackEntry = { ...signal, config: { ...signal.config, signal: layers } };
 const bam: TrackEntry = {
   type: "bam",
   base: { title: "Reads", display: "full", height: 14, color: "#446688" },
@@ -86,20 +94,18 @@ describe("changing the other selected tracks of a type", () => {
     expect(updateForOther(regions, { config: { bedSchema: "bed9" } }, regions)).toBeUndefined();
   });
 
-  it("leaves a BigWig's layered signals on their own track", () => {
-    const layers = {
-      assembly: "hg38",
-      primary: { id: "liver", label: "Liver", color: "#2266aa" },
-      overlays: [
-        { id: "lung", label: "Lung", color: "#aa2266", url: "https://example.org/lung.bw" },
-      ],
-    };
-    const layered = { ...signal, config: { ...signal.config, signal: layers } };
+  it("leaves a BigWig's layered signals, and restoring their defaults, on their own track", () => {
     const picked = { ...layers, selectedSources: ["lung"] };
     expect(updateForOther(layered, { config: { signal: picked } }, signal)).toBeUndefined();
-    expect(
-      updateForOther(layered, { config: { signal: picked, smoothing: 2 } }, signal)?.config,
-    ).toEqual({ smoothing: 2 });
+    const defaults = {
+      base: { height: 50, color: "#aa2266", display: "full" },
+      config: { signal: layers, yRange: undefined, smoothing: undefined },
+    };
+    expect(updateForOther(layered, defaults, signal)).toBeUndefined();
+    // Its other settings carry over as any track's do.
+    expect(updateForOther(layered, { config: { smoothing: 2 } }, signal)?.config).toEqual({
+      smoothing: 2,
+    });
   });
 
   it("carries only what changed of a group of settings, keeping the rest of each track's own", () => {
@@ -112,26 +118,71 @@ describe("changing the other selected tracks of a type", () => {
   });
 });
 
+it("fixes the type and color of a BigWig only while it layers several signals", () => {
+  expect([entryTypes(layered), entryColor(layered)]).toEqual([[], undefined]);
+  // The Library's conservation scores have `signal` for their label, and one file.
+  const alone = { ...signal, config: { ...signal.config, signal: { ...layers, overlays: [] } } };
+  for (const entry of [signal, alone])
+    expect([entryTypes(entry), entryColor(entry)]).toEqual([["bigwig", "dynseq"], "#2266aa"]);
+});
+
 describe("changing a track's type", () => {
   // What checking a BigWig for dynseq gives.
   const config = { url: signal.config.url, twoBitUrl: "https://example.org/hg38.2bit" };
   const files: CheckedFiles = { type: "dynseq", fileTitle: "liver", config };
 
+  it("keeps the settings both types have, there and back", () => {
+    const custom: TrackEntry = {
+      ...signal,
+      base: { ...signal.base, display: "dense", height: 120 },
+      config: { ...signal.config, yRange: { min: 0, max: 5 }, smoothing: 4 },
+    };
+    const scores = switchEntry(custom, files, undefined);
+    expect(scores).toEqual({
+      ...custom,
+      type: "dynseq",
+      config: { ...custom.config, twoBitUrl: config.twoBitUrl },
+    });
+    const back: CheckedFiles = {
+      type: "bigwig",
+      fileTitle: "liver",
+      config: { url: config.url as string },
+    };
+    expect(switchEntry(scores, back, undefined)).toEqual(custom);
+  });
+
+  it("starts what only the new type has as the type does, or as it was before", () => {
+    const tall = { ...regions, base: { ...regions.base, height: 60 } };
+    const bed = { url: regions.config.url as string };
+    const genes = switchEntry(tall, { type: "gene", fileTitle: "peaks", config: bed }, undefined);
+    // Three rows stay three rows. Genes have no squish display, and start full.
+    expect(genes.base).toEqual({ ...tall.base, display: "full" });
+    expect(genes.config).toMatchObject({ ...bed, rowHeight: 12, highlightColor: "#000000" });
+    expect(genes.config).not.toHaveProperty("bedSchema");
+
+    const taller = { ...genes, base: { ...genes.base, height: 90 } };
+    const back: CheckedFiles = { type: "bigbed", fileTitle: "peaks", config: bed };
+    // The height is the track's now; the columns and display are what it had as regions.
+    expect(switchEntry(taller, back, tall)).toEqual({
+      ...tall,
+      base: { ...tall.base, height: 90 },
+    });
+  });
+
   it("brings back the type's earlier settings only for the same file", () => {
     const earlier: TrackEntry = {
       type: "dynseq",
       base: { title: "Before", display: "full", height: 120, color: "#000000" },
-      config,
+      config: { ...config, twoBitUrl: "https://example.org/own.2bit", yRange: { max: 9 } },
     };
-    // The title, color, and metadata are the track's now, not the earlier ones.
+    // Only what a Signal track doesn't have: the y-axis range it has since lost stays gone.
     expect(switchEntry(signal, files, earlier)).toEqual({
+      ...signal,
       type: "dynseq",
-      base: { title: "Liver", display: "full", height: 120, color: "#2266aa" },
-      config,
-      metadata: signal.metadata,
+      config: { ...signal.config, twoBitUrl: "https://example.org/own.2bit" },
     });
-    const moved = { ...earlier, config: { ...config, url: "https://example.org/old.bw" } };
-    expect(switchEntry(signal, files, moved).base.height).not.toBe(120);
+    const moved = { ...earlier, config: { ...earlier.config, url: "https://example.org/old.bw" } };
+    expect(switchEntry(signal, files, moved).config.twoBitUrl).toBe(config.twoBitUrl);
   });
 });
 

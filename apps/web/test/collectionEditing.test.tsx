@@ -258,17 +258,12 @@ it("changes a track's type to another that reads its file, bringing each type's 
   expect(unsaved()).toBeUndefined();
   expect(server.trackEdits).toEqual([]);
 
-  // A type its file has keeps the track's title, color, and metadata, and starts its settings over.
+  // A type its file has keeps what both types have, and drops what only the old one does.
   await chooseInCell(0, "type", "cCREs");
   await vi.waitFor(() => expect(text()).toContain("Saved peaks"));
-  const { height: _height, ...base } = saved(0).base;
-  expect({ ...saved(0), base }).toMatchObject({
-    type: "ccre-bigbed",
-    base: { title: "peaks", color: "#aa2266" },
-    metadata: { Tissue: "Liver" },
-  });
-  expect(saved(0).config).not.toHaveProperty("bedSchema");
-  expect(saved(0).config).not.toMatchObject({ rowHeight: 10 });
+  const { config, ...peaks } = regions("peaks", { Tissue: "Liver" });
+  const { bedSchema: _bedSchema, ...shared } = config;
+  expect(saved(0)).toEqual({ ...peaks, type: "ccre-bigbed", config: shared });
 
   // Back again, it has the settings it had, without an Undo. A cCRE file isn't offered as genes.
   expect(await chooseInCell(0, "type", "Regions")).toEqual(["Regions", "cCREs"]);
@@ -303,6 +298,53 @@ it("offers each track the types its file is likely to be, under the type of file
     "BigBed",
   ]);
   expect(server.trackEdits).toEqual([]);
+});
+
+it("keeps a layered signal's own signals and colors to it, and its type fixed", async () => {
+  const layers = {
+    assembly: "hg38",
+    primary: { id: "blood", label: "Blood", color: "#cc3333" },
+    overlays: [{ id: "lung", label: "Lung", color: "#3366cc", url: `${host}/lung.bw` }],
+  };
+  const blood = signal("blood");
+  const plain = signal("liver");
+  await openCollection([
+    { ...blood, config: { ...blood.config, signal: layers } },
+    { ...plain, config: { ...plain.config, smoothing: 3 } },
+  ]);
+  // Each signal has a color of its own, and no other type draws several.
+  expect(cell(0, "type").textContent).toBe("Signal");
+  expect(cell(0, "type").querySelector("button")).toBeNull();
+  expect(cell(1, "type").querySelector("button")).not.toBeNull();
+  expect(["color", "source"].map((column) => cell(0, column).textContent)).toEqual([
+    "—",
+    "2 files",
+  ]);
+
+  await select(0);
+  await select(1);
+  await openPanel(0);
+  expect(panel().textContent).toContain(
+    "The signals shown and Restore signal defaults change only this track.",
+  );
+  const labeled = (label: string) =>
+    [...panel().querySelectorAll("label")]
+      .find((each) => each.textContent === label)!
+      .querySelector("input");
+  await click(labeled("Change all 2 selected tracks of this type"));
+  await click(labeled("Lung"));
+  await click(button("Restore signal defaults", panel()));
+  await click(labeled("Fill missing values with zero"));
+  await vi.waitFor(() => expect(saved(1).config.fillWithZero).toBe(true));
+  // The other track took only the setting that means the same on it.
+  expect(saved(1)).toEqual({
+    ...plain,
+    config: { ...plain.config, smoothing: 3, fillWithZero: true },
+  });
+  expect(saved(0)).toMatchObject({
+    base: { height: 50, color: "#cc3333" },
+    config: { fillWithZero: true, signal: { overlays: [{ id: "lung" }] } },
+  });
 });
 
 it("saves a dropdown cell's choice made with Enter, whose key also reaches the grid", async () => {

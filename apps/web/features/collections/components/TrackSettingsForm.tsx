@@ -1,6 +1,7 @@
 "use client";
 
 import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
 import type {
   AnyTrackInstance,
   ReadonlyTrackInstance,
@@ -66,6 +67,12 @@ export function TrackSettingsForm({
           checked={all}
           onChange={setAll}
         />
+      )}
+      {/* `updateForOther` leaves the other tracks alone when `signal` is set. */}
+      {others > 0 && track.config.signal !== undefined && (
+        <Typography variant="body2" color="text.secondary">
+          The signals shown and Restore signal defaults change only this track.
+        </Typography>
       )}
       <SettingsPaneTheme>
         <Form

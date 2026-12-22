@@ -9,12 +9,19 @@ import {
   defaultColor,
   defaultHeight,
   defaultRows,
+  hasSetting,
   minimumHeight,
   takesHeight,
   trackModule,
   typeDisplays,
 } from "../browser/trackModules";
-import { createTrack, type CheckedFiles, type TrackRequest } from "../browser/urlTracks";
+import { layersSignals } from "../browser/trackUrls";
+import {
+  createTrack,
+  typesToSwap,
+  type CheckedFiles,
+  type TrackRequest,
+} from "../browser/urlTracks";
 import type {
   BigBedPreset,
   ChannelColors,
@@ -86,9 +93,12 @@ export function entryHeights(entry: TrackEntry) {
   return { height: entry.base.height, leastHeight: rowsOf(entry) ?? minimumHeight };
 }
 
-/** An entry's color; undefined for methylC, whose channels each have one of their own. */
-export const entryColor = ({ type, base }: TrackEntry) =>
-  type === "methylc" ? undefined : base.color;
+/**
+ * An entry's color; undefined for methylC, whose channels each have one of their own, and for a
+ * BigWig that layers several signals, which do too.
+ */
+export const entryColor = ({ type, base, config }: TrackEntry) =>
+  type === "methylc" || layersSignals(config) ? undefined : base.color;
 
 /** A methylC entry's color for each channel; undefined for other types. */
 export const entryColors = ({ type, config }: TrackEntry) =>
@@ -179,8 +189,6 @@ const fileSettings = new Set([
   "submissionUrl",
   "originalSourceUrl",
   "bedSchema",
-  // The files a BigWig layers over its own, and which of them it shows.
-  "signal",
 ]);
 
 // Settings that hold others, each of which a form edits on its own but sends with the rest of
@@ -199,12 +207,18 @@ const settingGroups = new Set([
  * together: the settings changed, as set on the first. A track's title and files are its own, and
  * of a group of settings, such as a BAM track's coverage, only the ones changed carry over.
  * Undefined when nothing does.
+ *
+ * `signal` is the exception: a change that sets it stays on its own track whole. It holds the
+ * files a BigWig layers and which of them show, so it means nothing on another track. Only a
+ * choice of signals and Restore signal defaults set it, and the defaults restored, such as the
+ * color, are that track's own too. `TrackSettingsForm` tells the user so.
  */
 export function updateForOther(
   edited: TrackEntry,
   update: SettingsUpdate,
   other: TrackEntry,
 ): SettingsUpdate | undefined {
+  if (update.config && Object.hasOwn(update.config, "signal")) return undefined;
   const { title: _title, ...base } = update.base ?? {};
   const config: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(update.config ?? {})) {
@@ -224,6 +238,13 @@ export function updateForOther(
   return { base, config };
 }
 
+/**
+ * The types an entry can change to, its own among them, or none when its type is fixed: see
+ * `typesToSwap`. A BigWig that layers several signals is fixed too, as no other type draws them.
+ */
+export const entryTypes = ({ type, config }: TrackEntry): readonly UrlTrackType[] =>
+  layersSignals(config) ? [] : typesToSwap(type);
+
 /** What checking a saved track's file for another type reads. */
 export const switchRequest = (entry: TrackEntry, type: UrlTrackType): TrackRequest => ({
   url: entry.config.url as string,
@@ -231,26 +252,34 @@ export const switchRequest = (entry: TrackEntry, type: UrlTrackType): TrackReque
 });
 
 /**
- * A saved track shown as another type its file can be, once `files` are checked for it: its title,
- * color, and metadata, with the type's own settings as they start, or as `earlier` had them, the
- * track when it last was that type, if it showed the same file.
+ * A saved track shown as another type its file can be, once `files` are checked for it. It keeps
+ * its title, color, height, and metadata, every setting the new type has too, and its display if
+ * the new type has that one. What only the new type has is as `earlier` had it, the track when it
+ * last was that type, if it showed the same file, or else as the type starts.
  */
 export function switchEntry(
   entry: TrackEntry,
   files: CheckedFiles,
   earlier: TrackEntry | undefined,
 ): TrackEntry {
-  const { title, color } = entry.base;
+  const { title, color, height, display } = entry.base;
   const made = createTrack({ title, color }, files);
   if (!made.ok) throw new Error(made.error);
   const { type, base, config } =
     earlier?.type === files.type && earlier.config.url === entry.config.url
       ? earlier
       : entryFromTrack(made.track);
+  const settings = Object.entries(config).filter(([name]) => !hasSetting(entry.type, name));
+  const kept = Object.entries(entry.config).filter(([name]) => hasSetting(type, name));
   return {
     type,
-    base: { ...base, title, color },
-    config,
+    base: {
+      title,
+      color,
+      height,
+      display: typeDisplays(type).includes(display) ? display : base.display,
+    },
+    config: Object.fromEntries([...settings, ...kept]),
     ...(entry.metadata && { metadata: entry.metadata }),
   };
 }

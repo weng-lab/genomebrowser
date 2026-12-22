@@ -1,10 +1,9 @@
-import { typesToSwap } from "../browser/urlTracks";
 import type { UrlTrackType } from "../browser/urlTrackTypes";
 import { trackUrls } from "../browser/trackUrls";
 import type { TrackEntry } from "./schema";
 import { trackKind } from "./search";
 import type { RowStatus, TrackTableRow } from "./tableRows";
-import { entryColor, entryColors, entryDisplays, entryHeights } from "./trackEdits";
+import { entryColor, entryColors, entryDisplays, entryHeights, entryTypes } from "./trackEdits";
 import type { TrackRow } from "./views";
 
 /** A track's main file's URL, or how many files it reads. */
@@ -15,7 +14,7 @@ function entrySource({ config }: TrackEntry) {
 
 /**
  * One of the user's collection tracks as the table edits it. Its type can change to the others
- * `typesToSwap` gives; while one is being checked, or was refused, the row shows it as
+ * `entryTypes` gives; while one is being checked, or was refused, the row shows it as
  * `changingTo`.
  */
 export function savedTableRow(
@@ -28,7 +27,7 @@ export function savedTableRow(
     id,
     title,
     type: trackKind(changingTo ?? entry.type).kind,
-    types: typesToSwap(entry.type),
+    types: entryTypes(entry),
     fileType,
     display: entry.base.display,
     displays: entryDisplays(entry),
