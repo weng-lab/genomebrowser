@@ -203,6 +203,7 @@ type TrackGridProps = {
    * then, so key the grid by it.
    */
   initialGrouping: readonly string[];
+  groupedTrackLabel?: string;
   selected: readonly string[];
   onSelect: (ids: string[]) => void;
   /**
@@ -236,6 +237,7 @@ export function TrackGrid({
   tracks,
   rows,
   initialGrouping,
+  groupedTrackLabel,
   selected,
   onSelect,
   selectionBar,
@@ -249,6 +251,12 @@ export function TrackGrid({
   const [menu, setMenu] = useState<{ row: TrackRow; anchor: HTMLElement }>();
   const menuId = useId();
   const [grouping, setGrouping] = useState(() => initialGrouping.map(metadataField));
+  const leafField =
+    groupedTrackLabel &&
+    initialGrouping.length === 1 &&
+    grouping[0] === metadataField(initialGrouping[0])
+      ? metadataField(groupedTrackLabel)
+      : "title";
   // The columns someone showed or hid, over the grouped ones, which start hidden.
   const [chosenColumns, setChosenColumns] = useState<GridColumnVisibilityModel>({});
   // A user's collection keeps its tracks as the database stores them, which loses the order of
@@ -317,12 +325,13 @@ export function TrackGrid({
   };
   const columnVisibilityModel = useMemo(
     () => ({
+      ...(leafField !== "title" && { [leafField]: false }),
       ...chosenColumns,
       // The grouped columns' values label the groups, and the grouping column names each track.
       ...Object.fromEntries(grouping.map((field) => [field, false])),
       title: grouping.length === 0,
     }),
-    [chosenColumns, grouping],
+    [chosenColumns, grouping, leafField],
   );
   return (
     <Box
@@ -373,7 +382,7 @@ export function TrackGrid({
           setGrouping(next);
         }}
         groupingColDef={{
-          leafField: "title",
+          leafField,
           flex: 2,
           minWidth: 260,
           hideable: false,

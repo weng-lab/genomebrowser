@@ -323,7 +323,11 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
       assembly: "hg38",
       collections: expect.arrayContaining([
         { id: mine.id, name: "Liver work", source: "mine", trackCount: 1 },
-        expect.objectContaining({ id: "gencode-genes", source: "library", group: "GENCODE" }),
+        expect.objectContaining({
+          id: "gencode-genes",
+          source: "library",
+          group: "Gene Annotations",
+        }),
       ]),
     });
     const found = await client.callTool({

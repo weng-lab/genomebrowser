@@ -6,11 +6,13 @@ import { describe, expect, it } from "vitest";
 import { urlTrackTypeSchema } from "../features/browser/urlTrackTypes";
 import {
   libraryCollections,
+  libraryGroups,
   libraryTrackSetTitle,
   loadLibraryFile,
   readLibraryCollection,
 } from "../features/collections/library";
 import { matchesWords } from "../features/collections/search";
+import { pathView, viewPath } from "../features/collections/routes";
 import { librarySearchSchema } from "../features/collections/librarySearch";
 import { createLibrarySearches } from "../features/collections/server/librarySearch";
 import { checkTracksFromUrls } from "../features/browser/urlTracks";
@@ -52,11 +54,84 @@ describe("Library", () => {
     }
   });
 
+  it("groups the hg38 collections by topic and preserves the existing data-source groups", () => {
+    const groups = libraryGroups("hg38");
+    expect(
+      groups.filter(({ id }) => ["encode", "mohd", "screen"].includes(id)).map(({ name }) => name),
+    ).toEqual(["ENCODE", "MOHD", "SCREEN"]);
+    expect(
+      groups
+        .filter(({ id }) => !["encode", "mohd", "screen"].includes(id))
+        .map(({ name, collections }) => [name, collections.map(({ name }) => name)]),
+    ).toEqual([
+      ["Gene Annotations", ["GENCODE", "MANE", "NCBI RefSeq", "HGNC"]],
+      ["Regulation and Epigenomics", ["Layered ENCODE4 H3K27ac"]],
+      ["Evolutionary Conservation", ["Conservation"]],
+      ["Population Variation", ["dbSNP", "gnomAD", "DGV Structural Variation"]],
+      ["Clinical and Disease Associations", ["ClinVar", "ClinGen", "GWAS Catalog"]],
+      [
+        "Repeats and Genome Quality",
+        ["Repeat Annotations", "Problematic Regions", "Assembly Gaps"],
+      ],
+    ]);
+  });
+
+  it("uses the new group in paths to existing Library collections", () => {
+    expect(viewPath(pathView("/collections/library/gencode/gencode-genes"))).toBe(
+      "/collections/library/gene-annotations/gencode-genes",
+    );
+    expect(viewPath(pathView("/collections/library/ucsc/mane"))).toBe(
+      "/collections/library/gene-annotations/mane",
+    );
+  });
+
+  it.each([
+    ["dbsnp155", "dbSNP", ["dbSnp155", "dbSnp155Common"]],
+    ["clinvar", "ClinVar", ["clinvarMain", "clinvarCnv", "clinvarSubLolly"]],
+    ["clingen", "ClinGen", ["clinGenHaplo", "clinGenTriplo", "clinGenGeneDisease", "clinGenCspec"]],
+  ])("adds all curated %s entries as one track set", async (id, name, datasets) => {
+    const { tracks } = await readLibraryCollection(id);
+    expect(tracks.map(({ entry }) => entry.config.dataset)).toEqual(datasets);
+    expect(libraryTrackSetTitle(tracks.map(({ id }) => id))).toBe(name);
+  });
+
+  it("offers Basic and Comprehensive GENCODE tracks grouped by release", async () => {
+    const gencode = await readLibraryCollection("gencode-genes");
+    expect(gencode.grouping).toEqual(["Release"]);
+    const byRelease = Map.groupBy(gencode.tracks, (track) => track.entry.metadata?.Release);
+    expect([...byRelease.keys()]).toEqual(["v50", "v49", "v48", "v47", "v46", "v40", "v29"]);
+    for (const tracks of byRelease.values()) {
+      expect(tracks.map(({ entry }) => entry.metadata?.["Annotation set"])).toEqual([
+        "Basic",
+        "Comprehensive",
+      ]);
+    }
+  });
+
+  it("offers RepeatMasker with both sources alongside the other Repeat Annotations", async () => {
+    const gaps = await readLibraryCollection("assembly-gaps");
+    const repeats = await readLibraryCollection("ucsc-assembly-repeats");
+    expect(gaps.tracks.map(({ entry }) => entry.config.dataset)).toEqual(["gap"]);
+    expect(repeats.tracks.map(({ entry }) => entry.base.title)).toEqual([
+      "Simple Repeats",
+      "Segmental Duplications",
+      "RepeatMasker",
+    ]);
+    const repeatMasker = repeats.tracks[2].entry;
+    expect(repeatMasker).toMatchObject({ type: "repeatmasker", config: { view: "standard" } });
+    const file = trackFile(repeatMasker);
+    expect(file).toContain("hg38_ucsc_std_rmsk.bb");
+    expect(file).toContain("hg38_rmsk.bb");
+    expect(trackFile({ ...repeatMasker, config: { ...repeatMasker.config, view: "joined" } })).toBe(
+      file,
+    );
+  });
+
   it("offers Conservation as an hg38 set and Layered H3K27ac as one Library track", async () => {
     const ids = ["cons100way", "wgEncodeReg4MarkH3k27ac"];
     expect(libraryCollections("hg38").filter(({ id }) => ids.includes(id))).toMatchObject([
-      { name: "Conservation", group: { id: "ucsc" }, trackCount: 2 },
-      { name: "Layered ENCODE4 H3K27ac", group: { id: "ucsc" }, trackCount: 1 },
+      { name: "Layered ENCODE4 H3K27ac", group: { id: "regulation-epigenomics" }, trackCount: 1 },
+      { name: "Conservation", group: { id: "evolutionary-conservation" }, trackCount: 2 },
     ]);
     expect(libraryCollections("mm10").some(({ id }) => ids.includes(id))).toBe(false);
     const conservation = await readLibraryCollection(ids[0]);
@@ -109,9 +184,9 @@ describe("Library", () => {
     }
   });
 
-  it("offers exactly five predefined hg38 gnomAD sources under UCSC", async () => {
+  it("offers exactly five predefined hg38 gnomAD sources under Population Variation", async () => {
     expect(libraryCollections("hg38").find(({ id }) => id === "gnomad")).toMatchObject({
-      group: { id: "ucsc" },
+      group: { id: "population-variation" },
       trackCount: 5,
     });
     expect(libraryCollections("mm10").some(({ id }) => id === "gnomad")).toBe(false);
@@ -143,15 +218,18 @@ describe("Library", () => {
       ok: false,
       failures: Object.keys(gnomadDatasetUrls).map((id) => ({
         code: "LIBRARY_TRACK",
-        libraryTrack: { id: `gnomad::${id}`, href: "/collections/library/ucsc/gnomad" },
+        libraryTrack: {
+          id: `gnomad::${id}`,
+          href: "/collections/library/population-variation/gnomad",
+        },
       })),
     });
   });
 
-  it("offers HGNC as a standalone hg38 annotation under UCSC", async () => {
+  it("offers HGNC as a standalone hg38 entry under Gene Annotations", async () => {
     expect(libraryCollections("hg38").find(({ id }) => id === "hgnc")).toMatchObject({
       name: "HGNC",
-      group: { id: "ucsc" },
+      group: { id: "gene-annotations" },
       trackCount: 1,
     });
     expect(libraryCollections("mm10").some(({ id }) => id === "hgnc")).toBe(false);
@@ -193,9 +271,9 @@ describe("Library", () => {
     expect(libraryTrackSetTitle(dgv.slice(1))).toBeUndefined();
   });
 
-  it("adds both hg38 Problematic Regions tracks as a set through UCSC Library only", async () => {
+  it("adds both hg38 Problematic Regions tracks as a set through the Library", async () => {
     expect(libraryCollections("hg38").find(({ id }) => id === "problematic")).toMatchObject({
-      group: { id: "ucsc" },
+      group: { id: "repeats-genome-quality" },
       libraryOnly: true,
       trackCount: 2,
       addsAsTrackSet: true,
@@ -220,7 +298,7 @@ describe("Library", () => {
     const signal = new AbortController().signal;
     const library = { assembly: "hg38", findTrack: findLibraryOnlyTrack };
     const result = await checkTracksFromUrls(requests, signal, library);
-    const href = "/collections/library/ucsc/problematic";
+    const href = "/collections/library/repeats-genome-quality/problematic";
     expect(result).toMatchObject({
       ok: false,
       failures: [

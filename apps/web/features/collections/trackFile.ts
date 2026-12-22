@@ -7,6 +7,12 @@
 export function trackFile({ type, config }: { type: string; config: unknown }) {
   const url = (config as { url?: unknown } | undefined)?.url;
   if (typeof url === "string") return `${type} ${url}`;
+  if (type === "repeatmasker") {
+    const sources = (config as { sources?: { standard?: unknown; joined?: unknown } } | undefined)
+      ?.sources;
+    if (typeof sources?.standard === "string" && typeof sources.joined === "string")
+      return `${type} sources.standard=${sources.standard} sources.joined=${sources.joined}`;
+  }
   const urls: string[] = [];
   collectUrls(config, "", urls);
   return urls.length > 0 ? `${type} ${urls.toSorted().join(" ")}` : undefined;

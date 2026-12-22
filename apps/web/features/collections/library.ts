@@ -37,6 +37,8 @@ export type LibraryCollection = {
    * track of the collection at once groups them in a track set named after it.
    */
   addsAsTrackSet?: true;
+  /** Metadata field to show as the track label within its default groups. */
+  groupedTrackLabel?: string;
   /** These files are offered as curated tracks when entered as custom URLs. */
   libraryOnly?: true;
   group: LibraryGroup;
@@ -72,90 +74,17 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
     ],
   },
   {
-    id: "gencode",
-    name: "GENCODE",
+    id: "gene-annotations",
+    name: "Gene Annotations",
     collections: [
       {
         id: "gencode-genes",
         assembly: "hg38",
-        name: "Gene annotations",
-        description:
-          "GENCODE gene annotations: release 50's basic set and release 40's comprehensive set.",
-        trackCount: 2,
+        name: "GENCODE",
+        description: "GENCODE Basic and Comprehensive gene annotations for seven hg38 releases.",
+        trackCount: 14,
+        groupedTrackLabel: "Annotation set",
         load: () => import("./library/gencode-genes.json"),
-      },
-    ],
-  },
-  { id: "mohd", name: "MOHD", collections: mohdCollections },
-  {
-    id: "ucsc",
-    name: "UCSC",
-    collections: [
-      {
-        id: "cons100way",
-        assembly: "hg38",
-        name: "Conservation",
-        description:
-          "Basewise phyloP and phastCons scores from the hg38 100-way vertebrate alignment.",
-        trackCount: 2,
-        addsAsTrackSet: true,
-        load: () => import("./library/cons100way.json"),
-      },
-      {
-        id: "wgEncodeReg4MarkH3k27ac",
-        assembly: "hg38",
-        name: "Layered ENCODE4 H3K27ac",
-        description:
-          "Organ-averaged H3K27ac ChIP-seq enrichment from the UCSC ENCODE4 Regulation track.",
-        trackCount: 1,
-        load: () => import("./library/wgEncodeReg4MarkH3k27ac.json"),
-      },
-      {
-        id: "dgv-plus",
-        assembly: "hg38",
-        name: "DGV Structural Variation",
-        description:
-          "Merged regions, supporting variants, and Gold Standard variants from the Database of Genomic Variants.",
-        trackCount: 3,
-        addsAsTrackSet: true,
-        load: () => import("./library/dgv-plus.json"),
-      },
-      {
-        id: "gwas-catalog",
-        assembly: "hg38",
-        name: "GWAS Catalog",
-        description: "NHGRI-EBI GWAS Catalog associations from the UCSC hg38 table.",
-        trackCount: 1,
-        load: () => import("./library/gwas-catalog.json"),
-      },
-      {
-        id: "problematic",
-        assembly: "hg38",
-        name: "Problematic Regions",
-        description: "ENCODE Blacklist V2 and GRC Exclusions from UCSC hg38.",
-        trackCount: 2,
-        addsAsTrackSet: true,
-        libraryOnly: true,
-        load: () => import("./library/problematic.json"),
-      },
-      {
-        id: "gnomad",
-        assembly: "hg38",
-        name: "gnomAD",
-        description:
-          "Genome Aggregation Database exome and genome variants, rare CNVs, and transcript constraint in hg38.",
-        trackCount: 5,
-        addsAsTrackSet: true,
-        libraryOnly: true,
-        load: () => import("./library/gnomad.json"),
-      },
-      {
-        id: "ucsc-assembly-repeats",
-        assembly: "hg38",
-        name: "Repeat annotations",
-        description: "UCSC hg38 Simple Repeats, Gaps, and Segmental Duplications.",
-        trackCount: 3,
-        load: () => import("./library/ucsc-assembly-repeats.json"),
       },
       {
         id: "mane",
@@ -182,6 +111,140 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         description: "HUGO Gene Nomenclature annotations and database identifiers for human genes.",
         trackCount: 1,
         load: () => import("./library/hgnc.json"),
+      },
+    ],
+  },
+  { id: "mohd", name: "MOHD", collections: mohdCollections },
+  {
+    id: "regulation-epigenomics",
+    name: "Regulation and Epigenomics",
+    collections: [
+      {
+        id: "wgEncodeReg4MarkH3k27ac",
+        assembly: "hg38",
+        name: "Layered ENCODE4 H3K27ac",
+        description:
+          "Organ-averaged H3K27ac ChIP-seq enrichment from the UCSC ENCODE4 Regulation track.",
+        trackCount: 1,
+        load: () => import("./library/wgEncodeReg4MarkH3k27ac.json"),
+      },
+    ],
+  },
+  {
+    id: "evolutionary-conservation",
+    name: "Evolutionary Conservation",
+    collections: [
+      {
+        id: "cons100way",
+        assembly: "hg38",
+        name: "Conservation",
+        description:
+          "Basewise phyloP and phastCons scores from the hg38 100-way vertebrate alignment.",
+        trackCount: 2,
+        addsAsTrackSet: true,
+        load: () => import("./library/cons100way.json"),
+      },
+    ],
+  },
+  {
+    id: "population-variation",
+    name: "Population Variation",
+    collections: [
+      {
+        id: "dbsnp155",
+        assembly: "hg38",
+        name: "dbSNP",
+        description: "All and Common dbSNP build 155 variants from UCSC hg38.",
+        trackCount: 2,
+        addsAsTrackSet: true,
+        load: () => import("./library/dbsnp155.json"),
+      },
+      {
+        id: "gnomad",
+        assembly: "hg38",
+        name: "gnomAD",
+        description:
+          "Genome Aggregation Database exome and genome variants, rare CNVs, and transcript constraint in hg38.",
+        trackCount: 5,
+        addsAsTrackSet: true,
+        libraryOnly: true,
+        load: () => import("./library/gnomad.json"),
+      },
+      {
+        id: "dgv-plus",
+        assembly: "hg38",
+        name: "DGV Structural Variation",
+        description:
+          "Merged regions, supporting variants, and Gold Standard variants from the Database of Genomic Variants.",
+        trackCount: 3,
+        addsAsTrackSet: true,
+        load: () => import("./library/dgv-plus.json"),
+      },
+    ],
+  },
+  {
+    id: "clinical-disease-associations",
+    name: "Clinical and Disease Associations",
+    collections: [
+      {
+        id: "clinvar",
+        assembly: "hg38",
+        name: "ClinVar",
+        description:
+          "ClinVar short variants, copy number variants, and interpretations from UCSC hg38.",
+        trackCount: 3,
+        addsAsTrackSet: true,
+        load: () => import("./library/clinvar.json"),
+      },
+      {
+        id: "clingen",
+        assembly: "hg38",
+        name: "ClinGen",
+        description:
+          "ClinGen dosage sensitivity, gene–disease validity, and variant curation specifications from UCSC hg38.",
+        trackCount: 4,
+        addsAsTrackSet: true,
+        load: () => import("./library/clingen.json"),
+      },
+      {
+        id: "gwas-catalog",
+        assembly: "hg38",
+        name: "GWAS Catalog",
+        description: "NHGRI-EBI GWAS Catalog associations from the UCSC hg38 table.",
+        trackCount: 1,
+        load: () => import("./library/gwas-catalog.json"),
+      },
+    ],
+  },
+  {
+    id: "repeats-genome-quality",
+    name: "Repeats and Genome Quality",
+    collections: [
+      {
+        id: "ucsc-assembly-repeats",
+        assembly: "hg38",
+        name: "Repeat Annotations",
+        description: "UCSC hg38 RepeatMasker, Simple Repeats, and Segmental Duplications.",
+        trackCount: 3,
+        load: () => import("./library/ucsc-assembly-repeats.json"),
+      },
+      {
+        id: "problematic",
+        assembly: "hg38",
+        name: "Problematic Regions",
+        description: "ENCODE Blacklist V2 and GRC Exclusions from UCSC hg38.",
+        trackCount: 2,
+        addsAsTrackSet: true,
+        libraryOnly: true,
+        load: () => import("./library/problematic.json"),
+      },
+      {
+        id: "assembly-gaps",
+        assembly: "hg38",
+        name: "Assembly Gaps",
+        description: "Gaps in the UCSC hg38 reference assembly.",
+        trackCount: 1,
+        load: () => import("./library/assembly-gaps.json"),
       },
     ],
   },
