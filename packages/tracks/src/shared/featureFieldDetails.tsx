@@ -1,13 +1,22 @@
 import type { TrackDetailsComponent, TrackRuntimeContext } from "@weng-lab/genomebrowser";
 import type { ReactNode } from "react";
-import { DetailsFields, FeatureDetailsPane } from "./featureDetails";
-import type { TrackTooltipProps } from "./tooltips";
+import { DetailsFields, FeatureDetailsPane, type DetailsField } from "./featureDetails";
 
-/** What a feature shows: the same title and rows in its tooltip and its details. */
+/**
+ * What a feature's details show: a title over labeled values, usually its tooltip's, though a
+ * value may be a whole list the tooltip shortens.
+ */
+export type FeatureDetailsFields = {
+  title?: string;
+  titleColor?: string;
+  rows: readonly DetailsField[];
+};
+
+/** What a feature shows, such as the same title and rows in its tooltip and its details. */
 export type FeatureFields<Item, Config> = (
   item: Item,
   context: TrackRuntimeContext<Config>,
-) => TrackTooltipProps;
+) => FeatureDetailsFields;
 
 /** A page about a feature, such as its entry in a database, opened by a button across from its name. */
 export type FeatureLink<Item, Config> = {

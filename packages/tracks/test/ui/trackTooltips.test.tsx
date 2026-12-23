@@ -269,7 +269,7 @@ describe("track tooltips", () => {
     ]);
   });
 
-  it("shortens a merged part's many supporting transcripts in its tooltip, not its details", () => {
+  it("shortens a merged part's many supporting transcripts in its tooltip, and in its details until expanded", () => {
     const transcript = geneTranscript();
     const transcripts = [1, 2, 3, 4].map((n) => ({
       ...transcript,
@@ -315,12 +315,18 @@ describe("track tooltips", () => {
 
     const GeneDetails = geneModule.detailsComponent!;
     act(() => root?.render(<GeneDetails item={item} context={geneContext} />));
-    const supportedBy = [...container!.querySelectorAll("dt")].find(
-      (term) => term.textContent === "Supported by",
-    );
-    expect(supportedBy?.nextElementSibling?.textContent).toBe(
-      "Isoform 1, Isoform 2, Isoform 3, Isoform 4",
-    );
+    const supportedBy = () =>
+      [...container!.querySelectorAll("dt")].find((term) => term.textContent === "Supported by")!
+        .nextElementSibling!;
+    // Details show three names, and a button shows the rest.
+    expect(supportedBy().textContent).toBe("Isoform 1, Isoform 2, Isoform 3 +1 more");
+    const more = supportedBy().querySelector("button")!;
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    act(() => more.click());
+    expect(supportedBy().textContent).toBe("Isoform 1, Isoform 2, Isoform 3, Isoform 4 Show less");
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    act(() => more.click());
+    expect(supportedBy().textContent).toBe("Isoform 1, Isoform 2, Isoform 3 +1 more");
   });
 
   it("always renders exactly one BigWig signal row from item.max", () => {

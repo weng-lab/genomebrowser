@@ -210,7 +210,7 @@ After narrowing `kind` to `"part"`, inspect `target.part.source` to distinguish 
 
 ## Feature details
 
-When the host shows feature details, a selected gene, transcript, or part shows the gene's name over the same fields as its tooltip, listing every supporting transcript in full. To add a button across from the name that opens a page about the gene, register a copy of the module whose details come from `geneDetails`, as with [cCRE details](ccre.md#feature-details):
+When the host shows feature details, a selected gene, transcript, or part shows the gene's name over the same fields as its tooltip. Where the tooltip shortens a part's supporting transcripts to two names and a count, the details show three and a `+N more` button that lists the rest. To add a button across from the name that opens a page about the gene, register a copy of the module whose details come from `geneDetails`, as with [cCRE details](ccre.md#feature-details):
 
 ```ts
 import { geneDetails, geneModule } from "@weng-lab/genomebrowser-tracks/gene";
