@@ -1,5 +1,6 @@
 import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
 import { trackHeightFromRowCount } from "@weng-lab/genomebrowser-tracks/shared";
+import { isHexColor } from "../../platform/color";
 import { takesHeight } from "../browser/trackModules";
 import type { TrackEntry } from "./schema";
 import { sameJson } from "./trackChanges";
@@ -49,11 +50,15 @@ export function distinctVersions<T extends { entry: TrackEntry }>(tracks: readon
     const file = trackFile(entry);
     if (file === undefined) return true;
     const versions = kept.get(file) ?? [];
-    if (versions.some((version) => versionDifferences(version, entry).length === 0)) return false;
+    if (versions.some((version) => sameVersion(version, entry))) return false;
     kept.set(file, [...versions, entry]);
     return true;
   });
 }
+
+/** Whether two entries of one track are the same version. */
+export const sameVersion = (first: TrackEntry, second: TrackEntry) =>
+  versionDifferences(first, second).length === 0;
 
 /** What differs between two versions of a track, in words, or nothing when they are the same. */
 function versionDifferences(first: TrackEntry, second: TrackEntry): string[] {
@@ -70,12 +75,28 @@ function versionDifferences(first: TrackEntry, second: TrackEntry): string[] {
 }
 
 /**
- * An entry with any settings it was saved without at their defaults, as a session's tracks have
- * them. The Library's files leave them out.
+ * An entry to compare: with any settings it was saved without at their defaults, as a session's
+ * tracks have them and the Library's files don't, and its colors in lowercase, as the color picker
+ * saves them, though spreadsheets and agents may give them in uppercase.
  */
 function completeEntry(entry: TrackEntry): TrackEntry {
   const track = entryTrack(entry, "compared");
-  return track ? entryFromTrack(track) : entry;
+  const { base, config, ...rest } = track ? entryFromTrack(track) : entry;
+  return {
+    ...rest,
+    base: { ...base, color: base.color.toLowerCase() },
+    config: lowercaseColors(config) as TrackEntry["config"],
+  };
+}
+
+/** Settings with every color in them in lowercase, such as methylC's for each channel. */
+function lowercaseColors(value: unknown): unknown {
+  if (typeof value === "string") return isHexColor(value) ? value.toLowerCase() : value;
+  if (Array.isArray(value)) return value.map(lowercaseColors);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([name, setting]) => [name, lowercaseColors(setting)]),
+  );
 }
 
 /**

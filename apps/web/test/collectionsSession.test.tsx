@@ -10,6 +10,7 @@ import { createStores } from "../features/browser/assemblies";
 import type { Collection } from "../features/collections/schema";
 import type { SessionSnapshot } from "../features/sessions/snapshot";
 import { snapshot } from "../features/sessions/storeSnapshot";
+import { enter, field, press } from "./domInput";
 import { installSessionServer, type SessionServer } from "./sessionServer";
 
 // The workspace, the open session, its autosave, and the Collections page are real. Next routing,
@@ -415,6 +416,54 @@ it("switches a session track to a collection's version in its place, or shows bo
   await vi.waitFor(() => expect(savedTitles(id)).toEqual([...startingTitles, "Blue liver"]));
   await click(noticeButton("Undo"));
   await vi.waitFor(() => expect(savedTitles(id)).toEqual(both));
+});
+
+it("keeps what was edited since a switch when it's undone", async () => {
+  // Versions of both starter file tracks under other names, which one switch puts in the session.
+  const starters = defaults().tracks.filter(({ type }) => type !== "ruler");
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "My versions",
+      builtIn: null,
+      tracks: starters.map(({ type, base: { id: _id, ...base }, config }) => ({
+        id: crypto.randomUUID(),
+        entry: { type, base: { ...base, title: `My ${base.title}` }, config },
+      })),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  const id = await visitWithSession(defaults());
+  await click((await treeItem("My versions")).querySelector(".MuiTreeItem-content"));
+  await vi.waitFor(() => expect(() => row("My Human cCREs")).not.toThrow());
+  await click(document.querySelector('[role="columnheader"] input[type="checkbox"]'));
+  await click(barButton("Switch 2 in session"));
+  const switched = ["Coordinates", "My GENCODE 50 basic", "My Human cCREs"];
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual(switched));
+
+  // Rename one in the browser, then undo the switch from its notice, which is still open.
+  await click(document.querySelector('nav a[aria-label="Browser"]'));
+  const control = (label: string) =>
+    vi.waitFor(() => {
+      const found = document.querySelector(`button[aria-label="${label}"]`);
+      expect(found).toBeTruthy();
+      return found!;
+    });
+  await click(await control("Actions for track My Human cCREs"));
+  await click(await control("Settings for My Human cCREs"));
+  const title = field(document.querySelector("#right-panel")!, "Title");
+  await enter(title, "Renamed cCREs");
+  await press(title, "Enter");
+  await vi.waitFor(() => expect(savedTitles(id)).toContain("Renamed cCREs"));
+  await click(noticeButton("Undo"));
+  await vi.waitFor(() =>
+    expect(savedTitles(id)).toEqual(["Coordinates", gencode50, "Renamed cCREs"]),
+  );
+  expect(text()).toContain(
+    `Switched ${gencode50} back. Renamed cCREs has changed since, so it stays as it is.`,
+  );
 });
 
 it("saves the session's version of a track over the collection's", async () => {

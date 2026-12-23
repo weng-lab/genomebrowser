@@ -74,3 +74,29 @@ it("keeps a collection track's rows when it saves the session's row height", () 
   // So a height typed in the table still divides among the five.
   expect(editEntry(saved, { height: 100 }).config.rowHeight).toBe(20);
 });
+
+it("reads a color as the same in uppercase, as spreadsheets may give it, and lowercase", () => {
+  const url = "https://example.org/track";
+  const base = { title: "Track", display: "full", height: 50, color: "#ff00aa" };
+  const signal = addToSession({ type: "bigwig", base, config: { url } });
+  signal.update({ base: { color: "#FF00AA" }, config: { clampIndicatorColor: "#FF0000" } });
+  expect(signal.versions().state).toBe("this");
+  signal.update({ base: { color: "#FF00AB" } });
+  expect(signal.versions()).toMatchObject({ state: "other", differing: [["color"]] });
+
+  // MethylC has a color for each channel, within its settings.
+  const strand = { cpg: { url }, chg: { url }, chh: { url }, depth: { url } };
+  const urls = { plusStrand: strand, minusStrand: strand };
+  const methylation = addToSession({
+    type: "methylc",
+    base: { ...base, display: "split" },
+    config: { urls },
+  });
+  const { colors } = methylation.track().config as { colors: Record<string, string> };
+  const cased = (change: (color: string) => string) =>
+    Object.fromEntries(Object.entries(colors).map(([name, color]) => [name, change(color)]));
+  methylation.update({ config: { colors: cased((color) => color.toUpperCase()) } });
+  expect(methylation.versions().state).toBe("this");
+  methylation.update({ config: { colors: cased(() => "#123456") } });
+  expect(methylation.versions()).toMatchObject({ state: "other", differing: [["settings"]] });
+});

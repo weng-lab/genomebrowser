@@ -126,7 +126,7 @@ function versionChoices(
   const choices = tracks.map((track, index) => ({
     track,
     title: track.base.title,
-    color: entryColor(entryFromTrack(track)) ?? null,
+    color: entryColor(entryFromTrack(track))?.toUpperCase() ?? null,
     note: `Different ${list.format(differing[index])}`,
   }));
   const text = ({ title, color, note }: (typeof choices)[number]) =>
@@ -145,7 +145,8 @@ function versionChoices(
 /**
  * What to do about a track the session shows another version of: switch the session's to this one,
  * save the session's over this one, in a collection that can change, add this one too, or remove
- * the session's. With several in the session, it lists them to choose from.
+ * the session's. With several in the session, it lists them to choose from. If an agent takes
+ * control while it's open, only saving stays, as that changes the collection.
  */
 export function VersionMenu({
   row,
@@ -178,12 +179,16 @@ export function VersionMenu({
       onClick={() => session.addAnother(row)}
     />
   );
-  const choices = (heading: string, choose: (track: AnyTrackInstance) => void) => [
+  const choices = (
+    heading: string,
+    choose: (track: AnyTrackInstance) => void,
+    disabled = false,
+  ) => [
     <ListSubheader key={heading} sx={{ lineHeight: 2.5, bgcolor: "transparent" }}>
       {heading}
     </ListSubheader>,
     ...versions.map(({ track, title, color, note }) => {
-      const named = color === null ? title : `${title}, ${color.toUpperCase()}`;
+      const named = color === null ? title : `${title}, ${color}`;
       return (
         <MenuAction
           key={`${heading} ${track.base.id}`}
@@ -192,6 +197,7 @@ export function VersionMenu({
           description={note}
           // The dot shows the color alone, and the heading can't take focus.
           accessibleLabel={`${named}, ${note}: ${heading}`}
+          disabled={disabled}
           onClick={() => choose(track)}
         />
       );
@@ -211,6 +217,7 @@ export function VersionMenu({
             <MenuAction
               key="switch"
               label="Switch to this version"
+              disabled={session.locked}
               onClick={() => switchTo(versions[0].track)}
             />,
             add,
@@ -224,7 +231,7 @@ export function VersionMenu({
             <Divider key="divider" />,
           ]
         : [
-            ...choices("Switch a session track to this version", switchTo),
+            ...choices("Switch a session track to this version", switchTo, session.locked),
             ...(save ? choices("Save a session track’s version here", save) : []),
             add,
           ]}
@@ -232,6 +239,7 @@ export function VersionMenu({
         label={
           versions.length === 1 ? "Remove from session" : `Remove ${versions.length} from session`
         }
+        disabled={session.locked}
         onClick={() => onRemove([row])}
       />
     </MenuSurface>

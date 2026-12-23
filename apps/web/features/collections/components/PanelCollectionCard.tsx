@@ -25,6 +25,7 @@ import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { visuallyHidden } from "../../../shared/ui/theme";
 import { tokens } from "../../../shared/ui/tokens";
 import type { LibraryLoad } from "../collectionsStore";
+import { copiesLabel } from "../loadTracks";
 import { collectionsPageName } from "../routes";
 import { addLabel, addOneLabel, type SessionTracks } from "../sessionTracks";
 import type { TrackRow } from "../views";
@@ -279,10 +280,13 @@ function addAllAction(collection: PanelCollection, searching: boolean): AddAllAc
     : matches.length === 1
       ? "1 track"
       : `all ${matches.length} tracks`;
-  const already = plan.skipped === 0 ? "" : ` (${plan.skipped} already in session)`;
+  const less = [
+    ...(plan.skipped === 0 ? [] : [`${plan.skipped} already in session`]),
+    ...(plan.copies === 0 ? [] : [`${copiesLabel(plan.copies)} left out`]),
+  ].join(", ");
   return {
     kind: "add",
-    label: `Add ${tracks} to the session${already}`,
+    label: `Add ${tracks} to the session${less && ` (${less})`}`,
     add: () => session.add(matches),
   };
 }

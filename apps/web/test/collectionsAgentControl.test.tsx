@@ -178,6 +178,33 @@ it("leaves the session as it is when Undo comes after an agent takes control", a
   expect(savedTitles()).toContain(gencode40);
 });
 
+it("stops an open version menu from changing the session once an agent takes control", async () => {
+  const gencode50 = "GENCODE 50 basic";
+  await openLibraryCollection("Gene Annotations", "GENCODE", "GENCODE 40 comprehensive");
+  await expandTrackGridGroup("v50");
+  const before = savedTracks();
+  await click(`[aria-label^="The session shows another version of ${gencode50}"]`);
+  const items = () =>
+    [...document.querySelectorAll('[role="menuitem"]')].map((item) => [
+      item.textContent,
+      item.getAttribute("aria-disabled") === "true",
+    ]);
+  expect(items()).toEqual([
+    ["Switch to this version", false],
+    ["Add as another track", false],
+    ["Remove from session", false],
+  ]);
+  await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e29");
+  await vi.waitFor(() =>
+    expect(items()).toEqual([
+      ["Switch to this version", true],
+      ["Agent has control", true],
+      ["Remove from session", true],
+    ]),
+  );
+  expect(savedTracks()).toEqual(before);
+});
+
 it("puts back no track the session shows the same version of again", async () => {
   const url = "https://example.org/liver.bw";
   const showing = () => savedTracks().filter(({ config }) => config.url === url);

@@ -18,7 +18,7 @@ import {
 } from "./loadTracks";
 import { entryFromTrack } from "./trackEntry";
 import { trackFile } from "./trackFile";
-import { distinctVersions, heightAfter, sessionVersions } from "./trackVersions";
+import { distinctVersions, heightAfter, sameVersion, sessionVersions } from "./trackVersions";
 import type { TrackRow } from "./views";
 
 /**
@@ -35,8 +35,11 @@ export type OpenSession = {
   isLocked: () => boolean;
 };
 
-/** What adding tracks to the session would do: how many it adds, skips, and has room for. */
-export type AddPlan = { adding: number; skipped: number; room: number };
+/**
+ * What adding tracks to the session would do: how many it adds, skips as the session shows their
+ * files, leaves out as identical copies of others it adds, and has room for.
+ */
+export type AddPlan = { adding: number; skipped: number; copies: number; room: number };
 
 /** A session track to switch to a row's version of it. */
 export type TrackSwitch = { row: TrackRow; trackId: string };
@@ -129,7 +132,17 @@ function sessionTracks(
   const { trackStore } = session;
   const versions = sessionVersions(tracks);
   const toAdd = (rows: readonly TrackRow[]) => (everyCopy ? rows : distinctVersions(rows));
-  const open = () => !session.isLocked() && !session.signal.aborted;
+  /** How many of `rows` an add to a session showing `shown` adds, skips, and leaves out. */
+  function counts(rows: readonly TrackRow[], shown: readonly AnyTrackInstance[]) {
+    const { fresh, skipped } = planLoad(shown, rows);
+    const adding = toAdd(fresh).length;
+    return { adding, skipped, copies: fresh.length - adding };
+  }
+  /** Whether the session can change now. Reports why not when an agent has taken control. */
+  function open() {
+    if (session.signal.aborted) return false;
+    return !session.isLocked() || unchanged(lockedMessage);
+  }
   const link = offerOpen ? { link: { label: "Open", href: "/browser" } } : {};
   /** Reports a change, and what its Undo and Open do. Returns true, as the session changed. */
   function changed(message: string, options: AnnounceOptions) {
@@ -143,8 +156,8 @@ function sessionTracks(
     void announce(message, { severity });
     return false;
   }
-  function reportAdd(outcome: LoadOutcome) {
-    const message = loadMessage(outcome);
+  function reportAdd(outcome: LoadOutcome, copies = 0) {
+    const message = loadMessage(outcome, copies);
     if (!outcome.ok) return unchanged(message);
     const { ids, added } = outcome;
     if (ids.length === 0) return unchanged(message, "info");
@@ -153,26 +166,22 @@ function sessionTracks(
   return {
     tracks,
     locked: session.locked,
-    planAdd(rows) {
-      const { fresh, skipped } = planLoad(tracks, rows);
-      return {
-        adding: toAdd(fresh).length,
-        skipped,
-        room: Math.max(0, maxSessionTracks - tracks.length),
-      };
-    },
+    planAdd: (rows) => ({
+      ...counts(rows, tracks),
+      room: Math.max(0, maxSessionTracks - tracks.length),
+    }),
     add(rows) {
       if (!open()) return false;
       const title = library ? libraryTrackSetTitle(rows.map(({ id }) => id)) : undefined;
       const adding = toAdd(rows).map(({ entry }) => ({ entry, library }));
       // Of the rows given, as the button that added them counts.
-      const { skipped } = planLoad(trackStore.getState().tracks, rows);
+      const { skipped, copies } = counts(rows, trackStore.getState().tracks);
       const outcome = loadTracks(
         trackStore,
         adding,
         title === undefined ? [] : [{ title, tracks: adding }],
       );
-      return reportAdd(outcome.ok ? { ...outcome, skipped } : outcome);
+      return reportAdd(outcome.ok ? { ...outcome, skipped } : outcome, copies);
     },
     addAnother({ entry }) {
       if (!open()) return false;
@@ -219,7 +228,7 @@ function sessionTracks(
       const result = replaceTracks(trackStore, after);
       return result.ok
         ? changed(switchedMessage(before, after), {
-            undo: () => switchBack(session, before),
+            undo: () => switchBack(session, before, after),
             ...link,
           })
         : unchanged(result.error);
@@ -278,8 +287,8 @@ function switchedMessage(before: readonly Titled[], after: readonly Titled[]) {
     : `Switched ${label} to this collection’s ${before.length === 1 ? "version" : "versions"}.`;
 }
 
-/** Why Undo leaves the session as it is while an agent has control of it. */
-const lockedUndo = "An agent has control of the session, so it stays as it is.";
+/** Why the session stays as it is when an agent has control of it by the time it would change. */
+const lockedMessage = "An agent has control of the session, so it stays as it is.";
 
 /**
  * Remove the tracks an add put in the session, those still there, while that session is open,
@@ -291,7 +300,7 @@ function takeBack(
   titles: string[],
 ) {
   if (signal.aborted) return "That session is no longer open, so its tracks stay.";
-  if (isLocked()) return lockedUndo;
+  if (isLocked()) return lockedMessage;
   const shown = new Set(trackStore.getState().tracks.map(({ base }) => base.id));
   const removed = trackStore
     .getState()
@@ -301,21 +310,35 @@ function takeBack(
 
 /**
  * Put switched tracks back as they were `before`, those still in the session, while it is open,
- * returning what to report.
+ * returning what to report. A track changed since the switch made it as it was `after` stays, so
+ * no later edit is lost.
  */
 function switchBack(
   { trackStore, signal, isLocked }: OpenSession,
   before: readonly AnyTrackInstance[],
+  after: readonly AnyTrackInstance[],
 ) {
   if (signal.aborted) return "That session is no longer open, so its tracks stay as they are.";
-  if (isLocked()) return lockedUndo;
-  const ids = new Set(trackStore.getState().tracks.map(({ base }) => base.id));
-  const back = before.filter(({ base }) => ids.has(base.id));
-  if (back.length === 0) return "The session no longer has those tracks.";
-  const switched = replaceTracks(trackStore, back);
-  return switched.ok
-    ? `Switched ${tracksLabel(back.map(({ base }) => base.title))} back.`
-    : switched.error;
+  if (isLocked()) return lockedMessage;
+  const switched = new Map(after.map((track) => [track.base.id, entryFromTrack(track)]));
+  const shown = trackStore.getState().tracks.filter(({ base }) => switched.has(base.id));
+  if (shown.length === 0) return "The session no longer has those tracks.";
+  const isChanged = (track: AnyTrackInstance) =>
+    !sameVersion(entryFromTrack(track), switched.get(track.base.id)!);
+  const changed = shown.filter(isChanged).map(({ base }) => base.title);
+  const stay =
+    changed.length === 1
+      ? `${changed[0]} has changed since, so it stays as it is.`
+      : `${tracksLabel(changed)} have changed since, so they stay as they are.`;
+  if (changed.length === shown.length) return stay;
+  const unchangedIds = new Set(
+    shown.filter((track) => !isChanged(track)).map(({ base }) => base.id),
+  );
+  const back = before.filter(({ base }) => unchangedIds.has(base.id));
+  const result = replaceTracks(trackStore, back);
+  if (!result.ok) return result.error;
+  const message = `Switched ${tracksLabel(back.map(({ base }) => base.title))} back.`;
+  return changed.length === 0 ? message : `${message} ${stay}`;
 }
 
 /**
@@ -325,7 +348,7 @@ function switchBack(
  */
 function putBack({ trackStore, signal, isLocked }: OpenSession, removed: RemovedTracks) {
   if (signal.aborted) return "That session is no longer open, so its tracks stay removed.";
-  if (isLocked()) return lockedUndo;
+  if (isLocked()) return lockedMessage;
   const versions = sessionVersions(trackStore.getState().tracks);
   const tracks = removed.tracks.filter((track) => versions(entryFromTrack(track)).state !== "this");
   if (tracks.length === 0) return "The session shows those tracks again, so it stays as it is.";
@@ -343,7 +366,7 @@ const lockedLabel = "Agent has control";
  * it can't, such as a session with no room for them.
  */
 export function addLabel(
-  { adding, skipped, room }: AddPlan,
+  { adding, skipped, room }: Omit<AddPlan, "copies">,
   locked = false,
 ): { label: string; disabled: boolean } {
   if (locked) return { label: lockedLabel, disabled: true };

@@ -255,6 +255,34 @@ it("adds both of a collection's tracks of one file from its card", async () => {
   expect(document.body.textContent).toContain("2 tracks · 2 in session");
 });
 
+it("says how many identical copies adding a card's tracks leaves out", async () => {
+  const signal = (file: string) => ({
+    id: crypto.randomUUID(),
+    entry: {
+      type: "bigwig",
+      base: { title: file, display: "full", height: 50, color: "#ff0000" },
+      config: { url: `https://downloads.wenglab.org/${file}.bw` },
+    },
+  });
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "Liver review",
+      builtIn: null,
+      tracks: [signal("liver"), signal("liver"), signal("lung")],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  await openTracksPanel();
+  const label = "Add all 3 tracks to the session (1 identical copy left out)";
+  await vi.waitFor(() => expect(labeled(label)).not.toBeNull());
+  await click(labeled(label));
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, "liver", "lung"]));
+  expect(document.body.textContent).toContain("Added 2 tracks. 1 identical copy was left out.");
+});
+
 it("removes other versions of a track from the session, as the Collections page does", async () => {
   // The starter GENCODE track, and a copy of it in another color.
   const session = snapshot(createStores("hg38")!);
