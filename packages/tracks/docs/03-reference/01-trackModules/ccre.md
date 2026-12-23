@@ -57,7 +57,7 @@ The module uses `bedSchemas.ccre`, available from `@weng-lab/genomebrowser-track
 
 The module parses the seven columns after BED3 as `name`, numeric `score`, `strand`, numeric `thickStart`, numeric `thickEnd`, RGB `color`, and `ccreClass`. Schema property order matters because BigBed stores these values by position. Remaining columns stay in `fields`.
 
-The cCRE tooltip shows the accession beside a square in the record color. It then shows the classification and genomic location. Classifications use SCREEN's names: `PLS` shows as Promoter, `pELS` as Proximal Enhancer, `dELS` as Distal Enhancer, `InActive` as Low CA, and `noclass` as Unclassified. Other values, such as `CA-CTCF`, show as written. Feature details show the same fields.
+The cCRE tooltip shows the accession beside a square in the record color. It then shows the classification and genomic location. Classifications use SCREEN's names: `PLS` shows as Promoter, `pELS` as Proximal Enhancer, `dELS` as Distal Enhancer, `Low-DNase` as Low CA, and `CA-only` as CA. Other values, such as `CA-CTCF` or `High-H3K27ac`, show as written. Feature details show the same fields.
 
 ## Exported API
 
