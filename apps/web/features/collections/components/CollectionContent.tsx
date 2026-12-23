@@ -7,6 +7,7 @@ import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
 import LinearProgress from "@mui/material/LinearProgress";
 import Link from "@mui/material/Link";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import {
   GridPreferencePanelsValue,
@@ -31,6 +32,7 @@ import {
   type OpenSession,
   type SessionTracks,
 } from "../sessionTracks";
+import { useTableOrdering } from "../useTableOrdering";
 import {
   markInSession,
   searchTracks,
@@ -112,6 +114,7 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
   const actions = useTrackActions(own?.id, (tracks) =>
     setDialog({ kind: "newCollection", tracks }),
   );
+  const ordering = useTableOrdering(apiRef, own?.id, rows?.length !== tracks?.length);
   const shownDialog = standingDialog(dialog, session, sessionTracks);
   // Remove the rows' files from the session, asking first when one of them has several tracks
   // there, which may have different settings. The same function until the session changes, as
@@ -154,7 +157,12 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
         onSearch={setSearch}
         tools={
           !message && (
-            <GridTools apiRef={apiRef} columns={rows !== undefined} ref={setPanelAnchor} />
+            <>
+              {ordering?.sorted && (
+                <SaveOrderButton complete={ordering.complete} onSave={ordering.save} />
+              )}
+              <GridTools apiRef={apiRef} columns={rows !== undefined} ref={setPanelAnchor} />
+            </>
           )
         }
         actions={<ViewActions view={view} onOpen={(kind) => setDialog({ kind })} />}
@@ -180,6 +188,7 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
               selected={selected}
               onSelect={setSelected}
               collectionId={own?.id}
+              ordering={ordering?.table}
               actions={actions}
               session={sessionTracks}
               onRemoveFromSession={removeFromSession}
@@ -480,6 +489,23 @@ export function ViewHeader({
       {tools}
       {actions}
     </Box>
+  );
+}
+
+/**
+ * Makes the order the table sorts the collection's tracks in the collection's own, once the table
+ * shows them all (`complete`).
+ */
+function SaveOrderButton({ complete, onSave }: { complete: boolean; onSave: () => void }) {
+  return (
+    <Tooltip title={complete ? "" : "Clear the search and filters first"}>
+      {/* A disabled button hears no pointer, so the tooltip needs its own element. */}
+      <span>
+        <Button variant="secondary" size="small" disabled={!complete} onClick={onSave}>
+          Save as collection order
+        </Button>
+      </span>
+    </Tooltip>
   );
 }
 

@@ -6,7 +6,7 @@ import Divider from "@mui/material/Divider";
 import { useState } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { useCollections } from "../CollectionsProvider";
-import type { NewTrack } from "../schema";
+import type { NewTrack, TrackPlace } from "../schema";
 import { addLabel, type SessionTracks } from "../sessionTracks";
 import type { TrackRow } from "../views";
 
@@ -16,7 +16,7 @@ type Anchor = HTMLElement | null;
 export type Target = { kind: "collection"; id: string } | { kind: "new" };
 
 /**
- * Copying, moving, and removing tracks listed in `sourceId`, the user's collection the page
+ * Copying, moving, reordering, and removing tracks listed in `sourceId`, the user's collection the page
  * shows, or in the Library when there is none. A new collection is named first, so
  * `onNewCollection` receives the tracks it would start with.
  */
@@ -27,6 +27,7 @@ export function useTrackActions(
   const addTracks = useCollections((state) => state.addTracks);
   const copyTracks = useCollections((state) => state.copyTracks);
   const moveTracks = useCollections((state) => state.moveTracks);
+  const reorderTracks = useCollections((state) => state.reorderTracks);
   const removeTracks = useCollections((state) => state.removeTracks);
   const ids = (rows: readonly TrackRow[]) => rows.map(({ id }) => id);
   const copies = (rows: readonly TrackRow[]): NewTrack[] => rows.map(({ entry }) => ({ entry }));
@@ -41,6 +42,11 @@ export function useTrackActions(
     move(rows: readonly TrackRow[], targetId: string) {
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
       if (sourceId) void moveTracks(sourceId, targetId, ids(rows));
+    },
+    /** Puts the tracks at a place in their collection's order. */
+    reorder(rows: readonly TrackRow[], to: TrackPlace) {
+      // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
+      if (sourceId) void reorderTracks(sourceId, ids(rows), to);
     },
     remove(rows: readonly TrackRow[]) {
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
@@ -107,6 +113,8 @@ type TrackMenuProps = {
   row: TrackRow;
   /** The user's collection the track is in, which offers Move and Remove. */
   sourceId: string | undefined;
+  /** Whether the track is already the first or the last of its collection. */
+  ends: { first: boolean; last: boolean };
   actions: TrackActions;
   /** Adding to and removing from the open session, or undefined while none is open. */
   session: SessionTracks | undefined;
@@ -117,13 +125,15 @@ type TrackMenuProps = {
 
 /**
  * A track's actions: add it to the open session or remove it, which say why they can't when they
- * can't, copy it to a collection, or move or remove it from its own.
+ * can't, copy it to a collection, or move it within its own or to another, or remove it. Moving it
+ * to the top or bottom works however the table is sorted, grouped, or searched.
  */
 export function TrackMenu({
   id,
   anchor,
   row,
   sourceId,
+  ends,
   actions,
   session,
   onRemoveFromSession,
@@ -158,6 +168,18 @@ export function TrackMenu({
           onClick={(event) => setSubmenu({ mode: "copy", anchor: event.currentTarget })}
         />
         {sourceId && [
+          <MenuAction
+            key="top"
+            disabled={ends.first}
+            label="Move to top"
+            onClick={() => actions.reorder([row], "start")}
+          />,
+          <MenuAction
+            key="bottom"
+            disabled={ends.last}
+            label="Move to bottom"
+            onClick={() => actions.reorder([row], "end")}
+          />,
           <MenuAction
             key="move"
             keepOpen

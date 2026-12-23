@@ -14,7 +14,9 @@ export function useDragSensors() {
   );
 }
 
-const mouseActivation = { activationConstraint: { distance: 4 } };
+/** How far a press moves before it drags, in pixels, so a click that slips a little doesn't. */
+export const dragDistance = 4;
+const mouseActivation = { activationConstraint: { distance: dragDistance } };
 const touchActivation = { activationConstraint: { delay: 250, tolerance: 5 } };
 
 /**

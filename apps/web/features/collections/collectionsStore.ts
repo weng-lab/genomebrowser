@@ -10,9 +10,11 @@ import {
   type NewTrack,
   type TrackChange,
   type TrackEntry,
+  type TrackPlace,
   type Trash,
 } from "./schema";
 import { applyTrackChange, mergeTrackChanges, trackChange } from "./trackChanges";
+import { placeTracks } from "./trackOrder";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */
 export type Notice = {
@@ -62,7 +64,8 @@ export type CollectionsState = {
   assembly: string;
   /**
    * The user's collections for the assembly, oldest first but the built-in ones last, without what
-   * a deletion on its way to the server takes away, and with every edit made, saved or not.
+   * a deletion on its way to the server takes away, and with every edit and change of order made,
+   * saved or not.
    */
   collections: readonly Collection[];
   /** The tracks with an edit that isn't saved, by track ID. */
@@ -114,6 +117,16 @@ export type CollectionsState = {
   retryEdits(trackIds: readonly string[]): Promise<void>;
   /** Drop refused edits, showing the tracks as they're saved. */
   revertEdits(trackIds: readonly string[]): void;
+  /**
+   * Put tracks together at a place in their collection's order. They show there at once, and go
+   * back if it can't be saved. The notice's Undo brings back the order from before.
+   */
+  reorderTracks(collectionId: string, trackIds: readonly string[], to: TrackPlace): Promise<void>;
+  /**
+   * Make the order of `trackIds` the collection's, as `reorderTracks` does. Tracks it leaves out,
+   * such as one another tab just added, stay after them.
+   */
+  saveOrder(collectionId: string, trackIds: readonly string[]): Promise<void>;
   /** Move tracks to Recently deleted, which the notice's Undo takes back. */
   removeTracks(collectionId: string, trackIds: string[]): Promise<void>;
   /**
@@ -158,6 +171,9 @@ type Edit = {
   waiting: boolean;
 };
 
+/** Tracks given a place in their collection's order. */
+type Reorder = { collectionId: string; trackIds: readonly string[]; to: TrackPlace };
+
 /** How long edits pause before they're saved, so a drag or quick typing saves once. */
 const saveDelayMs = 400;
 
@@ -184,9 +200,12 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   /** Edits not saved yet, by track ID, shown over what the server has. */
   const edits = new Map<string, Edit>();
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Changes of order the server hasn't answered, oldest first, shown over what it has. */
+  const reorders = new Set<Reorder>();
   /**
-   * The save of edits on its way for each collection, or the Undo of one. Edits made meanwhile
-   * wait for it, so an older answer never shows over a newer one.
+   * The save of edits or of an order on its way for each collection, its deletion or that of some
+   * of its tracks, or the Undo of any of them. Those made meanwhile wait for it, so an older answer
+   * never shows over a newer one, such as with a track removed since.
    */
   const saves = new Map<string, Promise<void>>();
   /** Takes back what the notice reports, resolving what to report then, or "Restored". */
@@ -226,8 +245,11 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
               ),
             );
             const edited = collection.tracks.some(({ id }) => edits.has(id));
-            if (gone.size === 0 && !edited) return [collection];
-            const tracks = collection.tracks.filter(({ id }) => !gone.has(id)).map(withEdit);
+            const reordered = [...reorders].some((each) => each.collectionId === collection.id);
+            if (gone.size === 0 && !edited && !reordered) return [collection];
+            const tracks = (reordered ? inShownOrder(collection) : collection.tracks)
+              .filter(({ id }) => !gone.has(id))
+              .map(withEdit);
             return [{ ...collection, tracks }];
           })
           // Oldest first, as the server lists them, so a restored collection returns to its
@@ -241,6 +263,15 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
     function withEdit(track: CollectionTrack): CollectionTrack {
       const edit = edits.get(track.id);
       return edit ? { ...track, entry: applyTrackChange(track.entry, edit.change) } : track;
+    }
+
+    /** A collection's tracks, in the order that changes on their way to the server give them. */
+    function inShownOrder({ id, tracks }: Collection): CollectionTrack[] {
+      let order = tracks.map((track) => track.id);
+      for (const { collectionId, trackIds, to } of reorders)
+        if (collectionId === id) order = placeTracks(order, trackIds, to) ?? order;
+      const byId = new Map(tracks.map((track) => [track.id, track]));
+      return order.map((trackId) => byId.get(trackId)!);
     }
 
     function scheduleSave(collectionId: string) {
@@ -258,16 +289,19 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       await inTurn(collectionId, () => sendEdits(collectionId));
     }
 
-    /** Run a save of a collection's edits, or the Undo of one, once none is on its way. */
-    async function inTurn(collectionId: string, save: () => Promise<void>): Promise<void> {
+    /** Run one of a collection's `saves` once none is on its way. */
+    async function inTurn<T>(collectionId: string, save: () => Promise<T>): Promise<T> {
       while (saves.has(collectionId)) await saves.get(collectionId);
       const saving = save().finally(() => saves.delete(collectionId));
       // One that fails says so to its caller, and holds back none of those waiting.
       saves.set(
         collectionId,
-        saving.catch(() => {}),
+        saving.then(
+          () => {},
+          () => {},
+        ),
       );
-      await saving;
+      return saving;
     }
 
     /**
@@ -343,6 +377,34 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         }
         show();
         fail(error, "Saving");
+      }
+    }
+
+    /** Save a change of a collection's order, showing it meanwhile, and report it with an Undo. */
+    async function reorder(change: Reorder, message: string) {
+      const { collectionId, trackIds, to } = change;
+      const changing = collection(collectionId);
+      if (!changing) return;
+      const before = inShownOrder(changing).map(({ id }) => id);
+      const after = placeTracks(before, trackIds, to);
+      if (!after || after.every((id, index) => id === before[index])) return;
+      reorders.add(change);
+      show();
+      try {
+        await inTurn(collectionId, async () => {
+          const saved = await client.reorderTracks(collectionId, trackIds, to);
+          reorders.delete(change);
+          replace(saved);
+        });
+        notify(message, () =>
+          inTurn(collectionId, async () =>
+            replace(await client.reorderTracks(collectionId, before, "start")),
+          ),
+        );
+      } catch (error) {
+        reorders.delete(change);
+        show();
+        fail(error, "Saving the order");
       }
     }
 
@@ -436,11 +498,13 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         );
         let restoring: TrashItems;
         if (deleting.kind === "collection") {
-          await client.remove(deleting.id);
+          await inTurn(collectionId, () => client.remove(collectionId));
           collections = collections.filter(({ id }) => id !== deleting.id);
           restoring = { collectionIds: [deleting.id] };
         } else {
-          const { removed } = await client.removeTracks(deleting.collectionId, deleting.ids);
+          const { removed } = await inTurn(collectionId, () =>
+            client.removeTracks(collectionId, deleting.ids),
+          );
           // Only the tracks this request named, so a later answer never brings others back. None
           // of them is left once it succeeds, even those another tab removed first.
           const gone = new Set(deleting.ids);
@@ -458,7 +522,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           message,
           restorable
             ? async () => {
-                const { collections: restored } = await client.restore(restoring);
+                const { collections: restored } = await inTurn(collectionId, () =>
+                  client.restore(restoring),
+                );
                 for (const [id, edit] of refused) edits.set(id, edit);
                 replace(...restored);
                 await refreshTrash();
@@ -683,6 +749,20 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         for (const id of trackIds) if (edits.get(id)?.status.state === "failed") edits.delete(id);
         show();
       },
+
+      reorderTracks(collectionId, trackIds, to) {
+        const where = to === "start" ? " to the top" : to === "end" ? " to the bottom" : "";
+        return reorder(
+          { collectionId, trackIds, to },
+          `Moved ${labelOf(collectionId, trackIds)}${where}`,
+        );
+      },
+
+      saveOrder: (collectionId, trackIds) =>
+        reorder(
+          { collectionId, trackIds, to: "start" },
+          `Saved the order of ${collectionName(collectionId)}`,
+        ),
 
       removeTracks: (collectionId, trackIds) =>
         deleteNow(

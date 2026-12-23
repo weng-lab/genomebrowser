@@ -46,7 +46,7 @@ const uneven = [
   track("blank", {}),
 ];
 
-const noActions: TrackActions = { copy: vi.fn(), move: vi.fn(), remove: vi.fn() };
+const noActions: TrackActions = { copy: vi.fn(), move: vi.fn(), reorder: vi.fn(), remove: vi.fn() };
 
 /** The grid as the Collections page shows it, keeping the selection it reports. */
 function renderGrid(

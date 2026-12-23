@@ -13,19 +13,24 @@ import type { SvgIconProps } from "@mui/material/SvgIcon";
 import {
   DataGridPremium,
   GRID_CHECKBOX_SELECTION_COL_DEF,
+  GRID_DETAIL_PANEL_TOGGLE_COL_DEF,
   GRID_DETAIL_PANEL_TOGGLE_FIELD,
   GridColumnMenu,
   gridDimensionsSelector,
+  gridFilterActiveItemsSelector,
   useGridApiContext,
   useGridApiRef,
   useGridSelector,
+  type GridCellSelectionModel,
   type GridColDef,
   type GridColumnMenuItemProps,
   type GridColumnMenuProps,
   type GridColumnVisibilityModel,
   type GridRowSelectionModel,
+  type GridSortModel,
 } from "@mui/x-data-grid-premium";
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
+import type { TrackPlace } from "../schema";
 import { cellEdit, type FieldKind, type TableField, type TrackTableRow } from "../tableRows";
 import type { RowEdit } from "../trackEdits";
 import { useFilteredKinds } from "../useFilteredKinds";
@@ -47,6 +52,14 @@ import {
   tableColumns,
   type ColumnKind,
 } from "./trackTableColumns";
+import {
+  dragColumn,
+  dragField,
+  dragWidth,
+  handleClass,
+  RowDragContext,
+  useRowDrag,
+} from "./useRowDrag";
 
 /** The grid a page's own controls act on, such as its Filter button. */
 export type GridApiRef = ReturnType<typeof useGridApiRef>;
@@ -64,6 +77,18 @@ export type TrackTableEditing = {
   renderDetails: (id: string) => ReactNode;
 };
 
+/** Putting the tracks in an order that the page keeps. The page holds the sort, to offer saving it. */
+export type TrackTableOrdering = {
+  sortModel: GridSortModel;
+  onSort: (sortModel: GridSortModel) => void;
+  /** Hears whether a filter hides rows. */
+  onFilter: (filtered: boolean) => void;
+  /** Whether the table shows every track in the page's order, so rows can be dragged. */
+  movable: boolean;
+  /** Puts tracks before another, or at the end. */
+  onMove: (ids: readonly string[], to: TrackPlace) => void;
+};
+
 type TrackTableProps = {
   /** The table's accessible name. */
   label: string;
@@ -77,6 +102,8 @@ type TrackTableProps = {
   /** The metadata fields, in column order, including any added that no track has a value for yet. */
   fields: readonly TableField[];
   editing?: TrackTableEditing;
+  /** Offers dragging rows into order, unless they're grouped. Goes with `editing`. */
+  ordering?: TrackTableOrdering;
   selectable?: boolean;
   selected: readonly string[];
   onSelect: (ids: string[]) => void;
@@ -208,6 +235,16 @@ const toggleWidth = 50;
 /** The columns pinned at the right, where the table has them. */
 const pinnedColumns = { right: ["inSession", actionsField] };
 
+/**
+ * What comes before the tracks' details in a table whose rows can be dragged. Named here to put the
+ * handles first, as the grid puts its own columns before any others.
+ */
+const leadingColumns = [
+  dragColumn,
+  GRID_CHECKBOX_SELECTION_COL_DEF,
+  GRID_DETAIL_PANEL_TOGGLE_COL_DEF,
+] as GridColDef<TrackTableRow>[];
+
 /** The columns that aren't a track's details: its name, and those that act on it. */
 const fixedColumns = new Set<string>([
   GRID_CHECKBOX_SELECTION_COL_DEF.field,
@@ -228,6 +265,13 @@ function togglableColumns(grouping: readonly string[]) {
           hideable !== false && !fixedColumns.has(field) && !grouped.has(field),
       )
       .map(({ field }) => field);
+}
+
+/** On the table while more than one cell is selected. */
+const severalCellsClass = "track-table-several-cells";
+
+function selectsSeveral(cells: GridCellSelectionModel) {
+  return Object.values(cells).flatMap((row) => Object.values(row).filter(Boolean)).length > 1;
 }
 
 /** Whether two lists name the same rows. */
@@ -253,6 +297,9 @@ function selectedIds(model: GridRowSelectionModel, rows: readonly { id: string }
  * them; the color opens swatches; a row's panel, opened from its chevron, status, or files, holds
  * every other setting. A field's column menu renames or removes it, and the last column's header
  * adds one.
+ *
+ * With `ordering`, rows drag into another order from a handle at their left, the selected ones
+ * together.
  */
 export function TrackTable({
   label,
@@ -260,6 +307,7 @@ export function TrackTable({
   allRows = rows,
   fields: givenFields,
   editing,
+  ordering,
   selectable = true,
   selected,
   onSelect,
@@ -284,6 +332,7 @@ export function TrackTable({
   const editable = editing !== undefined;
 
   const [grouping, setGrouping] = useState(() => (initialGrouping ?? []).map(fieldColumn));
+  const draggable = ordering !== undefined && grouping.length === 0;
   const labels = shortTrackLabels(initialGrouping ?? [], groupedTrackLabel);
   const leafField =
     labels && grouping.length === 1 && grouping[0] === fieldColumn(labels.groupBy)
@@ -304,8 +353,9 @@ export function TrackTable({
   // Built again only when what they show changes, as the grid processes every column again for
   // new ones.
   const columns = useMemo(
-    () =>
-      tableColumns({
+    () => [
+      ...(draggable ? leadingColumns : []),
+      ...tableColumns({
         rows: allRows,
         fields,
         kept,
@@ -321,7 +371,8 @@ export function TrackTable({
           ? column
           : { ...column, width: widths[column.field], flex: 0 },
       ),
-    [allRows, fields, kept, editable, status, sessionColumn, renderActions, widths],
+    ],
+    [draggable, allRows, fields, kept, editable, status, sessionColumn, renderActions, widths],
   );
 
   const [selectionModel, select, restartSelection] = useGroupSelection(rows, selected, onSelect);
@@ -332,6 +383,8 @@ export function TrackTable({
     },
     [apiRef],
   );
+  const [severalCells, setSeveralCells] = useState(false);
+  const drag = useRowDrag({ apiRef, rows, selected, ordering: draggable ? ordering : undefined });
   const { rowHeight, columnHeaderHeight } = heights[dense ? "dense" : "standard"];
 
   return (
@@ -345,128 +398,129 @@ export function TrackTable({
       }}
     >
       {selectionBar && (
-        // Over the column headers beside the select-all checkbox, which stays usable, and above
-        // the bottom border, which stays visible.
-        <Box
-          sx={{
-            position: "absolute",
-            top: 0,
-            left:
-              GRID_CHECKBOX_SELECTION_COL_DEF.width! +
-              (editable && grouping.length === 0 ? toggleWidth : 0),
-            right: 0,
-            height: columnHeaderHeight - 1,
-            zIndex: 50,
-            display: "flex",
-            alignItems: "center",
-            bgcolor: "background.default",
-          }}
+        <HeaderCover
+          height={columnHeaderHeight}
+          handles={draggable}
+          toggles={editable && grouping.length === 0}
         >
           {selectionBar}
-        </Box>
+        </HeaderCover>
       )}
       <DetailsContext value={editing?.renderDetails ?? noDetails}>
-        <DataGridPremium
-          // A new grouping gets a new grid, so its filters, sorting, and open groups start over.
-          // Regrouping in place lets MUI find a group's tracks in its previous row order, so
-          // checking a group can select tracks nobody chose.
-          key={JSON.stringify(grouping)}
-          apiRef={apiRef}
-          aria-label={label}
-          rows={rows}
-          columns={columns}
-          rowHeight={rowHeight}
-          columnHeaderHeight={columnHeaderHeight}
-          hideFooter
-          disableAggregation
-          disablePivoting
-          // A dragged column would go back on the next regroup, which starts the grid over.
-          disableColumnReorder
-          disableRowGrouping={initialGrouping === undefined}
-          rowGroupingModel={grouping}
-          onRowGroupingModelChange={(next) => {
-            restartSelection();
-            // The columns grouped by so far show again.
-            setVisibility(visibility);
-            followFilters({ items: [] }, () => undefined);
-            setGrouping(next);
-          }}
-          groupingColDef={{
-            leafField,
-            flex: 2,
-            minWidth: 260,
-            hideable: false,
-            pinnable: false,
-          }}
-          pinnedColumns={pinnedColumns}
-          columnVisibilityModel={visibility}
-          onColumnVisibilityModelChange={setVisibility}
-          onColumnWidthChange={({ colDef, width }) =>
-            setWidths((current) => ({ ...current, [colDef.field]: width }))
-          }
-          checkboxSelection={selectable}
-          disableRowSelectionOnClick
-          rowSelectionModel={selectionModel}
-          onRowSelectionModelChange={select}
-          onFilterModelChange={(model) => {
-            // Rows a filter hides would stay selected, and actions would take them unseen.
-            if (selected.length > 0) onSelect([]);
-            followFilters(model, (column) => {
-              const field = fields.find(({ name }) => fieldColumn(name) === column);
-              if (field?.kind !== "text") return field?.kind;
-              const { type } = columns.find((each) => each.field === column) ?? {};
-              return type === "singleSelect" ? "category" : "text";
-            });
-          }}
-          // The grid's own undo changes only the cells it shows, not the tracks, and takes Cmd+Z
-          // from the fields in a row's panel.
-          historyStackSize={0}
-          cellSelection={editable}
-          showCellVerticalBorder={editable}
-          showColumnVerticalBorder={editable}
-          isCellEditable={({ field, row, rowNode }) => {
-            if (rowNode.type !== "leaf") return false;
-            if (field === "type") return row.types.length > 1;
-            if (field === "display") return row.displays.length > 1;
-            if (field === "height") return row.height !== undefined;
-            // In groups, the grouping column shows the names, which doesn't edit.
-            return field !== "title" || grouping.length === 0;
-          }}
-          processRowUpdate={(next, previous) => {
-            const edit = cellEdit(next, previous, fields);
-            // The grid shows the row returned here a moment after this returns. The edit's own
-            // rows come after it, so the grid shows them, and not the row as typed, once both have.
-            if (Object.keys(edit).length > 0)
-              setTimeout(() => editing?.onEdit([previous.id], edit));
-            return next;
-          }}
-          {...(editable && {
-            getDetailPanelContent: detailPanel,
-            getDetailPanelHeight: detailPanelHeight,
-          })}
-          onCellClick={({ id, field, rowNode }, event) => {
-            // A double click's second click leaves the panel as its first set it.
-            if ((field === "status" || field === "source") && event.detail <= 1)
-              if (rowNode.type === "leaf") apiRef.current?.toggleDetailPanel(id);
-          }}
-          // A group's row has no track, and so no status.
-          getRowClassName={({ row }: { row: Partial<TrackTableRow> }) =>
-            `track-table-${row.status?.kind ?? "group"}`
-          }
-          slots={tableSlots}
-          slotProps={{
-            ...(panelAnchor !== undefined && { panel: { target: panelAnchor } }),
-            columnsManagement: { getTogglableColumns: togglableColumns(grouping) },
-            columnMenu: (editing && {
-              onRename: onRenameColumn,
-              onRemove: editing.onRemoveField,
-            }) as Partial<GridColumnMenuProps> | undefined,
-          }}
-          // The In session column filters by yes or no.
-          localeText={{ noRowsLabel: empty, filterValueTrue: "Yes", filterValueFalse: "No" }}
-          sx={dense ? tableSx : pageTableSx}
-        />
+        <RowDragContext value={drag.start}>
+          <DataGridPremium
+            // A new grouping gets a new grid, so its filters, sorting, and open groups start over.
+            // Regrouping in place lets MUI find a group's tracks in its previous row order, so
+            // checking a group can select tracks nobody chose.
+            key={JSON.stringify(grouping)}
+            apiRef={apiRef}
+            aria-label={label}
+            rows={rows}
+            columns={columns}
+            rowHeight={rowHeight}
+            columnHeaderHeight={columnHeaderHeight}
+            hideFooter
+            disableAggregation
+            disablePivoting
+            // A dragged column would go back on the next regroup, which starts the grid over.
+            disableColumnReorder
+            disableRowGrouping={initialGrouping === undefined}
+            rowGroupingModel={grouping}
+            onRowGroupingModelChange={(next) => {
+              restartSelection();
+              ordering?.onSort([]);
+              ordering?.onFilter(false);
+              // The columns grouped by so far show again.
+              setVisibility(visibility);
+              followFilters({ items: [] }, () => undefined);
+              setGrouping(next);
+            }}
+            groupingColDef={{
+              leafField,
+              flex: 2,
+              minWidth: 260,
+              hideable: false,
+              pinnable: false,
+            }}
+            pinnedColumns={pinnedColumns}
+            columnVisibilityModel={visibility}
+            onColumnVisibilityModelChange={setVisibility}
+            onColumnWidthChange={({ colDef, width }) =>
+              setWidths((current) => ({ ...current, [colDef.field]: width }))
+            }
+            checkboxSelection={selectable}
+            disableRowSelectionOnClick
+            rowSelectionModel={selectionModel}
+            onRowSelectionModelChange={select}
+            {...(ordering && {
+              sortModel: ordering.sortModel,
+              onSortModelChange: ordering.onSort,
+            })}
+            onFilterModelChange={(model) => {
+              ordering?.onFilter(gridFilterActiveItemsSelector(apiRef).length > 0);
+              // Rows a filter hides would stay selected, and actions would take them unseen.
+              if (selected.length > 0) onSelect([]);
+              followFilters(model, (column) => {
+                const field = fields.find(({ name }) => fieldColumn(name) === column);
+                if (field?.kind !== "text") return field?.kind;
+                const { type } = columns.find((each) => each.field === column) ?? {};
+                return type === "singleSelect" ? "category" : "text";
+              });
+            }}
+            // The grid's own undo changes only the cells it shows, not the tracks, and takes Cmd+Z
+            // from the fields in a row's panel.
+            historyStackSize={0}
+            // Several selected cells copy together, and one value pasted fills them all.
+            cellSelection={editable}
+            onCellSelectionModelChange={(cells) => setSeveralCells(selectsSeveral(cells))}
+            className={severalCells ? severalCellsClass : undefined}
+            showCellVerticalBorder={editable}
+            showColumnVerticalBorder={editable}
+            isCellEditable={({ field, row, rowNode }) => {
+              if (rowNode.type !== "leaf") return false;
+              if (field === "type") return row.types.length > 1;
+              if (field === "display") return row.displays.length > 1;
+              if (field === "height") return row.height !== undefined;
+              // In groups, the grouping column shows the names, which doesn't edit.
+              return field !== "title" || grouping.length === 0;
+            }}
+            processRowUpdate={(next, previous) => {
+              const edit = cellEdit(next, previous, fields);
+              // The grid shows the row returned here a moment after this returns. The edit's own
+              // rows come after it, so the grid shows them, and not the row as typed, once both have.
+              if (Object.keys(edit).length > 0)
+                setTimeout(() => editing?.onEdit([previous.id], edit));
+              return next;
+            }}
+            {...(editable && {
+              getDetailPanelContent: detailPanel,
+              getDetailPanelHeight: detailPanelHeight,
+            })}
+            onCellClick={({ id, field, rowNode }, event) => {
+              // A double click's second click leaves the panel as its first set it.
+              if ((field === "status" || field === "source") && event.detail <= 1)
+                if (rowNode.type === "leaf") apiRef.current?.toggleDetailPanel(id);
+            }}
+            // A group's row has no track, and so no status.
+            getRowClassName={({ row }: { row: Partial<TrackTableRow> }) =>
+              `track-table-${row.status?.kind ?? "group"}`
+            }
+            slots={tableSlots}
+            slotProps={{
+              ...(panelAnchor !== undefined && { panel: { target: panelAnchor } }),
+              columnsManagement: { getTogglableColumns: togglableColumns(grouping) },
+              columnMenu: (editing && {
+                onRename: onRenameColumn,
+                onRemove: editing.onRemoveField,
+              }) as Partial<GridColumnMenuProps> | undefined,
+            }}
+            // The In session column filters by yes or no.
+            localeText={{ noRowsLabel: empty, filterValueTrue: "Yes", filterValueFalse: "No" }}
+            sx={dense ? tableSx : pageTableSx}
+          />
+        </RowDragContext>
       </DetailsContext>
+      {drag.layer}
       {editing && (
         <>
           <ColorPopover
@@ -513,6 +567,46 @@ export function TrackTable({
   );
 }
 
+/**
+ * Covers the column headers beside the select-all checkbox, which stays usable, and above the
+ * bottom border, which stays visible.
+ */
+function HeaderCover({
+  height,
+  handles,
+  toggles,
+  children,
+}: {
+  /** The column headers' height. */
+  height: number;
+  /** Whether the drag handles' column comes before the checkboxes. */
+  handles: boolean;
+  /** Whether the column that opens a row's panel comes after them. */
+  toggles: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Box
+      sx={{
+        position: "absolute",
+        top: 0,
+        left:
+          (handles ? dragWidth : 0) +
+          GRID_CHECKBOX_SELECTION_COL_DEF.width! +
+          (toggles ? toggleWidth : 0),
+        right: 0,
+        height: height - 1,
+        zIndex: 50,
+        display: "flex",
+        alignItems: "center",
+        bgcolor: "background.default",
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
 const noDetails = () => null;
 
 const tableSlots = {
@@ -529,6 +623,13 @@ const tableSx = (theme: Theme) => ({
   "& .track-table-error": { bgcolor: alpha(theme.palette.error.main, 0.06) },
   "& .track-table-error:hover": { bgcolor: alpha(theme.palette.error.main, 0.1) },
   [`& .${opensClass}`]: { cursor: "pointer" },
+  // The grid selects any cell clicked, and shades it until the next click. A cell on its own copies
+  // and pastes by its focus, which outlines it, so only several are shaded.
+  [`&:not(.${severalCellsClass}) .MuiDataGrid-cell.Mui-selected:not(.MuiDataGrid-cell--pinnedRight)`]:
+    { bgcolor: "transparent" },
+  // A pinned cell hides what scrolls behind it, so it keeps a color: its row's.
+  [`&:not(.${severalCellsClass}) .MuiDataGrid-row:not(.Mui-selected) .MuiDataGrid-cell--pinnedRight.Mui-selected`]:
+    { "--DataGrid-t-color-interactive-selected-opacity": "0" },
   // A dropdown cell's editor stays where its box was, without the editing cell's shadow.
   [`& .MuiDataGrid-cell.${selectClass}.MuiDataGrid-cell--editing`]: {
     px: "10px",
@@ -549,7 +650,12 @@ const tableSx = (theme: Theme) => ({
   [`& .MuiDataGrid-cell:hover .${pencilClass}, & .MuiDataGrid-cell:focus-within .${pencilClass}`]: {
     opacity: 1,
   },
-  "@media (hover: none)": { [`& .${pencilClass}`]: { opacity: 1 } },
+  // A row's drag handle shows while the pointer is over the row, and always on a touch screen.
+  [`& [data-field="${dragField}"]`]: { p: 0, pl: 0.5, borderRight: 0 },
+  [`& [data-field="${dragField}"] .MuiDataGrid-columnSeparator`]: { display: "none" },
+  [`& .${handleClass}`]: { opacity: 0 },
+  [`& .MuiDataGrid-row:hover .${handleClass}`]: { opacity: 1 },
+  "@media (hover: none)": { [`& .${pencilClass}, & .${handleClass}`]: { opacity: 1 } },
 });
 const pageTableSx = (theme: Theme) => ({ border: 0, ...tableSx(theme) });
 

@@ -485,3 +485,19 @@ it("deletes a collection to Recently deleted, where it can be restored or delete
   expect(server.deletedCollections).toEqual([]);
   expect(server.ownCollections().map(({ name }) => name)).toEqual(["Liver study"]);
 });
+
+it("adds selected tracks in the order the table shows, sorted, though the Library's order differs", async () => {
+  const id = await visitWithSession({ ...defaults(), tracks: [], pinnedTrackIds: [] });
+  const dnase = "Aggregate DNase, all ENCODE biosamples";
+  const atac = "Aggregate ATAC, all ENCODE biosamples";
+  await openLibraryCollection("SCREEN", "Aggregate signals", dnase);
+  await click(checkbox(dnase));
+  await click(checkbox(atac));
+  const header = [...document.querySelectorAll<HTMLElement>('[role="columnheader"]')].find((each) =>
+    each.textContent.startsWith("Name"),
+  );
+  await click(header);
+  await vi.waitFor(() => expect(header!.getAttribute("aria-sort")).toBe("ascending"));
+  await click(addButton());
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual([atac, dnase]));
+});
