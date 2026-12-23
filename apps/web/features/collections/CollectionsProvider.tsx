@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { createCollectionsClient } from "./client";
 import {
@@ -14,6 +14,11 @@ function createRegistry() {
   const client = createCollectionsClient();
   const stores = new Map<string, CollectionsStore>();
   return {
+    /**
+     * What the settings forms of collections' tracks left unfinished when they closed, such as a
+     * new file being checked, kept across the workspace's pages as the edits are.
+     */
+    pendingSettings: new Map<string, unknown>(),
     get(assembly: string) {
       let store = stores.get(assembly);
       if (!store) {
@@ -35,6 +40,9 @@ function createRegistry() {
         if (trash.status !== "idle") void loadTrash();
       }
     },
+    /** Whether any track has an edit that isn't saved, which leaving the page would lose. */
+    hasUnsavedEdits: () =>
+      [...stores.values()].some((store) => Object.keys(store.getState().edits).length > 0),
   };
 }
 
@@ -47,6 +55,13 @@ const ScopeContext = createContext<CollectionsStore | null>(null);
  */
 export function CollectionsProvider({ children }: { children: ReactNode }) {
   const [registry] = useState(createRegistry);
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (registry.hasUnsavedEdits()) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [registry]);
   return <RegistryContext value={registry}>{children}</RegistryContext>;
 }
 
@@ -74,6 +89,13 @@ export function useRefreshCollections(): () => void {
   const registry = useContext(RegistryContext);
   if (!registry) throw new Error("useRefreshCollections must be used within CollectionsProvider");
   return registry.refreshAll;
+}
+
+/** What the settings forms of collections' tracks left unfinished, for `TrackSettingsScope`. */
+export function usePendingSettings(): Map<string, unknown> {
+  const registry = useContext(RegistryContext);
+  if (!registry) throw new Error("usePendingSettings must be used within CollectionsProvider");
+  return registry.pendingSettings;
 }
 
 /** Select collections state or operations. Select single values so unrelated changes do not render. */

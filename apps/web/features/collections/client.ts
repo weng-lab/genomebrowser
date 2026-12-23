@@ -13,7 +13,7 @@ import {
   type CollectionsErrorCode,
   type CreateCollectionInput,
   type NewTrack,
-  type TrackEntry,
+  type TrackEdit,
   type TrashItemsInput,
 } from "./schema";
 
@@ -89,11 +89,9 @@ export function createCollectionsClient(base = "/api") {
     /** Add tracks to the assembly's default collection, created on first use. */
     saveTracks: (assembly: string, tracks: NewTrack[]) =>
       request("/collections/default/tracks", addedTracksSchema, { body: { assembly, tracks } }),
-    editTrack: (id: string, trackId: string, entry: TrackEntry) =>
-      request(`${collection(id)}/tracks/${encodeURIComponent(trackId)}`, collectionSchema, {
-        method: "PUT",
-        body: { entry },
-      }),
+    /** Change fields of tracks, all of them or, when one is refused, none. */
+    editTracks: (id: string, edits: TrackEdit[]) =>
+      request(`${collection(id)}/tracks`, collectionSchema, { method: "PATCH", body: { edits } }),
     /** Move tracks to Recently deleted, or delete them for good with `permanently`. */
     removeTracks: (id: string, trackIds: string[], { permanently = false } = {}) =>
       request(`${collection(id)}/tracks/remove`, removedTracksSchema, {

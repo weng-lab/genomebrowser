@@ -2,6 +2,7 @@ import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { checkBigBedLayout } from "../shared/bigBedFileChecks";
 import {
   TrackBaseSettings,
   TrackRowLayoutSettings,
@@ -11,6 +12,7 @@ import {
   TrackSettingsSelectField,
   TrackSettingsUrlField,
 } from "../shared/settings";
+import { validateRepeatMaskerLayout } from "./layout";
 import type { RepeatMaskerConfig } from "./schema";
 import type { RepeatMaskerItem } from "./types";
 
@@ -79,24 +81,44 @@ export function RepeatMaskerSettings(
         )}
       </TrackSettingsSection>
       <TrackSettingsSection title="Data sources and detail limit">
-        <Box sx={{ mt: 1.5 }}>
-          <TrackSettingsUrlField
-            required
-            label="Standard annotations URL"
-            disabled={track.source === "host"}
-            value={config.sources.standard}
-            onCommit={(standard) =>
-              updateTrack({ config: { sources: { ...config.sources, standard } } })
-            }
-          />
-        </Box>
-        <TrackSettingsUrlField
-          required
-          label="Joined repeats URL"
-          disabled={track.source === "host"}
-          value={config.sources.joined}
-          onCommit={(joined) => updateTrack({ config: { sources: { ...config.sources, joined } } })}
-        />
+        {settings.showSources !== false && (
+          <>
+            <Box sx={{ mt: 1.5 }}>
+              <TrackSettingsUrlField
+                check={(url, options) =>
+                  checkBigBedLayout(
+                    url,
+                    (metadata) => validateRepeatMaskerLayout(metadata, "standard"),
+                    options,
+                  )
+                }
+                required
+                label="Standard annotations URL"
+                disabled={track.source === "host"}
+                value={config.sources.standard}
+                onCommit={(standard) =>
+                  updateTrack({ config: { sources: { ...config.sources, standard } } })
+                }
+              />
+            </Box>
+            <TrackSettingsUrlField
+              check={(url, options) =>
+                checkBigBedLayout(
+                  url,
+                  (metadata) => validateRepeatMaskerLayout(metadata, "joined"),
+                  options,
+                )
+              }
+              required
+              label="Joined repeats URL"
+              disabled={track.source === "host"}
+              value={config.sources.joined}
+              onCommit={(joined) =>
+                updateTrack({ config: { sources: { ...config.sources, joined } } })
+              }
+            />
+          </>
+        )}
         <TrackSettingsNumberField
           label="Maximum region for repeat details (bp)"
           value={config.maxDetailBases}

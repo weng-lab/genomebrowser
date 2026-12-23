@@ -28,7 +28,8 @@ METADATA_FILL = PatternFill("solid", start_color="DCE9F7")
 # A session holds at most 50 tracks, so only that many track rows get dropdowns and text formatting.
 TRACK_ROWS = 50
 
-TYPES = ["BigWig", "BigBed", "Gene (BigGenePred)", "cCRE (BigBed)", "BAM", "Dynseq", "MethylC"]
+TYPES = ["Signal", "Base scores (dynseq)", "Methylation (methylC)", "Regions", "Genes (bigGenePred)",
+         "cCREs", "Alignments"]
 VISIBILITIES = ["dense", "squish", "pack", "full"]
 BED_COLUMNS = ["bed3", "bed4", "bed5", "bed6", "bed9"]
 
@@ -38,8 +39,9 @@ SETTINGS = [
      "after it, such as twoBit=URL for dynseq; methylC names each of its files, such as "
      "cpgPlus=URL cpgMinus=URL.", None),
     ("Title", 42, "The track's name. Blank uses the file name.", None),
-    ("Type", 20, "Blank picks the type from the files named, then from the file extension. Gene and "
-     "cCRE files end in .bb or .bigBed, and dynseq files in .bw or .bigWig, so choose their type.",
+    ("Track type", 24, "What the track shows. Blank picks the type from the files named, then from the file "
+     "extension: Signal for BigWig, Regions for BigBed, and Alignments for BAM. Gene and cCRE files "
+     "are BigBed too, and dynseq files BigWig, so choose their type.",
      TYPES),
     ("Visibility", 12, "dense, squish, pack, or full. Blank uses the type's default display.",
      VISIBILITIES),
@@ -47,8 +49,8 @@ SETTINGS = [
      "channel instead, such as cpg=#648bd8 depth=#525252.", None),
     ("Height", 9, "In pixels. Blank uses the type's default height. BAM sizes itself from its "
      "sections.", None),
-    ("BED columns", 14, "BigBed only. Blank reads the columns from the file's header.", BED_COLUMNS),
-    ("BAI index URL", 42, "BAM only. Blank uses the BAM URL with .bai added.", None),
+    ("BED columns", 14, "Regions only. Blank reads the columns from the file's header.", BED_COLUMNS),
+    ("BAI index URL", 42, "Alignments only. Blank uses the BAM URL with .bai added.", None),
 ]
 
 # What each metadata type ending makes a field hold.
@@ -73,16 +75,16 @@ GUIDE_INTRO = [
 # Column, header, required, what to enter, example. A row with only a column is a section heading.
 GUIDE_TABLE = [
     ("Track settings",),
-    ("A", "URL", "Yes", "The file's public URL: a BigWig, BigBed, BigGenePred, or BAM file. A track "
+    ("A", "URL", "Yes", "The file's public URL: a BigWig, BigBed, or BAM file. A track "
      "that reads more files names each other one as name=URL after it, separated by spaces, commas, "
      "or line breaks: see Tracks with several files below.",
      "https://downloads.wenglab.org/DNAse_All_ENCODE_MAR20_2024_merged.bw"),
     ("B", "Title", "No", "The track's name. Blank uses the file name without its extension.",
      "Aggregate DNase, all ENCODE biosamples"),
-    ("C", "Type", "No", "BigWig, BigBed, Gene (BigGenePred), cCRE (BigBed), BAM, Dynseq, or MethylC. "
-     "UCSC's names, such as bigGenePred, work too. Blank picks the type from the files named, such "
-     "as methylC's, then from the file extension (.bigWig, .bw, .bigBed, .bb, .bam). Gene and cCRE "
-     "files end in .bb or .bigBed, so choose their type.", "Gene (BigGenePred)"),
+    ("C", "Track type", "No", "What the track shows. BigWig files: Signal, Base scores (dynseq), or "
+     "Methylation (methylC). BigBed files: Regions, Genes (bigGenePred), or cCREs. BAM files: "
+     "Alignments. Blank picks the type from the files named, such as methylC's, then from the file "
+     "extension: Signal for .bigWig or .bw, Regions for .bigBed or .bb, and Alignments for .bam.", "Genes (bigGenePred)"),
     ("D", "Visibility", "No", "dense, squish, pack, or full. Each type shows the nearest display it "
      "has. Blank uses the type's default.", "full"),
     ("E", "Color", "No", "#RRGGBB or R,G,B. Blank uses the type's default color. cCREs and BAM reads "
@@ -90,12 +92,12 @@ GUIDE_TABLE = [
     ("E", "Color", "No", "MethylC: a color per channel, as name=color separated by spaces, from cpg, "
      "chg, chh, and depth (read depth). A channel left out keeps its own color.",
      "cpg=#648bd8 depth=82,82,82"),
-    ("F", "Height", "No", "In pixels. Blank uses the type's default height. BigWig, dynseq, and methylC "
-     "take at least 20. BigBed, gene, and cCRE tracks keep their number of rows, which grow with it. "
+    ("F", "Height", "No", "In pixels. Blank uses the type's default height. The types for BigWig files "
+     "take at least 20. Those for BigBed files keep their number of rows, which grow with it. "
      "BAM sizes itself from its sections and ignores it.", "100"),
-    ("G", "BED columns", "No", "BigBed only: bed3, bed4, bed5, bed6, or bed9. Blank reads the columns "
+    ("G", "BED columns", "No", "Regions only: bed3, bed4, bed5, bed6, or bed9. Blank reads the columns "
      "from the file's header.", "bed6"),
-    ("H", "BAI index URL", "No", "BAM only: the index file's URL, as index=URL in URL. Blank uses "
+    ("H", "BAI index URL", "No", "Alignments only: the index file's URL, as index=URL in URL. Blank uses "
      "the BAM URL with .bai added.", "Leave blank unless the index is somewhere else."),
     ("Tracks with several files",),
     ("A", "URL", "", "BAM: index=URL, the BAI index, and twoBit=URL, a 2bit reference that shows "
@@ -138,7 +140,7 @@ EXAMPLE_TRACKS = [
     {
         "URL": "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.basic.annotation.bb",
         "Title": "GENCODE 50 basic",
-        "Type": "Gene (BigGenePred)",
+        "Track type": "Genes (bigGenePred)",
         "Visibility": "pack",
         "Assay (text)": "Annotation",
         "Priority (number)": 1,
@@ -146,7 +148,7 @@ EXAMPLE_TRACKS = [
     {
         "URL": "https://downloads.wenglab.org/GRCh38-cCREs.DCC.bigBed",
         "Title": "Human cCREs",
-        "Type": "cCRE (BigBed)",
+        "Track type": "cCREs",
         "Visibility": "dense",
         "Assay (text)": "Annotation",
         "Priority (number)": 2,
@@ -165,7 +167,7 @@ EXAMPLE_TRACKS = [
         # bed6 leaves out the file's colors, so the track's color fills every feature.
         "URL": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/dgv/dgvGold.bb",
         "Title": "DGV Gold Standard Variants",
-        "Type": "BigBed",
+        "Track type": "Regions",
         "Visibility": "squish",
         "Color": "128,0,128",
         "BED columns": "bed6",
@@ -205,7 +207,7 @@ EXAMPLE_TRACKS = [
         "URL": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phyloP100way/hg38.phyloP100way.bw\n"
         f"twoBit={UCSC_HG38}",
         "Title": "phyloP conservation, 100 vertebrates",
-        "Type": "Dynseq",
+        "Track type": "Base scores (dynseq)",
         "Assay (text)": "Conservation",
         "Priority (number)": 8,
     },
@@ -220,7 +222,7 @@ EXAMPLE_TRACKS = [
             ]
         ),
         "Title": "WGBS MOHD_EB100001",
-        "Type": "MethylC",
+        "Track type": "Methylation (methylC)",
         "Height": 120,
         "Color": "cpg=#2266aa depth=#9e9e9e",
         "Assay (text)": "WGBS",

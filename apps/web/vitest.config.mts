@@ -15,7 +15,11 @@ export default defineConfig({
     // Those flows can outlast the default five seconds on a slow CI machine.
     testTimeout: 15_000,
     exclude: [...configDefaults.exclude, "lint/**"],
-    setupFiles: ["@weng-lab/render-probe/setup", "./test/trackData.setup.ts"],
+    setupFiles: [
+      "@weng-lab/render-probe/setup",
+      "./test/trackData.setup.ts",
+      "./test/waitFor.setup.ts",
+    ],
     // Transform Clerk so the `server-only` alias and the `next/headers` mock reach it.
     server: { deps: { inline: ["@clerk/nextjs"] } },
   },

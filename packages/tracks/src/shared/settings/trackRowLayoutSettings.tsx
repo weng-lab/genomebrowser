@@ -26,13 +26,15 @@ export function TrackRowLayoutSettings<Config extends RowLayoutConfig, Item>({
           height >= minimumHeight ? undefined : `Enter a height of at least ${minimumHeight}.`
         }
         onCommit={(height) => updateTrack(dimensions<Config>(height, height / rowCount))}
-        onApplyToAll={(height) =>
-          updateTracksOfType((candidate) =>
-            dimensions<Config>(
-              height,
-              height / rowCountFromTrackHeight(candidate.base.height, candidate.config.rowHeight),
-            ),
-          )
+        onApplyToAll={
+          updateTracksOfType &&
+          ((height) =>
+            updateTracksOfType((candidate) =>
+              dimensions<Config>(
+                height,
+                height / rowCountFromTrackHeight(candidate.base.height, candidate.config.rowHeight),
+              ),
+            ))
         }
       />
       <RowHeightField
@@ -40,16 +42,18 @@ export function TrackRowLayoutSettings<Config extends RowLayoutConfig, Item>({
         onCommit={(rowHeight) =>
           updateTrack(dimensions<Config>(trackHeightFromRowCount(rowCount, rowHeight), rowHeight))
         }
-        onApplyToAll={(rowHeight) =>
-          updateTracksOfType((candidate) =>
-            dimensions<Config>(
-              trackHeightFromRowCount(
-                rowCountFromTrackHeight(candidate.base.height, candidate.config.rowHeight),
+        onApplyToAll={
+          updateTracksOfType &&
+          ((rowHeight) =>
+            updateTracksOfType((candidate) =>
+              dimensions<Config>(
+                trackHeightFromRowCount(
+                  rowCountFromTrackHeight(candidate.base.height, candidate.config.rowHeight),
+                  rowHeight,
+                ),
                 rowHeight,
               ),
-              rowHeight,
-            ),
-          )
+            ))
         }
       />
     </TrackSettingsFieldRow>

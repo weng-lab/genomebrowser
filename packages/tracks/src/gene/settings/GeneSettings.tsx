@@ -20,6 +20,7 @@ import {
   TrackSourceUrlField,
 } from "../../shared/settings";
 import { useState, type ComponentProps } from "react";
+import { checkGeneFiles } from "../check";
 import { useObservedGeneTags } from "../data/tagCatalog";
 import {
   getGeneDatasetsForAssembly,
@@ -75,43 +76,48 @@ export function GeneSettings(settings: GeneSettingsProps) {
       <TrackBaseSettings {...settings}>
         <TrackRowLayoutSettings {...settings} />
       </TrackBaseSettings>
-      <TrackSettingsSection title="BigGenePred">
-        <TrackSettingsFieldGrid>
-          {track.source === "host" ? (
+      {settings.showSources !== false && (
+        <TrackSettingsSection title="BigGenePred">
+          <TrackSettingsFieldGrid>
+            {track.source === "host" ? (
+              <TrackSettingsFullRow>
+                <HostGeneDatasetField
+                  url={track.config.url}
+                  onRestore={
+                    originalSourceUrl && originalSourceUrl !== track.config.url
+                      ? () =>
+                          updateTrack({
+                            config: { url: originalSourceUrl, originalSourceUrl: undefined },
+                          })
+                      : undefined
+                  }
+                  onChange={(dataset, previous) => {
+                    const savedSourceUrl =
+                      originalSourceUrl ?? (previous ? undefined : track.config.url);
+                    const generatedTitle =
+                      !savedSourceUrl &&
+                      previous &&
+                      track.base.title === getGeneDatasetTitle(previous);
+                    return updateTrack({
+                      config: {
+                        url: dataset.url,
+                        ...(savedSourceUrl && { originalSourceUrl: savedSourceUrl }),
+                      },
+                      ...(generatedTitle ? { base: { title: getGeneDatasetTitle(dataset) } } : {}),
+                    });
+                  }}
+                />
+              </TrackSettingsFullRow>
+            ) : null}
             <TrackSettingsFullRow>
-              <HostGeneDatasetField
-                url={track.config.url}
-                onRestore={
-                  originalSourceUrl && originalSourceUrl !== track.config.url
-                    ? () =>
-                        updateTrack({
-                          config: { url: originalSourceUrl, originalSourceUrl: undefined },
-                        })
-                    : undefined
-                }
-                onChange={(dataset, previous) => {
-                  const savedSourceUrl =
-                    originalSourceUrl ?? (previous ? undefined : track.config.url);
-                  const generatedTitle =
-                    !savedSourceUrl &&
-                    previous &&
-                    track.base.title === getGeneDatasetTitle(previous);
-                  return updateTrack({
-                    config: {
-                      url: dataset.url,
-                      ...(savedSourceUrl && { originalSourceUrl: savedSourceUrl }),
-                    },
-                    ...(generatedTitle ? { base: { title: getGeneDatasetTitle(dataset) } } : {}),
-                  });
-                }}
+              <TrackSourceUrlField
+                {...settings}
+                check={(url, options) => checkGeneFiles({ url }, options)}
               />
             </TrackSettingsFullRow>
-          ) : null}
-          <TrackSettingsFullRow>
-            <TrackSourceUrlField {...settings} />
-          </TrackSettingsFullRow>
-        </TrackSettingsFieldGrid>
-      </TrackSettingsSection>
+          </TrackSettingsFieldGrid>
+        </TrackSettingsSection>
+      )}
       <TrackSettingsSection title="Gene highlighting">
         <TrackSettingsFieldGrid>
           <TrackSettingsFullRow>

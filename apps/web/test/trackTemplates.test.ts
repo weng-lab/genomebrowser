@@ -111,7 +111,7 @@ it.each(workbooks)(
     };
 
     expect(dropdowns(name)).toEqual({
-      [rows("Type")]: Object.values(urlTrackTypeLabels),
+      [rows("Track type")]: Object.values(urlTrackTypeLabels),
       [rows("Visibility")]: trackVisibilitySchema.options,
       [rows("BED columns")]: bigBedPresetSchema.options,
     });

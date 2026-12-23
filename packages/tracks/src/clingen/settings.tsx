@@ -1,4 +1,5 @@
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { checkBigBedLayout } from "../shared/bigBedFileChecks";
 import {
   MaxRowsField,
   TrackBaseSettings,
@@ -8,7 +9,7 @@ import {
   TrackSettingsSection,
   TrackSourceUrlField,
 } from "../shared/settings";
-import type { ClinGenItem } from "./fetch";
+import { checkClinGenLayout, type ClinGenItem } from "./fetch";
 import type { ClinGenConfig } from "./schema";
 
 export function ClinGenSettings(settings: TrackSettingsProps<ClinGenConfig, ClinGenItem>) {
@@ -28,9 +29,20 @@ export function ClinGenSettings(settings: TrackSettingsProps<ClinGenConfig, Clin
           />
         </TrackSettingsFieldRow>
       </TrackSettingsSection>
-      <TrackSettingsSection title="BigBed">
-        <TrackSourceUrlField {...settings} />
-      </TrackSettingsSection>
+      {settings.showSources !== false && (
+        <TrackSettingsSection title="BigBed">
+          <TrackSourceUrlField
+            {...settings}
+            check={(url, options) =>
+              checkBigBedLayout(
+                url,
+                (metadata) => checkClinGenLayout(metadata, track.config.dataset),
+                options,
+              )
+            }
+          />
+        </TrackSettingsSection>
+      )}
     </TrackSettingsLayout>
   );
 }

@@ -23,5 +23,6 @@ export function createBrowserContextValue(
     settingsStore: createSettingsStore(),
     tooltipStore: createTooltipStore(),
     featureDetailsStore: createFeatureDetailsStore(),
+    pendingSettings: new Map(),
   };
 }

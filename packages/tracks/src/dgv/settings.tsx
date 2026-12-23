@@ -1,4 +1,5 @@
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { checkBigBedLayout } from "../shared/bigBedFileChecks";
 import {
   MaxRowsField,
   TrackBaseSettings,
@@ -10,6 +11,7 @@ import {
   TrackSourceUrlField,
 } from "../shared/settings";
 import { variantFilters, type DgvConfig, type DgvVariant } from "./schema";
+import { checkDgvLayout } from "./source";
 
 const colorModes = ["variant", "track"] as const;
 
@@ -50,9 +52,20 @@ export function DgvSettings(settings: TrackSettingsProps<DgvConfig, DgvVariant>)
           />
         </TrackSettingsFieldRow>
       </TrackSettingsSection>
-      <TrackSettingsSection title="BigBed">
-        <TrackSourceUrlField {...settings} />
-      </TrackSettingsSection>
+      {settings.showSources !== false && (
+        <TrackSettingsSection title="BigBed">
+          <TrackSourceUrlField
+            {...settings}
+            check={(url, options) =>
+              checkBigBedLayout(
+                url,
+                (metadata) => checkDgvLayout(metadata, config.dataset),
+                options,
+              )
+            }
+          />
+        </TrackSettingsSection>
+      )}
     </TrackSettingsLayout>
   );
 }

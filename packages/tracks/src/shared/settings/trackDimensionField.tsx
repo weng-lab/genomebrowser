@@ -7,7 +7,8 @@ import { parseFiniteNumber, useDraftController, type DraftValidation } from "./d
 type TrackDimensionFieldProps = {
   label: string;
   min: number;
-  onApplyToAll: (value: number) => TrackMutationResult;
+  /** Sets the value on every track of the type. Without it, the field edits this track alone. */
+  onApplyToAll?: (value: number) => TrackMutationResult;
   onCommit: (value: number) => TrackMutationResult;
   validate: (value: number) => string | undefined;
   value: number;
@@ -59,22 +60,24 @@ export function TrackDimensionField({
         onChange={(event) => controller.change(event.target.value)}
         onKeyDown={controller.keyDown}
       />
-      <Button
-        aria-label={`Apply ${label} to all tracks of this type`}
-        disabled={!displayedValue.ok}
-        disableElevation
-        size="small"
-        sx={{ flex: "0 0 auto", height: 40, whiteSpace: "nowrap" }}
-        variant="contained"
-        onClick={() =>
-          controller.submit(controller.value, {
-            commitUnchanged: true,
-            onCommit: onApplyToAll,
-          })
-        }
-      >
-        Apply to all
-      </Button>
+      {onApplyToAll && (
+        <Button
+          aria-label={`Apply ${label} to all tracks of this type`}
+          disabled={!displayedValue.ok}
+          disableElevation
+          size="small"
+          sx={{ flex: "0 0 auto", height: 40, whiteSpace: "nowrap" }}
+          variant="contained"
+          onClick={() =>
+            controller.submit(controller.value, {
+              commitUnchanged: true,
+              onCommit: onApplyToAll,
+            })
+          }
+        >
+          Apply to all
+        </Button>
+      )}
     </Box>
   );
 }

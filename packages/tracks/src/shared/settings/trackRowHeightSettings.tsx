@@ -13,8 +13,9 @@ export function TrackRowHeightSettings<Config extends RowLayoutConfig, Item>({
       <RowHeightField
         value={track.config.rowHeight}
         onCommit={(rowHeight) => updateTrack({ config: { rowHeight } as Partial<Config> })}
-        onApplyToAll={(rowHeight) =>
-          updateTracksOfType(() => ({ config: { rowHeight } as Partial<Config> }))
+        onApplyToAll={
+          updateTracksOfType &&
+          ((rowHeight) => updateTracksOfType(() => ({ config: { rowHeight } as Partial<Config> })))
         }
       />
     </TrackSettingsFieldRow>
