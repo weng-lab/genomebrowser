@@ -25,7 +25,7 @@ BAM, BigBed, BulkBed, cCRE BigBed, ClinGen, ClinVar, dbSNP, Gene, GWAS Catalog, 
 - [Problematic Regions](problematicRegions.md) shows hg38 ENCODE Blacklist V2 and GRC Exclusions.
 - [gnomAD](gnomad.md) shows hg38 exome and genome variants, rare CNVs, and transcript constraint.
 - [GWAS Catalog](gwas.md) shows hg38 study associations with trait and publication details.
-- [UCSC assembly and repeat annotations](ucscAnnotations.md) reads Simple Repeats, Gaps, and Segmental Duplications as typed BigBeds.
+- [UCSC interval annotations](ucscAnnotations.md) reads Simple Repeats, Gaps, Segmental Duplications, and phastCons Conserved Elements as typed BigBeds.
 - [RepeatMasker](repeatMasker.md): switch between standard annotations and joined models within one track.
 - [cCRE BigBed](ccre.md) reads an ENCODE aggregate cCRE BigBed file. Use it when the columns match the cCRE schema and you want cCRE classification in the tooltip.
 - [BulkBed](bulkbed.md) reads several BigBed files. Use it to place one named dataset in each row of a single track.

@@ -25,7 +25,16 @@ import { useCollections } from "../CollectionsProvider";
 import type { LibraryCollection } from "../library";
 import type { Collection } from "../schema";
 import { addLabel, type SessionTracks } from "../sessionTracks";
-import { metadataColumns, metadataValue, type MetadataColumn, type TrackRow } from "../views";
+import { useFilteredKinds } from "../useFilteredKinds";
+import {
+  columnKind,
+  metadataColumns,
+  metadataValue,
+  shortTrackLabels,
+  type MetadataColumn,
+  type MetadataKind,
+  type TrackRow,
+} from "../views";
 import { TrackMenu, type TrackActions } from "./TrackMenus";
 
 /** The grid the page's header controls, such as its Filter button. */
@@ -203,6 +212,7 @@ type TrackGridProps = {
    * then, so key the grid by it.
    */
   initialGrouping: readonly string[];
+  groupedTrackLabel?: string;
   selected: readonly string[];
   onSelect: (ids: string[]) => void;
   /**
@@ -236,6 +246,7 @@ export function TrackGrid({
   tracks,
   rows,
   initialGrouping,
+  groupedTrackLabel,
   selected,
   onSelect,
   selectionBar,
@@ -249,13 +260,23 @@ export function TrackGrid({
   const [menu, setMenu] = useState<{ row: TrackRow; anchor: HTMLElement }>();
   const menuId = useId();
   const [grouping, setGrouping] = useState(() => initialGrouping.map(metadataField));
+  const labels = shortTrackLabels(initialGrouping, groupedTrackLabel);
+  const leafField =
+    labels && grouping.length === 1 && grouping[0] === metadataField(labels.groupBy)
+      ? metadataField(labels.labelBy)
+      : "title";
   // The columns someone showed or hid, over the grouped ones, which start hidden.
   const [chosenColumns, setChosenColumns] = useState<GridColumnVisibilityModel>({});
   // A user's collection keeps its tracks as the database stores them, which loses the order of
   // their metadata fields, so its columns go A–Z. Library files keep the order they were written in.
+  const [filteredKinds, followFilters] = useFilteredKinds<MetadataKind>();
   const fields = useMemo(
-    () => metadataColumns(tracks, { alphabetical: sourceId !== undefined }),
-    [tracks, sourceId],
+    () =>
+      metadataColumns(tracks, {
+        alphabetical: sourceId !== undefined,
+        kept: (name) => filteredKinds.get(metadataField(name)),
+      }),
+    [tracks, sourceId, filteredKinds],
   );
   const menuRow = menu?.row.id;
   // Built again only when what they show changes, as the grid processes every column again for
@@ -317,12 +338,13 @@ export function TrackGrid({
   };
   const columnVisibilityModel = useMemo(
     () => ({
+      ...(leafField !== "title" && { [leafField]: false }),
       ...chosenColumns,
       // The grouped columns' values label the groups, and the grouping column names each track.
       ...Object.fromEntries(grouping.map((field) => [field, false])),
       title: grouping.length === 0,
     }),
-    [chosenColumns, grouping],
+    [chosenColumns, grouping, leafField],
   );
   return (
     <Box
@@ -370,10 +392,11 @@ export function TrackGrid({
         onRowGroupingModelChange={(next) => {
           setChosenColumns((chosen) => regroupColumns(chosen, grouping));
           setGridSelection(undefined);
+          followFilters({ items: [] }, () => undefined);
           setGrouping(next);
         }}
         groupingColDef={{
-          leafField: "title",
+          leafField,
           flex: 2,
           minWidth: 260,
           hideable: false,
@@ -382,7 +405,20 @@ export function TrackGrid({
         // A dragged column would go back on the next regroup, which starts the grid over.
         disableColumnReorder
         columnVisibilityModel={columnVisibilityModel}
-        onColumnVisibilityModelChange={setChosenColumns}
+        onColumnVisibilityModelChange={(model) =>
+          setChosenColumns((chosen) => {
+            // The grid includes the default-hidden leaf when a different column changes.
+            if (
+              leafField === "title" ||
+              model[leafField] !== false ||
+              chosen[leafField] !== undefined
+            )
+              return model;
+            const choices = { ...model };
+            delete choices[leafField];
+            return choices;
+          })
+        }
         checkboxSelection={signedIn}
         rowSelectionModel={selectionModel}
         onRowSelectionModelChange={(model) => {
@@ -391,7 +427,13 @@ export function TrackGrid({
           select(ids);
         }}
         // Rows a filter hides would stay selected, and actions would take them unseen.
-        onFilterModelChange={() => select([])}
+        onFilterModelChange={(model) => {
+          select([]);
+          followFilters(model, (column) => {
+            const field = fields.find(({ name }) => metadataField(name) === column);
+            return field && columnKind(field);
+          });
+        }}
         // The In session column filters by yes or no.
         localeText={{ noRowsLabel: empty, filterValueTrue: "Yes", filterValueFalse: "No" }}
       />

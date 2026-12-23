@@ -18,6 +18,7 @@ export const methylCModule = defineTrackModule<MethylCTooltipItem>()({
 });
 
 export type MethylCCreateInput = ModuleCreateInput<typeof methylCModule>;
+export { checkMethylCFiles } from "./check";
 export type { MethylCData, MethylCInteraction, MethylCShowRows, MethylCTooltipItem } from "./types";
 
 export type MethylCDisplay = (typeof methylCModule)["displays"][number];

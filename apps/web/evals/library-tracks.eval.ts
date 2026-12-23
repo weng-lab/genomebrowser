@@ -23,7 +23,7 @@ const library: ToolStub[] = [
             name: "Liver",
             source: "library",
             trackCount: 83,
-            group: "ENCODE",
+            group: "SCREEN",
             description: "Signals, cCREs, and ChromHMM states from 21 ENCODE liver biosamples.",
           },
         ],

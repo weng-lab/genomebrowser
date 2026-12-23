@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "assembly-gaps",
+  "label": "Assembly Gaps",
+  "description": "Gaps in the UCSC hg38 reference assembly.",
+  "tracks": [
+    {
+      "type": "ucsc-annotations",
+      "base": {
+        "id": "gaps",
+        "title": "Gaps",
+        "display": "dense",
+        "height": 14,
+        "color": "#202124"
+      },
+      "config": {
+        "dataset": "gap",
+        "url": "https://users.wenglab.org/niship/gap.hg38.bb",
+        "rowHeight": 14,
+        "maxRows": 100
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    }
+  ]
+}

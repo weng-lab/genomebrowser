@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "dbsnp155",
+  "label": "dbSNP",
+  "description": "All and Common dbSNP build 155 variants from UCSC hg38.",
+  "tracks": [
+    {
+      "type": "dbsnp",
+      "base": {
+        "id": "dbSnp155",
+        "title": "All dbSNP (155)",
+        "display": "dense",
+        "height": 16,
+        "color": "#000000"
+      },
+      "config": {
+        "dataset": "dbSnp155",
+        "url": "https://hgdownload3.gi.ucsc.edu/gbdb/hg38/snp/dbSnp155.bb"
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    },
+    {
+      "type": "dbsnp",
+      "base": {
+        "id": "dbSnp155Common",
+        "title": "Common dbSNP (155)",
+        "display": "pack",
+        "height": 16,
+        "color": "#000000"
+      },
+      "config": {
+        "dataset": "dbSnp155Common",
+        "url": "https://hgdownload3.gi.ucsc.edu/gbdb/hg38/snp/dbSnp155Common.bb"
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    }
+  ]
+}
