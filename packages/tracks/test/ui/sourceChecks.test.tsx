@@ -238,6 +238,13 @@ const forms: Form[] = [
     label: "URL",
     reads: layout(ucsc.gapSchema, 3),
   },
+  {
+    name: "phastCons Conserved Elements",
+    module: ucscAnnotationModule,
+    config: { url: kept, dataset: "phastConsElements100way" },
+    label: "URL",
+    reads: layout(ucsc.conservedElementSchema, 5),
+  },
 ];
 
 let container: HTMLDivElement | undefined;

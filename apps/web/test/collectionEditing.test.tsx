@@ -377,6 +377,19 @@ it("offers each track the types its file is likely to be, under the type of file
   expect(server.trackEdits).toEqual([]);
 });
 
+it("names a track's type by its dataset where that says more", async () => {
+  const annotations = (dataset: string): TrackEntry => ({
+    type: "ucsc-annotations",
+    base: { title: dataset, display: "dense", height: 30, color: "#6e0a28" },
+    config: { url: `${host}/${dataset}.bb`, dataset, rowHeight: 14, maxRows: 100 },
+  });
+  await openCollection([annotations("phastConsElements100way"), annotations("gap")]);
+  expect([0, 1].map((index) => cell(index, "type").textContent)).toEqual([
+    "Conserved elements",
+    "Repeat annotations",
+  ]);
+});
+
 it("keeps a layered signal's own signals and colors to it, and its type fixed", async () => {
   const layers = {
     assembly: "hg38",

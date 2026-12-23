@@ -66,12 +66,15 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   repeatmasker: { kind: "Repeat annotations", fileType: "BigBed" },
 };
 
-/** What the track shows and the type of file it reads. */
+/** What tracks of `type` show, such as Signal, and the type of file they read, such as BigWig. */
+export const typeKind = (type: string) => trackKinds[type] ?? { kind: type, fileType: type };
+
+/** What the track shows, which its dataset can say better than its type, and its type of file. */
 export function trackKind({ type, config }: TrackEntry) {
   if (type === "ucsc-annotations" && config.dataset === "phastConsElements100way") {
     return { kind: "Conserved elements", fileType: "BigBed" };
   }
-  return trackKinds[type] ?? { kind: type, fileType: type };
+  return typeKind(type);
 }
 
 /** The words of a search, in lowercase. */

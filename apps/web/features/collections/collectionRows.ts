@@ -1,7 +1,7 @@
 import type { UrlTrackType } from "../browser/urlTrackTypes";
 import { trackUrls } from "../browser/trackUrls";
 import type { TrackEntry } from "./schema";
-import { trackKind } from "./search";
+import { typeKind } from "./search";
 import type { RowStatus, TrackTableRow } from "./tableRows";
 import { entryColor, entryColors, entryDisplays, entryHeights, entryTypes } from "./trackEdits";
 import type { TrackRow } from "./views";
@@ -22,11 +22,11 @@ export function savedTableRow(
   status: RowStatus,
   changingTo?: UrlTrackType,
 ): TrackTableRow {
-  const { id, title, entry, fileType, inSession } = track;
+  const { id, title, kind, entry, fileType, inSession } = track;
   return {
     id,
     title,
-    type: trackKind(changingTo ?? entry.type).kind,
+    type: changingTo ? typeKind(changingTo).kind : kind,
     types: entryTypes(entry),
     fileType,
     display: entry.base.display,

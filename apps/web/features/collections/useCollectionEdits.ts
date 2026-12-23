@@ -6,7 +6,7 @@ import { createCheckQueue } from "./checkQueue";
 import { useCollections } from "./CollectionsProvider";
 import type { TrackEditStatus } from "./collectionsStore";
 import type { TrackEntry } from "./schema";
-import { trackKind } from "./search";
+import { typeKind } from "./search";
 import {
   fieldNameProblem,
   renameField,
@@ -214,7 +214,7 @@ export function useCollectionEdits(collectionId: string, tracks: readonly TrackR
           ? {
               kind: "error",
               code: "TYPE_NOT_CHANGED",
-              message: `This track’s file can’t show as ${trackKind(type).kind}. ${failure.error}`,
+              message: `This track’s file can’t show as ${typeKind(type).kind}. ${failure.error}`,
             }
           : { kind: "checking" },
       );
