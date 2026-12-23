@@ -151,15 +151,17 @@ describe("Library", () => {
     const ids = ["cons100way", "wgEncodeReg4MarkH3k27ac"];
     expect(libraryCollections("hg38").filter(({ id }) => ids.includes(id))).toMatchObject([
       { name: "Layered ENCODE4 H3K27ac", group: { id: "regulation-epigenomics" }, trackCount: 1 },
-      { name: "Conservation", group: { id: "evolutionary-conservation" }, trackCount: 2 },
+      { name: "Conservation", group: { id: "evolutionary-conservation" }, trackCount: 3 },
     ]);
     expect(libraryCollections("mm10").some(({ id }) => ids.includes(id))).toBe(false);
     const conservation = await readLibraryCollection(ids[0]);
     expect(conservation.tracks.map(({ id }) => id)).toEqual([
       "cons100way::phyloP100way",
       "cons100way::phastCons100way",
+      "cons100way::phastConsElements100way",
     ]);
-    expect(conservation.tracks.map(({ entry }) => entry.config.defaultRange)).toEqual([
+    const signals = conservation.tracks.slice(0, 2);
+    expect(signals.map(({ entry }) => entry.config.defaultRange)).toEqual([
       { min: -0.5, max: 4 },
       { min: 0, max: 1 },
     ]);
@@ -171,7 +173,15 @@ describe("Library", () => {
     if (!signal) throw new Error("The overlay needs its packaged signal configuration.");
     const sources = [{ ...signal.primary, url }, ...signal.overlays];
     expect(entry.type).toBe("bigwig");
-    expect(conservation.tracks.every(({ entry }) => entry.type === "bigwig")).toBe(true);
+    expect(signals.every(({ entry }) => entry.type === "bigwig")).toBe(true);
+    expect(conservation.tracks[2].entry).toMatchObject({
+      type: "ucsc-annotations",
+      base: { title: "phastCons Conserved Elements", display: "dense", color: "#6e0a28" },
+      config: {
+        dataset: "phastConsElements100way",
+        url: "https://users.wenglab.org/niship/phastConsElements100way.hg38.bb",
+      },
+    });
     expect(sources).toHaveLength(55);
     expect(new Set(sources.map(({ id }) => id)).size).toBe(55);
     expect(new Set(sources.map(({ label }) => label)).size).toBe(38);
