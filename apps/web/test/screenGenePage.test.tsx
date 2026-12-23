@@ -30,10 +30,18 @@ const screenGenes: ScreenGene[] = [
   { version: 40, id: "ENSG00000227232.5", name: "WASH7P" },
 ];
 
-/** Answers the relay's gene lookups from `screenGenes`, as signed-in users get them. */
+/** Whether a request to the relay is the gene lookup behind a gene's SCREEN button. */
+const isGeneLookup = (init: RequestInit | undefined) =>
+  /^\s*query Genes\(/.test(JSON.parse(init!.body as string).query);
+
+/**
+ * Answers the relay's gene lookups from `screenGenes`, as signed-in users get them. Any other
+ * lookup, such as a gene's expression, is unavailable.
+ */
 function fakeRelay(reply?: Response) {
   const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
     if (reply) return reply.clone();
+    if (!isGeneLookup(init)) return new Response(null, { status: 503 });
     const { variables } = JSON.parse(init!.body as string) as {
       variables: { idprefix?: [string]; name_prefix?: [string]; version: number };
     };
@@ -51,7 +59,9 @@ function fakeRelay(reply?: Response) {
 }
 
 const lookups = (fetch: ReturnType<typeof fakeRelay>) =>
-  fetch.mock.calls.map(([, init]) => JSON.parse(init!.body as string).variables);
+  fetch.mock.calls
+    .filter(([, init]) => isGeneLookup(init))
+    .map(([, init]) => JSON.parse(init!.body as string).variables);
 
 const signal = new AbortController().signal;
 
@@ -117,7 +127,7 @@ it.each([
   expect(
     await screenGeneName("GRCh38", { geneId: "ENSG00000185591.10", geneName: "SP1" }, signal),
   ).toBeUndefined();
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(lookups(fetch)).toHaveLength(1);
 });
 
 /** A gene's details as a session's browser shows them for `assemblyId`'s gene track. */
@@ -167,7 +177,7 @@ it("shows a gene's SCREEN button once SCREEN is found to have it, opening the pa
     root.render(geneDetailsElement("hg38", "ENSG00000303057.1", "ENSG00000303057")),
   );
   expect(screenButton(container)).toBeNull();
-  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+  await vi.waitFor(() => expect(lookups(fetch)).toHaveLength(4));
   await act(async () => {});
   expect(screenButton(container)).toBeNull();
 });

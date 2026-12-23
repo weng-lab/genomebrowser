@@ -1,7 +1,8 @@
 import "server-only";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
 import { ccreZScoresQuery } from "../ccreActivity";
-import { isCcreAccession } from "../screenSearch";
+import { geneExpressionQuery } from "../geneExpression";
+import { ensemblGeneId, isCcreAccession } from "../screenSearch";
 
 /**
  * The lab's GraphQL gateway, which the browser's gene, SNP, and cCRE search reads, as do the
@@ -106,6 +107,8 @@ const lookups: Record<string, Lookup> = {
   cCREAutocompleteQuery: { query: ccreQuery, variables: ccreVariables },
   // A cCRE's z-scores in every biosample, for how its details plot SCREEN's classes.
   CcreZScores: { query: ccreZScoresQuery, variables: ccreZScoresVariables },
+  // A gene's TPM in every RNA-seq experiment, for how its details plot its expression by tissue.
+  GeneExpression: { query: geneExpressionQuery, variables: geneExpressionVariables },
 };
 
 type ScreenGraphqlOptions = {
@@ -233,6 +236,14 @@ function ccreZScoresVariables(variables: Variables): Variables | undefined {
   if (Object.keys(rest).length > 0 || !isAssembly(assembly)) return undefined;
   if (typeof accession !== "string" || !isCcreAccession(accession)) return undefined;
   return { assembly, accession };
+}
+
+/** The expression lookup's variables: one gene by its Ensembl ID, unversioned, or undefined otherwise. */
+function geneExpressionVariables(variables: Variables): Variables | undefined {
+  const { assembly, gene_id, ...rest } = variables;
+  if (Object.keys(rest).length > 0 || !isAssembly(assembly)) return undefined;
+  if (typeof gene_id !== "string" || ensemblGeneId(gene_id) !== gene_id) return undefined;
+  return { assembly, gene_id };
 }
 
 const isAssembly = (value: unknown): value is string =>

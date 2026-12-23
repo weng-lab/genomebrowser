@@ -85,6 +85,10 @@ const sp1 = {
   },
 };
 
+/** Whether a request to the relay is a gene's expression lookup, not the one behind its SCREEN button. */
+const isExpressionLookup = (init: RequestInit | undefined) =>
+  /^\s*query GeneExpression\(/.test(JSON.parse(init!.body as string).query);
+
 /** The SCREEN button across from the name heading a feature's details. */
 const screenButton = (markup: string) => {
   const page = new DOMParser().parseFromString(markup, "text/html");
@@ -279,6 +283,102 @@ it("shows no SCREEN classes where the app has no key for SCREEN, or for a custom
   expect(fetch).not.toHaveBeenCalled();
 });
 
+/** One RNA-seq experiment as SCREEN's gateway lists it, with each replicate's TPM for the gene. */
+const experiment = (
+  accession: string,
+  tissue: string,
+  replicates: (number | undefined)[],
+  assay = "total RNA-seq",
+) => ({
+  accession,
+  biosample: `${tissue} sample`,
+  tissue,
+  assay_term_name: assay,
+  gene_quantification_files: replicates.map((tpm) => ({
+    quantifications: tpm === undefined ? [] : [{ tpm }],
+  })),
+});
+
+it("shows a gene's expression in each tissue, highest first, as SCREEN first plots it", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({
+      data: {
+        gene_dataset: [
+          // Each experiment is the mean of its replicates.
+          experiment("ENCSR000001", "blood", [4, 6]),
+          experiment("ENCSR000002", "blood", [1]),
+          // A replicate without a TPM for the gene is left out.
+          experiment("ENCSR000003", "liver", [20, undefined]),
+          // Only total RNA-seq on GRCh38.
+          experiment("ENCSR000004", "liver", [100], "polyA plus RNA-seq"),
+          // An experiment without a TPM for the gene is left out.
+          experiment("ENCSR000005", "lung", [undefined]),
+          experiment("ENCSR000006", "brain", [2]),
+          // GraphQL may leave fields null: a tissue SCREEN doesn't name shows as NA,
+          { ...experiment("ENCSR000007", "lung", [1]), tissue: null },
+          // and an experiment without quantification files is left out.
+          { ...experiment("ENCSR000008", "lung", [3]), gene_quantification_files: null },
+        ],
+      },
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+
+  const page = await showDetails("hg38", "gene", sp1);
+  await vi.waitFor(() => expect(page.querySelector("section ul")).not.toBeNull());
+
+  const section = page.querySelector("section h3")!.closest("section")!;
+  expect(section.querySelector("h3")!.textContent).toBe("Gene Expression by Tissue");
+  expect(section.textContent).toContain(
+    "Total RNA-seq TPM in 5 experiments, each the mean of its replicates",
+  );
+  // What screen readers get in place of the plot.
+  expect([...section.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
+    "liver: 1 experiment, median 20.0 TPM, highest 20.0 TPM",
+    "blood: 2 experiments, median 3.0 TPM, highest 5.0 TPM",
+    "brain: 1 experiment, median 2.0 TPM, highest 2.0 TPM",
+    "NA: 1 experiment, median 1.0 TPM, highest 1.0 TPM",
+  ]);
+  // The relay runs the lookup it knows by this name, for the gene's unversioned Ensembl ID.
+  const [url, init] = fetch.mock.calls.find(([, init]) => isExpressionLookup(init))!;
+  expect(url).toBe("/api/screen-graphql");
+  expect(JSON.parse(init!.body as string).variables).toEqual({
+    assembly: "GRCh38",
+    gene_id: "ENSG00000185591",
+  });
+});
+
+it("shows no expression for a gene without an Ensembl ID, or where the app has no SCREEN key", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({ message: "Search is not configured" }, { status: 503 }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const unconfigured = await showDetails("hg38", "gene", sp1);
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  await act(async () => {});
+  expect(unconfigured.querySelector("h3")).toBeNull();
+  expect(unconfigured.querySelector("h2")!.textContent).toContain("SP1");
+
+  fetch.mockClear();
+  const refSeq = { ...sp1, feature: { ...sp1.feature, geneId: "NM_138473.3" } };
+
+  const page = await showDetails("hg38", "gene", refSeq);
+  expect(page.querySelector("h3")).toBeNull();
+  expect(fetch.mock.calls.filter(([, init]) => isExpressionLookup(init))).toEqual([]);
+});
+
+it("shows a placeholder in the plot's shape, not an empty plot, while expression loads", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
+
+  const page = await showDetails("hg38", "gene", sp1);
+  const section = page.querySelector("section h3")!.closest("section")!;
+  expect(section.querySelector('output[aria-label="Loading gene expression"]')).not.toBeNull();
+  expect(section.querySelector("svg")).toBeNull();
+});
+
 it("keeps the rest of a cCRE's details when its SCREEN section fails to render", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   // A reply in a shape the section doesn't expect throws while it renders.
@@ -298,5 +398,30 @@ it("keeps the rest of a cCRE's details when its SCREEN section fails to render",
   expect(page.textContent).toContain("Distal Enhancer");
   expect(screenButton(page.innerHTML)?.href).toBe(
     "https://screen.wenglab.org/GRCh38/ccre/EH38E3018683",
+  );
+});
+
+it("keeps the rest of a gene's details when its expression section fails to render", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  // A reply in a shape the section doesn't expect throws while it renders.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>(async (_url, init) =>
+      // The lookup behind the gene's SCREEN button finds it.
+      isExpressionLookup(init)
+        ? Response.json({ data: { gene_dataset: null } })
+        : Response.json({ data: { gene: [{ id: "ENSG00000185591.10", name: "SP1" }] } }),
+    ),
+  );
+  const page = await showDetails("hg38", "gene", sp1);
+  await vi.waitFor(() =>
+    expect(page.querySelector("output")?.textContent).toBe(
+      "SCREEN's expression data could not be loaded.",
+    ),
+  );
+  expect(page.querySelector("h2")!.textContent).toContain("SP1");
+  expect(page.textContent).toContain("Transcripts");
+  await vi.waitFor(() =>
+    expect(screenButton(page.innerHTML)?.href).toBe("https://screen.wenglab.org/GRCh38/gene/SP1"),
   );
 });

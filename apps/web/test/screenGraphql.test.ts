@@ -110,6 +110,34 @@ it("relays a cCRE's z-scores for its details, for one whole accession only", asy
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it("relays a gene's expression for its details, for one unversioned Ensembl ID only", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: {} }));
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
+  const lookup = (variables: Record<string, unknown>) =>
+    relay(
+      search(
+        JSON.stringify({
+          query: "query GeneExpression($gene_id: String!) { users { email } }",
+          variables: { assembly: "GRCh38", gene_id: "ENSG00000185591", ...variables },
+        }),
+      ),
+    );
+
+  expect((await lookup({})).status).toBe(200);
+  const sent = JSON.parse(fetch.mock.calls[0][1]!.body as string);
+  expect(sent.query).toContain("gene_dataset(");
+  expect(sent.query).not.toContain("users");
+  expect(sent.variables).toEqual({ assembly: "GRCh38", gene_id: "ENSG00000185591" });
+
+  fetch.mockClear();
+  expect((await lookup({ gene_id: "ENSG00000185591.10" })).status).toBe(400);
+  expect((await lookup({ gene_id: "ENSG" })).status).toBe(400);
+  expect((await lookup({ gene_id: ["ENSG00000185591"] })).status).toBe(400);
+  expect((await lookup({ gene_id: "SP1" })).status).toBe(400);
+  expect((await lookup({ assembly: "hg19" })).status).toBe(400);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it("refuses anything but a gene, SNP, or cCRE search before the key is used", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>();
   const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
