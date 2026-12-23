@@ -321,7 +321,7 @@ function useSessionChoice(
   entries: readonly TrackEntry[],
   offerOpen: boolean,
 ) {
-  const sessionTracks = useSessionTracks(session, false, { offerOpen });
+  const sessionTracks = useSessionTracks(session, false, { offerOpen, everyCopy: true });
   const [wanted, setWanted] = useState(target.kind === "session");
   const rows = tracks.map(({ track }, index) =>
     trackRow({ id: track.base.id, entry: entries[index] }),

@@ -1,8 +1,9 @@
+import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
 import type { LibraryLoad } from "./collectionsStore";
 import type { LibraryTrack } from "./library";
 import type { Collection, CollectionTrack, TrackEntry } from "./schema";
 import { matchesWords, searchWords, trackKind } from "./search";
-import { trackFile } from "./trackFile";
+import { sessionVersions, type InSession } from "./trackVersions";
 
 /**
  * What the Collections page shows: the user's collections or one of them, or the Library's
@@ -30,8 +31,8 @@ export type TrackRow = {
   kind: string;
   fileType: string;
   entry: TrackEntry;
-  /** Whether the open session shows its file, when a session is open. */
-  inSession?: boolean;
+  /** How the open session stands with it, when a session is open. */
+  inSession?: InSession;
 };
 
 /** A track of the user's collections or the Library, as the page lists it. */
@@ -61,13 +62,11 @@ export function viewTracks(
   }
 }
 
-/** `rows` marked with whether the session showing `files` has them, or as they are without one. */
-export function markInSession(rows: TrackRow[], files: ReadonlySet<string> | undefined) {
-  if (!files) return rows;
-  return rows.map((row) => {
-    const file = trackFile(row.entry);
-    return { ...row, inSession: file !== undefined && files.has(file) };
-  });
+/** `rows` marked with how the session showing `tracks` stands with each, or as they are without one. */
+export function markInSession(rows: TrackRow[], tracks: readonly AnyTrackInstance[] | undefined) {
+  if (!tracks) return rows;
+  const versions = sessionVersions(tracks);
+  return rows.map((row) => ({ ...row, inSession: versions(row.entry) }));
 }
 
 /**

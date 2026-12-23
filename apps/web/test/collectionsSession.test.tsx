@@ -81,6 +81,16 @@ const toggle = (title: string) =>
   );
 const inSession = (title: string) =>
   toggle(title)?.getAttribute("aria-label") === `Remove ${title} from the session`;
+/** The In session column's button for a track the session shows another version of. */
+const versionMark = (title: string) =>
+  row(title).querySelector<HTMLButtonElement>(
+    `button[aria-label^="The session shows"][aria-label*="${title}"]`,
+  );
+/** Chooses an item of the menu that a track's other version in the session opens. */
+async function chooseVersion(title: string, item: string) {
+  await click(versionMark(title));
+  await click(menuItem(item));
+}
 const checkbox = (title: string) => row(title).querySelector<HTMLInputElement>("input")!;
 const headers = () =>
   [...document.querySelectorAll<HTMLElement>('[role="columnheader"]')]
@@ -90,7 +100,7 @@ const headers = () =>
 const barButtons = () =>
   [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Selection"] button')]
     .map((button) => button.textContent)
-    .filter((label) => /session|Agent/.test(label));
+    .filter((label) => /session|switch/.test(label));
 const barButton = (start: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Selection"] button')].find(
     (button) => button.textContent.startsWith(start),
@@ -212,10 +222,12 @@ it("adds and removes tracks from the In session column, with Undo and Open", asy
   const id = await visitWithSession(defaults());
   await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
 
-  // The column sits at the right, apart from the checkboxes. The starter GENCODE track shows the
-  // same file as the Library's.
+  // The column sits at the right, apart from the checkboxes. The starter GENCODE track is another
+  // version of the Library's.
   expect(headers().at(-1)).toBe("In session");
-  expect(inSession(gencode50)).toBe(true);
+  expect(versionMark(gencode50)?.getAttribute("aria-label")).toBe(
+    `The session shows another version of ${gencode50}: different color and metadata`,
+  );
   expect(inSession(gencode40)).toBe(false);
 
   await click(toggle(gencode40));
@@ -229,17 +241,17 @@ it("adds and removes tracks from the In session column, with Undo and Open", asy
   expect(inSession(gencode40)).toBe(false);
   expect(text()).toContain(`Removed ${gencode40} from the session.`);
 
-  // The check removes a track; Undo puts it back at the bottom.
+  // The check removes a track; Undo puts it back in its place.
+  await chooseVersion(gencode50, "Switch to this version");
+  await vi.waitFor(() => expect(inSession(gencode50)).toBe(true));
   await click(toggle(gencode50));
   await vi.waitFor(() =>
     expect(savedTitles(id)).toEqual(startingTitles.filter((title) => title !== gencode50)),
   );
   expect(inSession(gencode50)).toBe(false);
   await click(noticeButton("Undo"));
-  await vi.waitFor(() =>
-    expect(savedTitles(id)).toEqual(["Coordinates", "Human cCREs", gencode50]),
-  );
-  expect(text()).toContain(`Put ${gencode50} back at the bottom of the session.`);
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual(startingTitles));
+  expect(text()).toContain(`Put ${gencode50} back in the session.`);
 
   // A row's menu adds it too; Open goes to the browser.
   await click(row(gencode40).querySelector(`[aria-label="Actions for track ${gencode40}"]`));
@@ -249,20 +261,30 @@ it("adds and removes tracks from the In session column, with Undo and Open", asy
   await vi.waitFor(() => expect(route.pathname()).toBe(`/browser/${id}`));
 });
 
-it("adds and removes the selected tracks, clearing the selection", async () => {
+it("adds, switches, and removes the selected tracks, clearing the selection", async () => {
   const id = await visitWithSession(defaults());
   await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
 
   await click(checkbox(gencode50));
   await click(checkbox(gencode40));
-  expect(barButtons()).toEqual(["Add 1 to session", "Remove 1 from session"]);
+  expect(barButtons()).toEqual([
+    "Add 1 to session",
+    "Switch 1 in session",
+    "Remove 1 from session",
+  ]);
   await click(barButton("Add 1 to session"));
   await vi.waitFor(() => expect(savedTitles(id)).toEqual([...startingTitles, gencode40]));
   // The selection clears, so no rows stay selected unseen.
   expect(document.querySelector('[aria-label="Selection"]')).toBeNull();
   expect(text()).toContain(`Added ${gencode40}. 1 was already in session.`);
 
-  // With every file in the session, only Remove is offered.
+  // With every file in the session, Add is left out, and Switch once each is this version.
+  await click(checkbox(gencode50));
+  await click(checkbox(gencode40));
+  expect(barButtons()).toEqual(["Switch 1 in session", "Remove 2 from session"]);
+  await click(barButton("Switch 1 in session"));
+  expect(document.querySelector('[aria-label="Selection"]')).toBeNull();
+  expect(text()).toContain(`Switched ${gencode50} to this collection’s version.`);
   await click(checkbox(gencode50));
   await click(checkbox(gencode40));
   expect(barButtons()).toEqual(["Remove 2 from session"]);
@@ -272,35 +294,63 @@ it("adds and removes the selected tracks, clearing the selection", async () => {
   expect(text()).toContain("Removed 2 tracks from the session.");
 });
 
-it("adds every selected track, though two show one file, until the session shows that file", async () => {
-  const signal = (title: string, color: string) => ({
-    id: crypto.randomUUID(),
-    entry: {
-      type: "bigwig",
-      base: { title, display: "full", height: 50, color },
-      config: { url: "https://example.org/liver.bw" },
-    },
+/** Versions of one signal, which show the same file with their own names and colors. */
+const liver = {
+  red: { title: "Red liver", color: "#ff0000" },
+  blue: { title: "Blue liver", color: "#0000ff" },
+  green: { title: "Green liver", color: "#00aa00" },
+};
+const liverEntry = (base: { title: string; color: string }) => ({
+  type: "bigwig",
+  base: { ...base, display: "full", height: 50 },
+  config: { url: "https://example.org/liver.bw" },
+});
+
+/** The starting session with a track of each of `versions` below its own. */
+const sessionWith = (...versions: { title: string; color: string }[]) => {
+  const session = defaults();
+  const added = versions.map((version) => {
+    const { base, ...entry } = liverEntry(version);
+    return { ...entry, base: { ...base, id: version.title }, source: "user" as const };
   });
+  return { ...session, tracks: [...session.tracks, ...added] };
+};
+
+/** The user's Liver study, holding `versions`, with `session` open. */
+async function visitLiverStudy(
+  versions: { title: string; color: string }[],
+  session: SessionSnapshot,
+) {
   server.collections = [
     {
       id: crypto.randomUUID(),
       assembly: "hg38",
       name: "Liver study",
       builtIn: null,
-      tracks: [signal("Red liver", "#ff0000"), signal("Blue liver", "#0000ff")],
+      tracks: versions.map((version) => ({
+        id: crypto.randomUUID(),
+        entry: liverEntry(version),
+      })),
       createdAt: new Date(),
       updatedAt: new Date(),
     },
   ];
-  const id = await visitWithSession(defaults());
+  const id = await visitWithSession(session);
   await click((await treeItem("Liver study")).querySelector(".MuiTreeItem-content"));
-  await vi.waitFor(() => expect(() => row("Red liver")).not.toThrow());
+  await vi.waitFor(() => expect(() => row(versions[0].title)).not.toThrow());
+  return id;
+}
+
+it("adds every version selected of one file, each once, until the session shows that file", async () => {
+  const { red, blue } = liver;
+  // The second Red liver is the same version as the first.
+  const id = await visitLiverStudy([red, blue, red], defaults());
   const selectBoth = async () => {
     await click(checkbox("Red liver"));
     await click(checkbox("Blue liver"));
   };
 
-  await selectBoth();
+  await click(document.querySelector('[role="columnheader"] input[type="checkbox"]'));
   expect(barButtons()).toEqual(["Add 2 to session"]);
   await click(barButton("Add 2 to session"));
   await vi.waitFor(() =>
@@ -309,22 +359,101 @@ it("adds every selected track, though two show one file, until the session shows
   expect(text()).toContain("Added 2 tracks.");
   expect(text()).not.toContain("already in session");
 
-  // The bar counts the tracks it takes, as the question and the notice do.
+  // Each row has its own track in the session, so removing both takes no more than was chosen.
   await selectBoth();
   expect(barButtons()).toEqual(["Remove 2 from session"]);
   await click(barButton("Remove 2 from session"));
-  await click(dialogButton("Remove 2 tracks"));
   await vi.waitFor(() => expect(savedTitles(id)).toEqual(startingTitles));
 
-  // Once the session shows the file, both rows are in it, whichever was added.
+  // Once the session shows one version, the other isn't added with it. Either could take its
+  // place, so the bar can't switch it to both.
   await click(toggle("Red liver"));
   await vi.waitFor(() => expect(savedTitles(id)).toEqual([...startingTitles, "Red liver"]));
-  expect(inSession("Blue liver")).toBe(true);
+  expect(versionMark("Blue liver")).toBeTruthy();
   await selectBoth();
-  expect(barButtons()).toEqual(["Remove 1 from session"]);
+  expect(barButtons()).toEqual([
+    "Can’t switch: several versions of one track",
+    "Remove 1 from session",
+  ]);
+  expect(barButton("Can’t switch")?.disabled).toBe(true);
 });
 
-it("asks before removing a file the session shows in several tracks", async () => {
+it("switches a session track to a collection's version in its place, or shows both", async () => {
+  const { red, blue } = liver;
+  // Red liver sits above a track of another file, in the middle of the session.
+  const session = sessionWith(red);
+  const [ruler, ...others] = session.tracks;
+  const id = await visitLiverStudy([red, blue], {
+    ...session,
+    tracks: [ruler, others.at(-1)!, ...others.slice(0, -1)],
+  });
+  const shown = () => server.stored.get(id)!.snapshot.tracks.map(({ base }) => base);
+  expect(inSession("Red liver")).toBe(true);
+
+  await chooseVersion("Blue liver", "Switch to this version");
+  await vi.waitFor(() =>
+    expect(shown()[1]).toMatchObject({ id: "Red liver", title: "Blue liver", color: "#0000ff" }),
+  );
+  expect(shown()).toHaveLength(4);
+  expect(inSession("Blue liver")).toBe(true);
+  expect(versionMark("Red liver")).toBeTruthy();
+  expect(text()).toContain("Switched Red liver to Blue liver.");
+  await click(noticeButton("Undo"));
+  await vi.waitFor(() =>
+    expect(shown()[1]).toMatchObject({ id: "Red liver", title: "Red liver", color: "#ff0000" }),
+  );
+
+  // Both can show at once. Then each check removes only its own version, whose Undo brings it
+  // back though the session shows the other.
+  await chooseVersion("Blue liver", "Add as another track");
+  const both = ["Coordinates", "Red liver", ...startingTitles.slice(1), "Blue liver"];
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual(both));
+  await click(toggle("Red liver"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual([...startingTitles, "Blue liver"]));
+  await click(noticeButton("Undo"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual(both));
+});
+
+it("saves the session's version of a track over the collection's", async () => {
+  const { red, blue } = liver;
+  await visitLiverStudy([blue], sessionWith(red));
+  const saved = () => server.ownCollections()[0].tracks.map(({ entry }) => entry.base);
+
+  await chooseVersion("Blue liver", "Save the session’s version here");
+  await vi.waitFor(() => expect(saved()).toMatchObject([red]), { timeout: 5_000 });
+  expect(inSession("Red liver")).toBe(true);
+  await vi.waitFor(() => expect(noticeButton("Undo")).toBeTruthy());
+  await click(noticeButton("Undo"));
+  await vi.waitFor(() => expect(saved()).toMatchObject([blue]));
+  expect(versionMark("Blue liver")).toBeTruthy();
+});
+
+it("lists the session's versions to choose from when it shows several", async () => {
+  const { red, blue, green } = liver;
+  const id = await visitLiverStudy([green], sessionWith(red, blue));
+  await click(checkbox("Green liver"));
+  expect(barButtons()).toEqual(["Can’t switch: shown in several tracks", "Remove 2 from session"]);
+  await click(checkbox("Green liver"));
+
+  await click(versionMark("Green liver"));
+  const items = [...document.querySelectorAll('[role="menu"] li')].map((item) => item.textContent);
+  expect(items.filter(Boolean)).toEqual([
+    "Switch a session track to this version",
+    "Red liver",
+    "Blue liver",
+    "Save a session track’s version here",
+    "Red liver",
+    "Blue liver",
+    "Add as another track",
+    "Remove 2 from session",
+  ]);
+  await click(menuItem("Blue liver"));
+  await vi.waitFor(() =>
+    expect(savedTitles(id)).toEqual([...startingTitles, "Red liver", "Green liver"]),
+  );
+});
+
+it("asks before removing every version the session shows of a file", async () => {
   // The starter GENCODE track, and a copy of it in another color.
   const session = defaults();
   const gencode = session.tracks.find(({ base }) => base.title === gencode50)!;
@@ -335,20 +464,21 @@ it("asks before removing a file the session shows in several tracks", async () =
   const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
   await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
 
-  await click(toggle(gencode50));
+  await click(versionMark(gencode50));
+  // The Library's tracks can't change, so nothing saves over them.
+  expect(document.querySelector('[role="menu"]')?.textContent).not.toContain("Save");
+  await click(menuItem("Remove 2 from session"));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
     "The session shows this file in 2 tracks",
   );
   await click(dialogButton("Cancel"));
   expect(savedTitles(id)).toContain("Red GENCODE");
 
-  await click(toggle(gencode50));
+  await chooseVersion(gencode50, "Remove 2 from session");
   await click(dialogButton("Remove 2 tracks"));
   await vi.waitFor(() => expect(savedTitles(id)).toEqual(["Coordinates", "Human cCREs"]));
   await click(noticeButton("Undo"));
-  await vi.waitFor(() =>
-    expect(savedTitles(id)).toEqual(["Coordinates", "Human cCREs", gencode50, "Red GENCODE"]),
-  );
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual([...startingTitles, "Red GENCODE"]));
 });
 
 it("ends a question about removing when another session opens, removing nothing", async () => {
@@ -362,7 +492,7 @@ it("ends a question about removing when another session opens, removing nothing"
   const other = server.add("Other", { ...session, tracks: [...session.tracks, copy] });
   const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
   await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
-  await click(toggle(gencode50));
+  await chooseVersion(gencode50, "Remove 2 from session");
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
     "The session shows this file in 2 tracks",
   );

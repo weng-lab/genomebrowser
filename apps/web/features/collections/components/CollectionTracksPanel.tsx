@@ -36,6 +36,7 @@ import {
   type SessionTracks,
 } from "../sessionTracks";
 import type { LibrarySearch } from "../librarySearch";
+import { trackFile } from "../trackFile";
 import { markInSession, searchTracks, shortTrackLabels, trackRow, type TrackRow } from "../views";
 import { AddTracksDialog } from "./AddTracksDialog";
 import {
@@ -53,8 +54,8 @@ const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
 /**
  * Adds tracks to the open session: from the user's collections and the Library, in two tabs,
  * one at a time or a whole collection at once, or from files by URL (Add custom tracks). A track
- * whose file the session shows has a check, which removes it, as on the Collections page, whose
- * session actions and Undo this shares. One search looks through both tabs. Every collection
+ * the session shows has a check, which removes it, and one it shows another version of has a menu
+ * to switch it, as on the Collections page, whose session actions and Undo this shares. One search looks through both tabs. Every collection
  * links to its place on the Collections page; one bigger than a session lists its tracks only
  * there, where they can be searched and filtered. The session's tracks can also be saved to a
  * collection. `session` is the open one, or undefined when none is open; the app passes it in,
@@ -218,7 +219,7 @@ function saveBlocked(
   if (status === "unavailable") return "Your collections couldn’t be loaded";
   if (status !== "ready") return "Loading your collections";
   if (!session) return "Open a session to save its tracks";
-  if (tracks && tracks.files.size === 0) return "The session has no tracks to save";
+  if (tracks && !tracks.tracks.some(trackFile)) return "The session has no tracks to save";
   return undefined;
 }
 
@@ -326,10 +327,11 @@ function usePanelLists({
     searching ? `${path}?${new URLSearchParams({ search: query })}` : path;
 
   const mine: PanelCollection[] = collections.map(({ id, name, tracks }) => {
-    const rows = markInSession(tracks.map(trackRow), own?.files);
+    const rows = markInSession(tracks.map(trackRow), own?.tracks);
     const matches = searchTracks(rows, query);
     return {
       id,
+      collectionId: id,
       name,
       count: tracks.length,
       rows,
@@ -364,13 +366,13 @@ function usePanelLists({
           href: hit ? link(path) : path,
         };
         if (hit) {
-          const rows = hit.tracks && markInSession(hit.tracks.map(trackRow), shared?.files);
+          const rows = hit.tracks && markInSession(hit.tracks.map(trackRow), shared?.tracks);
           return { ...common, rows, matches: rows, found: hit.matches, listed: rows !== undefined };
         }
         const loaded = loadable ? library[id] : undefined;
         const rows =
           loaded?.status === "ready"
-            ? markInSession(loaded.tracks.map(trackRow), shared?.files)
+            ? markInSession(loaded.tracks.map(trackRow), shared?.tracks)
             : undefined;
         return {
           ...common,
@@ -722,8 +724,8 @@ function NoMatches({ lists, tab, onTab, onClear }: Omit<TabProps, "card"> & { ta
 }
 
 /**
- * Removing tracks from the session as the Collections page does, asking first when the session
- * shows one of their files in several tracks. `question` is what to pass the question's dialog.
+ * Removing tracks from the session as the Collections page does, asking first when that takes more
+ * tracks than the rows. `question` is what to pass the question's dialog.
  */
 function useRemoveFromSession(session: OpenSession | undefined, tracks: SessionTracks | undefined) {
   const [asking, setAsking] = useState<
@@ -731,8 +733,8 @@ function useRemoveFromSession(session: OpenSession | undefined, tracks: SessionT
   >();
   // A question stands only for the session it was asked about, while it is open and no agent
   // has control of it, so confirming never removes tracks from another. It counts the session's
-  // tracks as they are now, which is what confirming removes, and stands only while the session
-  // still shows one of the files in several tracks.
+  // tracks as they are now, which is what confirming removes, and stands only while that still
+  // takes more tracks than the rows.
   const live =
     asking && asking.signal === session?.signal && !asking.signal.aborted && !tracks?.locked
       ? tracks?.planRemove(asking.rows)

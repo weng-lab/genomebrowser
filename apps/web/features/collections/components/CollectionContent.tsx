@@ -108,17 +108,17 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
   } = useViewContents(view, search);
   const library = isLibraryView(view);
   const sessionTracks = useSessionTracks(session, library);
-  const files = sessionTracks?.files;
-  // New rows only when the session's files change, as a click shouldn't regroup the grid.
-  const shownRows = useMemo(() => rows && markInSession(rows, files), [rows, files]);
+  const shown = sessionTracks?.tracks;
+  // New rows only when the session's tracks change, as a click shouldn't regroup the grid.
+  const shownRows = useMemo(() => rows && markInSession(rows, shown), [rows, shown]);
   const actions = useTrackActions(own?.id, (tracks) =>
     setDialog({ kind: "newCollection", tracks }),
   );
   const ordering = useTableOrdering(apiRef, own?.id, rows?.length !== tracks?.length);
   const shownDialog = standingDialog(dialog, session, sessionTracks);
-  // Remove the rows' files from the session, asking first when one of them has several tracks
-  // there, which may have different settings. The same function until the session changes, as
-  // the grid's columns are built from it.
+  // Remove the rows from the session, asking first when that takes more tracks than the rows,
+  // which may have different settings. The same function until the session changes, as the
+  // grid's columns are built from it.
   const removeFromSession = useCallback(
     (rows: TrackRow[], { clearSelection = false } = {}) => {
       const plan = sessionTracks?.planRemove(rows);
@@ -231,7 +231,7 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
  * The dialog to show. A question about removing from the session stands only for the session it
  * was asked about, while it is open and no agent has control of it, so confirming never removes
  * tracks from another. It counts the session's tracks as they are now, which is what confirming
- * removes, and stands only while the session still shows one of the files in several tracks.
+ * removes, and stands only while that still takes more tracks than the rows.
  */
 function standingDialog(
   dialog: Dialog | undefined,

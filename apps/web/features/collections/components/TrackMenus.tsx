@@ -9,6 +9,7 @@ import { useCollections } from "../CollectionsProvider";
 import type { NewTrack, TrackPlace } from "../schema";
 import { addLabel, type SessionTracks } from "../sessionTracks";
 import type { TrackRow } from "../views";
+import { VersionMenu } from "./VersionMenu";
 
 type Anchor = HTMLElement | null;
 
@@ -116,16 +117,16 @@ type TrackMenuProps = {
   /** Whether the track is already the first or the last of its collection. */
   ends: { first: boolean; last: boolean };
   actions: TrackActions;
-  /** Adding to and removing from the open session, or undefined while none is open. */
+  /** Changing the open session's tracks, or undefined while none is open. */
   session: SessionTracks | undefined;
-  /** Remove the track from the session, asking first when its file has several tracks there. */
+  /** Remove the track from the session, asking first when that takes several tracks. */
   onRemoveFromSession: (rows: TrackRow[]) => void;
   onClose: () => void;
 };
 
 /**
  * A track's actions: add it to the open session or remove it, which say why they can't when they
- * can't, copy it to a collection, or move it within its own or to another, or remove it. Moving it
+ * can't, or choose between it and another version the session shows, copy it to a collection, or move it within its own or to another, or remove it. Moving it
  * to the top or bottom works however the table is sorted, grouped, or searched.
  */
 export function TrackMenu({
@@ -140,7 +141,7 @@ export function TrackMenu({
   onClose,
 }: TrackMenuProps) {
   const signedIn = useCollections((state) => state.status !== "signed-out");
-  const [submenu, setSubmenu] = useState<{ mode: "copy" | "move"; anchor: Anchor }>();
+  const [submenu, setSubmenu] = useState<{ mode: "versions" | "copy" | "move"; anchor: Anchor }>();
   const sessionItem = sessionMenuItem(session, row);
   const close = () => {
     setSubmenu(undefined);
@@ -155,11 +156,22 @@ export function TrackMenu({
         onClose={close}
         label={`Actions for ${row.title}`}
       >
-        <MenuAction
-          disabled={sessionItem.disabled}
-          label={sessionItem.label}
-          onClick={() => (row.inSession ? onRemoveFromSession([row]) : session?.add([row]))}
-        />
+        {row.inSession?.state === "other" && !sessionItem.disabled ? (
+          <MenuAction
+            keepOpen
+            label={sessionItem.label}
+            endIcon={chevron}
+            onClick={(event) => setSubmenu({ mode: "versions", anchor: event.currentTarget })}
+          />
+        ) : (
+          <MenuAction
+            disabled={sessionItem.disabled}
+            label={sessionItem.label}
+            onClick={() =>
+              row.inSession?.state === "this" ? onRemoveFromSession([row]) : session?.add([row])
+            }
+          />
+        )}
         <MenuAction
           disabled={!signedIn}
           keepOpen
@@ -195,9 +207,20 @@ export function TrackMenu({
           />,
         ]}
       </MenuSurface>
+      {session && (
+        <VersionMenu
+          row={row}
+          session={session}
+          collectionId={sourceId}
+          onRemove={onRemoveFromSession}
+          anchor={submenu?.mode === "versions" ? submenu.anchor : null}
+          placement="side"
+          onClose={close}
+        />
+      )}
       <TargetMenu
-        anchor={submenu?.anchor ?? null}
-        mode={submenu?.mode ?? "copy"}
+        anchor={submenu && submenu.mode !== "versions" ? submenu.anchor : null}
+        mode={submenu?.mode === "move" ? "move" : "copy"}
         sourceId={sourceId}
         onPick={(target) =>
           submenu?.mode === "move" && target.kind === "collection"
@@ -211,12 +234,16 @@ export function TrackMenu({
 }
 
 /**
- * The menu's session item for a track: remove it when the session shows its file, else add it, or
- * why neither can happen now, such as no session open, no room, or an agent in control.
+ * The menu's session item for a track: remove it when the session shows it, open the menu of its
+ * versions when the session shows another, else add it, or why none can happen now, such as no
+ * session open, no room, or an agent in control.
  */
 function sessionMenuItem(session: SessionTracks | undefined, row: TrackRow) {
   if (!session) return { label: "Add to session", disabled: true };
-  if (row.inSession && !session.locked) return { label: "Remove from session", disabled: false };
+  if (!session.locked && row.inSession?.state === "this")
+    return { label: "Remove from session", disabled: false };
+  if (!session.locked && row.inSession?.state === "other")
+    return { label: "Another version in session", disabled: false };
   const add = addLabel(session.planAdd([row]), session.locked);
   return add.disabled ? add : { label: "Add to session", disabled: false };
 }

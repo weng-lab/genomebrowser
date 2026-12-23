@@ -4,8 +4,8 @@ import { ConfirmDialog } from "../../../shared/ui/ConfirmDialog";
 import type { RemovePlan } from "../sessionTracks";
 
 /**
- * Asks before removing files the session shows in several tracks, which may have different
- * settings, as removing takes them all. The Collections page and the Tracks panel ask the same.
+ * Asks before removing more tracks than the rows chosen, such as every version the session shows
+ * of a track. The Collections page and the Tracks panel ask the same.
  */
 export function RemoveFromSessionDialog({
   open,
@@ -24,9 +24,9 @@ export function RemoveFromSessionDialog({
       open={open}
       title={`Remove ${plan?.tracks} tracks from the session?`}
       text={
-        plan?.files === 1
-          ? `The session shows this file in ${plan.tracks} tracks, which may have different settings. All of them are removed. Undo puts them back at the bottom.`
-          : `The session shows these ${plan?.files} files in ${plan?.tracks} tracks, some in more than one. All of them are removed. Undo puts them back at the bottom.`
+        plan?.shown === 1
+          ? `The session shows this file in ${plan.tracks} tracks, which may have different settings. All of them are removed. Undo puts them back.`
+          : `The session shows the ${plan?.shown} tracks chosen in ${plan?.tracks} of its own, which may have different settings. All of them are removed. Undo puts them back.`
       }
       confirmLabel={`Remove ${plan?.tracks} tracks`}
       tone="danger"

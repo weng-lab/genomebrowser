@@ -514,8 +514,7 @@ export function TrackTable({
                 onRemove: editing.onRemoveField,
               }) as Partial<GridColumnMenuProps> | undefined,
             }}
-            // The In session column filters by yes or no.
-            localeText={{ noRowsLabel: empty, filterValueTrue: "Yes", filterValueFalse: "No" }}
+            localeText={{ noRowsLabel: empty }}
             sx={dense ? tableSx : pageTableSx}
           />
         </RowDragContext>

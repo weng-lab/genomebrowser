@@ -55,6 +55,13 @@ const signals = [
 ];
 
 const savedTitles = () => server.stored.get(id)!.snapshot.tracks.map((track) => track.base.title);
+/** The button of a track the session shows another version of. */
+const versionMark = (title: string) =>
+  document.querySelector<HTMLElement>(
+    `[aria-label^="The session shows"][aria-label*="of ${title}"]`,
+  );
+const menuItem = (label: string) =>
+  [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === label);
 const labeled = (label: string) => document.querySelector<HTMLElement>(`[aria-label="${label}"]`);
 // A list row's button is not a <button>, so its role names it.
 const button = (text: string) =>
@@ -138,17 +145,17 @@ it("adds Library tracks to the open session from the Tracks panel, skipping file
   // The Library lists its groups, which open to their collections.
   await showTab("Library");
   expect(document.querySelector('[role="tabpanel"] [title="GENCODE"]')).toBeNull();
-  // The starter tracks show the same files as these Library tracks.
+  // The starter tracks are other versions of these Library tracks.
   await openGroup("Gene Annotations");
   await expand("GENCODE");
   expect(labeled("Add GENCODE 40 comprehensive to the session")).toBeNull();
   await click(button("v50"));
   await click(button("v40"));
-  expect(labeled("Remove GENCODE 50 basic from the session")).not.toBeNull();
+  expect(versionMark("GENCODE 50 basic")).not.toBeNull();
   expect(labeled("Add GENCODE 40 comprehensive to the session")).not.toBeNull();
   await openGroup("SCREEN");
   await expand("cCREs");
-  expect(labeled("Remove Human cCREs, all ENCODE biosamples from the session")).not.toBeNull();
+  expect(versionMark("Human cCREs, all ENCODE biosamples")).not.toBeNull();
 
   await expand("Aggregate signals");
   await click(labeled(`Add ${dnase} to the session`));
@@ -248,7 +255,7 @@ it("adds both of a collection's tracks of one file from its card", async () => {
   expect(document.body.textContent).toContain("2 tracks · 2 in session");
 });
 
-it("removes a track from the session with its check, as the Collections page does", async () => {
+it("removes other versions of a track from the session, as the Collections page does", async () => {
   // The starter GENCODE track, and a copy of it in another color.
   const session = snapshot(createStores("hg38")!);
   const gencode = session.tracks.find(({ base }) => base.title === "GENCODE 50 basic")!;
@@ -262,33 +269,27 @@ it("removes a track from the session with its check, as the Collections page doe
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, "Red GENCODE"]));
   await openPanel();
 
-  // One session track shows the cCREs file, so the check removes it at once; Undo puts it back.
+  // One session track shows the cCREs file, so it goes at once; Undo puts it back in its place.
   const ccres = "Human cCREs, all ENCODE biosamples";
   await openGroup("SCREEN");
   await expand("cCREs");
-  await click(labeled(`Remove ${ccres} from the session`));
+  await click(versionMark(ccres));
+  await click(menuItem("Remove from session"));
   await vi.waitFor(() =>
     expect(savedTitles()).toEqual(["Coordinates", "GENCODE 50 basic", "Red GENCODE"]),
   );
   expect(labeled(`Add ${ccres} to the session`)).not.toBeNull();
   expect(document.body.textContent).toContain("Removed Human cCREs from the session.");
   await click(button("Undo"));
-  // Back at the bottom.
-  await vi.waitFor(() =>
-    expect(savedTitles()).toEqual([
-      "Coordinates",
-      "GENCODE 50 basic",
-      "Red GENCODE",
-      "Human cCREs",
-    ]),
-  );
+  await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, "Red GENCODE"]));
 
   // Two show the GENCODE 50 file, so it asks first.
   await openGroup("Gene Annotations");
   await expand("GENCODE");
   await click(button("v50"));
   const question = () => document.querySelector('[role="dialog"]');
-  await click(labeled("Remove GENCODE 50 basic from the session"));
+  await click(versionMark("GENCODE 50 basic"));
+  await click(menuItem("Remove 2 from session"));
   expect(question()?.textContent).toContain("The session shows this file in 2 tracks");
 
   // The question is about that session: opening another ends it, removing nothing from either.
@@ -297,14 +298,51 @@ it("removes a track from the session with its check, as the Collections page doe
   await vi.waitFor(() => expect(question()).toBeNull());
   expect(server.stored.get(other)!.snapshot.tracks).toHaveLength(session.tracks.length + 1);
   await act(async () => route.back());
-  await vi.waitFor(() =>
-    expect(labeled("Remove GENCODE 50 basic from the session")).not.toBeNull(),
-  );
+  await vi.waitFor(() => expect(versionMark("GENCODE 50 basic")).not.toBeNull());
   expect(savedTitles()).toContain("Red GENCODE");
 
-  await click(labeled("Remove GENCODE 50 basic from the session"));
+  await click(versionMark("GENCODE 50 basic"));
+  await click(menuItem("Remove 2 from session"));
   await click(button("Remove 2 tracks"));
   await vi.waitFor(() => expect(savedTitles()).toEqual(["Coordinates", "Human cCREs"]));
+});
+
+it("saves the session's version of a track over a collection's from the panel", async () => {
+  const [ccres] = snapshot(createStores("hg38")!).tracks.filter(
+    ({ base }) => base.title === "Human cCREs",
+  );
+  const { id: _id, ...base } = ccres.base;
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "Regulation",
+      builtIn: null,
+      tracks: [
+        {
+          id: crypto.randomUUID(),
+          entry: {
+            type: ccres.type,
+            base: { ...base, title: "Teal cCREs", color: "#008080" },
+            config: ccres.config,
+          },
+        },
+      ],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  await openTracksPanel();
+  await expand("Regulation");
+  expect(document.body.textContent).toContain("1 track · 1 in session");
+  await click(versionMark("Teal cCREs"));
+  await click(menuItem("Save the session’s version here"));
+  await vi.waitFor(
+    () => expect(server.ownCollections()[0].tracks[0].entry.base).toMatchObject(base),
+    { timeout: 5_000 },
+  );
+  expect(labeled("Remove Human cCREs from the session")).not.toBeNull();
+  expect(savedTitles()).toEqual(startingTitles);
 });
 
 it("lists the user's collections first, and only points to one bigger than a session", async () => {

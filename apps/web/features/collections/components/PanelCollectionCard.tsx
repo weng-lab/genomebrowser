@@ -26,8 +26,9 @@ import { visuallyHidden } from "../../../shared/ui/theme";
 import { tokens } from "../../../shared/ui/tokens";
 import type { LibraryLoad } from "../collectionsStore";
 import { collectionsPageName } from "../routes";
-import { addLabel, type SessionTracks } from "../sessionTracks";
+import { addLabel, addOneLabel, type SessionTracks } from "../sessionTracks";
 import type { TrackRow } from "../views";
+import { VersionMark, VersionMenu } from "./VersionMenu";
 
 /**
  * A collection as the Tracks panel lists it: one of the user's, or a Library collection, whose
@@ -36,11 +37,13 @@ import type { TrackRow } from "../views";
 export type PanelCollection = {
   /** Unique across the panel, as Library and user collection IDs could meet. */
   id: string;
+  /** The user's collection it is; the Library's have none. */
+  collectionId?: string;
   name: string;
   description?: string;
   /** How many tracks it holds. */
   count: number;
-  /** Its tracks, marked with whether the session shows them, once loaded. */
+  /** Its tracks, marked with how the session stands with them, once loaded. */
   rows: TrackRow[] | undefined;
   /**
    * Those of `rows` the search finds, or all of them while nothing is searched. A search of the
@@ -116,8 +119,8 @@ const cardSx = {
 
 /**
  * A collection as a card: its name and how many tracks it holds and the session shows, a button
- * that adds them all, and, once opened, its tracks, each with a button that adds it or a check
- * that removes it, then a link to the collection on the Collections page. A collection too big
+ * that adds them all, and, once opened, its tracks, each with a button that adds it, a check that
+ * removes it, or the menu of a track the session shows another version of, then a link to the collection on the Collections page. A collection too big
  * for the panel opens to that link alone. While searching, a card opens to show the tracks it
  * finds; a Library collection found by its name alone stays closed, as it is unsearched, and
  * loads its tracks once opened.
@@ -130,7 +133,7 @@ export function PanelCollectionCard({
   collection: PanelCollection;
   /** Whether a search is on, which opens every card it finds tracks in. */
   searching: boolean;
-  /** Remove rows from the session, asking first when one of their files has several tracks. */
+  /** Remove rows from the session, asking first when that takes more tracks than the rows. */
   onRemove: (rows: readonly TrackRow[]) => void;
 }) {
   // Opening or closing a card holds while the search stays on or off; then the search decides.
@@ -202,8 +205,9 @@ function cardDetail({ count, rows, found, status }: PanelCollection) {
   if (status === "failed") return "Couldn’t load its tracks";
   const tracks = counted(count, "track");
   if (found !== undefined) return `${found} of ${tracks} match`;
-  const shown = rows?.filter(({ inSession }) => inSession).length ?? 0;
-  return shown > 0 ? `${tracks} · ${shown} in session` : tracks;
+  // Counted with any version it shows, as an add skips them all.
+  const shown = rows?.filter(({ inSession }) => inSession && inSession.state !== "none").length;
+  return shown ? `${tracks} · ${shown} in session` : tracks;
 }
 
 /**
@@ -355,7 +359,7 @@ function CardContents({
     );
   else {
     // Why a track can't be added now, if it can't, the same for every track of the card.
-    const blocked = session && addLabel({ ...session.planAdd([]), adding: 1 }, session.locked);
+    const blocked = session && addOneLabel(session);
     const groups = collection.trackGroups;
     const renderTrack = (row: TrackRow) => (
       <TrackItem
@@ -363,6 +367,7 @@ function CardContents({
         row={row}
         label={groups ? String(row.entry.metadata?.[groups.labelBy] ?? row.title) : row.title}
         session={session && blocked && { tracks: session, blocked }}
+        collectionId={collection.collectionId}
         onRemove={onRemove}
       />
     );
@@ -434,22 +439,42 @@ function TrackGroup({ name, children }: { name: string; children: ReactNode }) {
 
 /**
  * A track: its title, with its details on hover or focus, and, with a session open, a button
- * that adds it or a check, when the session shows its file, that removes it.
+ * that adds it, a check, when the session shows it, that removes it, or, when the session shows
+ * another version, the button that opens their menu.
  */
 function TrackItem({
   row,
   label,
   session,
+  collectionId,
   onRemove,
 }: {
   row: TrackRow;
   label: string;
   /** The open session, and why a track can't be added to it now, if it can't. */
   session: { tracks: SessionTracks; blocked: { label: string; disabled: boolean } } | undefined;
+  collectionId: string | undefined;
   onRemove: (rows: readonly TrackRow[]) => void;
 }) {
+  const [versions, setVersions] = useState<HTMLElement | null>(null);
   let action;
-  if (session && row.inSession) {
+  let menu;
+  if (session && row.inSession?.state === "other") {
+    const { tracks } = session;
+    action = (
+      <VersionMark row={row} session={tracks} open={versions !== null} onOpen={setVersions} />
+    );
+    menu = (
+      <VersionMenu
+        row={row}
+        session={tracks}
+        collectionId={collectionId}
+        onRemove={onRemove}
+        anchor={versions}
+        onClose={() => setVersions(null)}
+      />
+    );
+  } else if (session && row.inSession?.state === "this") {
     const { locked } = session.tracks;
     action = (
       <IconButton
@@ -486,49 +511,52 @@ function TrackItem({
     );
   }
   return (
-    <Tooltip
-      title={<TrackDetails row={row} />}
-      describeChild
-      placement="bottom-start"
-      enterDelay={600}
-      enterNextDelay={300}
-      slotProps={{
-        tooltip: {
-          sx: {
-            maxWidth: 269,
-            px: 1.5,
-            py: 1.25,
-            bgcolor: "background.paper",
-            color: "text.primary",
-            border: 1,
-            borderColor: "divider",
-            borderRadius: radius,
-            boxShadow: 6,
+    <>
+      <Tooltip
+        title={<TrackDetails row={row} />}
+        describeChild
+        placement="bottom-start"
+        enterDelay={600}
+        enterNextDelay={300}
+        slotProps={{
+          tooltip: {
+            sx: {
+              maxWidth: 269,
+              px: 1.5,
+              py: 1.25,
+              bgcolor: "background.paper",
+              color: "text.primary",
+              border: 1,
+              borderColor: "divider",
+              borderRadius: radius,
+              boxShadow: 6,
+            },
           },
-        },
-      }}
-    >
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          gap: 0.25,
-          minHeight: 40,
-          pl: 0.25,
-          pr: 0.5,
-          borderRadius: radius,
-          "&:hover": { bgcolor: "action.hover" },
         }}
       >
-        <Typography
-          variant="body2"
-          sx={{ ...threeLinesSx, flex: 1, minWidth: 0, px: 0.5, py: "5px" }}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 0.25,
+            minHeight: 40,
+            pl: 0.25,
+            pr: 0.5,
+            borderRadius: radius,
+            "&:hover": { bgcolor: "action.hover" },
+          }}
         >
-          {label}
-        </Typography>
-        {action}
-      </Box>
-    </Tooltip>
+          <Typography
+            variant="body2"
+            sx={{ ...threeLinesSx, flex: 1, minWidth: 0, px: 0.5, py: "5px" }}
+          >
+            {label}
+          </Typography>
+          {action}
+        </Box>
+      </Tooltip>
+      {menu}
+    </>
   );
 }
 
