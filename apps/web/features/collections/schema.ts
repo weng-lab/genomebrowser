@@ -46,7 +46,7 @@ export const entryBytes = (entry: TrackEntry) =>
   new TextEncoder().encode(JSON.stringify(entry)).length;
 
 /** A track entry a request stores, within the limits a session puts on one track. */
-const storedEntrySchema = trackEntrySchema
+export const storedEntrySchema = trackEntrySchema
   .refine((entry) => !entry.metadata || metadataBytes(entry.metadata) <= maxTrackMetadataBytes, {
     message: `A track's metadata is limited to ${maxTrackMetadataBytes.toLocaleString("en-US")} bytes as JSON`,
     path: ["metadata"],
@@ -126,7 +126,49 @@ export const saveTracksInputSchema = z.strictObject({
 });
 export type SaveTracksInput = z.input<typeof saveTracksInputSchema>;
 
-export const editTrackInputSchema = z.strictObject({ entry: storedEntrySchema });
+/** Fields to add or replace in a record, and names of fields to remove. The others stay. */
+const fieldChangesSchema = <Value extends z.ZodType>(value: Value) =>
+  z.strictObject({
+    set: z.record(z.string(), value).optional(),
+    remove: z.array(z.string()).optional(),
+  });
+
+/** Changes to settings, and within groups of them, such as a BAM track's coverage, by name. */
+type SettingChanges = z.infer<ReturnType<typeof fieldChangesSchema<z.ZodJSONSchema>>> & {
+  groups?: Record<string, SettingChanges> | undefined;
+};
+const settingChangesSchema: z.ZodType<SettingChanges, SettingChanges> = z.strictObject({
+  ...fieldChangesSchema(z.json()).shape,
+  get groups() {
+    return z.record(z.string(), settingChangesSchema).optional();
+  },
+});
+
+/** What an edit changes in a track's entry. What it leaves out stays as it is. */
+export const trackChangeSchema = z.strictObject({
+  type: trackEntrySchema.shape.type.optional(),
+  base: trackEntrySchema.shape.base.partial().optional(),
+  config: settingChangesSchema.optional(),
+  metadata: fieldChangesSchema(trackEntrySchema.shape.metadata.unwrap().valueType).optional(),
+});
+export type TrackChange = z.infer<typeof trackChangeSchema>;
+
+export const trackEditSchema = z.strictObject({
+  trackId: collectionTrackIdSchema,
+  change: trackChangeSchema,
+});
+export type TrackEdit = z.infer<typeof trackEditSchema>;
+
+/** Edits to a collection's tracks, saved together or not at all: up to every track it holds. */
+export const editTracksInputSchema = z.strictObject({
+  edits: z
+    .array(trackEditSchema)
+    .min(1)
+    .max(maxCollectionTracks)
+    .refine((edits) => new Set(edits.map(({ trackId }) => trackId)).size === edits.length, {
+      message: "Edit each track once",
+    }),
+});
 
 export const collectionTracksInputSchema = z.strictObject({ trackIds: trackIdsSchema });
 

@@ -28,12 +28,12 @@ Row height must be a finite number of at least 1 pixel. Rejected edits retain th
 
 This component accepts core's `TrackSettingsProps<Config, Item>`. It has no separate exported props type.
 
-| Prop                 | Type                                                                                                               | Default  | Description                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ | -------- | ------------------------------------------------------------------------------ |
-| `track`              | `ReadonlyTrackInstance<Config, Item>`                                                                              | Required | Current accepted track.                                                        |
-| `displayOptions`     | `readonly string[]`                                                                                                | Required | Part of the settings contract; unused by this section.                         |
-| `updateTrack`        | `(update: TrackUpdate<Config, Item>) => TrackMutationResult`                                                       | Required | Validates and commits an individual edit.                                      |
-| `updateTracksOfType` | `(createUpdate: (track: ReadonlyTrackInstance<Config, Item>) => TrackUpdate<Config, Item>) => TrackMutationResult` | Required | Atomically updates every track of this exact type, including the active track. |
+| Prop                 | Type                                                                                                               | Default  | Description                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `track`              | `ReadonlyTrackInstance<Config, Item>`                                                                              | Required | Current accepted track.                                                                                            |
+| `displayOptions`     | `readonly string[]`                                                                                                | Required | Part of the settings contract; unused by this section.                                                             |
+| `updateTrack`        | `(update: TrackUpdate<Config, Item>) => TrackMutationResult`                                                       | Required | Validates and commits an individual edit.                                                                          |
+| `updateTracksOfType` | `(createUpdate: (track: ReadonlyTrackInstance<Config, Item>) => TrackUpdate<Config, Item>) => TrackMutationResult` | None     | Atomically updates every track of this exact type, including the active track. Without it, Apply to all is hidden. |
 
 ## Accessibility
 

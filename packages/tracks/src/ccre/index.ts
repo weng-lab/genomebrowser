@@ -3,9 +3,9 @@ import type { ModuleCreateInput, TrackFetchContext } from "@weng-lab/genomebrows
 import { defineTrackModule } from "@weng-lab/genomebrowser";
 import { readCachedBigBedRows } from "../shared/cachedFiles";
 import { DenseBigBed, SquishBigBed } from "../bigbed/render";
-import { BigBedSettings } from "../bigbed/settings";
 import { bedSchemas } from "../shared/bedSchemas";
 import type { CcreBigBedConfig } from "./schema";
+import { CcreBigBedSettings } from "./settings";
 import type { CcreBigBedRow } from "./types";
 import { featureFieldDetails, type FeatureDetailsOptions } from "../shared/featureFieldDetails";
 import { ccreFields } from "./fields";
@@ -36,7 +36,7 @@ export const ccreBigBedModule = defineTrackModule<CcreBigBedRow>()({
   configSchema,
   fetch: fetchCcreBigBed,
   render: { dense: DenseBigBed, squish: SquishBigBed },
-  settingsComponent: BigBedSettings,
+  settingsComponent: CcreBigBedSettings,
   tooltipComponent: CcreBigBedTooltip,
   detailsComponent: ccreBigBedDetails(),
 });

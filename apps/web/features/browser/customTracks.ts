@@ -1,5 +1,6 @@
 import type { TrackMetadata } from "@weng-lab/genomebrowser";
-import { leastHeight, parseUrl, requestType, type TrackRequest } from "./urlTracks";
+import { leastHeight } from "./trackModules";
+import { parseUrl, requestType, type TrackRequest } from "./urlTracks";
 import {
   trackFileLabels,
   trackFileNameSchema,

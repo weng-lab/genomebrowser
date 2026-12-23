@@ -12,6 +12,9 @@ export type InlineAlertProps = {
   /** Optional inline recovery button shown at the right edge (such as "Retry" or "Try again"). */
   actionLabel?: string;
   onAction?: () => void;
+  /** A second button after it, such as "Revert", for another way out of the same problem. */
+  secondActionLabel?: string;
+  onSecondAction?: () => void;
   /** `false` leaves out the severity's icon, for a short notice in a narrow space. */
   icon?: false;
   children: ReactNode;
@@ -19,14 +22,16 @@ export type InlineAlertProps = {
 };
 
 /**
- * An inline banner for errors, warnings, or status notices that require attention, with an
- * optional recovery button. For quiet one-line loading/signed-out status, use `StatusMessage`;
+ * An inline banner for errors, warnings, or status notices that require attention, with
+ * optional recovery buttons. For quiet one-line loading/signed-out status, use `StatusMessage`;
  * for transient toast notices with Undo, use `UndoSnackbar`.
  */
 export function InlineAlert({
   severity,
   actionLabel,
   onAction,
+  secondActionLabel,
+  onSecondAction,
   icon,
   children,
   sx,
@@ -37,9 +42,21 @@ export function InlineAlert({
       icon={icon}
       action={
         actionLabel && onAction ? (
-          <Button variant="neutral" size="small" onClick={onAction} sx={{ color: "inherit" }}>
-            {actionLabel}
-          </Button>
+          <>
+            <Button variant="neutral" size="small" onClick={onAction} sx={{ color: "inherit" }}>
+              {actionLabel}
+            </Button>
+            {secondActionLabel && onSecondAction && (
+              <Button
+                variant="neutral"
+                size="small"
+                onClick={onSecondAction}
+                sx={{ color: "inherit" }}
+              >
+                {secondActionLabel}
+              </Button>
+            )}
+          </>
         ) : undefined
       }
       sx={[{ borderRadius: tokens.radius.button }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}

@@ -57,7 +57,7 @@ Each mounted track caches file readers by URL and schema, reusing metadata acros
 
 ## Settings and tooltip
 
-The settings panel edits the gap and ordered dataset list. Add datasets, edit their names and URLs, or remove a dataset while at least one remains. When `gap` is omitted, the renderer uses 2 pixels. The settings field initially shows 0 until you save a value. The shared base panel provides coordinated Height and Row height fields.
+The settings panel edits the gap and ordered dataset list. Add datasets, edit their names and URLs, or remove a dataset while at least one remains. A new dataset joins the track, and a changed URL applies, once the file reads with the track's `bedSchema`. When `gap` is omitted, the renderer uses 2 pixels. The settings field initially shows 0 until you save a value. The shared base panel provides coordinated Height and Row height fields.
 
 An interval tooltip uses the dataset name as its title. It also shows the feature name, genomic location, strand, and score when present. The renderer passes a `BulkBedRect` with `datasetName` to `onClick`, `onHover`, and `onLeave`.
 

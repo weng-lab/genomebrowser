@@ -38,12 +38,13 @@ Set `settingsComponent: SignalSettings` in a module whose parsed config matches 
 
 `TrackSettingsComponent<Config, InteractionItem>` is a React component accepting `TrackSettingsProps<Config, InteractionItem>`:
 
-| Prop                 | Type                                                                                                                                     | Default  | Description                                                                                                   |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| `track`              | `ReadonlyTrackInstance<Config, InteractionItem>`                                                                                         | Required | The track instance with its current settings and callbacks.                                                   |
-| `displayOptions`     | `readonly string[]`                                                                                                                      | Required | Registered renderer names.                                                                                    |
-| `updateTrack`        | `(update: TrackUpdate<Config, InteractionItem>) => TrackMutationResult`                                                                  | Required | Applies a shallow patch to this instance. Its ID is already bound.                                            |
-| `updateTracksOfType` | `(createUpdate: (track: ReadonlyTrackInstance<Config, InteractionItem>) => TrackUpdate<Config, InteractionItem>) => TrackMutationResult` | Required | Computes patches for every current same-type track, validates the resulting batch, and commits it atomically. |
+| Prop                 | Type                                                                                                                                     | Default  | Description                                                                                                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `track`              | `ReadonlyTrackInstance<Config, InteractionItem>`                                                                                         | Required | The track instance with its current settings and callbacks.                                                                                                |
+| `displayOptions`     | `readonly string[]`                                                                                                                      | Required | Registered renderer names.                                                                                                                                 |
+| `updateTrack`        | `(update: TrackUpdate<Config, InteractionItem>) => TrackMutationResult`                                                                  | Required | Applies a shallow patch to this instance. Its ID is already bound.                                                                                         |
+| `updateTracksOfType` | `(createUpdate: (track: ReadonlyTrackInstance<Config, InteractionItem>) => TrackUpdate<Config, InteractionItem>) => TrackMutationResult` | None     | Computes patches for every current same-type track, validates the resulting batch, and commits it atomically. Absent where the form edits one track alone. |
+| `showSources`        | `boolean`                                                                                                                                | `true`   | Whether to show the track's files. A host that edits them next to the form passes `false`.                                                                 |
 
 The module supplies the complete form, including base controls. The browser opens the form in a dialog. Check mutation results to explain rejected edits in the form. Keep batch-update callbacks free of side effects because validation can reject the batch.
 
@@ -57,7 +58,43 @@ Both callbacks return [TrackMutationResult](../01-browserSetup/trackStore.md#mut
 
 Unexpected exceptions from a patch callback or custom schema code propagate.
 
-The browser supplies every prop in the table. `InteractionItem` defaults to `unknown`. Use `track.source` when your form needs to distinguish host-owned sources from user-editable sources; core does not identify or protect source config fields. Hosted controls sit inside a disabled fieldset while browser interactions are blocked. The callbacks also return `INTERACTION_BLOCKED` during that period.
+The browser supplies every prop in the table except `showSources`. `InteractionItem` defaults to `unknown`. Use `track.source` when your form needs to distinguish host-owned sources from user-editable sources; core does not identify or protect source config fields. Hosted controls sit inside a disabled fieldset while browser interactions are blocked. The callbacks also return `INTERACTION_BLOCKED` during that period.
+
+## Forms outside a browser
+
+An application can render a module's `settingsComponent` itself, as in an editor for tracks that aren't in a browser yet. Pass the track, `displayOptions`, and an `updateTrack` that stores the patch. Leave out `updateTracksOfType`, and hide any "apply to all" control in your form when it is absent. [useHasGenomeBrowser](../01-browserSetup/useGenomeBrowser.md#outside-a-browser) tells a form whether it can call `useGenomeBrowser`. First-party forms work this way, and leave out controls that only a browser can apply.
+
+### Work that outlives the form
+
+A form can go away while a setting still has work to do, such as checking a new file: its window closes, or a table scrolls its row out of view. `usePendingSetting` keeps that work where the form finds it when it opens again, so it can go on with it, or stop it when the user makes a newer choice.
+
+`usePendingSetting<Value>(name: string): PendingSetting<Value>` returns:
+
+- `get()`, the work under way or `undefined`.
+- `set(value)`, which replaces the work, or ends it with `undefined`.
+- `fail(message)`, which tells the application why the work failed if the component has unmounted. It does nothing while the component is mounted, as the component shows the failure itself.
+
+`name` tells settings of one form apart. Reading or changing the work doesn't render the component. To show a failure when the form opens again, keep it in the work with `set`.
+
+The browser keeps this work for its own settings, for each track, until it unmounts or gets another track store. Elsewhere, the application keeps it:
+
+```tsx
+import { TrackSettingsScope } from "@weng-lab/genomebrowser";
+import { useState, type ReactNode } from "react";
+
+export function TrackEditor({ openTrackId, form }: { openTrackId?: string; form: ReactNode }) {
+  const [pending] = useState(() => new Map<string, unknown>());
+  return (
+    openTrackId && (
+      <TrackSettingsScope trackId={openTrackId} pending={pending}>
+        {form}
+      </TrackSettingsScope>
+    )
+  );
+}
+```
+
+Keep the `pending` map for as long as the application shows the tracks, in a component that stays mounted while forms open and close. Track IDs must be unique within it. Pass `onFailure`, `(message: string) => void`, to hear about work that fails after its form is gone, such as to show a notice. The message doesn't name the track. The browser's own settings show a failure only when they open again. Without a `TrackSettingsScope`, each component keeps its own work, and a form opened again starts with none. The tracks package's `TrackSettingsUrlField` uses it for its checks.
 
 ## TrackSettingsPanel
 

@@ -2,7 +2,16 @@ import { createStore } from "zustand/vanilla";
 import { CollectionsRequestError, type CollectionsClient } from "./client";
 import { readLibraryCollection, type LibraryTrack } from "./library";
 import type { LibrarySearch } from "./librarySearch";
-import type { Collection, CollectionTrack, NewTrack, TrackEntry, Trash } from "./schema";
+import {
+  storedEntrySchema,
+  type Collection,
+  type CollectionTrack,
+  type NewTrack,
+  type TrackChange,
+  type TrackEntry,
+  type Trash,
+} from "./schema";
+import { applyTrackChange, mergeTrackChanges, trackChange } from "./trackChanges";
 
 /** A message about what an operation did or why it failed, which some operations can undo. */
 export type Notice = {
@@ -40,6 +49,9 @@ export type TrashLoad =
   | { status: "idle" | "loading" | "failed" }
   | { status: "ready"; trash: Trash };
 
+/** An edit the server doesn't have yet: on its way, or refused, with why. */
+export type TrackEditStatus = { state: "saving" } | { state: "failed"; message: string };
+
 /** Deleted collections and tracks, by ID. */
 export type TrashItems = { collectionIds?: string[]; trackIds?: string[] };
 
@@ -49,9 +61,12 @@ export type CollectionsState = {
   assembly: string;
   /**
    * The user's collections for the assembly, oldest first but the default collection last,
-   * without what a deletion on its way to the server takes away.
+   * without what a deletion on its way to the server takes away, and with every edit made, saved
+   * or not.
    */
   collections: readonly Collection[];
+  /** The tracks with an edit that isn't saved, by track ID. */
+  edits: Readonly<Record<string, TrackEditStatus>>;
   notice: Notice | undefined;
   /**
    * The tracks of the assembly's Library collections asked for so far, by collection ID. Library
@@ -82,11 +97,26 @@ export type CollectionsState = {
    * resolving whether they were saved.
    */
   addTracks(collectionId: string | undefined, tracks: NewTrack[]): Promise<boolean>;
-  /** Replace a track's entry, resolving whether it was saved. */
-  editTrack(collectionId: string, trackId: string, entry: TrackEntry): Promise<boolean>;
+  /**
+   * Edit tracks of a collection, each from its entry as shown. They show the edit at once, and it
+   * saves once edits pause, with what else was edited meanwhile. An edit the server refuses stays
+   * on its track, in `edits`, until it's retried, reverted, or edited again.
+   */
+  editTracks(
+    collectionId: string,
+    trackIds: readonly string[],
+    edit: (entry: TrackEntry, trackId: string) => TrackEntry,
+  ): void;
+  /** Save refused edits again. */
+  retryEdits(trackIds: readonly string[]): Promise<void>;
+  /** Drop refused edits, showing the tracks as they're saved. */
+  revertEdits(trackIds: readonly string[]): void;
   /** Move tracks to Recently deleted, which the notice's Undo takes back. */
   removeTracks(collectionId: string, trackIds: string[]): Promise<void>;
-  /** Copy tracks to the end of a collection, which may be the same one. */
+  /**
+   * Copy tracks to the end of a collection, which may be the same one. Neither this nor a move
+   * does anything while one of the tracks has an edit that can't be saved.
+   */
   copyTracks(from: string, to: string, trackIds: string[]): Promise<void>;
   /** Move tracks to the end of another collection. */
   moveTracks(from: string, to: string, trackIds: string[]): Promise<void>;
@@ -116,7 +146,28 @@ type Pending =
   | { kind: "collection"; id: string }
   | { kind: "tracks"; collectionId: string; ids: string[] };
 
+type Edit = {
+  collectionId: string;
+  /** Everything edited on the track since it was last saved. */
+  change: TrackChange;
+  status: TrackEditStatus;
+  /** Whether the change is still to be sent, rather than on its way or refused. */
+  waiting: boolean;
+};
+
+/** How long edits pause before they're saved, so a drag or quick typing saves once. */
+const saveDelayMs = 400;
+
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
+/**
+ * Why tracks weren't copied or moved: the server doesn't have what some of them show, so it would
+ * be lost.
+ */
+export const unsavedMessage = (titles: readonly string[], action: "copied" | "moved") =>
+  titles.length === 1
+    ? `${titles[0]} has a change that isn’t saved, so nothing was ${action}. Try again or revert it first.`
+    : `${titles.length} tracks have changes that aren’t saved, so nothing was ${action}. Try again or revert them first.`;
 
 /**
  * The user's collections for one assembly, shared by every view in the tab, and the operations
@@ -127,6 +178,14 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   let collections: readonly Collection[] = [];
   /** Deletions on their way to the server, hidden until it answers. */
   const sending = new Set<Pending>();
+  /** Edits not saved yet, by track ID, shown over what the server has. */
+  const edits = new Map<string, Edit>();
+  const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /**
+   * The save of edits on its way for each collection, or the Undo of one. Edits made meanwhile
+   * wait for it, so an older answer never shows over a newer one.
+   */
+  const saves = new Map<string, Promise<void>>();
   /** Takes back what the notice reports, resolving what to report then, or "Restored". */
   let undoNotice: (() => Promise<string | void>) | undefined;
   let loaded = false;
@@ -144,9 +203,12 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   const libraryLoads = new Map<string, Promise<readonly LibraryTrack[] | undefined>>();
 
   return createStore<CollectionsState>()((set, get) => {
-    /** Publish the collections, without what deletions take away. */
+    /** Publish the collections, without what deletions take away and with the edits made. */
     function show(next: readonly Collection[] = collections) {
       collections = next;
+      // A track gone from its collection, as when another tab removed it, has nothing to edit.
+      for (const [id, { collectionId }] of edits)
+        if (!findTrack(collectionId, id)) edits.delete(id);
       const hidden = [...sending];
       const deleted = new Set(
         hidden.flatMap((each) => (each.kind === "collection" ? each.id : [])),
@@ -160,8 +222,10 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
                 each.kind === "tracks" && each.collectionId === collection.id ? each.ids : [],
               ),
             );
-            if (gone.size === 0) return [collection];
-            return [{ ...collection, tracks: collection.tracks.filter(({ id }) => !gone.has(id)) }];
+            const edited = collection.tracks.some(({ id }) => edits.has(id));
+            if (gone.size === 0 && !edited) return [collection];
+            const tracks = collection.tracks.filter(({ id }) => !gone.has(id)).map(withEdit);
+            return [{ ...collection, tracks }];
           })
           // Oldest first, as the server lists them, so a restored collection returns to its
           // place. The default collection is where saved tracks land, so it stays at the end of
@@ -171,8 +235,120 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
               Number(a.isDefault) - Number(b.isDefault) ||
               a.createdAt.getTime() - b.createdAt.getTime(),
           ),
+        edits: Object.fromEntries([...edits].map(([id, { status }]) => [id, status])),
       });
     }
+
+    function withEdit(track: CollectionTrack): CollectionTrack {
+      const edit = edits.get(track.id);
+      return edit ? { ...track, entry: applyTrackChange(track.entry, edit.change) } : track;
+    }
+
+    function scheduleSave(collectionId: string) {
+      clearTimeout(saveTimers.get(collectionId));
+      saveTimers.set(
+        collectionId,
+        setTimeout(() => void saveEdits(collectionId), saveDelayMs),
+      );
+    }
+
+    /** Save a collection's waiting edits now, after any save on its way. Never rejects. */
+    async function saveEdits(collectionId: string): Promise<void> {
+      clearTimeout(saveTimers.get(collectionId));
+      saveTimers.delete(collectionId);
+      await inTurn(collectionId, () => sendEdits(collectionId));
+    }
+
+    /** Run a save of a collection's edits, or the Undo of one, once none is on its way. */
+    async function inTurn(collectionId: string, save: () => Promise<void>): Promise<void> {
+      while (saves.has(collectionId)) await saves.get(collectionId);
+      const saving = save().finally(() => saves.delete(collectionId));
+      // One that fails says so to its caller, and holds back none of those waiting.
+      saves.set(
+        collectionId,
+        saving.catch(() => {}),
+      );
+      await saving;
+    }
+
+    /**
+     * Save the edits of tracks about to be copied or moved, as the server does either with what
+     * it has. Returns whether it has them all, and reports it when it doesn't.
+     */
+    async function saveBefore(
+      action: "copied" | "moved",
+      collectionId: string,
+      trackIds: readonly string[],
+    ) {
+      await saveEdits(collectionId);
+      const titles = trackIds.flatMap((id) => {
+        const track = edits.has(id) && findTrack(collectionId, id);
+        return track ? [withEdit(track).entry.base.title] : [];
+      });
+      if (titles.length === 0) return true;
+      await get().announce(unsavedMessage(titles, action), { severity: "error" });
+      return false;
+    }
+
+    async function sendEdits(collectionId: string) {
+      const sent: { id: string; before: TrackEntry; after: TrackEntry; edit: Edit }[] = [];
+      for (const [id, edit] of edits) {
+        if (edit.collectionId !== collectionId || !edit.waiting) continue;
+        const before = findTrack(collectionId, id)!.entry;
+        const after = applyTrackChange(before, edit.change);
+        const change = trackChange(before, after);
+        if (!change) {
+          // Edited back to what's saved.
+          edits.delete(id);
+          continue;
+        }
+        const checked = storedEntrySchema.safeParse(after);
+        if (!checked.success) {
+          refuse(id, edit, checked.error.issues[0].message);
+          continue;
+        }
+        const sending: Edit = { ...edit, change, waiting: false };
+        edits.set(id, sending);
+        sent.push({ id, before, after, edit: sending });
+      }
+      show();
+      if (sent.length === 0) return;
+      try {
+        const saved = await client.editTracks(
+          collectionId,
+          sent.map(({ id, edit }) => ({ trackId: id, change: edit.change })),
+        );
+        // A track edited again meanwhile keeps what that changed, to save next, without what was
+        // just saved, which Undo may take back first.
+        for (const { id, before, after, edit } of sent) {
+          const newer = edits.get(id);
+          if (!newer) continue;
+          const change =
+            newer === edit ? undefined : trackChange(after, applyTrackChange(before, newer.change));
+          if (change) edits.set(id, { ...newer, change });
+          else edits.delete(id);
+        }
+        replace(saved);
+        notify(`Saved ${tracksLabel(sent.map(({ after }) => ({ entry: after })))}`, async () => {
+          const back = sent.map(({ id, before, after }) => ({
+            trackId: id,
+            change: trackChange(after, before)!,
+          }));
+          await inTurn(collectionId, async () =>
+            replace(await client.editTracks(collectionId, back)),
+          );
+        });
+      } catch (error) {
+        for (const { id, edit } of sent) {
+          if (edits.get(id) === edit) refuse(id, edit, errorMessage(error, "Saving"));
+        }
+        show();
+        fail(error, "Saving");
+      }
+    }
+
+    const refuse = (id: string, edit: Edit, message: string) =>
+      edits.set(id, { ...edit, waiting: false, status: { state: "failed", message } });
 
     /** Show a collection as the server returned it, adding it if it is new. */
     function replace(...changed: Collection[]) {
@@ -191,11 +367,13 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       });
     }
 
+    const errorMessage = (error: unknown, action: string) =>
+      error instanceof CollectionsRequestError
+        ? error.message
+        : `${action} failed: ${String(error)}`;
+
     function fail(error: unknown, action: string) {
-      const message =
-        error instanceof CollectionsRequestError
-          ? error.message
-          : `${action} failed: ${String(error)}`;
+      const message = errorMessage(error, action);
       undoNotice = undefined;
       set({ notice: { key: crypto.randomUUID(), message, severity: "error", undoable: false } });
       // What the server has may differ from what this tab showed.
@@ -242,12 +420,21 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
 
     /**
      * Send a deletion to Recently deleted, hiding what it takes away until the server answers,
-     * and report it with an Undo that restores it.
+     * and report it with an Undo that restores it, with any edits the server had refused.
      */
     async function deleteNow(deleting: Pending, message: string) {
+      const collectionId = deleting.kind === "collection" ? deleting.id : deleting.collectionId;
+      /** The tracks named, when it isn't the whole collection. */
+      const named = deleting.kind === "tracks" ? new Set(deleting.ids) : undefined;
       sending.add(deleting);
       show();
       try {
+        // Restoring brings back the edits made just before. Refused ones are only in this tab, and
+        // go with their tracks, so Undo puts them back.
+        await saveEdits(collectionId);
+        const refused = [...edits].filter(
+          ([id, edit]) => edit.collectionId === collectionId && (!named || named.has(id)),
+        );
         let restoring: TrashItems;
         if (deleting.kind === "collection") {
           await client.remove(deleting.id);
@@ -272,7 +459,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           message,
           restorable
             ? async () => {
-                replace(...(await client.restore(restoring)).collections);
+                const { collections: restored } = await client.restore(restoring);
+                for (const [id, edit] of refused) edits.set(id, edit);
+                replace(...restored);
                 await refreshTrash();
               }
             : undefined,
@@ -347,7 +536,12 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       return tracks.length === 1 ? tracks[0].entry.base.title : count(tracks.length, "track");
     }
     const labelOf = (collectionId: string, trackIds: readonly string[]) =>
-      tracksLabel(trackIds.flatMap((id) => findTrack(collectionId, id) ?? []));
+      tracksLabel(
+        trackIds.flatMap((id) => {
+          const track = findTrack(collectionId, id);
+          return track ? [withEdit(track)] : [];
+        }),
+      );
 
     /** "Liver study" or "Liver enhancers" for one deleted item, "3 items" for more. */
     function trashLabel({ collectionIds = [], trackIds = [] }: TrashItems) {
@@ -367,6 +561,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       status: "idle",
       assembly,
       collections: [],
+      edits: {},
       notice: undefined,
       library: {},
       trash: { status: "idle" },
@@ -434,19 +629,40 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         }
       },
 
-      async editTrack(collectionId, trackId, entry) {
-        const before = findTrack(collectionId, trackId)?.entry;
-        try {
-          replace(await client.editTrack(collectionId, trackId, entry));
-          notify(
-            `Saved ${entry.base.title}`,
-            before && (async () => replace(await client.editTrack(collectionId, trackId, before))),
-          );
-          return true;
-        } catch (error) {
-          fail(error, "Saving the track");
-          return false;
+      editTracks(collectionId, trackIds, edit) {
+        for (const id of trackIds) {
+          const saved = findTrack(collectionId, id);
+          if (!saved) continue;
+          const shown = withEdit(saved).entry;
+          const change = trackChange(shown, edit(shown, id));
+          if (!change) continue;
+          const earlier = edits.get(id)?.change;
+          edits.set(id, {
+            collectionId,
+            change: earlier ? mergeTrackChanges(earlier, change) : change,
+            status: { state: "saving" },
+            waiting: true,
+          });
         }
+        show();
+        scheduleSave(collectionId);
+      },
+
+      async retryEdits(trackIds) {
+        const collectionIds = new Set<string>();
+        for (const id of trackIds) {
+          const edit = edits.get(id);
+          if (edit?.status.state !== "failed") continue;
+          edits.set(id, { ...edit, status: { state: "saving" }, waiting: true });
+          collectionIds.add(edit.collectionId);
+        }
+        show();
+        await Promise.all([...collectionIds].map(saveEdits));
+      },
+
+      revertEdits(trackIds) {
+        for (const id of trackIds) if (edits.get(id)?.status.state === "failed") edits.delete(id);
+        show();
       },
 
       removeTracks: (collectionId, trackIds) =>
@@ -456,6 +672,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         ),
 
       async copyTracks(from, to, trackIds) {
+        if (!(await saveBefore("copied", from, trackIds))) return;
         const label = labelOf(from, trackIds);
         try {
           const { collection: target, added } = await client.copyTracks(from, to, trackIds);
@@ -469,6 +686,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       },
 
       async moveTracks(from, to, trackIds) {
+        if (!(await saveBefore("moved", from, trackIds))) return;
         const label = labelOf(from, trackIds);
         try {
           const moved = await client.moveTracks(from, to, trackIds);
