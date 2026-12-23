@@ -25,11 +25,14 @@ import { useCollections } from "../CollectionsProvider";
 import type { LibraryCollection } from "../library";
 import type { Collection } from "../schema";
 import { addLabel, type SessionTracks } from "../sessionTracks";
+import { useFilteredKinds } from "../useFilteredKinds";
 import {
+  columnKind,
   metadataColumns,
   metadataValue,
   shortTrackLabels,
   type MetadataColumn,
+  type MetadataKind,
   type TrackRow,
 } from "../views";
 import { TrackMenu, type TrackActions } from "./TrackMenus";
@@ -266,9 +269,14 @@ export function TrackGrid({
   const [chosenColumns, setChosenColumns] = useState<GridColumnVisibilityModel>({});
   // A user's collection keeps its tracks as the database stores them, which loses the order of
   // their metadata fields, so its columns go A–Z. Library files keep the order they were written in.
+  const [filteredKinds, followFilters] = useFilteredKinds<MetadataKind>();
   const fields = useMemo(
-    () => metadataColumns(tracks, { alphabetical: sourceId !== undefined }),
-    [tracks, sourceId],
+    () =>
+      metadataColumns(tracks, {
+        alphabetical: sourceId !== undefined,
+        kept: (name) => filteredKinds.get(metadataField(name)),
+      }),
+    [tracks, sourceId, filteredKinds],
   );
   const menuRow = menu?.row.id;
   // Built again only when what they show changes, as the grid processes every column again for
@@ -384,6 +392,7 @@ export function TrackGrid({
         onRowGroupingModelChange={(next) => {
           setChosenColumns((chosen) => regroupColumns(chosen, grouping));
           setGridSelection(undefined);
+          followFilters({ items: [] }, () => undefined);
           setGrouping(next);
         }}
         groupingColDef={{
@@ -418,7 +427,13 @@ export function TrackGrid({
           select(ids);
         }}
         // Rows a filter hides would stay selected, and actions would take them unseen.
-        onFilterModelChange={() => select([])}
+        onFilterModelChange={(model) => {
+          select([]);
+          followFilters(model, (column) => {
+            const field = fields.find(({ name }) => metadataField(name) === column);
+            return field && columnKind(field);
+          });
+        }}
         // The In session column filters by yes or no.
         localeText={{ noRowsLabel: empty, filterValueTrue: "Yes", filterValueFalse: "No" }}
       />

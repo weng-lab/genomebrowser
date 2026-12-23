@@ -24,6 +24,7 @@ export const dynseqModule = defineTrackModule<DynseqItem>()({
 });
 
 export type DynseqCreateInput = ModuleCreateInput<typeof dynseqModule>;
+export { checkDynseqFiles } from "./check";
 export { NUCLEOTIDE_COLORS, NUCLEOTIDE_GLYPHS } from "./glyphs";
 export type { DynseqData, DynseqPoint, DynseqItem, DynseqInteraction } from "./types";
 

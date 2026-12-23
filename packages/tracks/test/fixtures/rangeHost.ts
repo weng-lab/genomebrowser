@@ -8,6 +8,22 @@ export function readerFixture(path: string) {
   );
 }
 
+/** A little-endian 2bit file holding one sequence, chr1, of 12 bases. */
+export function twoBitFixture() {
+  const bytes = new Uint8Array(60);
+  const view = new DataView(bytes.buffer);
+  const uint = (at: number, value: number) => view.setUint32(at, value, true);
+  uint(0, 0x1a412743);
+  uint(8, 1);
+  bytes[16] = 4;
+  bytes.set(new TextEncoder().encode("chr1"), 17);
+  uint(21, 25);
+  uint(25, 12);
+  uint(53, 0);
+  bytes.set([0x1b, 0x1b, 0x1b], 57);
+  return bytes;
+}
+
 export function requestUrl(input: RequestInfo | URL) {
   return typeof input === "string" ? input : "url" in input ? input.url : input.href;
 }
