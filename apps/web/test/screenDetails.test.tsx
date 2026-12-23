@@ -100,7 +100,7 @@ const screenButton = (markup: string) => {
   );
 };
 
-it("puts a button with SCREEN's logo across from a cCRE's and a gene's names, opening their SCREEN pages", () => {
+it("puts a button with SCREEN's logo across from a cCRE's name, opening its SCREEN page", () => {
   const ccreDetails = details("hg38", "ccre-bigbed", ccre);
   expect(ccreDetails).toContain("Distal Enhancer");
   expect(screenButton(ccreDetails)).toEqual({
@@ -111,15 +111,10 @@ it("puts a button with SCREEN's logo across from a cCRE's and a gene's names, op
     target: "_blank",
   });
 
+  // A gene's button waits on looking the gene up in SCREEN; see screenGenePage.test.tsx.
   const geneDetails = details("hg38", "gene", sp1);
   expect(geneDetails).toContain("Transcripts");
-  expect(screenButton(geneDetails)).toEqual({
-    heading: "SP1",
-    name: "Open in SCREEN (opens in a new tab)",
-    logo: "/screen-logo.svg",
-    href: "https://screen.wenglab.org/GRCh38/gene/SP1",
-    target: "_blank",
-  });
+  expect(screenButton(geneDetails)).toBeNull();
 });
 
 it("has no SCREEN button for a cCRE whose name isn't a SCREEN accession, as in a custom cCRE track", () => {
