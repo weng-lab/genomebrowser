@@ -20,6 +20,7 @@ import {
   type TrackEntry,
 } from "../features/collections/schema";
 import { readLibraryCollection } from "../features/collections/library";
+import { trackChange } from "../features/collections/trackChanges";
 import { createTestDatabase, testServerUrl } from "./sessionFixtures";
 
 // Real PostgreSQL with the committed migrations; see sessionFixtures.ts.
@@ -153,6 +154,31 @@ describe.skipIf(!testServerUrl)("collections", () => {
       }),
     ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect((await alice().list("hg38")).collections[0].tracks).toEqual(tracks);
+  });
+
+  it("keeps what one tab set in a group of settings when another saves, then undoes, the setting beside it", async () => {
+    const coverage = { show: true, height: 60, graph: "bars" };
+    const reads = (changed: Partial<typeof coverage> = {}): TrackEntry => ({
+      ...entry("Reads"),
+      type: "bam",
+      config: { url: "https://example.org/reads.bam", coverage: { ...coverage, ...changed } },
+    });
+    const study = await alice().create({
+      assembly: "hg38",
+      name: "Study",
+      tracks: [{ entry: reads() }],
+    });
+    // Each change is made from the track as its tab shows it, without the other tab's.
+    const save = async (before: TrackEntry, after: TrackEntry) => {
+      const edits = [edit(study.tracks[0].id, trackChange(before, after)!)];
+      return (await alice().editTracks(study.id, { edits })).tracks[0].entry;
+    };
+
+    await save(reads(), reads({ graph: "line" }));
+    expect(await save(reads(), reads({ height: 80 }))).toEqual(
+      reads({ graph: "line", height: 80 }),
+    );
+    expect(await save(reads({ height: 80 }), reads())).toEqual(reads({ graph: "line" }));
   });
 
   it("edits every track of a full collection in one request", async () => {

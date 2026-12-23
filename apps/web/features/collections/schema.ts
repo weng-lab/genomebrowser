@@ -133,11 +133,22 @@ const fieldChangesSchema = <Value extends z.ZodType>(value: Value) =>
     remove: z.array(z.string()).optional(),
   });
 
+/** Changes to settings, and within groups of them, such as a BAM track's coverage, by name. */
+type SettingChanges = z.infer<ReturnType<typeof fieldChangesSchema<z.ZodJSONSchema>>> & {
+  groups?: Record<string, SettingChanges> | undefined;
+};
+const settingChangesSchema: z.ZodType<SettingChanges, SettingChanges> = z.strictObject({
+  ...fieldChangesSchema(z.json()).shape,
+  get groups() {
+    return z.record(z.string(), settingChangesSchema).optional();
+  },
+});
+
 /** What an edit changes in a track's entry. What it leaves out stays as it is. */
 export const trackChangeSchema = z.strictObject({
   type: trackEntrySchema.shape.type.optional(),
   base: trackEntrySchema.shape.base.partial().optional(),
-  config: fieldChangesSchema(z.json()).optional(),
+  config: settingChangesSchema.optional(),
   metadata: fieldChangesSchema(trackEntrySchema.shape.metadata.unwrap().valueType).optional(),
 });
 export type TrackChange = z.infer<typeof trackChangeSchema>;

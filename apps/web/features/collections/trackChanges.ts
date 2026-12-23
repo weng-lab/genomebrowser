@@ -1,7 +1,30 @@
 import type { TrackChange, TrackEntry } from "./schema";
 
 type Fields = Record<string, unknown>;
-type FieldChanges<Value = unknown> = { set?: Record<string, Value>; remove?: string[] };
+type FieldChanges<Value = unknown> = {
+  set?: Record<string, Value>;
+  remove?: string[];
+  /** Changes within groups of settings, by the group's name. */
+  groups?: Record<string, FieldChanges<Value>>;
+};
+
+/**
+ * Settings that hold others, each of which a form edits on its own but sends with the rest of
+ * its group. Other objects, such as a y-axis range, are one setting. MethylC's `urls` holds a
+ * group of files for each strand.
+ */
+export const settingGroups: ReadonlySet<string> = new Set([
+  "alignments",
+  "colors",
+  "coverage",
+  "filters",
+  "junctions",
+  "minusStrand",
+  "plusStrand",
+  "sources",
+  "strandColors",
+  "urls",
+]);
 
 /**
  * What turns one entry into another, field by field, or undefined when they're the same. A saved
@@ -54,26 +77,44 @@ function fieldChanges<Value>(
   // JSON has no undefined, so a field cleared to it is a field removed.
   const held = (fields: Readonly<Record<string, Value>>, name: string) =>
     Object.hasOwn(fields, name) && fields[name] !== undefined;
-  const set = Object.entries(after).filter(
+  const changed = Object.entries(after).filter(
     ([name, value]) =>
       value !== undefined && !(held(before, name) && sameJson(before[name], value)),
   );
+  const within = ([name, value]: [string, Value]) =>
+    settingGroups.has(name) && isRecord(before[name]) && isRecord(value);
+  const set = changed.filter((field) => !within(field));
+  const groups = changed
+    .filter(within)
+    .map(([name, value]) => [name, fieldChanges(asRecord(before[name]), asRecord(value))!]);
   const remove = Object.keys(before).filter((name) => held(before, name) && !held(after, name));
-  if (set.length === 0 && remove.length === 0) return undefined;
+  if (changed.length === 0 && remove.length === 0) return undefined;
   return {
     ...(set.length > 0 && { set: Object.fromEntries(set) }),
     ...(remove.length > 0 && { remove }),
+    ...(groups.length > 0 && { groups: Object.fromEntries(groups) }),
   };
 }
 
+const isRecord = (value: unknown) =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A group's settings, or none when the track no longer has the group. */
+const asRecord = <Value>(value: Value | undefined) =>
+  (isRecord(value) ? value : {}) as Readonly<Record<string, Value>>;
+
 function applyFields<Value>(
   fields: Readonly<Record<string, Value>>,
-  { set = {}, remove = [] }: FieldChanges<Value> = {},
+  { set = {}, remove = [], groups = {} }: FieldChanges<Value> = {},
 ): Record<string, Value> {
   const removed = new Set(remove);
-  return Object.fromEntries(
-    Object.entries({ ...fields, ...set }).filter(([name]) => !removed.has(name)),
-  );
+  return Object.fromEntries([
+    ...Object.entries({ ...fields, ...set }).filter(([name]) => !removed.has(name)),
+    ...Object.entries(groups).map(([name, changes]): [string, Value] => [
+      name,
+      applyFields(asRecord(fields[name]), changes) as Value,
+    ]),
+  ]);
 }
 
 function mergeFields<Value>(
@@ -81,14 +122,28 @@ function mergeFields<Value>(
   second: FieldChanges<Value> | undefined,
 ): FieldChanges<Value> | undefined {
   if (!first || !second) return first ?? second;
-  const set = applyFields(first.set ?? {}, second);
+  // A group the first change set or removed whole is set whole, with the second's changes made.
+  const whole = new Set([...Object.keys(first.set ?? {}), ...(first.remove ?? [])]);
+  const replaced = new Set([...Object.keys(second.set ?? {}), ...(second.remove ?? [])]);
+  const changed = Object.entries(second.groups ?? {});
+  const set = applyFields(first.set ?? {}, {
+    ...second,
+    groups: Object.fromEntries(changed.filter(([name]) => whole.has(name))),
+  });
   const remove = [
-    ...(first.remove ?? []).filter((name) => !Object.hasOwn(second.set ?? {}, name)),
+    ...(first.remove ?? []).filter((name) => !Object.hasOwn(set, name)),
     ...(second.remove ?? []),
   ];
+  const groups = Object.fromEntries([
+    ...Object.entries(first.groups ?? {}).filter(([name]) => !replaced.has(name)),
+    ...changed
+      .filter(([name]) => !whole.has(name))
+      .map(([name, changes]) => [name, mergeFields(first.groups?.[name], changes)!] as const),
+  ]);
   return {
     ...(Object.keys(set).length > 0 && { set }),
     ...(remove.length > 0 && { remove: [...new Set(remove)] }),
+    ...(Object.keys(groups).length > 0 && { groups }),
   };
 }
 

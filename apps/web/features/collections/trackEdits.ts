@@ -30,6 +30,7 @@ import type {
   UrlTrackType,
 } from "../browser/urlTrackTypes";
 import type { TrackEntry } from "./schema";
+import { settingGroups } from "./trackChanges";
 import { entryFromTrack } from "./trackEntry";
 
 /** A change to rows, from a cell, the bulk bar, or a row's panel. */
@@ -189,17 +190,6 @@ const fileSettings = new Set([
   "submissionUrl",
   "originalSourceUrl",
   "bedSchema",
-]);
-
-// Settings that hold others, each of which a form edits on its own but sends with the rest of
-// its group. Other objects, such as a y-axis range, are one setting.
-const settingGroups = new Set([
-  "alignments",
-  "colors",
-  "coverage",
-  "filters",
-  "junctions",
-  "strandColors",
 ]);
 
 /**
