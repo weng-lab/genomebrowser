@@ -682,6 +682,21 @@ it("makes the table's sort the collection's order, once it shows every track, wi
   expect(savedTitles()).toEqual(["liver", "heart", "peaks", "lung"]);
 });
 
+it("saves the order of a grouped table, group by group", async () => {
+  await openCollection([
+    signal("liver", { Assay: "DNase" }),
+    signal("heart", { Assay: "ATAC" }),
+    signal("lung", { Assay: "DNase" }),
+  ]);
+  await chooseFromColumnMenu("Assay", "Group by Assay");
+  await vi.waitFor(() => expect(text()).toContain("DNase (2)"));
+  await chooseFromColumnMenu("Name", "Sort by DESC");
+  await vi.waitFor(() => expect(button("Save as collection order")).toBeDefined());
+  await click(button("Save as collection order"));
+  await vi.waitFor(() => expect(text()).toContain("Saved the order of Liver study"));
+  expect(savedTitles()).toEqual(["lung", "liver", "heart"]);
+});
+
 it("moves a track to the top or bottom from its menu, even while a search hides others", async () => {
   await openCollection([signal("liver"), signal("heart"), regions("peaks")]);
   await chooseFromRowMenu("liver", "Move to bottom");
@@ -715,8 +730,8 @@ it("drags a row, or every selected one, to where it's dropped, unless Escape end
       Object.defineProperty(event, "pointerId", { value: 1 });
       target.dispatchEvent(event);
     });
-  const grab = (index: number) =>
-    pointer(rows()[index].querySelector('[title="Drag to reorder"]')!, "pointerdown");
+  const grab = (index: number, clientY?: number) =>
+    pointer(rows()[index].querySelector('[title="Drag to reorder"]')!, "pointerdown", clientY);
 
   // Over the upper half of D, which is before it.
   await grab(0);
@@ -738,5 +753,13 @@ it("drags a row, or every selected one, to where it's dropped, unless Escape end
   await pointer(window, "pointermove", 590);
   await press(document.body, "Escape");
   await pointer(window, "pointerup", 590);
+  expect(titles()).toEqual(["C", "A", "E", "B", "D"]);
+
+  // A click that slips a little isn't a drag, which would bring the selected rows together.
+  await select(0);
+  await grab(4, 275);
+  await pointer(window, "pointermove", 278);
+  expect(text()).not.toContain("3 tracks");
+  await pointer(window, "pointerup", 278);
   expect(titles()).toEqual(["C", "A", "E", "B", "D"]);
 });

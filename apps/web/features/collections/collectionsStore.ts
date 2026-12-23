@@ -203,8 +203,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   /** Changes of order the server hasn't answered, oldest first, shown over what it has. */
   const reorders = new Set<Reorder>();
   /**
-   * The save of edits or of an order on its way for each collection, or the Undo of one. Those
-   * made meanwhile wait for it, so an older answer never shows over a newer one.
+   * The save of edits or of an order on its way for each collection, the Undo of one, or the
+   * removal of tracks. Those made meanwhile wait for it, so an older answer never shows over a
+   * newer one, such as with a track removed since.
    */
   const saves = new Map<string, Promise<void>>();
   /** Takes back what the notice reports, resolving what to report then, or "Restored". */
@@ -288,16 +289,19 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       await inTurn(collectionId, () => sendEdits(collectionId));
     }
 
-    /** Run a save of a collection's edits or order, or the Undo of one, once none is on its way. */
-    async function inTurn(collectionId: string, save: () => Promise<void>): Promise<void> {
+    /** Run one of a collection's `saves` once none is on its way. */
+    async function inTurn<T>(collectionId: string, save: () => Promise<T>): Promise<T> {
       while (saves.has(collectionId)) await saves.get(collectionId);
       const saving = save().finally(() => saves.delete(collectionId));
       // One that fails says so to its caller, and holds back none of those waiting.
       saves.set(
         collectionId,
-        saving.catch(() => {}),
+        saving.then(
+          () => {},
+          () => {},
+        ),
       );
-      await saving;
+      return saving;
     }
 
     /**
@@ -498,7 +502,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           collections = collections.filter(({ id }) => id !== deleting.id);
           restoring = { collectionIds: [deleting.id] };
         } else {
-          const { removed } = await client.removeTracks(deleting.collectionId, deleting.ids);
+          const { removed } = await inTurn(collectionId, () =>
+            client.removeTracks(collectionId, deleting.ids),
+          );
           // Only the tracks this request named, so a later answer never brings others back. None
           // of them is left once it succeeds, even those another tab removed first.
           const gone = new Set(deleting.ids);

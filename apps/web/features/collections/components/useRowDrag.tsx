@@ -14,6 +14,7 @@ import {
 } from "react";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { dragDistance } from "../../../shared/ui/dragSensors";
 import type { TrackPlace } from "../schema";
 import type { TrackTableRow } from "../tableRows";
 import type { GridApiRef, TrackTableOrdering } from "./TrackTable";
@@ -118,7 +119,7 @@ export function useRowDrag({
     // Keeps the pointer from selecting text.
     event.preventDefault();
     cancel.current?.();
-    cancel.current = dragRows(event.pointerId, {
+    cancel.current = dragRows(event, {
       root,
       order: () => gridExpandedSortedRowIdsSelector(apiRef).map(String),
       onMove: (at) => store.setState({ drag: { ids, label, ...at } }),
@@ -132,9 +133,12 @@ export function useRowDrag({
   return { start: ordering?.movable ? start : undefined, layer: <DragLayer store={store} /> };
 }
 
-/** Follows one pointer until it drops or gives up, scrolling the table at its edges. Returns how to give up. */
+/**
+ * Follows the pointer that pressed a handle, once it moves far enough to be a drag, until it drops
+ * or gives up, scrolling the table at its edges. Returns how to give up.
+ */
 function dragRows(
-  pointerId: number,
+  { pointerId, clientX: startX, clientY: startY }: ReactPointerEvent,
   {
     root,
     order,
@@ -187,6 +191,7 @@ function dragRows(
   window.addEventListener(
     "pointermove",
     ours(({ clientX, clientY }) => {
+      if (!pointer && Math.hypot(clientX - startX, clientY - startY) <= dragDistance) return;
       pointer = { x: clientX, y: clientY };
       show();
     }),

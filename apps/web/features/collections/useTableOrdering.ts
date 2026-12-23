@@ -3,9 +3,17 @@ import { useState } from "react";
 import { useCollections } from "./CollectionsProvider";
 import type { GridApiRef, TrackTableOrdering } from "./components/TrackTable";
 
-/** The order the table lists its tracks in, by ID, with those in closed groups or filtered out. */
-export const tableOrder = (apiRef: GridApiRef) =>
-  apiRef.current ? gridSortedRowIdsSelector(apiRef).map(String) : [];
+/**
+ * The order the table lists its tracks in, by ID, with those in closed groups or filtered out. The
+ * grid lists its groups' own rows among them, which name no track.
+ */
+export function tableOrder(apiRef: GridApiRef) {
+  const grid = apiRef.current;
+  if (!grid) return [];
+  return gridSortedRowIdsSelector(apiRef)
+    .filter((id) => grid.getRowNode(id)?.type === "leaf")
+    .map(String);
+}
 
 /**
  * Putting one of the user's collections in order from its table: by dragging rows, or by making

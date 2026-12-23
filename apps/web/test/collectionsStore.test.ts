@@ -56,8 +56,8 @@ const defaultTracks: Collection = {
 
 // The collections routes in memory, as far as these tests use them. Deleted collections and
 // removed tracks wait in `trash` until restored or deleted forever; each removal is recorded with
-// whether it was permanent. `holdRemoval` holds the answer to the removal of a track, which the
-// server has already made, until the function it returns is called. `holdList` holds the next
+// whether it was permanent. `holdRemoval` holds the removal of a track, before the server makes it,
+// until the function it returns is called. `holdList` holds the answer to the next
 // listing the same way; it lists the collections as they were when it was asked for. `lists`
 // counts listings, and `failLists` answers every later one with an error of that status.
 // `holdTrash`, `trashLists`, and `failTrash` do the same for Recently deleted's listings.
@@ -77,7 +77,7 @@ function installCollectionsServer(collections: Collection[]) {
   const editRequests: TrackEdit[][] = [];
   /** What each reorder was asked for, and how the next is answered, as for edits. */
   const reorderRequests: { trackIds: string[]; to: TrackPlace }[] = [];
-  let reorderAnswer: { held?: Promise<void>; refused?: boolean } = {};
+  let reorderAnswer: { held?: Promise<void>; refused?: boolean; answer?: Promise<void> } = {};
   let editsAnswer: { held?: Promise<void>; refusal?: { status: number; message: string } } = {};
   const hold = () => {
     let release = () => {};
@@ -211,17 +211,19 @@ function installCollectionsServer(collections: Collection[]) {
     if (action === "reorder") {
       const { trackIds, to } = body as { trackIds: string[]; to: TrackPlace };
       reorderRequests.push({ trackIds, to });
-      const { held: waiting, refused } = reorderAnswer;
+      const { held: waiting, refused, answer: answering } = reorderAnswer;
       reorderAnswer = {};
       if (waiting) await waiting;
       if (refused) return new Response(JSON.stringify({ message: "Unavailable" }), { status: 503 });
-      return json(
+      const answer = json(
         update(id, (each) => {
           const ids = each.tracks.map((track) => track.id);
           const order = placeTracks(ids, trackIds, to)!;
           return { ...each, tracks: order.map((trackId) => each.tracks[ids.indexOf(trackId)]) };
         }),
       );
+      if (answering) await answering;
+      return answer;
     }
     if (action === "undo-replace") {
       const { added, replaced } = body as { added: string[]; replaced: string[] };
@@ -255,6 +257,7 @@ function installCollectionsServer(collections: Collection[]) {
       const ids = body.trackIds as string[];
       const permanently = body.permanently === true;
       removals.push(...ids.map((each) => ({ id: each, permanently })));
+      if (held && ids.includes(held.trackId)) await held.answer;
       const before = collections.find((each) => each.id === id)!.tracks;
       if (!permanently)
         for (const [index, track] of before.entries())
@@ -263,12 +266,10 @@ function installCollectionsServer(collections: Collection[]) {
         ...each,
         tracks: each.tracks.filter((each) => !ids.includes(each.id)),
       }));
-      const answer = json({
+      return json({
         collection,
         removed: ids.filter((each) => before.some((track) => track.id === each)),
       });
-      if (held && ids.includes(held.trackId)) await held.answer;
-      return answer;
     }
     if (id && init.method === "DELETE") {
       removals.push({ id, permanently: false });
@@ -288,6 +289,12 @@ function installCollectionsServer(collections: Collection[]) {
     holdReorder({ refused = false } = {}) {
       const { answer, release } = hold();
       reorderAnswer = { held: answer, refused };
+      return release;
+    },
+    /** Holds the answer to the next reorder, which the server has already made. */
+    holdReorderAnswer() {
+      const { answer, release } = hold();
+      reorderAnswer = { answer };
       return release;
     },
     /** Answers the next edits with an error, saving nothing. */
@@ -372,17 +379,17 @@ describe("collections store", () => {
     expect(server.trash.collections).toEqual([]);
   });
 
-  it("hides a deletion until the server answers, and keeps tracks removed when an earlier removal's answer arrives after a later one's", async () => {
+  it("hides removals while they wait for the server, which takes them in turn", async () => {
     const store = storeFor();
     await store.getState().load();
     const release = server.holdRemoval(liver.id);
 
     const first = store.getState().removeTracks(study.id, [liver.id]);
     expect(titles(store.getState().collections[0])).toEqual(["Kidney peaks"]);
-    await store.getState().removeTracks(study.id, [kidney.id]);
+    const second = store.getState().removeTracks(study.id, [kidney.id]);
     expect(titles(store.getState().collections[0])).toEqual([]);
     release();
-    await first;
+    await Promise.all([first, second]);
 
     expect(server.removals.map(({ id }) => id)).toEqual([liver.id, kidney.id]);
     expect(titles(store.getState().collections[0])).toEqual([]);
@@ -665,6 +672,22 @@ describe("collections store", () => {
       expect(store.getState().notice).toMatchObject({ severity: "error" });
       await second;
       expect(shown()).toEqual(["Kidney peaks", "Heart DNase", "Lung ATAC", "Liver enhancers"]);
+    });
+
+    it("keeps a track removed when tracks are moved before the server takes the removal", async () => {
+      const { store, shown } = await open();
+      const remove = server.holdRemoval(kidney.id);
+      const answerMove = server.holdReorderAnswer();
+      const removing = store.getState().removeTracks(study.id, [kidney.id]);
+      await vi.waitFor(() => expect(server.removals).toHaveLength(1));
+      const moving = store.getState().reorderTracks(study.id, [liver.id], "end");
+      const moved = ["Heart DNase", "Lung ATAC", "Liver enhancers"];
+      expect(shown()).toEqual(moved);
+      remove();
+      await removing;
+      answerMove();
+      await moving;
+      expect(shown()).toEqual(moved);
     });
 
     it("saves a whole order, after which come tracks another tab added, and Undo brings the old one back", async () => {
