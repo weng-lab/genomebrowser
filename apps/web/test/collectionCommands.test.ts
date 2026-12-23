@@ -143,7 +143,7 @@ describe("list_collections", () => {
       })),
     );
     expect(collections.find(({ id }) => id === "encode-liver")).toMatchObject({
-      group: "ENCODE",
+      group: "SCREEN",
       name: "Liver",
     });
   });

@@ -5,7 +5,7 @@ import { defineAccountCommand } from "./define";
 export const listCollections = defineAccountCommand({
   name: "list_collections",
   description:
-    "List the track collections for the session's assembly: first the user's own collections (the default collection, which gets tracks saved without naming a collection, comes last), then the Library, the curated collections the browser ships, by group (such as ENCODE or MOHD). Each collection has an ID, a name, and how many tracks it holds; Library collections also have a description. Use find_collection_tracks to look through a collection's tracks.",
+    "List the track collections for the session's assembly: first the user's own collections (the default collection, which gets tracks saved without naming a collection, comes last), then the Library, the curated collections the browser ships, by group (such as SCREEN or MOHD). Each collection has an ID, a name, and how many tracks it holds; Library collections also have a description. Use find_collection_tracks to look through a collection's tracks.",
   params: z.strictObject({}),
   result: z.strictObject({
     assembly: z.string(),

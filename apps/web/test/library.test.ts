@@ -14,6 +14,7 @@ import {
   loadLibraryFile,
   readLibraryCollection,
 } from "../features/collections/library";
+import { collections as encodeCollections } from "../features/collections/library/encode/index";
 import { matchesWords } from "../features/collections/search";
 import { pathView, viewPath } from "../features/collections/routes";
 import { shortTrackLabels } from "../features/collections/views";
@@ -58,14 +59,18 @@ describe("Library", () => {
     }
   });
 
-  it("groups the hg38 collections by topic and preserves the existing data-source groups", () => {
+  it("groups hg38 collections by topic and lists the ENCODE collections under SCREEN", () => {
     const groups = libraryGroups("hg38");
-    expect(
-      groups.filter(({ id }) => ["encode", "mohd", "screen"].includes(id)).map(({ name }) => name),
-    ).toEqual(["ENCODE", "MOHD", "SCREEN"]);
+    expect(groups.some(({ id }) => id === "encode")).toBe(false);
+    const screen = groups.find(({ id }) => id === "screen");
+    expect(screen?.collections.map(({ id }) => id)).toEqual([
+      "ccres",
+      "encode-aggregate-signals",
+      ...encodeCollections.map(({ id }) => id),
+    ]);
     expect(
       groups
-        .filter(({ id }) => !["encode", "mohd", "screen"].includes(id))
+        .filter(({ id }) => !["mohd", "screen"].includes(id))
         .map(({ name, collections }) => [name, collections.map(({ name }) => name)]),
     ).toEqual([
       ["Gene Annotations", ["GENCODE", "MANE", "NCBI RefSeq", "HGNC"]],
@@ -81,6 +86,7 @@ describe("Library", () => {
   });
 
   it.each([
+    ["encode", "screen"],
     ["gencode", "gene-annotations"],
     ["ucsc", "repeats-genome-quality"],
   ])("redirects the old %s group to its new Library landing page", (legacy, group) => {
@@ -90,6 +96,9 @@ describe("Library", () => {
   });
 
   it("uses the new group in paths to existing Library collections", () => {
+    expect(viewPath(pathView("/collections/library/encode/encode-aggregate-signals"))).toBe(
+      "/collections/library/screen/encode-aggregate-signals",
+    );
     expect(viewPath(pathView("/collections/library/gencode/gencode-genes"))).toBe(
       "/collections/library/gene-annotations/gencode-genes",
     );

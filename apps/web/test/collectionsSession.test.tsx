@@ -165,8 +165,8 @@ it("names what it shows in the URL, moving a Library collection to its group's p
     ].find((button) => button.textContent === name);
   await click(header("Library"));
   expect(route.pathname()).toBe("/collections/library");
-  await click((await treeItem("ENCODE")).querySelector(".MuiTreeItem-content"));
-  expect(route.pathname()).toBe("/collections/library/encode");
+  await click((await treeItem("SCREEN")).querySelector(".MuiTreeItem-content"));
+  expect(route.pathname()).toBe("/collections/library/screen");
   await click(header("My collections"));
   expect(route.pathname()).toBe("/collections");
 });
@@ -328,7 +328,7 @@ it("says when the session has no room for the tracks", async () => {
   const nearlyFull = defaults();
   await visitWithSession({ ...nearlyFull, tracks: [...nearlyFull.tracks, ...filler] });
   await openLibraryCollection(
-    "ENCODE",
+    "SCREEN",
     "Aggregate signals",
     "Aggregate DNase, all ENCODE biosamples",
   );

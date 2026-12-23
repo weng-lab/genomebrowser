@@ -16,6 +16,7 @@ export const collectionsPageName = "Tracks and collections";
 // UCSC's former collections are spread across topics. Its bookmark opens the group
 // that holds Repeat Annotations and Problematic Regions.
 const legacyLibraryGroups = new Map([
+  ["encode", "screen"],
   ["gencode", "gene-annotations"],
   ["ucsc", "repeats-genome-quality"],
 ]);

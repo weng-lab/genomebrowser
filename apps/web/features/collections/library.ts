@@ -59,21 +59,6 @@ type IndexEntry = Omit<LibraryCollection, "group"> & {
  */
 const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
   {
-    id: "encode",
-    name: "ENCODE",
-    collections: [
-      {
-        id: "encode-aggregate-signals",
-        assembly: "hg38",
-        name: "Aggregate signals",
-        description: "DNase, ATAC, and ChIP-seq signals aggregated over all ENCODE biosamples.",
-        trackCount: 5,
-        load: () => import("./library/encode-aggregate-signals.json"),
-      },
-      ...encodeCollections,
-    ],
-  },
-  {
     id: "gene-annotations",
     name: "Gene Annotations",
     collections: [
@@ -261,6 +246,15 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         trackCount: 1,
         load: () => import("./library/ccres.json"),
       },
+      {
+        id: "encode-aggregate-signals",
+        assembly: "hg38",
+        name: "Aggregate signals",
+        description: "DNase, ATAC, and ChIP-seq signals aggregated over all ENCODE biosamples.",
+        trackCount: 5,
+        load: () => import("./library/encode-aggregate-signals.json"),
+      },
+      ...encodeCollections,
     ],
   },
 ];

@@ -165,7 +165,7 @@ it("puts back no track whose file the session shows again", async () => {
   const dnase = "Aggregate DNase, all ENCODE biosamples";
   const url = "https://downloads.wenglab.org/DNAse_All_ENCODE_MAR20_2024_merged.bw";
   const showing = () => savedTracks().filter(({ config }) => config.url === url);
-  await openLibraryCollection("ENCODE", "Aggregate signals", dnase);
+  await openLibraryCollection("SCREEN", "Aggregate signals", dnase);
   await act(async () => toggle(dnase, `Add ${dnase} to the session`)!.click());
   await vi.waitFor(() => expect(showing()).toHaveLength(1));
   await act(async () => toggle(dnase, `Remove ${dnase} from the session`)!.click());
@@ -190,7 +190,7 @@ it("asks about removing the tracks the session shows when it is confirmed", asyn
   const showing = () => savedTracks().filter(({ config }) => config.url === url);
   const question = () => document.querySelector('[role="dialog"]')?.textContent ?? "";
   server.files.set(url, trackFiles.bigWig);
-  await openLibraryCollection("ENCODE", "Aggregate signals", dnase);
+  await openLibraryCollection("SCREEN", "Aggregate signals", dnase);
   await act(async () => toggle(dnase, `Add ${dnase} to the session`)!.click());
   await vi.waitFor(() => expect(showing()).toHaveLength(1));
   await control("add_tracks_from_urls", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e25", {
@@ -240,7 +240,7 @@ it("asks in the Tracks panel about removing the tracks the session shows when it
         .click(),
     );
   await press('#left-panel [role="tab"]', "Library");
-  await press('#left-panel [role="tabpanel"] button', "ENCODE");
+  await press('#left-panel [role="tabpanel"] button', "SCREEN");
   await expand("Aggregate signals");
   const add = await vi.waitFor(() => labeled(`Add ${dnase} to the session`)!);
   await act(async () => add.click());

@@ -150,7 +150,6 @@ it("adds Library tracks to the open session from the Tracks panel, skipping file
   await expand("cCREs");
   expect(labeled("Remove Human cCREs, all ENCODE biosamples from the session")).not.toBeNull();
 
-  await openGroup("ENCODE");
   await expand("Aggregate signals");
   await click(labeled(`Add ${dnase} to the session`));
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, dnase]));
@@ -210,7 +209,7 @@ it("adds every track of NCBI RefSeq as one track set, joining a member the sessi
 
 it("adds a whole collection from its card without opening it", async () => {
   await openTracksPanel();
-  await openGroup("ENCODE");
+  await openGroup("SCREEN");
   // Opening a group loads its collections' tracks, to show what the session has of them.
   const addAll = () => labeled("Add all 5 tracks to the session");
   await vi.waitFor(() => expect(addAll()).not.toBeNull());
@@ -321,10 +320,10 @@ it("links every collection and Library group to the Collections page", async () 
   expect(pageLink("MOHD")?.getAttribute("href")).toBe("/collections/library/mohd");
   await expand("MOHD RNA");
   expect(pageLink("MOHD RNA")?.getAttribute("href")).toBe("/collections/library/mohd/mohd-rna");
-  await openGroup("ENCODE");
+  await openGroup("SCREEN");
   await expand("Aggregate signals");
   expect(pageLink("Aggregate signals")?.getAttribute("href")).toBe(
-    "/collections/library/encode/encode-aggregate-signals",
+    "/collections/library/screen/encode-aggregate-signals",
   );
 
   // MOHD RNA holds more tracks than a session, so it says what it holds instead of listing them.
@@ -344,7 +343,7 @@ it("links every collection and Library group to the Collections page", async () 
       (item) => item.querySelector(".MuiTreeItem-label")?.textContent === name,
     );
   expect(group("MOHD")?.getAttribute("aria-expanded")).toBe("true");
-  expect(group("ENCODE")?.getAttribute("aria-expanded")).toBe("false");
+  expect(group("SCREEN")?.getAttribute("aria-expanded")).toBe("false");
   expect(document.querySelector('[role="treeitem"][aria-checked="true"]')?.textContent).toContain(
     "MOHD RNA",
   );
@@ -399,7 +398,7 @@ it("lists a Library collection the search finds by name alone as it is unsearche
   await expand("Aggregate signals");
   expect(labeled(`Add ${dnase} to the session`)).not.toBeNull();
   expect(pageLink("Aggregate signals")?.getAttribute("href")).toBe(
-    "/collections/library/encode/encode-aggregate-signals",
+    "/collections/library/screen/encode-aggregate-signals",
   );
 });
 
@@ -489,7 +488,7 @@ it("saves copies of the session's file tracks to the default collection", async 
 
   // The panel's messages share the page's one notice, so an add replaces the save's Undo offer
   // instead of stacking over it.
-  await openGroup("ENCODE");
+  await openGroup("SCREEN");
   await expand("Aggregate signals");
   await click(labeled(`Add ${dnase} to the session`));
   await vi.waitFor(() => expect(document.body.textContent).toContain(`Added ${dnase}.`));
