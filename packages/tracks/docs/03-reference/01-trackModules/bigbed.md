@@ -54,7 +54,7 @@ Each mounted track caches a file reader for each URL and schema, reusing metadat
 
 ## Settings and tooltip
 
-The BigBed-specific settings panel has one required URL field. Activate Set to apply a changed URL. The shared base panel provides coordinated Height and Row height fields for both displays.
+The BigBed-specific settings panel has a required URL field and a **BED columns** choice, which sets `bedSchema`. Each applies once the file proves to have the columns the track would read. The shared base panel provides coordinated Height and Row height fields for both displays.
 
 When available, the interval name becomes the tooltip title. The tooltip also shows the genomic location and any strand or score value. The renderer passes the corresponding `BigBedRow` to supplied `onClick`, `onHover`, and `onLeave` callbacks.
 
@@ -152,7 +152,7 @@ For reads outside a track, use `createBigBedFile({ url, schema })` from `@weng-l
 | `BigBedRow`         | Coordinates, raw extra fields, and optional BED-like metadata.  |
 | `BigBedInteraction` | Interaction callbacks receiving `BigBedRow` and `BigBedConfig`. |
 
-See [BED schemas and colored tracks](../03-dataPrimitives/bedSchemas.md) for the shared schema exports and examples. Schema selection is configured through the track API or collection JSON; the settings panel does not edit it.
+See [BED schemas and colored tracks](../03-dataPrimitives/bedSchemas.md) for the shared schema exports and examples. The settings panel offers the BED3 through BED9 schemas that the file can fill.
 
 For column-error messages and schema selection, see [Column validation](../03-dataPrimitives/bedSchemas.md#column-validation).
 

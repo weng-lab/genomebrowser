@@ -3,6 +3,7 @@ import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { checkBigBedLayout } from "../shared/bigBedFileChecks";
 import {
   MaxRowsField,
   TrackBaseSettings,
@@ -23,6 +24,7 @@ import {
   type HgncConfig,
   type HgncFeature,
 } from "./schema";
+import { checkHgncLayout } from "./source";
 
 const colorModes = ["source", "track"] as const;
 const labelOptions = hgncLabelFields.map((field) => [field, hgncLabelNames[field]] as const);
@@ -111,9 +113,14 @@ export function HgncSettings(settings: TrackSettingsProps<HgncConfig, HgncFeatur
           }
         />
       </TrackSettingsSection>
-      <TrackSettingsSection title="BigBed">
-        <TrackSourceUrlField {...settings} />
-      </TrackSettingsSection>
+      {settings.showSources !== false && (
+        <TrackSettingsSection title="BigBed">
+          <TrackSourceUrlField
+            {...settings}
+            check={(url, options) => checkBigBedLayout(url, checkHgncLayout, options)}
+          />
+        </TrackSettingsSection>
+      )}
     </TrackSettingsLayout>
   );
 }

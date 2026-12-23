@@ -7,6 +7,9 @@ export type { TrackSetSettingsHost, TrackSettingsHost } from "./browser/settings
 export type { FeatureDetailsHost, FeatureDetailsTarget } from "./browser/details/types";
 export { TrackSetSettingsFields } from "./browser/settings/TrackSetSettingsFields";
 export { TrackSettingsFields } from "./browser/settings/TrackSettingsFields";
+export { TrackSettingsScope } from "./browser/settings/TrackSettingsScope";
+export { usePendingSetting } from "./browser/settings/pendingSettings";
+export type { PendingSetting } from "./browser/settings/pendingSettings";
 export {
   useTrackSetSettingsActions,
   useTrackSettingsActions,
@@ -50,7 +53,7 @@ export type {
 } from "./browser/state/trackSort";
 export type { TrackMoveSource, TrackMoveDestination } from "./browser/state/trackPlacement";
 export type { ModuleRegistry } from "./modules/registry";
-export { useGenomeBrowser } from "./browser/state/browserContextState";
+export { useGenomeBrowser, useHasGenomeBrowser } from "./browser/state/browserContextState";
 export type { GenomeBrowserStores } from "./browser/state/browserContextState";
 
 export { useTrackDownload } from "./browser/download/useTrackDownload";

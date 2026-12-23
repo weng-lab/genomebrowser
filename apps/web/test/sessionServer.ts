@@ -8,9 +8,12 @@ import {
 import { maxSessionBytes } from "../features/browser/limits";
 import {
   defaultCollectionName,
+  editTracksInputSchema,
   type Collection,
   type NewTrack,
+  type TrackEdit,
 } from "../features/collections/schema";
+import { applyTrackChange } from "../features/collections/trackChanges";
 import { readLibraryCollection } from "../features/collections/library";
 import { searchLibrary } from "../features/collections/librarySearch";
 import { sessionInputSchema, sessionUpdateSchema } from "../features/sessions/schema";
@@ -73,6 +76,10 @@ export function installSessionServer() {
     stored,
     /** The signed-in user's collections, as the collections routes these tests use keep them. */
     collections: [] as Collection[],
+    /** The track edits collections were sent, a list per request, oldest first. */
+    trackEdits: [] as TrackEdit[][],
+    /** Why to refuse track edits, while set, as when a track is too large. */
+    refuseTrackEdits: undefined as string | undefined,
     /** The user's deleted collections, in Recently deleted, with when they were deleted. */
     deletedCollections: [] as (Collection & { deletedAt: Date })[],
     /** How many Library searches to refuse next as `BUSY`, as a server running others' would. */
@@ -151,8 +158,8 @@ export function installSessionServer() {
     },
   };
 
-  // Listing and creating collections, adding tracks to one or to the default collection, and
-  // deleting collections to Recently deleted, then restoring them or deleting them forever.
+  // Listing and creating collections, adding tracks to one or to the default collection, editing
+  // tracks, and deleting collections to Recently deleted, then restoring them or deleting them forever.
   function collectionsRoute(url: URL, init: RequestInit) {
     if (!server.user) return rejected("UNAUTHENTICATED", 401);
     if (url.pathname === "/api/collections" && (init.method ?? "GET") === "GET")
@@ -211,6 +218,25 @@ export function installSessionServer() {
     if (addingTo && addingTo !== "default") {
       const collection = server.collections.find(({ id }) => id === addingTo);
       if (!collection) return rejected("NOT_FOUND", 404);
+      if (init.method === "PATCH") {
+        const { edits } = editTracksInputSchema.parse(JSON.parse(init.body as string));
+        server.trackEdits.push(edits);
+        const refused = server.refuseTrackEdits;
+        if (refused) return json({ code: "LIMIT", message: refused }, 409);
+        const changes = new Map(edits.map(({ trackId, change }) => [trackId, change]));
+        const edited = {
+          ...collection,
+          tracks: collection.tracks.map((track) => {
+            const change = changes.get(track.id);
+            return change ? { ...track, entry: applyTrackChange(track.entry, change) } : track;
+          }),
+          updatedAt: new Date(),
+        };
+        server.collections = server.collections.map((each) =>
+          each === collection ? edited : each,
+        );
+        return json(edited);
+      }
       const { tracks } = JSON.parse(init.body as string) as { tracks: NewTrack[] };
       const added = tracks.map((track) => ({ ...track, id: crypto.randomUUID() }));
       const changed = {

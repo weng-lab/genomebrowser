@@ -717,17 +717,17 @@ it("tells the agent which named file can't be read, or doesn't belong to the typ
   const error = (result as { error: string }).error;
   expect(error).toContain("UNREACHABLE: The 2bit reference request returned HTTP 404.");
   expect(error).toContain(
-    "INVALID_FILES: BigWig tracks read one file, so they have no index file.",
+    "INVALID_FILES: The type Signal reads one file, so it has no index file.",
   );
   expect(error).toContain(
-    "INVALID_FILES: BigBed tracks read one file, so they have no index file.",
+    "INVALID_FILES: The type Regions reads one file, so it has no index file.",
   );
-  expect(error).toContain("INVALID_FILES: MethylC tracks have no main file.");
+  expect(error).toContain("INVALID_FILES: The type Methylation (methylC) has no main file.");
   expect(error).toContain(
     "MISSING_URL: Give the main file's URL, or for methylC, its named files.",
   );
   expect(error).toContain(
-    "INVALID_HEIGHT: The height 10 is less than the 20 pixels a BigWig track needs.",
+    "INVALID_HEIGHT: The height 10 is less than the 20 pixels the type Signal needs.",
   );
   expect(savedTracks()).toHaveLength(startingTitles.length);
 });
@@ -783,8 +783,7 @@ it("tells the agent why each URL in a batch cannot be added, and adds none of th
     {
       params: { url: `${dataHost}/download?id=7` },
       code: "UNKNOWN_TYPE",
-      error:
-        "The track type cannot be inferred from the URL. Choose one of: bigwig, bigbed, gene, ccre-bigbed, bam, dynseq, methylc.",
+      error: "The track type cannot be inferred from the URL. Choose a type.",
     },
     {
       params: { url: `${dataHost}/Registry-V4/GRCh38-cCREs.PLS.bed` },

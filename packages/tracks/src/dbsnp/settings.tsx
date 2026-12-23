@@ -4,6 +4,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { checkBigBedLayout } from "../shared/bigBedFileChecks";
 import { maxDetailedRowsSchema } from "../shared/layout";
 import {
   TrackBaseSettings,
@@ -17,6 +18,7 @@ import {
   TrackSettingsSelectField,
   TrackSourceUrlField,
 } from "../shared/settings";
+import { checkDbSnpLayout } from "./fetch";
 import { classLabels, consequenceInfo, propertyLabels } from "./presentation";
 import {
   dbSnpConfigSchema,
@@ -229,9 +231,15 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
           available.
         </Typography>
       </TrackSettingsSection>
-      <TrackSettingsSection title="BigBed">
-        <TrackSourceUrlField track={track} updateTrack={({ config }) => change(config)} />
-      </TrackSettingsSection>
+      {settings.showSources !== false && (
+        <TrackSettingsSection title="BigBed">
+          <TrackSourceUrlField
+            track={track}
+            updateTrack={({ config }) => change(config)}
+            check={(url, options) => checkBigBedLayout(url, checkDbSnpLayout, options)}
+          />
+        </TrackSettingsSection>
+      )}
       <Button sx={{ justifySelf: "start" }} onClick={reset}>
         Reset dbSNP settings
       </Button>

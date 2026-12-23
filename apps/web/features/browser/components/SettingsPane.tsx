@@ -23,12 +23,18 @@ export type SettingsPaneAction = Omit<SectionAction, "onClick"> & {
 };
 
 /**
- * The settings pane's look for the browser's settings shown elsewhere, such as a track's metadata
- * editor while tracks are added: sections as headings over their fields, and the app's buttons
- * and fields.
+ * The settings pane's look for the browser's settings shown elsewhere, such as in a table of
+ * tracks: sections as headings over their fields, the app's buttons and fields, and colors chosen
+ * from the app's swatches.
  */
 export function SettingsPaneTheme({ children }: { children: ReactNode }) {
-  return <ThemeProvider theme={paneTheme}>{children}</ThemeProvider>;
+  return (
+    <ThemeProvider theme={paneTheme}>
+      <TrackSettingsColorFieldProvider component={TrackColorField}>
+        {children}
+      </TrackSettingsColorFieldProvider>
+    </ThemeProvider>
+  );
 }
 
 /**
@@ -59,16 +65,14 @@ export function SettingsPane({
     }),
   );
   return (
-    <ThemeProvider theme={paneTheme}>
+    <SettingsPaneTheme>
       {/* One column that may shrink below its content, such as a long title, to the panel. */}
       <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1 }}>
         <SectionHeader title={title} component="h2" actions={headerActions} />
         {error ? <InlineAlert severity="error">{error}</InlineAlert> : null}
-        <TrackSettingsColorFieldProvider component={TrackColorField}>
-          {children}
-        </TrackSettingsColorFieldProvider>
+        {children}
       </Box>
-    </ThemeProvider>
+    </SettingsPaneTheme>
   );
 }
 
@@ -80,7 +84,8 @@ function TrackColorField({ label, value, disabled, onCommit }: TrackSettingsColo
   if (failure && failure.value !== value) setFailure(undefined);
   const error = failure && !disabled ? failure.error : undefined;
   return (
-    <Box sx={{ display: "grid", gap: 1, minWidth: 0 }}>
+    // A line of its own in a field grid, whose columns are narrower than a row of swatches.
+    <Box sx={{ display: "grid", gap: 1, minWidth: 0, gridColumn: "1 / -1" }}>
       {/* The swatches' group is named by the label already. */}
       <Typography variant="caption" color="text.secondary" aria-hidden>
         {label}

@@ -1,4 +1,5 @@
 import type { TrackFetchContext } from "@weng-lab/genomebrowser";
+import type { BigBedMetadata } from "@weng-lab/genomic-reader";
 import { bigBedFieldNames, bigBedLayoutMismatch } from "../shared/autoSql";
 import {
   getCachedBigBedFile,
@@ -11,6 +12,13 @@ const fields = bigBedFieldNames(hgncFeatureSchema);
 
 export type HgncData = BigBedIntervalData<HgncFeature>;
 
+/** Rejects a file whose columns aren't those of UCSC's HGNC file. */
+export function checkHgncLayout(metadata: BigBedMetadata) {
+  if (bigBedLayoutMismatch(metadata, 9, fields)) {
+    throw new Error("Expected the UCSC HGNC BED9+53 BigBed layout and its AutoSQL fields.");
+  }
+}
+
 export async function fetchHgnc({
   track: { config },
   demand: { assembly, region, width },
@@ -21,9 +29,7 @@ export async function fetchHgnc({
 
   const file = getCachedBigBedFile(resources, config.url, hgncFeatureSchema);
   const metadata = await file.getMetadata({ signal });
-  if (bigBedLayoutMismatch(metadata, 9, fields)) {
-    throw new Error("Expected the UCSC HGNC BED9+53 BigBed layout and its AutoSQL fields.");
-  }
+  checkHgncLayout(metadata);
 
   return readBigBedItemsOrSummary(file, metadata, region, width, signal);
 }

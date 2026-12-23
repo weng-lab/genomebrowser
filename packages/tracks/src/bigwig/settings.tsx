@@ -8,6 +8,7 @@ import {
   TrackSettingsSection,
   TrackSourceUrlField,
 } from "../shared/settings";
+import { checkBigWigFiles } from "./check";
 import { LayeredSignalSettings } from "./layered-settings";
 import type { BigWigPoint } from "./types";
 import type { BigWigConfig } from "./schema";
@@ -23,13 +24,18 @@ export function BigWigSettings(settings: Props) {
       <TrackBaseSettings {...settings}>
         <TrackHeightSettings {...settings} />
       </TrackBaseSettings>
-      <TrackSettingsSection title="BigWig source">
-        <TrackSettingsFieldGrid>
-          <TrackSettingsFullRow>
-            <TrackSourceUrlField {...settings} />
-          </TrackSettingsFullRow>
-        </TrackSettingsFieldGrid>
-      </TrackSettingsSection>
+      {settings.showSources !== false && (
+        <TrackSettingsSection title="BigWig source">
+          <TrackSettingsFieldGrid>
+            <TrackSettingsFullRow>
+              <TrackSourceUrlField
+                {...settings}
+                check={(url, options) => checkBigWigFiles({ url }, options)}
+              />
+            </TrackSettingsFullRow>
+          </TrackSettingsFieldGrid>
+        </TrackSettingsSection>
+      )}
       <SignalSettings config={config} onChange={(config) => updateTrack({ config })} />
     </TrackSettingsLayout>
   );

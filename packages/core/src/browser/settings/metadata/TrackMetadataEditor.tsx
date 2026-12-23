@@ -113,7 +113,7 @@ function MetadataRow({
           autoFocus={focusName}
           onChange={(event) => onChange({ name: event.target.value })}
           slotProps={{ htmlInput: { "aria-describedby": describedBy } }}
-          sx={{ flex: "1 1 8rem" }}
+          sx={{ flex: "1 1 6.5rem" }}
         />
         <TextField
           select
@@ -131,16 +131,19 @@ function MetadataRow({
             </MenuItem>
           ))}
         </TextField>
-        <ValueField row={row} describedBy={describedBy} disabled={disabled} onChange={onChange} />
-        <IconButton
-          size="small"
-          aria-label={`Remove ${row.name.trim() ? `the field ${row.name}` : "the unnamed field"}`}
-          disabled={disabled}
-          onClick={onRemove}
-          sx={{ mt: 0.5 }}
-        >
-          <CloseIcon fontSize="small" />
-        </IconButton>
+        {/* Where the row is too narrow for one line, the button wraps with the value. */}
+        <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start", flex: "2 1 9rem" }}>
+          <ValueField row={row} describedBy={describedBy} disabled={disabled} onChange={onChange} />
+          <IconButton
+            size="small"
+            aria-label={`Remove ${row.name.trim() ? `the field ${row.name}` : "the unnamed field"}`}
+            disabled={disabled}
+            onClick={onRemove}
+            sx={{ mt: 0.5 }}
+          >
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </Box>
       </Box>
       {problem ? (
         // A row that only needs more typing isn't an error yet.
@@ -163,7 +166,7 @@ function ValueField({
   disabled?: boolean;
   onChange: (update: Partial<TrackMetadataRow>) => void;
 }) {
-  const sx = { flex: "2 1 8rem" };
+  const sx = { flex: 1, minWidth: 0 };
   if (row.type === "boolean") {
     return (
       <TextField

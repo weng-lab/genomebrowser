@@ -1,15 +1,18 @@
 import type { BedSchemaKey } from "@weng-lab/genomebrowser-tracks/shared";
 import { z } from "zod";
 
-/** Track types a file URL can be added as, named by their track module types. */
+/**
+ * Track types a file URL can be added as, named by their track module types. Types that read the
+ * same type of file are listed together, as menus group them.
+ */
 export const urlTrackTypeSchema = z.enum([
   "bigwig",
+  "dynseq",
+  "methylc",
   "bigbed",
   "gene",
   "ccre-bigbed",
   "bam",
-  "dynseq",
-  "methylc",
 ]);
 
 export type UrlTrackType = z.infer<typeof urlTrackTypeSchema>;
@@ -34,16 +37,35 @@ export const bigBedPresetSchema = z.enum([
 
 export type BigBedPreset = z.infer<typeof bigBedPresetSchema>;
 
-/** Each type's name in the Add tracks dialog, which a table of tracks may also use. */
+/** What each type shows, which names it wherever tracks are listed, added, or searched. */
 export const urlTrackTypeLabels: Record<UrlTrackType, string> = {
-  bigwig: "BigWig",
-  bigbed: "BigBed",
-  gene: "Gene (BigGenePred)",
-  "ccre-bigbed": "cCRE (BigBed)",
-  bam: "BAM",
-  dynseq: "Dynseq",
-  methylc: "MethylC",
+  bigwig: "Signal",
+  dynseq: "Base scores (dynseq)",
+  methylc: "Methylation (methylC)",
+  bigbed: "Regions",
+  gene: "Genes (bigGenePred)",
+  "ccre-bigbed": "cCREs",
+  bam: "Alignments",
 };
+
+/** The type of file each type reads. A bigGenePred file is a BigBed file with gene columns. */
+export const urlTrackFileTypes: Record<UrlTrackType, string> = {
+  bigwig: "BigWig",
+  dynseq: "BigWig",
+  methylc: "BigWig",
+  bigbed: "BigBed",
+  gene: "BigBed",
+  "ccre-bigbed": "BigBed",
+  bam: "BAM",
+};
+
+/** The type a table's cell names, by its label or its ID, in any case. */
+export function typeNamed(name: string) {
+  const named = name.trim().toLowerCase();
+  return urlTrackTypeSchema.options.find(
+    (type) => type === named || urlTrackTypeLabels[type].toLowerCase() === named,
+  );
+}
 
 /** MethylC's channels: methylation in each context, and read depth. Each has a color of its own. */
 export const methylCChannelSchema = z.enum(["cpg", "chg", "chh", "depth"]);

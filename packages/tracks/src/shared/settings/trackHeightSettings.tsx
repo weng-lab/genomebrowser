@@ -15,7 +15,9 @@ export function TrackHeightSettings<Config, Item>({
         value={track.base.height}
         validate={(height) => (height >= 20 ? undefined : "Enter a height of at least 20.")}
         onCommit={(height) => updateTrack({ base: { height } })}
-        onApplyToAll={(height) => updateTracksOfType(() => ({ base: { height } }))}
+        onApplyToAll={
+          updateTracksOfType && ((height) => updateTracksOfType(() => ({ base: { height } })))
+        }
       />
     </TrackSettingsFieldRow>
   );

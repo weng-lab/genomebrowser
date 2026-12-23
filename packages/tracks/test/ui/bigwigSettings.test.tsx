@@ -86,14 +86,12 @@ describe("BigWig settings", () => {
     vi.useFakeTimers();
     const updateTrack = renderSettings();
 
-    updateInput("URL", "YOUR_OTHER_URL_HERE");
     clickInput("Fill missing values with zero");
     updateInput("Clamp indicator color", "#663399");
     blurInput("Clamp indicator color");
     clickInput("Show clamp indicators");
     updateInput("Minimum", "-1.5");
     updateInput("Maximum", "12");
-    act(() => getOptionalButton("Set URL")?.click());
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -102,7 +100,6 @@ describe("BigWig settings", () => {
       [{ config: { fillWithZero: true } }],
       [{ config: { clampIndicatorColor: "#663399" } }],
       [{ config: { showClampIndicators: false } }],
-      [{ config: { url: "YOUR_OTHER_URL_HERE" } }],
       [{ config: { yRange: { min: -1.5, max: 12 } } }],
     ]);
   });

@@ -190,20 +190,22 @@ describe("browser settings workflows", () => {
     const before = useTrackStore.getState().tracks;
     let result: TrackMutationResult | undefined;
     await act(async () => {
-      result = props?.updateTracksOfType((track) => ({
+      result = props?.updateTracksOfType?.((track) => ({
         config: { url: track.base.id === "second" ? "" : "YOUR_OTHER_URL_HERE" },
       }));
     });
     expect(result?.ok).toBe(false);
     expect(useTrackStore.getState().tracks).toEqual(before);
     await act(async () => {
-      result = props?.updateTracksOfType((track) => ({ base: { height: track.base.height + 10 } }));
+      result = props?.updateTracksOfType?.((track) => ({
+        base: { height: track.base.height + 10 },
+      }));
     });
     expect(result).toEqual({ ok: true });
     expect(useTrackStore.getState().tracks.map((track) => track.base.height)).toEqual([40, 60, 30]);
     await blockInteractions();
     await act(async () => {
-      result = props?.updateTracksOfType(() => ({ base: { height: 100 } }));
+      result = props?.updateTracksOfType?.(() => ({ base: { height: 100 } }));
     });
     expect(result).toEqual({
       ok: false,
