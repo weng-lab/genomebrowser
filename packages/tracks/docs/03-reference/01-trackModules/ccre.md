@@ -70,7 +70,7 @@ const linkedCcreModule = {
   ...ccreBigBedModule,
   detailsComponent: ccreBigBedDetails({
     featureLink: {
-      href: (item) => `https://example.test/ccre/${item.name}`,
+      useHref: (item) => `https://example.test/ccre/${item.name}`,
       label: "Open in Example",
       icon: <ExampleLogo />, // Your site's logo, such as an MUI `SvgIcon`
     },
@@ -88,11 +88,11 @@ Register `linkedCcreModule` in place of `ccreBigBedModule`. It keeps the module'
 
 `FeatureLink`, also from `/shared`, has these fields:
 
-| Field   | Type                                     | Description                                                                                                                           |
-| ------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `href`  | `(item, context) => string \| undefined` | Receives the selected feature and the track's runtime context, and returns the feature's page. Return `undefined` to omit the button. |
-| `label` | `string`                                 | What the button does, such as `"Open in SCREEN"`. It shows on hover, and screen readers hear it followed by `(opens in a new tab)`.   |
-| `icon`  | `ReactNode` (optional)                   | The button's icon, such as the site's logo. Defaults to an open-in-new-tab icon.                                                      |
+| Field     | Type                                     | Description                                                                                                                                                                                                                                                                                 |
+| --------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useHref` | `(item, context) => string \| undefined` | Receives the selected feature and the track's runtime context, and returns the feature's page. Return `undefined` to omit the button. It's called like a React hook on every render of the details, so it may use hooks to look the page up, returning `undefined` until the page is found. |
+| `label`   | `string`                                 | What the button does, such as `"Open in SCREEN"`. It shows on hover, and screen readers hear it followed by `(opens in a new tab)`.                                                                                                                                                         |
+| `icon`    | `ReactNode` (optional)                   | The button's icon, such as the site's logo. Defaults to an open-in-new-tab icon.                                                                                                                                                                                                            |
 
 ## Exported API
 
