@@ -112,7 +112,15 @@ Setting `DATABASE_URL` on a command overrides `.env.local`, so your own database
 docker compose -f apps/web/compose.yaml exec -T postgres dropdb -U genomebrowser trial
 ```
 
-A copy includes every migration your local database already has. If the one you're trying is among them, first undo it in your local database: run SQL that reverses it, then delete its row from `drizzle.__drizzle_migrations`. The row's `created_at` is the migration's `when` in `drizzle/meta/_journal.json`.
+A copy includes every migration your local database already has. If the one you're trying is among them, undo it in the copy before you run `db:migrate`. Undo any newer ones too, because Drizzle only runs migrations newer than the last one applied. Open the copy with:
+
+```sh
+docker compose -f apps/web/compose.yaml exec postgres psql -U genomebrowser trial
+```
+
+For each migration, newest first, run SQL that reverses it, then delete its row from `drizzle.__drizzle_migrations`. The row's `created_at` is the migration's `when` in `drizzle/meta/_journal.json`.
+
+Reversing a migration doesn't bring back data it deleted or changed, so leave your local database alone until the migration is settled. If the settled version differs from the one your local database has, undo the old one there the same way, then run `pnpm web db:migrate`.
 
 ## Track sets
 
