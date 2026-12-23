@@ -4,13 +4,26 @@ import { z } from "zod";
 import { maxDetailedRowsSchema, rowHeightSchema } from "../shared/layout";
 import { httpUrlSchema } from "../shared/schemas";
 
-const datasetSchema = z.enum(["simpleRepeat", "gap", "genomicSuperDups"]);
+const datasetSchema = z.enum([
+  "simpleRepeat",
+  "gap",
+  "genomicSuperDups",
+  "phastConsElements100way",
+]);
+export const conservedElementsDisplayDefaults = {
+  base: { color: "#6e0a28", display: "dense" },
+  config: { rowHeight: 14, maxRows: 100, showLabels: true, shadeByScore: false, minimumScore: 0 },
+} as const;
+export const bedScoreSchema = z.number().int().min(0).max(1000);
 
 export const ucscAnnotationConfigSchema = z.object({
   dataset: fetchOnChange(datasetSchema),
   url: fetchOnChange(httpUrlSchema),
   rowHeight: rowHeightSchema.default(14),
   maxRows: maxDetailedRowsSchema.default(100),
+  showLabels: z.boolean().optional(),
+  shadeByScore: z.boolean().optional(),
+  minimumScore: bedScoreSchema.optional(),
 });
 
 export type UcscAnnotationConfig = z.output<typeof ucscAnnotationConfigSchema>;
@@ -74,7 +87,14 @@ export const segmentalDuplicationSchema = z.object({
   k2K: decimal,
 });
 
+// The reader supplies the first three BED fields from the BigBed record.
+export const conservedElementSchema = z.object({
+  name: z.string(),
+  score: unsigned.pipe(bedScoreSchema),
+});
+
 export type UcscAnnotation =
   | (BigBedRecord<typeof simpleRepeatSchema> & { dataset: "simpleRepeat" })
   | (BigBedRecord<typeof gapSchema> & { dataset: "gap" })
-  | (BigBedRecord<typeof segmentalDuplicationSchema> & { dataset: "genomicSuperDups" });
+  | (BigBedRecord<typeof segmentalDuplicationSchema> & { dataset: "genomicSuperDups" })
+  | (BigBedRecord<typeof conservedElementSchema> & { dataset: "phastConsElements100way" });

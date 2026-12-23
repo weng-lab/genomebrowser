@@ -32,7 +32,7 @@ export type TrackRow = {
 
 /** A track of the user's collections or the Library, as the page lists it. */
 export function trackRow({ id, entry }: CollectionTrack | LibraryTrack): TrackRow {
-  const { kind, fileType } = trackKind(entry.type);
+  const { kind, fileType } = trackKind(entry);
   return { id, title: entry.base.title, kind, fileType, entry };
 }
 
