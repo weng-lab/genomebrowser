@@ -3,17 +3,20 @@ import { CollectionsRequestError, createCollectionsClient } from "./client";
 import { loadTracks } from "./loadTracks";
 import type { Collection } from "./schema";
 
+const list = new Intl.ListFormat("en-US");
+
 /**
  * Add copies of the account's Default tracks to a new session's track store, as adding a
  * collection's tracks does. Reads them from the server each time, as this tab's collections may
  * be behind another tab's or an agent's changes. Rejects with a message to show when they can't be
- * read or added, rather than starting the session with other tracks.
+ * read, rather than starting the session with other tracks. Tracks a session can't show are left
+ * out, resolving a message that names them.
  */
 export async function addDefaultTracks(
   trackStore: TrackStoreInstance,
   assembly: string,
   signal: AbortSignal,
-) {
+): Promise<string | undefined> {
   let collections: readonly Collection[];
   try {
     ({ collections } = await createCollectionsClient().list(assembly, signal));
@@ -26,12 +29,14 @@ export async function addDefaultTracks(
     );
   }
   const defaults = collections.find(({ builtIn }) => builtIn === "defaultTracks");
-  const outcome = loadTracks(
-    trackStore,
-    (defaults?.tracks ?? []).map(({ entry }) => ({ entry, library: false })),
+  // One at a time, so that one the track modules refuse keeps out no other. The server stores such
+  // a track when two tabs' edits don't fit together, as it doesn't load the modules.
+  const refused = (defaults?.tracks ?? []).filter(
+    ({ entry }) => !loadTracks(trackStore, [{ entry, library: false }]).ok,
   );
-  if (!outcome.ok)
-    throw new Error(
-      `Could not add your default tracks, so no session was created. ${outcome.error}`,
-    );
+  if (refused.length === 0) return undefined;
+  const titles = list.format(refused.map(({ entry }) => `“${entry.base.title}”`));
+  return refused.length === 1
+    ? `This session started without ${titles}, whose settings don’t fit its type. Fix or remove it in Default tracks.`
+    : `This session started without ${titles}, whose settings don’t fit their types. Fix or remove them in Default tracks.`;
 }

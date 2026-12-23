@@ -267,6 +267,36 @@ it("starts each session with the ruler, then the user's Default tracks as they a
   await vi.waitFor(() => expect(storedTitles()[2]).toEqual(["Coordinates"]));
 });
 
+it("starts a session without the Default tracks it can't show, naming them", async () => {
+  await visit("/browser");
+  await createSession();
+  await vi.waitFor(() => expect(server.stored.size).toBe(1));
+
+  // One tab made the genes a BigBed track while another, still showing them as genes, set a
+  // display BigBed lacks. The server keeps both edits.
+  server.collections = server.collections.map((collection) => ({
+    ...collection,
+    tracks: collection.tracks.map((track) =>
+      track.entry.type === "gene"
+        ? {
+            ...track,
+            entry: {
+              type: "bigbed",
+              base: { ...track.entry.base, display: "full" },
+              config: { url: track.entry.config.url },
+            },
+          }
+        : track,
+    ),
+  }));
+  await createSession();
+  await vi.waitFor(() => expect(storedTitles()[1]).toEqual(["Coordinates", "Human cCREs"]));
+  const message =
+    "This session started without “GENCODE 50 basic”, whose settings don’t fit its type. Fix or remove it in Default tracks.";
+  await vi.waitFor(() => expect(text()).toContain(message));
+  expect(route.pathname()).toBe(`/browser/${[...server.stored.keys()][1]}`);
+});
+
 it("creates no session when Default tracks can't be read, until trying again works", async () => {
   await visit("/browser");
   server.failCollections = 503;

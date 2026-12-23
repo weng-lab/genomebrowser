@@ -21,6 +21,7 @@ export const collectionsTable = pgTable(
     /** Clerk user ID. */
     owner: text().notNull(),
     assembly: text().notNull(),
+    /** What the user named it. The app has its own names for the built-in ones, and ignores this. */
     name: text().notNull(),
     /**
      * Marks the built-in My custom tracks, once called the default collection. At most one per

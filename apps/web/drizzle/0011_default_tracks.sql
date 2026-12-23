@@ -3,5 +3,4 @@
 DROP INDEX "collections_default_idx";--> statement-breakpoint
 CREATE UNIQUE INDEX "collections_default_idx" ON "collections" USING btree ("owner","assembly") WHERE "collections"."is_default";--> statement-breakpoint
 ALTER TABLE "collections" ADD COLUMN "starts_sessions" boolean DEFAULT false NOT NULL;--> statement-breakpoint
-CREATE UNIQUE INDEX "collections_starts_sessions_idx" ON "collections" USING btree ("owner","assembly") WHERE "collections"."starts_sessions";--> statement-breakpoint
-UPDATE "collections" SET "name" = 'My custom tracks' WHERE "is_default";
+CREATE UNIQUE INDEX "collections_starts_sessions_idx" ON "collections" USING btree ("owner","assembly") WHERE "collections"."starts_sessions";

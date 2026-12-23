@@ -213,6 +213,13 @@ export type AddedTracks = z.infer<typeof addedTracksSchema>;
 export const replacedTracksSchema = addedTracksSchema.extend({ replaced: z.array(z.string()) });
 export type ReplacedTracks = z.infer<typeof replacedTracksSchema>;
 
+/** A replacement to take back, by the IDs of the tracks it added and of those it replaced. */
+export const undoReplaceInputSchema = z.strictObject({
+  added: trackIdsSchema,
+  replaced: z.array(collectionTrackIdSchema).max(maxCollectionTracks),
+});
+export type UndoReplaceInput = z.input<typeof undoReplaceInputSchema>;
+
 /** Deleted collections and tracks, by ID, to restore or delete forever. */
 export const trashItemsInputSchema = z
   .strictObject({

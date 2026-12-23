@@ -40,14 +40,15 @@ export function SessionProvider({
 }: {
   /**
    * Adds the tracks the account's new sessions start with to a new session's track store, which
-   * holds only the ruler. The app passes it in, as they are a collection's. Rejects with a message
-   * to show when it can't. The first one given is used.
+   * holds only the ruler. The app passes it in, as they are a collection's. Resolves a message to
+   * show when it leaves any out, and rejects with one when it can't add them. The first one given
+   * is used.
    */
   addStartingTracks: (
     trackStore: TrackStoreInstance,
     assembly: string,
     signal: AbortSignal,
-  ) => Promise<void>;
+  ) => Promise<string | undefined>;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -65,8 +66,8 @@ export function SessionProvider({
       createStores,
       async startStores(assembly, signal) {
         const stores = createRulerStores(assembly);
-        if (stores) await addStartingTracks(stores.useTrackStore, assembly, signal);
-        return stores;
+        if (!stores) return undefined;
+        return { stores, warning: await addStartingTracks(stores.useTrackStore, assembly, signal) };
       },
       navigation: {
         show(id) {

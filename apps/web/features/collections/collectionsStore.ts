@@ -4,7 +4,6 @@ import { readLibraryCollection, type LibraryTrack } from "./library";
 import type { LibrarySearch } from "./librarySearch";
 import {
   builtInLast,
-  maxTracksPerRequest,
   storedEntrySchema,
   type Collection,
   type CollectionTrack,
@@ -62,8 +61,8 @@ export type CollectionsState = {
   status: "idle" | "loading" | "ready" | "unavailable" | "signed-out";
   assembly: string;
   /**
-   * The user's collections for the assembly, oldest first but the built-in ones last, without what a deletion on its way to the server takes away, and with every edit made, saved
-   * or not.
+   * The user's collections for the assembly, oldest first but the built-in ones last, without what
+   * a deletion on its way to the server takes away, and with every edit made, saved or not.
    */
   collections: readonly Collection[];
   /** The tracks with an edit that isn't saved, by track ID. */
@@ -97,7 +96,8 @@ export type CollectionsState = {
   addTracks(collectionId: string, tracks: NewTrack[]): Promise<boolean>;
   /**
    * Add tracks to a collection in place of those it holds, which go to Recently deleted, resolving
-   * whether they were saved. The notice's Undo takes the new ones out and brings the others back.
+   * whether they were saved. The notice's Undo takes the new ones out and brings the others back,
+   * or does neither when they no longer fit.
    */
   replaceTracks(collectionId: string, tracks: NewTrack[]): Promise<boolean>;
   /**
@@ -635,17 +635,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           const { collection: changed, added, replaced } = answer;
           replace(changed);
           notify(`Replaced the tracks in ${changed.name} with ${tracksLabel(tracks)}`, async () => {
-            // The new ones first, so the old ones fit.
-            const emptied = await client.removeTracks(changed.id, added, { permanently: true });
-            replace(emptied.collection);
-            for (let sent = 0; sent < replaced.length; sent += maxTracksPerRequest) {
-              const trackIds = replaced.slice(sent, sent + maxTracksPerRequest);
-              // In turn, so the last answer, which `replace` leaves shown, has every track.
-              // react-doctor-disable-next-line react-doctor/async-await-in-loop
-              replace(...(await client.restore({ trackIds })).collections);
-            }
+            const undone = await client.undoReplace(changed.id, { added, replaced });
             for (const [id, edit] of refused) edits.set(id, edit);
-            show();
+            replace(undone);
             await refreshTrash();
           });
           await refreshTrash();

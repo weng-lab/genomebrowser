@@ -16,6 +16,7 @@ import {
   type NewTrack,
   type TrackEdit,
   type TrashItemsInput,
+  type UndoReplaceInput,
 } from "./schema";
 
 /**
@@ -92,6 +93,11 @@ export function createCollectionsClient(base = "/api") {
       request(`${collection(id)}/tracks`, replacedTracksSchema, {
         method: "PUT",
         body: { tracks },
+      }),
+    /** Take back a replacement, all of it or, when the old tracks don't fit, none. */
+    undoReplace: (id: string, { added, replaced }: UndoReplaceInput) =>
+      request(`${collection(id)}/tracks/undo-replace`, collectionSchema, {
+        body: { added, replaced },
       }),
     /** Change fields of tracks, all of them or, when one is refused, none. */
     editTracks: (id: string, edits: TrackEdit[]) =>

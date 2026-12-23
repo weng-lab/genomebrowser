@@ -200,7 +200,22 @@ function installCollectionsServer(collections: Collection[]) {
       return answer;
     }
     const [, id, action] =
-      /^\/api\/collections\/([^/]+)(?:\/tracks\/(remove|copy|move))?$/.exec(path) ?? [];
+      /^\/api\/collections\/([^/]+)(?:\/tracks\/(remove|copy|move|undo-replace))?$/.exec(path) ??
+      [];
+    if (action === "undo-replace") {
+      const { added, replaced } = body as { added: string[]; replaced: string[] };
+      const returning = trash.tracks.filter(({ track }) => replaced.includes(track.id));
+      trash.tracks = trash.tracks.filter((each) => !returning.includes(each));
+      return json(
+        update(id, (each) => ({
+          ...each,
+          tracks: [
+            ...returning.map(({ track }) => track),
+            ...each.tracks.filter((track) => !added.includes(track.id)),
+          ],
+        })),
+      );
+    }
     if (action === "copy" || action === "move") {
       const { to, trackIds } = body as { to: string; trackIds: string[] };
       const moving = action === "move";
@@ -516,8 +531,8 @@ describe("collections store", () => {
   });
 
   it("replaces a collection's tracks, and Undo brings them all back, with the edits they had", async () => {
-    // More tracks than one request can restore, the first with an edit still on its way and the
-    // second with one the server refused.
+    // More tracks than one request can add, the first with an edit still on its way and the second
+    // with one the server refused.
     const many = Array.from({ length: 450 }, (_, index) =>
       track(crypto.randomUUID(), `Track ${index}`),
     );
@@ -558,7 +573,6 @@ describe("collections store", () => {
     });
     // The new track is gone for good, and the refused edit can still be saved.
     expect(server.trash.tracks).toEqual([]);
-    expect(server.removals.map(({ permanently }) => permanently)).toEqual([true]);
     await retryEdits([refused.id]);
     expect(store.getState().edits).toEqual({});
   });

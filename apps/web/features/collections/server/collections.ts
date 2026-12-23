@@ -37,6 +37,7 @@ import {
   transferTracksInputSchema,
   trashDays,
   trashItemsInputSchema,
+  undoReplaceInputSchema,
   type AddedTracks,
   type AddTracksInput,
   type BuiltIn,
@@ -54,6 +55,7 @@ import {
   type TrackEntry,
   type Trash,
   type TrashItemsInput,
+  type UndoReplaceInput,
 } from "../schema";
 import { applyTrackChange } from "../trackChanges";
 import { collectionTracksTable, collectionsTable } from "./table";
@@ -85,6 +87,11 @@ export type Collections = {
    * transaction.
    */
   replaceTracks(id: string, input: AddTracksInput): Promise<ReplacedTracks>;
+  /**
+   * Take back a replacement, in one transaction: delete for good the tracks it added and bring back
+   * those it replaced. Ones no longer in the collection, or in Recently deleted, are ignored.
+   */
+  undoReplace(id: string, input: UndoReplaceInput): Promise<Collection>;
   /**
    * Change fields of tracks, in one transaction. Their other fields, IDs, and places stay. Every
    * track must be in the collection, and stay within the limits on one track.
@@ -160,10 +167,19 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
 
 const notFound = () => new CollectionsError("NOT_FOUND", "Collection not found");
 
+/**
+ * A collection's name. The app names the built-in ones, whatever is stored: an app version from
+ * before they had these names, sharing the database, stores others and lets users change them.
+ */
+const collectionName = sql<string>`case
+  when ${collectionsTable.isDefault} then ${builtInNames.customTracks}
+  when ${collectionsTable.startsSessions} then ${builtInNames.defaultTracks}
+  else ${collectionsTable.name}
+end`;
 const collectionColumns = {
   id: collectionsTable.id,
   assembly: collectionsTable.assembly,
-  name: collectionsTable.name,
+  name: collectionName,
   builtIn: sql<BuiltIn | null>`case
     when ${collectionsTable.isDefault} then 'customTracks'
     when ${collectionsTable.startsSessions} then 'defaultTracks'
@@ -531,6 +547,30 @@ export function createCollections({
       });
     },
 
+    async undoReplace(id, input) {
+      const owner = await actingUser();
+      const { added, replaced } = parse(undoReplaceInputSchema, input);
+      return db.transaction(async (tx) => {
+        const collection = await lockCollection(tx, owner, id);
+        const named = (trackIds: string[]) =>
+          and(
+            eq(collectionTracksTable.collectionId, id),
+            inArray(collectionTracksTable.id, trackIds),
+          );
+        await tx.delete(collectionTracksTable).where(and(named(added), liveTrack));
+        const held = await countTracks(tx, id);
+        // Between the two, so `held` counts neither the new tracks nor the old ones.
+        // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+        const restored = await tx
+          .update(collectionTracksTable)
+          .set({ deletedAt: null })
+          .where(and(named(replaced), isNotNull(collectionTracksTable.deletedAt)))
+          .returning({ id: collectionTracksTable.id });
+        roomForTracks(collection, held, restored.length);
+        return touch(tx, id);
+      });
+    },
+
     async editTracks(id, input) {
       const owner = await actingUser();
       const { edits } = parse(editTracksInputSchema, input);
@@ -631,7 +671,7 @@ export function createCollections({
         db
           .select({
             id: collectionsTable.id,
-            name: collectionsTable.name,
+            name: collectionName,
             deletedAt: collectionsTable.deletedAt,
             // The tracks that come back with it, not those removed on their own before. Written
             // out, as Drizzle leaves the outer column unqualified inside a subquery.
@@ -648,7 +688,7 @@ export function createCollections({
           .select({
             id: collectionTracksTable.id,
             collectionId: collectionTracksTable.collectionId,
-            collectionName: collectionsTable.name,
+            collectionName,
             entry: collectionTracksTable.entry,
             deletedAt: collectionTracksTable.deletedAt,
           })

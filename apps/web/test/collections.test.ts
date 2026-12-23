@@ -331,6 +331,25 @@ describe.skipIf(!testServerUrl)("collections", () => {
       expect(titles((await builtIn(alice(), "defaultTracks")).tracks)).toEqual(startingTitles);
     });
 
+    it("keeps their names whatever an older app version sharing the database stored", async () => {
+      // As that version makes the default collection, which its user can also rename.
+      await db.insert(collectionsTable).values({
+        owner: "user_alice",
+        assembly: "hg38",
+        name: "Default collection",
+        isDefault: true,
+      });
+      const { id, name } = await builtIn(alice(), "customTracks");
+      expect(name).toBe("My custom tracks");
+
+      const { collection, added } = await alice().addTracks(id, { tracks: [track("Liver")] });
+      expect(collection.name).toBe("My custom tracks");
+      await alice().removeTracks(id, { trackIds: added });
+      expect((await alice().trash("hg38")).tracks).toMatchObject([
+        { collectionName: "My custom tracks" },
+      ]);
+    });
+
     it("holds in Default tracks only what a new session has room for, however tracks arrive", async () => {
       const { id, tracks } = await builtIn(alice(), "defaultTracks");
       const batch = (length: number) =>
@@ -373,7 +392,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
     });
   });
 
-  it("replaces a collection's tracks, counting only the new ones, and restores them in their order", async () => {
+  it("replaces a collection's tracks, counting only the new ones, and undoes it, restoring them in their order", async () => {
     const { id, tracks } = await builtIn(alice(), "defaultTracks");
     const fill = Array.from({ length: maxDefaultTracks }, (_, index) => track(`Track ${index}`));
 
@@ -385,11 +404,28 @@ describe.skipIf(!testServerUrl)("collections", () => {
       tracks.map((each) => each.id),
     );
 
-    // As Undo does: the new ones go for good first, so the old ones fit.
-    await alice().removeTracks(id, { trackIds: added, permanently: true });
-    await alice().restore({ trackIds: replaced });
+    // The new ones go for good.
+    expect((await alice().undoReplace(id, { added, replaced })).tracks).toEqual(tracks);
     expect((await builtIn(alice(), "defaultTracks")).tracks).toEqual(tracks);
     expect(await alice().trash("hg38")).toEqual({ collections: [], tracks: [] });
+  });
+
+  it("undoes none of a replacement when tracks added since leave the old ones no room", async () => {
+    const { id, tracks } = await builtIn(alice(), "defaultTracks");
+    const { added, replaced } = await alice().replaceTracks(id, { tracks: [track("Liver")] });
+    // As an agent can. With the new track gone, there's room for one of the two old ones.
+    const since = Array.from({ length: maxDefaultTracks - 1 }, (_, index) =>
+      track(`Track ${index}`),
+    );
+    const { collection: full } = await alice().addTracks(id, { tracks: since });
+
+    await expect(alice().undoReplace(id, { added, replaced })).rejects.toMatchObject({
+      code: "LIMIT",
+    });
+    expect((await builtIn(alice(), "defaultTracks")).tracks).toEqual(full.tracks);
+    expect((await alice().trash("hg38")).tracks.map((each) => each.id).toSorted()).toEqual(
+      tracks.map((each) => each.id).toSorted(),
+    );
   });
 
   it("copies and moves tracks to the end of another collection; a move keeps their IDs", async () => {
@@ -470,6 +506,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
       () => bob().remove(mine.id),
       () => bob().addTracks(mine.id, { tracks: [track("Kidney")] }),
       () => bob().replaceTracks(mine.id, { tracks: [track("Kidney")] }),
+      () => bob().undoReplace(mine.id, { added: [liver], replaced: [] }),
       () => bob().editTracks(mine.id, { edits: [edit(liver, { base: { title: "Taken" } })] }),
       () => bob().removeTracks(mine.id, { trackIds: [liver] }),
       () => bob().copyTracks(mine.id, { to: other.id, trackIds: [liver] }),
