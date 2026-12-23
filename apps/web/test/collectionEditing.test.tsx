@@ -35,6 +35,7 @@ afterEach(() => {
   container?.remove();
   root = undefined;
   container = undefined;
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -160,6 +161,8 @@ it("saves edits made in quick succession together, sending only what changed, wi
     "Files",
   ]);
 
+  // The pause before saving passes only while the test waits, however slow the machine is.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await editCell(0, "title", "Liver ATAC");
   await chooseInCell(1, "display", "dense");
   await editCell(0, "metadata:Assay", "ATAC-seq");
