@@ -108,8 +108,8 @@ export function useCollectionEdits(collectionId: string, tracks: readonly TrackR
       queue(
         (signal) => checkRequestFiles(switchRequest(entry, type), { ...context, signal }),
         signal,
-      ).then(
-        (checked) => {
+      )
+        .then((checked) => {
           if (signal.aborted) return;
           if (!checked.ok) {
             showTypeChange(id, { type, failure: checked });
@@ -124,13 +124,13 @@ export function useCollectionEdits(collectionId: string, tracks: readonly TrackR
             return switchEntry(current, checked.files, types.get(type));
           });
           showTypeChange(id, undefined);
-        },
-        (reason: unknown) => {
+        })
+        // The check failing to run, or the change failing once it has.
+        .catch((reason: unknown) => {
           if (signal.aborted) return;
-          const error = `The file could not be checked: ${String(reason)}`;
+          const error = `The type could not be changed: ${String(reason)}`;
           showTypeChange(id, { type, failure: { ok: false, code: "CHECK_FAILED", error } });
-        },
-      );
+        });
     },
     [assembly, collectionId, editTracks, queue, dropTypeChange, showTypeChange],
   );

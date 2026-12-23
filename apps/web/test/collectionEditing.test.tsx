@@ -6,6 +6,7 @@ import type { TrackMetadata } from "@weng-lab/genomebrowser";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { trackModule } from "../features/browser/trackModules";
 import type { TrackEntry } from "../features/collections/schema";
 import { button, click, enter, field, leave, menuItem, press } from "./domInput";
 import { installSessionServer, type SessionServer } from "./sessionServer";
@@ -464,6 +465,21 @@ it("leaves a track's type as it was when its file's host never answers", async (
   await act(async () => vi.advanceTimersByTimeAsync(30_000));
   await vi.waitFor(() => expect(titles()).toEqual(["peaksType not changed"]));
   expect(saved(0)).toEqual(regions("peaks"));
+});
+
+it("says a track's type didn't change when making the new track fails after its file is checked", async () => {
+  server.files.set(`${host}/peaks.bb`, bigBedWithColumns(10, 9));
+  await openCollection([regions("peaks")]);
+  vi.spyOn(trackModule("ccre-bigbed")!, "create").mockImplementation(() => {
+    throw new Error("No such track");
+  });
+  await chooseInCell(0, "type", "cCREs");
+  await vi.waitFor(() => expect(titles()).toEqual(["peaksType not changed"]));
+  await openPanel(0);
+  expect(panel().querySelector('[role="alert"]')?.textContent).toContain("No such track");
+  await click(button("Revert", panel()));
+  expect(titles()).toEqual(["peaks"]);
+  expect(server.trackEdits).toEqual([]);
 });
 
 it("moves and copies no track while its type was refused", async () => {
