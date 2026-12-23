@@ -203,9 +203,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   /** Changes of order the server hasn't answered, oldest first, shown over what it has. */
   const reorders = new Set<Reorder>();
   /**
-   * The save of edits or of an order on its way for each collection, the Undo of one, or the
-   * removal of tracks. Those made meanwhile wait for it, so an older answer never shows over a
-   * newer one, such as with a track removed since.
+   * The save of edits or of an order on its way for each collection, its deletion or that of some
+   * of its tracks, or the Undo of any of them. Those made meanwhile wait for it, so an older answer
+   * never shows over a newer one, such as with a track removed since.
    */
   const saves = new Map<string, Promise<void>>();
   /** Takes back what the notice reports, resolving what to report then, or "Restored". */
@@ -498,7 +498,7 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
         );
         let restoring: TrashItems;
         if (deleting.kind === "collection") {
-          await client.remove(deleting.id);
+          await inTurn(collectionId, () => client.remove(collectionId));
           collections = collections.filter(({ id }) => id !== deleting.id);
           restoring = { collectionIds: [deleting.id] };
         } else {
@@ -522,7 +522,9 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           message,
           restorable
             ? async () => {
-                const { collections: restored } = await client.restore(restoring);
+                const { collections: restored } = await inTurn(collectionId, () =>
+                  client.restore(restoring),
+                );
                 for (const [id, edit] of refused) edits.set(id, edit);
                 replace(...restored);
                 await refreshTrash();

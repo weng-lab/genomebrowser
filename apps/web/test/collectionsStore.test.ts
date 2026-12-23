@@ -56,8 +56,8 @@ const defaultTracks: Collection = {
 
 // The collections routes in memory, as far as these tests use them. Deleted collections and
 // removed tracks wait in `trash` until restored or deleted forever; each removal is recorded with
-// whether it was permanent. `holdRemoval` holds the removal of a track, before the server makes it,
-// until the function it returns is called. `holdList` holds the answer to the next
+// whether it was permanent. `holdRemoval` holds the removal of a track, or the deletion of a
+// collection, before the server makes it, until the function it returns is called. `holdList` holds the answer to the next
 // listing the same way; it lists the collections as they were when it was asked for. `lists`
 // counts listings, and `failLists` answers every later one with an error of that status.
 // `holdTrash`, `trashLists`, and `failTrash` do the same for Recently deleted's listings.
@@ -72,7 +72,7 @@ function installCollectionsServer(collections: Collection[]) {
   let trashLists = 0;
   let failingTrash = false;
   let heldTrash: Promise<void> | undefined;
-  let held: { trackId: string; answer: Promise<void> } | undefined;
+  let held: { id: string; answer: Promise<void> } | undefined;
   let heldList: Promise<void> | undefined;
   const editRequests: TrackEdit[][] = [];
   /** What each reorder was asked for, and how the next is answered, as for edits. */
@@ -215,6 +215,8 @@ function installCollectionsServer(collections: Collection[]) {
       reorderAnswer = {};
       if (waiting) await waiting;
       if (refused) return new Response(JSON.stringify({ message: "Unavailable" }), { status: 503 });
+      if (!collections.some((each) => each.id === id))
+        return new Response(JSON.stringify({ message: "Not found" }), { status: 404 });
       const answer = json(
         update(id, (each) => {
           const ids = each.tracks.map((track) => track.id);
@@ -257,7 +259,7 @@ function installCollectionsServer(collections: Collection[]) {
       const ids = body.trackIds as string[];
       const permanently = body.permanently === true;
       removals.push(...ids.map((each) => ({ id: each, permanently })));
-      if (held && ids.includes(held.trackId)) await held.answer;
+      if (held && ids.includes(held.id)) await held.answer;
       const before = collections.find((each) => each.id === id)!.tracks;
       if (!permanently)
         for (const [index, track] of before.entries())
@@ -273,6 +275,7 @@ function installCollectionsServer(collections: Collection[]) {
     }
     if (id && init.method === "DELETE") {
       removals.push({ id, permanently: false });
+      if (held?.id === id) await held.answer;
       trash.collections.push(collections.find((each) => each.id === id)!);
       collections = collections.filter((each) => each.id !== id);
       return new Response(null, { status: 204 });
@@ -328,9 +331,9 @@ function installCollectionsServer(collections: Collection[]) {
       heldTrash = answer;
       return release;
     },
-    holdRemoval(trackId: string) {
+    holdRemoval(id: string) {
       const { answer, release } = hold();
-      held = { trackId, answer };
+      held = { id, answer };
       return release;
     },
     holdList() {
@@ -688,6 +691,36 @@ describe("collections store", () => {
       answerMove();
       await moving;
       expect(shown()).toEqual(moved);
+    });
+
+    it("keeps a collection deleted when a move's Undo reaches the server before the deletion", async () => {
+      const { store } = await open();
+      await store.getState().reorderTracks(study.id, [liver.id], "end");
+      const remove = server.holdRemoval(study.id);
+      const answerUndo = server.holdReorderAnswer();
+      const deleting = store.getState().deleteCollection(study.id);
+      await vi.waitFor(() => expect(server.removals).toHaveLength(1));
+      const undoing = store.getState().undo();
+      remove();
+      await deleting;
+      answerUndo();
+      await undoing;
+      expect(store.getState().collections).toEqual([]);
+    });
+
+    it("keeps a track that Undo restores while a move is on its way", async () => {
+      const { store, shown } = await open();
+      await store.getState().removeTracks(study.id, [kidney.id]);
+      const answerMove = server.holdReorderAnswer();
+      const moving = store.getState().reorderTracks(study.id, [liver.id], "end");
+      const undoing = store.getState().undo();
+      // Time for the server to answer the Undo, if it was sent.
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve);
+      });
+      answerMove();
+      await Promise.all([moving, undoing]);
+      expect(shown()).toContain("Kidney peaks");
     });
 
     it("saves a whole order, after which come tracks another tab added, and Undo brings the old one back", async () => {
