@@ -215,6 +215,8 @@ function saveBlocked(
   status: CollectionsState["status"],
 ) {
   if (status === "signed-out") return "Sign in to save tracks to a collection";
+  if (status === "unavailable") return "Your collections couldn’t be loaded";
+  if (status !== "ready") return "Loading your collections";
   if (!session) return "Open a session to save its tracks";
   if (tracks && tracks.files.size === 0) return "The session has no tracks to save";
   return undefined;
@@ -507,8 +509,6 @@ function MineTab({ lists, card, onTab, onClear }: TabProps) {
     );
   if (searching && mine.length === 0)
     return <NoMatches lists={lists} tab="mine" onTab={onTab} onClear={onClear} />;
-  if (mine.length === 0)
-    return <PanelMessage message="No collections yet. Save the session’s tracks to start one." />;
   return <CardList>{mine.map(card)}</CardList>;
 }
 

@@ -16,11 +16,17 @@ let session: ReturnType<typeof createSession>;
 let stop: () => void;
 let shown: (string | undefined)[];
 
+async function startStores(assembly: string) {
+  const stores = createStores(assembly);
+  return stores && { stores };
+}
+
 function start() {
   shown = [];
   session = createSession({
     transport: createSessionTransport(),
     createStores,
+    startStores,
     navigation: { show: (id) => shown.push(id) },
   });
   stop = session.start();
@@ -1117,6 +1123,7 @@ function otherTab() {
   const tab = createSession({
     transport: createSessionTransport(),
     createStores,
+    startStores,
     navigation: { show() {} },
   });
   const stopTab = tab.start();

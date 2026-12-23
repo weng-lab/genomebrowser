@@ -8,6 +8,7 @@ import {
   emptiedTrashSchema,
   movedTracksSchema,
   removedTracksSchema,
+  replacedTracksSchema,
   restoredSchema,
   trashSchema,
   type CollectionsErrorCode,
@@ -15,6 +16,7 @@ import {
   type NewTrack,
   type TrackEdit,
   type TrashItemsInput,
+  type UndoReplaceInput,
 } from "./schema";
 
 /**
@@ -86,9 +88,17 @@ export function createCollectionsClient(base = "/api") {
     remove: (id: string) => request(collection(id), z.null(), { method: "DELETE" }),
     addTracks: (id: string, tracks: NewTrack[]) =>
       request(`${collection(id)}/tracks`, addedTracksSchema, { body: { tracks } }),
-    /** Add tracks to the assembly's default collection, created on first use. */
-    saveTracks: (assembly: string, tracks: NewTrack[]) =>
-      request("/collections/default/tracks", addedTracksSchema, { body: { assembly, tracks } }),
+    /** Add tracks in place of those a collection holds, which go to Recently deleted. */
+    replaceTracks: (id: string, tracks: NewTrack[]) =>
+      request(`${collection(id)}/tracks`, replacedTracksSchema, {
+        method: "PUT",
+        body: { tracks },
+      }),
+    /** Take back a replacement, all of it or, when the old tracks don't fit, none. */
+    undoReplace: (id: string, { added, replaced }: UndoReplaceInput) =>
+      request(`${collection(id)}/tracks/undo-replace`, collectionSchema, {
+        body: { added, replaced },
+      }),
     /** Change fields of tracks, all of them or, when one is refused, none. */
     editTracks: (id: string, edits: TrackEdit[]) =>
       request(`${collection(id)}/tracks`, collectionSchema, { method: "PATCH", body: { edits } }),

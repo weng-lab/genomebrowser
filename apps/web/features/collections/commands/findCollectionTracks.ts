@@ -2,6 +2,7 @@ import { z } from "zod";
 import { metadataValueSchema } from "../../browser/commands/trackMetadataSchema";
 import { trackUrls } from "../../browser/trackUrls";
 import { libraryCollections } from "../library";
+import { builtInLast } from "../schema";
 import { maxListedValues, searchTracks, summarizeFields, type SearchedTrack } from "../search";
 import { trackFile } from "../trackFile";
 import { defineAccountCommand } from "./define";
@@ -96,7 +97,7 @@ export const findCollectionTracks = defineAccountCommand({
         ? []
         : (await collections())
             .filter(({ id }) => collectionId === undefined || id === collectionId)
-            .toSorted((a, b) => Number(a.isDefault) - Number(b.isDefault));
+            .toSorted(builtInLast);
     if (collectionId !== undefined && mine.length === 0 && library.length === 0) {
       return {
         ok: false,

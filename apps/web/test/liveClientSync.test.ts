@@ -45,6 +45,7 @@ function openClient() {
   const session = createSession({
     transport: createSessionTransport(),
     createStores,
+    startStores: async (assembly) => ({ stores: createStores(assembly)! }),
     navigation: { show() {} },
   });
   cleanups.push(session.start());

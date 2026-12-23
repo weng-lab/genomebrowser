@@ -4,10 +4,12 @@ import { snapshotTrackSchema, upgradePreviewBigWig } from "../browser/snapshot.t
 import { maxTrackMetadataBytes, metadataBytes } from "../browser/trackMetadata.ts";
 
 // The limits of one account's collections. Change them here.
-/** The most collections an account keeps, across assemblies. */
+/** The most collections an account keeps, across assemblies, besides the built-in ones. */
 export const maxCollections = 50;
-/** The most tracks one collection holds. */
+/** The most tracks one collection holds, other than Default tracks. */
 export const maxCollectionTracks = 500;
+/** The most tracks Default tracks holds: as many as a new session has room for below its ruler. */
+export const maxDefaultTracks = maxSessionTracks - 1;
 /** The most tracks one request adds or names. */
 export const maxTracksPerRequest = 200;
 /**
@@ -19,8 +21,17 @@ export const maxAccountTrackBytes = 10 * maxSessionBytes;
 /** How long deleted collections and tracks wait in Recently deleted before they're purged. */
 export const trashDays = 30;
 
-/** The name the default collection starts with. Users can rename it. */
-export const defaultCollectionName = "Default collection";
+/**
+ * The collections every account has for each assembly, which can't be renamed or deleted, in the
+ * order they're listed after the user's own. `customTracks` gets the tracks an agent saves without
+ * naming a collection; `defaultTracks` holds the tracks new sessions start with, as copies.
+ */
+export const builtInSchema = z.enum(["customTracks", "defaultTracks"]);
+export type BuiltIn = z.infer<typeof builtInSchema>;
+export const builtInNames: Record<BuiltIn, string> = {
+  customTracks: "My custom tracks",
+  defaultTracks: "Default tracks",
+};
 
 /**
  * A track as a collection holds it, as a recipe: its type, display settings, configuration, and
@@ -73,20 +84,29 @@ export const collectionTrackSchema = z.strictObject({
 });
 export type CollectionTrack = z.infer<typeof collectionTrackSchema>;
 
-/**
- * One of the acting user's collections, with its tracks in the order they were added. The
- * default collection gets the tracks a save puts in no named collection.
- */
+/** One of the acting user's collections, with its tracks in the order they were added. */
 export const collectionSchema = z.strictObject({
   id: collectionIdSchema,
   assembly: z.string(),
   name: z.string(),
-  isDefault: z.boolean(),
+  /** Which built-in collection it is, or null for one the user made. */
+  builtIn: builtInSchema.nullable(),
   tracks: z.array(collectionTrackSchema),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });
 export type Collection = z.infer<typeof collectionSchema>;
+
+/** The most tracks a collection holds. */
+export const trackLimit = ({ builtIn }: Pick<Collection, "builtIn">) =>
+  builtIn === "defaultTracks" ? maxDefaultTracks : maxCollectionTracks;
+
+/** Compares collections to list the built-in ones last, in their own order. */
+export function builtInLast(a: Pick<Collection, "builtIn">, b: Pick<Collection, "builtIn">) {
+  const place = ({ builtIn }: Pick<Collection, "builtIn">) =>
+    builtIn === null ? -1 : builtInSchema.options.indexOf(builtIn);
+  return place(a) - place(b);
+}
 
 /** The acting user's collections for one assembly, oldest first. */
 export const collectionsOverviewSchema = z.strictObject({
@@ -118,13 +138,6 @@ export const renameCollectionInputSchema = z.strictObject({ name: collectionName
 
 export const addTracksInputSchema = z.strictObject({ tracks: newTracksSchema });
 export type AddTracksInput = z.input<typeof addTracksInputSchema>;
-
-/** Tracks saved without naming a collection, which go to the assembly's default collection. */
-export const saveTracksInputSchema = z.strictObject({
-  assembly: assemblySchema,
-  tracks: newTracksSchema,
-});
-export type SaveTracksInput = z.input<typeof saveTracksInputSchema>;
 
 /** Fields to add or replace in a record, and names of fields to remove. The others stay. */
 const fieldChangesSchema = <Value extends z.ZodType>(value: Value) =>
@@ -192,6 +205,20 @@ export const addedTracksSchema = z.strictObject({
   added: z.array(z.string()),
 });
 export type AddedTracks = z.infer<typeof addedTracksSchema>;
+
+/**
+ * A collection after new tracks took the place of those it held, with the IDs of the new ones and
+ * of the replaced ones, which are in Recently deleted.
+ */
+export const replacedTracksSchema = addedTracksSchema.extend({ replaced: z.array(z.string()) });
+export type ReplacedTracks = z.infer<typeof replacedTracksSchema>;
+
+/** A replacement to take back, by the IDs of the tracks it added and of those it replaced. */
+export const undoReplaceInputSchema = z.strictObject({
+  added: trackIdsSchema,
+  replaced: z.array(collectionTrackIdSchema).max(maxCollectionTracks),
+});
+export type UndoReplaceInput = z.input<typeof undoReplaceInputSchema>;
 
 /** Deleted collections and tracks, by ID, to restore or delete forever. */
 export const trashItemsInputSchema = z

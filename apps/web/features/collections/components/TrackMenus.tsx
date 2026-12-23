@@ -6,14 +6,14 @@ import Divider from "@mui/material/Divider";
 import { useState } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { useCollections } from "../CollectionsProvider";
-import { defaultCollectionName, type NewTrack } from "../schema";
+import type { NewTrack } from "../schema";
 import { addLabel, type SessionTracks } from "../sessionTracks";
 import type { TrackRow } from "../views";
 
 type Anchor = HTMLElement | null;
 
-/** Where tracks go: one of the user's collections, the default one before it exists, or a new one. */
-export type Target = { kind: "collection"; id: string } | { kind: "default" } | { kind: "new" };
+/** Where tracks go: one of the user's collections, or a new one. */
+export type Target = { kind: "collection"; id: string } | { kind: "new" };
 
 /**
  * Copying, moving, and removing tracks listed in `sourceId`, the user's collection the page
@@ -34,9 +34,9 @@ export function useTrackActions(
     copy(rows: readonly TrackRow[], target: Target) {
       if (target.kind === "new") return onNewCollection(copies(rows));
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-      void (target.kind === "collection" && sourceId
+      void (sourceId
         ? copyTracks(sourceId, target.id, ids(rows))
-        : addTracks(target.kind === "collection" ? target.id : undefined, copies(rows)));
+        : addTracks(target.id, copies(rows)));
     },
     move(rows: readonly TrackRow[], targetId: string) {
       // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
@@ -53,7 +53,7 @@ export type TrackActions = ReturnType<typeof useTrackActions>;
 
 type TargetMenuProps = {
   anchor: Anchor;
-  /** Copy offers the default collection before it exists, and a new collection. */
+  /** Copy offers a new collection too. */
   mode: "copy" | "move";
   /** The collection the tracks are in, which is not a target. */
   sourceId: string | undefined;
@@ -73,7 +73,6 @@ export function TargetMenu({
 }: TargetMenuProps) {
   const collections = useCollections((state) => state.collections);
   const targets = collections.filter(({ id }) => id !== sourceId);
-  const offerDefault = mode === "copy" && !collections.some(({ isDefault }) => isDefault);
   // Choosing a target closes the menu first, through the surface's onClose.
   return (
     <MenuSurface
@@ -83,15 +82,9 @@ export function TargetMenu({
       label={mode === "copy" ? "Copy to" : "Move to"}
       placement={placement}
     >
-      {offerDefault && (
-        <MenuAction label={defaultCollectionName} onClick={() => onPick({ kind: "default" })} />
-      )}
       {targets.map(({ id, name }) => (
         <MenuAction key={id} label={name} onClick={() => onPick({ kind: "collection", id })} />
       ))}
-      {mode === "move" && targets.length === 0 && (
-        <MenuAction disabled label="No other collections yet." onClick={() => {}} />
-      )}
       {mode === "copy" && [
         <Divider key="divider" />,
         <MenuAction

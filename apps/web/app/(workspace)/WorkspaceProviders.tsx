@@ -9,6 +9,7 @@ import {
   useRefreshCollections,
 } from "../../features/collections/CollectionsProvider";
 import { findLibraryOnlyTrack } from "../../features/collections/libraryOnlyTracks";
+import { addDefaultTracks } from "../../features/collections/loadDefaultTracks";
 import { useBrowserCommandRunner } from "../../features/browser/useBrowserCommandRunner";
 import { SessionProvider, useSession } from "../../features/sessions/SessionProvider";
 import { WorkspaceSkeleton } from "../../shared/workspace/WorkspaceSkeleton";
@@ -42,7 +43,7 @@ export function WorkspaceProviders({ children }: { children: ReactNode }) {
   if (!isLoaded) return <WorkspaceSkeleton />;
   // Never let one account's open session, list, or pending saves reach another account.
   return (
-    <SessionProvider key={userId ?? "signed-out"}>
+    <SessionProvider key={userId ?? "signed-out"} addStartingTracks={addDefaultTracks}>
       <CollectionsProvider>
         <AgentCollectionChanges />
         <BrowserSvgProvider>

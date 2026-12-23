@@ -66,12 +66,7 @@ export function createCollectionsAccountApp({
     createCollection: (name, tracks) =>
       change(() => collections.create({ assembly, name, ...(tracks && { tracks }) })),
     renameCollection: (id, name) => change(() => collections.rename(id, { name })),
-    addTracks: (id, tracks) =>
-      change(() =>
-        id === undefined
-          ? collections.saveTracks({ assembly, tracks })
-          : collections.addTracks(id, { tracks }),
-      ),
+    addTracks: (id, tracks) => change(() => collections.addTracks(id, { tracks })),
     moveTracks: (from, to, trackIds) =>
       change(() => collections.moveTracks(from, { to, trackIds })),
     deleteCollection: (id) => change(() => collections.remove(id)),

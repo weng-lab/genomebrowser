@@ -249,7 +249,7 @@ it("checks each pasted track at once, keeping rows in place, and adds the ready 
       config: expect.objectContaining({ url: `${host}/found.bw` }),
     }),
   ]);
-  expect(server.collections).toEqual([]);
+  expect(server.builtInTitles("customTracks")).toEqual([]);
 });
 
 it("adds the ready rows only, leaving out those that need attention", async () => {
@@ -1040,13 +1040,17 @@ it("reads the first sheet of an uploaded Excel workbook, taking each formula's l
 });
 
 /** A collection of the signed-in user's, holding tracks of `urls`' BigWig files. */
-function collection(name: string, urls: string[], isDefault = false): Collection {
+function collection(
+  name: string,
+  urls: string[],
+  builtIn: Collection["builtIn"] = null,
+): Collection {
   const now = new Date();
   return {
     id: crypto.randomUUID(),
     assembly: "hg38",
     name,
-    isDefault,
+    builtIn,
     tracks: urls.map((url) => ({
       id: crypto.randomUUID(),
       entry: {
@@ -1069,7 +1073,7 @@ it("saves to the collection it's opened from, leaving out files it has, and can 
   server.files.set(`${host}/a.bw`, bigWig);
   server.files.set(`${host}/b.bw`, bigWig);
   const study = collection("Liver study", [`${host}/a.bw`]);
-  server.collections = [study, collection("Default collection", [], true)];
+  server.collections = [study, collection("My custom tracks", [], "customTracks")];
   await act(async () => root!.render(<WorkspaceApp />));
   await vi.waitFor(() => expect(document.querySelector("h1")?.textContent).toBe("Session"));
   await click(document.querySelector('nav a[aria-label="Collections"]'));
@@ -1100,6 +1104,18 @@ it("saves to the collection it's opened from, leaving out files it has, and can 
   await vi.waitFor(() => expect(added().map(({ base }) => base.title)).toEqual(["a", "b"]));
 });
 
+it("adds a file given twice as two tracks, to the session and a collection alike", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  await openDialog();
+  await review(`${host}/a.bw\n${host}/a.bw`);
+  await click(button("Continue with 2 tracks"));
+  await click(checkbox("Save to a collection"));
+  expect(dialog()!.textContent).not.toContain("left out");
+  await click(button("Add 2 tracks"));
+  await vi.waitFor(() => expect(server.builtInTitles("customTracks")).toEqual(["a", "a"]));
+  await vi.waitFor(() => expect(added().map(({ base }) => base.title)).toEqual(["a", "a"]));
+});
+
 it("saves to a new collection, named in the last step", async () => {
   server.files.set(`${host}/a.bw`, bigWig);
   await openDialog();
@@ -1115,7 +1131,7 @@ it("saves to a new collection, named in the last step", async () => {
   await vi.waitFor(() => expect(dialog()).toBeNull());
 
   await vi.waitFor(() =>
-    expect(server.collections.map(({ name, tracks }) => [name, tracks.length])).toEqual([
+    expect(server.ownCollections().map(({ name, tracks }) => [name, tracks.length])).toEqual([
       ["Signals", 1],
     ]),
   );
@@ -1123,9 +1139,9 @@ it("saves to a new collection, named in the last step", async () => {
   expect(added()).toEqual([]);
 });
 
-it("chooses the default collection once the collections load, as when they're slow", async () => {
+it("chooses My custom tracks once the collections load, as when they're slow", async () => {
   server.files.set(`${host}/a.bw`, bigWig);
-  server.collections = [collection("Liver study", []), collection("My tracks", [], true)];
+  server.collections = [collection("Liver study", [])];
   const answer = globalThis.fetch;
   const loading = Promise.withResolvers<void>();
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1141,13 +1157,13 @@ it("chooses the default collection once the collections load, as when they're sl
   await act(async () => loading.resolve());
   await vi.waitFor(() => expect(checkbox("Save to a collection").disabled).toBe(false));
   await click(checkbox("Save to a collection"));
-  expect(dialog()!.querySelector('[role="combobox"]')?.textContent).toBe("My tracks");
+  expect(dialog()!.querySelector('[role="combobox"]')?.textContent).toBe("My custom tracks");
   await click(button("Add 1 track"));
   await vi.waitFor(() => expect(dialog()).toBeNull());
   expect(server.collections.map(({ name, tracks }) => [name, tracks.length])).toEqual(
     expect.arrayContaining([
       ["Liver study", 0],
-      ["My tracks", 1],
+      ["My custom tracks", 1],
     ]),
   );
 });
@@ -1164,14 +1180,12 @@ it("adds nothing and stays open when the session can't take the tracks after all
   await click(button("Add 1 track"));
   expect(load).toHaveBeenCalledOnce();
   expect(dialog()!.textContent).toContain("so nothing was added");
-  expect(server.collections).toEqual([]);
+  expect(server.builtInTitles("customTracks")).toEqual([]);
 
   // Both choices still stand, so adding again reaches both.
   await click(button("Add 1 track"));
   await vi.waitFor(() => expect(dialog()).toBeNull());
-  await vi.waitFor(() =>
-    expect(server.collections.map(({ tracks }) => tracks.length)).toEqual([1]),
-  );
+  await vi.waitFor(() => expect(server.builtInTitles("customTracks")).toHaveLength(1));
   expect(added()).toHaveLength(1);
 });
 
@@ -1183,9 +1197,7 @@ it("saves to the collection again after the session took the tracks but the save
   await click(checkbox("Save to a collection"));
   const answer = globalThis.fetch;
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
-    (input instanceof Request ? input.url : input.toString()).includes(
-      "/api/collections/default/tracks",
-    )
+    (input instanceof Request ? input.url : input.toString()).includes("/tracks")
       ? Promise.reject(new TypeError("Failed to fetch"))
       : answer(input, init),
   );
@@ -1198,8 +1210,6 @@ it("saves to the collection again after the session took the tracks but the save
   vi.stubGlobal("fetch", answer);
   await click(button("Add 1 track"));
   await vi.waitFor(() => expect(dialog()).toBeNull());
-  await vi.waitFor(() =>
-    expect(server.collections.map(({ tracks }) => tracks.length)).toEqual([1]),
-  );
+  await vi.waitFor(() => expect(server.builtInTitles("customTracks")).toHaveLength(1));
   expect(added()).toHaveLength(1);
 });

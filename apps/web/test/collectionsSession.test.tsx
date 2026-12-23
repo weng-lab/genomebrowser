@@ -171,6 +171,43 @@ it("names what it shows in the URL, moving a Library collection to its group's p
   expect(route.pathname()).toBe("/collections");
 });
 
+it("lists the built-in collections after the user's own, and offers no way to rename or delete them", async () => {
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "Zebrafish",
+      builtIn: null,
+      tracks: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  await visitCollections();
+  await treeItem("Default tracks");
+  const names = ["Zebrafish", "My custom tracks", "Default tracks"];
+  const inTree = [...document.querySelectorAll('[role="treeitem"] .MuiTreeItem-label')]
+    .map((label) => names.find((name) => label.textContent.startsWith(name)))
+    .filter(Boolean);
+  expect(inTree).toEqual(names);
+  const menus = () =>
+    [...document.querySelectorAll('button[aria-label^="Actions for collection"]')].map((button) =>
+      button.getAttribute("aria-label"),
+    );
+  await vi.waitFor(() => expect(menus()).toEqual(["Actions for collection Zebrafish"]));
+
+  const line = "New sessions start with the coordinates ruler and these tracks.";
+  await click((await treeItem("My custom tracks")).querySelector(".MuiTreeItem-content"));
+  expect(document.querySelector("main h2")?.textContent).toBe("My custom tracks");
+  expect(menus()).toEqual([]);
+  expect(text()).not.toContain(line);
+  await click((await treeItem("Default tracks")).querySelector(".MuiTreeItem-content"));
+  expect(document.querySelector("main h2")?.textContent).toBe("Default tracks");
+  expect(menus()).toEqual([]);
+  expect(text()).toContain(line);
+  await vi.waitFor(() => expect(() => row(gencode50)).not.toThrow());
+});
+
 it("adds and removes tracks from the In session column, with Undo and Open", async () => {
   const id = await visitWithSession(defaults());
   await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
@@ -233,6 +270,58 @@ it("adds and removes the selected tracks, clearing the selection", async () => {
   await vi.waitFor(() => expect(savedTitles(id)).toEqual(["Coordinates", "Human cCREs"]));
   expect(document.querySelector('[aria-label="Selection"]')).toBeNull();
   expect(text()).toContain("Removed 2 tracks from the session.");
+});
+
+it("adds every selected track, though two show one file, until the session shows that file", async () => {
+  const signal = (title: string, color: string) => ({
+    id: crypto.randomUUID(),
+    entry: {
+      type: "bigwig",
+      base: { title, display: "full", height: 50, color },
+      config: { url: "https://example.org/liver.bw" },
+    },
+  });
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "Liver study",
+      builtIn: null,
+      tracks: [signal("Red liver", "#ff0000"), signal("Blue liver", "#0000ff")],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  const id = await visitWithSession(defaults());
+  await click((await treeItem("Liver study")).querySelector(".MuiTreeItem-content"));
+  await vi.waitFor(() => expect(() => row("Red liver")).not.toThrow());
+  const selectBoth = async () => {
+    await click(checkbox("Red liver"));
+    await click(checkbox("Blue liver"));
+  };
+
+  await selectBoth();
+  expect(barButtons()).toEqual(["Add 2 to session"]);
+  await click(barButton("Add 2 to session"));
+  await vi.waitFor(() =>
+    expect(savedTitles(id)).toEqual([...startingTitles, "Red liver", "Blue liver"]),
+  );
+  expect(text()).toContain("Added 2 tracks.");
+  expect(text()).not.toContain("already in session");
+
+  // The bar counts the tracks it takes, as the question and the notice do.
+  await selectBoth();
+  expect(barButtons()).toEqual(["Remove 2 from session"]);
+  await click(barButton("Remove 2 from session"));
+  await click(dialogButton("Remove 2 tracks"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual(startingTitles));
+
+  // Once the session shows the file, both rows are in it, whichever was added.
+  await click(toggle("Red liver"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual([...startingTitles, "Red liver"]));
+  expect(inSession("Blue liver")).toBe(true);
+  await selectBoth();
+  expect(barButtons()).toEqual(["Remove 1 from session"]);
 });
 
 it("asks before removing a file the session shows in several tracks", async () => {
@@ -344,7 +433,7 @@ it("deletes a collection to Recently deleted, where it can be restored or delete
     id: crypto.randomUUID(),
     assembly: "hg38",
     name,
-    isDefault: false,
+    builtIn: null,
     tracks: [
       {
         id: crypto.randomUUID(),
@@ -394,5 +483,5 @@ it("deletes a collection to Recently deleted, where it can be restored or delete
   await vi.waitFor(() => expect(text()).toContain("Deleted Kidney study forever"));
   expect(text()).toContain("Nothing deleted");
   expect(server.deletedCollections).toEqual([]);
-  expect(server.collections.map(({ name }) => name)).toEqual(["Liver study"]);
+  expect(server.ownCollections().map(({ name }) => name)).toEqual(["Liver study"]);
 });
