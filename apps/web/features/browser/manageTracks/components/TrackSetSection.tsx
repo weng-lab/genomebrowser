@@ -24,6 +24,8 @@ import {
 import { ConfirmDialog } from "../../../../shared/ui/ConfirmDialog";
 import { IconButton } from "../../../../shared/ui/IconButton";
 import { NameAndColor } from "../../../../shared/ui/NameAndColor";
+import { moveDirection, moveShortcuts } from "../trackDrop";
+import { useTrackDrag } from "./TrackDragArea";
 
 type TrackSetSectionProps = {
   trackSet: TrackSet;
@@ -40,12 +42,15 @@ type TrackSetSectionProps = {
   onUngroup: () => void;
   /** Removes the set and every track in it from the session. */
   onRemove: () => void;
+  /** Moves the set one place up (`-1`) or down (`1`) from the keyboard. */
+  onStep: (direction: -1 | 1) => void;
 };
 
 /**
  * A track set in Manage tracks: a gray header whose chevron and name collapse or expand it,
  * then its track count, buttons that hide or show it and pin or unpin it, and its actions. While expanded, its
- * tracks follow, inside an outline that holds them together.
+ * tracks follow, inside an outline that holds them together. Dragging the header, or
+ * Alt+Shift+ArrowUp or ArrowDown on it, moves the set with its tracks, unless it is pinned.
  */
 export function TrackSetSection({
   trackSet,
@@ -55,13 +60,28 @@ export function TrackSetSection({
   children,
   onToggleHidden,
   onTogglePinned,
+  onStep,
   ...actions
 }: TrackSetSectionProps) {
   const theme = useTheme();
   const hidden = !trackSet.visible;
+  const drag = useTrackDrag({ kind: "set", id: trackSet.id }, pinned);
   return (
     <CollapsibleSection
       label={trackSet.title}
+      toggleProps={{
+        ...drag.listeners,
+        ref: drag.ref,
+        "data-drag-set": trackSet.id,
+        "aria-keyshortcuts": pinned ? undefined : moveShortcuts,
+        onKeyDown: (event) => {
+          const direction = moveDirection(event);
+          if (direction === undefined) return;
+          event.preventDefault();
+          onStep(direction);
+        },
+      }}
+      sx={{ opacity: drag.isDragging ? 0.4 : 1 }}
       expanded={expanded}
       onToggle={onToggle}
       tint={theme.palette.action.hover}

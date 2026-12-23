@@ -6,6 +6,7 @@ import Box from "@mui/material/Box";
 import List from "@mui/material/List";
 import {
   getTrackBlocks,
+  type TrackMoveSource,
   type TrackSet,
   type TrackStore,
   type TrackStoreInstance,
@@ -17,6 +18,7 @@ import { rowListSx } from "../../../../shared/ui/rowList";
 import { EmptyState } from "../../../../shared/ui/EmptyState";
 import { SectionHeader } from "../../../../shared/ui/SectionHeader";
 import { StatusSnackbar } from "../../../../shared/ui/StatusSnackbar";
+import { visuallyHidden } from "../../../../shared/ui/theme";
 import { UndoSnackbar } from "../../../../shared/ui/UndoSnackbar";
 import {
   createTrackSet,
@@ -30,7 +32,9 @@ import {
   type RemovedTracks,
   type TrackListResult,
 } from "../trackList";
+import { useTrackMoves } from "../useTrackMoves";
 import { NewTrackSetForm } from "./NewTrackSetForm";
+import { TrackDragArea } from "./TrackDragArea";
 import { TrackRow } from "./TrackRow";
 import { TrackSetSection } from "./TrackSetSection";
 
@@ -69,9 +73,9 @@ const selectLabels = (state: TrackStore) =>
 
 /**
  * The open session's tracks, in browser order, with each track set's tracks under it: sort
- * them, group them in new sets, move them into and out of sets, hide or show and pin or unpin
- * them, open their settings, and remove one or a set from the session, with Undo. Nothing
- * removes every track at once, which would take the ruler too.
+ * them, drag them or a set into a new order or into and out of sets, group them in new sets,
+ * hide or show and pin or unpin them, open their settings, and remove one or a set from the
+ * session, with Undo. Nothing removes every track at once, which would take the ruler too.
  */
 export function ManageTracksPanel({
   trackStore,
@@ -123,6 +127,10 @@ export function ManageTracksPanel({
   // Every track as the list shows it, which focus moves through when rows leave.
   const shownOrder = blocks.flatMap(({ trackIds }) => trackIds);
   const title = (trackId: string) => labels.get(trackId)?.title ?? trackId;
+  const sourceTitle = (source: TrackMoveSource) =>
+    source.kind === "set"
+      ? (trackSets.find(({ id }) => id === source.id)?.title ?? source.id)
+      : title(source.id);
 
   const report = (result: TrackListResult) => {
     if (!result.ok) setFailure({ id: crypto.randomUUID(), message: result.error });
@@ -155,6 +163,13 @@ export function ManageTracksPanel({
       });
     report(restoreTracks(trackStore, last.removed));
   };
+  const { moved, move, step } = useTrackMoves({
+    trackStore,
+    blocks,
+    title: sourceTitle,
+    canChange,
+    report,
+  });
   const closeForm = () => {
     if (form?.kind === "set") form.opener?.focus();
     setForm(null);
@@ -203,6 +218,7 @@ export function ManageTracksPanel({
         report(takeOutOfTrackSet(trackStore, id));
       }}
       onNewSet={(id, opener) => setForm({ kind: "set", trackId: id, opener })}
+      onStep={(id, direction) => step({ kind: "track", id }, direction)}
     />
   );
 
@@ -270,49 +286,57 @@ export function ManageTracksPanel({
           </Box>
         )}
         {blocks.length > 0 ? (
-          <List
+          // Starts afresh with the list when an agent takes control, which ends a drag.
+          <TrackDragArea
             key={locked ? "locked" : "free"}
-            ref={listRef}
-            aria-label="Session tracks"
-            // Takes focus when no shown row can take over from one that left.
-            tabIndex={-1}
-            disablePadding
-            sx={{ ...rowListSx, mx: 0.5 }}
+            blocks={blocks}
+            title={sourceTitle}
+            onDrop={move}
           >
-            {blocks.map(({ id, trackSet, trackIds, pinned: blockPinned }) =>
-              trackSet ? (
-                <TrackSetSection
-                  key={id}
-                  trackSet={trackSet}
-                  pinned={blockPinned}
-                  expanded={!collapsed.has(id)}
-                  onToggle={() => toggleCollapsed(id)}
-                  onTogglePinned={() => report(togglePinned(trackStore, trackIds))}
-                  onRename={(name) =>
-                    report(trackStore.getState().updateTrackSet(id, { title: name }))
-                  }
-                  onToggleHidden={(value) =>
-                    report(trackStore.getState().updateTrackSet(id, { visible: !value }))
-                  }
-                  onOpenSettings={() => onOpenTrackSetSettings(id)}
-                  // Its tracks mount again on their own, and focus goes to the first.
-                  onUngroup={() => {
-                    rowFocus.focusNext(trackIds);
-                    report(trackStore.getState().ungroupTrackSet(id));
-                  }}
-                  // Its menu's button goes with it, so focus goes to a neighbor's.
-                  onRemove={() => {
-                    rowFocus.focusNext(neighbors(shownOrder, trackIds));
-                    remove(trackIds);
-                  }}
-                >
-                  {trackIds.map((trackId) => row(trackId, trackSet))}
-                </TrackSetSection>
-              ) : (
-                row(id, undefined)
-              ),
-            )}
-          </List>
+            <List
+              ref={listRef}
+              aria-label="Session tracks"
+              // Takes focus when no shown row can take over from one that left.
+              tabIndex={-1}
+              disablePadding
+              sx={{ ...rowListSx, mx: 0.5 }}
+            >
+              {blocks.map(({ id, trackSet, trackIds, pinned: blockPinned }) =>
+                trackSet ? (
+                  <TrackSetSection
+                    key={id}
+                    trackSet={trackSet}
+                    pinned={blockPinned}
+                    expanded={!collapsed.has(id)}
+                    onToggle={() => toggleCollapsed(id)}
+                    onTogglePinned={() => report(togglePinned(trackStore, trackIds))}
+                    onRename={(name) =>
+                      report(trackStore.getState().updateTrackSet(id, { title: name }))
+                    }
+                    onToggleHidden={(value) =>
+                      report(trackStore.getState().updateTrackSet(id, { visible: !value }))
+                    }
+                    onOpenSettings={() => onOpenTrackSetSettings(id)}
+                    // Its tracks mount again on their own, and focus goes to the first.
+                    onUngroup={() => {
+                      rowFocus.focusNext(trackIds);
+                      report(trackStore.getState().ungroupTrackSet(id));
+                    }}
+                    // Its menu's button goes with it, so focus goes to a neighbor's.
+                    onRemove={() => {
+                      rowFocus.focusNext(neighbors(shownOrder, trackIds));
+                      remove(trackIds);
+                    }}
+                    onStep={(direction) => step({ kind: "set", id }, direction)}
+                  >
+                    {trackIds.map((trackId) => row(trackId, trackSet))}
+                  </TrackSetSection>
+                ) : (
+                  row(id, undefined)
+                ),
+              )}
+            </List>
+          </TrackDragArea>
         ) : (
           <Box sx={{ px: 1 }}>
             <EmptyState
@@ -321,6 +345,9 @@ export function ManageTracksPanel({
             />
           </Box>
         )}
+      </Box>
+      <Box role="status" sx={visuallyHidden}>
+        {moved}
       </Box>
       <UndoSnackbar
         id={removal?.id}

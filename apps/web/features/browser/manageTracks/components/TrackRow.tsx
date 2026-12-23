@@ -23,6 +23,8 @@ import { MenuAction, MenuSurface } from "../../../../shared/ui/ActionMenu";
 import { ActionsPopover } from "../../../../shared/ui/ActionsPopover";
 import { ColorDot } from "../../../../shared/ui/ColorDot";
 import { IconButton } from "../../../../shared/ui/IconButton";
+import { moveDirection, moveShortcuts } from "../trackDrop";
+import { useTrackDrag } from "./TrackDragArea";
 
 export type TrackRowProps = {
   id: string;
@@ -48,15 +50,20 @@ export type TrackRowProps = {
   onTakeOutOfSet: (trackId: string) => void;
   /** Opens a new set around the track, returning focus to `opener` when it closes. */
   onNewSet: (trackId: string, opener: HTMLElement | null) => void;
+  /** Moves the track one place up (`-1`) or down (`1`) from the keyboard. */
+  onStep: (trackId: string, direction: -1 | 1) => void;
 };
 
 /**
  * A track in Manage tracks: its color and title, and whether it is pinned or hidden. Clicking
  * it opens its settings. Its buttons hide or show it and pin or unpin it, with its set if it is
- * in one; its menu moves it into or out of a set and removes it from the session.
+ * in one; its menu moves it into or out of a set and removes it from the session. Dragging it,
+ * or Alt+Shift+ArrowUp or ArrowDown on it, moves it, unless it is pinned.
  */
 export function TrackRow(props: TrackRowProps) {
-  const { id, title, color, hidden, pinned, trackSet, onOpenSettings, onToggleHidden } = props;
+  const { id, title, color, hidden, pinned, trackSet, onOpenSettings, onToggleHidden, onStep } =
+    props;
+  const drag = useTrackDrag({ kind: "track", id }, pinned);
   // A set's header says when the set is pinned, so its tracks don't repeat it.
   const status = [pinned && !trackSet && "Pinned", hidden && "Hidden"].filter(Boolean).join(" · ");
   const pinTarget = trackSet ? `${title} with its track set` : title;
@@ -85,12 +92,26 @@ export function TrackRow(props: TrackRowProps) {
         </Box>
       }
       sx={{
+        opacity: drag.isDragging ? 0.4 : 1,
         "& .MuiListItemSecondaryAction-root": { right: 4 },
         // Here, not on the button, to outrank the 48px ListItem gives a button beside an action.
         [`& > .${listItemButtonClasses.root}`]: { pr: actionsWidth },
       }}
     >
-      <ListItemButton onClick={() => onOpenSettings(id)} sx={rowSx}>
+      <ListItemButton
+        {...drag.listeners}
+        ref={drag.ref}
+        data-drag-track={id}
+        aria-keyshortcuts={pinned ? undefined : moveShortcuts}
+        onClick={() => onOpenSettings(id)}
+        onKeyDown={(event) => {
+          const direction = moveDirection(event);
+          if (direction === undefined) return;
+          event.preventDefault();
+          onStep(id, direction);
+        }}
+        sx={rowSx}
+      >
         {color ? <ColorDot color={color} size={10} faded={hidden} sx={{ mr: 1.5 }} /> : null}
         <ListItemText
           primary={title}

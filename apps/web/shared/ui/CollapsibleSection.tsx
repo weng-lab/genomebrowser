@@ -3,10 +3,10 @@
 import KeyboardArrowDown from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowUp from "@mui/icons-material/KeyboardArrowUp";
 import Box from "@mui/material/Box";
-import ButtonBase from "@mui/material/ButtonBase";
+import ButtonBase, { type ButtonBaseProps } from "@mui/material/ButtonBase";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
-import { useTheme } from "@mui/material/styles";
+import { useTheme, type SxProps, type Theme } from "@mui/material/styles";
 import { useId, type ReactNode } from "react";
 import { rowListSx } from "./rowList";
 
@@ -23,6 +23,13 @@ export type CollapsibleSectionProps = {
   tint?: string;
   /** A border color around the header and the rows under it, which sets them apart as one. */
   outline?: string;
+  /**
+   * More props for the header's toggle button, such as a drag handle's listeners and ref, or
+   * keyboard shortcuts. The section keeps its own `onClick` and ARIA state.
+   */
+  toggleProps?: ButtonBaseProps & { [attribute: `data-${string}`]: string | undefined };
+  /** Styles for the whole section, such as dimming it while it is dragged. */
+  sx?: SxProps<Theme>;
   children: ReactNode;
 };
 
@@ -39,18 +46,23 @@ export function CollapsibleSection({
   actions,
   tint,
   outline,
+  toggleProps,
+  sx,
   children,
 }: CollapsibleSectionProps) {
   const listId = useId();
   return (
     <ListItem
       disablePadding
-      sx={{
-        display: "block",
-        ...(outline
-          ? { border: 1, borderColor: outline, borderRadius: 1.5, overflow: "hidden" }
-          : {}),
-      }}
+      sx={[
+        {
+          display: "block",
+          ...(outline
+            ? { border: 1, borderColor: outline, borderRadius: 1.5, overflow: "hidden" }
+            : {}),
+        },
+        ...(Array.isArray(sx) ? sx : [sx]),
+      ]}
     >
       <Box
         sx={{
@@ -64,6 +76,7 @@ export function CollapsibleSection({
         }}
       >
         <ButtonBase
+          {...toggleProps}
           aria-expanded={expanded}
           aria-controls={expanded ? listId : undefined}
           onClick={onToggle}

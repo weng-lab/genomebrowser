@@ -188,6 +188,55 @@ it("keeps an unapplied sort while another form opens", async () => {
   expect(preview()?.closest("[hidden]")).toBeNull();
 });
 
+it("moves a track or set a place with Alt+Shift+Arrow keys, keeping focus on it", async () => {
+  await open();
+  const row = (id: string) => panel().querySelector<HTMLElement>(`[data-drag-track="${id}"]`)!;
+  // The panel's own, not dnd-kit's, which speaks only for pointer drags.
+  const status = () =>
+    [...panel().querySelectorAll('[role="status"]')].find(({ textContent }) => textContent)
+      ?.textContent;
+  const press = async (element: HTMLElement, key: string) =>
+    act(async () => {
+      element.focus();
+      element.dispatchEvent(
+        new KeyboardEvent("keydown", { key, altKey: true, shiftKey: true, bubbles: true }),
+      );
+    });
+
+  // The pinned ruler doesn't move, and nothing goes above it.
+  expect(row("ruler").getAttribute("aria-keyshortcuts")).toBeNull();
+  expect(row("genes").getAttribute("aria-keyshortcuts")).toBe(
+    "Alt+Shift+ArrowUp Alt+Shift+ArrowDown",
+  );
+  await press(row("genes"), "ArrowUp");
+  expect(rows()).toEqual(["Coordinates", "GENCODE 50 basic", "Human cCREs"]);
+
+  await press(row("genes"), "ArrowDown");
+  expect(rows()).toEqual(["Coordinates", "Human cCREs", "GENCODE 50 basic"]);
+  expect(document.activeElement).toBe(row("genes"));
+  expect(status()).toBe("Moved GENCODE 50 basic to place 3 of 3.");
+  await vi.waitFor(() =>
+    expect(savedTitles()).toEqual(["Coordinates", "Human cCREs", "GENCODE 50 basic"]),
+  );
+
+  // In a set, a track moves among the set's tracks, and the set moves as a whole.
+  await click(button("New track set"));
+  const form = panel().querySelector<HTMLFormElement>('form[aria-label="New track set"]')!;
+  for (const label of form.querySelectorAll("label"))
+    if (label.textContent === "GENCODE 50 basic" || label.textContent === "Human cCREs")
+      await click(label.querySelector("input"));
+  await click(withText("button", "Create set"));
+  await press(row("genes"), "ArrowUp");
+  expect(rows()).toEqual(["Coordinates", ["Track set 12", "GENCODE 50 basic", "Human cCREs"]]);
+  expect(document.activeElement).toBe(row("genes"));
+  expect(status()).toBe("Moved GENCODE 50 basic to place 1 of 2 in track set Track set 1.");
+  await press(row("genes"), "ArrowUp");
+  expect(rows()).toEqual(["Coordinates", ["Track set 12", "GENCODE 50 basic", "Human cCREs"]]);
+  const header = panel().querySelector<HTMLElement>("[data-drag-set]")!;
+  await press(header, "ArrowUp");
+  expect(rows()).toEqual(["Coordinates", ["Track set 12", "GENCODE 50 basic", "Human cCREs"]]);
+});
+
 it("keeps focus on a track's actions as it moves, and on a neighbor's as rows go", async () => {
   await open();
   await click(button("Actions for track GENCODE 50 basic"));
