@@ -14,6 +14,7 @@ import { addTracksFromUrls } from "../features/browser/commands/addTracksFromUrl
 import { collectionCommands } from "../features/collections/commands";
 import { controlCommands } from "../features/mcp/commands";
 import { issueCommandCredential } from "../features/mcp/server/credential";
+import { removalApprovalHeader } from "../features/mcp/removalApproval";
 import { createTestDatabase, snapshot, testServerUrl } from "./sessionFixtures";
 
 // The proxy, Clerk verification, route handlers, authorization, PostgreSQL, and
@@ -53,6 +54,16 @@ async function setRemoteControl(user: string, remoteControl: boolean) {
     new Request("http://localhost/api/account/settings", {
       method: "PUT",
       body: JSON.stringify({ remoteControl }),
+    }),
+  );
+}
+
+async function setAgentRemovals(user: string, agentRemovals: "ask" | "allow" | "never") {
+  await signIn(user);
+  await settings.PUT(
+    new Request("http://localhost/api/account/settings", {
+      method: "PUT",
+      body: JSON.stringify({ agentRemovals }),
     }),
   );
 }
@@ -102,6 +113,27 @@ const navigate = (sessionId: string) => ({
   name: "set_region",
   arguments: { sessionId, region: { chromosome: "chr1", start: 1000, end: 2000 } },
 });
+
+/** The data of the next event of `type` a session's event stream sends. */
+async function nextEvent(body: ReadableStream<Uint8Array>, type: string) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffered = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) throw new Error(`The stream ended before a ${type} event`);
+    buffered += decoder.decode(value);
+    let end: number;
+    while ((end = buffered.indexOf("\n\n")) !== -1) {
+      const lines = buffered.slice(0, end).split("\n");
+      buffered = buffered.slice(end + 2);
+      if (lines.includes(`event: ${type}`)) {
+        reader.releaseLock();
+        return JSON.parse(lines.find((line) => line.startsWith("data: "))!.slice(6));
+      }
+    }
+  }
+}
 
 describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -369,6 +401,55 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
       await mallory.callTool({ name: "list_collections", arguments: { sessionId: id } }),
     ).toMatchObject({ isError: true, content: [{ text: "NOT_FOUND: Session not found" }] });
     await mallory.close();
+    await client.close();
+  });
+
+  it("saves session tracks to a collection on the server, with 0 tabs open, and tells the session's open streams", async () => {
+    const id = await createSession("user_alice");
+    const client = await agent("user_alice");
+
+    // With no tab open, the save still happens.
+    const saved = await client.callTool({
+      name: "save_session_tracks",
+      arguments: { sessionId: id, newCollectionName: "From the session" },
+    });
+    expect(saved.structuredContent).toMatchObject({
+      collection: { name: "From the session", trackCount: expect.any(Number) },
+    });
+    const { collection } = saved.structuredContent as { collection: { id: string } };
+
+    // A tab's event stream hears of the next change, made by renaming the collection.
+    await signIn("user_alice");
+    const controller = new AbortController();
+    const stream = await eventsRoute.GET(
+      new Request(`http://localhost/api/sessions/${id}/events?sinceRevision=1`, {
+        signal: controller.signal,
+      }),
+      params(id),
+    );
+    const heard = nextEvent(stream.body!, "collections-changed");
+    expect(
+      await client.callTool({
+        name: "rename_collection",
+        arguments: { sessionId: id, collectionId: collection.id, name: "Renamed" },
+      }),
+    ).toMatchObject({ structuredContent: { collection: { id: collection.id, name: "Renamed" } } });
+    expect(await heard).toEqual({ type: "collections-changed" });
+    // The stream stays open for the session's own updates.
+    const updated = nextEvent(stream.body!, "updated");
+    await client.callTool(navigate(id));
+    expect(await updated).toMatchObject({ type: "updated" });
+
+    // The page's own listing shows the change.
+    await signIn("user_alice");
+    const listing = await (
+      await collections.GET(new Request("http://localhost/api/collections?assembly=hg38"))
+    ).json();
+    expect(listing.collections).toContainEqual(
+      expect.objectContaining({ id: collection.id, name: "Renamed" }),
+    );
+
+    controller.abort();
     await client.close();
   });
 
@@ -670,6 +751,7 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
       title: "Agent work",
       assembly: "hg38",
       preferences: null,
+      agentRemovals: "ask",
     });
     await signIn("user_alice");
     await preferences.PUT(
@@ -678,9 +760,16 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
         body: JSON.stringify({ text: "Explain briefly." }),
       }),
     );
+    await settings.PUT(
+      new Request("http://localhost/api/account/settings", {
+        method: "PUT",
+        body: JSON.stringify({ agentRemovals: "allow" }),
+      }),
+    );
     await signIn(null);
     expect(await (await context(id, token)).json()).toMatchObject({
       preferences: "Explain briefly.",
+      agentRemovals: "allow",
     });
     await setRemoteControl("user_alice", false);
     try {
@@ -815,5 +904,78 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
       }),
     );
     expect(rejected.status).toBe(401);
+  });
+  it("removes session tracks without a tab only as the account's Agent removals setting allows", async () => {
+    const id = await createSession("user_alice");
+    const removeSignal = {
+      name: "remove_tracks",
+      arguments: { sessionId: id, trackIds: ["signal"] },
+    };
+    const tracks = async () => {
+      await signIn("user_alice");
+      const response = await sessionById.GET(
+        new Request(`http://localhost/api/sessions/${id}`),
+        params(id),
+      );
+      const { snapshot } = (await response.json()) as {
+        snapshot: { tracks: { base: { id: string } }[] };
+      };
+      return snapshot.tracks.map(({ base }) => base.id);
+    };
+    const panel = async (approvedBy?: string) => {
+      const { token } = await issueCommandCredential("user_alice", id);
+      const client = new Client({ name: "eve-test", version: "0.0.0" });
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL("http://localhost/api/mcp"), {
+          fetch: async (url, init) => {
+            await authenticate();
+            const headers = new Headers(init?.headers);
+            headers.set("authorization", `Bearer ${token}`);
+            if (approvedBy) headers.set(removalApprovalHeader, approvedBy);
+            return mcp.POST(new Request(url, { ...init, headers }));
+          },
+        }),
+      );
+      return client;
+    };
+    const external = await agent("user_alice");
+    const before = await tracks();
+    expect(before).toContain("signal");
+
+    await setAgentRemovals("user_alice", "ask");
+    try {
+      // Under Ask me, only AI Assist may remove, with the user's own approval.
+      for (const client of [external, await panel(), await panel("user_bob")])
+        expect(await client.callTool(removeSignal)).toMatchObject({
+          isError: true,
+          content: [{ text: expect.stringMatching(/^NOT_APPROVED:/) }],
+        });
+      await setAgentRemovals("user_alice", "never");
+      expect(await (await panel("user_alice")).callTool(removeSignal)).toMatchObject({
+        isError: true,
+        content: [{ text: expect.stringMatching(/^REMOVALS_DISABLED:/) }],
+      });
+      expect(await tracks()).toEqual(before);
+
+      await setAgentRemovals("user_alice", "ask");
+      expect(await (await panel("user_alice")).callTool(removeSignal)).toMatchObject({
+        structuredContent: { removed: [{ id: "signal" }] },
+      });
+      expect(await tracks()).toEqual(before.filter((track) => track !== "signal"));
+
+      await setAgentRemovals("user_alice", "allow");
+      expect(
+        await external.callTool({
+          name: "remove_tracks",
+          arguments: { sessionId: id, trackIds: ["ruler"] },
+        }),
+      ).toMatchObject({ structuredContent: { removed: [{ id: "ruler" }] } });
+      expect(await tracks()).toEqual(
+        before.filter((track) => !["signal", "ruler"].includes(track)),
+      );
+    } finally {
+      await setAgentRemovals("user_alice", "ask");
+      await external.close();
+    }
   });
 });

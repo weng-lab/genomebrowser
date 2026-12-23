@@ -5,12 +5,16 @@ import {
   collectionSchema,
   collectionsErrorSchema,
   collectionsOverviewSchema,
+  emptiedTrashSchema,
   movedTracksSchema,
   removedTracksSchema,
+  restoredSchema,
+  trashSchema,
   type CollectionsErrorCode,
   type CreateCollectionInput,
   type NewTrack,
   type TrackEntry,
+  type TrashItemsInput,
 } from "./schema";
 
 /**
@@ -32,13 +36,13 @@ const unavailable = () =>
 
 /**
  * The collections routes of this app. Each request rejects with `CollectionsRequestError`;
- * aborting `signal` aborts it. With `keepalive`, a deletion outlives the page.
+ * aborting `signal` aborts it.
  */
 export function createCollectionsClient(base = "/api") {
   async function request<A>(
     path: string,
     schema: z.ZodType<A>,
-    { body, method = body === undefined ? "GET" : "POST", signal, keepalive }: RequestOptions = {},
+    { body, method = body === undefined ? "GET" : "POST", signal }: RequestOptions = {},
   ): Promise<A> {
     let response: Response;
     let parsed: unknown;
@@ -49,7 +53,6 @@ export function createCollectionsClient(base = "/api") {
         headers: body === undefined ? undefined : { "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal,
-        keepalive,
       });
       parsed = response.status === 204 ? null : await response.json();
     } catch (error) {
@@ -68,6 +71,7 @@ export function createCollectionsClient(base = "/api") {
   }
 
   const collection = (id: string) => `/collections/${encodeURIComponent(id)}`;
+  const trash = (assembly: string) => `/collections/trash?assembly=${encodeURIComponent(assembly)}`;
   return {
     /** The user's collections for an assembly, with their tracks. */
     list: (assembly: string, signal?: AbortSignal) =>
@@ -78,8 +82,8 @@ export function createCollectionsClient(base = "/api") {
       request("/collections", collectionSchema, { body: input }),
     rename: (id: string, name: string) =>
       request(collection(id), collectionSchema, { method: "PATCH", body: { name } }),
-    remove: (id: string, { keepalive = false } = {}) =>
-      request(collection(id), z.null(), { method: "DELETE", keepalive }),
+    /** Move a collection to Recently deleted. */
+    remove: (id: string) => request(collection(id), z.null(), { method: "DELETE" }),
     addTracks: (id: string, tracks: NewTrack[]) =>
       request(`${collection(id)}/tracks`, addedTracksSchema, { body: { tracks } }),
     /** Add tracks to the assembly's default collection, created on first use. */
@@ -90,15 +94,24 @@ export function createCollectionsClient(base = "/api") {
         method: "PUT",
         body: { entry },
       }),
-    removeTracks: (id: string, trackIds: string[], { keepalive = false } = {}) =>
+    /** Move tracks to Recently deleted, or delete them for good with `permanently`. */
+    removeTracks: (id: string, trackIds: string[], { permanently = false } = {}) =>
       request(`${collection(id)}/tracks/remove`, removedTracksSchema, {
-        body: { trackIds },
-        keepalive,
+        body: { trackIds, ...(permanently && { permanently }) },
       }),
     copyTracks: (id: string, to: string, trackIds: string[]) =>
       request(`${collection(id)}/tracks/copy`, addedTracksSchema, { body: { to, trackIds } }),
     moveTracks: (id: string, to: string, trackIds: string[]) =>
       request(`${collection(id)}/tracks/move`, movedTracksSchema, { body: { to, trackIds } }),
+    /** What the user deleted for an assembly and can still restore. */
+    trash: (assembly: string) => request(trash(assembly), trashSchema),
+    /** Delete for good everything the user deleted for an assembly. */
+    emptyTrash: (assembly: string) =>
+      request(trash(assembly), emptiedTrashSchema, { method: "DELETE" }),
+    restore: (items: TrashItemsInput) =>
+      request("/collections/trash/restore", restoredSchema, { body: items }),
+    deleteForever: (items: TrashItemsInput) =>
+      request("/collections/trash/delete", z.null(), { body: items }),
     /** What a search finds in the Library's collections for an assembly. */
     searchLibrary: (assembly: string, query: string, signal?: AbortSignal) =>
       request(
@@ -113,7 +126,6 @@ type RequestOptions = {
   body?: unknown;
   method?: string;
   signal?: AbortSignal;
-  keepalive?: boolean;
 };
 
 export type CollectionsClient = ReturnType<typeof createCollectionsClient>;

@@ -133,7 +133,8 @@ it("keeps the saved choice across reloads, and sessions save while it is off", a
 
   await reload();
   await vi.waitFor(() => expect(Stream.log.at(-1)).toBe(`open /api/sessions/${alpha}/commands`));
-  expect(server.settingsRequests).toEqual(["GET", true, "GET"]);
+  // The Settings page's Agent removals reads the settings once more.
+  expect(server.settingsRequests).toEqual(["GET", "GET", true, "GET"]);
 });
 
 it("detaches as soon as it is turned off, and attaches again if that cannot be saved", async () => {
@@ -241,6 +242,88 @@ async function serverSetsRegion(chromosome: string, start: number) {
     }
   });
 }
+
+it("shows the collections an agent changes on the server once the session's stream says so", async () => {
+  await click('nav a[aria-label="Collections"]');
+  await vi.waitFor(() => expect(route.pathname()).toBe("/collections"));
+  const tree = () =>
+    document.querySelector('nav[aria-label="Tracks and collections"]')?.textContent ?? "";
+  await vi.waitFor(() => expect(tree()).toContain("My collections"));
+
+  // An agent working in Alpha makes a collection on the server.
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "Agent picks",
+      isDefault: false,
+      tracks: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  // Nothing else tells the page.
+  await act(async () => {});
+  expect(tree()).not.toContain("Agent picks");
+
+  const streams = Stream.events.filter(
+    (stream) => stream.url === `/api/sessions/${alpha}/events` && !stream.closed,
+  );
+  expect(streams).not.toHaveLength(0);
+  await act(async () => {
+    for (const stream of streams)
+      stream.dispatchEvent(
+        new MessageEvent("collections-changed", {
+          data: JSON.stringify({ type: "collections-changed" }),
+        }),
+      );
+  });
+  await vi.waitFor(() => expect(tree()).toContain("Agent picks"));
+});
+
+it("shows Recently deleted as an agent changes it on the server once the session's stream says so", async () => {
+  const deleted = {
+    id: crypto.randomUUID(),
+    assembly: "hg38",
+    name: "Agent removed",
+    isDefault: false,
+    tracks: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  server.deletedCollections = [{ ...deleted, deletedAt: new Date() }];
+  await click('nav a[aria-label="Collections"]');
+  const tree = () =>
+    document.querySelector('nav[aria-label="Tracks and collections"]') ?? document.body;
+  const recentlyDeleted = await vi.waitFor(() => {
+    const item = [...tree().querySelectorAll('[role="treeitem"]')].find((element) =>
+      element.textContent?.startsWith("Recently deleted"),
+    );
+    if (!item) throw new Error("Waiting for Recently deleted");
+    return item;
+  });
+  await act(async () =>
+    recentlyDeleted.querySelector<HTMLElement>(".MuiTreeItem-content")!.click(),
+  );
+  const page = () => document.querySelector("main")?.textContent ?? "";
+  await vi.waitFor(() => expect(page()).toContain("Agent removed"));
+
+  // An agent working in Alpha restores it on the server.
+  server.deletedCollections = [];
+  server.collections = [...server.collections, deleted];
+  await act(async () => {
+    for (const stream of Stream.events.filter(
+      (each) => each.url === `/api/sessions/${alpha}/events` && !each.closed,
+    ))
+      stream.dispatchEvent(
+        new MessageEvent("collections-changed", {
+          data: JSON.stringify({ type: "collections-changed" }),
+        }),
+      );
+  });
+  await vi.waitFor(() => expect(page()).not.toContain("Agent removed"));
+  expect(tree().textContent).toContain("Agent removed");
+});
 
 it("locks the browser while an agent holds control, until it releases it or the user takes it back", async () => {
   await enableRemoteControl();
@@ -413,7 +496,9 @@ it("rejects unknown, server-only, invalid, and expired commands on the tab strea
 });
 
 const dataHost = "https://data.example.test";
-const addTracksCommand = (tracks: object[], expiresAt = Date.now() + 5000) => ({
+/** When a command expires, long enough that a slow test doesn't outlast it. */
+const inAMinute = () => Date.now() + 60_000;
+const addTracksCommand = (tracks: object[], expiresAt = inAMinute()) => ({
   commandId: crypto.randomUUID(),
   name: "add_tracks_from_urls",
   expiresAt,
@@ -785,7 +870,7 @@ it("attaches as a new tab each time it attaches again", async () => {
   expect(latest().tab).not.toBe(first.tab);
 });
 
-const exportImage = (params: object, expiresAt = Date.now() + 5000) =>
+const exportImage = (params: object, expiresAt = inAMinute()) =>
   act(async () => latest().send({ commandId, name: "export_image", expiresAt, params }));
 const preview = () => document.querySelector('[aria-labelledby="agent-image-preview-title"]');
 

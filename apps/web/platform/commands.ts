@@ -54,6 +54,12 @@ export type CommandBase<
    * `longestCommandMs`.
    */
   timeoutMs?: number;
+  /**
+   * Whether the command removes something of the user's, such as session tracks or a collection.
+   * The account's Agent removals setting decides whether it runs, and MCP clients see it as
+   * destructive.
+   */
+  removes?: boolean;
 };
 
 /**
@@ -225,8 +231,10 @@ export function defineAccountCommand<App, Params extends z.ZodObject, Result ext
 }
 
 /**
- * Validate `rawParams` and run an account command against `app`. Once `signal` aborts, it fails
- * with `CANCELLED` rather than report what the command did.
+ * Validate `rawParams` and run an account command against `app`. Fails with `CANCELLED` if
+ * `signal` has aborted before it starts. Once it runs, it reports what the command did even if
+ * `signal` aborts meanwhile, as a change it made is saved: the app must refuse to start a change
+ * once `signal` aborts, so a cancelled command is never reported done or a done one cancelled.
  */
 export async function runAccountCommand<App>(
   command: AnyAccountCommand<App>,
@@ -247,7 +255,6 @@ export async function runAccountCommand<App>(
     signal: AbortSignal,
   ) => Promise<CommandResult>;
   const outcome = await run(app, params.data, signal);
-  if (signal.aborted) return cancelled;
   return outcome.ok ? outcome : { ok: false, code: outcome.code, error: outcome.error };
 }
 

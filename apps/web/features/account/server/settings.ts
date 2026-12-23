@@ -4,7 +4,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import {
   AccountSettingsError,
-  accountSettingsSchema,
+  accountSettingsChangeSchema,
   agentPreferencesSchema,
   defaultAccountSettings,
   type AccountSettings,
@@ -16,7 +16,7 @@ import { accountSettingsTable } from "./table";
 /** The acting user's settings. Every operation resolves the user from the injected identity. */
 export type AccountSettingsStore = {
   get(): Promise<AccountSettings>;
-  /** Replace the settings with `input`, validated, and return what was saved. */
+  /** Save the settings `input` names, validated, and return every saved setting. */
   update(input: unknown): Promise<AccountSettings>;
   agentPreferences(): Promise<AgentPreferences>;
   /** Replace the agent preferences with `input`, validated, and return what was saved. */
@@ -35,7 +35,10 @@ export function createAccountSettings({
     if (!userId) throw new AccountSettingsError("UNAUTHENTICATED", "Sign in to save settings");
     return userId;
   }
-  const saved = { remoteControl: accountSettingsTable.remoteControl };
+  const saved = {
+    remoteControl: accountSettingsTable.remoteControl,
+    agentRemovals: accountSettingsTable.agentRemovals,
+  };
 
   return {
     async get() {
@@ -49,7 +52,7 @@ export function createAccountSettings({
 
     async update(input) {
       const userId = await actingUser();
-      const parsed = accountSettingsSchema.safeParse(input);
+      const parsed = accountSettingsChangeSchema.safeParse(input);
       if (!parsed.success)
         throw new AccountSettingsError("INVALID_INPUT", z.prettifyError(parsed.error));
       const [settings] = await db

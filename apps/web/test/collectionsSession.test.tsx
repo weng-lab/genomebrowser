@@ -7,6 +7,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
+import type { Collection } from "../features/collections/schema";
 import type { SessionSnapshot } from "../features/sessions/snapshot";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
@@ -339,4 +340,62 @@ it("says when the session has no room for the tracks", async () => {
   await click(checkbox("Aggregate H3K4me3, all ENCODE biosamples"));
   expect(addButton()?.textContent).toBe("Add 2 to session");
   expect(addButton()?.disabled).toBe(false);
+});
+
+it("deletes a collection to Recently deleted, where it can be restored or deleted forever", async () => {
+  const made = (name: string): Collection => ({
+    id: crypto.randomUUID(),
+    assembly: "hg38",
+    name,
+    isDefault: false,
+    tracks: [
+      {
+        id: crypto.randomUUID(),
+        entry: {
+          type: "bigwig",
+          base: { title: `${name} signal`, display: "full", height: 50, color: "#2266aa" },
+          config: { url: `https://data.example.test/${encodeURIComponent(name)}.bigWig` },
+        },
+      },
+    ],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  server.collections = [made("Liver study"), made("Kidney study")];
+  await visitCollections();
+  const deleteFromItsPage = async (name: string) => {
+    await click((await treeItem(name)).querySelector(".MuiTreeItem-content"));
+    await click(document.querySelector(`button[aria-label="Actions for collection ${name}"]`));
+    await click(menuItem("Delete collection"));
+    expect(text()).toContain("go to Recently deleted, where you can restore them for 30 days");
+    await click(dialogButton("Delete collection"));
+    await vi.waitFor(() => expect(text()).toContain(`Deleted ${name}`));
+  };
+
+  await deleteFromItsPage("Liver study");
+  expect(server.deletedCollections.map(({ name }) => name)).toEqual(["Liver study"]);
+  await click((await treeItem("Recently deleted")).querySelector(".MuiTreeItem-content"));
+  expect(route.pathname()).toBe("/collections/trash");
+  await vi.waitFor(() => expect(text()).toContain("Collection · 1 track"));
+  expect(text()).toContain("30 days left");
+
+  // Restore puts it back in the tree.
+  await click(document.querySelector('button[aria-label="Restore Liver study"]'));
+  await vi.waitFor(() => expect(text()).toContain("Nothing deleted"));
+  expect(text()).toContain("Restored Liver study");
+  await treeItem("Liver study");
+
+  // Delete forever asks first, then leaves nothing to restore.
+  await deleteFromItsPage("Kidney study");
+  await click((await treeItem("Recently deleted")).querySelector(".MuiTreeItem-content"));
+  await vi.waitFor(() =>
+    expect(document.querySelector('button[aria-label="Delete Kidney study forever"]')).toBeTruthy(),
+  );
+  await click(document.querySelector('button[aria-label="Delete Kidney study forever"]'));
+  expect(text()).toContain("This can’t be undone.");
+  await click(dialogButton("Delete forever"));
+  await vi.waitFor(() => expect(text()).toContain("Deleted Kidney study forever"));
+  expect(text()).toContain("Nothing deleted");
+  expect(server.deletedCollections).toEqual([]);
+  expect(server.collections.map(({ name }) => name)).toEqual(["Liver study"]);
 });

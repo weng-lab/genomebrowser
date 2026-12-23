@@ -64,6 +64,20 @@
       "when": 1797370151308,
       "tag": "0008_drop_collection_track_origin",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797640662906,
+      "tag": "0009_collection_trash",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797803058446,
+      "tag": "0010_agent_removals",
+      "breakpoints": true
     }
   ]
 }

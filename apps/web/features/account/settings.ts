@@ -1,13 +1,33 @@
 import { z } from "zod";
 
+/**
+ * Whether agents may remove what the user has: tracks from a session or a collection, and
+ * collections. `ask` asks the user in AI Assist before each removal, and refuses agents that
+ * connect another way, which the app can't ask through; `allow` removes without asking;
+ * `never` refuses every removal.
+ */
+export const agentRemovalsSchema = z.enum(["ask", "allow", "never"]);
+export type AgentRemovals = z.infer<typeof agentRemovalsSchema>;
+
 /** Preferences saved for each account. Requests cannot name the account. */
 export const accountSettingsSchema = z.strictObject({
   /** Whether agents may control this account's open sessions. New accounts allow it. */
   remoteControl: z.boolean(),
+  /** New accounts are asked. */
+  agentRemovals: agentRemovalsSchema,
 });
 export type AccountSettings = z.infer<typeof accountSettingsSchema>;
 
-export const defaultAccountSettings: AccountSettings = { remoteControl: true };
+/** A change to some of the settings. The others keep their saved values. */
+export const accountSettingsChangeSchema = accountSettingsSchema
+  .partial()
+  .refine((change) => Object.keys(change).length > 0, "Name at least one setting");
+export type AccountSettingsChange = z.infer<typeof accountSettingsChangeSchema>;
+
+export const defaultAccountSettings: AccountSettings = {
+  remoteControl: true,
+  agentRemovals: "ask",
+};
 
 /**
  * The user's standing instructions for the agent, like an `AGENTS.md` of their
@@ -33,11 +53,12 @@ const errorBodySchema = z.object({ message: z.string() });
 
 /**
  * The signed-in account's settings from `/api/account/settings`: read them, or
- * save `settings` and receive what was saved. Fails with `AccountSettingsError`.
+ * save the ones `settings` names and receive every saved setting. Fails with
+ * `AccountSettingsError`.
  */
 export async function requestAccountSettings(
   signal: AbortSignal,
-  settings?: AccountSettings,
+  settings?: AccountSettingsChange,
 ): Promise<AccountSettings> {
   let response: Response;
   let body: unknown;

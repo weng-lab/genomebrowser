@@ -12,8 +12,8 @@ import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { useCollections } from "../CollectionsProvider";
 import { defaultCollectionName, type NewTrack } from "../schema";
+import { entryFromTrack } from "../trackEntry";
 import { trackFile } from "../trackFile";
-import { entryFromTrack } from "../views";
 
 type SaveSessionTracksDialogProps = {
   open: boolean;

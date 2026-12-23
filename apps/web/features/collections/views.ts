@@ -1,7 +1,7 @@
-import { trackMetadataFields, type AnyTrackInstance } from "@weng-lab/genomebrowser";
+import { trackMetadataFields } from "@weng-lab/genomebrowser";
 import type { LibraryLoad } from "./collectionsStore";
 import type { LibraryTrack } from "./library";
-import { trackEntrySchema, type Collection, type CollectionTrack, type TrackEntry } from "./schema";
+import type { Collection, CollectionTrack, TrackEntry } from "./schema";
 import { matchesWords, searchWords, trackKind } from "./search";
 import { trackFile } from "./trackFile";
 
@@ -12,6 +12,8 @@ import { trackFile } from "./trackFile";
 export type CollectionsView =
   | { kind: "mine" }
   | { kind: "collection"; id: string }
+  /** Recently deleted: the user's deleted collections and tracks. */
+  | { kind: "trash" }
   | { kind: "library" }
   | { kind: "libraryGroup"; id: string }
   | { kind: "libraryCollection"; id: string };
@@ -123,13 +125,4 @@ export function metadataColumns(
         }
       : { name, type: "text" };
   });
-}
-
-/** A session track as an entry to save in a collection, or one checked and created from a URL. */
-export function entryFromTrack({ type, base, config, metadata }: AnyTrackInstance): TrackEntry {
-  const { id: _id, ...rest } = base;
-  // Not a clone: JSON leaves out settings cleared to undefined, which `config`'s JSON schema
-  // rejects, as a session snapshot does.
-  // react-doctor-disable-next-line react-doctor/no-json-parse-stringify-clone
-  return trackEntrySchema.parse(JSON.parse(JSON.stringify({ type, base: rest, config, metadata })));
 }

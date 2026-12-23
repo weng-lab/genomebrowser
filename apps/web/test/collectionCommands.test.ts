@@ -5,6 +5,7 @@ import { maxSessionTracks } from "../features/browser/limits";
 import type { CollectionsAccountApp } from "../features/collections/commands";
 import { addCollectionTracks } from "../features/collections/commands/addCollectionTracks";
 import { findCollectionTracks } from "../features/collections/commands/findCollectionTracks";
+import { getCollectionTracks } from "../features/collections/commands/getCollectionTracks";
 import { listCollections } from "../features/collections/commands/listCollections";
 import {
   libraryCollections,
@@ -91,7 +92,21 @@ function app({
     assembly,
     collections: vi.fn<CollectionsAccountApp["collections"]>(async () => mine),
     readLibrary,
+    // Changes are tested on the real store, in collectionWriteCommands.test.ts.
+    sessionTracks: notReached,
+    createCollection: notReached,
+    renameCollection: notReached,
+    addTracks: notReached,
+    moveTracks: notReached,
+    deleteCollection: notReached,
+    removeTracks: notReached,
+    trash: notReached,
+    restore: notReached,
   } satisfies CollectionsAccountApp;
+}
+
+function notReached(): never {
+  throw new Error("Not reached");
 }
 
 const find = (params: object, target = app()) =>
@@ -285,6 +300,170 @@ describe("find_collection_tracks", () => {
 
   it("refuses a limit past 100", async () => {
     expect(await find({ limit: 101 })).toMatchObject({ ok: false, code: "INVALID_PARAMS" });
+  });
+});
+
+describe("finding copies of one file", () => {
+  /** A track of `file`'s URL under another title. */
+  const copy = (title: string, file: string): TrackEntry => ({
+    ...entry(title),
+    config: { url: entry(file).config.url },
+  });
+
+  it("lists each track's file URLs, and with sameFile only copies of one file, side by side", async () => {
+    const work = collection("Copies", [
+      entry("Liver H3K27ac"),
+      entry("Liver CTCF"),
+      copy("H3K27ac again", "Liver H3K27ac"),
+      copy("CTCF renamed", "Liver CTCF"),
+      // Same URL as a bigWig but another type: another file.
+      { ...copy("Read as bigBed", "Liver H3K27ac"), type: "bigbed" },
+    ]);
+    const target = app({ mine: [work] });
+    const url = (title: string) => entry(title).config.url;
+
+    expect(await find({ collectionId: work.id, query: "liver ctcf" }, target)).toMatchObject({
+      value: { tracks: [{ title: "Liver CTCF", urls: { url: url("Liver CTCF") } }] },
+    });
+    const result = await find({ collectionId: work.id, sameFile: true }, target);
+    expect(result).toMatchObject({ ok: true, value: { total: 4 } });
+    if (!result.ok) throw new Error(result.error);
+    const { tracks } = result.value as {
+      tracks: { title: string; urls: object; sameFileGroup: number }[];
+    };
+    expect(
+      tracks.map(({ title, urls, sameFileGroup }) => ({ title, urls, sameFileGroup })),
+    ).toEqual([
+      { title: "Liver H3K27ac", urls: { url: url("Liver H3K27ac") }, sameFileGroup: 1 },
+      { title: "H3K27ac again", urls: { url: url("Liver H3K27ac") }, sameFileGroup: 1 },
+      { title: "Liver CTCF", urls: { url: url("Liver CTCF") }, sameFileGroup: 2 },
+      { title: "CTCF renamed", urls: { url: url("Liver CTCF") }, sameFileGroup: 2 },
+    ]);
+    // Without sameFile, no track has a group.
+    const all = await find({ collectionId: work.id }, target);
+    expect(JSON.stringify(all)).not.toContain("sameFileGroup");
+  });
+
+  it("finds a copy of a Library track in the user's collections across every collection", async () => {
+    const saved = collection("Saved", [copy("My liver DNase", "Liver DNase-seq")]);
+    const result = await find({ sameFile: true }, app({ mine: [saved] }));
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        total: 2,
+        tracks: [
+          { id: saved.tracks[0].id, title: "My liver DNase", sameFileGroup: 1 },
+          { id: "encode-liver::only", title: "Liver DNase-seq", sameFileGroup: 1 },
+        ],
+      },
+    });
+  });
+});
+
+describe("get_collection_tracks", () => {
+  it("returns every setting of the user's and Library tracks, in the order given", async () => {
+    const target = app();
+    const [h3k27ac] = liverWork.tracks;
+    const result = await runAccountCommand(
+      getCollectionTracks,
+      target,
+      { trackIds: ["encode-liver::only", h3k27ac.id] },
+      signal,
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        tracks: [
+          {
+            id: "encode-liver::only",
+            collectionId: "encode-liver",
+            collection: "Liver",
+            library: true,
+            title: "Liver DNase-seq",
+            type: "bigwig",
+            display: "full",
+            height: 50,
+            color: "#06da93",
+            urls: { url: entry("Liver DNase-seq").config.url },
+            config: { url: entry("Liver DNase-seq").config.url },
+            metadata: { Tissue: "Liver", Assay: "DNase-seq" },
+          },
+          {
+            id: h3k27ac.id,
+            collectionId: liverWork.id,
+            collection: "Liver work",
+            library: false,
+            title: "Liver H3K27ac",
+            type: "bigwig",
+            display: "full",
+            height: 50,
+            color: "#06da93",
+            urls: { url: h3k27ac.entry.config.url },
+            config: h3k27ac.entry.config,
+            metadata: { Assay: "ChIP-seq", Target: "H3K27ac", Replicate: 1 },
+          },
+        ],
+      },
+    });
+    expect(
+      await runAccountCommand(
+        getCollectionTracks,
+        target,
+        { trackIds: [h3k27ac.id, "encode-liver::missing"] },
+        signal,
+      ),
+    ).toMatchObject({ ok: false, code: "TRACK_NOT_FOUND" });
+  });
+
+  it("lists the URLs of the files a track shows, wherever its settings keep them", async () => {
+    const methylC: TrackEntry = {
+      type: "methylc",
+      base: { title: "Methylation", display: "full", height: 50, color: "#06da93" },
+      config: {
+        channels: {
+          cpgPlus: { url: "https://data.example.test/cpg-plus.bw" },
+          coverage: { url: "https://data.example.test/coverage.bw" },
+        },
+        label: "not a file",
+      },
+    };
+    // A file and its index: only the file it shows counts, as it does for sameFile.
+    const bam: TrackEntry = {
+      type: "bam",
+      base: { title: "Reads", display: "full", height: 50, color: "#06da93" },
+      config: {
+        url: "https://data.example.test/reads.bam",
+        indexUrl: "https://data.example.test/reads.bai",
+      },
+    };
+    const layered: TrackEntry = {
+      type: "bigwig",
+      base: { title: "Organs", display: "full", height: 50, color: "#06da93" },
+      config: {
+        url: "https://data.example.test/blood.bw",
+        signal: { overlays: [{ id: "brain", url: "https://data.example.test/brain.bw" }] },
+      },
+    };
+    const work = collection("Methylation", [methylC, bam, layered]);
+    const result = await runAccountCommand(
+      getCollectionTracks,
+      app({ mine: [work] }),
+      { trackIds: work.tracks.map(({ id }) => id) },
+      signal,
+    );
+    if (!result.ok) throw new Error(result.error);
+    const { tracks } = result.value as { tracks: { urls: object }[] };
+    expect(tracks.map(({ urls }) => urls)).toEqual([
+      {
+        "channels.cpgPlus.url": "https://data.example.test/cpg-plus.bw",
+        "channels.coverage.url": "https://data.example.test/coverage.bw",
+      },
+      { url: "https://data.example.test/reads.bam" },
+      {
+        url: "https://data.example.test/blood.bw",
+        "signal.overlays.0.url": "https://data.example.test/brain.bw",
+      },
+    ]);
   });
 });
 
