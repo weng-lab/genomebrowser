@@ -143,7 +143,7 @@ describe("list_collections", () => {
       })),
     );
     expect(collections.find(({ id }) => id === "encode-liver")).toMatchObject({
-      group: "ENCODE",
+      group: "SCREEN",
       name: "Liver",
     });
   });
@@ -218,7 +218,10 @@ describe("find_collection_tracks", () => {
     const target = app({
       readLibrary: vi.fn<CollectionsAccountApp["readLibrary"]>(readLibraryCollection),
     });
-    const result = await find({ collectionId: "gencode-genes", query: "comprehensive" }, target);
+    const result = await find(
+      { collectionId: "gencode-genes", query: "v40 comprehensive" },
+      target,
+    );
     expect(result).toEqual({
       ok: true,
       value: {
@@ -227,7 +230,7 @@ describe("find_collection_tracks", () => {
           expect.objectContaining({
             id: "gencode-genes::gencode-40-comprehensive",
             collectionId: "gencode-genes",
-            collection: "Gene annotations",
+            collection: "GENCODE",
             title: "GENCODE 40 comprehensive",
             type: "gene",
           }),

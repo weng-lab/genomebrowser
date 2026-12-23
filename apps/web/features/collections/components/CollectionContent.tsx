@@ -92,8 +92,18 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
     if (libraryId) void loadLibrary([libraryId]);
   }, [libraryId, loadLibrary]);
 
-  const { own, name, group, libraryLoad, tracks, grouping, rows, collections, shelf } =
-    useViewContents(view, search);
+  const {
+    own,
+    name,
+    group,
+    libraryLoad,
+    tracks,
+    grouping,
+    groupedTrackLabel,
+    rows,
+    collections,
+    shelf,
+  } = useViewContents(view, search);
   const library = isLibraryView(view);
   const sessionTracks = useSessionTracks(session, library);
   const files = sessionTracks?.files;
@@ -166,6 +176,7 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
               tracks={tracks}
               rows={shownRows}
               initialGrouping={grouping}
+              groupedTrackLabel={groupedTrackLabel}
               selected={selected}
               onSelect={setSelected}
               selectionBar={
@@ -281,6 +292,7 @@ function useViewContents(view: CollectionsView, search: string) {
     libraryLoad,
     tracks,
     grouping: libraryLoad?.status === "ready" ? libraryLoad.grouping : ungrouped,
+    groupedTrackLabel: curated?.groupedTrackLabel,
     rows,
     collections: collections.filter(({ name }) => name.toLowerCase().includes(query)),
     shelf: shelf.filter(

@@ -18,6 +18,11 @@ export type CollectionsView =
   | { kind: "libraryGroup"; id: string }
   | { kind: "libraryCollection"; id: string };
 
+/** A single grouping supplies context for short labels. Nested groups use full track titles. */
+export function shortTrackLabels(grouping: readonly string[], labelBy?: string) {
+  return grouping.length === 1 && labelBy ? { groupBy: grouping[0], labelBy } : undefined;
+}
+
 /** A track as the page lists it: one of the user's collection tracks, or a Library track. */
 export type TrackRow = {
   id: string;

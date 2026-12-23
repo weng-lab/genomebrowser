@@ -49,7 +49,7 @@ function RememberedCounter({ name }: { name: string }) {
   return <button onClick={() => setCount(count + 1)}>{`${name} ${count}`}</button>;
 }
 
-/** A draft its tab holds until applied, so editing it keeps the tab, as Sort tracks does. */
+/** A draft its tab holds until applied, so editing it keeps the tab, as Manage tracks does with a sort. */
 function Draft() {
   const keepTab = useKeepTab();
   const [edits, setEdits] = useState(0);
