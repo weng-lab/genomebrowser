@@ -5,11 +5,22 @@ import { defineTrackModule } from "@weng-lab/genomebrowser";
 import { fetchGene } from "./data/fetch";
 import { FullGene, MergedGene, TaggedGene } from "./render/renderers";
 import { GeneSettings } from "./settings/GeneSettings";
-import { featureFieldDetails } from "../shared/featureFieldDetails";
+import { featureFieldDetails, type FeatureDetailsOptions } from "../shared/featureFieldDetails";
 import { geneFields } from "./fields";
 import { GeneTooltip } from "./tooltip";
 import type { GeneInteractionTarget } from "./interactions";
 import type { GeneConfig } from "./schema";
+
+/**
+ * A gene's, transcript's, or part's details, under the gene's name. `featureLink` adds a button
+ * across from the name that opens a page about the gene, such as its SCREEN page.
+ */
+export function geneDetails(options?: FeatureDetailsOptions<GeneInteractionTarget, GeneConfig>) {
+  return featureFieldDetails<GeneInteractionTarget, GeneConfig>(
+    (item) => geneFields(item, { full: true }),
+    options,
+  );
+}
 
 export const geneModule = defineTrackModule<GeneInteractionTarget>()({
   type: "gene",
@@ -19,9 +30,7 @@ export const geneModule = defineTrackModule<GeneInteractionTarget>()({
   render: { full: FullGene, merged: MergedGene, tagged: TaggedGene },
   settingsComponent: GeneSettings,
   tooltipComponent: GeneTooltip,
-  detailsComponent: featureFieldDetails<GeneInteractionTarget, GeneConfig>((item) =>
-    geneFields(item, { full: true }),
-  ),
+  detailsComponent: geneDetails(),
 });
 
 export type GeneCreateInput = ModuleCreateInput<typeof geneModule>;
