@@ -21,6 +21,7 @@ import {
   useGridApiContext,
   useGridApiRef,
   useGridSelector,
+  type GridCellSelectionModel,
   type GridColDef,
   type GridColumnMenuItemProps,
   type GridColumnMenuProps,
@@ -266,6 +267,13 @@ function togglableColumns(grouping: readonly string[]) {
       .map(({ field }) => field);
 }
 
+/** On the table while more than one cell is selected. */
+const severalCellsClass = "track-table-several-cells";
+
+function selectsSeveral(cells: GridCellSelectionModel) {
+  return Object.values(cells).flatMap((row) => Object.values(row).filter(Boolean)).length > 1;
+}
+
 /** Whether two lists name the same rows. */
 function sameIds(a: readonly string[], b: readonly string[]) {
   const named = new Set(b);
@@ -375,6 +383,7 @@ export function TrackTable({
     },
     [apiRef],
   );
+  const [severalCells, setSeveralCells] = useState(false);
   const drag = useRowDrag({ apiRef, rows, selected, ordering: draggable ? ordering : undefined });
   const { rowHeight, columnHeaderHeight } = heights[dense ? "dense" : "standard"];
 
@@ -461,7 +470,10 @@ export function TrackTable({
             // The grid's own undo changes only the cells it shows, not the tracks, and takes Cmd+Z
             // from the fields in a row's panel.
             historyStackSize={0}
+            // Several selected cells copy together, and one value pasted fills them all.
             cellSelection={editable}
+            onCellSelectionModelChange={(cells) => setSeveralCells(selectsSeveral(cells))}
+            className={severalCells ? severalCellsClass : undefined}
             showCellVerticalBorder={editable}
             showColumnVerticalBorder={editable}
             isCellEditable={({ field, row, rowNode }) => {
@@ -611,6 +623,13 @@ const tableSx = (theme: Theme) => ({
   "& .track-table-error": { bgcolor: alpha(theme.palette.error.main, 0.06) },
   "& .track-table-error:hover": { bgcolor: alpha(theme.palette.error.main, 0.1) },
   [`& .${opensClass}`]: { cursor: "pointer" },
+  // The grid selects any cell clicked, and shades it until the next click. A cell on its own copies
+  // and pastes by its focus, which outlines it, so only several are shaded.
+  [`&:not(.${severalCellsClass}) .MuiDataGrid-cell.Mui-selected:not(.MuiDataGrid-cell--pinnedRight)`]:
+    { bgcolor: "transparent" },
+  // A pinned cell hides what scrolls behind it, so it keeps a color: its row's.
+  [`&:not(.${severalCellsClass}) .MuiDataGrid-row:not(.Mui-selected) .MuiDataGrid-cell--pinnedRight.Mui-selected`]:
+    { "--DataGrid-t-color-interactive-selected-opacity": "0" },
   // A dropdown cell's editor stays where its box was, without the editing cell's shadow.
   [`& .MuiDataGrid-cell.${selectClass}.MuiDataGrid-cell--editing`]: {
     px: "10px",

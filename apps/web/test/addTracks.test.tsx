@@ -101,13 +101,18 @@ async function editCell(index: number, field: string, value: string) {
   );
 }
 
-/**
- * Pastes text into a column from the first row down. The grid reads a paste from an input it
- * focuses, as a browser fills it from the clipboard.
- */
+/** Pastes text into a column from the first row down. */
 async function paste(field: string, text: string) {
   const target = cell(rows()[0], field);
   await click(target);
+  await pasteAt(target, text);
+}
+
+/**
+ * Pastes text with a cell focused. The grid reads a paste from an input it focuses, as a browser
+ * fills it from the clipboard.
+ */
+async function pasteAt(target: HTMLElement, text: string) {
   await act(async () =>
     target.dispatchEvent(
       // The grid tells the shortcut by its key code, which any keyboard layout keeps.
@@ -358,6 +363,31 @@ it("pastes a column copied from a spreadsheet into cells of each kind", async ()
   await vi.waitFor(() => expect(column("metadata:Treated")).toEqual(["True", "False"]));
   await paste("type", "Dynseq\nbigwig");
   await vi.waitFor(() => expect(column("type")).toEqual(["Base scores (dynseq)", "Signal"]));
+
+  await click(button("Cancel"));
+});
+
+it("fills every selected cell with one pasted value, shading cells only while several are selected", async () => {
+  for (const name of ["a", "b", "c"]) server.files.set(`${host}/${name}.bw`, bigWig);
+  await openDialog();
+  await review(
+    ["a", "b", "c"]
+      .map((name) => `track bigDataUrl=${host}/${name}.bw description="Old ${name}"`)
+      .join("\n"),
+  );
+  const cells = () => rows().map((row) => cell(row, "metadata:Description"));
+  const shaded = () => cells().map((each) => getComputedStyle(each).backgroundColor);
+  const plain = shaded()[2];
+  await click(cells()[0]);
+  expect(shaded()).toEqual([plain, plain, plain]);
+
+  await act(async () =>
+    cells()[1].dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })),
+  );
+  const [first, second, third] = shaded();
+  expect([first === plain, second === plain, third === plain]).toEqual([false, false, true]);
+  await pasteAt(cells()[1], "New");
+  await vi.waitFor(() => expect(column("metadata:Description")).toEqual(["New", "New", "Old c"]));
 
   await click(button("Cancel"));
 });
