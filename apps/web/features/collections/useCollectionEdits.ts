@@ -104,8 +104,11 @@ export function useCollectionEdits(collectionId: string, tracks: readonly TrackR
       const controller = new AbortController();
       checks.current.set(id, controller);
       const { signal } = controller;
-      const context = { assembly, findTrack: noLibraryTrack, signal };
-      queue(() => checkRequestFiles(switchRequest(entry, type), context), signal).then(
+      const context = { assembly, findTrack: noLibraryTrack };
+      queue(
+        (signal) => checkRequestFiles(switchRequest(entry, type), { ...context, signal }),
+        signal,
+      ).then(
         (checked) => {
           if (signal.aborted) return;
           if (!checked.ok) {

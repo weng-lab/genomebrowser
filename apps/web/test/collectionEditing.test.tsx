@@ -455,6 +455,17 @@ it("saves a dropdown cell's choice made with Enter, whose key also reaches the g
   await vi.waitFor(() => expect(saved(0).base.display).toBe("dense"));
 });
 
+it("leaves a track's type as it was when its file's host never answers", async () => {
+  server.files.set(`${host}/peaks.bb`, "silent");
+  await openCollection([regions("peaks")]);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await chooseInCell(0, "type", "cCREs");
+  await vi.waitFor(() => expect(titles()).toEqual(["peaksChecking…"]));
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  await vi.waitFor(() => expect(titles()).toEqual(["peaksType not changed"]));
+  expect(saved(0)).toEqual(regions("peaks"));
+});
+
 it("moves and copies no track while its type was refused", async () => {
   server.files.set(`${host}/peaks.bb`, bigBedWithColumns(10, 9));
   await openCollection([regions("peaks"), signal("liver")], "Heart study");
