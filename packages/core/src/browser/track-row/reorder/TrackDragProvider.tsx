@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState, type PointerEvent, type ReactNode } f
 import { createPortal } from "react-dom";
 import { useTheme } from "@mui/material/styles";
 import { svgPoint } from "../../../modules/utils/svg";
-import { useGenomeBrowser, type GenomeBrowserStores } from "../../state/browserContextState";
+import {
+  useGenomeBrowser,
+  useViewportEngine,
+  type GenomeBrowserStores,
+} from "../../state/browserContextState";
 import type { BrowserStore } from "../../state/browserStore";
 import type { TrackStore } from "../../state/trackStore";
 import type { TrackMoveSource } from "../../state/trackPlacement";
@@ -28,6 +32,7 @@ const LABEL_PADDING = 8;
 const LABEL_BASELINE = 15;
 
 type DragSession = GenomeBrowserStores & {
+  allowWhileLoading: boolean;
   source: TrackMoveSource;
   onActivate?: () => void;
   pointerId: number;
@@ -48,11 +53,17 @@ type DragSession = GenomeBrowserStores & {
 /** Owns track/set drag initiation, listeners, preview, commit and cleanup. */
 export function TrackDragProvider({ children }: { children: ReactNode }) {
   const { useTrackStore, useBrowserStore } = useGenomeBrowser();
+  const allowWhileLoading = useViewportEngine();
   const [session, setSession] = useState<DragSession | null>(null);
   const [preview, setPreview] = useState<TrackDrop | null>(null);
   const start = useCallback<StartTrackDrag>(
     (source, event, onActivate) => {
-      const next = prepareDragSession(source, event, { useTrackStore, useBrowserStore });
+      const next = prepareDragSession(
+        source,
+        event,
+        { useTrackStore, useBrowserStore },
+        allowWhileLoading,
+      );
       if (!next) return;
 
       event.preventDefault();
@@ -62,7 +73,7 @@ export function TrackDragProvider({ children }: { children: ReactNode }) {
       setPreview(null);
       setSession(next);
     },
-    [useTrackStore, useBrowserStore],
+    [useTrackStore, useBrowserStore, allowWhileLoading],
   );
 
   useEffect(() => {
@@ -92,11 +103,13 @@ function prepareDragSession(
   source: TrackMoveSource,
   event: PointerEvent<SVGElement>,
   stores: GenomeBrowserStores,
+  allowWhileLoading: boolean,
 ): DragSession | undefined {
   const tracks = stores.useTrackStore.getState();
   const browser = stores.useBrowserStore.getState();
   const svg = event.currentTarget.ownerSVGElement;
-  if (!svg || event.button !== 0 || !event.isPrimary || browser.isLoading) return;
+  if (!svg || event.button !== 0 || !event.isPrimary || (!allowWhileLoading && browser.isLoading))
+    return;
 
   const point = svgPoint(svg, event.clientX, event.clientY);
   const viewBox = svg.getAttribute("viewBox");
@@ -108,6 +121,7 @@ function prepareDragSession(
 
   return {
     ...stores,
+    allowWhileLoading,
     ...bounds,
     source,
     tracks,
@@ -133,7 +147,7 @@ function isCurrentDrag(session: DragSession) {
     tracks.trackSets === session.tracks.trackSets &&
     tracks.hiddenTrackIds === session.tracks.hiddenTrackIds &&
     tracks.pinnedTrackIds === session.tracks.pinnedTrackIds &&
-    !browser.isLoading &&
+    (session.allowWhileLoading || !browser.isLoading) &&
     browser.region === session.browser.region &&
     browser.titleSize === session.browser.titleSize &&
     browser.assembly === session.browser.assembly &&

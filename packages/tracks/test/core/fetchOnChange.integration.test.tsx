@@ -27,7 +27,7 @@ afterEach(async () => {
   root = undefined;
 });
 
-describe("first-party fetch-on-change behavior", () => {
+describe.each(["v1", "v2"] as const)("first-party fetch-on-change behavior in %s", (engine) => {
   it("refetches source changes but not visual or dataset-label changes", async () => {
     const bigWigFetch = vi.fn(async () => []);
     const bulkBedFetch = vi.fn(async () => [[]]);
@@ -84,7 +84,12 @@ describe("first-party fetch-on-change behavior", () => {
     root = createRoot(container);
     await settle(async () => {
       root?.render(
-        <GenomeBrowser sizing="fixed" browserStore={useBrowserStore} trackStore={useTrackStore} />,
+        <GenomeBrowser
+          engine={engine}
+          sizing="fixed"
+          browserStore={useBrowserStore}
+          trackStore={useTrackStore}
+        />,
       );
     });
 

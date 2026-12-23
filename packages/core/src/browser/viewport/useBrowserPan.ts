@@ -27,6 +27,7 @@ export function usePanDragStatus() {
 }
 
 type PanOptions = {
+  disabled?: boolean;
   svg: SVGSVGElement | null;
   browserStore: BrowserStoreInstance;
   trackWidth: number;
@@ -63,8 +64,9 @@ export function useBrowserPan(options: PanOptions): BrowserPan {
   // One instance keeps handlers stable without rendering on pointer movement.
   const [pan] = useState(() => createPan(latest));
 
-  const { svg, browserStore } = options;
+  const { svg, browserStore, disabled } = options;
   useEffect(() => {
+    if (disabled) return;
     // A native non-passive listener allows horizontal gestures to prevent page scrolling.
     svg?.addEventListener("wheel", pan.onWheel, { passive: false });
     svg?.addEventListener("pointerdown", pan.cancelWheel);
@@ -77,7 +79,7 @@ export function useBrowserPan(options: PanOptions): BrowserPan {
       unsubscribe();
       pan.interrupt();
     };
-  }, [svg, browserStore, pan]);
+  }, [svg, browserStore, pan, disabled]);
 
   return pan.handlers;
 }

@@ -1,4 +1,5 @@
 import { use, useSyncExternalStore } from "react";
+import { TrackRuntime } from "../../modules/trackRuntimeState";
 import { BrowserContext } from "../state/browserContextState";
 
 // Logical SVG units: text and cells scale together. A two-unit buffer prevents
@@ -42,16 +43,16 @@ export function getBasePairDetailStatus(
 export function useBasePairDetail(): boolean {
   const source = use(BrowserContext)?.dataController;
   if (!source) throw new Error("useBasePairDetail must be used within a GenomeBrowser");
-  return useSyncExternalStore(source.subscribe, source.getBasePairDetail, source.getBasePairDetail);
+  const id = use(TrackRuntime)?.id;
+  const snapshot = () => source.getBasePairDetail(id);
+  return useSyncExternalStore(source.subscribe, snapshot, snapshot);
 }
 
 /** Explain the shared gate and obtain a zoom target using the actual mounted plot width. */
 export function useBasePairDetailStatus(): BasePairDetailStatus {
   const source = use(BrowserContext)?.dataController;
   if (!source) throw new Error("useBasePairDetailStatus must be used within a GenomeBrowser");
-  return useSyncExternalStore(
-    source.subscribe,
-    source.getBasePairDetailStatus,
-    source.getBasePairDetailStatus,
-  );
+  const id = use(TrackRuntime)?.id;
+  const snapshot = () => source.getBasePairDetailStatus(id);
+  return useSyncExternalStore(source.subscribe, snapshot, snapshot);
 }

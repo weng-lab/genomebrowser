@@ -1,3 +1,16 @@
+import { useEffect, useState } from "react";
+
+// Cold rows stay navigable. A cached or fast range response should never
+// flash a spinner between two drawings.
+export function DeferredLoadingState({ width, height }: { width: number; height: number }) {
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaiting(true), 180);
+    return () => clearTimeout(timer);
+  }, []);
+  return waiting ? <LoadingState x={0} y={0} width={width} height={height} /> : null;
+}
+
 export function LoadingState({
   x,
   y,

@@ -258,7 +258,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe("first-party track conformance", () => {
+describe.each(["v1", "v2"] as const)("first-party track conformance in %s", (engine) => {
   it("classifies every module in firstPartyTrackModules", () => {
     expect(Object.keys(settingsFixtures).toSorted()).toEqual(
       firstPartyTrackModules.map((module) => module.type).toSorted(),
@@ -279,7 +279,7 @@ describe("first-party track conformance", () => {
       };
       const created = hosted.create(input);
       const trackStore = createTrackStore({ modules: [hosted], tracks: [created] });
-      await openSettingsFor(trackStore, created.base.id);
+      await openSettingsFor(trackStore, created.base.id, engine);
 
       if (contract.kind === "fixed") {
         expect(findInput("Row height")).toBeUndefined();
@@ -306,7 +306,7 @@ describe("first-party track conformance", () => {
   );
 });
 
-describe("interactive feature accessibility and event contract", () => {
+describe.each(["v1", "v2"] as const)("feature accessibility and events in %s", (engine) => {
   const region = { chromosome: "chr1", start: 0, end: 100 };
   const visibleRegion = { chromosome: "chr1", start: 0, end: 50 };
   const clinvarMainBytes = new Uint8Array(
@@ -330,6 +330,7 @@ describe("interactive feature accessibility and event contract", () => {
       name: "bigbed",
       mount: (interaction) =>
         mountTrack({
+          engine,
           module: bigBedModule,
           track: {
             base: { id: "bb", title: "BigBed", display: "squish" },
@@ -349,6 +350,7 @@ describe("interactive feature accessibility and event contract", () => {
       name: "ccre-bigbed",
       mount: (interaction) =>
         mountTrack({
+          engine,
           module: ccreBigBedModule,
           track: {
             base: { id: "ccre", title: "cCRE", display: "dense" },
@@ -396,6 +398,7 @@ describe("interactive feature accessibility and event contract", () => {
       name: "bulkbed",
       mount: (interaction) =>
         mountTrack({
+          engine,
           module: bulkBedModule,
           track: {
             base: { id: "bulk", title: "BulkBed" },
@@ -422,6 +425,7 @@ describe("interactive feature accessibility and event contract", () => {
         serveClinGen();
         const { base, config } = createClinGenTrackSet().tracks[0];
         return mountTrack({
+          engine,
           module: clinGenModule,
           track: { base: { ...base, display: "pack" }, config },
           interaction,
@@ -437,6 +441,7 @@ describe("interactive feature accessibility and event contract", () => {
         serveClinGen({ ...clinGenFiles, clinvarMain: clinvarMainBytes });
         const { base, config } = createClinVarTrackSet().tracks[0];
         return mountTrack({
+          engine,
           module: clinVarModule,
           track: { base: { ...base, display: "pack" }, config },
           interaction,
@@ -452,6 +457,7 @@ describe("interactive feature accessibility and event contract", () => {
         serveClinGen({ ...clinGenFiles, dbSnp155: dbSnpBytes });
         const { base, config } = createDbSnpTrackSet().tracks[0];
         return mountTrack({
+          engine,
           module: dbSnpModule,
           track: { base: { ...base, display: "pack" }, config },
           interaction,
@@ -503,6 +509,7 @@ describe("interactive feature accessibility and event contract", () => {
 
   it("omits button focus semantics on hover-only BigBed tracks without onClick", async () => {
     const view = await mountTrack({
+      engine,
       module: bigBedModule,
       track: {
         base: { id: "bb-hover", title: "BigBed", display: "dense" },
@@ -520,13 +527,18 @@ describe("interactive feature accessibility and event contract", () => {
   });
 });
 
-async function openSettingsFor(trackStore: ReturnType<typeof createTrackStore>, trackId: string) {
+async function openSettingsFor(
+  trackStore: ReturnType<typeof createTrackStore>,
+  trackId: string,
+  engine: "v1" | "v2",
+) {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(async () => {
     root?.render(
       <GenomeBrowser
+        engine={engine}
         sizing="fixed"
         browserStore={createBrowserStore({
           assembly: hg38,

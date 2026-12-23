@@ -87,7 +87,19 @@ The config schema checks that `url` is a non-empty string. It does not contact t
 
 The fetcher chooses the coarsest BigWig zoom level whose reduction is no greater than half the requested bases per pixel, aiming for at least two summaries per pixel. If no suitable level exists, it reads unzoomed values. Both record forms are condensed into per-pixel minima and maxima by [condenseSignalRecords](../03-dataPrimitives/condenseSignalRecords.md).
 
-Each mounted track keeps a file reader per URL in its fetch resources. The readers reuse file metadata and zoom levels across later requests. Switching URLs creates a reader for the new URL, or reuses an existing reader if that track has already visited it. The cache belongs to that track in that mounted browser; separate tracks do not share it. Core releases those resources when the track is removed or the browser unmounts.
+With the default engine, each mounted track keeps a file reader per URL in its fetch resources. The readers reuse file metadata and zoom levels across later requests. Switching URLs creates a reader for the new URL, or reuses an existing reader if that track has already visited it. Each track has its own cache in that browser. Core releases those resources when the track is removed or the browser unmounts.
+
+### V2 engine
+
+Set `engine="v2"` on `GenomeBrowser` to use the tiled BigWig renderer. Register `bigWigModule` as usual. The module's public `fetch` function, `BigWigData` type, settings, callbacks, and full and dense displays stay the same. Both displays draw vector paths. Hover resolves the signal at the pointer's column.
+
+The browser lazily starts one shared BigWig worker per mount. The worker reads aligned genomic tiles at the chosen resolution, decodes them, and transfers per-pixel minima and maxima. The tile cache has a 48 MiB budget and the recent drawing cache has an 8 MiB budget. Reader metadata, live rows and in-flight reads use additional memory.
+
+Rows that use the same file on the same assembly and chromosome share overview reads and prefetches. Removing the last row for that source cancels its speculative work. BigWig rows for other files keep using the worker until the last BigWig row leaves the store or the browser unmounts.
+
+During navigation, a previous drawing or a coarser cached summary can appear until the requested resolution arrives. A pale area marks missing coverage in a preview. It has no signal value. The browser prioritizes visible reads and can request nearby regions and adjacent zooms in advance. Browsers reporting data saver mode skip speculative work.
+
+Use a server that allows range requests from the page's origin. If the page has a Content Security Policy, the worker needs `blob:` in `worker-src` and the data origin in `connect-src`. Hosts need no worker files in their public directory. When a worker cannot start, the same reader and tile code run on the main thread, which may reduce responsiveness.
 
 ## Settings
 

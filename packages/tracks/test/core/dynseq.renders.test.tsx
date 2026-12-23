@@ -22,7 +22,7 @@ vi.mock("@weng-lab/genomic-reader", () => ({
 let probe: Probe | undefined;
 afterEach(() => probe?.unmount());
 
-it("budgets a zoom from signal to sequence through the browser store", async () => {
+it.each(["v1", "v2"] as const)("budgets signal to sequence in %s", async (engine) => {
   const browserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10000 } },
     region: { chromosome: "chr1", start: 0, end: 1000 },
@@ -38,7 +38,12 @@ it("budgets a zoom from signal to sequence through the browser store", async () 
     ],
   });
   probe = await renderWithProbe(
-    <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
+    <GenomeBrowser
+      engine={engine}
+      sizing="fixed"
+      browserStore={browserStore}
+      trackStore={trackStore}
+    />,
   );
   // setRegion changes the scale, then completes the fetch for the new region.
   const report = await probe.measure(() =>

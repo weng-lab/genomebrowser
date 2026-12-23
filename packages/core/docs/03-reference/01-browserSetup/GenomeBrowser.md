@@ -28,6 +28,20 @@ The host must provide a layout width. In flex or grid layouts, allow the contain
 
 ## Examples
 
+### Opt in to continuous navigation
+
+```tsx
+<GenomeBrowser engine="v2" browserStore={useBrowserStore} trackStore={useTrackStore} />
+```
+
+With `engine="v2"`, drag or scroll horizontally over the plot to pan. Scroll vertically to zoom around the pointer, or pinch to zoom around the midpoint of two touches. These gestures apply in pan mode. A quick drag can coast after release. Reduced motion disables coasting and wheel smoothing. Escape or loss of window focus cancels a gesture.
+
+The camera moves the SVG between frames. The browser store receives one integer region when motion settles. Controls, history, and remote clients can still call `setRegion` to interrupt a gesture immediately. Changing engines recreates the data controller and reloads the visible rows.
+
+Each row becomes interactive as its data arrives. During motion or a pending update, a previous drawing can fill the area it covers. A preview cannot receive feature clicks or keyboard activation. Unvisited regions may have uncovered areas while their data loads. A changed data source or chromosome never reuses a stale drawing. Full-browser downloads require a settled view.
+
+Existing modules work with their normal fetch and render functions. A module may supply a [native viewport](../03-trackDefinition/defineTrackModule.md#optional-viewport) to use its own data layout and draw more detailed previews.
+
 ### Responsive magnification
 
 Using the stores above:
@@ -85,6 +99,7 @@ Renderers retain SVG font-size attributes for their existing layout. CSS rules t
 
 | Prop               | Type                      | Default        | Description                                                                                                                                                                   |
 | ------------------ | ------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `engine`           | `"v1" \| "v2"`            | `"v1"`         | Use the default renderer or [opt in to continuous navigation](#opt-in-to-continuous-navigation) for this mount.                                                               |
 | `browserStore`     | `BrowserStoreInstance`    | Required       | Stable store for assembly, region, configured fixed track width, margin, typography, selection, and highlights.                                                               |
 | `trackStore`       | `TrackStoreInstance`      | Required       | Stable store for registered modules, tracks, and ordering.                                                                                                                    |
 | `sizing`           | `"responsive" \| "fixed"` | `"responsive"` | Follow the wrapper's content width, or use the browser store's configured track width. Can change while mounted.                                                              |

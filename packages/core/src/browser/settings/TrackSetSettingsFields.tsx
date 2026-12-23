@@ -13,7 +13,11 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import SvgIcon from "@mui/material/SvgIcon";
 import type { TrackMutationResult } from "../../modules/types";
-import { useGenomeBrowser, useTrackMutationGate } from "../state/browserContextState";
+import {
+  useGenomeBrowser,
+  useIsInteractionBlocked,
+  useTrackMutationGate,
+} from "../state/browserContextState";
 import { getTrackSet } from "../state/trackSets";
 import { TrackSettingsPanel } from "./TrackSettingsPanel";
 import { TrackSettingsSection } from "./TrackSettingsSection";
@@ -88,7 +92,7 @@ export function TrackSetSettingsFields({ trackSetId }: { trackSetId: string }) {
 }
 
 function TrackSetDisplay({ trackSetId }: { trackSetId: string }) {
-  const { useTrackStore, useBrowserStore } = useGenomeBrowser();
+  const { useTrackStore } = useGenomeBrowser();
   const trackSet = useTrackStore((state) => getTrackSet(trackSetId, state.trackSets));
   const registry = useTrackStore((state) => state.registry);
   const members = useMemo(() => new Set(trackSet?.trackIds), [trackSet]);
@@ -102,7 +106,7 @@ function TrackSetDisplay({ trackSetId }: { trackSetId: string }) {
       state.tracks.filter((track) => members.has(track.base.id)).map((track) => track.base.display),
     ),
   );
-  const busy = useBrowserStore((state) => state.isLoading);
+  const busy = useIsInteractionBlocked();
   const update = useTrackStore((state) => state.updateTrackSetDisplay);
   const [error, setError] = useState("");
   const supported = useMemo(() => {
@@ -147,11 +151,11 @@ function TrackSetChild({
   scopeTrackIds: readonly string[];
   parentVisible: boolean;
 }) {
-  const { useTrackStore, useBrowserStore } = useGenomeBrowser();
+  const { useTrackStore } = useGenomeBrowser();
   const title = useTrackStore((state) => state.getTrack(trackId)?.base.title);
   const showWithSet = useTrackStore((state) => !state.hiddenTrackIds.includes(trackId));
   const setVisibility = useTrackStore((state) => state.setTrackVisibility);
-  const busy = useBrowserStore((state) => state.isLoading);
+  const busy = useIsInteractionBlocked();
   return (
     <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
       <Checkbox

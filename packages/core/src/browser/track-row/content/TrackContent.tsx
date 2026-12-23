@@ -1,15 +1,16 @@
 import { memo, type ComponentType } from "react";
 import { TrackRuntimeProvider } from "../../../modules/TrackRuntimeProvider";
 import type { DrawnTrack, TrackRendererProps } from "../../../modules/types";
+import type { MountedViewport } from "../../data/trackViewports";
 import type { GenomicRegion } from "../../../genome/region";
-import { useGenomeBrowser, useRegistry } from "../../state/browserContextState";
+import { useGenomeBrowser, useRegistry, useViewportEngine } from "../../state/browserContextState";
 import { ErrorState } from "./ErrorState";
-import { LoadingState } from "./LoadingState";
+import { DeferredLoadingState, LoadingState } from "./LoadingState";
 
 /** The parts of a track's data state the content needs to draw. */
 export type TrackContentState =
   | { status: "loading" }
-  | { status: "ready"; data: unknown }
+  | { status: "ready"; data: unknown; viewport?: MountedViewport }
   | { status: "error"; error: string };
 
 export const TrackContent = memo(function TrackContent({
@@ -28,9 +29,11 @@ export const TrackContent = memo(function TrackContent({
   height: number;
 }) {
   const registry = useRegistry();
+  const viewport = useViewportEngine();
   const { useTrackStore } = useGenomeBrowser();
 
   if (dataState.status === "loading") {
+    if (viewport) return <DeferredLoadingState width={width} height={height} />;
     return <LoadingState x={0} y={0} width={width} height={height} />;
   }
   if (dataState.status === "error") {
@@ -40,7 +43,7 @@ export const TrackContent = memo(function TrackContent({
   }
 
   const module = registry.get(track.type);
-  const Renderer = module.render[track.base.display] as
+  const Renderer = (dataState.viewport ?? module).render[track.base.display] as
     | ComponentType<TrackRendererProps<unknown, unknown>>
     | undefined;
   if (!Renderer) {

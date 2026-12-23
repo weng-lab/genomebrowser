@@ -1,11 +1,17 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
+import type { PreviewLayer } from "./previewLayer";
 import type { GenomicRegion } from "../../genome/region";
 
 /**
  * A content group's horizontal position without a drag. `width` is how far its
  * data extends from `x`; groups that report it limit how far a drag can go.
  */
-export type ContentPlacement = { x: number; width?: number };
+export type ContentPlacement = {
+  x: number;
+  width?: number;
+  stationary?: boolean;
+  layer?: PreviewLayer;
+};
 
 export type RegisterContentGroup = (node: SVGGElement, placement: ContentPlacement) => () => void;
 

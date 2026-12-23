@@ -4,10 +4,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { exportBrowserImage } from "../../src/browser/download/browserImage";
 import { GenomeBrowser } from "../../src/browser/GenomeBrowser";
 import { createBrowserStore } from "../../src/browser/state/browserStore";
 import { createTrackStore } from "../../src/browser/state/trackStore";
 import { defineTrackModule } from "../../src/modules/defineTrackModule";
+import type { TrackFetch, TrackViewport } from "../../src/modules/types";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -21,6 +23,7 @@ let held = new Set<string>();
 let pending: { id: string; resolve: () => void }[] = [];
 
 afterEach(async () => {
+  vi.useRealTimers();
   if (root) await act(async () => root?.unmount());
   container?.remove();
   container = undefined;
@@ -29,16 +32,32 @@ afterEach(async () => {
   pending = [];
 });
 
-function Renderer({ id }: { id: string }) {
-  return <rect data-testid={`render-${id}`} />;
+const activate = vi.fn<(id: string) => void>();
+
+function Renderer({ id, data }: { id: string; data: number }) {
+  return (
+    <rect
+      data-testid={`render-${id}`}
+      x={data}
+      tabIndex={0}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The test target must be an SVG feature.
+      role="button"
+      aria-label={id}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") activate(id);
+      }}
+      onClick={() => activate(id)}
+    />
+  );
 }
 
-const fetch = vi.fn(
-  ({ track }: { track: { base: { id: string } } }) =>
-    new Promise<string>((resolve) => {
+const fetch = vi.fn<TrackFetch<unknown, number>>(
+  ({ track, demand }) =>
+    new Promise<number>((resolve) => {
       const id = track.base.id;
-      if (held.has(id)) pending.push({ id, resolve: () => resolve(id) });
-      else resolve(id);
+      const midpoint = demand.width / 2;
+      if (held.has(id)) pending.push({ id, resolve: () => resolve(midpoint) });
+      else resolve(midpoint);
     }),
 );
 
@@ -50,7 +69,8 @@ const module = defineTrackModule({
 });
 
 /** A 1000px track where one pixel is one base, showing 1000-2000 of a 10 kb chromosome. */
-async function mountBrowser() {
+async function mountBrowser(engine: "v1" | "v2" = "v1", trackModule = module) {
+  activate.mockClear();
   fetch.mockClear();
   const browserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10_000 } },
@@ -59,7 +79,7 @@ async function mountBrowser() {
     trackWidth: 1_000,
   });
   const trackStore = createTrackStore({
-    modules: [module],
+    modules: [trackModule],
     tracks: ["fast", "slow"].map((id) => module.create({ base: { id, title: id }, config: {} })),
   });
   container = document.createElement("div");
@@ -67,7 +87,12 @@ async function mountBrowser() {
   root = createRoot(container);
   await act(async () =>
     root?.render(
-      <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
+      <GenomeBrowser
+        engine={engine}
+        sizing="fixed"
+        browserStore={browserStore}
+        trackStore={trackStore}
+      />,
     ),
   );
   const svg = container.querySelector<SVGSVGElement>("#browserSVG");
@@ -230,6 +255,250 @@ describe("per-track data", () => {
   });
 });
 
+describe("v2 navigation", () => {
+  it("repaints a held preview when data arrives without committing or moving the camera", async () => {
+    vi.useFakeTimers();
+    let requestPaint: (() => void) | undefined;
+    let ready = false;
+    const labels: string[] = [];
+    const preview: TrackViewport<unknown, number> = {
+      fetch,
+      render: { full: Renderer },
+      paintPreview(group, props) {
+        requestPaint = props.requestPaint;
+        const label = ready ? "summary" : "unknown";
+        if (props.id === "fast") labels.push(label);
+        group.textContent = label;
+        return true;
+      },
+    };
+    const { browserStore, svg } = await mountBrowser("v2", {
+      ...module,
+      createViewport: () => preview,
+    });
+    const gesture = await drag(panTarget(svg), 600, 250);
+    await act(() => vi.advanceTimersByTimeAsync(40));
+    expect(svg.textContent).toContain("unknown");
+    ready = true;
+    for (let i = 0; i < 6; i++) requestPaint?.();
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(svg.textContent).toContain("summary");
+    expect(labels).toEqual(["unknown", "summary"]);
+    expect(browserStore.getState().region.start).toBe(1000);
+    await gesture.release();
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(browserStore.getState().region.start).toBe(1350);
+    expect(svg.textContent).not.toContain("summary");
+  });
+
+  it("keeps a pre-projected midpoint aligned during a resize and until each replacement arrives", async () => {
+    vi.useFakeTimers();
+    const { browserStore, svg } = await mountBrowser("v2", {
+      ...module,
+      createViewport: () => ({ fetch, render: module.render }),
+    });
+    held.add("slow");
+    const markX = (id: string) => {
+      const mark = svg.querySelector(`[data-testid="render-${id}"]`)!;
+      const group = mark.closest("g[clip-path] > g")!;
+      const scale = group.getAttribute("transform")?.match(/scale\(([-\d.e]+)/)?.[1];
+      return contentX(id) + Number(mark.getAttribute("x")) * Number(scale ?? 1);
+    };
+    expect(markX("slow")).toBe(MARGIN + 500);
+    await act(async () => {
+      browserStore.getState().setTrackWidth(2400);
+    });
+    expect(markX("slow")).toBe(MARGIN + 1200);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(markX("fast")).toBe(markX("slow"));
+    expect(browserStore.getState().isLoading).toBe(true);
+    await release("slow");
+    expect(markX("slow")).toBe(MARGIN + 1200);
+  });
+
+  it("keeps ready rows interactive and makes a retained zoom drawing inert until its own result lands", async () => {
+    const { browserStore, svg } = await mountBrowser("v2");
+    const feature = (id: string) =>
+      svg.querySelector<SVGRectElement>(`[data-testid="render-${id}"]`)!;
+    held.add("slow");
+    const slow = feature("slow");
+    slow.focus();
+    await act(async () => {
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 1250, end: 1750 });
+    });
+    expect(browserStore.getState().isLoading).toBe(true);
+    expect(isBlocked()).toBe(false);
+    expect(feature("slow")).toBe(slow);
+    expect(slow.tabIndex).toBe(-1);
+    expect(document.activeElement).not.toBe(slow);
+    expect(contentX("slow")).toBe(MARGIN - 2500);
+    expect(slow.closest("[aria-hidden=true]")).not.toBeNull();
+    const select = (node: SVGRectElement) => {
+      node.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      node.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    };
+    select(slow);
+    select(feature("fast"));
+    expect(activate.mock.calls).toEqual([["fast"], ["fast"]]);
+    await expect(exportBrowserImage(svg, "svg")).rejects.toThrow(/finish loading/);
+    await release("slow");
+    expect(feature("slow").tabIndex).toBe(0);
+    select(feature("slow"));
+    expect(activate.mock.calls.slice(2)).toEqual([["slow"], ["slow"]]);
+    expect(browserStore.getState().isLoading).toBe(false);
+  });
+
+  it("tracks a horizontal sweep past overscan without fetching per frame, even while a row is loading", async () => {
+    vi.useFakeTimers();
+    held.add("slow");
+    const { browserStore, svg } = await mountBrowser("v2");
+    const regions: number[] = [];
+    browserStore.subscribe((next, prev) => {
+      if (next.region !== prev.region) regions.push(next.region.start);
+    });
+    const wheel = (x: number) =>
+      svg.dispatchEvent(new WheelEvent("wheel", { clientX: 600, deltaX: x, cancelable: true }));
+    await act(async () => {
+      for (let i = 0; i < 12; i++) {
+        wheel(375);
+        await vi.advanceTimersByTimeAsync(26);
+      }
+    });
+    expect(contentX("fast")).toBeLessThan(MARGIN - 4800);
+    expect(regions).toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // Reverse while the last animation is still running.
+    await act(async () => {
+      wheel(-850);
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(regions).toEqual([4650]);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(browserStore.getState().isLoading).toBe(true);
+    await release("slow");
+    expect(browserStore.getState().isLoading).toBe(false);
+  });
+
+  it("holds the pinch midpoint, commits once and accepts a keyboard click after the gesture", async () => {
+    vi.useFakeTimers();
+    const { browserStore, svg } = await mountBrowser("v2");
+    const target = panTarget(svg);
+    const regions: number[] = [];
+    browserStore.subscribe((next, prev) => {
+      if (next.region !== prev.region) regions.push(next.region.start);
+    });
+    await act(async () => {
+      target.dispatchEvent(pointerEvent("pointerdown", 450, 1));
+      target.dispatchEvent(pointerEvent("pointerdown", 750, 2));
+      target.dispatchEvent(pointerEvent("pointermove", 300, 1));
+      target.dispatchEvent(pointerEvent("pointermove", 900, 2));
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(regions).toEqual([]);
+    expect(contentX("fast")).toBe(MARGIN - 2500);
+    await expect(exportBrowserImage(svg, "svg")).rejects.toThrow(/finish loading/);
+    await act(async () => {
+      target.dispatchEvent(pointerEvent("pointerup", 900, 2));
+      target.dispatchEvent(pointerEvent("pointerup", 300, 1));
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(regions).toEqual([1250]);
+    expect(browserStore.getState().region.end).toBe(1750);
+    svg
+      .querySelector('[data-testid="render-fast"]')!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+    expect(activate).toHaveBeenCalledWith("fast");
+  });
+
+  it("keeps a pending pinch when one finger continues panning before the next frame", async () => {
+    vi.useFakeTimers();
+    const { browserStore, svg } = await mountBrowser("v2");
+    const target = panTarget(svg);
+    const regions: number[] = [];
+    browserStore.subscribe((next, prev) => {
+      if (next.region !== prev.region) regions.push(next.region.start);
+    });
+    await act(async () => {
+      target.dispatchEvent(pointerEvent("pointerdown", 450, 1));
+      target.dispatchEvent(pointerEvent("pointerdown", 750, 2));
+      target.dispatchEvent(pointerEvent("pointermove", 300, 1));
+      target.dispatchEvent(pointerEvent("pointermove", 900, 2));
+      target.dispatchEvent(pointerEvent("pointerup", 900, 2));
+      target.dispatchEvent(pointerEvent("pointermove", 400, 1));
+      // Let the camera paint, then release at rest to exclude inertia.
+      await vi.advanceTimersByTimeAsync(80);
+    });
+    expect(regions).toEqual([]);
+    await act(async () => {
+      target.dispatchEvent(pointerEvent("pointerup", 400, 1));
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    // The pinch covers 1250–1750. At the new scale 100 pixels move 50 bases.
+    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 1200, end: 1700 });
+    expect(regions).toEqual([1200]);
+  });
+
+  it("cancels a drag without fetching and restores the original keyboard targets", async () => {
+    vi.useFakeTimers();
+    const { browserStore, svg } = await mountBrowser("v2");
+    const feature = svg.querySelector<SVGRectElement>('[data-testid="render-fast"]')!;
+    const target = panTarget(svg);
+    await drag(target, 600, 250);
+    await act(() => vi.advanceTimersByTimeAsync(20));
+    expect(feature.tabIndex).toBe(-1);
+    await act(async () => {
+      target.dispatchEvent(pointerEvent("pointercancel", 250));
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(feature.tabIndex).toBe(0);
+    expect(browserStore.getState().region.start).toBe(1000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(contentX("fast")).toBe(MARGIN - 1000);
+  });
+
+  it("defers a cold spinner and never offers disjoint features", async () => {
+    vi.useFakeTimers();
+    const { browserStore, svg } = await mountBrowser("v2");
+    held.add("slow");
+    await act(async () => {
+      browserStore.getState().setRegion({ chromosome: "chr1", start: 8000, end: 9000 });
+    });
+    expect(svg.querySelector('[data-testid="render-slow"]')).toBeNull();
+    expect(svg.querySelector('[data-track-id="slow"]')?.getAttribute("aria-busy")).toBe("true");
+    expect(svg.querySelector("animateTransform")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(250));
+    expect(svg.querySelector("animateTransform")).not.toBeNull();
+    await release("slow");
+    expect(svg.querySelector("animateTransform")).toBeNull();
+    expect(svg.querySelector('[data-testid="render-slow"]')).not.toBeNull();
+  });
+
+  it("zooms around the pointer and cannot overwrite an external region change", async () => {
+    vi.useFakeTimers();
+    const { browserStore, svg } = await mountBrowser("v2");
+    const zoom = () =>
+      svg.dispatchEvent(
+        new WheelEvent("wheel", { clientX: 350, deltaY: -Math.log(2) / 0.0027, cancelable: true }),
+      );
+    await act(async () => {
+      zoom();
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 1125, end: 1625 });
+    const next = { chromosome: "chr1", start: 8000, end: 8100 };
+    await act(async () => {
+      zoom();
+      await vi.advanceTimersByTimeAsync(48);
+      browserStore.getState().setRegion(next);
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(browserStore.getState().region).toEqual(next);
+    expect(contentX("fast")).toBe(MARGIN - 1000);
+  });
+});
+
 function installSvgCoordinates(svg: SVGSVGElement) {
   const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x, y: point.y }) };
   Object.assign(svg, {
@@ -251,8 +520,11 @@ function installPointerCapture(element: SVGGElement) {
   });
 }
 
-function pointerEvent(type: string, clientX: number) {
+function pointerEvent(type: string, clientX: number, pointerId = 1) {
   const event = new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY: 0 });
-  Object.defineProperties(event, { isPrimary: { value: true }, pointerId: { value: 1 } });
+  Object.defineProperties(event, {
+    isPrimary: { value: pointerId === 1 },
+    pointerId: { value: pointerId },
+  });
   return event;
 }

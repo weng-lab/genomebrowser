@@ -110,6 +110,7 @@ async function mount(
   id = 'selected["x"]',
   withRuler = false,
   selectedModule: AnyTrackModule = module,
+  engine: "v1" | "v2" = "v1",
 ) {
   const useBrowserStore = createBrowserStore({
     assembly: { id: "test", chromosomes: { chr1: 10000 } },
@@ -133,6 +134,7 @@ async function mount(
   await act(async () =>
     root.render(
       <GenomeBrowser
+        engine={engine}
         sizing="fixed"
         scale={1.5}
         browserStore={useBrowserStore}
@@ -335,6 +337,34 @@ describe("track image downloads through the public hook and settings", () => {
     expect(saved).toHaveLength(0);
     expect(revoke).toHaveBeenCalledWith("blob:export-1");
     expect(api.isDownloading).toBe(false);
+  });
+
+  it("allows a settled v2 track to download while blocking an included ruler preview", async () => {
+    let finish!: (data: null) => void;
+    vi.spyOn(rulerModule, "fetch")
+      .mockResolvedValueOnce(null)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+    const { useBrowserStore } = await mount("Signal", "signal", true, module, "v2");
+    await act(async () => {
+      useBrowserStore.getState().setRegion({ chromosome: "chr1", start: 1200, end: 1600 });
+    });
+    expect(useBrowserStore.getState().isLoading).toBe(true);
+    await act(async () => {
+      expect(await api.download("svg")).toBe(true);
+      expect(await api.download("svg", { includeRuler: true })).toBe(false);
+    });
+    expect(await text(blobs[0])).not.toContain("data-track-export-exclude");
+    expect(api.error).toMatch(/finish loading/);
+    await act(async () => finish(null));
+    await act(async () => {
+      expect(await api.download("svg", { includeRuler: true })).toBe(true);
+    });
+    expect(await text(blobs[1])).toContain("Feature reference");
   });
 
   it("does not borrow a ruler from a different browser instance", async () => {

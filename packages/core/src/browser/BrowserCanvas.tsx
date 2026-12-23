@@ -1,8 +1,16 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { TrackSetGutter } from "./track-row/TrackSetGutter";
 import { TooltipOverlay } from "./tooltip/TooltipOverlay";
 import { BrowserSvgContext } from "./svg/browserSvgState";
-import { useGenomeBrowser } from "./state/browserContextState";
+import { useGenomeBrowser, useTooltipStore, useViewportEngine } from "./state/browserContextState";
 import { InteractionShield } from "./overlays/InteractionShield";
 import { Highlights } from "./overlays/Highlights";
 import { ContextMenuController } from "./overlays/ContextMenuController";
@@ -14,6 +22,7 @@ import { TrackStack } from "./track-row/TrackStack";
 import { useTrackLayout } from "./track-row/layout/useTrackLayout";
 import { RegionSelection } from "./viewport/RegionSelection";
 import { useContentTransform } from "./viewport/useContentTransform";
+import { ViewportCamera } from "./viewport/viewportCamera";
 import { PanStatusContext, useBrowserPan } from "./viewport/useBrowserPan";
 
 /** Owns the SVG layers and the layout shared by tracks and overlays. */
@@ -49,12 +58,30 @@ export function BrowserCanvas({
   const titleSize = useBrowserStore((state) => state.titleSize);
   const { trackLayouts, trackSetLayouts, totalHeight } = useTrackLayout(titleSize);
   const browserWidth = marginWidth + trackWidth;
-  const { getContentOffset, registerContentGroup, setContentOffset } = useContentTransform({
+  const {
+    getContentOffset,
+    registerContentGroup: registerLegacy,
+    setContentOffset,
+  } = useContentTransform({
     region,
     marginWidth,
     trackWidth,
   });
+  const seamless = useViewportEngine();
+  const dismiss = useTooltipStore((state) => state.dismissAll);
+  const camera = useMemo(
+    () => (seamless ? new ViewportCamera(useBrowserStore, dismiss) : null),
+    [seamless, useBrowserStore, dismiss],
+  );
+  useLayoutEffect(() => {
+    camera?.setGeometry({ region, width: trackWidth, margin: marginWidth });
+  }, [camera, region, trackWidth, marginWidth, scale]);
+  useLayoutEffect(() => {
+    if (svg && camera) return camera.connect(svg);
+  }, [camera, svg]);
+  const registerContentGroup = camera?.registerContentGroup ?? registerLegacy;
   const panDrag = useBrowserPan({
+    disabled: seamless,
     svg,
     browserStore: useBrowserStore,
     trackWidth,
@@ -62,7 +89,7 @@ export function BrowserCanvas({
   });
 
   return (
-    <PanStatusContext value={panDrag.isDragging}>
+    <PanStatusContext value={camera?.isMoving ?? panDrag.isDragging}>
       <BrowserSvgContext value={svg}>
         <svg
           // oxlint-disable-next-line genomebrowser/no-static-jsx-id -- Public SVG selector used by host integrations and tests.
@@ -73,7 +100,15 @@ export function BrowserCanvas({
           viewBox={`0 0 ${browserWidth} ${totalHeight}`}
           width={browserWidth * scale}
           height={totalHeight * scale}
-          style={{ display: "block", background: "#ffffff", outline: "none", maxWidth: "none" }}
+          style={{
+            display: "block",
+            background: "#ffffff",
+            outline: "none",
+            maxWidth: "none",
+            // Browsers negotiate gestures on the outer SVG. Reserve horizontal
+            // pans and pinch for v2 while letting one finger scroll the page.
+            touchAction: seamless ? "pan-y" : undefined,
+          }}
         >
           <RegionSelection
             svg={svg}
@@ -98,7 +133,7 @@ export function BrowserCanvas({
                 gutterWidth={gutterWidth}
                 trackWidth={trackWidth}
                 registerContentGroup={registerContentGroup}
-                panDrag={panDrag}
+                panDrag={camera ? null : panDrag}
                 titleSize={titleSize}
               />
             </g>

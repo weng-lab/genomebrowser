@@ -20,6 +20,7 @@ export type BrowserDataSource = Pick<
 
 /** Replaced with the supplied store pair; store state uses selector subscriptions. */
 export type BrowserContextValue = {
+  engine?: "v1" | "v2";
   browserStore: BrowserStoreInstance;
   trackStore: TrackStoreInstance;
   /** Per-track results and the base-pair detail gate, read with `useSyncExternalStore`. */
@@ -83,10 +84,14 @@ export function useTooltipStore<T>(selector: (state: TooltipStore) => T): T {
   return useStore(selector);
 }
 
-/** Whether pending track requests block pan, zoom, selection, reordering and settings. */
+export function useViewportEngine() {
+  return useBrowserContext("useViewportEngine").engine === "v2";
+}
+
+/** Loading remains observable for exports in both engines. Only v1 locks the whole browser. */
 export function useIsInteractionBlocked() {
-  const useBrowserStore = useBrowserContext("useIsInteractionBlocked").browserStore;
-  return useBrowserStore((state) => state.isLoading);
+  const { browserStore: useBrowserStore, engine } = useBrowserContext("useIsInteractionBlocked");
+  return useBrowserStore((state) => engine !== "v2" && state.isLoading);
 }
 
 export function useTrackMutationGate() {

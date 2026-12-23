@@ -26,13 +26,25 @@ export function TrackRow({
   const track = useDrawnTrack(layout);
   // Each row subscribes to its own entry, so one track's result renders only its row.
   const getDataState = () => dataController.getTrack(layout.id);
-  const dataState = useSyncExternalStore(dataController.subscribe, getDataState, getDataState);
+  const state = useSyncExternalStore(dataController.subscribe, getDataState, getDataState);
 
   if (!track) return null;
 
+  const retained = state.status === "preview";
+  const dataState = retained ? state.result : state;
   // Each track is placed from the region its own data covers.
   const region = dataState.status === "loading" ? visibleRegion : dataState.region;
   const placement = getContentPlacement(region, visibleRegion, trackWidth, marginWidth);
+
+  const drawing = dataState.status === "ready" && dataState.viewport ? dataState : undefined;
+  // Native marks and their hit surface share the original column coordinates
+  // during a resize. Standard renderers keep laying out at the live width,
+  // except while a retained drawing needs its original zoom and dimensions.
+  const drawingWidth =
+    drawing?.projectionWidth ??
+    (retained
+      ? getContentPlacement(region, state.result.view, state.result.trackWidth, marginWidth).width
+      : placement.width);
 
   return (
     <TrackDragHandle track={track}>
@@ -43,6 +55,9 @@ export function TrackRow({
           y={layout.y}
           contentX={placement.x}
           contentWidth={placement.width}
+          retained={retained}
+          drawingWidth={drawingWidth}
+          drawing={drawing}
           limitsDrag={dataState.status !== "loading"}
         >
           <RenderErrorBoundary
@@ -54,9 +69,9 @@ export function TrackRow({
             <TrackContent
               track={track}
               dataState={dataState}
-              visibleRegion={visibleRegion}
+              visibleRegion={retained ? state.result.view : visibleRegion}
               region={region}
-              width={placement.width}
+              width={drawingWidth}
               height={track.base.height}
             />
           </RenderErrorBoundary>

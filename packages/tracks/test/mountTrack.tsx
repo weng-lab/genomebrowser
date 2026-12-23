@@ -9,6 +9,7 @@ import {
   type AssemblyDefinition,
   type FeatureDetailsHost,
   type GenomicRegion,
+  type GenomeBrowserProps,
   type TrackRendererProps,
 } from "@weng-lab/genomebrowser";
 
@@ -33,6 +34,7 @@ type HostedModule = {
 let mounts = 0;
 
 export type MountTrackOptions<M extends HostedModule> = {
+  engine?: GenomeBrowserProps["engine"];
   module: M;
   /** Input to `module.create`; `base.display` picks the renderer. */
   track: Parameters<M["create"]>[0];
@@ -56,6 +58,7 @@ export type MountTrackOptions<M extends HostedModule> = {
  * pixel expectations follow from those literals rather than core's overscan.
  */
 export async function mountTrack<M extends HostedModule>({
+  engine,
   module,
   track,
   interaction,
@@ -152,6 +155,7 @@ export async function mountTrack<M extends HostedModule>({
   await settle(() =>
     root.render(
       <GenomeBrowser
+        engine={engine}
         sizing="fixed"
         browserStore={browserStore}
         trackStore={trackStore}

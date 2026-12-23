@@ -203,14 +203,15 @@ it("opens details from the keyboard and discards them when the source changes", 
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
-it("shows selected details in the host's container, which keeps them while the track reloads", async () => {
+it.each(["v1", "v2"] as const)("retains host details through a zoom in %s", async (engine) => {
   serveClinGen();
   const { base, config } = tracks[3];
   const details = document.createElement("div");
   document.body.append(details);
   onTestFinished(() => details.remove());
-  const onOpen = vi.fn();
+  const onOpen = vi.fn<(trackId: string) => void>();
   const view = await mountTrack({
+    engine,
     module: clinGenModule,
     track: { base: { ...base, display: "dense" }, config },
     region: zoomed,
@@ -227,10 +228,10 @@ it("shows selected details in the host's container, which keeps them while the t
     "http://clinicalgenome.org/affiliation/50087",
   ]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
-  // A zoom shows the loading state in place of the renderer, which then mounts again.
-  const renders = view.content;
+  // The host keeps the selection through both v1 remounts and v2 previews.
+  const original = view.content;
   await view.setView({ region: { ...zoomed, start: zoomed.start - 500, end: zoomed.end + 500 } });
-  expect(view.content).not.toBe(renders);
+  expect(view.content === original).toBe(engine === "v2");
   expect(details.textContent).toContain("ENIGMA BRCA1 and BRCA2 Variant Curation Expert Panel");
   // A new source drops the details, as it closes the track's own window.
   const stale = "The track's data changed. Select a feature in this track to see its details.";

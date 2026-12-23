@@ -1,6 +1,7 @@
 import type { ModuleCreateInput } from "@weng-lab/genomebrowser";
 import { defineTrackModule } from "@weng-lab/genomebrowser";
 import { configSchema } from "./schema";
+import { createBigWigViewport } from "./viewport";
 import { fetchBigWig } from "./fetch";
 import { DenseBigWig, FullBigWig } from "./render";
 import { BigWigSettings } from "./settings";
@@ -12,6 +13,7 @@ export const bigWigModule = defineTrackModule<BigWigPoint>()({
   defaults: { height: 80, color: "#2266aa" },
   configSchema,
   fetch: fetchBigWig,
+  createViewport: createBigWigViewport,
   render: { full: FullBigWig, dense: DenseBigWig },
   settingsComponent: BigWigSettings,
   tooltipComponent: BigWigTooltip,

@@ -72,6 +72,7 @@ Register the module and add the instance to a [track store](../01-browserSetup/t
 | `configSchema`      | Zod object schema                                       | Required  | Configuration input, validation, transformations, and defaults. The module makes its top-level config object strict.                            |
 | `fetch`             | `TrackFetch<Config, Data>`                              | Required  | Async function producing data for the requested track and render demand.                                                                        |
 | `render`            | Map of display names to `TrackRenderer<Config, Data>`   | Required  | At least one renderer. Keys become allowed display values; blank names are rejected.                                                            |
+| `createViewport`    | `() => TrackViewport<Config, ViewportData>`             | None      | Optional v2 factory for a matching fetcher and renderer set.                                                                                    |
 | `defaults`          | `{ display?: string; height?: number; color?: string }` | See below | Initial base settings used when creation input omits them.                                                                                      |
 | `settingsComponent` | `TrackSettingsComponent<Config, Item>`                  | None      | Complete settings form for an instance.                                                                                                         |
 | `tooltipComponent`  | `TrackTooltipComponent<Item, Config>`                   | None      | SVG content shown by the runtime tooltip hook.                                                                                                  |
@@ -82,6 +83,24 @@ The optional `isRuler: boolean` definition option defaults to `false`. Set it to
 `Config` is the schema's parsed output type. `Data` is inferred from the fetch promise.
 
 The default display is the first renderer key. If supplied, `defaults.display` must match a key. Default height is `80` logical SVG units and default color is `"#000000"`. Put module-specific config defaults in the Zod schema. Invalid displays or base defaults throw during module definition.
+
+### Optional viewport
+
+[`GenomeBrowser` with `engine="v2"`](../01-browserSetup/GenomeBrowser.md#opt-in-to-continuous-navigation) calls `createViewport` lazily, once for all rows of this module in a mounted browser. Each mount owns its own instance. You can omit the factory. Core then uses the standard `fetch` and `render` pair, including existing resource, interaction, settings, and feature-detail hooks. Spreading a defined module and replacing its `fetch` or `render` also selects that standard path.
+
+Use `TrackViewport<Config, ViewportData>` when the mounted renderer needs a different data representation. The regular `fetch` and `render` stay required for the default engine and direct callers. The viewport's private data type can differ from `Data`.
+
+| Member                        | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fetch`                       | Required [`TrackFetch<Config, ViewportData>`](fetchingData.md). Honor `signal` and return the data for the requested render window. Core can call this for each committed viewport, even inside a previous window.                                                                                                                                                                                                                                                                                   |
+| `render`                      | Required map of [`TrackRenderer<Config, ViewportData>`](../04-rendererIntegration/trackRenderer.md), one per supported display. The display names and interaction items must match the standard module.                                                                                                                                                                                                                                                                                              |
+| `paintPreview?(group, props)` | Draw synchronously into a private `SVGGElement` during movement or refinement. The second argument is `TrackRendererProps<Config, ViewportData> & { display: string; requestPaint(): void }`. `width` and `visibleRegion` describe the current plot, while `region` and `data` describe the last result. Return `true` to show this noninteractive SVG or `false` to keep the transformed drawing. Core clears the group when the layer detaches. A thrown error falls back to the original drawing. |
+| `retainTracks?(configs)`      | Reconcile shared work with the rows using this module. Core passes a read-only map from track IDs to their current configs before the first fetch and when the track list changes. Hidden rows are included. When no rows remain, core calls `dispose` instead.                                                                                                                                                                                                                                      |
+| `dispose?()`                  | Release timers, outstanding requests and workers when the last row of this module leaves the store or this browser disconnects.                                                                                                                                                                                                                                                                                                                                                                      |
+
+For native renderers, `width` stays at the requested render width while the container resizes. Core scales the drawing and its hit targets together until the new projection arrives. Standard renderers continue to receive the live layout width.
+
+Keep the preview local to its group. Core owns the renderer tree, controls, clip path, hit targets, and exported drawing. Leave `paintPreview` out if transforming the previous SVG is sufficient. When an asynchronous overview arrives, call `props.requestPaint()` to refresh active previews even if the user is holding the pointer still. Multiple requests in one frame share a single paint. Calling it does not commit a region or trigger a React render.
 
 ## TrackModule and inferred types
 
@@ -97,11 +116,12 @@ The default display is the first renderer key. If supplied, `defaults.display` m
 | `validate(instance)`          | Validates an unknown runtime instance and returns the same instance type.              |
 | `fetch`                       | The supplied fetch function.                                                           |
 | `render`                      | Renderer map.                                                                          |
+| `createViewport`              | Optional mounted implementation used internally by v2.                                 |
 | `settingsComponent`           | Optional settings component.                                                           |
 | `tooltipComponent`            | Optional tooltip component.                                                            |
 | `detailsComponent`            | Optional feature details component.                                                    |
 
-The returned module's `isRuler` field contains the supplied flag, defaulting to `false`. It does not change fetching or rendering.
+The returned module's `isRuler` field contains the supplied flag, defaulting to `false`. V2 uses the flag to draw an interim coordinate axis while the ruler is moving or waiting for sequence data.
 
 `ModuleCreateInput<M>` extracts input from a module's `createInputSchema`. `ModuleInstance<M>` extracts the return type of its `validate` method. Use these to retain a particular module's config and interaction types in application code.
 

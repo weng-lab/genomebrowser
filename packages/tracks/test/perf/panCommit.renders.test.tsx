@@ -15,7 +15,7 @@ import { geneModule, type GeneTranscript } from "@weng-lab/genomebrowser-tracks/
 import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
 import type { BigWigRecord } from "@weng-lab/genomic-reader";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Work done when committing a pan that stays inside the loaded data: no track fetches,
 // but every row renders for the new visible region. Counts are deterministic, so they
@@ -29,6 +29,7 @@ const DATA_END = 1_200_000;
 
 let probe: Probe | undefined;
 afterEach(() => {
+  vi.useRealTimers();
   probe?.unmount();
   probe = undefined;
 });
@@ -136,7 +137,7 @@ function withData<Module extends AnyTrackModule>(module: Module, data: unknown):
 
 const methylUrls = (url: string) => ({ cpg: { url }, chg: { url }, chh: { url }, depth: { url } });
 
-async function mountBrowser() {
+async function mountBrowser(engine: "v1" | "v2" = "v1") {
   const modules = [
     withData(rulerModule, { records: [] }),
     withData(bigWigModule, signal(1)),
@@ -189,7 +190,12 @@ async function mountBrowser() {
     trackWidth: 1_000,
   });
   probe = await renderWithProbe(
-    <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
+    <GenomeBrowser
+      engine={engine}
+      sizing="fixed"
+      browserStore={browserStore}
+      trackStore={trackStore}
+    />,
   );
   return { probe, browserStore };
 }
@@ -234,3 +240,29 @@ describe("pan commit inside loaded data", () => {
     `);
   }, 15_000);
 });
+
+it("moves the v2 plot and ruler for a wheel burst with zero React commits", async () => {
+  const { probe, browserStore } = await mountBrowser("v2");
+  const svg = document.querySelector<SVGSVGElement>("#browserSVG")!;
+  const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x, y: point.y }) };
+  Object.assign(svg, {
+    createSVGPoint: () => point,
+    getScreenCTM: () => ({ inverse: () => ({}) }),
+  });
+  const group = svg.querySelector('[data-track-id="bigbed"] > g[clip-path] > g')!;
+  const before = group.getAttribute("transform");
+  vi.useFakeTimers();
+  const report = await probe.measure(async () => {
+    for (let i = 0; i < 12; i++) {
+      svg.dispatchEvent(new WheelEvent("wheel", { clientX: 500, deltaX: 45, cancelable: true }));
+      await vi.advanceTimersByTimeAsync(24);
+    }
+  });
+  expect(group.getAttribute("transform")).not.toBe(before);
+  expect(
+    svg.querySelector('[data-track-id="ruler"] g[data-track-export-exclude] text'),
+  ).not.toBeNull();
+  expect(browserStore.getState().region).toEqual(VIEW);
+  // All seven rows share the frame loop. React only learns the final region.
+  expect(Object.values(report.counts).reduce((sum, count) => sum + count, 0)).toBe(0);
+}, 15000);
