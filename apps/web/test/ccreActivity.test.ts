@@ -4,9 +4,15 @@ import { coreCollectionClasses, type CcreZScoresReply } from "../features/browse
 type Row = CcreZScoresReply["getcCREZScoresQuery"][number]["zscores"][number];
 
 /** One experiment's z-score for the cCRE in `biosample`. */
-const row = (biosample: string, assay: string, score: number): Row => [
+const row = (
+  biosample: string,
+  assay: string,
+  score: number,
+  boundByTf: Row[9] = "no",
+  fileAccession = `ENCFF${assay}`,
+): Row => [
   `ENCSR${assay}`,
-  `ENCFF${assay}`,
+  fileAccession,
   assay,
   biosample,
   null,
@@ -14,7 +20,7 @@ const row = (biosample: string, assay: string, score: number): Row => [
   null,
   null,
   score,
-  "no",
+  boundByTf,
 ];
 
 /** The Core Collection's classes for a distal cCRE with these z-scores, leaving out empty classes. */
@@ -51,4 +57,28 @@ it("lets an assay's later row count when the gateway lists it twice for a biosam
   const liver = core("liver", 3);
   expect(classes([...liver, row("liver", "H3K27ac", 0)])).toEqual({ CA: 1 });
   expect(classes([row("liver", "H3K27ac", 0), ...liver])).toEqual({ dELS: 1 });
+});
+
+it("takes whether a transcription factor binds from the biosample's first row, as SCREEN does", () => {
+  // Low DNase, so the biosample is TF only if a transcription factor binds there.
+  const quiet = (biosample: string) => [
+    row(biosample, "H3K4me3", 0),
+    row(biosample, "H3K27ac", 0),
+    row(biosample, "CTCF", 0),
+  ];
+  expect(classes([row("liver", "DNase", 0, "yes"), ...quiet("liver")])).toEqual({ TF: 1 });
+  expect(
+    classes([
+      row("liver", "DNase", 0),
+      ...quiet("liver").map((r) => [...r.slice(0, 9), "yes"] as Row),
+    ]),
+  ).toEqual({ InActive: 1 });
+  // The first row counts even when it's ATAC, which plays no other part in a class,
+  expect(
+    classes([row("liver", "ATAC", 2, "yes"), row("liver", "DNase", 0), ...quiet("liver")]),
+  ).toEqual({ TF: 1 });
+  // but not when it's an experiment outside the pipeline.
+  expect(
+    classes([row("liver", "DNase", 0, "yes", "NA"), row("liver", "DNase", 0), ...quiet("liver")]),
+  ).toEqual({ InActive: 1 });
 });

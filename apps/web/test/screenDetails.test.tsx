@@ -163,11 +163,11 @@ it("shows how SCREEN classifies a cCRE across all biosamples, and the Core Colle
     // High H3K4me3 away from a TSS, without H3K27ac.
     ...core("heart", [3, 2, 0, 0]),
     ...core("kidney", [3, 0, 0, 2]),
-    // Low DNase where a transcription factor binds, which any of the biosample's rows can say.
-    zScore("spleen", "DNase", 0.5, "na"),
+    // Low DNase where a transcription factor binds, as the biosample's first row says for all.
+    zScore("spleen", "DNase", 0.5, "yes"),
     zScore("spleen", "H3K4me3", 0, "na"),
     zScore("spleen", "H3K27ac", 0, "na"),
-    zScore("spleen", "CTCF", 0, "yes"),
+    zScore("spleen", "CTCF", 0, "na"),
     // Not in the Core Collection: no CTCF or H3K4me3 data,
     zScore("colon", "DNase", 3),
     zScore("colon", "H3K27ac", 2),
