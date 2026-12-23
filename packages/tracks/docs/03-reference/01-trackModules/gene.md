@@ -208,6 +208,10 @@ All part tooltips show the type, interval, and length. Additional details depend
 
 After narrowing `kind` to `"part"`, inspect `target.part.source` to distinguish transcript and merged geometry. Source-format and geometry aliases are internal; access their fields through these public types.
 
+## Feature details
+
+When the host shows feature details, a selected gene, transcript, or part shows the gene's name over the same fields as its tooltip. Where the tooltip shortens a part's supporting transcripts to two names and a count, the details show three and a `+N more` button that lists the rest.
+
 ## Exported types
 
 | Export                  | Description                                                             |
