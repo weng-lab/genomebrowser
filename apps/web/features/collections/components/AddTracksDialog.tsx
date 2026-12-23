@@ -362,9 +362,11 @@ function RowCheck({
       if (!controller.signal.aborted) onChecked(id, result);
     };
     const timer = setTimeout(() => {
-      const { signal } = controller;
-      const context = { assembly, findTrack: findLibraryOnlyTrack, signal };
-      queue(() => checkRequestFiles(keyRequest(key), context), signal).then(
+      const context = { assembly, findTrack: findLibraryOnlyTrack };
+      queue(
+        (signal) => checkRequestFiles(keyRequest(key), { ...context, signal }),
+        controller.signal,
+      ).then(
         (result) =>
           settle(
             result.ok

@@ -38,6 +38,7 @@ afterEach(() => {
   container?.remove();
   root = undefined;
   container = undefined;
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -445,6 +446,26 @@ it("keeps a row that needs attention in the filtered table while it's fixed", as
   await click(button("Show all tracks"));
   expect(column("status")).toEqual(["Ready", "Ready"]);
   expect(button("Show all tracks")).toBeUndefined();
+});
+
+it("goes on without a track whose host never answers, which can be checked again", async () => {
+  server.files.set(`${host}/signal.bw`, bigWig);
+  server.files.set(`${host}/stuck.bw`, "silent");
+  await openDialog();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await enter(pasteBox(), `${host}/signal.bw\n${host}/stuck.bw`);
+  await click(button("Review"));
+  await vi.waitFor(() => expect(column("status")).toEqual(["Ready", "Checking…"]));
+  expect(button("Checking files…")?.disabled).toBe(true);
+  await act(async () => vi.advanceTimersByTimeAsync(30_000));
+  expect(column("status")).toEqual(["Ready", "Can't reach"]);
+  expect(button("Continue with 1 track")?.disabled).toBe(false);
+
+  await openPanel(1);
+  expect(panel().textContent).toContain("took longer than 30 seconds");
+  server.files.set(`${host}/stuck.bw`, bigWig);
+  await click(button("Check again"));
+  await vi.waitFor(() => expect(column("status")).toEqual(["Ready", "Ready"]));
 });
 
 it("holds back a row whose metadata isn't finished, keeping what was typed", async () => {

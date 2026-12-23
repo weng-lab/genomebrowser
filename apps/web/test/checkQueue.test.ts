@@ -11,13 +11,19 @@ function queueChecks(count: number) {
   const checks = Array.from({ length: count }, (_, index) => {
     const controller = new AbortController();
     const { promise, resolve } = Promise.withResolvers<number>();
-    const result = queue(() => {
+    const check = vi.fn<(signal: AbortSignal) => Promise<number>>(() => {
       started.push(index);
       return promise;
-    }, controller.signal);
+    });
+    const result = queue(check, controller.signal);
     // An aborted check's rejection is expected.
     result.catch(() => {});
-    return { result, end: () => resolve(index), abort: () => controller.abort() };
+    return {
+      result,
+      end: () => resolve(index),
+      abort: () => controller.abort(),
+      stopped: () => check.mock.lastCall![0].aborted,
+    };
   });
   return { started, checks };
 }
@@ -50,4 +56,25 @@ it("doesn't let checks that never end hold up the others", async () => {
   // A slow check still gives its result.
   checks[0].end();
   await expect(checks[0].result).resolves.toBe(0);
+});
+
+it("fails and stops a check still running after thirty seconds, counted from its start", async () => {
+  const { started, checks } = queueChecks(7);
+  await vi.advanceTimersByTimeAsync(29_000);
+  expect(started).toHaveLength(7);
+  checks[1].end();
+  await vi.advanceTimersByTimeAsync(1_000);
+  await expect(checks[0].result).resolves.toMatchObject({ ok: false, code: "UNREACHABLE" });
+  expect(checks[0].stopped()).toBe(true);
+  await expect(checks[1].result).resolves.toBe(1);
+  // The seventh waited ten seconds for its place, so it has as long left.
+  expect(checks[6].stopped()).toBe(false);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(checks[6].stopped()).toBe(true);
+});
+
+it("stops a running check when its signal aborts", async () => {
+  const { checks } = queueChecks(1);
+  checks[0].abort();
+  expect(checks[0].stopped()).toBe(true);
 });
