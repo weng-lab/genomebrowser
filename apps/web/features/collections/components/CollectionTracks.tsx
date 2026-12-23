@@ -13,12 +13,13 @@ import { unsavedMessage } from "../collectionsStore";
 import { addLabel, type SessionTracks } from "../sessionTracks";
 import { tableFields, type TrackTableRow } from "../tableRows";
 import { useCollectionEdits } from "../useCollectionEdits";
+import { tableOrder } from "../useTableOrdering";
 import type { TrackRow } from "../views";
 import { CollectionTrackPanel } from "./CollectionTrackPanel";
 import { SelectionBar } from "./SelectionBar";
 import { SelectionEdits } from "./TrackEditControls";
 import { TrackMenu, type TrackActions } from "./TrackMenus";
-import { TrackTable, type GridApiRef } from "./TrackTable";
+import { TrackTable, type GridApiRef, type TrackTableOrdering } from "./TrackTable";
 
 type CollectionTracksProps = {
   apiRef: GridApiRef;
@@ -42,6 +43,8 @@ type CollectionTracksProps = {
   onSelect: (ids: string[]) => void;
   /** The user's collection the tracks are in; the Library's tracks have none. */
   collectionId: string | undefined;
+  /** Putting the user's collection in order from the table. */
+  ordering?: TrackTableOrdering;
   actions: TrackActions;
   /**
    * Adding to and removing from the open session, or undefined while none is open. With a session,
@@ -57,8 +60,8 @@ type TracksProps = Omit<CollectionTracksProps, "collectionId">;
 
 /**
  * A collection's tracks, with whether the open session has them, to select and act on, one or many
- * at a time, and to sort, filter, and group from the column menus. The user's own can be edited
- * where they're listed; the Library's can't.
+ * at a time, and to sort, filter, and group from the column menus. The user's own can be edited and
+ * put in order where they're listed; the Library's can't.
  */
 export function CollectionTracks({ collectionId, ...props }: CollectionTracksProps) {
   return collectionId === undefined ? (
@@ -166,6 +169,7 @@ function OwnTracks({ collectionId, ...given }: TracksProps & { collectionId: str
         allRows={allRows}
         fields={edits.fields}
         initialGrouping={initialGrouping}
+        ordering={props.ordering}
         editing={{
           onEdit: edits.edit,
           onAddField: edits.addField,
@@ -229,9 +233,12 @@ function chosenRows<Row extends { id: string }>(
   return rows.filter(({ id }) => chosen.has(id));
 }
 
-/** What to do with the selected tracks, or nothing while none is. */
+/**
+ * What to do with the selected tracks, or nothing while none is. They go into the session in the
+ * table's order, sorted and grouped as it is.
+ */
 function selectionBar(
-  { rows, selected, onSelect, actions, session, onRemoveFromSession }: TracksProps,
+  { apiRef, rows, selected, onSelect, actions, session, onRemoveFromSession }: TracksProps,
   sourceId: string | undefined,
   edits?: ReactNode,
 ) {
@@ -242,7 +249,16 @@ function selectionBar(
       rows={chosen}
       sourceId={sourceId}
       actions={actions}
-      session={session}
+      session={
+        session && {
+          ...session,
+          add(adding) {
+            const places = new Map(tableOrder(apiRef).map((id, index) => [id, index]));
+            const place = ({ id }: TrackRow) => places.get(id) ?? places.size;
+            return session.add(adding.toSorted((a, b) => place(a) - place(b)));
+          },
+        }
+      }
       edits={edits}
       onRemoveFromSession={(removing) => onRemoveFromSession(removing, { clearSelection: true })}
       onDone={() => onSelect([])}
@@ -256,7 +272,7 @@ function selectionBar(
  * columns are built from them.
  */
 function useRowActions(
-  { actions, session, onRemoveFromSession }: TracksProps,
+  { tracks, actions, session, onRemoveFromSession }: TracksProps,
   sourceId: string | undefined,
 ) {
   const [menu, setMenu] = useState<{ row: TrackRow; anchor: HTMLElement }>();
@@ -286,6 +302,7 @@ function useRowActions(
         anchor={menu.anchor}
         row={menu.row}
         sourceId={sourceId}
+        ends={{ first: tracks[0]?.id === menuRow, last: tracks.at(-1)?.id === menuRow }}
         actions={actions}
         session={session}
         onRemoveFromSession={onRemoveFromSession}

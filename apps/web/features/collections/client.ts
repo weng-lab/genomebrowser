@@ -15,6 +15,7 @@ import {
   type CreateCollectionInput,
   type NewTrack,
   type TrackEdit,
+  type TrackPlace,
   type TrashItemsInput,
   type UndoReplaceInput,
 } from "./schema";
@@ -102,6 +103,9 @@ export function createCollectionsClient(base = "/api") {
     /** Change fields of tracks, all of them or, when one is refused, none. */
     editTracks: (id: string, edits: TrackEdit[]) =>
       request(`${collection(id)}/tracks`, collectionSchema, { method: "PATCH", body: { edits } }),
+    /** Put tracks together at a place in the collection's order. */
+    reorderTracks: (id: string, trackIds: readonly string[], to: TrackPlace) =>
+      request(`${collection(id)}/tracks/reorder`, collectionSchema, { body: { trackIds, to } }),
     /** Move tracks to Recently deleted, or delete them for good with `permanently`. */
     removeTracks: (id: string, trackIds: string[], { permanently = false } = {}) =>
       request(`${collection(id)}/tracks/remove`, removedTracksSchema, {

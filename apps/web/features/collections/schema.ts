@@ -84,7 +84,7 @@ export const collectionTrackSchema = z.strictObject({
 });
 export type CollectionTrack = z.infer<typeof collectionTrackSchema>;
 
-/** One of the acting user's collections, with its tracks in the order they were added. */
+/** One of the acting user's collections, with its tracks in its order: as they were added, until someone reorders them. */
 export const collectionSchema = z.strictObject({
   id: collectionIdSchema,
   assembly: z.string(),
@@ -192,6 +192,27 @@ export const collectionTracksInputSchema = z.strictObject({ trackIds: trackIdsSc
 export const removeTracksInputSchema = collectionTracksInputSchema.extend({
   permanently: z.boolean().optional(),
 });
+
+/** A place in a collection's order: either end, or before one of its tracks. */
+export const trackPlaceSchema = z.union([
+  z.enum(["start", "end"]),
+  z.strictObject({ before: collectionTrackIdSchema }),
+]);
+export type TrackPlace = z.infer<typeof trackPlaceSchema>;
+
+/**
+ * Tracks to put together at a place in their collection's order, in the order named: up to every
+ * track it holds, which puts the whole collection in order.
+ */
+export const reorderTracksInputSchema = z.strictObject({
+  trackIds: z
+    .array(collectionTrackIdSchema)
+    .min(1)
+    .max(maxCollectionTracks)
+    .transform((ids) => [...new Set(ids)]),
+  to: trackPlaceSchema,
+});
+export type ReorderTracksInput = z.input<typeof reorderTracksInputSchema>;
 
 /** Tracks to copy or move to another collection of the same assembly. */
 export const transferTracksInputSchema = z.strictObject({

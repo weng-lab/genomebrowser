@@ -64,7 +64,11 @@ export const collectionTracksTable = pgTable(
     collectionId: uuid("collection_id")
       .notNull()
       .references(() => collectionsTable.id, { onDelete: "cascade" }),
-    /** Orders a collection's tracks by when they were added. */
+    /**
+     * Orders a collection's tracks: by when they were added, until someone reorders them, which
+     * hands the same numbers out again among the tracks that aren't deleted. So a new track always
+     * goes to the end, and a restored one near where it was.
+     */
     position: bigserial({ mode: "number" }).notNull(),
     /**
      * The track as a session snapshot's track, without its ID, in the current snapshot version.

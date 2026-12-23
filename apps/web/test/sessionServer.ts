@@ -11,12 +11,14 @@ import {
   builtInNames,
   builtInSchema,
   editTracksInputSchema,
+  reorderTracksInputSchema,
   type BuiltIn,
   type Collection,
   type NewTrack,
   type TrackEdit,
 } from "../features/collections/schema";
 import { applyTrackChange } from "../features/collections/trackChanges";
+import { placeTracks } from "../features/collections/trackOrder";
 import { readLibraryCollection } from "../features/collections/library";
 import { searchLibrary } from "../features/collections/librarySearch";
 import { sessionInputSchema, sessionUpdateSchema } from "../features/sessions/schema";
@@ -191,7 +193,7 @@ export function installSessionServer() {
   }
 
   // Listing collections, which makes the built-in ones, and creating them, adding tracks to one,
-  // below its tracks or in place of them, editing tracks, and deleting collections to Recently
+  // below its tracks or in place of them, editing and reordering tracks, and deleting collections to Recently
   // deleted, then restoring them or deleting them forever.
   function collectionsRoute(url: URL, init: RequestInit) {
     if (!server.user) return rejected("UNAUTHENTICATED", 401);
@@ -251,6 +253,24 @@ export function installSessionServer() {
       const created = newCollection(name, tracks);
       server.collections = [...server.collections, created];
       return json(created);
+    }
+    const reordering = /^\/api\/collections\/([^/]+)\/tracks\/reorder$/.exec(url.pathname)?.[1];
+    if (reordering) {
+      const { trackIds, to } = reorderTracksInputSchema.parse(JSON.parse(init.body as string));
+      const collection = server.collections.find(({ id }) => id === reordering);
+      if (!collection) return rejected("NOT_FOUND", 404);
+      const ids = collection.tracks.map(({ id }) => id);
+      const order = placeTracks(ids, trackIds, to);
+      if (!order) return rejected("TRACK_NOT_FOUND", 404);
+      const reordered = {
+        ...collection,
+        tracks: order.map((id) => collection.tracks[ids.indexOf(id)]),
+        updatedAt: new Date(),
+      };
+      server.collections = server.collections.map((each) =>
+        each === collection ? reordered : each,
+      );
+      return json(reordered);
     }
     const addingTo = /^\/api\/collections\/([^/]+)\/tracks$/.exec(url.pathname)?.[1];
     if (!addingTo) throw new Error(`Unexpected request ${url.pathname}`);

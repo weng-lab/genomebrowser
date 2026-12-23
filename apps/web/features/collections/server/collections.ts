@@ -32,6 +32,7 @@ import {
   maxCollections,
   removeTracksInputSchema,
   renameCollectionInputSchema,
+  reorderTracksInputSchema,
   storedEntrySchema,
   trackLimit,
   transferTracksInputSchema,
@@ -49,6 +50,7 @@ import {
   type MovedTracks,
   type NewTrack,
   type RemovedTracks,
+  type ReorderTracksInput,
   type ReplacedTracks,
   type Restored,
   type TrackEdit,
@@ -58,6 +60,7 @@ import {
   type UndoReplaceInput,
 } from "../schema";
 import { applyTrackChange } from "../trackChanges";
+import { placeTracks } from "../trackOrder";
 import { collectionTracksTable, collectionsTable } from "./table";
 
 /**
@@ -97,6 +100,11 @@ export type Collections = {
    * track must be in the collection, and stay within the limits on one track.
    */
   editTracks(id: string, input: { edits: TrackEdit[] }): Promise<Collection>;
+  /**
+   * Put tracks together at a place in the collection's order. Ones it lacks are ignored, but the
+   * track they go before must be in it. Tracks added later still go to the end.
+   */
+  reorderTracks(id: string, input: ReorderTracksInput): Promise<Collection>;
   /**
    * Move tracks of a collection to Recently deleted, or delete them for good with
    * `permanently`. Tracks it lacks are ignored.
@@ -595,6 +603,44 @@ export function createCollections({
           where ${collectionTracksTable.id} = edited.id
         `);
         await checkAccountBytes(tx, owner);
+        return touch(tx, id);
+      });
+    },
+
+    async reorderTracks(id, input) {
+      const owner = await actingUser();
+      const { trackIds, to } = parse(reorderTracksInputSchema, input);
+      return db.transaction(async (tx) => {
+        const collection = await lockCollection(tx, owner, id);
+        const held = await tx
+          .select({ id: collectionTracksTable.id, position: collectionTracksTable.position })
+          .from(collectionTracksTable)
+          .where(and(eq(collectionTracksTable.collectionId, id), liveTrack))
+          .orderBy(asc(collectionTracksTable.position));
+        const order = placeTracks(
+          held.map((track) => track.id),
+          trackIds,
+          to,
+        );
+        if (!order)
+          throw new CollectionsError(
+            "TRACK_NOT_FOUND",
+            `The track to put them before is no longer in ${collection.name}`,
+          );
+        // The numbers the tracks have, handed out again in the new order.
+        const moved = order.flatMap((trackId, index) =>
+          trackId === held[index].id ? [] : [{ id: trackId, position: held[index].position }],
+        );
+        // Unchanged, so not marked changed either.
+        if (moved.length === 0) return { ...collection, tracks: await tracksOf(tx, id) };
+        // One statement, as in `editTracks`.
+        await tx.execute(sql`
+          update ${collectionTracksTable}
+          set position = moved.position
+          from jsonb_to_recordset(${JSON.stringify(moved)}::jsonb)
+            as moved(id uuid, position bigint)
+          where ${collectionTracksTable.id} = moved.id
+        `);
         return touch(tx, id);
       });
     },

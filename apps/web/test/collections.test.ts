@@ -428,6 +428,85 @@ describe.skipIf(!testServerUrl)("collections", () => {
     );
   });
 
+  describe("order", () => {
+    async function study(...names: string[]) {
+      const made = await alice().create({
+        assembly: "hg38",
+        name: "Study",
+        tracks: names.map(track),
+      });
+      const ids = new Map(made.tracks.map(({ id, entry }) => [entry.base.title, id]));
+      return { ...made, idOf: (name: string) => ids.get(name)! };
+    }
+    const shown = async () => titles((await own(alice()))[0].tracks);
+
+    it("puts tracks together at either end or before another, in the order named", async () => {
+      const { id, idOf } = await study("A", "B", "C", "D", "E");
+      const move = async (names: string[], to: "start" | "end" | { before: string }) =>
+        titles((await alice().reorderTracks(id, { trackIds: names.map(idOf), to })).tracks);
+
+      expect(await move(["D"], "start")).toEqual(["D", "A", "B", "C", "E"]);
+      expect(await move(["D"], "end")).toEqual(["A", "B", "C", "E", "D"]);
+      // From places apart, before one that is itself moving: the next that isn't.
+      expect(await move(["D", "A", "C"], { before: idOf("C") })).toEqual(["B", "D", "A", "C", "E"]);
+      expect(await shown()).toEqual(["B", "D", "A", "C", "E"]);
+
+      // Added later, a track goes to the end.
+      await alice().addTracks(id, { tracks: [track("F")] });
+      expect(await shown()).toEqual(["B", "D", "A", "C", "E", "F"]);
+    });
+
+    it("puts every track of a full collection in order at once, with one added meanwhile after them", async () => {
+      const names = Array.from({ length: maxCollectionTracks - 1 }, (_, i) => `Track ${i}`);
+      const { id } = await study(...names.slice(0, maxTracksPerRequest));
+      for (let at = maxTracksPerRequest; at < names.length; at += maxTracksPerRequest)
+        await alice().addTracks(id, {
+          tracks: names.slice(at, at + maxTracksPerRequest).map(track),
+        });
+      const [{ tracks }] = await own(alice());
+      await alice().addTracks(id, { tracks: [track("New")] });
+
+      const trackIds = tracks.map((each) => each.id).toReversed();
+      const saved = await alice().reorderTracks(id, { trackIds, to: "start" });
+      expect(titles(saved.tracks)).toEqual([...names.toReversed(), "New"]);
+    });
+
+    it("ignores tracks that are gone, but not a place that is, and restores a removed track beside its neighbors", async () => {
+      const { id, idOf } = await study("A", "B", "C", "D");
+      await alice().removeTracks(id, { trackIds: [idOf("B")] });
+      const { tracks } = await alice().reorderTracks(id, {
+        trackIds: [idOf("B"), idOf("D")],
+        to: { before: idOf("C") },
+      });
+      expect(titles(tracks)).toEqual(["A", "D", "C"]);
+      await expect(
+        alice().reorderTracks(id, { trackIds: [idOf("A")], to: { before: idOf("B") } }),
+      ).rejects.toMatchObject({ code: "TRACK_NOT_FOUND" });
+      await alice().restore({ trackIds: [idOf("B")] });
+      expect(await shown()).toEqual(["A", "B", "D", "C"]);
+    });
+
+    it("marks Default tracks changed only when its order changes, and leaves other collections alone", async () => {
+      const { id: other } = await study("A", "B");
+      const { id, tracks, createdAt } = await builtIn(alice(), "defaultTracks");
+      const [genes, ccres] = tracks.map((each) => each.id);
+      const same = await alice().reorderTracks(id, { trackIds: [genes], to: "start" });
+      expect(same.updatedAt).toEqual(createdAt);
+      const changed = await alice().reorderTracks(id, { trackIds: [ccres], to: "start" });
+      expect(changed.updatedAt.getTime()).toBeGreaterThan(createdAt.getTime());
+      expect(titles(changed.tracks)).toEqual(startingTitles.toReversed());
+
+      // Tracks of another collection aren't in this one.
+      await alice().reorderTracks(other, { trackIds: [genes, ccres], to: "start" });
+      expect(titles((await builtIn(alice(), "defaultTracks")).tracks)).toEqual(
+        startingTitles.toReversed(),
+      );
+      await expect(
+        bob().reorderTracks(other, { trackIds: [genes], to: "start" }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
   it("copies and moves tracks to the end of another collection; a move keeps their IDs", async () => {
     const from = await alice().create({
       assembly: "hg38",

@@ -643,3 +643,100 @@ it("saves a new URL only once its file is checked", async () => {
   await press(field(panel(), "URL"), "Enter");
   await vi.waitFor(() => expect(saved(0).config.url).toBe(`${host}/found.bw`));
 });
+
+const handles = () => document.querySelectorAll('[title="Drag to reorder"]').length;
+const savedTitles = () => server.collections[0].tracks.map(({ entry }) => entry.base.title);
+async function chooseFromRowMenu(title: string, item: string) {
+  await click(button(`Actions for track ${title}`));
+  await vi.waitFor(() => expect(menuItem(item)).toBeDefined());
+  await click(menuItem(item));
+}
+
+it("makes the table's sort the collection's order, once it shows every track, with one Undo", async () => {
+  await openCollection([signal("liver"), signal("heart"), regions("peaks"), signal("lung")]);
+  const saveOrder = () => button("Save as collection order");
+  expect(saveOrder()).toBeUndefined();
+  expect(handles()).toBe(4);
+
+  await chooseFromColumnMenu("Name", "Sort by ASC");
+  await vi.waitFor(() => expect(titles()).toEqual(["heart", "liver", "lung", "peaks"]));
+  // A dragged row would go back to its place in the sort.
+  expect(handles()).toBe(0);
+
+  const search = document.querySelector<HTMLInputElement>('input[placeholder="Search"]')!;
+  await enter(search, "lung");
+  await vi.waitFor(() => expect(titles()).toEqual(["lung"]));
+  expect(saveOrder()?.disabled).toBe(true);
+  await enter(search, "");
+  await vi.waitFor(() => expect(titles()).toHaveLength(4));
+
+  await click(saveOrder());
+  await vi.waitFor(() => expect(text()).toContain("Saved the order of Liver study"));
+  expect(savedTitles()).toEqual(["heart", "liver", "lung", "peaks"]);
+  expect(titles()).toEqual(["heart", "liver", "lung", "peaks"]);
+  expect(saveOrder()).toBeUndefined();
+  expect(handles()).toBe(4);
+
+  await click(button("Undo"));
+  await vi.waitFor(() => expect(titles()).toEqual(["liver", "heart", "peaks", "lung"]));
+  expect(savedTitles()).toEqual(["liver", "heart", "peaks", "lung"]);
+});
+
+it("moves a track to the top or bottom from its menu, even while a search hides others", async () => {
+  await openCollection([signal("liver"), signal("heart"), regions("peaks")]);
+  await chooseFromRowMenu("liver", "Move to bottom");
+  await vi.waitFor(() => expect(text()).toContain("Moved liver to the bottom"));
+  expect(savedTitles()).toEqual(["heart", "peaks", "liver"]);
+
+  await enter(document.querySelector<HTMLInputElement>('input[placeholder="Search"]')!, "peaks");
+  await vi.waitFor(() => expect(titles()).toEqual(["peaks"]));
+  expect(handles()).toBe(0);
+  await chooseFromRowMenu("peaks", "Move to top");
+  await vi.waitFor(() => expect(savedTitles()).toEqual(["peaks", "heart", "liver"]));
+
+  await click(button("Actions for track peaks"));
+  await vi.waitFor(() => expect(menuItem("Move to top")).toBeDefined());
+  expect(menuItem("Move to top")!.getAttribute("aria-disabled")).toBe("true");
+});
+
+it("drags a row, or every selected one, to where it's dropped, unless Escape ends the drag", async () => {
+  await openCollection(["A", "B", "C", "D", "E"].map((title) => signal(title)));
+  // jsdom lays nothing out: rows of 50 px, in order, below 50 px of column headers.
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const index = rows().indexOf(this as HTMLElement);
+    if (index !== -1) return new DOMRect(0, 50 + index * 50, 1000, 50);
+    return this.matches(".MuiDataGrid-columnHeaders")
+      ? new DOMRect(0, 0, 1000, 50)
+      : new DOMRect(0, 0, 1000, 600);
+  });
+  const pointer = (target: EventTarget, type: string, clientY = 0) =>
+    act(async () => {
+      const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: 10, clientY });
+      Object.defineProperty(event, "pointerId", { value: 1 });
+      target.dispatchEvent(event);
+    });
+  const grab = (index: number) =>
+    pointer(rows()[index].querySelector('[title="Drag to reorder"]')!, "pointerdown");
+
+  // Over the upper half of D, which is before it.
+  await grab(0);
+  await pointer(window, "pointermove", 205);
+  await pointer(window, "pointerup", 205);
+  await vi.waitFor(() => expect(savedTitles()).toEqual(["B", "C", "A", "D", "E"]));
+  expect(titles()).toEqual(["B", "C", "A", "D", "E"]);
+
+  // Selected rows go together, in the collection's order, wherever the drag starts.
+  await select(3);
+  await select(0);
+  await grab(3);
+  await pointer(window, "pointermove", 590);
+  expect(text()).toContain("2 tracks");
+  await pointer(window, "pointerup", 590);
+  await vi.waitFor(() => expect(savedTitles()).toEqual(["C", "A", "E", "B", "D"]));
+
+  await grab(0);
+  await pointer(window, "pointermove", 590);
+  await press(document.body, "Escape");
+  await pointer(window, "pointerup", 590);
+  expect(titles()).toEqual(["C", "A", "E", "B", "D"]);
+});

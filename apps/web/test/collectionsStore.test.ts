@@ -12,8 +12,10 @@ import type {
   NewTrack,
   TrackEdit,
   TrackEntry,
+  TrackPlace,
 } from "../features/collections/schema";
 import { applyTrackChange } from "../features/collections/trackChanges";
+import { placeTracks } from "../features/collections/trackOrder";
 
 const now = new Date("2026-12-01T00:00:00Z");
 const track = (id: string, title: string): CollectionTrack => ({
@@ -73,6 +75,9 @@ function installCollectionsServer(collections: Collection[]) {
   let held: { trackId: string; answer: Promise<void> } | undefined;
   let heldList: Promise<void> | undefined;
   const editRequests: TrackEdit[][] = [];
+  /** What each reorder was asked for, and how the next is answered, as for edits. */
+  const reorderRequests: { trackIds: string[]; to: TrackPlace }[] = [];
+  let reorderAnswer: { held?: Promise<void>; refused?: boolean } = {};
   let editsAnswer: { held?: Promise<void>; refusal?: { status: number; message: string } } = {};
   const hold = () => {
     let release = () => {};
@@ -200,8 +205,24 @@ function installCollectionsServer(collections: Collection[]) {
       return answer;
     }
     const [, id, action] =
-      /^\/api\/collections\/([^/]+)(?:\/tracks\/(remove|copy|move|undo-replace))?$/.exec(path) ??
-      [];
+      /^\/api\/collections\/([^/]+)(?:\/tracks\/(remove|copy|move|reorder|undo-replace))?$/.exec(
+        path,
+      ) ?? [];
+    if (action === "reorder") {
+      const { trackIds, to } = body as { trackIds: string[]; to: TrackPlace };
+      reorderRequests.push({ trackIds, to });
+      const { held: waiting, refused } = reorderAnswer;
+      reorderAnswer = {};
+      if (waiting) await waiting;
+      if (refused) return new Response(JSON.stringify({ message: "Unavailable" }), { status: 503 });
+      return json(
+        update(id, (each) => {
+          const ids = each.tracks.map((track) => track.id);
+          const order = placeTracks(ids, trackIds, to)!;
+          return { ...each, tracks: order.map((trackId) => each.tracks[ids.indexOf(trackId)]) };
+        }),
+      );
+    }
     if (action === "undo-replace") {
       const { added, replaced } = body as { added: string[]; replaced: string[] };
       const returning = trash.tracks.filter(({ track }) => replaced.includes(track.id));
@@ -262,6 +283,13 @@ function installCollectionsServer(collections: Collection[]) {
     trash,
     /** The edits of each request, in order. */
     editRequests,
+    reorderRequests,
+    /** Holds the next reorder, before the server makes it, or refuses it once released. */
+    holdReorder({ refused = false } = {}) {
+      const { answer, release } = hold();
+      reorderAnswer = { held: answer, refused };
+      return release;
+    },
     /** Answers the next edits with an error, saving nothing. */
     refuseEdits(status: number, message: string) {
       editsAnswer = { refusal: { status, message } };
@@ -588,6 +616,80 @@ describe("collections store", () => {
       customTracks.id,
       defaultTracks.id,
     ]);
+  });
+
+  describe("order", () => {
+    const four: Collection = {
+      ...study,
+      tracks: [liver, kidney, heart, track("b83e9d6c-3b8c-4a9e-8f88-5b6c7d8e9fa0", "Lung ATAC")],
+    };
+    const [, , , lung] = four.tracks;
+    const start = ["Liver enhancers", "Kidney peaks", "Heart DNase", "Lung ATAC"];
+    async function open() {
+      server.setCollections([four]);
+      const store = storeFor();
+      await store.getState().load();
+      return { store, shown: () => titles(store.getState().collections[0]) };
+    }
+
+    it("shows moves at once, saves them in turn, and takes the last back with Undo", async () => {
+      const { store, shown } = await open();
+      const release = server.holdReorder();
+      const first = store.getState().reorderTracks(study.id, [liver.id, heart.id], "end");
+      const second = store.getState().reorderTracks(study.id, [lung.id], { before: kidney.id });
+      const moved = ["Lung ATAC", "Kidney peaks", "Liver enhancers", "Heart DNase"];
+      expect(shown()).toEqual(moved);
+      expect(server.reorderRequests).toHaveLength(1);
+
+      // A list from before either is saved leaves them where they were put.
+      await store.getState().load();
+      expect(shown()).toEqual(moved);
+      release();
+      await Promise.all([first, second]);
+      expect(server.reorderRequests).toHaveLength(2);
+      expect(shown()).toEqual(moved);
+      expect(store.getState().notice).toMatchObject({ message: "Moved Lung ATAC", undoable: true });
+
+      await store.getState().undo();
+      expect(shown()).toEqual(["Kidney peaks", "Lung ATAC", "Liver enhancers", "Heart DNase"]);
+    });
+
+    it("puts tracks back where they were when their move can't be saved, keeping a later one", async () => {
+      const { store, shown } = await open();
+      const release = server.holdReorder({ refused: true });
+      const first = store.getState().reorderTracks(study.id, [lung.id], "start");
+      const second = store.getState().reorderTracks(study.id, [liver.id], "end");
+      expect(shown()).toEqual(["Lung ATAC", "Kidney peaks", "Heart DNase", "Liver enhancers"]);
+      release();
+      await first;
+      expect(store.getState().notice).toMatchObject({ severity: "error" });
+      await second;
+      expect(shown()).toEqual(["Kidney peaks", "Heart DNase", "Lung ATAC", "Liver enhancers"]);
+    });
+
+    it("saves a whole order, after which come tracks another tab added, and Undo brings the old one back", async () => {
+      const { store, shown } = await open();
+      const added = track("c94fae7d-4c9d-4baf-9f99-6c7d8e9fa0b1", "Spleen");
+      server.setCollections([{ ...four, tracks: [...four.tracks, added] }]);
+      await store.getState().saveOrder(study.id, [heart.id, kidney.id, liver.id, lung.id]);
+      expect(shown()).toEqual([
+        "Heart DNase",
+        "Kidney peaks",
+        "Liver enhancers",
+        "Lung ATAC",
+        "Spleen",
+      ]);
+      expect(store.getState().notice?.message).toBe("Saved the order of Liver study");
+      await store.getState().undo();
+      expect(shown()).toEqual([...start, "Spleen"]);
+    });
+
+    it("sends nothing for a move that changes nothing", async () => {
+      const { store } = await open();
+      await store.getState().reorderTracks(study.id, [kidney.id], { before: heart.id });
+      expect(server.reorderRequests).toEqual([]);
+      expect(store.getState().notice).toBeUndefined();
+    });
   });
 
   describe("edits", () => {
