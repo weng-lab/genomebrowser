@@ -82,6 +82,34 @@ it("relays SNP and cCRE searches with the relay's own query text", async () => {
   }
 });
 
+it("relays a cCRE's z-scores for its details, for one whole accession only", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ data: {} }));
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
+  const lookup = (variables: Record<string, unknown>) =>
+    relay(
+      search(
+        JSON.stringify({
+          query: "query CcreZScores($accession: String!) { users { email } }",
+          variables: { assembly: "GRCh38", accession: "EH38E3018683", ...variables },
+        }),
+      ),
+    );
+
+  expect(await lookup({}).then((reply) => reply.status)).toBe(200);
+  const sent = JSON.parse(fetch.mock.calls[0][1]!.body as string);
+  expect(sent.query).toContain("getcCREZScoresQuery(");
+  expect(sent.query).not.toContain("users");
+  expect(sent.variables).toEqual({ assembly: "GRCh38", accession: "EH38E3018683" });
+
+  fetch.mockClear();
+  expect((await lookup({ accession: "EH38E" })).status).toBe(400);
+  expect((await lookup({ accession: ["EH38E3018683"] })).status).toBe(400);
+  expect((await lookup({ accession: "EH38E3018683 EH38E3018684" })).status).toBe(400);
+  expect((await lookup({ assembly: "hg19" })).status).toBe(400);
+  expect((await lookup({ include_biosample_details: true })).status).toBe(400);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it("refuses anything but a gene, SNP, or cCRE search before the key is used", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>();
   const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
@@ -272,4 +300,16 @@ it("stops the gateway's search when the page drops it, and answers 502 when the 
   const failed = await relay(search());
   expect(failed.status).toBe(502);
   expect(await failed.json()).toEqual({ message: "Search is not available" });
+});
+
+it("answers 502 when the gateway's own reply is not OK, so only a missing key is a 503", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(
+    async () => new Response("Service Unavailable", { status: 503 }),
+  );
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
+
+  const reply = await relay(search());
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(reply.status).toBe(502);
+  expect(await reply.json()).toEqual({ message: "Search is not available" });
 });

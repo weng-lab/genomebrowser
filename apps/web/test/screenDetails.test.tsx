@@ -1,12 +1,25 @@
 // @vitest-environment jsdom
 
-import type { ComponentType } from "react";
+import { act, type ComponentType } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
 
+// The details load the plotting library when shown; loading it here keeps that out of each test.
+await import("@weng-lab/visualization");
+
+const roots: Root[] = [];
+
+afterEach(() => {
+  act(() => roots.splice(0).forEach((root) => root.unmount()));
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
 /** A feature's details as a session's browser shows them for a track of `type`. */
-function details(assemblyId: string, type: string, item: unknown) {
+function detailsElement(assemblyId: string, type: string, item: unknown) {
   const { useTrackStore } = createStores(assemblyId)!;
   const Details = useTrackStore.getState().registry.get(type).detailsComponent as ComponentType<{
     item: unknown;
@@ -18,7 +31,30 @@ function details(assemblyId: string, type: string, item: unknown) {
     config: {},
     metadata: {},
   };
-  return renderToStaticMarkup(<Details item={item} context={context} />);
+  return <Details item={item} context={context} />;
+}
+
+const details = (assemblyId: string, type: string, item: unknown) =>
+  renderToStaticMarkup(detailsElement(assemblyId, type, item));
+
+/** Shows a feature's details on the page, as the right panel does. */
+async function showDetails(assemblyId: string, type: string, item: unknown) {
+  (
+    globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  // The plots size themselves to their container, which jsdom can't measure.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  roots.push(root);
+  await act(async () => root.render(detailsElement(assemblyId, type, item)));
+  return container;
 }
 
 const ccre = {
@@ -85,4 +121,182 @@ it("has no SCREEN button for a cCRE whose name isn't a SCREEN accession, as in a
   const custom = details("hg38", "ccre-bigbed", { ...ccre, name: "peak_42" });
   expect(custom).toContain("peak_42");
   expect(screenButton(custom)).toBeFalsy();
+});
+
+/** What SCREEN's gateway lists for a cCRE in each biosample: an experiment's z-score per row. */
+const zScore = (
+  biosample: string,
+  assay: string,
+  score: number,
+  boundByTf = "na",
+  file = "ENCFF",
+) => ["ENCSR", file, assay, biosample, null, null, null, null, score, boundByTf];
+
+/** All four Core Collection assays in one biosample. */
+const core = (biosample: string, [dnase, h3k4me3, h3k27ac, ctcf]: number[], boundByTf = "no") => [
+  zScore(biosample, "DNase", dnase, boundByTf),
+  zScore(biosample, "H3K4me3", h3k4me3, boundByTf),
+  zScore(biosample, "H3K27ac", h3k27ac, boundByTf),
+  zScore(biosample, "CTCF", ctcf, boundByTf),
+];
+
+/** What SCREEN's gateway says of a cCRE across all biosamples. */
+const agnostic = {
+  ccre_group: "pELS",
+  dnase_max_zscore: 4.123,
+  atac_max_zscore: null,
+  h3k4me3_max_zscore: -0.4,
+  h3k27ac_max_zscore: 3.05,
+  ctcf_max_zscore: 0.2,
+};
+
+it("shows how SCREEN classifies a cCRE across all biosamples, and the Core Collection's", async () => {
+  const zscores = [
+    // 1.5 kb from a TSS, high DNase and H3K27ac make a proximal enhancer; ATAC plays no part.
+    ...core("liver", [3, 0, 2, 0]),
+    zScore("liver", "ATAC", 5),
+    ...core("lung", [3, 0, 2, 0]),
+    // High H3K4me3 away from a TSS, without H3K27ac.
+    ...core("heart", [3, 2, 0, 0]),
+    ...core("kidney", [3, 0, 0, 2]),
+    // Low DNase where a transcription factor binds, as the biosample's first row says for all.
+    zScore("spleen", "DNase", 0.5, "yes"),
+    zScore("spleen", "H3K4me3", 0, "na"),
+    zScore("spleen", "H3K27ac", 0, "na"),
+    zScore("spleen", "CTCF", 0, "na"),
+    // Not in the Core Collection: no CTCF or H3K4me3 data,
+    zScore("colon", "DNase", 3),
+    zScore("colon", "H3K27ac", 2),
+    // and DNase from an experiment outside the ENCODE pipeline, which doesn't count.
+    zScore("brain", "DNase", -10, "na", "NA"),
+    zScore("brain", "H3K4me3", 2),
+    zScore("brain", "H3K27ac", 2),
+    zScore("brain", "CTCF", 2),
+  ];
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({
+      data: {
+        getcCREZScoresQuery: [{ ...agnostic, midccre_nearestgenes: [{ distance: 1500 }], zscores }],
+      },
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+
+  const page = await showDetails("hg38", "ccre-bigbed", ccre);
+  await vi.waitFor(() => expect(page.querySelector("ul")).not.toBeNull());
+
+  // Its class across all biosamples comes first, a row per value, as SCREEN's table on its side.
+  const [agnosticSection, section] = [...page.querySelectorAll("section h3")].map((heading) =>
+    heading.closest("section")!,
+  );
+  expect(agnosticSection.querySelector("h3")!.textContent).toBe(
+    "Cell Type Agnostic Classification",
+  );
+  expect(
+    [...agnosticSection.querySelectorAll("tr")].map((row) => [
+      row.querySelector("th[scope=row]")!.textContent,
+      row.querySelector("td")!.textContent,
+    ]),
+  ).toEqual([
+    ["Classification", "Proximal Enhancer"],
+    ["DNase max-Z", "4.12"],
+    ["ATAC max-Z", "No data"],
+    ["H3K4me3 max-Z", "-0.40"],
+    ["H3K27ac max-Z", "3.05"],
+    ["CTCF max-Z", "0.20"],
+  ]);
+
+  expect(section.querySelector("h3")!.textContent).toBe(
+    "Classification Proportions, Core Collection",
+  );
+  expect(section.textContent).toContain("5 biosamples with DNase, H3K4me3, H3K27ac, and CTCF data");
+  expect([...section.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
+    "Proximal Enhancer 2",
+    "CA-H3K4me3 1",
+    "CA-CTCF 1",
+    "TF 1",
+  ]);
+  // The relay runs the lookup it knows by this name, for this cCRE on SCREEN's assembly.
+  const [url, init] = fetch.mock.calls[0];
+  expect(url).toBe("/api/screen-graphql");
+  const sent = JSON.parse(init!.body as string);
+  expect(sent.query).toMatch(/^\s*query CcreZScores\(/);
+  expect(sent.variables).toEqual({ assembly: "GRCh38", accession: "EH38E3018683" });
+});
+
+it("asks signed-out users to sign in to see a cCRE's classes, and says when they can't load", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ message: "Sign in to search" }, { status: 401 })),
+  );
+  const signedOut = await showDetails("hg38", "ccre-bigbed", ccre);
+  await vi.waitFor(() =>
+    expect(signedOut.querySelector("output")?.textContent).toBe(
+      "Sign in to see how SCREEN classifies this cCRE.",
+    ),
+  );
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ errors: [{ message: "down" }] })),
+  );
+  const failed = await showDetails("hg38", "ccre-bigbed", ccre);
+  await vi.waitFor(() =>
+    expect(failed.querySelector("output")?.textContent).toBe(
+      "SCREEN's classifications could not be loaded.",
+    ),
+  );
+});
+
+it("says when SCREEN has no classifications for a cCRE", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ data: { getcCREZScoresQuery: [] } })),
+  );
+  const unknown = await showDetails("hg38", "ccre-bigbed", ccre);
+  await vi.waitFor(() =>
+    expect(unknown.querySelector("output")?.textContent).toBe(
+      "SCREEN has no classifications for this cCRE.",
+    ),
+  );
+  expect(unknown.querySelector("h3")).toBeNull();
+});
+
+it("shows no SCREEN classes where the app has no key for SCREEN, or for a custom cCRE's name", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({ message: "Search is not configured" }, { status: 503 }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const unconfigured = await showDetails("hg38", "ccre-bigbed", ccre);
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  await act(async () => {});
+  expect(unconfigured.querySelector("h3")).toBeNull();
+  expect(unconfigured.querySelector("h2")!.textContent).toContain("EH38E3018683");
+
+  fetch.mockClear();
+  const custom = await showDetails("hg38", "ccre-bigbed", { ...ccre, name: "peak_42" });
+  expect(custom.querySelector("h3")).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("keeps the rest of a cCRE's details when its SCREEN section fails to render", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  // A reply in a shape the section doesn't expect throws while it renders.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({ data: { getcCREZScoresQuery: [{ ...agnostic, zscores: null }] } }),
+    ),
+  );
+  const page = await showDetails("hg38", "ccre-bigbed", ccre);
+  await vi.waitFor(() =>
+    expect(page.querySelector("output")?.textContent).toBe(
+      "SCREEN's classifications could not be loaded.",
+    ),
+  );
+  expect(page.querySelector("h2")!.textContent).toContain("EH38E3018683");
+  expect(page.textContent).toContain("Distal Enhancer");
+  expect(screenButton(page.innerHTML)?.href).toBe(
+    "https://screen.wenglab.org/GRCh38/ccre/EH38E3018683",
+  );
 });

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { screenSearchUrl } from "./screenSearch";
 
 /**
@@ -10,6 +11,9 @@ export type ScreenReply<Data> =
   | { status: "signed-out" }
   | { status: "unavailable" }
   | { status: "failed" };
+
+/** Where a SCREEN lookup stands: loading, or how it ended. */
+export type ScreenQueryState<Data> = { status: "loading" } | ScreenReply<Data>;
 
 /**
  * Looks `query` up in SCREEN's gateway through the app's relay, which only runs the lookups it
@@ -35,4 +39,27 @@ export async function fetchScreen<Data>(
   } catch {
     return { status: "failed" };
   }
+}
+
+type Variables = Record<string, string>;
+
+/**
+ * Looks `query` up as `fetchScreen` does, from a component. It loads again whenever the query or
+ * a variable changes, and an earlier lookup's answer is never shown for later variables.
+ */
+export function useScreenQuery<Data>(query: string, variables: Variables): ScreenQueryState<Data> {
+  const key = JSON.stringify([query, variables]);
+  const [answer, setAnswer] = useState<{ key: string; state: ScreenQueryState<Data> }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const [sentQuery, sentVariables] = JSON.parse(key) as [string, Variables];
+    const settle = (state: ScreenQueryState<Data>) => {
+      if (!controller.signal.aborted) setAnswer({ key, state });
+    };
+    fetchScreen<Data>(sentQuery, sentVariables, controller.signal).then(settle, () =>
+      settle({ status: "failed" }),
+    );
+    return () => controller.abort();
+  }, [key]);
+  return answer?.key === key ? answer.state : { status: "loading" };
 }
