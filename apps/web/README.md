@@ -93,6 +93,27 @@ Open `http://localhost:3000/browser`. The dev and start scripts bind to `localho
 
 After changing a table in `features/*/server/table.ts`, run `pnpm web db:generate` and commit the new files in `drizzle/`. Builds never run migrations.
 
+### Try a migration locally
+
+Until a migration is settled, try it on a copy of your local database, so there is nothing to undo. Drizzle has no command to reverse a migration. If you edit one you already applied, `db:migrate` doesn't run it again, but still reports success.
+
+With the services from [Run locally](#run-locally) running, copy the database, migrate the copy, and run the app on it. From the repository root:
+
+```sh
+docker compose -f apps/web/compose.yaml exec -T postgres sh -c \
+  "createdb -U genomebrowser trial && pg_dump -U genomebrowser genomebrowser | psql -qo /dev/null -U genomebrowser trial"
+DATABASE_URL=postgres://genomebrowser:genomebrowser@127.0.0.1:5432/trial pnpm web db:migrate
+DATABASE_URL=postgres://genomebrowser:genomebrowser@127.0.0.1:5432/trial pnpm dev
+```
+
+Setting `DATABASE_URL` on a command overrides `.env.local`, so your own database stays as it was. When you're done, stop the app and delete the copy. If you edit the migration, delete the copy and make a new one:
+
+```sh
+docker compose -f apps/web/compose.yaml exec -T postgres dropdb -U genomebrowser trial
+```
+
+A copy includes every migration your local database already has. If the one you're trying is among them, first undo it in your local database: run SQL that reverses it, then delete its row from `drizzle.__drizzle_migrations`. The row's `created_at` is the migration's `when` in `drizzle/meta/_journal.json`.
+
 ## Track sets
 
 A session snapshot saves track-set membership and visibility and independently hidden tracks, alongside its browser settings, tracks, metadata, pins, and saved regions. Track-set and child-visibility edits autosave with the session and survive reloading, switching sessions, and Save a copy. Older snapshots without the optional track-set fields restore with no track sets or independently hidden tracks; no database migration is needed.

@@ -53,6 +53,7 @@ Isolation rules:
 - Next.js holds `apps/web/.next/dev/lock` per checkout, so only one `next dev` process can run in the same checkout at a time. Run verification serially in one checkout, or use a separate worktree.
 - `verify-web.mjs` always runs `playwright cli` with `--browser=chromium` and `cwd: /tmp/gb-verify-<runId>/` so `.playwright-cli/` stays out of the git worktree and is removed on `cleanup`.
 - The local `genomebrowser` Postgres database is reused, isolated by user identity (`verify-web+clerk_test@example.com`). `launch` records any pre-existing sessions for that user so `cleanup` deletes only sessions created during the run.
+- `launch` applies pending migrations to that database, and nothing undoes them. When the branch adds or changes a migration in `apps/web/drizzle/`, [make a copy of the database](../../../apps/web/README.md#try-a-migration-locally) and set `DATABASE_URL` to the copy on the `launch` command. Delete the copy after `cleanup`.
 
 ## Doctor
 
