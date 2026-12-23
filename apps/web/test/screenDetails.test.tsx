@@ -378,3 +378,25 @@ it("shows a placeholder in the plot's shape, not an empty plot, while expression
   expect(section.querySelector('output[aria-label="Loading gene expression"]')).not.toBeNull();
   expect(section.querySelector("svg")).toBeNull();
 });
+
+it("keeps the rest of a cCRE's details when its SCREEN section fails to render", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  // A reply in a shape the section doesn't expect throws while it renders.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({ data: { getcCREZScoresQuery: [{ ...agnostic, zscores: null }] } }),
+    ),
+  );
+  const page = await showDetails("hg38", "ccre-bigbed", ccre);
+  await vi.waitFor(() =>
+    expect(page.querySelector("output")?.textContent).toBe(
+      "SCREEN's classifications could not be loaded.",
+    ),
+  );
+  expect(page.querySelector("h2")!.textContent).toContain("EH38E3018683");
+  expect(page.textContent).toContain("Distal Enhancer");
+  expect(screenButton(page.innerHTML)?.href).toBe(
+    "https://screen.wenglab.org/GRCh38/ccre/EH38E3018683",
+  );
+});

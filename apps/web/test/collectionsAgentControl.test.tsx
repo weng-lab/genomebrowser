@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 // Import first: it mocks the Next.js router before the app's modules load.
-import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
+import { expandTrackGridGroup, route, stubLayout, WorkspaceApp } from "./workspaceApp";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -74,13 +74,20 @@ async function openLibraryCollection(group: string, name: string, firstTrack: st
   );
   const item = await treeItem(name);
   await act(async () => item.querySelector<HTMLElement>(".MuiTreeItem-content")!.click());
-  await vi.waitFor(() => expect(text()).toContain(firstTrack));
+  if (name === "GENCODE") await expandTrackGridGroup("v40");
+  await vi.waitFor(() =>
+    expect(document.querySelector(`[aria-label="Actions for track ${firstTrack}"]`)).toBeTruthy(),
+  );
 }
 
 /** A track's In session toggle on the Collections page, by its label. */
 const toggle = (title: string, label: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="row"]')]
-    .find((row) => row.textContent.includes(title))
+    .find(
+      (row) =>
+        row.querySelector(`[aria-label="Actions for track ${title}"]`) ||
+        row.textContent.includes(title),
+    )
     ?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
 beforeEach(async () => {
@@ -118,8 +125,8 @@ it("keeps collection tracks out of the session while an agent holds control", as
   // The Collections page still lists tracks, but adds and removes none.
   await click('nav a[aria-label="Collections"]');
   const gencode40 = "GENCODE 40 comprehensive";
-  // Library groups start closed: open GENCODE, then its gene annotations.
-  for (const name of ["GENCODE", "Gene annotations"]) {
+  // Library groups start closed: open Gene Annotations, then GENCODE.
+  for (const name of ["Gene Annotations", "GENCODE"]) {
     const item = await vi.waitFor(() => {
       const found = [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((each) =>
         each.querySelector(".MuiTreeItem-label")?.textContent.startsWith(name),
@@ -129,19 +136,18 @@ it("keeps collection tracks out of the session while an agent holds control", as
     });
     await act(async () => item.querySelector<HTMLElement>(".MuiTreeItem-content")!.click());
   }
-  const toggle = (label: string) =>
-    [...document.querySelectorAll<HTMLElement>('[role="row"]')]
-      .find((row) => row.textContent.includes(gencode40))
-      ?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
-  await vi.waitFor(() => expect(toggle("Agent has control")?.disabled).toBe(true));
+  await expandTrackGridGroup("v40");
+  await vi.waitFor(() => expect(toggle(gencode40, "Agent has control")?.disabled).toBe(true));
 
   await control("release_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e22");
-  await vi.waitFor(() => expect(toggle(`Add ${gencode40} to the session`)?.disabled).toBe(false));
+  await vi.waitFor(() =>
+    expect(toggle(gencode40, `Add ${gencode40} to the session`)?.disabled).toBe(false),
+  );
 });
 
 it("leaves the session as it is when Undo comes after an agent takes control", async () => {
   const gencode40 = "GENCODE 40 comprehensive";
-  await openLibraryCollection("GENCODE", "Gene annotations", gencode40);
+  await openLibraryCollection("Gene Annotations", "GENCODE", gencode40);
   await act(async () => toggle(gencode40, `Add ${gencode40} to the session`)!.click());
   await vi.waitFor(() => expect(savedTitles()).toContain(gencode40));
 
@@ -159,7 +165,7 @@ it("puts back no track whose file the session shows again", async () => {
   const dnase = "Aggregate DNase, all ENCODE biosamples";
   const url = "https://downloads.wenglab.org/DNAse_All_ENCODE_MAR20_2024_merged.bw";
   const showing = () => savedTracks().filter(({ config }) => config.url === url);
-  await openLibraryCollection("ENCODE", "Aggregate signals", dnase);
+  await openLibraryCollection("SCREEN", "Aggregate signals", dnase);
   await act(async () => toggle(dnase, `Add ${dnase} to the session`)!.click());
   await vi.waitFor(() => expect(showing()).toHaveLength(1));
   await act(async () => toggle(dnase, `Remove ${dnase} from the session`)!.click());
@@ -184,7 +190,7 @@ it("asks about removing the tracks the session shows when it is confirmed", asyn
   const showing = () => savedTracks().filter(({ config }) => config.url === url);
   const question = () => document.querySelector('[role="dialog"]')?.textContent ?? "";
   server.files.set(url, trackFiles.bigWig);
-  await openLibraryCollection("ENCODE", "Aggregate signals", dnase);
+  await openLibraryCollection("SCREEN", "Aggregate signals", dnase);
   await act(async () => toggle(dnase, `Add ${dnase} to the session`)!.click());
   await vi.waitFor(() => expect(showing()).toHaveLength(1));
   await control("add_tracks_from_urls", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e25", {
@@ -234,7 +240,7 @@ it("asks in the Tracks panel about removing the tracks the session shows when it
         .click(),
     );
   await press('#left-panel [role="tab"]', "Library");
-  await press('#left-panel [role="tabpanel"] button', "ENCODE");
+  await press('#left-panel [role="tabpanel"] button', "SCREEN");
   await expand("Aggregate signals");
   const add = await vi.waitFor(() => labeled(`Add ${dnase} to the session`)!);
   await act(async () => add.click());

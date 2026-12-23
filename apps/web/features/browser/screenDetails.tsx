@@ -5,6 +5,7 @@ import { ccreBigBedDetails } from "@weng-lab/genomebrowser-tracks/ccre";
 import { geneDetails } from "@weng-lab/genomebrowser-tracks/gene";
 import type { ComponentProps } from "react";
 import { CcreScreenClassification } from "./components/CcreScreenClassification";
+import { SectionErrorBoundary } from "./components/SectionErrorBoundary";
 import { isCcreAccession, screenAssembly } from "./screenSearch";
 import { GeneExpressionViolin } from "./components/GeneExpressionViolin";
 import { ensemblGeneId } from "./geneExpression";
@@ -44,7 +45,12 @@ export function withScreenDetails<Modules extends readonly AnyTrackModule[]>(
       <Stack spacing={3}>
         <LinkedCcreDetails {...props} />
         {isCcreAccession(props.item.name) && (
-          <CcreScreenClassification assembly={assembly!} accession={props.item.name} />
+          <SectionErrorBoundary
+            key={props.item.name}
+            message="SCREEN's classifications could not be loaded."
+          >
+            <CcreScreenClassification assembly={assembly!} accession={props.item.name} />
+          </SectionErrorBoundary>
         )}
       </Stack>
     );

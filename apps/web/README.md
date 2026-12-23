@@ -44,27 +44,31 @@ PostgreSQL holds the authoritative session. Tabs send their edits as section pat
 
 ## DGV Structural Variation
 
-In an hg38 session, open **Tracks** › **Library** › **UCSC** › **DGV Structural Variation** and choose **Add all 3 tracks**. The set contains the merged regions, supporting variants, and Gold Standard variants. Each track has its own display, variant filter, and color settings. Select a variant to inspect the available study and sample information.
+In an hg38 session, open **Tracks** › **Library** › **Population Variation** › **DGV Structural Variation** and choose **Add all 3 tracks**. The set contains the merged regions, supporting variants, and Gold Standard variants. Each track has its own display, variant filter, and color settings. Select a variant to inspect the available study and sample information.
 
 ## gnomAD
 
-In an hg38 session, open **Add tracks** › **Library** › **UCSC**, then choose **Add all 5 tracks** on the **gnomAD** card. The set contains Exomes, Genomes, Rare CNV Variants, Transcript LoF, and Transcript Missense. Use each track's settings for its display, labels, and filters, and select an annotation for details. The Add custom tracks dialog directs these predefined sources to the Library.
+In an hg38 session, open **Add tracks** › **Library** › **Population Variation**, then choose **Add all 5 tracks** on the **gnomAD** card. The set contains Exomes, Genomes, Rare CNV Variants, Transcript LoF, and Transcript Missense. Use each track's settings for its display, labels, and filters, and select an annotation for details. The Add custom tracks dialog directs these predefined sources to the Library.
 
 ## GWAS Catalog track
 
-GWAS Catalog is supplied through the Library with a predefined hg38 data source. In an hg38 session, open **Tracks** › **Library** › **UCSC** › **GWAS Catalog** and add the track. Hover an association for its trait and p-value, or select it for study details. The track uses a [BigBed converted from the UCSC hg38 table](../../tools/gwas-catalog-to-bigbed/README.md).
+GWAS Catalog is supplied through the Library with a predefined hg38 data source. In an hg38 session, open **Tracks** › **Library** › **Clinical and Disease Associations** › **GWAS Catalog** and add the track. Hover an association for its trait and p-value, or select it for study details. The track uses a [BigBed converted from the UCSC hg38 table](../../tools/gwas-catalog-to-bigbed/README.md).
+
+## GENCODE releases
+
+In an hg38 session, open **Tracks** › **Library** › **Gene Annotations** › **GENCODE**. Expand v50, v49, v48, v47, v46, v40, or v29 and choose **Basic** or **Comprehensive**. The Collections page groups the same BigGenePred tracks by release.
 
 ## UCSC repeat annotations
 
-In an hg38 session, open **Tracks** › **Library** › **UCSC** › **Repeat annotations** to add Simple Repeats, Gaps, and Segmental Duplications. Select an interval for its annotation details. The tracks use predefined [BigBeds converted from UCSC hg38 tables](../../tools/ucsc-annotations-to-bigbed/README.md).
+In an hg38 session, open **Tracks** › **Library** › **Repeats and Genome Quality**. **Repeat Annotations** contains Simple Repeats, Segmental Duplications, and RepeatMasker. RepeatMasker’s **Annotation view** setting switches between Standard annotations and Joined repeats. Add the gaps track from **Assembly Gaps**. Select an interval for its annotation details. The tracks use predefined [BigBeds converted from UCSC hg38 tables](../../tools/ucsc-annotations-to-bigbed/README.md).
 
 ## HGNC
 
-In an hg38 session, open **Add tracks** › **Library** › **UCSC** › **HGNC**. Select an annotation for its approved name, aliases, locus type, and external database links. The track settings control labels, locus-type filters, color, and density.
+In an hg38 session, open **Add tracks** › **Library** › **Gene Annotations** › **HGNC**. Select an annotation for its approved name, aliases, locus type, and external database links. The track settings control labels, locus-type filters, color, and density.
 
 ## NCBI RefSeq tracks
 
-In an hg38 session, open **Tracks** and find **NCBI RefSeq** under **Library** › **UCSC**.
+In an hg38 session, open **Tracks** and find **NCBI RefSeq** under **Library** › **Gene Annotations**.
 Open it and click **Add all 2 tracks** to add RefSeq Curated and RefSeq All as a track set, or add either track on its own.
 Adding both at once from the Collections page groups them the same way.
 The set uses hosted BigGenePred files [generated from the UCSC hg38 tables](../../tools/refseq-to-biggenepred/README.md).
@@ -101,7 +105,7 @@ The web app uses a compact 24-unit track-control column, including when opening 
 
 The browser supplies track-set controls, and the app shows a set's settings in a right panel tab instead of core's settings dialog. A set's bracket menu opens its tab, named for the set, with **Pin track set** and **Remove track set** beside its title. Its **Track set** section shows or hides the set, locks or allows moving tracks into or out of it, and sets one display mode for all children; its **Tracks** section sorts the children, changes their visibility, and expands each child's own settings inline, where **Apply to all** stays within the set. The tab closes when the set is removed. Dragging into the middle half of another standalone track outlines both rows; releasing creates a named track set, while moving toward an edge switches to reordering. Dragging within the same set only reorders its children, including at its inner edges; moving to a different set is a separate transfer. Tracks can move into or out of a set when its settings allow it, and removing a set keeps its tracks. Moving or deleting members that leave one track automatically ungroups that remaining track, preserving its settings, position, visibility and pinning; the result saves with the session.
 
-In hg38, **Library → UCSC** includes **Conservation** (100-way phyloP and phastCons) and **Layered ENCODE4 H3K27ac**. Add both conservation scores together to make one track set. The H3K27ac entry adds one track with independently selectable organ and biosample signals.
+In hg38, **Library → Evolutionary Conservation → Conservation** adds 100-way phyloP Scores, 100-way phastCons Scores, and phastCons Conserved Elements as one track set. **Library → Regulation and Epigenomics → Layered ENCODE4 H3K27ac** adds one track with independently selectable organ and biosample signals.
 
 ## Tests
 

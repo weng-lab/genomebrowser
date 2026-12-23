@@ -329,3 +329,15 @@ it("stops the gateway's search when the page drops it, and answers 502 when the 
   expect(failed.status).toBe(502);
   expect(await failed.json()).toEqual({ message: "Search is not available" });
 });
+
+it("answers 502 when the gateway's own reply is not OK, so only a missing key is a 503", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(
+    async () => new Response("Service Unavailable", { status: 503 }),
+  );
+  const relay = createScreenGraphql({ isSignedIn: signedIn, apiKey: "secret", fetch });
+
+  const reply = await relay(search());
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(reply.status).toBe(502);
+  expect(await reply.json()).toEqual({ message: "Search is not available" });
+});

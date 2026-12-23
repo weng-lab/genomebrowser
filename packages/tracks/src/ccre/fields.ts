@@ -2,15 +2,15 @@ import { formatGenomicInterval, type TrackTooltipProps } from "../shared/tooltip
 import type { CcreBigBedRow } from "./types";
 
 /**
- * SCREEN's names for the cCRE class codes it doesn't show as written, from SCREEN's
- * `CLASS_DESCRIPTIONS`. Any other code, such as CA-CTCF, keeps its code.
+ * SCREEN's names for the cCRE class codes in the cCRE files that it doesn't show as written.
+ * Any other code, such as CA-CTCF or High-H3K27ac, keeps its code.
  */
 const ccreClassNames = new Map([
   ["PLS", "Promoter"],
   ["pELS", "Proximal Enhancer"],
   ["dELS", "Distal Enhancer"],
-  ["InActive", "Low CA"],
-  ["noclass", "Unclassified"],
+  ["Low-DNase", "Low CA"],
+  ["CA-only", "CA"],
 ]);
 
 export function ccreFields(item: CcreBigBedRow): TrackTooltipProps {
