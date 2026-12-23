@@ -637,6 +637,43 @@ describe("collections store", () => {
       expect(colors(store.getState().collections[0])).toEqual(["#2266aa", "#2266aa"]);
     });
 
+    it("keeps an edit made while another saved when Undo takes back only the saved one", async () => {
+      const store = await loadedStore();
+      const release = server.holdEdits();
+      store.getState().editTracks(study.id, [liver.id], renamed("Liver DNase"));
+      await pause();
+      store.getState().editTracks(study.id, [liver.id], recolored("#cc0000"));
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.getState().notice).toMatchObject({ message: "Saved Liver DNase" });
+
+      await store.getState().undo();
+      const undone = { ...liver.entry.base, color: "#cc0000" };
+      expect(store.getState().collections[0].tracks[0].entry.base).toEqual(undone);
+      await pause();
+      await store.getState().load();
+      expect(store.getState().collections[0].tracks[0].entry.base).toEqual(undone);
+      expect(store.getState().edits).toEqual({});
+    });
+
+    it("saves an edit after an Undo on its way, so the older answer never shows over it", async () => {
+      const store = await loadedStore();
+      store.getState().editTracks(study.id, [liver.id], renamed("Liver DNase"));
+      await pause();
+      const release = server.holdEdits();
+      const undoing = store.getState().undo();
+      store.getState().editTracks(study.id, [liver.id], recolored("#cc0000"));
+      await pause();
+      release();
+      await undoing;
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.getState().edits).toEqual({});
+      expect(store.getState().collections[0].tracks[0].entry.base).toEqual({
+        ...liver.entry.base,
+        color: "#cc0000",
+      });
+    });
+
     it("saves an edit just made before removing its track, so restoring brings it back", async () => {
       const store = await loadedStore();
       store.getState().editTracks(study.id, [liver.id], renamed("Liver DNase"));

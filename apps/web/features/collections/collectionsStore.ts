@@ -181,7 +181,10 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
   /** Edits not saved yet, by track ID, shown over what the server has. */
   const edits = new Map<string, Edit>();
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  /** The save on its way for each collection. Edits made meanwhile wait for it. */
+  /**
+   * The save of edits on its way for each collection, or the Undo of one. Edits made meanwhile
+   * wait for it, so an older answer never shows over a newer one.
+   */
   const saves = new Map<string, Promise<void>>();
   /** Takes back what the notice reports, resolving what to report then, or "Restored". */
   let undoNotice: (() => Promise<string | void>) | undefined;
@@ -253,10 +256,19 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
     async function saveEdits(collectionId: string): Promise<void> {
       clearTimeout(saveTimers.get(collectionId));
       saveTimers.delete(collectionId);
+      await inTurn(collectionId, () => sendEdits(collectionId));
+    }
+
+    /** Run a save of a collection's edits, or the Undo of one, once none is on its way. */
+    async function inTurn(collectionId: string, save: () => Promise<void>): Promise<void> {
       while (saves.has(collectionId)) await saves.get(collectionId);
-      const save = sendEdits(collectionId).finally(() => saves.delete(collectionId));
-      saves.set(collectionId, save);
-      await save;
+      const saving = save().finally(() => saves.delete(collectionId));
+      // One that fails says so to its caller, and holds back none of those waiting.
+      saves.set(
+        collectionId,
+        saving.catch(() => {}),
+      );
+      await saving;
     }
 
     /**
@@ -306,15 +318,25 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
           collectionId,
           sent.map(({ id, edit }) => ({ trackId: id, change: edit.change })),
         );
-        // A track edited again meanwhile keeps its newer edit, to save next.
-        for (const { id, edit } of sent) if (edits.get(id) === edit) edits.delete(id);
+        // A track edited again meanwhile keeps what that changed, to save next, without what was
+        // just saved, which Undo may take back first.
+        for (const { id, before, after, edit } of sent) {
+          const newer = edits.get(id);
+          if (!newer) continue;
+          const change =
+            newer === edit ? undefined : trackChange(after, applyTrackChange(before, newer.change));
+          if (change) edits.set(id, { ...newer, change });
+          else edits.delete(id);
+        }
         replace(saved);
         notify(`Saved ${tracksLabel(sent.map(({ after }) => ({ entry: after })))}`, async () => {
           const back = sent.map(({ id, before, after }) => ({
             trackId: id,
             change: trackChange(after, before)!,
           }));
-          replace(await client.editTracks(collectionId, back));
+          await inTurn(collectionId, async () =>
+            replace(await client.editTracks(collectionId, back)),
+          );
         });
       } catch (error) {
         for (const { id, edit } of sent) {
