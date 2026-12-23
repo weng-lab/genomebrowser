@@ -2292,7 +2292,7 @@
                 "properties": {
                   "dataset": {
                     "type": "string",
-                    "enum": ["simpleRepeat", "gap", "genomicSuperDups"]
+                    "enum": ["simpleRepeat", "gap", "genomicSuperDups", "phastConsElements100way"]
                   },
                   "url": {
                     "type": "string",
@@ -2308,6 +2308,17 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 250
+                  },
+                  "showLabels": {
+                    "type": "boolean"
+                  },
+                  "shadeByScore": {
+                    "type": "boolean"
+                  },
+                  "minimumScore": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
                   }
                 },
                 "required": ["dataset", "url"],

@@ -1,4 +1,4 @@
-"""Convert UCSC's hg38 simpleRepeat, gap, and genomicSuperDups tables to BigBed."""
+"""Convert UCSC hg38 annotation tables to BigBed."""
 
 import argparse
 import gzip
@@ -15,7 +15,9 @@ TABLES = {
     "simpleRepeat": (16, "bed4+12"),
     "gap": (8, "bed3+5"),
     "genomicSuperDups": (29, "bed6+23"),
+    "phastConsElements100way": (5, "bed5"),
 }
+DEFAULT_TABLES = ("simpleRepeat", "gap", "genomicSuperDups")
 
 
 def download(url: str, path: Path) -> Path:
@@ -88,7 +90,13 @@ def build_table(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Directory for the hg38 BigBeds")
-    parser.add_argument("--tables", type=Path, help="Directory containing the three local table dumps")
+    parser.add_argument(
+        "--table",
+        action="append",
+        choices=TABLES,
+        help="Table to convert. Repeat for multiple tables. Defaults to the three assembly and repeat tables.",
+    )
+    parser.add_argument("--tables", type=Path, help="Directory containing the selected local table dumps")
     parser.add_argument("--chrom-sizes", type=Path, help="Local hg38.chrom.sizes file")
     args = parser.parse_args()
 
@@ -100,7 +108,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(dir=args.output, prefix=".ucsc-annotations-") as tmp:
         work = Path(tmp)
         sizes = args.chrom_sizes or download_chrom_sizes(work)
-        for table in TABLES:
+        for table in dict.fromkeys(args.table or DEFAULT_TABLES):
             filename = f"{table}.txt.gz"
             source = (
                 args.tables / filename

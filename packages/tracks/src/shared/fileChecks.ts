@@ -1,4 +1,4 @@
-import { HttpStatusError } from "@weng-lab/genomic-reader";
+import { createBigWigFile, createTwoBitFile, HttpStatusError } from "@weng-lab/genomic-reader";
 
 /**
  * Why a track's file failed its check:
@@ -63,6 +63,23 @@ export async function readTrackFile<T>(
     if (signal?.aborted) throw error;
     throw describeReadFailure(file, error);
   }
+}
+
+/** Checks that a URL serves a BigWig file, by reading its header. */
+export async function checkBigWigFile(file: TrackFile, url: string, signal?: AbortSignal) {
+  const bigWig = openTrackFile(file, () => createBigWigFile({ url }));
+  await readTrackFile(file, () => bigWig.getZoomLevels({ signal }), signal);
+}
+
+/** Checks that a URL serves a 2bit file, by reading its header and sequence index. */
+export async function checkTwoBitFile(file: TrackFile, url: string, signal?: AbortSignal) {
+  const twoBit = openTrackFile(file, () => createTwoBitFile({ url }));
+  // No sequence is named "", so the read ends once it has read the header and the index.
+  await readTrackFile(
+    file,
+    () => twoBit.read({ chromosome: "", start: 0, end: 1 }, { signal }),
+    signal,
+  );
 }
 
 function describeReadFailure(file: TrackFile, error: unknown): TrackFileError {

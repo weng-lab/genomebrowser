@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { useGridApiRef } from "@mui/x-data-grid-premium";
-import { act, useState } from "react";
+import { useGridApiRef, type GridApi } from "@mui/x-data-grid-premium";
+import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { CollectionsProvider, CollectionsScope } from "../features/collections/CollectionsProvider";
@@ -50,12 +50,23 @@ const noActions: TrackActions = { copy: vi.fn(), move: vi.fn(), remove: vi.fn() 
 
 /** The grid as the Collections page shows it, keeping the selection it reports. */
 function renderGrid(
-  rows: TrackRow[],
-  { grouping = [], sourceId }: { grouping?: string[]; sourceId?: string } = {},
+  initialRows: TrackRow[],
+  {
+    grouping = [],
+    groupedTrackLabel,
+    sourceId,
+  }: { grouping?: string[]; groupedTrackLabel?: string; sourceId?: string } = {},
 ) {
   const onSelect = vi.fn<(ids: string[]) => void>();
+  let api: GridApi | null = null;
+  let setRows: (rows: TrackRow[]) => void = () => {};
   function Page() {
     const apiRef = useGridApiRef();
+    const [rows, changeRows] = useState(initialRows);
+    useEffect(() => {
+      api = apiRef.current;
+      setRows = changeRows;
+    }, [apiRef]);
     const [selected, setSelected] = useState<readonly string[]>([]);
     return (
       <TrackGrid
@@ -64,6 +75,7 @@ function renderGrid(
         tracks={rows}
         rows={rows}
         initialGrouping={grouping}
+        groupedTrackLabel={groupedTrackLabel}
         selected={selected}
         onSelect={(ids) => {
           onSelect(ids);
@@ -88,7 +100,12 @@ function renderGrid(
       </CollectionsProvider>,
     ),
   );
-  return { selected: () => onSelect.mock.lastCall?.[0] };
+  return {
+    selected: () => onSelect.mock.lastCall?.[0],
+    filter: (field: string, operator: string, value: string) =>
+      act(() => api!.setFilterModel({ items: [{ id: 1, field, operator, value }] })),
+    setRows: (rows: TrackRow[]) => act(() => setRows(rows)),
+  };
 }
 
 const headers = () =>
@@ -160,6 +177,49 @@ it("filters metadata of a few text values by a list of them, and numbers as numb
   ]);
 });
 
+it("lists text as a category when its values are short and repeat, and filters notes as free text", () => {
+  const notes = [
+    "Strong peaks at promoters",
+    "Rerun after the flow cell failed",
+    "Low depth, use with care",
+  ];
+  const tracks = Array.from({ length: 12 }, (_, index) =>
+    track(`t${index}`, {
+      Tissue: index % 3 ? "Liver" : "Lung",
+      Notes: notes[index % 3] + ` (${index})`,
+      Batch: `B${index}`,
+      Protocol: "Fixed with formaldehyde, sonicated, and size-selected before library prep",
+    }),
+  );
+  expect(
+    metadataColumns([...tracks, track("few", { Pair: "P1" }), track("two", { Pair: "P2" })]),
+  ).toEqual([
+    { name: "Tissue", type: "text", values: ["Liver", "Lung"] },
+    // Mostly distinct values, once there are ten or more, are free text.
+    { name: "Notes", type: "text" },
+    { name: "Batch", type: "text" },
+    // So are values too long to list.
+    { name: "Protocol", type: "text" },
+    // A few values list, distinct or not.
+    { name: "Pair", type: "text", values: ["P1", "P2"] },
+  ]);
+});
+
+it("keeps a column's filter when new values would make it another kind of column", () => {
+  const liver = track("liver", { Tissue: "Liver" });
+  const grid = renderGrid([liver, track("lung", { Tissue: "Lung" })]);
+  grid.filter("metadata:Tissue", "is", "Liver");
+  const shown = () =>
+    [...document.querySelectorAll('[role="gridcell"][data-field="title"]')].map(
+      (title) => title.textContent,
+    );
+  expect(shown()).toEqual(["liver"]);
+
+  // A value too long to list would make the column free text, which has no "is" filter.
+  grid.setRows([liver, track("long", { Tissue: "Lung, ".repeat(10) })]);
+  expect(shown()).toEqual(["liver"]);
+});
+
 it("shows a user's tracks with their metadata A–Z", () => {
   renderGrid(uneven, { sourceId: "8f0b6a3e-0e5f-4d6b-9c55-1d2a3b4c5d6e" });
   // Saved tracks don't keep the order of their fields. The Library's keep it.
@@ -194,6 +254,30 @@ it("keeps grouped columns hidden, out of the Columns panel, until nothing groups
   expect(headers()).toEqual(["Name", "Type", "File type", "Source", "Assay"]);
   chooseFromColumnMenu("Assay", "Manage columns");
   expect(panelColumns()).toEqual(["Type", "File type", "Source", "Assay"]);
+});
+
+it("shows the former short-label column after ungrouping and keeps the column the user hid", () => {
+  const genomeTracks = [
+    track("GENCODE 50 basic", { Release: "v50", "Annotation set": "Basic" }),
+    track("GENCODE 50 comprehensive", { Release: "v50", "Annotation set": "Comprehensive" }),
+  ];
+  renderGrid(genomeTracks, { grouping: ["Release"], groupedTrackLabel: "Annotation set" });
+  expect(headers()).toEqual(["Annotation set", "Type", "File type"]);
+  expand("v50 (2)");
+  expect(row("Basic").textContent).not.toContain("GENCODE 50 basic");
+
+  chooseFromColumnMenu("File type", "Manage columns");
+  const fileType = [...document.querySelectorAll(".MuiDataGrid-columnsManagement label")].find(
+    (label) => label.textContent === "File type",
+  );
+  click(fileType?.querySelector<HTMLInputElement>("input"));
+  act(() => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  });
+
+  chooseFromColumnMenu("Annotation set", "Stop grouping by Release");
+  expect(headers()).toEqual(["Name", "Type", "Release", "Annotation set"]);
+  expect(row("GENCODE 50 basic").textContent).toContain("Basic");
 });
 
 it("regroups from the column menus without selecting tracks nobody chose", () => {

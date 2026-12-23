@@ -23,6 +23,15 @@ export type SettingsPaneAction = Omit<SectionAction, "onClick"> & {
 };
 
 /**
+ * The settings pane's look for the browser's settings shown elsewhere, such as a track's metadata
+ * editor while tracks are added: sections as headings over their fields, and the app's buttons
+ * and fields.
+ */
+export function SettingsPaneTheme({ children }: { children: ReactNode }) {
+  return <ThemeProvider theme={paneTheme}>{children}</ThemeProvider>;
+}
+
+/**
  * A settings tab's content in the app's look: a heading naming what it configures, with its
  * actions, over the browser's settings, set apart by space, with colors chosen from the app's
  * swatches. Its theme reaches only the pane, so the browser's settings windows and other track

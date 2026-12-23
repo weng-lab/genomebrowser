@@ -57,7 +57,7 @@ Creation input, base, and the top-level config reject unknown keys. Nested objec
 
 ## Check source files
 
-Before creating a track from URLs someone supplied, check that the track can read the files they name. Each file-backed module below exports a check from its subpath. It reads only each file's header, or for a BAM index its first 8 bytes, and resolves with the config fields to create the track with:
+Before creating a track from URLs someone supplied, check that the track can read the files they name. Each file-backed module below exports a check from its subpath. It reads only each file's header, for a BAM index its first 8 bytes, or for a 2bit reference its sequence index, and resolves with the config fields to create the track with:
 
 ```ts
 import { bigBedModule, checkBigBedFiles } from "@weng-lab/genomebrowser-tracks/bigbed";
@@ -72,23 +72,25 @@ try {
 }
 ```
 
-| Check                                   | Subpath   | Reads                                                                                                                                                                                                                                                                             |
-| --------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checkBigWigFiles({ url })`             | `/bigwig` | The BigWig header.                                                                                                                                                                                                                                                                |
-| `checkBigBedFiles({ url, bedSchema? })` | `/bigbed` | The BigBed header. Without `bedSchema`, chooses the widest standard preset (`bed3` to `bed9`) the header's standard BED columns cover; with one, checks only that the file has enough columns, because files often declare standard columns as custom. Resolves with `bedSchema`. |
-| `checkGeneFiles({ url })`               | `/gene`   | The BigBed header, which must have at least the 20 BigGenePred columns.                                                                                                                                                                                                           |
-| `checkCcreBigBedFiles({ url })`         | `/ccre`   | The BigBed header, which must have at least the 10 cCRE columns: BED9 and the class.                                                                                                                                                                                              |
-| `checkBamFiles({ url, indexUrl })`      | `/bam`    | The BAM header, and the start of the BAI index, which must list as many references as the BAM.                                                                                                                                                                                    |
+| Check                                            | Subpath    | Reads                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkBigWigFiles({ url })`                      | `/bigwig`  | The BigWig header.                                                                                                                                                                                                                                                                                      |
+| `checkBigBedFiles({ url, bedSchema? })`          | `/bigbed`  | The BigBed header. Without `bedSchema`, chooses the widest standard preset (`bed3` to `bed9`) the header's standard BED columns cover; with one, checks only that the file has enough columns, because files often declare standard columns as custom. Resolves with `bedSchema`.                       |
+| `checkGeneFiles({ url })`                        | `/gene`    | The BigBed header, which must have at least the 20 BigGenePred columns.                                                                                                                                                                                                                                 |
+| `checkCcreBigBedFiles({ url })`                  | `/ccre`    | The BigBed header, which must have at least the 10 cCRE columns: BED9 and the class.                                                                                                                                                                                                                    |
+| `checkBamFiles({ url, indexUrl, sequenceUrl? })` | `/bam`     | The BAM header, and the start of the BAI index, which must list as many references as the BAM. With `sequenceUrl`, also the 2bit reference's sequence index.                                                                                                                                            |
+| `checkDynseqFiles({ url, twoBitUrl })`           | `/dynseq`  | The BigWig header, and the 2bit reference's sequence index.                                                                                                                                                                                                                                             |
+| `checkMethylCFiles({ urls })`                    | `/methylc` | The BigWig header of each channel with a URL, at once. At least one channel needs a URL; with none, the check rejects with `INVALID_URL` and `field` `urls`. A failure names the first failing channel in config order, plus strand before minus, each CpG, CHG, CHH, then depth. Resolves with `urls`. |
 
 Each check takes an optional `{ signal }`. Aborting it rejects the check with the signal's reason. Otherwise a failing check rejects with a `TrackFileError`, exported from `/shared`:
 
-| Field     | Type                 | Meaning                                                                       |
-| --------- | -------------------- | ----------------------------------------------------------------------------- |
-| `code`    | `TrackFileErrorCode` | Why the file failed; see below.                                               |
-| `field`   | `string`             | The config field holding the failing file's URL, such as `url` or `indexUrl`. |
-| `status`  | `number`, optional   | The HTTP status the host answered with, when the failure was one.             |
-| `message` | `string`             | A sentence describing the failure, naming the file.                           |
-| `cause`   | `unknown`            | The reader error the check failed on, when there was one.                     |
+| Field     | Type                 | Meaning                                                                                                    |
+| --------- | -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `code`    | `TrackFileErrorCode` | Why the file failed; see below.                                                                            |
+| `field`   | `string`             | The config field holding the failing file's URL, such as `url`, `indexUrl`, or `urls.minusStrand.chg.url`. |
+| `status`  | `number`, optional   | The HTTP status the host answered with, when the failure was one.                                          |
+| `message` | `string`             | A sentence describing the failure, naming the file.                                                        |
+| `cause`   | `unknown`            | The reader error the check failed on, when there was one.                                                  |
 
 | `code`             | Meaning                                                                                                                                                                        |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

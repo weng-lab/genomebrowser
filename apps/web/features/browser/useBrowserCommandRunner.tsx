@@ -46,9 +46,10 @@ export function useBrowserCommandRunner(findTrack: FindLibraryTrack): {
           ),
         showImage: (image) => setPreview({ image, open: true }),
         addTracksFromUrls: (requests, signal) =>
-          addTracksFromUrls(stores.useTrackStore, requests, signal, {
+          addTracksFromUrls(stores.useTrackStore, requests, {
             assembly: stores.useBrowserStore.getState().assembly.id,
             findTrack,
+            signal,
           }),
       };
       return (message, context) => runBrowserCommands(browserCommands, app, message, context);
