@@ -85,6 +85,10 @@ const sp1 = {
   },
 };
 
+/** Whether a request to the relay is a gene's expression lookup, not the one behind its SCREEN button. */
+const isExpressionLookup = (init: RequestInit | undefined) =>
+  /^\s*query GeneExpression\(/.test(JSON.parse(init!.body as string).query);
+
 /** The SCREEN button across from the name heading a feature's details. */
 const screenButton = (markup: string) => {
   const page = new DOMParser().parseFromString(markup, "text/html");
@@ -100,7 +104,7 @@ const screenButton = (markup: string) => {
   );
 };
 
-it("puts a button with SCREEN's logo across from a cCRE's and a gene's names, opening their SCREEN pages", () => {
+it("puts a button with SCREEN's logo across from a cCRE's name, opening its SCREEN page", () => {
   const ccreDetails = details("hg38", "ccre-bigbed", ccre);
   expect(ccreDetails).toContain("Distal Enhancer");
   expect(screenButton(ccreDetails)).toEqual({
@@ -111,15 +115,10 @@ it("puts a button with SCREEN's logo across from a cCRE's and a gene's names, op
     target: "_blank",
   });
 
+  // A gene's button waits on looking the gene up in SCREEN; see screenGenePage.test.tsx.
   const geneDetails = details("hg38", "gene", sp1);
   expect(geneDetails).toContain("Transcripts");
-  expect(screenButton(geneDetails)).toEqual({
-    heading: "SP1",
-    name: "Open in SCREEN (opens in a new tab)",
-    logo: "/screen-logo.svg",
-    href: "https://screen.wenglab.org/GRCh38/gene/SP1",
-    target: "_blank",
-  });
+  expect(screenButton(geneDetails)).toBeNull();
 });
 
 it("has no SCREEN button for a cCRE whose name isn't a SCREEN accession, as in a custom cCRE track", () => {
@@ -341,11 +340,12 @@ it("shows a gene's expression in each tissue, highest first, as SCREEN first plo
     "NA: 1 experiment, median 1.0 TPM, highest 1.0 TPM",
   ]);
   // The relay runs the lookup it knows by this name, for the gene's unversioned Ensembl ID.
-  const [url, init] = fetch.mock.calls[0];
+  const [url, init] = fetch.mock.calls.find(([, init]) => isExpressionLookup(init))!;
   expect(url).toBe("/api/screen-graphql");
-  const sent = JSON.parse(init!.body as string);
-  expect(sent.query).toMatch(/^\s*query GeneExpression\(/);
-  expect(sent.variables).toEqual({ assembly: "GRCh38", gene_id: "ENSG00000185591" });
+  expect(JSON.parse(init!.body as string).variables).toEqual({
+    assembly: "GRCh38",
+    gene_id: "ENSG00000185591",
+  });
 });
 
 it("shows no expression for a gene without an Ensembl ID, or where the app has no SCREEN key", async () => {
@@ -364,7 +364,7 @@ it("shows no expression for a gene without an Ensembl ID, or where the app has n
 
   const page = await showDetails("hg38", "gene", refSeq);
   expect(page.querySelector("h3")).toBeNull();
-  expect(fetch).not.toHaveBeenCalled();
+  expect(fetch.mock.calls.filter(([, init]) => isExpressionLookup(init))).toEqual([]);
 });
 
 it("shows a placeholder in the plot's shape, not an empty plot, while expression loads", async () => {
@@ -406,7 +406,12 @@ it("keeps the rest of a gene's details when its expression section fails to rend
   // A reply in a shape the section doesn't expect throws while it renders.
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => Response.json({ data: { gene_dataset: null } })),
+    vi.fn<typeof globalThis.fetch>(async (_url, init) =>
+      // The lookup behind the gene's SCREEN button finds it.
+      isExpressionLookup(init)
+        ? Response.json({ data: { gene_dataset: null } })
+        : Response.json({ data: { gene: [{ id: "ENSG00000185591.10", name: "SP1" }] } }),
+    ),
   );
   const page = await showDetails("hg38", "gene", sp1);
   await vi.waitFor(() =>
@@ -416,5 +421,7 @@ it("keeps the rest of a gene's details when its expression section fails to rend
   );
   expect(page.querySelector("h2")!.textContent).toContain("SP1");
   expect(page.textContent).toContain("Transcripts");
-  expect(screenButton(page.innerHTML)?.href).toBe("https://screen.wenglab.org/GRCh38/gene/SP1");
+  await vi.waitFor(() =>
+    expect(screenButton(page.innerHTML)?.href).toBe("https://screen.wenglab.org/GRCh38/gene/SP1"),
+  );
 });

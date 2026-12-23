@@ -219,14 +219,14 @@ const linkedGeneModule = {
   ...geneModule,
   detailsComponent: geneDetails({
     featureLink: {
-      href: (item) => `https://example.test/gene/${item.feature.geneName}`,
+      useHref: (item) => `https://example.test/gene/${item.feature.geneName}`,
       label: "Open in Example",
     },
   }),
 };
 ```
 
-Without an `icon`, the button shows an open-in-new-tab icon. `item` is the selected `GeneInteractionTarget`, so `item.feature.geneName` names the gene whether a gene, transcript, or part was selected.
+Without an `icon`, the button shows an open-in-new-tab icon. `item` is the selected `GeneInteractionTarget`, so `item.feature.geneName` names the gene whether a gene, transcript, or part was selected. `useHref` is called like a React hook, so it may look up the gene's page, such as by `item.feature.geneId`, and return `undefined` until it's found; the button appears then. See [`FeatureLink`](ccre.md#feature-details) for every field.
 
 ## Exported types
 

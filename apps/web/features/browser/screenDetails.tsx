@@ -7,17 +7,17 @@ import type { ComponentProps } from "react";
 import { CcreScreenClassification } from "./components/CcreScreenClassification";
 import { GeneExpressionViolin } from "./components/GeneExpressionViolin";
 import { SectionErrorBoundary } from "./components/SectionErrorBoundary";
-import { ensemblGeneId } from "./geneExpression";
-import { isCcreAccession, screenAssembly } from "./screenSearch";
-
-const screenUrl = "https://screen.wenglab.org";
+import { useScreenGenePage } from "./screenGenePage";
+import { ensemblGeneId, isCcreAccession, screenAssembly, screenPage } from "./screenSearch";
 
 /**
  * The track modules with gene and cCRE details that have a button, with SCREEN's logo across from
  * the gene's or cCRE's name, opening its SCREEN page, for an assembly SCREEN covers. A cCRE has the
  * button only when its name is a SCREEN accession, since a custom cCRE track's names may not be;
- * such a cCRE's details also show how SCREEN classifies it, across all biosamples and in each,
- * and an Ensembl gene's show its expression in each tissue. Every other module, and every other
+ * such a cCRE's details also show how SCREEN classifies it, across all biosamples and in each.
+ * A gene has the button once SCREEN is found to have the gene, which takes a lookup, since
+ * SCREEN's GENCODE may name it differently or lack it, and an Ensembl gene's details show its
+ * expression in each tissue. Every other module, and every other
  * assembly's, is left as it is.
  */
 export function withScreenDetails<Modules extends readonly AnyTrackModule[]>(
@@ -26,8 +26,6 @@ export function withScreenDetails<Modules extends readonly AnyTrackModule[]>(
 ): Modules {
   const assembly = screenAssembly(assemblyId);
   if (!assembly) return modules;
-  const page = (kind: "gene" | "ccre", id: string) =>
-    id ? `${screenUrl}/${assembly}/${kind}/${encodeURIComponent(id)}` : undefined;
   const screenButton = {
     label: "Open in SCREEN",
     icon: (
@@ -37,7 +35,8 @@ export function withScreenDetails<Modules extends readonly AnyTrackModule[]>(
   const LinkedCcreDetails = ccreBigBedDetails({
     featureLink: {
       ...screenButton,
-      href: (item) => (isCcreAccession(item.name) ? page("ccre", item.name) : undefined),
+      useHref: (item) =>
+        isCcreAccession(item.name) ? screenPage(assembly, "ccre", item.name) : undefined,
     },
   });
   function CcreDetails(props: ComponentProps<typeof LinkedCcreDetails>) {
@@ -56,7 +55,7 @@ export function withScreenDetails<Modules extends readonly AnyTrackModule[]>(
     );
   }
   const LinkedGeneDetails = geneDetails({
-    featureLink: { ...screenButton, href: (item) => page("gene", item.feature.geneName) },
+    featureLink: { ...screenButton, useHref: (item) => useScreenGenePage(assembly, item.feature) },
   });
   function GeneDetails(props: ComponentProps<typeof LinkedGeneDetails>) {
     const ensemblId = ensemblGeneId(props.item.feature.geneId);

@@ -20,8 +20,12 @@ export type FeatureFields<Item, Config> = (
 
 /** A page about a feature, such as its entry in a database, opened by a button across from its name. */
 export type FeatureLink<Item, Config> = {
-  /** The feature's page. Return undefined to leave the feature without the button. */
-  href: (item: Item, context: TrackRuntimeContext<Config>) => string | undefined;
+  /**
+   * The feature's page, or undefined to leave the feature without the button. Called like a React
+   * hook on every render of the details, so it may use hooks to look the page up, returning
+   * undefined until it's found.
+   */
+  useHref: (item: Item, context: TrackRuntimeContext<Config>) => string | undefined;
   /** What the button does, such as "Open in SCREEN", shown on hover and read by screen readers. */
   label: string;
   /** The button's icon, such as the site's logo. Defaults to an open-in-new-tab icon. */
@@ -42,17 +46,24 @@ export function featureFieldDetails<Item, Config>(
   fields: FeatureFields<Item, Config>,
   { featureLink }: FeatureDetailsOptions<Item, Config> = {},
 ): TrackDetailsComponent<Item, Config> {
+  const useHref = featureLink?.useHref ?? noHref;
   return function FeatureFieldDetails({ item, context }) {
     const { title, titleColor, rows } = fields(item, context);
-    const href = title && featureLink?.href(item, context);
+    const href = useHref(item, context);
     return (
       <FeatureDetailsPane
         title={title || context.base.title}
         color={titleColor}
-        link={featureLink && href ? { ...featureLink, href } : undefined}
+        link={
+          featureLink && title && href
+            ? { href, label: featureLink.label, icon: featureLink.icon }
+            : undefined
+        }
       >
         <DetailsFields rows={rows} />
       </FeatureDetailsPane>
     );
   };
 }
+
+const noHref = () => undefined;

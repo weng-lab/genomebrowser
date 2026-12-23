@@ -77,12 +77,6 @@ export const geneExpressionQuery = `
   }
 `;
 
-/** An Ensembl gene ID without its version, as the gateway looks genes up, or undefined. */
-export function ensemblGeneId(geneId: string): string | undefined {
-  const [id] = geneId.split(".");
-  return /^ENS(MUS)?G\d{11}$/.test(id) ? id : undefined;
-}
-
 /** One RNA-seq experiment's mean TPM across its replicates. */
 export type ExpressionSample = { accession: string; biosample: string; tpm: number };
 

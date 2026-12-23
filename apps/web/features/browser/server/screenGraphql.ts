@@ -1,8 +1,8 @@
 import "server-only";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
 import { ccreZScoresQuery } from "../ccreActivity";
-import { ensemblGeneId, geneExpressionQuery } from "../geneExpression";
-import { isCcreAccession } from "../screenSearch";
+import { geneExpressionQuery } from "../geneExpression";
+import { ensemblGeneId, isCcreAccession } from "../screenSearch";
 
 /**
  * The lab's GraphQL gateway, which the browser's gene, SNP, and cCRE search reads, as do the
