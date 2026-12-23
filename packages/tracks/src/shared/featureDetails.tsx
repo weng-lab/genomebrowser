@@ -1,7 +1,10 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import Link from "@mui/material/Link";
+import SvgIcon from "@mui/material/SvgIcon";
 import Stack from "@mui/material/Stack";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 
 /** A labeled value: text, or a list of names, such as a part's supporting transcripts. */
@@ -73,11 +76,18 @@ function ShortList({ names }: { names: readonly string[] }) {
 export function FeatureDetailsPane({
   title,
   color,
+  link,
   children,
 }: {
   title: string;
   /** A swatch beside the title, such as the feature's color in the track. */
   color?: string;
+  /**
+   * A page about the feature, such as its entry in a database, that a button across from the title
+   * opens in a new tab. `label` names the button, and `icon`, such as the site's logo, shows on
+   * it in place of an open-in-new-tab icon.
+   */
+  link?: { href: string; label: string; icon?: ReactNode };
   children: ReactNode;
 }) {
   const heading = useId();
@@ -90,11 +100,42 @@ export function FeatureDetailsPane({
             sx={{ width: 12, height: 12, borderRadius: 0.5, flexShrink: 0, bgcolor: color }}
           />
         )}
-        <Typography id={heading} variant="h6" component="h2" sx={{ overflowWrap: "anywhere" }}>
+        {/* Growing, the title pushes the link's button to the row's far end. */}
+        <Typography
+          id={heading}
+          variant="h6"
+          component="h2"
+          sx={{ flexGrow: 1, overflowWrap: "anywhere" }}
+        >
           {title}
         </Typography>
+        {link && (
+          <Tooltip title={link.label}>
+            {/* Outlined, so the icon reads as a button to press rather than a picture. */}
+            <Button
+              component="a"
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="outlined"
+              size="small"
+              aria-label={`${link.label} (opens in a new tab)`}
+              sx={{ flexShrink: 0, minWidth: 0, px: 1, py: 0.25, borderRadius: 2 }}
+            >
+              {link.icon ?? <OpenInNewIcon fontSize="small" />}
+            </Button>
+          </Tooltip>
+        )}
       </Stack>
       {children}
     </Stack>
+  );
+}
+
+function OpenInNewIcon(props: ComponentProps<typeof SvgIcon>) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3z" />
+    </SvgIcon>
   );
 }

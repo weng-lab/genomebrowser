@@ -45,6 +45,7 @@ export {
   TrackTooltip,
 } from "./tooltips";
 export type { TrackTooltipProps, TrackTooltipRow } from "./tooltips";
+export type { FeatureDetailsOptions, FeatureLink } from "./featureFieldDetails";
 
 export { bedSchemas, bedSchemaKeys, bedSchemaKeySchema } from "./bedSchemas";
 export type { BedSchemaKey } from "./bedSchemas";
