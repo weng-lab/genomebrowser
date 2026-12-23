@@ -151,8 +151,8 @@ export function installSessionServer() {
     },
   };
 
-  // Listing collections, saving tracks to the default collection, and deleting collections to
-  // Recently deleted, then restoring them or deleting them forever.
+  // Listing and creating collections, adding tracks to one or to the default collection, and
+  // deleting collections to Recently deleted, then restoring them or deleting them forever.
   function collectionsRoute(url: URL, init: RequestInit) {
     if (!server.user) return rejected("UNAUTHENTICATED", 401);
     if (url.pathname === "/api/collections" && (init.method ?? "GET") === "GET")
@@ -188,6 +188,38 @@ export function installSessionServer() {
         { ...collection, deletedAt: new Date() },
       ];
       return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "/api/collections" && init.method === "POST") {
+      const { name, tracks = [] } = JSON.parse(init.body as string) as {
+        name: string;
+        tracks?: NewTrack[];
+      };
+      const now = new Date();
+      const created: Collection = {
+        id: crypto.randomUUID(),
+        assembly: "hg38",
+        name,
+        isDefault: false,
+        tracks: tracks.map((track) => ({ ...track, id: crypto.randomUUID() })),
+        createdAt: now,
+        updatedAt: now,
+      };
+      server.collections = [...server.collections, created];
+      return json(created);
+    }
+    const addingTo = /^\/api\/collections\/([^/]+)\/tracks$/.exec(url.pathname)?.[1];
+    if (addingTo && addingTo !== "default") {
+      const collection = server.collections.find(({ id }) => id === addingTo);
+      if (!collection) return rejected("NOT_FOUND", 404);
+      const { tracks } = JSON.parse(init.body as string) as { tracks: NewTrack[] };
+      const added = tracks.map((track) => ({ ...track, id: crypto.randomUUID() }));
+      const changed = {
+        ...collection,
+        tracks: [...collection.tracks, ...added],
+        updatedAt: new Date(),
+      };
+      server.collections = server.collections.map((each) => (each === collection ? changed : each));
+      return json({ collection: changed, added: added.map(({ id }) => id) });
     }
     if (url.pathname !== "/api/collections/default/tracks")
       throw new Error(`Unexpected request ${url.pathname}`);

@@ -1,5 +1,5 @@
-import { useSyncExternalStore, type MouseEventHandler, type ReactNode } from "react";
-import { beforeEach, vi } from "vitest";
+import { act, useSyncExternalStore, type MouseEventHandler, type ReactNode } from "react";
+import { beforeEach, expect, vi } from "vitest";
 import { WorkspaceAccountControls } from "../app/(workspace)/WorkspaceAccountControls";
 import { WorkspaceProviders } from "../app/(workspace)/WorkspaceProviders";
 import { WorkspaceSessionSwitcher } from "../app/(workspace)/WorkspaceSessionSwitcher";
@@ -174,6 +174,21 @@ export function WorkspaceApp({ children }: { children?: ReactNode }) {
       {children}
     </WorkspaceProviders>
   );
+}
+
+/** Expands a collapsed row of a grouped Collections grid. */
+export async function expandTrackGridGroup(name: string) {
+  const toggle = await vi.waitFor(() => {
+    const row = [...document.querySelectorAll('[role="row"]')].find((row) =>
+      row.textContent?.startsWith(name),
+    );
+    const button = row?.querySelector<HTMLButtonElement>(
+      ".MuiDataGrid-groupingCriteriaCellToggle button",
+    );
+    expect(button).toBeTruthy();
+    return button;
+  });
+  await act(async () => toggle?.click());
 }
 
 /** Browser APIs jsdom lacks that the genome browser measures. */
