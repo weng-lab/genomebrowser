@@ -181,6 +181,35 @@ describe.skipIf(!testServerUrl)("collections", () => {
     expect(await save(reads({ height: 80 }), reads())).toEqual(reads({ graph: "line" }));
   });
 
+  it("keeps an edit to a track stored as the old layered signal type", async () => {
+    const { id, tracks } = await alice().create({
+      assembly: "hg38",
+      name: "Study",
+      tracks: [track("Conservation")],
+    });
+    const { base, metadata } = entry("Conservation");
+    const primary = { id: "phyloP", label: "phyloP", color: "#2266aa" };
+    const sources = [{ ...primary, url: "https://example.org/old.bw" }];
+    // The API stores the current type, so only an older version of the app could have left this.
+    await db
+      .update(collectionTracksTable)
+      .set({
+        entry: { type: "bigwig-signal", base, metadata, config: { assembly: "hg38", sources } },
+      })
+      .where(eq(collectionTracksTable.id, tracks[0].id));
+
+    const edited = await alice().editTracks(id, {
+      edits: [edit(tracks[0].id, { config: { set: { url: "https://example.org/new.bw" } } })],
+    });
+    expect(edited.tracks[0].entry).toEqual({
+      ...entry("Conservation"),
+      config: {
+        url: "https://example.org/new.bw",
+        signal: { assembly: "hg38", primary, overlays: [] },
+      },
+    });
+  });
+
   it("edits every track of a full collection in one request", async () => {
     const titled = (from: number, length: number) =>
       Array.from({ length }, (_, index) => track(`Track ${from + index}`));

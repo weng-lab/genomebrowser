@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lte, sql } from 
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import type { Identity } from "../../account/server/identity";
+import { upgradePreviewBigWig } from "../../browser/snapshot";
 import {
   CollectionsError,
   addTracksInputSchema,
@@ -463,10 +464,9 @@ export function createCollections({
         const collection = await lockCollection(tx, owner, id);
         const tracks = await tracksIn(tx, collection, [...changes.keys()]);
         const edited = tracks.map((track) => {
-          const entry = parse(
-            storedEntrySchema,
-            applyTrackChange(track.entry, changes.get(track.id)!),
-          );
+          // The change was made to the track as the app shows it, so upgrade an older one first.
+          const current = upgradePreviewBigWig(track.entry);
+          const entry = parse(storedEntrySchema, applyTrackChange(current, changes.get(track.id)!));
           return { id: track.id, entry, bytes: entryBytes(entry) };
         });
         // One statement for every track, as a collection's hundreds would each take a round trip.
