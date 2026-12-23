@@ -51,7 +51,11 @@ const noActions: TrackActions = { copy: vi.fn(), move: vi.fn(), remove: vi.fn() 
 /** The grid as the Collections page shows it, keeping the selection it reports. */
 function renderGrid(
   initialRows: TrackRow[],
-  { grouping = [], sourceId }: { grouping?: string[]; sourceId?: string } = {},
+  {
+    grouping = [],
+    groupedTrackLabel,
+    sourceId,
+  }: { grouping?: string[]; groupedTrackLabel?: string; sourceId?: string } = {},
 ) {
   const onSelect = vi.fn<(ids: string[]) => void>();
   let api: GridApi | null = null;
@@ -71,6 +75,7 @@ function renderGrid(
         tracks={rows}
         rows={rows}
         initialGrouping={grouping}
+        groupedTrackLabel={groupedTrackLabel}
         selected={selected}
         onSelect={(ids) => {
           onSelect(ids);
@@ -249,6 +254,30 @@ it("keeps grouped columns hidden, out of the Columns panel, until nothing groups
   expect(headers()).toEqual(["Name", "Type", "File type", "Source", "Assay"]);
   chooseFromColumnMenu("Assay", "Manage columns");
   expect(panelColumns()).toEqual(["Type", "File type", "Source", "Assay"]);
+});
+
+it("shows the former short-label column after ungrouping and keeps the column the user hid", () => {
+  const genomeTracks = [
+    track("GENCODE 50 basic", { Release: "v50", "Annotation set": "Basic" }),
+    track("GENCODE 50 comprehensive", { Release: "v50", "Annotation set": "Comprehensive" }),
+  ];
+  renderGrid(genomeTracks, { grouping: ["Release"], groupedTrackLabel: "Annotation set" });
+  expect(headers()).toEqual(["Annotation set", "Type", "File type"]);
+  expand("v50 (2)");
+  expect(row("Basic").textContent).not.toContain("GENCODE 50 basic");
+
+  chooseFromColumnMenu("File type", "Manage columns");
+  const fileType = [...document.querySelectorAll(".MuiDataGrid-columnsManagement label")].find(
+    (label) => label.textContent === "File type",
+  );
+  click(fileType?.querySelector<HTMLInputElement>("input"));
+  act(() => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  });
+
+  chooseFromColumnMenu("Annotation set", "Stop grouping by Release");
+  expect(headers()).toEqual(["Name", "Type", "Release", "Annotation set"]);
+  expect(row("GENCODE 50 basic").textContent).toContain("Basic");
 });
 
 it("regroups from the column menus without selecting tracks nobody chose", () => {

@@ -7,6 +7,12 @@ import { trackUrls } from "../browser/trackUrls";
  * same files in other channels don't match. See `trackUrls` for which URLs count.
  */
 export function trackFile({ type, config }: { type: string; config: unknown }) {
+  if (type === "repeatmasker") {
+    const sources = (config as { sources?: { standard?: unknown; joined?: unknown } } | undefined)
+      ?.sources;
+    if (typeof sources?.standard === "string" && typeof sources.joined === "string")
+      return `${type} sources.standard=${sources.standard} sources.joined=${sources.joined}`;
+  }
   const urls = Object.entries(trackUrls(config));
   if (urls.length === 0) return undefined;
   const [[path, url]] = urls;

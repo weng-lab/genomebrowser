@@ -304,12 +304,14 @@ it("links a file that only the Library adds to its place there, and keeps it out
   expect(button("Continue with 1 track")).toBeDefined();
   await openPanel(1);
   expect(panel().textContent).toContain(
-    "Add ENCODE Blacklist V2 from Library → UCSC → Problematic Regions.",
+    "Add ENCODE Blacklist V2 from Library → Repeats and Genome Quality → Problematic Regions.",
   );
   const link = [...panel().querySelectorAll("a")].find(
     ({ textContent }) => textContent === "Open ENCODE Blacklist V2 in Library",
   );
-  expect(link?.getAttribute("href")).toBe("/collections/library/ucsc/problematic");
+  expect(link?.getAttribute("href")).toBe(
+    "/collections/library/repeats-genome-quality/problematic",
+  );
   expect(link?.target).toBe("_blank");
 });
 

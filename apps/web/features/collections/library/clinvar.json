@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "clinvar",
+  "label": "ClinVar",
+  "description": "ClinVar short variants, copy number variants, and interpretations from UCSC hg38.",
+  "tracks": [
+    {
+      "type": "clinvar",
+      "base": {
+        "id": "clinvarMain",
+        "title": "ClinVar SNVs",
+        "display": "pack",
+        "height": 14,
+        "color": "#000000"
+      },
+      "config": {
+        "dataset": "clinvarMain",
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/bbi/clinvar/clinvarMain.bb"
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    },
+    {
+      "type": "clinvar",
+      "base": {
+        "id": "clinvarCnv",
+        "title": "ClinVar CNVs",
+        "display": "pack",
+        "height": 14,
+        "color": "#000000"
+      },
+      "config": {
+        "dataset": "clinvarCnv",
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/bbi/clinvar/clinvarCnv.bb"
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    },
+    {
+      "type": "clinvar",
+      "base": {
+        "id": "clinvarSubLolly",
+        "title": "ClinVar Interpretations",
+        "display": "full",
+        "height": 14,
+        "color": "#000000"
+      },
+      "config": {
+        "dataset": "clinvarSubLolly",
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/clinvarSubLolly/clinvarSubLolly.bb"
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    }
+  ]
+}
