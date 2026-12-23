@@ -400,3 +400,21 @@ it("keeps the rest of a cCRE's details when its SCREEN section fails to render",
     "https://screen.wenglab.org/GRCh38/ccre/EH38E3018683",
   );
 });
+
+it("keeps the rest of a gene's details when its expression section fails to render", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  // A reply in a shape the section doesn't expect throws while it renders.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ data: { gene_dataset: null } })),
+  );
+  const page = await showDetails("hg38", "gene", sp1);
+  await vi.waitFor(() =>
+    expect(page.querySelector("output")?.textContent).toBe(
+      "SCREEN's expression data could not be loaded.",
+    ),
+  );
+  expect(page.querySelector("h2")!.textContent).toContain("SP1");
+  expect(page.textContent).toContain("Transcripts");
+  expect(screenButton(page.innerHTML)?.href).toBe("https://screen.wenglab.org/GRCh38/gene/SP1");
+});

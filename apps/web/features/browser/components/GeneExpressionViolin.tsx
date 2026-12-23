@@ -39,13 +39,11 @@ const plotHeight = (rows: number) => axisHeight + rows * rowHeight + bottomPaddi
 export function GeneExpressionViolin({
   assembly,
   geneId,
-  geneName,
 }: {
   /** SCREEN's name for the assembly, such as `GRCh38`. */
   assembly: string;
   /** The gene's Ensembl ID without its version. */
   geneId: string;
-  geneName: string;
 }) {
   const heading = useId();
   const lookup = useScreenQuery<GeneExpressionReply>(geneExpressionQuery, {
@@ -102,7 +100,8 @@ export function GeneExpressionViolin({
               <ViolinPlot
                 distributions={distributions}
                 loading={false}
-                axisLabel={`${geneName} Expression: TPM`}
+                // The details name the gene; a longer title is cut off in a narrow panel.
+                axisLabel="TPM"
                 orientation="horizontal"
                 labelOrientation="horizontal"
                 violinProps={{ bandwidth: "scott", showAllPoints: true, jitter: 10 }}

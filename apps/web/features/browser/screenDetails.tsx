@@ -5,10 +5,10 @@ import { ccreBigBedDetails } from "@weng-lab/genomebrowser-tracks/ccre";
 import { geneDetails } from "@weng-lab/genomebrowser-tracks/gene";
 import type { ComponentProps } from "react";
 import { CcreScreenClassification } from "./components/CcreScreenClassification";
-import { SectionErrorBoundary } from "./components/SectionErrorBoundary";
-import { isCcreAccession, screenAssembly } from "./screenSearch";
 import { GeneExpressionViolin } from "./components/GeneExpressionViolin";
+import { SectionErrorBoundary } from "./components/SectionErrorBoundary";
 import { ensemblGeneId } from "./geneExpression";
+import { isCcreAccession, screenAssembly } from "./screenSearch";
 
 const screenUrl = "https://screen.wenglab.org";
 
@@ -59,17 +59,17 @@ export function withScreenDetails<Modules extends readonly AnyTrackModule[]>(
     featureLink: { ...screenButton, href: (item) => page("gene", item.feature.geneName) },
   });
   function GeneDetails(props: ComponentProps<typeof LinkedGeneDetails>) {
-    const { geneId, geneName } = props.item.feature;
-    const ensemblId = ensemblGeneId(geneId);
+    const ensemblId = ensemblGeneId(props.item.feature.geneId);
     return (
       <Stack spacing={3}>
         <LinkedGeneDetails {...props} />
         {ensemblId && (
-          <GeneExpressionViolin
-            assembly={assembly!}
-            geneId={ensemblId}
-            geneName={geneName || geneId}
-          />
+          <SectionErrorBoundary
+            key={ensemblId}
+            message="SCREEN's expression data could not be loaded."
+          >
+            <GeneExpressionViolin assembly={assembly!} geneId={ensemblId} />
+          </SectionErrorBoundary>
         )}
       </Stack>
     );
