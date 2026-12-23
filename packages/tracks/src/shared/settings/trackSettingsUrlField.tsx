@@ -1,7 +1,11 @@
 import Button from "@mui/material/Button";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
-import type { TrackMutationResult, TrackSource } from "@weng-lab/genomebrowser";
+import {
+  usePendingSetting,
+  type TrackMutationResult,
+  type TrackSource,
+} from "@weng-lab/genomebrowser";
 import { useEffect, useRef, useState } from "react";
 import { useDraftController } from "./draftInput";
 
@@ -22,6 +26,8 @@ export type TrackSettingsUrlFieldProps<Checked = unknown> = {
   check?: TrackSettingsUrlCheck<Checked>;
   disabled?: boolean;
   label?: string;
+  /** Tells the field from the form's others, for one that shares its label. The label unless given. */
+  name?: string;
   /** Applies the URL. `checked` is what the check resolved to, absent for a URL it didn't read. */
   onCommit: (url: string, checked?: Checked) => TrackMutationResult;
   placeholder?: string;
@@ -55,25 +61,42 @@ type UrlDraft = {
   error?: string;
 };
 
-type PendingCheck = { base: string; start: () => void; waiting: boolean; stop: () => void };
+/** What a check does with its field, which is another once the settings close and open again. */
+type CheckedField<Checked> = {
+  check: TrackSettingsUrlCheck<Checked>;
+  onCommit: TrackSettingsUrlFieldProps<Checked>["onCommit"];
+  setDraft: (draft: UrlDraft) => void;
+  fail: (message: string) => void;
+};
+
+/** A URL the track hasn't taken: one waiting for its check, being checked, or that failed. */
+type PendingCheck<Checked> = {
+  draft: UrlDraft;
+  field: CheckedField<Checked>;
+  start: () => void;
+  waiting: boolean;
+  stop: () => void;
+};
 
 /**
  * Keeps the track's URL until a typed one passes its check. A check still running when the field
- * goes away, as when its pane closes, applies the URL if it passes.
+ * goes away, as when its pane closes, applies the URL if it passes. The field takes the check
+ * over when it's back, so a URL typed then replaces the one being checked. A URL that failed is
+ * there too, with why, until it's replaced or reverted.
  */
 function CheckedUrlField<Checked>({
   check,
   disabled = false,
   label = "URL",
+  name = label,
   onCommit,
   placeholder,
   required = false,
   value,
 }: FieldProps<Checked> & { check: TrackSettingsUrlCheck<Checked> }) {
-  const [draft, setDraft] = useState<UrlDraft>();
+  const pending = usePendingSetting<PendingCheck<Checked>>(name);
+  const [draft, setDraft] = useState(() => pending.get()?.draft);
   const input = useRef<HTMLInputElement>(null);
-  const pending = useRef<PendingCheck>(undefined);
-  const latest = useRef({ check, onCommit });
 
   if (draft) {
     if (draft.sent !== undefined && draft.sent === value) {
@@ -88,13 +111,18 @@ function CheckedUrlField<Checked>({
   const error = draft?.error;
 
   useEffect(() => {
-    latest.current = { check, onCommit };
-    if (pending.current && pending.current.base !== value) stopCheck();
-  }, [check, onCommit, value]);
+    const running = pending.get();
+    if (!running) return;
+    running.field = { check, onCommit, setDraft, fail: pending.fail };
+    if (running.draft.base !== value) {
+      running.stop();
+      pending.set(undefined);
+    }
+  }, [check, onCommit, pending, value]);
 
   function stopCheck() {
-    pending.current?.stop();
-    pending.current = undefined;
+    pending.get()?.stop();
+    pending.set(undefined);
   }
 
   function edit(text: string) {
@@ -106,29 +134,36 @@ function CheckedUrlField<Checked>({
 
     const controller = new AbortController();
     const { signal } = controller;
+    const fail = (error: string) => {
+      next.draft = { text, base, error };
+      pending.set(next);
+      next.field.setDraft(next.draft);
+      next.field.fail(error);
+    };
     const apply = (checked?: Checked) => {
-      pending.current = undefined;
+      pending.set(undefined);
+      const { onCommit, setDraft } = next.field;
       setDraft({ text, base, sent: url });
-      const result = latest.current.onCommit(url, checked);
-      if (!result.ok) setDraft({ text, base, error: result.error });
+      const result = onCommit(url, checked);
+      if (!result.ok) fail(result.error);
     };
     const run = () => {
       if (url === "") return apply();
-      setDraft({ text, base, checking: true });
-      latest.current.check(url, { signal }).then(
+      next.draft = { text, base, checking: true };
+      next.field.setDraft(next.draft);
+      next.field.check(url, { signal }).then(
         (checked) => {
           if (!signal.aborted) apply(checked);
         },
         (error: unknown) => {
-          if (signal.aborted) return;
-          pending.current = undefined;
-          setDraft({ text, base, error: errorMessage(error) });
+          if (!signal.aborted) fail(errorMessage(error));
         },
       );
     };
     const timer = setTimeout(() => next.start(), checkDelayMs);
-    const next: PendingCheck = {
-      base,
+    const next: PendingCheck<Checked> = {
+      draft: { text, base },
+      field: { check, onCommit, setDraft, fail: pending.fail },
       waiting: true,
       start() {
         if (!next.waiting) return;
@@ -141,13 +176,13 @@ function CheckedUrlField<Checked>({
         controller.abort();
       },
     };
-    pending.current = next;
-    setDraft({ text, base });
+    pending.set(next);
+    setDraft(next.draft);
   }
 
   function checkAgain() {
     edit(text);
-    pending.current?.start();
+    pending.get()?.start();
   }
 
   function restore() {
@@ -175,13 +210,13 @@ function CheckedUrlField<Checked>({
         }}
         type="url"
         value={text}
-        onBlur={() => pending.current?.start()}
+        onBlur={() => pending.get()?.start()}
         onChange={(event) => edit(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
-            if (pending.current) pending.current.start();
-            else if (error !== undefined) checkAgain();
+            if (error !== undefined) checkAgain();
+            else pending.get()?.start();
           }
           if (event.key === "Escape" && draft && draft.text !== value) {
             event.preventDefault();
@@ -218,6 +253,18 @@ function CheckedUrlField<Checked>({
       )}
     </Box>
   );
+}
+
+/**
+ * Forgets the URL typed in the form's field `name`, stopping its check, as when what the field is
+ * for is canceled. A field that only goes away has its check go on.
+ */
+export function useDropUrl(name: string) {
+  const pending = usePendingSetting<PendingCheck<unknown>>(name);
+  return () => {
+    pending.get()?.stop();
+    pending.set(undefined);
+  };
 }
 
 function errorMessage(error: unknown) {

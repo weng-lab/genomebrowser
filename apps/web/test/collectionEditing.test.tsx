@@ -295,6 +295,58 @@ it("saves a type chosen just before leaving the collection, once its file is che
   expect(saved(0).type).toBe("ccre-bigbed");
 });
 
+it("shows the URL being checked when a row's panel closes and opens again, and saves one entered instead", async () => {
+  await openCollection([signal("liver")]);
+  const [slow, second] = [`${host}/slow.bw`, `${host}/second.bw`];
+  for (const url of [slow, second]) server.files.set(url, trackFiles.bigWig);
+  const serve = globalThis.fetch;
+  vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) =>
+    request[0] === slow ? new Promise(() => {}) : serve(...request),
+  );
+  const url = () => panel().querySelector<HTMLInputElement>('input[type="url"]')!;
+  await openPanel(0);
+  await enter(url(), slow);
+  await press(url(), "Enter");
+  await click(rows()[0].querySelector('button[aria-label="Collapse"]'));
+  await vi.waitFor(() => expect(panel()).toBeNull());
+
+  await openPanel(0);
+  expect(url().value).toBe(slow);
+  expect(panel().textContent).toContain("Checking the file");
+  await enter(url(), second);
+  await press(url(), "Enter");
+  await vi.waitFor(() => expect(saved(0).config.url).toBe(second));
+});
+
+it("says a file failed when its row's panel is closed, and why once it opens again", async () => {
+  await openCollection([signal("liver")]);
+  const missing = `${host}/missing.bw`;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const serve = globalThis.fetch;
+  vi.stubGlobal("fetch", async (...request: Parameters<typeof fetch>) => {
+    if (request[0] !== missing) return serve(...request);
+    await held;
+    return new Response(null, { status: 404 });
+  });
+  const url = () => panel().querySelector<HTMLInputElement>('input[type="url"]')!;
+  await openPanel(0);
+  await enter(url(), missing);
+  await press(url(), "Enter");
+  await click(rows()[0].querySelector('button[aria-label="Collapse"]'));
+  await vi.waitFor(() => expect(panel()).toBeNull());
+  answer();
+  const reason = "The BigWig file request returned HTTP 404.";
+  await vi.waitFor(() => expect(text()).toContain(`liver: ${reason}`));
+
+  await openPanel(0);
+  expect(url().value).toBe(missing);
+  expect(panel().textContent).toContain(reason);
+  expect(saved(0)).toEqual(signal("liver"));
+});
+
 it("offers each track the types its file is likely to be, under the type of file they read", async () => {
   const genes = { ...regions("genes"), type: "gene" };
   await openCollection([signal("liver"), regions("peaks"), genes]);

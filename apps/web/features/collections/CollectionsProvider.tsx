@@ -14,6 +14,11 @@ function createRegistry() {
   const client = createCollectionsClient();
   const stores = new Map<string, CollectionsStore>();
   return {
+    /**
+     * What the settings forms of collections' tracks left unfinished when they closed, such as a
+     * new file being checked, kept across the workspace's pages as the edits are.
+     */
+    pendingSettings: new Map<string, unknown>(),
     get(assembly: string) {
       let store = stores.get(assembly);
       if (!store) {
@@ -84,6 +89,13 @@ export function useRefreshCollections(): () => void {
   const registry = useContext(RegistryContext);
   if (!registry) throw new Error("useRefreshCollections must be used within CollectionsProvider");
   return registry.refreshAll;
+}
+
+/** What the settings forms of collections' tracks left unfinished, for `TrackSettingsScope`. */
+export function usePendingSettings(): Map<string, unknown> {
+  const registry = useContext(RegistryContext);
+  if (!registry) throw new Error("usePendingSettings must be used within CollectionsProvider");
+  return registry.pendingSettings;
 }
 
 /** Select collections state or operations. Select single values so unrelated changes do not render. */

@@ -3,6 +3,7 @@
 import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TrackSettingsScope } from "@weng-lab/genomebrowser";
 import {
   TrackSettingsNumberField,
   TrackSettingsRangeFields,
@@ -345,27 +346,36 @@ describe("a URL field that checks its file", () => {
     );
     const commits = vi.fn<(url: string, checked?: string) => void>();
     let set: (url: string) => void = () => {};
+    let show: (open: boolean) => void = () => {};
+    const pending = new Map<string, unknown>();
+    const onFailure = vi.fn<(message: string) => void>();
     function Track() {
       const [url, setUrl] = useState("https://a.test/old");
+      const [open, setOpen] = useState(true);
       useEffect(() => {
         set = (next) => {
           act(() => setUrl(next));
         };
+        show = (next) => {
+          act(() => setOpen(next));
+        };
       }, []);
       return (
-        <>
+        <TrackSettingsScope trackId="track" pending={pending} onFailure={onFailure}>
           <output>{url}</output>
-          <TrackSettingsUrlField
-            required={required}
-            value={url}
-            check={check}
-            onCommit={(next, checked) => {
-              commits(next, checked);
-              if (!late) setUrl(next);
-              return { ok: true };
-            }}
-          />
-        </>
+          {open && (
+            <TrackSettingsUrlField
+              required={required}
+              value={url}
+              check={check}
+              onCommit={(next, checked) => {
+                commits(next, checked);
+                if (!late) setUrl(next);
+                return { ok: true };
+              }}
+            />
+          )}
+        </TrackSettingsScope>
       );
     }
     mount(<Track />);
@@ -373,7 +383,14 @@ describe("a URL field that checks its file", () => {
       input: getInput("URL"),
       checks,
       commits,
+      onFailure,
       set: (url: string) => set(url),
+      close: () => show(false),
+      /** Opens the settings again, returning their new input. */
+      reopen: () => {
+        show(true);
+        return getInput("URL");
+      },
       trackUrl: () => container!.querySelector("output")!.textContent,
       pause: (ms = 500) => {
         act(() => {
@@ -471,6 +488,86 @@ describe("a URL field that checks its file", () => {
     act(() => root?.render(null));
     await checks[0].settle();
     expect(commits).toHaveBeenCalledOnce();
+  });
+
+  it("applies only a URL typed after its settings close and open again, not the one checked before", async () => {
+    const { input, checks, commits, trackUrl, close, reopen } = mountChecked();
+    updateInput(input, "https://a.test/first");
+    keyDown(input, "Enter");
+    close();
+    const reopened = reopen();
+    expect(reopened.value).toBe("https://a.test/first");
+    expect(container?.textContent).toContain("Checking the file");
+    updateInput(reopened, "https://a.test/second");
+    keyDown(reopened, "Enter");
+    expect(checks[0].signal.aborted).toBe(true);
+
+    // The older check passes while the newer one runs, which must not end it.
+    await checks[0].settle();
+    expect(trackUrl()).toBe("https://a.test/old");
+    await checks[1].settle();
+    expect(commits.mock.calls.map(([url]) => url)).toEqual(["https://a.test/second"]);
+  });
+
+  it("says why a URL failed in settings opened again while it was checked", async () => {
+    const { input, checks, onFailure, close, reopen } = mountChecked();
+    updateInput(input, "https://a.test/down");
+    keyDown(input, "Enter");
+    close();
+    const reopened = reopen();
+    await checks[0].settle(new Error("The host is down."));
+    expect(container?.textContent).toContain("The host is down.");
+    expect(reopened.value).toBe("https://a.test/down");
+    expect(onFailure).not.toHaveBeenCalled();
+  });
+
+  it("reports a URL that fails with its settings closed, and keeps it to check again or revert", async () => {
+    const { input, checks, commits, onFailure, trackUrl, close, reopen, button } = mountChecked();
+    updateInput(input, "https://a.test/down");
+    keyDown(input, "Enter");
+    close();
+    await checks[0].settle(new Error("The host is down."));
+    expect(onFailure.mock.calls).toEqual([["The host is down."]]);
+
+    let reopened = reopen();
+    expect(reopened.value).toBe("https://a.test/down");
+    expect(container?.textContent).toContain("The host is down.");
+    keyDown(reopened, "Enter");
+    expect(checks[1].url).toBe("https://a.test/down");
+    await checks[1].settle(new Error("Still down."));
+    close();
+    reopened = reopen();
+    expect(container?.textContent).toContain("Still down.");
+
+    // Once reverted, it's gone for good.
+    act(() => button("Revert URL")!.click());
+    close();
+    expect(reopen().value).toBe("https://a.test/old");
+    expect(trackUrl()).toBe("https://a.test/old");
+    expect(commits).not.toHaveBeenCalled();
+    expect(onFailure).toHaveBeenCalledOnce();
+  });
+
+  it("drops a URL that failed once the track's URL changes another way", async () => {
+    const { input, checks, set, close, reopen } = mountChecked();
+    updateInput(input, "https://a.test/down");
+    keyDown(input, "Enter");
+    await checks[0].settle(new Error("The host is down."));
+    close();
+    set("https://a.test/restored");
+    expect(reopen().value).toBe("https://a.test/restored");
+    expect(container?.textContent).not.toContain("The host is down.");
+  });
+
+  it("drops a URL being checked when settings open again on a track whose URL changed", async () => {
+    const { input, checks, commits, set, close, reopen } = mountChecked();
+    updateInput(input, "https://a.test/typed");
+    keyDown(input, "Enter");
+    close();
+    set("https://a.test/restored");
+    expect(reopen().value).toBe("https://a.test/restored");
+    await checks[0].settle();
+    expect(commits).not.toHaveBeenCalled();
   });
 
   it("clears an optional URL without a check, and refuses to clear a required one", () => {

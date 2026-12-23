@@ -2,6 +2,7 @@
 
 import {
   createTrackStore,
+  TrackSettingsScope,
   type TrackInstance,
   type TrackMutationResult,
   type TrackStoreInstance,
@@ -12,7 +13,7 @@ import {
   type BulkBedConfig,
   type BulkBedRect,
 } from "@weng-lab/genomebrowser-tracks/bulkbed";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { singleRecordBigBed } from "../fixtures/bigBed";
@@ -187,6 +188,69 @@ describe("BulkBed settings", () => {
     expect(datasetNames()).toEqual(["Dataset A", "Dataset B"]);
   });
 
+  it("adds nothing once a dataset is canceled while its file is checked", async () => {
+    const { answer, requested } = serveHeld();
+    const { trackStore } = renderSettings();
+    click(addButton());
+    await enterUrl(datasetRows()[2], updatedUrl);
+    await vi.waitFor(() => expect(requested()).toBe(true));
+    click(cancelButton(datasetRows()[2]));
+    expect(datasetNames()).toEqual(["Dataset A", "Dataset B"]);
+
+    // The next one starts blank, rather than with the canceled URL.
+    click(addButton());
+    expect(rowInput(datasetRows()[2], "URL").value).toBe("");
+    await answer();
+    expect(storedDatasets(trackStore)).toEqual(initialConfig.datasets);
+    expect(datasetNames()).toEqual(["Dataset A", "Dataset B", "Dataset 3"]);
+  });
+
+  it("goes on adding a dataset in settings that close and open again, until it's canceled", async () => {
+    const { answer, requested } = serveHeld();
+    const { trackStore, close, reopen } = renderSettings();
+    click(addButton());
+    const name = rowInput(datasetRows()[2], "Name");
+    updateInput(name, "Peaks");
+    act(() => {
+      name.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+    await enterUrl(datasetRows()[2], updatedUrl);
+    await vi.waitFor(() => expect(requested()).toBe(true));
+    close();
+    reopen();
+    expect(datasetNames()).toEqual(["Dataset A", "Dataset B", "Peaks"]);
+    expect(datasetRows()[2].textContent).toContain("Checking the file");
+    await answer();
+    await vi.waitFor(() =>
+      expect(storedDatasets(trackStore)).toEqual([
+        ...initialConfig.datasets,
+        { name: "Peaks", url: updatedUrl },
+      ]),
+    );
+    expect(datasetNames()).toEqual(["Dataset A", "Dataset B", "Peaks"]);
+    expect(addButton().disabled).toBe(false);
+
+    click(addButton());
+    click(cancelButton(datasetRows()[3]));
+    close();
+    reopen();
+    expect(datasetNames()).toEqual(["Dataset A", "Dataset B", "Peaks"]);
+  });
+
+  it("adds a dataset whose file passes with the settings closed, only once", async () => {
+    const { answer, requested } = serveHeld();
+    const { trackStore, close, reopen } = renderSettings();
+    click(addButton());
+    await enterUrl(datasetRows()[2], updatedUrl);
+    await vi.waitFor(() => expect(requested()).toBe(true));
+    close();
+    await answer();
+    await vi.waitFor(() => expect(storedDatasets(trackStore)).toHaveLength(3));
+    reopen();
+    expect(datasetNames()).toEqual(["Dataset A", "Dataset B", "Dataset 3"]);
+    expect(addButton().disabled).toBe(false);
+  });
+
   it("preserves invalid drafts through controlled prop reconciliation", () => {
     const { rerender, updateTrack } = renderSettings();
 
@@ -302,10 +366,62 @@ function renderSettings(
       />,
     );
   });
-  return { rerender, trackStore, updateTrack };
+  const press = (label: string) =>
+    click([...container!.querySelectorAll("button")].find((each) => each.textContent === label)!);
+  return {
+    rerender,
+    trackStore,
+    updateTrack,
+    close: () => press("Close settings"),
+    reopen: () => press("Open settings"),
+  };
 }
 
-function BulkBedSettingsHarness({
+/** Serves the new dataset's file only once `answer` is called. */
+function serveHeld() {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const serve = serveRanges((url) => (url === updatedUrl ? bed9 : 404)).getMockImplementation()!;
+  const fetch = vi.fn(async (...request: Parameters<typeof globalThis.fetch>) => {
+    await held;
+    return serve(...request);
+  });
+  vi.stubGlobal("fetch", fetch);
+  return {
+    requested: () => fetch.mock.calls.length > 0,
+    /** Answers, and waits for whatever the settings do with it. */
+    answer: () =>
+      act(async () => {
+        release();
+        await new Promise((resolve) => {
+          setTimeout(resolve, 50);
+        });
+      }),
+  };
+}
+
+const storedDatasets = (trackStore: TrackStoreInstance) =>
+  (trackStore.getState().getTrack("bulkbed")!.config as BulkBedConfig).datasets;
+
+/** The settings of a stored track, which can close and open again. */
+function BulkBedSettingsHarness(props: {
+  trackStore: TrackStoreInstance;
+  updateTrack: (update: TrackUpdate<BulkBedConfig, BulkBedRect>) => TrackMutationResult;
+}) {
+  const [pending] = useState(() => new Map<string, unknown>());
+  const [open, setOpen] = useState(true);
+  return (
+    <TrackSettingsScope trackId="bulkbed" pending={pending}>
+      <button onClick={() => setOpen(true)}>Open settings</button>
+      <button onClick={() => setOpen(false)}>Close settings</button>
+      {open && <StoredBulkBedSettings {...props} />}
+    </TrackSettingsScope>
+  );
+}
+
+function StoredBulkBedSettings({
   trackStore: useTrackStore,
   updateTrack,
 }: {
@@ -409,6 +525,14 @@ function removeButton(row: HTMLElement) {
     (candidate) => candidate.textContent === "Remove",
   );
   if (!button) throw new Error("Could not find a remove dataset button");
+  return button;
+}
+
+function cancelButton(row: HTMLElement) {
+  const button = Array.from(row.querySelectorAll("button")).find(
+    (candidate) => candidate.textContent === "Cancel",
+  );
+  if (!button) throw new Error("Could not find a cancel dataset button");
   return button;
 }
 

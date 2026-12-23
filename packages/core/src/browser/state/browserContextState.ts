@@ -28,6 +28,8 @@ export type BrowserContextValue = {
   settingsStore: SettingsStoreInstance;
   tooltipStore: TooltipStoreInstance;
   featureDetailsStore: FeatureDetailsStoreInstance;
+  /** What the settings forms of the track store's tracks left unfinished when they closed. */
+  pendingSettings: Map<string, unknown>;
 };
 
 export const BrowserContext = createContext<BrowserContextValue | null>(null);
@@ -64,6 +66,10 @@ export function useHasGenomeBrowser(): boolean {
 
 export function useDataController() {
   return useBrowserContext("useDataController").dataController;
+}
+
+export function usePendingSettings() {
+  return useBrowserContext("usePendingSettings").pendingSettings;
 }
 
 export function useRegistry() {

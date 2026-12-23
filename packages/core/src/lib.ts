@@ -7,6 +7,9 @@ export type { TrackSetSettingsHost, TrackSettingsHost } from "./browser/settings
 export type { FeatureDetailsHost, FeatureDetailsTarget } from "./browser/details/types";
 export { TrackSetSettingsFields } from "./browser/settings/TrackSetSettingsFields";
 export { TrackSettingsFields } from "./browser/settings/TrackSettingsFields";
+export { TrackSettingsScope } from "./browser/settings/TrackSettingsScope";
+export { usePendingSetting } from "./browser/settings/pendingSettings";
+export type { PendingSetting } from "./browser/settings/pendingSettings";
 export {
   useTrackSetSettingsActions,
   useTrackSettingsActions,

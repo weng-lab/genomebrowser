@@ -2,7 +2,7 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { usePendingSetting, type TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
   TrackBaseSettings,
   TrackRowLayoutSettings,
@@ -14,6 +14,7 @@ import {
   TrackSettingsTextField,
   TrackSettingsUrlField,
   type TrackSettingsUrlCheck,
+  useDropUrl,
   useSettingsEditor,
 } from "../shared/settings";
 import { useState, type ReactNode } from "react";
@@ -89,7 +90,10 @@ function BulkBedDatasetsEditor({
 }) {
   const editor = useSettingsEditor(datasets, reconcileDatasetRows);
   const [topologyError, setTopologyError] = useState<string>();
-  const [adding, setAdding] = useState(false);
+  // The dataset being added, if one is, is kept with its URL for when the form is back.
+  const newName = usePendingSetting<string>(newNameField);
+  const [adding, setAdding] = useState(() => newName.get() !== undefined);
+  const dropNewUrl = useDropUrl(newUrlField);
   const cannotRemove = editor.value.rows.length === 1;
 
   const commit = (next: DatasetEditorState) => {
@@ -108,10 +112,20 @@ function BulkBedDatasetsEditor({
     });
   };
 
+  const startAdding = () => {
+    newName.set(`Dataset ${editor.value.rows.length + 1}`);
+    setAdding(true);
+  };
+
+  const stopAdding = () => {
+    newName.set(undefined);
+    setAdding(false);
+  };
+
   const addDataset = (values: BulkBedDataset) => {
     const { rows, nextKey } = editor.read();
     const result = commit({ rows: [...rows, { key: nextKey, values }], nextKey: nextKey + 1 });
-    if (result.ok) setAdding(false);
+    if (result.ok) stopAdding();
     return result;
   };
 
@@ -151,6 +165,7 @@ function BulkBedDatasetsEditor({
                 <TrackSettingsUrlField
                   check={check}
                   label="URL"
+                  name={`Dataset ${dataset.key} URL`}
                   disabled={disableUrls}
                   required
                   value={dataset.values.url}
@@ -165,7 +180,10 @@ function BulkBedDatasetsEditor({
               check={check}
               position={editor.value.rows.length + 1}
               onAdd={addDataset}
-              onCancel={() => setAdding(false)}
+              onCancel={() => {
+                dropNewUrl();
+                stopAdding();
+              }}
             />
           ) : (
             <Button
@@ -174,7 +192,7 @@ function BulkBedDatasetsEditor({
               sx={{ justifySelf: "start", textTransform: "none" }}
               type="button"
               variant="contained"
-              onClick={() => setAdding(true)}
+              onClick={startAdding}
             >
               Add dataset
             </Button>
@@ -244,6 +262,9 @@ function DatasetBox({
   );
 }
 
+const newNameField = "New dataset name";
+const newUrlField = "New dataset URL";
+
 /** A dataset to add, which the track takes once its file passes the check. */
 function NewDataset({
   check,
@@ -256,7 +277,8 @@ function NewDataset({
   onAdd: (dataset: BulkBedDataset) => ReturnType<BulkBedSettingsProps["updateTrack"]>;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(`Dataset ${position}`);
+  const kept = usePendingSetting<string>(newNameField);
+  const [name, setName] = useState(() => kept.get() ?? `Dataset ${position}`);
   return (
     <DatasetBox label={`Dataset ${position}`} removeLabel="Cancel" onRemove={onCancel}>
       <TrackSettingsFieldRow>
@@ -267,12 +289,14 @@ function NewDataset({
           validate={validateName}
           onCommit={(value) => {
             setName(value);
+            kept.set(value);
             return { ok: true };
           }}
         />
         <TrackSettingsUrlField
           check={check}
           label="URL"
+          name={newUrlField}
           required
           value=""
           onCommit={(url) => onAdd({ name, url })}

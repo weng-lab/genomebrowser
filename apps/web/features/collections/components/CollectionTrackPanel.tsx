@@ -4,15 +4,17 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import {
   TrackMetadataEditor,
+  TrackSettingsScope,
   metadataFromRows,
   metadataRows,
   type TrackMetadata,
   type TrackMetadataRow,
   type TrackMutationResult,
 } from "@weng-lab/genomebrowser";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { SettingsPaneTheme } from "../../browser/components/SettingsPane";
+import { useCollections, usePendingSettings } from "../CollectionsProvider";
 import type { TrackEntry } from "../schema";
 import type { RowStatus } from "../tableRows";
 import { sameJson } from "../trackChanges";
@@ -48,11 +50,21 @@ export function CollectionTrackPanel({
 }) {
   // The same track until the entry changes, as a form drops what's typed for a new one.
   const track = useMemo(() => entryTrack(entry, id), [entry, id]);
+  const pending = usePendingSettings();
+  const announce = useCollections((state) => state.announce);
+  const { title } = entry.base;
+  // A file still being checked when the panel closes can fail with no panel to say so.
+  const onFailure = useCallback(
+    (message: string) => void announce(`${title}: ${message}`, { severity: "error" }),
+    [announce, title],
+  );
   return (
     <RowPanel
       settings={
         track ? (
-          <TrackSettingsForm track={track} others={others} onUpdate={onUpdate} />
+          <TrackSettingsScope trackId={id} pending={pending} onFailure={onFailure}>
+            <TrackSettingsForm track={track} others={others} onUpdate={onUpdate} />
+          </TrackSettingsScope>
         ) : (
           <Typography variant="body2" color="text.secondary">
             This track’s settings can’t be changed here.

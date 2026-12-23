@@ -29,6 +29,7 @@ export function SourceField({ track, updateTrack }: TrackSettingsProps<BigWigCon
 | `check`       | `TrackSettingsUrlCheck<Checked>`                          | None     | Reads the URL's file. The field applies the URL if the promise resolves, and shows the error's message if it rejects. |
 | `disabled`    | `boolean`                                                 | `false`  | Disables editing and commit interactions.                                                                             |
 | `label`       | `string`                                                  | `"URL"`  | Visible MUI field label and accessible name.                                                                          |
+| `name`        | `string`                                                  | `label`  | Tells the field from others of the form that share its label, such as one per dataset.                                |
 | `onCommit`    | `(url: string, checked?: Checked) => TrackMutationResult` | Required | Applies the URL. `checked` is what `check` resolved to; it is absent for a cleared URL, and without a `check`.        |
 | `placeholder` | `string`                                                  | None     | Example or hint shown when the draft is empty.                                                                        |
 | `required`    | `boolean`                                                 | `false`  | Rejects a blank or whitespace-only URL when enabled.                                                                  |
@@ -40,7 +41,7 @@ export function SourceField({ track, updateTrack }: TrackSettingsProps<BigWigCon
 
 The field checks half a second after typing pauses, or at once on Enter or when it loses focus. Until the check passes, the track keeps its URL. A file that fails shows why under the field, with **Check again** and **Revert**. Escape also reverts. Clearing an optional URL applies without a check.
 
-Text stays as typed once it applies, so the browser's own undo keeps working in the field. If `value` changes another way, the field shows the new value and drops the draft. A check still running when the field unmounts, as when its settings close, applies the URL if it passes.
+Text stays as typed once it applies, so the browser's own undo keeps working in the field. If `value` changes another way, the field shows the new value and drops the draft. A check still running when the field unmounts, as when its settings close, applies the URL if it passes. When the settings open again first, the field shows the URL being checked, and a URL typed then replaces it. A URL that failed is there too, with why, until it is replaced or reverted, or `value` changes. Outside a browser, both take core's [TrackSettingsScope](https://github.com/weng-lab/genomebrowser/blob/main/packages/core/docs/03-reference/03-trackDefinition/trackSettings.md#work-that-outlives-the-form) around the form, whose `onFailure` also reports a URL that fails after the field unmounts.
 
 Every first-party form checks its files this way. The checks read the URL directly, so they require an absolute HTTP(S) URL even where a custom `fetch` could resolve another kind.
 
