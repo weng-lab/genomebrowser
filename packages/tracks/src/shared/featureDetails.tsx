@@ -1,14 +1,12 @@
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Link from "@mui/material/Link";
 import SvgIcon from "@mui/material/SvgIcon";
 import Stack from "@mui/material/Stack";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 
-/** A labeled value: text, or a list of names, such as a part's supporting transcripts. */
-export type DetailsField = { label: string; value: string | readonly string[] };
+export type DetailsField = { label: string; value: string };
 
 /** Labeled values, one per row. Rows without a value are left out. */
 export function DetailsFields({ rows }: { rows: readonly DetailsField[] }) {
@@ -19,53 +17,18 @@ export function DetailsFields({ rows }: { rows: readonly DetailsField[] }) {
     >
       {rows.map(
         ({ label, value }) =>
-          // Untyped data, such as a parsed file's, can leave a value missing.
-          value &&
-          value.length > 0 && (
-            <Box key={`${label}:${String(value)}`} sx={{ display: "contents" }}>
+          value && (
+            <Box key={`${label}:${value}`} sx={{ display: "contents" }}>
               <Typography component="dt" variant="body2" color="text.secondary">
                 {label}
               </Typography>
               <Typography component="dd" variant="body2" sx={{ m: 0, overflowWrap: "anywhere" }}>
-                {typeof value === "string" ? value : <ShortList names={value} />}
+                {value}
               </Typography>
             </Box>
           ),
       )}
     </Box>
-  );
-}
-
-/** How many names a long list shows until it's expanded. */
-const shortListLength = 3;
-
-/**
- * Names separated by commas. A list longer than three shows the first three and a button that
- * shows the rest, then one that shows three again.
- */
-function ShortList({ names }: { names: readonly string[] }) {
-  const [expanded, setExpanded] = useState(false);
-  const long = names.length > shortListLength;
-  const shown = long && !expanded ? names.slice(0, shortListLength) : names;
-  return (
-    <>
-      {shown.join(", ")}
-      {long && (
-        <>
-          {" "}
-          <Link
-            component="button"
-            type="button"
-            variant="body2"
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-            sx={{ verticalAlign: "baseline" }}
-          >
-            {expanded ? "Show less" : `+${names.length - shortListLength} more`}
-          </Link>
-        </>
-      )}
-    </>
   );
 }
 

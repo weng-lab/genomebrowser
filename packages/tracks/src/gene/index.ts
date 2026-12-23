@@ -6,7 +6,7 @@ import { fetchGene } from "./data/fetch";
 import { FullGene, MergedGene, TaggedGene } from "./render/renderers";
 import { GeneSettings } from "./settings/GeneSettings";
 import { featureFieldDetails, type FeatureDetailsOptions } from "../shared/featureFieldDetails";
-import { geneDetailFields } from "./fields";
+import { geneFields } from "./fields";
 import { GeneTooltip } from "./tooltip";
 import type { GeneInteractionTarget } from "./interactions";
 import type { GeneConfig } from "./schema";
@@ -16,7 +16,10 @@ import type { GeneConfig } from "./schema";
  * across from the name that opens a page about the gene, such as its SCREEN page.
  */
 export function geneDetails(options?: FeatureDetailsOptions<GeneInteractionTarget, GeneConfig>) {
-  return featureFieldDetails<GeneInteractionTarget, GeneConfig>(geneDetailFields, options);
+  return featureFieldDetails<GeneInteractionTarget, GeneConfig>(
+    (item) => geneFields(item, { full: true }),
+    options,
+  );
 }
 
 export const geneModule = defineTrackModule<GeneInteractionTarget>()({

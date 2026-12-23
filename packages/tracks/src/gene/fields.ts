@@ -9,37 +9,20 @@ import type {
   GeneTranscriptPart,
   MergedGenePart,
 } from "./interactions";
-import type { FeatureDetailsFields } from "../shared/featureFieldDetails";
 import type { GeneTranscript } from "./types";
 
-/** How a list, such as a merged part's supporting transcripts, is shown. */
-type ListFormat<Value> = (values: readonly string[]) => Value;
-
-type GeneRow<ListValue> = { label: string; value: string | ListValue };
-
 /**
- * What a gene, transcript, or part shows in its tooltip. Long lists, such as a merged part's
- * supporting transcripts, are shortened to two names and a count.
+ * What a gene, transcript, or part shows in its tooltip and details. A tooltip shortens long
+ * lists, such as a merged part's supporting transcripts, to two names and a count; `full`, for
+ * details, lists every one.
  */
-export function geneFields(item: GeneInteractionTarget): TrackTooltipProps {
-  return geneRows(item, compactList);
-}
-
-/**
- * What a gene, transcript, or part shows in its details: its tooltip's fields, with lists kept
- * whole so the details can show every name.
- */
-export function geneDetailFields(item: GeneInteractionTarget): FeatureDetailsFields {
-  return geneRows(item, (values) => values);
-}
-
-function geneRows<ListValue>(
+export function geneFields(
   item: GeneInteractionTarget,
-  list: ListFormat<ListValue>,
-): { title: string; rows: GeneRow<ListValue>[] } {
+  { full = false }: { full?: boolean } = {},
+): TrackTooltipProps {
   const feature = item.feature;
   if (item.kind === "part") {
-    const rows: GeneRow<ListValue>[] = [
+    const rows: TrackTooltipRow[] = [
       { label: "Part", value: partLabel(item.part) },
       {
         label: "Location",
@@ -50,12 +33,12 @@ function geneRows<ListValue>(
     if (item.part.source === "transcript" && feature.kind === "transcript") {
       rows.push(...transcriptRows(feature), ...transcriptPartRows(item.part, feature.exons.length));
     } else if (item.part.source === "merged" && feature.kind === "gene") {
-      rows.push(...mergedPartRows(item.part, feature.transcripts, list));
+      rows.push(...mergedPartRows(item.part, feature.transcripts, full));
     }
     return { title: feature.geneName || feature.geneId, rows };
   }
 
-  const rows: GeneRow<ListValue>[] = [
+  const rows: TrackTooltipRow[] = [
     {
       label: "Location",
       value: formatGenomicInterval(feature.start, feature.end, feature.chromosome),
@@ -101,11 +84,11 @@ function transcriptPartRows(part: GeneTranscriptPart, exonCount: number): TrackT
   return rows;
 }
 
-function mergedPartRows<ListValue>(
+function mergedPartRows(
   part: MergedGenePart,
   transcripts: readonly GeneTranscript[],
-  list: ListFormat<ListValue>,
-): GeneRow<ListValue>[] {
+  full: boolean,
+): TrackTooltipRow[] {
   const metadata =
     part.kind === "intron" ? part.segments.map((segment) => segment.metadata) : [part.metadata];
   const supportingTranscripts = uniqueValues(
@@ -121,13 +104,14 @@ function mergedPartRows<ListValue>(
   const transcriptNames = new Map(
     transcripts.map((transcript) => [transcript.transcriptId, transcript.transcriptName]),
   );
-  const rows: GeneRow<ListValue>[] = [
+  const rows: TrackTooltipRow[] = [
     {
       label: "Supported by",
-      value: list(
+      value: compactList(
         supportingTranscripts.map(
           (transcriptId) => transcriptNames.get(transcriptId) ?? transcriptId,
         ),
+        full,
       ),
     },
   ];
@@ -147,8 +131,8 @@ function uniqueValues(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
-function compactList(values: readonly string[]): string {
-  if (values.length <= 3) return values.join(", ");
+function compactList(values: readonly string[], full: boolean): string {
+  if (full || values.length <= 3) return values.join(", ");
   return `${values.slice(0, 2).join(", ")} +${values.length - 2}`;
 }
 
