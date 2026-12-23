@@ -3,6 +3,7 @@ import Switch from "@mui/material/Switch";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Typography from "@mui/material/Typography";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { checkTwoBitFile } from "../shared/fileChecks";
 import {
   BasePairDetailSettings,
   TrackBaseSettings,
@@ -13,6 +14,8 @@ import {
   TrackSettingsUrlField,
 } from "../shared/settings";
 import type { RulerConfig } from "./schema";
+
+const sequenceFile = { field: "sequenceUrl", name: "2bit reference" };
 
 export function RulerSettings(settings: TrackSettingsProps<RulerConfig>) {
   const { track, updateTrack } = settings;
@@ -29,14 +32,17 @@ export function RulerSettings(settings: TrackSettingsProps<RulerConfig>) {
         }
       />
 
-      <TrackSettingsSection title="Reference source">
-        <TrackSettingsUrlField
-          label="2bit URL"
-          value={track.config.sequenceUrl ?? ""}
-          disabled={track.source === "host"}
-          onCommit={(value) => updateTrack({ config: { sequenceUrl: value || undefined } })}
-        />
-      </TrackSettingsSection>
+      {settings.showSources !== false && (
+        <TrackSettingsSection title="Reference source">
+          <TrackSettingsUrlField
+            check={(url, { signal }) => checkTwoBitFile(sequenceFile, url, signal)}
+            label="2bit URL"
+            value={track.config.sequenceUrl ?? ""}
+            disabled={track.source === "host"}
+            onCommit={(value) => updateTrack({ config: { sequenceUrl: value || undefined } })}
+          />
+        </TrackSettingsSection>
+      )}
       <TrackSettingsSection title="Sequence appearance">
         <TrackSettingsColorField
           label="Sequence highlight color"

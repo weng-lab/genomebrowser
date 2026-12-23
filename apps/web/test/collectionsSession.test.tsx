@@ -218,10 +218,7 @@ it("adds and removes the selected tracks, clearing the selection", async () => {
 
   await click(checkbox(gencode50));
   await click(checkbox(gencode40));
-  expect(barButtons()).toEqual([
-    "Add 1 to session (1 already in session)",
-    "Remove 1 from session",
-  ]);
+  expect(barButtons()).toEqual(["Add 1 to session", "Remove 1 from session"]);
   await click(barButton("Add 1 to session"));
   await vi.waitFor(() => expect(savedTitles(id)).toEqual([...startingTitles, gencode40]));
   // The selection clears, so no rows stay selected unseen.

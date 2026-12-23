@@ -7,7 +7,9 @@ import {
 
 type RowFieldProps = Pick<TrackSettingsNumberFieldProps, "value" | "onCommit">;
 
-export function RowHeightField(props: RowFieldProps & { onApplyToAll: RowFieldProps["onCommit"] }) {
+export function RowHeightField(
+  props: RowFieldProps & { onApplyToAll?: RowFieldProps["onCommit"] },
+) {
   return (
     <TrackDimensionField
       label="Row height"

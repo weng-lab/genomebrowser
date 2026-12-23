@@ -31,11 +31,12 @@ export function BrowserProvider({
     trackStore,
     dataController: createTrackDataController({ browserStore, trackStore, trackWidth }),
     featureDetailsStore: createFeatureDetailsStore(),
+    pendingSettings: new Map<string, unknown>(),
   }));
 
   // A new supplied store pair needs a new controller before descendants render. Selected
-  // features belong to the track store's tracks, so another track store starts with none, and
-  // no render pairs one store's feature with another's track of the same ID.
+  // features and unfinished settings belong to the track store's tracks, so another track store
+  // starts with none, and no render pairs one store's with another's track of the same ID.
   if (source.browserStore !== browserStore || source.trackStore !== trackStore) {
     setSource({
       browserStore,
@@ -43,6 +44,7 @@ export function BrowserProvider({
       dataController: createTrackDataController({ browserStore, trackStore, trackWidth }),
       featureDetailsStore:
         source.trackStore === trackStore ? source.featureDetailsStore : createFeatureDetailsStore(),
+      pendingSettings: source.trackStore === trackStore ? source.pendingSettings : new Map(),
     });
   }
 

@@ -11,6 +11,7 @@ import {
   TrackSourceUrlField,
 } from "../shared/settings";
 import { SignalSettings } from "../bigwig/signalSettings";
+import { checkDynseqReference, checkDynseqScores } from "./check";
 import type { DynseqItem } from "./types";
 import type { DynseqConfig } from "./schema";
 
@@ -35,22 +36,29 @@ export function DynseqSettings(settings: Props) {
         }
       />
 
-      <TrackSettingsSection title="Sources">
-        <TrackSettingsFieldGrid>
-          <TrackSettingsFullRow>
-            <TrackSourceUrlField {...settings} label="Scores BigWig URL" />
-          </TrackSettingsFullRow>
-          <TrackSettingsFullRow>
-            <TrackSettingsUrlField
-              label="Reference 2bit URL"
-              disabled={hosted}
-              required
-              value={config.twoBitUrl}
-              onCommit={(twoBitUrl) => updateTrack({ config: { twoBitUrl } })}
-            />
-          </TrackSettingsFullRow>
-        </TrackSettingsFieldGrid>
-      </TrackSettingsSection>
+      {settings.showSources !== false && (
+        <TrackSettingsSection title="Sources">
+          <TrackSettingsFieldGrid>
+            <TrackSettingsFullRow>
+              <TrackSourceUrlField
+                {...settings}
+                check={checkDynseqScores}
+                label="Scores BigWig URL"
+              />
+            </TrackSettingsFullRow>
+            <TrackSettingsFullRow>
+              <TrackSettingsUrlField
+                check={checkDynseqReference}
+                label="Reference 2bit URL"
+                disabled={hosted}
+                required
+                value={config.twoBitUrl}
+                onCommit={(twoBitUrl) => updateTrack({ config: { twoBitUrl } })}
+              />
+            </TrackSettingsFullRow>
+          </TrackSettingsFieldGrid>
+        </TrackSettingsSection>
+      )}
 
       <SignalSettings config={config} onChange={(config) => updateTrack({ config })} />
     </TrackSettingsLayout>

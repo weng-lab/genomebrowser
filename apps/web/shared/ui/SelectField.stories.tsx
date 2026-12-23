@@ -10,24 +10,22 @@ const assemblyOptions = [
   { value: "mm10", label: "Mouse (GRCm38 / mm10)" },
 ];
 
-function ControlledSelect({ native = false, disabled = false, error = false }) {
-  const [value, setValue] = useState(native ? "" : "hg38");
+const typeOptions = [
+  { value: "bigwig", label: "Signal", group: "BigWig" },
+  { value: "dynseq", label: "Base scores (dynseq)", group: "BigWig" },
+  { value: "bigbed", label: "Regions", group: "BigBed" },
+  { value: "bam", label: "Alignments", group: "BAM" },
+];
+
+function ControlledSelect({ grouped = false, disabled = false, error = false }) {
+  const [value, setValue] = useState(grouped ? "" : "hg38");
   return (
     <Box sx={{ maxWidth: 320 }}>
       <SelectField
-        label={native ? "Track type" : "Assembly"}
+        label={grouped ? "Track type" : "Assembly"}
         value={value}
-        options={
-          native
-            ? [
-                { value: "bigwig", label: "BigWig" },
-                { value: "bigbed", label: "BigBed" },
-                { value: "bam", label: "BAM" },
-              ]
-            : assemblyOptions
-        }
-        native={native}
-        emptyOption={native ? "From the URL: BigWig" : undefined}
+        options={grouped ? typeOptions : assemblyOptions}
+        emptyOption={grouped ? "From the URL: Signal" : undefined}
         disabled={disabled}
         error={error}
         helperText={error ? "Choose a supported assembly." : undefined}
@@ -51,7 +49,7 @@ export const States: Story = {
   render: () => (
     <Stack spacing={2}>
       <ControlledSelect />
-      <ControlledSelect native />
+      <ControlledSelect grouped />
       <ControlledSelect error />
       <ControlledSelect disabled />
     </Stack>

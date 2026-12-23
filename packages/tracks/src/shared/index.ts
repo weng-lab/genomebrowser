@@ -33,6 +33,7 @@ export type {
   TrackSettingsRangeFieldsProps,
   TrackSettingsSectionProps,
   TrackSettingsTextFieldProps,
+  TrackSettingsUrlCheck,
   TrackSettingsUrlFieldProps,
 } from "./settings";
 export { condenseSignalRecords } from "./signal";
