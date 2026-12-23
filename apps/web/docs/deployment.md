@@ -224,5 +224,6 @@ To check remote control, open a session with remote control on, open AI Assist f
 | `permission denied for table …`                                         | The app's login lacks grants. Check the table's owner, then see [Create a database](#create-a-database).    |
 | `REDIS_URL must be set for agent commands`                              | `REDIS_URL` is missing for that environment. Set it and redeploy.                                           |
 | Gene search says it is not available; `/api/screen-graphql` answers 503 | `SCREEN_API_KEY` is missing for that environment. Set it and redeploy.                                      |
+| `/api/screen-graphql` answers 502                                       | The lab's gateway could not be reached or did not answer OK. Check its status; the key may also be invalid. |
 
 [Back to the app README](../README.md)
