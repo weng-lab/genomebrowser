@@ -9,6 +9,7 @@ import {
   TrackSourceUrlField,
 } from "../shared/settings";
 import type { GwasConfig, GwasAssociation } from "./schema";
+import { checkGwasFiles } from "./source";
 
 export function GwasSettings(settings: TrackSettingsProps<GwasConfig, GwasAssociation>) {
   const { track, updateTrack } = settings;
@@ -25,9 +26,14 @@ export function GwasSettings(settings: TrackSettingsProps<GwasConfig, GwasAssoci
           />
         </TrackSettingsFieldRow>
       </TrackSettingsSection>
-      <TrackSettingsSection title="BigBed">
-        <TrackSourceUrlField {...settings} />
-      </TrackSettingsSection>
+      {settings.showSources !== false && (
+        <TrackSettingsSection title="BigBed">
+          <TrackSourceUrlField
+            {...settings}
+            check={(url, options) => checkGwasFiles({ url }, options)}
+          />
+        </TrackSettingsSection>
+      )}
     </TrackSettingsLayout>
   );
 }

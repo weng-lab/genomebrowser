@@ -2,6 +2,7 @@ import type { TrackFetchContext } from "@weng-lab/genomebrowser";
 import {
   bed3Schema,
   BigBedReadLimitError,
+  type BigBedMetadata,
   type BigBedSummaryRecord,
 } from "@weng-lab/genomic-reader";
 import { bigBedLayoutMismatch } from "../shared/autoSql";
@@ -23,6 +24,13 @@ export type DbSnpData =
 const maxRecords = 4_000;
 const maxDataBytes = 4 * 1024 * 1024;
 
+/** Rejects a file whose columns aren't those of UCSC's bigDbSnp files. */
+export function checkDbSnpLayout(metadata: BigBedMetadata) {
+  if (bigBedLayoutMismatch(metadata, 4, dbSnpFieldNames)) {
+    throw new Error("Expected the UCSC bigDbSnp BigBed schema (BED4+13).");
+  }
+}
+
 export async function fetchDbSnp({
   track: { config },
   demand: { region, width, assembly },
@@ -33,9 +41,7 @@ export async function fetchDbSnp({
 
   const file = getCachedBigBedFile(resources, config.url, bed3Schema);
   const metadata = await file.getMetadata({ signal });
-  if (bigBedLayoutMismatch(metadata, 4, dbSnpFieldNames)) {
-    throw new Error("Expected the UCSC bigDbSnp BigBed schema (BED4+13).");
-  }
+  checkDbSnpLayout(metadata);
 
   // Bound the requested region, including display overscan, before traversing the primary index.
   const span = region.end - region.start;

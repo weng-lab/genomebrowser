@@ -46,7 +46,7 @@ export type SessionState = {
         id?: string;
       }
     | undefined;
-  /** Why the latest operation or save failed, for display. */
+  /** Why the latest operation or save failed, or did only part of its work, for display. */
   error: string | undefined;
   /**
    * The sessions `remove` or `removeAll` took away, while their deletion can still be undone.
@@ -159,12 +159,23 @@ const byName = (a: Session, b: Session) =>
 export function createSession({
   transport,
   createStores,
+  startStores,
   navigation,
   confirmReplace,
 }: {
   transport: SessionTransport;
   /** Fresh stores at an assembly's defaults, or undefined when it is not supported. */
   createStores: (assembly: string) => SessionStores | undefined;
+  /**
+   * Fresh stores for a new session, with the tracks the account's new sessions start with and a
+   * `warning` to show once it opens when some were left out, or undefined when the assembly is not
+   * supported. Rejects with a message to show when it can't read those tracks, with the code
+   * `UNAUTHENTICATED` once the user is signed out.
+   */
+  startStores: (
+    assembly: string,
+    signal: AbortSignal,
+  ) => Promise<{ stores: SessionStores; warning?: string } | undefined>;
   /** Show the active session, or none, once an operation settles. */
   navigation: { show(id: string | undefined): void };
   /**
@@ -235,7 +246,7 @@ export function createSession({
   }
 
   function failed(
-    error: SessionRequestError,
+    error: { code?: string },
     message: string,
     source: "save" | "operation" = "operation",
   ) {
@@ -576,17 +587,26 @@ export function createSession({
 
   function create({ name, assembly }: { name: string; assembly: string }): Promise<void> {
     const operation = Effect.gen(function* () {
-      const stores = createStores(assembly);
-      if (!stores)
+      const started = yield* Effect.result(
+        Effect.tryPromise({
+          try: (signal) => startStores(assembly, signal),
+          catch: (error) => error as Error & { code?: string },
+        }),
+      );
+      if (Result.isFailure(started)) return failed(started.failure, started.failure.message);
+      if (!started.success)
         return setError({
           tag: "operation",
           message: `The ${assembly} assembly is not supported.`,
         });
+      const { stores, warning } = started.success;
       yield* createAndOpen(name, stores, (error) =>
         error.code === "INVALID_INPUT"
           ? "Session names need 1 to 200 characters."
           : "Could not create the session. Try again.",
       );
+      // Why it wasn't created or opened matters more.
+      if (warning && errorBanner.tag === "none") setError({ tag: "operation", message: warning });
     });
     return replacing(
       () => run(exclusive({ operation: "create" }, operation))?.done ?? Promise.resolve(),

@@ -14,6 +14,8 @@ export const knownHosts = new Set([
   "users.wenglab.org",
   "downloads.wenglab.org",
   "screen.api.wenglab.org",
+  // SCREEN's gene and cCRE pages, which gene and cCRE details link to
+  "screen.wenglab.org",
   "console.wenglab.org",
   // MOHD consortium data, which the Library's MOHD collections read
   "downloads.mohdconsortium.org",

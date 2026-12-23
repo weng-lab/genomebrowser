@@ -28,7 +28,7 @@ export type { TrackSettingsSectionProps } from "./trackSettingsSection";
 export { TrackSettingsTextField } from "./trackSettingsTextField";
 export type { TrackSettingsTextFieldProps } from "./trackSettingsTextField";
 export { TrackSettingsUrlField } from "./trackSettingsUrlField";
-export type { TrackSettingsUrlFieldProps } from "./trackSettingsUrlField";
+export type { TrackSettingsUrlCheck, TrackSettingsUrlFieldProps } from "./trackSettingsUrlField";
 
 export type { TrackBaseSettingsProps } from "./trackBaseSettings";
 export { TrackHeightSettings } from "./trackHeightSettings";
@@ -42,5 +42,5 @@ export { parseFiniteNumber } from "./draftInput";
 export { MaxRowsField } from "./rowFields";
 export { TrackSettingsMultiSelectField } from "./trackSettingsMultiSelectField";
 export { TrackSettingsSelectField } from "./trackSettingsSelectField";
-export { TrackSourceUrlField } from "./trackSettingsUrlField";
+export { TrackSourceUrlField, useDropUrl } from "./trackSettingsUrlField";
 export { useSettingsEditor } from "./useSettingsEditor";

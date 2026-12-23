@@ -1,40 +1,20 @@
 "use client";
 
-import Add from "@mui/icons-material/Add";
-import ArrowDropDown from "@mui/icons-material/ArrowDropDown";
-import ArrowDropDownCircleOutlined from "@mui/icons-material/ArrowDropDownCircleOutlined";
-import CheckBoxOutlined from "@mui/icons-material/CheckBoxOutlined";
-import CheckCircle from "@mui/icons-material/CheckCircle";
-import CheckCircleOutline from "@mui/icons-material/CheckCircleOutline";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import DriveFileRenameOutline from "@mui/icons-material/DriveFileRenameOutline";
-import EditNote from "@mui/icons-material/EditNote";
-import EditOutlined from "@mui/icons-material/EditOutlined";
-import HeightIcon from "@mui/icons-material/Height";
-import ErrorOutline from "@mui/icons-material/ErrorOutline";
 import KeyboardArrowDown from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowRight from "@mui/icons-material/KeyboardArrowRight";
-import LinkIcon from "@mui/icons-material/Link";
-import Numbers from "@mui/icons-material/Numbers";
-import PaletteOutlined from "@mui/icons-material/PaletteOutlined";
-import Title from "@mui/icons-material/Title";
-import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import Box from "@mui/material/Box";
-import ButtonBase from "@mui/material/ButtonBase";
-import CircularProgress from "@mui/material/CircularProgress";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import MenuItem from "@mui/material/MenuItem";
-import Popover from "@mui/material/Popover";
+import { alpha, type Theme } from "@mui/material/styles";
 import type { SvgIconProps } from "@mui/material/SvgIcon";
-import { alpha } from "@mui/material/styles";
-import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
 import {
   DataGridPremium,
+  GRID_CHECKBOX_SELECTION_COL_DEF,
+  GRID_DETAIL_PANEL_TOGGLE_FIELD,
   GridColumnMenu,
-  GridEditInputCell,
-  GridEditSingleSelectCell,
   gridDimensionsSelector,
   useGridApiContext,
   useGridApiRef,
@@ -42,67 +22,38 @@ import {
   type GridColDef,
   type GridColumnMenuItemProps,
   type GridColumnMenuProps,
-  type GridEditSingleSelectCellProps,
-  type GridRenderCellParams,
+  type GridColumnVisibilityModel,
   type GridRowSelectionModel,
 } from "@mui/x-data-grid-premium";
-import type { TrackMetadata } from "@weng-lab/genomebrowser";
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { swatchColors } from "../../../shared/ui/color";
-import { ActionMenu, MenuAction } from "../../../shared/ui/ActionMenu";
-import { Button } from "../../../shared/ui/Button";
-import { ColorDot } from "../../../shared/ui/ColorDot";
-import { IconButton } from "../../../shared/ui/IconButton";
-import { SelectField } from "../../../shared/ui/SelectField";
-import { SwatchPicker } from "../../../shared/ui/SwatchPicker";
-import { TextField } from "../../../shared/ui/TextField";
-import {
-  methylCChannelLabels,
-  methylCChannelSchema,
-  urlTrackTypeLabels,
-  urlTrackTypeSchema,
-  type MethylCChannel,
-  type UrlTrackType,
-} from "../../browser/urlTrackTypes";
-import {
-  fieldNameProblem,
-  type FieldKind,
-  type RowEdit,
-  type RowStatus,
-  type TableField,
-} from "../uploadRows";
+import { createContext, use, useCallback, useMemo, useState, type ReactNode } from "react";
+import { cellEdit, type FieldKind, type TableField, type TrackTableRow } from "../tableRows";
+import type { RowEdit } from "../trackEdits";
 import { useFilteredKinds } from "../useFilteredKinds";
-import { metadataColumn } from "../views";
+import { shortTrackLabels } from "../views";
+import {
+  ChannelColorsPopover,
+  ColorPopover,
+  FieldPopover,
+  type ChannelChoice,
+  type ColorChoice,
+} from "./TrackEditControls";
+import {
+  actionsField,
+  columnField,
+  fieldColumn,
+  opensClass,
+  pencilClass,
+  selectClass,
+  tableColumns,
+  type ColumnKind,
+} from "./trackTableColumns";
 
-/** A track as the table shows it, whichever page it's on. */
-export type TrackTableRow = {
-  id: string;
-  title: string;
-  /** Undefined until it's known, such as for a URL without a telling extension. */
-  type: UrlTrackType | undefined;
-  display: string | undefined;
-  /** The displays its type has, default first. */
-  displays: readonly string[];
-  /** Undefined for a type that draws in colors of its own, such as methylC. */
-  color: string | undefined;
-  /** MethylC's color for each channel; undefined for other types. */
-  colors: Readonly<Record<MethylCChannel, string>> | undefined;
-  /** In pixels; undefined while the type isn't known, or for a type that sizes itself, as BAM. */
-  height: number | undefined;
-  /** The least height the type takes, in pixels. */
-  leastHeight: number | undefined;
-  metadata: TrackMetadata;
-  /** Its main file's URL, or how many files it reads. */
-  source: string;
-  status: RowStatus;
-};
+/** The grid a page's own controls act on, such as its Filter button. */
+export type GridApiRef = ReturnType<typeof useGridApiRef>;
 
-type TrackTableProps = {
-  rows: readonly TrackTableRow[];
-  /** The metadata fields, in column order, including any added that no track has a value for yet. */
-  fields: readonly TableField[];
+/** What the table can change. A page that only lists tracks has none of it. */
+export type TrackTableEditing = {
   onEdit: (ids: readonly string[], edit: RowEdit) => void;
-  onRemove: (ids: readonly string[]) => void;
   /** Adds a field as a column, or returns why it can't be added. */
   onAddField: (name: string, kind: FieldKind) => string | undefined;
   /** Renames a field on every track, or returns why it can't be. */
@@ -111,727 +62,54 @@ type TrackTableProps = {
   onRemoveField: (name: string) => void;
   /** What a row's panel shows below it: every setting of its track. */
   renderDetails: (id: string) => ReactNode;
-  /** Whether nothing can change, such as while the tracks are added. */
-  disabled?: boolean;
 };
 
-/** A metadata field's column, named apart from the table's own columns. */
-const fieldColumn = (name: string) => `metadata:${name}`;
-const columnField = (column: string) =>
-  column.startsWith("metadata:") ? column.slice("metadata:".length) : undefined;
-
-/** Short words for why a row needs attention, by failure code. The row's panel says more. */
-const statusLabels: Record<string, string> = {
-  INVALID_URL: "Invalid URL",
-  MISSING_URL: "Missing file",
-  INVALID_FILES: "Wrong files",
-  UNKNOWN_TYPE: "Choose a type",
-  UNSUPPORTED_FORMAT: "Text format",
-  LIBRARY_TRACK: "In the Library",
-  UNREACHABLE: "Can't reach",
-  NO_RANGE_SUPPORT: "No byte ranges",
-  UNREADABLE: "Can't read",
-  INVALID_COLOR: "Invalid color",
-  INVALID_HEIGHT: "Too short",
-  METADATA_TOO_LARGE: "Too much metadata",
-  INVALID_METADATA: "Check fields",
+type TrackTableProps = {
+  /** The table's accessible name. */
+  label: string;
+  /** The tracks shown. */
+  rows: readonly TrackTableRow[];
+  /**
+   * All of the page's tracks, which the columns and their filters describe, so they stay put while
+   * a search hides some. The tracks shown when left out.
+   */
+  allRows?: readonly TrackTableRow[];
+  /** The metadata fields, in column order, including any added that no track has a value for yet. */
+  fields: readonly TableField[];
+  editing?: TrackTableEditing;
+  selectable?: boolean;
+  selected: readonly string[];
+  onSelect: (ids: string[]) => void;
+  /**
+   * What to do with the selected tracks, shown in place of the column headers, so the rows never
+   * move. Left out by a page that shows it elsewhere.
+   */
+  selectionBar?: ReactNode;
+  /** Whether a column says how each track stands. */
+  status?: boolean;
+  /** The page's own column, pinned at the right before the actions. */
+  sessionColumn?: GridColDef<TrackTableRow>;
+  /** What the last column, pinned at the right, offers for a track. */
+  renderActions?: (row: TrackTableRow) => ReactNode;
+  /**
+   * The metadata fields that group the tracks when the table opens, outermost first, for a page
+   * whose column menus group. Only read then, so key the table by it.
+   */
+  initialGrouping?: readonly string[];
+  /**
+   * The metadata field whose values name the tracks, in place of their titles, while they're
+   * grouped as the table opened.
+   */
+  groupedTrackLabel?: string;
+  /** The grid, for a page with controls of its own for it. */
+  apiRef?: GridApiRef;
+  /** What the filter and columns panels open below, such as the page's buttons for them. */
+  panelAnchor?: HTMLElement | null;
+  /** Shorter rows, as in a dialog. */
+  dense?: boolean;
+  /** What the table says when it lists nothing. */
+  empty: string;
 };
-
-/** A row's status as the Status column shows it, with the reason as its tooltip. */
-function StatusCell({ status }: { status: RowStatus }) {
-  if (status.kind === "checking")
-    return (
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        <CircularProgress size={14} aria-hidden />
-        <span>Checking…</span>
-      </Box>
-    );
-  if (status.kind === "ready")
-    return (
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "success.main" }}>
-        <CheckCircle fontSize="small" aria-hidden />
-        <Typography variant="inherit" color="text.primary">
-          Ready
-        </Typography>
-      </Box>
-    );
-  return (
-    <Tooltip title={status.message}>
-      <Box
-        sx={{ display: "flex", alignItems: "center", gap: 1, color: "error.main", minWidth: 0 }}
-        aria-label={`${statusLabels[status.code] ?? "Error"}: ${status.message}`}
-      >
-        <ErrorOutline fontSize="small" aria-hidden />
-        <Typography variant="inherit" noWrap>
-          {statusLabels[status.code] ?? "Error"}
-        </Typography>
-      </Box>
-    </Tooltip>
-  );
-}
-
-type ColorChoice = { ids: readonly string[]; anchor: HTMLElement; color: string };
-
-/**
- * The color swatches, any color, for the rows chosen. Choosing one closes it, while arrow keys try
- * each color in turn and leave it open.
- */
-function ColorPopover({
-  choice,
-  onPick,
-  onClose,
-}: {
-  choice: ColorChoice | undefined;
-  onPick: (color: string) => void;
-  onClose: () => void;
-}) {
-  return (
-    <Popover
-      open={choice !== undefined}
-      anchorEl={choice?.anchor}
-      onClose={onClose}
-      anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-    >
-      <Box sx={{ p: 1.5, width: 240, display: "flex", flexDirection: "column", gap: 1 }}>
-        <Typography variant="caption" color="text.secondary">
-          Color
-        </Typography>
-        <SwatchPicker
-          label={choice && choice.ids.length > 1 ? `Color of ${choice.ids.length} tracks` : "Color"}
-          colors={swatchColors}
-          value={choice?.color ?? null}
-          // oxlint-disable-next-line jsx-a11y/no-autofocus -- The popover opens to pick a color.
-          autoFocus
-          allowCustom
-          align="start"
-          onChange={(color) => {
-            if (color !== null) onPick(color);
-          }}
-          onDone={onClose}
-        />
-      </Box>
-    </Popover>
-  );
-}
-
-type ChannelChoice = { id: string; anchor: HTMLElement };
-
-/** A methylC track's colors, a row of swatches per channel, which stays open to set several. */
-function ChannelColorsPopover({
-  anchor,
-  colors,
-  onPick,
-  onClose,
-}: {
-  anchor: HTMLElement | undefined;
-  colors: Readonly<Record<MethylCChannel, string>> | undefined;
-  onPick: (channel: MethylCChannel, color: string) => void;
-  onClose: () => void;
-}) {
-  return (
-    <Popover
-      open={anchor !== undefined && colors !== undefined}
-      anchorEl={anchor}
-      onClose={onClose}
-      anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-    >
-      <Box sx={{ p: 1.5, width: 260, display: "flex", flexDirection: "column", gap: 1.25 }}>
-        <Typography variant="subtitle2">Channel colors</Typography>
-        {colors &&
-          methylCChannelSchema.options.map((channel, index) => (
-            <Box key={channel} sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-              <Typography variant="caption" color="text.secondary">
-                {methylCChannelLabels[channel]}
-              </Typography>
-              <SwatchPicker
-                label={`${methylCChannelLabels[channel]} color`}
-                customLabel={`Custom ${methylCChannelLabels[channel]} color`}
-                colors={swatchColors}
-                value={colors[channel]}
-                // oxlint-disable-next-line jsx-a11y/no-autofocus -- The popover opens to pick colors.
-                autoFocus={index === 0}
-                allowCustom
-                align="start"
-                onChange={(color) => {
-                  if (color !== null) onPick(channel, color);
-                }}
-              />
-            </Box>
-          ))}
-      </Box>
-    </Popover>
-  );
-}
-
-/** A form in a popover: a field's name, and with `kinds`, how its values are read. */
-function FieldPopover({
-  anchor,
-  title,
-  initialName,
-  kinds,
-  confirmLabel,
-  onConfirm,
-  onClose,
-}: {
-  anchor: HTMLElement | undefined;
-  title: string;
-  initialName?: string;
-  kinds?: boolean;
-  confirmLabel: string;
-  /** Returns why the field can't be saved, or undefined once it is. */
-  onConfirm: (name: string, kind: FieldKind) => string | undefined;
-  onClose: () => void;
-}) {
-  return (
-    <Popover
-      open={anchor !== undefined}
-      anchorEl={anchor}
-      onClose={onClose}
-      anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-      transformOrigin={{ vertical: "top", horizontal: "right" }}
-    >
-      {anchor && (
-        <FieldForm
-          title={title}
-          initialName={initialName}
-          kinds={kinds}
-          confirmLabel={confirmLabel}
-          onConfirm={onConfirm}
-          onClose={onClose}
-        />
-      )}
-    </Popover>
-  );
-}
-
-const kindOptions: { value: FieldKind; label: string }[] = [
-  { value: "text", label: "Text" },
-  { value: "number", label: "Number" },
-  { value: "boolean", label: "True or false" },
-];
-
-function FieldForm({
-  title,
-  initialName = "",
-  kinds = false,
-  confirmLabel,
-  onConfirm,
-  onClose,
-}: {
-  title: string;
-  initialName?: string;
-  kinds?: boolean;
-  confirmLabel: string;
-  onConfirm: (name: string, kind: FieldKind) => string | undefined;
-  onClose: () => void;
-}) {
-  const [name, setName] = useState(initialName);
-  const [kind, setKind] = useState<FieldKind>("text");
-  const [problem, setProblem] = useState<string>();
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    // The form sits in a portal, but React would still pass its submit to the dialog's form.
-    event.stopPropagation();
-    const refused = onConfirm(name.trim(), kind);
-    if (refused) setProblem(refused);
-    else onClose();
-  };
-  return (
-    <Box
-      component="form"
-      aria-label={title}
-      onSubmit={submit}
-      sx={{ p: 2, width: 280, display: "flex", flexDirection: "column", gap: 1.5 }}
-    >
-      <Typography variant="subtitle2">{title}</Typography>
-      <TextField
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The popover opens to name the field.
-        autoFocus
-        size="small"
-        label="Field name"
-        value={name}
-        error={problem !== undefined}
-        helperText={problem}
-        onChange={(event) => {
-          setName(event.target.value);
-          setProblem(undefined);
-        }}
-      />
-      {kinds && (
-        <SelectField<FieldKind>
-          label="Values"
-          value={kind}
-          options={kindOptions}
-          onChange={setKind}
-        />
-      )}
-      <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
-        <Button variant="neutral" size="small" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button variant="primary" size="small" type="submit">
-          {confirmLabel}
-        </Button>
-      </Box>
-    </Box>
-  );
-}
-
-/**
- * A metadata value typed or pasted into a cell, read for its field's kind: numbers, true or
- * false, or text. Undefined, for an empty cell or a value its kind can't read, removes the field.
- */
-function cellValue(value: unknown, kind: FieldKind): TrackMetadata[string] | undefined {
-  const text =
-    typeof value === "string"
-      ? value.trim()
-      : typeof value === "number" || typeof value === "boolean"
-        ? String(value)
-        : "";
-  if (text === "") return undefined;
-  if (kind === "boolean") return typeof value === "boolean" ? value : text.toLowerCase() === "true";
-  if (kind === "number") {
-    const number = typeof value === "number" ? value : Number(text);
-    return Number.isFinite(number) ? number : undefined;
-  }
-  return text;
-}
-
-/**
- * A number pasted into a cell, or null, which empties it, for an empty one. Text that isn't a
- * number leaves the cell as it is.
- */
-function pastedNumber(value: string) {
-  const text = value.trim();
-  if (text === "") return null;
-  const number = Number(text);
-  return Number.isFinite(number) ? number : undefined;
-}
-
-/**
- * What a cell edit, or a paste, changed on a row, as an edit of its track. A metadata cell left
- * empty removes its field, whatever its kind. A field not edited stays as it is, even with a value
- * its column's kind can't read, as a row's panel can give it.
- */
-function cellEdit(next: TrackTableRow, previous: TrackTableRow, fields: readonly TableField[]) {
-  const edit: RowEdit = {};
-  if (next.title !== previous.title) edit.title = typeof next.title === "string" ? next.title : "";
-  if (next.type !== previous.type) edit.type = next.type ?? undefined;
-  if (next.display !== previous.display && typeof next.display === "string")
-    edit.display = next.display;
-  if (next.height !== previous.height) {
-    const height = cellValue(next.height, "number");
-    edit.height = typeof height === "number" ? height : undefined;
-  }
-  for (const { name, kind } of fields) {
-    if (Object.is(next.metadata[name], previous.metadata[name])) continue;
-    const value = cellValue(next.metadata[name], kind);
-    if (Object.is(value, previous.metadata[name] ?? undefined)) continue;
-    edit.metadata = { ...edit.metadata, [name]: value };
-  }
-  return edit;
-}
-
-/** The selected rows' bar, above the table in place of its summary: what to do with them all. */
-function BulkBar({
-  ids,
-  rows,
-  fields,
-  disabled,
-  onEdit,
-  onAddField,
-  onRemove,
-  onClear,
-}: {
-  ids: readonly string[];
-  rows: readonly TrackTableRow[];
-  fields: readonly TableField[];
-  disabled: boolean;
-  onEdit: (ids: readonly string[], edit: RowEdit) => void;
-  onAddField: (name: string, kind: FieldKind) => string | undefined;
-  onRemove: (ids: readonly string[]) => void;
-  onClear: () => void;
-}) {
-  const [color, setColor] = useState<ColorChoice>();
-  const [setting, setSetting] = useState<HTMLElement>();
-  const selected = new Set(ids);
-  const chosen = rows.filter(({ id }) => selected.has(id));
-  // Each display some chosen track has; a track whose type lacks one keeps its own.
-  const displays = [...new Set(chosen.flatMap(({ displays }) => displays))];
-  return (
-    <Box
-      sx={(theme) => ({
-        display: "flex",
-        alignItems: "center",
-        gap: 0.5,
-        px: 1.5,
-        height: 1,
-        width: 1,
-        minWidth: 0,
-        borderRadius: 1,
-        bgcolor: alpha(theme.palette.primary.main, 0.08),
-      })}
-    >
-      <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: "nowrap", mr: 1 }}>
-        {ids.length} selected
-      </Typography>
-      <Button
-        size="small"
-        variant="neutral"
-        startIcon={<PaletteOutlined />}
-        endIcon={<ArrowDropDown />}
-        disabled={disabled || chosen.every(({ color }) => color === undefined)}
-        onClick={(event) =>
-          setColor({
-            ids,
-            anchor: event.currentTarget,
-            color: chosen.find(({ color }) => color)?.color ?? "",
-          })
-        }
-      >
-        Color
-      </Button>
-      <ActionMenu
-        label="Display of the selected tracks"
-        trigger={({ open, controls, onClick }) => (
-          <Button
-            size="small"
-            variant="neutral"
-            startIcon={<VisibilityOutlined />}
-            endIcon={<ArrowDropDown />}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            aria-controls={controls}
-            disabled={disabled || displays.length === 0}
-            onClick={onClick}
-          >
-            Display
-          </Button>
-        )}
-      >
-        {displays.map((display) => (
-          <MenuAction
-            key={display}
-            label={display}
-            onClick={() =>
-              onEdit(
-                chosen.filter((row) => row.displays.includes(display)).map(({ id }) => id),
-                { display },
-              )
-            }
-          />
-        ))}
-      </ActionMenu>
-      <HeightAction rows={chosen} disabled={disabled} onEdit={onEdit} />
-      <Button
-        size="small"
-        variant="neutral"
-        startIcon={<EditNote />}
-        endIcon={<ArrowDropDown />}
-        disabled={disabled}
-        onClick={(event) => setSetting(event.currentTarget)}
-      >
-        Set field
-      </Button>
-      <Box sx={{ flexGrow: 1 }} />
-      <Button
-        size="small"
-        variant="danger-ghost"
-        startIcon={<DeleteOutline />}
-        disabled={disabled}
-        onClick={() => onRemove(ids)}
-      >
-        Remove {ids.length === 1 ? "track" : "tracks"}
-      </Button>
-      <Button size="small" variant="ghost" onClick={onClear}>
-        Clear selection
-      </Button>
-      <ColorPopover
-        choice={color}
-        onPick={(picked) => {
-          onEdit(ids, { color: picked });
-          setColor((current) => current && { ...current, color: picked });
-        }}
-        onClose={() => setColor(undefined)}
-      />
-      <Popover
-        open={setting !== undefined}
-        anchorEl={setting}
-        onClose={() => setSetting(undefined)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-      >
-        {setting && (
-          <SetFieldForm
-            count={ids.length}
-            fields={fields}
-            onApply={(name, kind, value) => {
-              if (!fields.some((field) => field.name === name)) onAddField(name, kind);
-              onEdit(ids, { metadata: { [name]: value } });
-              setSetting(undefined);
-            }}
-            onClose={() => setSetting(undefined)}
-          />
-        )}
-      </Popover>
-    </Box>
-  );
-}
-
-/** The bulk bar's Height, for the chosen tracks whose types take one; BAM sizes itself. */
-function HeightAction({
-  rows,
-  disabled,
-  onEdit,
-}: {
-  rows: readonly TrackTableRow[];
-  disabled: boolean;
-  onEdit: (ids: readonly string[], edit: RowEdit) => void;
-}) {
-  const [anchor, setAnchor] = useState<HTMLElement>();
-  const sized = rows.filter(({ height }) => height !== undefined);
-  return (
-    <>
-      <Button
-        size="small"
-        variant="neutral"
-        startIcon={<HeightIcon />}
-        endIcon={<ArrowDropDown />}
-        disabled={disabled || sized.length === 0}
-        onClick={(event) => setAnchor(event.currentTarget)}
-      >
-        Height
-      </Button>
-      <Popover
-        open={anchor !== undefined}
-        anchorEl={anchor}
-        onClose={() => setAnchor(undefined)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-      >
-        {anchor && (
-          <HeightForm
-            rows={sized}
-            of={rows.length}
-            onApply={(height) => {
-              onEdit(
-                sized.map(({ id }) => id),
-                { height },
-              );
-              setAnchor(undefined);
-            }}
-            onClose={() => setAnchor(undefined)}
-          />
-        )}
-      </Popover>
-    </>
-  );
-}
-
-/**
- * One height for the tracks, at least the most any of their types needs, or empty to give each
- * its type's height again. Starts from their height when they share one.
- */
-function HeightForm({
-  rows,
-  of,
-  onApply,
-  onClose,
-}: {
-  rows: readonly TrackTableRow[];
-  /** How many tracks are chosen, counting those whose types take no height. */
-  of: number;
-  onApply: (height: number | undefined) => void;
-  onClose: () => void;
-}) {
-  const shared = new Set(rows.map(({ height }) => height)).size === 1 ? rows[0].height : undefined;
-  const [text, setText] = useState(shared === undefined ? "" : String(shared));
-  const [problem, setProblem] = useState<string>();
-  const least = Math.max(...rows.map(({ leastHeight }) => leastHeight ?? 1));
-  const title = `Height of ${rows.length === of ? "" : `${rows.length} of `}${of} ${of === 1 ? "track" : "tracks"}`;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (text.trim() === "") {
-      onApply(undefined);
-      return;
-    }
-    const height = Number(text);
-    if (Number.isFinite(height) && height >= least) onApply(height);
-    else setProblem(`Enter at least ${least} pixels.`);
-  };
-  return (
-    <Box
-      component="form"
-      aria-label={title}
-      // Says why a height is too short itself, rather than in the browser's bubble.
-      noValidate
-      onSubmit={submit}
-      sx={{ p: 2, width: 280, display: "flex", flexDirection: "column", gap: 1.5 }}
-    >
-      <Typography variant="subtitle2">{title}</Typography>
-      <TextField
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- The popover opens to enter a height.
-        autoFocus
-        size="small"
-        type="number"
-        label="Height in pixels"
-        placeholder="Each type's own"
-        value={text}
-        error={problem !== undefined}
-        helperText={
-          problem ??
-          (rows.length === of
-            ? undefined
-            : "Tracks that take no height, such as BAM, are left out.")
-        }
-        onChange={(event) => {
-          setText(event.target.value);
-          setProblem(undefined);
-        }}
-        slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: least } }}
-      />
-      <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
-        <Button variant="neutral" size="small" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button variant="primary" size="small" type="submit">
-          Apply
-        </Button>
-      </Box>
-    </Box>
-  );
-}
-
-// The Field menu's choices: each field's column, by name, or a new field.
-const newField = "new";
-const fieldChoice = (name: string) => `field:${name}`;
-
-/**
- * Sets one field on the chosen tracks, or clears it: a field the table has, chosen from its
- * columns, or a new one, named here and read as the kind chosen.
- */
-function SetFieldForm({
-  count,
-  fields,
-  onApply,
-  onClose,
-}: {
-  count: number;
-  fields: readonly TableField[];
-  onApply: (name: string, kind: FieldKind, value: TrackMetadata[string] | undefined) => void;
-  onClose: () => void;
-}) {
-  const [choice, setChoice] = useState(fields[0] ? fieldChoice(fields[0].name) : newField);
-  const [newName, setNewName] = useState("");
-  const [newKind, setNewKind] = useState<FieldKind>("text");
-  const [text, setText] = useState("");
-  const [problem, setProblem] = useState<{ on: "name" | "value"; message: string }>();
-  const field = fields.find(({ name }) => fieldChoice(name) === choice);
-  const kind = field?.kind ?? newKind;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const refused = field ? undefined : fieldNameProblem(newName, fields);
-    if (refused) {
-      setProblem({ on: "name", message: refused });
-      return;
-    }
-    const name = field?.name ?? newName.trim();
-    if (kind === "number" && text.trim() !== "" && !Number.isFinite(Number(text))) {
-      setProblem({ on: "value", message: `${name} holds numbers.` });
-      return;
-    }
-    onApply(name, kind, cellValue(text, kind));
-  };
-  return (
-    <Box
-      component="form"
-      aria-label={`Set a field on ${count} ${count === 1 ? "track" : "tracks"}`}
-      onSubmit={submit}
-      sx={{ p: 2, width: 300, display: "flex", flexDirection: "column", gap: 1.5 }}
-    >
-      <Typography variant="subtitle2">
-        Set a field on {count} {count === 1 ? "track" : "tracks"}
-      </Typography>
-      <SelectField
-        label="Field"
-        value={choice}
-        options={[
-          ...fields.map(({ name }) => ({ value: fieldChoice(name), label: name })),
-          {
-            value: newField,
-            label: "New field…",
-            icon: <Add fontSize="small" />,
-            divider: fields.length > 0,
-          },
-        ]}
-        onChange={(value) => {
-          setChoice(value);
-          setText("");
-          setProblem(undefined);
-        }}
-      />
-      {!field && (
-        <>
-          <TextField
-            size="small"
-            label="Field name"
-            value={newName}
-            error={problem?.on === "name"}
-            helperText={problem?.on === "name" ? problem.message : undefined}
-            onChange={(event) => {
-              setNewName(event.target.value);
-              setProblem(undefined);
-            }}
-          />
-          <SelectField<FieldKind>
-            label="Values"
-            value={newKind}
-            options={kindOptions}
-            onChange={(value) => {
-              setNewKind(value);
-              setText("");
-            }}
-          />
-        </>
-      )}
-      {kind === "boolean" ? (
-        <SelectField
-          label="Value"
-          value={text === "true" ? "true" : text === "false" ? "false" : ""}
-          emptyOption="Clear the field"
-          native
-          options={[
-            { value: "true", label: "True" },
-            { value: "false", label: "False" },
-          ]}
-          onChange={setText}
-        />
-      ) : (
-        <TextField
-          size="small"
-          label="Value"
-          placeholder="Empty clears the field"
-          value={text}
-          error={problem?.on === "value"}
-          helperText={problem?.on === "value" ? problem.message : undefined}
-          onChange={(event) => {
-            setText(event.target.value);
-            setProblem(undefined);
-          }}
-          slotProps={{ inputLabel: { shrink: true } }}
-        />
-      )}
-      <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
-        <Button variant="neutral" size="small" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button variant="primary" size="small" type="submit">
-          Apply
-        </Button>
-      </Box>
-    </Box>
-  );
-}
 
 type FieldMenuCallbacks = {
   onRename: (name: string, field: string) => void;
@@ -873,7 +151,11 @@ function FieldMenuItems({ colDef, onClick, onRename, onRemove }: FieldMenuItemPr
 
 // The grid passes the callbacks from `slotProps.columnMenu`.
 function TableColumnMenu(props: GridColumnMenuProps & Partial<FieldMenuCallbacks>) {
-  const { onRename = () => {}, onRemove = () => {}, ...menu } = props;
+  const { onRename, onRemove, ...menu } = props;
+  // Only a metadata column of a table that edits has these items. The menu sets off each item with
+  // a divider, even one that shows nothing.
+  if (!onRename || !onRemove || columnField(menu.colDef.field) === undefined)
+    return <GridColumnMenu {...menu} />;
   return (
     <GridColumnMenu
       {...menu}
@@ -886,18 +168,20 @@ function TableColumnMenu(props: GridColumnMenuProps & Partial<FieldMenuCallbacks
 /**
  * A row's panel, as wide as the table shows, beside the pinned column, and held in view while the
  * columns scroll sideways, as MUI's detail panels otherwise span every column.
+ *
+ * It draws its row from the table's latest render. The grid keeps the panels it was given, and
+ * draws them again a moment after an edit, which would write what a field held before back into it.
  */
-function DetailPanel({ children }: { children: ReactNode }) {
+function DetailPanel({ id }: { id: string }) {
   const apiRef = useGridApiContext();
+  const renderDetails = use(DetailsContext);
   const { viewportInnerSize, rightPinnedWidth } = useGridSelector(apiRef, gridDimensionsSelector);
   return (
     <Box sx={{ position: "sticky", left: 0, width: viewportInnerSize.width - rightPinnedWidth }}>
-      {children}
+      {renderDetails(id)}
     </Box>
   );
 }
-
-type CellParams = GridRenderCellParams<TrackTableRow>;
 
 // A row's panel opens from a chevron, set apart from the + that adds a field. The grid sizes it.
 type ToggleIconProps = { fontSize?: SvgIconProps["fontSize"]; className?: string };
@@ -908,510 +192,104 @@ const CollapseIcon = ({ fontSize, className }: ToggleIconProps) => (
   <KeyboardArrowDown fontSize={fontSize} className={className} />
 );
 
-/** A column's header: an icon for what the column holds, then its name. */
-function HeaderLabel({ icon: Icon, label }: { icon: typeof Title; label: string }) {
-  return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
-      <Icon aria-hidden sx={{ fontSize: 16, color: "text.secondary" }} />
-      <Typography variant="inherit" noWrap sx={{ fontWeight: 500 }}>
-        {label}
-      </Typography>
-    </Box>
-  );
-}
+const DetailsContext = createContext<TrackTableEditing["renderDetails"]>(() => null);
 
-const headerLabel = (icon: typeof Title, label: string) => () => (
-  <HeaderLabel icon={icon} label={label} />
-);
+const detailPanel = ({ row }: { row: TrackTableRow }) => <DetailPanel id={row.id} />;
+const detailPanelHeight = () => "auto" as const;
 
-/**
- * A cell that edits in place: its value, and while the pointer is over the cell or it has focus,
- * a pencil that starts editing it, as a double click or Enter does.
- */
-function EditableCell({ params, children }: { params: CellParams; children?: ReactNode }) {
-  const apiRef = useGridApiContext();
-  const { id, field, colDef, row, formattedValue, isEditable, cellMode } = params;
-  const text =
-    typeof formattedValue === "string" || typeof formattedValue === "number" ? formattedValue : "";
-  return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, width: 1, minWidth: 0 }}>
-      <Box
-        sx={{
-          flexGrow: 1,
-          minWidth: 0,
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-        }}
-      >
-        {children === undefined ? text : children}
-      </Box>
-      {isEditable && cellMode === "view" && (
-        <IconButton
-          className="track-table-edit"
-          size="small"
-          // For the pointer only: the grid's keys reach the cell, and Enter edits it, so the
-          // pencil stays out of the tab order and out of what a screen reader says of each cell.
-          tabIndex={-1}
-          aria-hidden
-          label={`Edit ${colDef.headerName ?? field} of ${row.title}`}
-          onClick={() => apiRef.current.startCellEditMode({ id, field })}
-        >
-          <EditOutlined sx={{ fontSize: 16 }} />
-        </IconButton>
-      )}
-    </Box>
-  );
-}
-
-// A dropdown cell's outlined box, which its list opens from: at rest, and while it's open.
-const selectBoxSx = { height: 28, borderRadius: 1, font: "inherit" } as const;
-
-/** A cell chosen from a list: its value in a dropdown's outline, whose click opens the list. */
-function SelectCell({
-  params,
-  label,
-  color,
-}: {
-  params: CellParams;
-  label: string;
-  color?: string;
-}) {
-  const apiRef = useGridApiContext();
-  const { id, field, isEditable } = params;
-  if (!isEditable)
-    return (
-      <Typography variant="inherit" noWrap color={color}>
-        {label}
-      </Typography>
-    );
-  return (
-    <ButtonBase
-      // The grid's keys reach the cell, and Enter edits it.
-      tabIndex={-1}
-      aria-haspopup="listbox"
-      onClick={() => apiRef.current.startCellEditMode({ id, field })}
-      sx={{
-        ...selectBoxSx,
-        maxWidth: 1,
-        pl: 1,
-        pr: 0.25,
-        gap: 0.25,
-        border: 1,
-        borderColor: "divider",
-        "&:hover": { borderColor: "text.secondary" },
-      }}
-    >
-      <Typography variant="inherit" noWrap color={color}>
-        {label}
-      </Typography>
-      <ArrowDropDown fontSize="small" sx={{ color: "action.active" }} />
-    </ButtonBase>
-  );
-}
-
-/**
- * The grid's dropdown editor, drawn as the cell's box at rest so its list opens from that box,
- * which saves a choice once it's made, not once the cell is left.
- */
-function SelectEditCell(props: GridEditSingleSelectCellProps) {
-  const apiRef = useGridApiContext();
-  const { id, field } = props;
-  return (
-    <GridEditSingleSelectCell
-      {...props}
-      fullWidth={false}
-      material={{
-        sx: {
-          ...selectBoxSx,
-          "& .MuiSelect-select": { py: 0, pl: 1, pr: "22px !important", minHeight: 0 },
-          "& .MuiSelect-icon": { right: 2, fontSize: 20, color: "action.active" },
-          "& .MuiOutlinedInput-notchedOutline, &.Mui-focused .MuiOutlinedInput-notchedOutline": {
-            borderWidth: 1,
-            borderColor: "text.secondary",
-          },
-        },
-      }}
-      onValueChange={() => {
-        // The grid sets the value chosen once this returns, then the cell can stop editing.
-        setTimeout(() => {
-          if (apiRef.current.getCellMode(id, field) === "edit")
-            apiRef.current.stopCellEditMode({ id, field });
-        });
-      }}
-    />
-  );
-}
-
-/** The header icon for a metadata field, by how its values are read. */
-const fieldIcons: Record<ColumnKind, typeof Title> = {
-  text: Title,
-  number: Numbers,
-  boolean: CheckBoxOutlined,
-  category: ArrowDropDownCircleOutlined,
+/** Above its rows, the column headers' height, which the selection bar covers. */
+const heights = {
+  dense: { rowHeight: 40, columnHeaderHeight: 44 },
+  standard: { rowHeight: 52, columnHeaderHeight: 56 },
 };
+/** The width of the column that opens a row's panel, beside the checkboxes unless tracks are grouped. */
+const toggleWidth = 50;
 
-/** How a field's column reads its values: as its kind, or as a category, text listed to filter by. */
-type ColumnKind = FieldKind | "category";
+/** The columns pinned at the right, where the table has them. */
+const pinnedColumns = { right: ["inSession", actionsField] };
 
-type ColumnOptions = {
-  rows: readonly TrackTableRow[];
-  fields: readonly TableField[];
-  /** The kinds filtered columns keep, by column. */
-  kept: ReadonlyMap<string, ColumnKind>;
-  disabled: boolean;
-  onRemove: (ids: readonly string[]) => void;
-  /** Opens the color swatches for a row, from its cell. */
-  setColor: (choice: ColorChoice) => void;
-  /** Opens a methylC row's channel colors, from its cell. */
-  setChannels: (choice: ChannelChoice) => void;
-  /** Opens the form that adds a field, from the last column's header. */
-  setAdding: (anchor: HTMLElement) => void;
-};
+/** The columns that aren't a track's details: its name, and those that act on it. */
+const fixedColumns = new Set<string>([
+  GRID_CHECKBOX_SELECTION_COL_DEF.field,
+  GRID_DETAIL_PANEL_TOGGLE_FIELD,
+  actionsField,
+]);
 
 /**
- * A metadata field's column, read as its kind: a category's lists its values to filter by. `kept`
- * is whether text is a category while the column is filtered, whatever its values.
+ * The columns the Columns panel lists: a track's details, less those `grouping` uses, which stay
+ * hidden while their values label the groups.
  */
-function fieldColumnDef(
-  { name, kind }: TableField,
-  rows: readonly TrackTableRow[],
-  kept: ColumnKind | undefined,
-  disabled: boolean,
-): GridColDef<TrackTableRow> {
-  const values =
-    kind === "text"
-      ? metadataColumn(
-          name,
-          rows.flatMap(({ metadata }) => {
-            const value = metadata[name];
-            return value === undefined || value === null ? [] : [value];
-          }),
-          kept === "category" || kept === "text" ? kept : undefined,
-        ).values
-      : undefined;
-  const column: GridColDef<TrackTableRow> = {
-    field: fieldColumn(name),
-    headerName: name,
-    flex: 1,
-    minWidth: 130,
-    editable: !disabled,
-    display: "flex",
-    valueGetter: (_, row) => row.metadata[name] ?? undefined,
-    // Into the row's metadata, as the table shows it until the edit comes back in its rows.
-    valueSetter: (value, row) => ({
-      ...row,
-      metadata: { ...row.metadata, [name]: value as TrackMetadata[string] },
-    }),
-    renderHeader: headerLabel(fieldIcons[values ? "category" : kind], name),
-    renderCell: (params: CellParams) => <EditableCell params={params} />,
-  };
-  if (kind === "number")
-    return {
-      ...column,
-      type: "number",
-      align: "left",
-      headerAlign: "left",
-      pastedValueParser: pastedNumber,
-    };
-  if (kind === "boolean")
-    return {
-      ...column,
-      // A list, not a checkbox, so a cell can be emptied as any other can.
-      type: "singleSelect",
-      valueOptions: booleanOptions,
-      cellClassName: "track-table-select",
-      valueGetter: (_, row) => row.metadata[name] ?? "",
-      pastedValueParser: (value: string) =>
-        booleanOptions.find(({ label }) => sameText(label, value))?.value,
-      renderEditCell: (params) => <SelectEditCell {...params} />,
-      renderCell: (params: CellParams) => {
-        const value = params.row.metadata[name];
-        return typeof value === "boolean" ? (
-          <SelectCell params={params} label={value ? "True" : "False"} />
-        ) : (
-          <SelectCell params={params} label="—" color="text.secondary" />
-        );
-      },
-    };
-  if (!values) return column;
-  // A category filters by a list of its values, but takes any text typed or pasted in.
-  return {
-    ...column,
-    type: "singleSelect",
-    valueOptions: values,
-    pastedValueParser: (value: string) => value,
-    renderEditCell: (params) => <GridEditInputCell {...params} />,
-  };
+function togglableColumns(grouping: readonly string[]) {
+  const grouped = new Set(grouping);
+  return (columns: readonly GridColDef[]) =>
+    columns
+      .filter(
+        ({ field, hideable }) =>
+          hideable !== false && !fixedColumns.has(field) && !grouped.has(field),
+      )
+      .map(({ field }) => field);
 }
 
-// A true or false field's choices, the last of which empties it.
-const booleanOptions = [
-  { value: true, label: "True" },
-  { value: false, label: "False" },
-  { value: "", label: "No value" },
-];
+/** Whether two lists name the same rows. */
+function sameIds(a: readonly string[], b: readonly string[]) {
+  const named = new Set(b);
+  return a.length === b.length && a.every((id) => named.has(id));
+}
 
-const sameText = (a: string, b: string) => a.toLowerCase() === b.trim().toLowerCase();
-
-/**
- * The table's columns: the track's name, status, type, display, and color, a column per metadata
- * field, read as its kind, and its files, then one to remove each track, whose header adds a
- * field. Only that last column pins, at the right.
- */
-function tableColumns({
-  rows,
-  fields,
-  kept,
-  disabled,
-  onRemove,
-  setColor,
-  setChannels,
-  setAdding,
-}: ColumnOptions): GridColDef<TrackTableRow>[] {
-  const columns: GridColDef<TrackTableRow>[] = [
-    {
-      field: "title",
-      headerName: "Track name",
-      flex: 2,
-      minWidth: 200,
-      editable: !disabled,
-      hideable: false,
-      display: "flex",
-      renderHeader: headerLabel(Title, "Track name"),
-      renderCell: (params: CellParams) => <EditableCell params={params} />,
-    },
-    {
-      field: "status",
-      headerName: "Status",
-      width: 150,
-      editable: false,
-      display: "flex",
-      // Opens the row's panel, which says more.
-      cellClassName: "track-table-opens",
-      renderHeader: headerLabel(CheckCircleOutline, "Status"),
-      valueGetter: (_, row) =>
-        row.status.kind === "error" ? (statusLabels[row.status.code] ?? "Error") : row.status.kind,
-      renderCell: ({ row }) => <StatusCell status={row.status} />,
-    },
-    {
-      field: "type",
-      headerName: "Type",
-      width: 170,
-      display: "flex",
-      type: "singleSelect",
-      editable: !disabled,
-      cellClassName: "track-table-select",
-      valueOptions: urlTrackTypeSchema.options.map((value) => ({
-        value,
-        label: urlTrackTypeLabels[value],
-      })),
-      // By its ID or its name, as a table's Type column takes it.
-      pastedValueParser: (value: string) =>
-        urlTrackTypeSchema.options.find(
-          (type) => sameText(type, value) || sameText(urlTrackTypeLabels[type], value),
-        ),
-      renderHeader: headerLabel(ArrowDropDownCircleOutlined, "Type"),
-      renderEditCell: (params) => <SelectEditCell {...params} />,
-      renderCell: (params: CellParams) =>
-        params.row.type === undefined ? (
-          <SelectCell params={params} label="Choose a type" color="warning.main" />
-        ) : (
-          <SelectCell params={params} label={urlTrackTypeLabels[params.row.type]} />
-        ),
-    },
-    {
-      field: "display",
-      headerName: "Display",
-      width: 130,
-      display: "flex",
-      type: "singleSelect",
-      editable: !disabled,
-      cellClassName: "track-table-select",
-      // The grid asks without a row to filter, and to paste.
-      valueOptions: (params) => [...(params?.row?.displays ?? [])],
-      pastedValueParser: (value: string, row) =>
-        row.displays.find((display) => sameText(display, value)),
-      renderHeader: headerLabel(VisibilityOutlined, "Display"),
-      renderEditCell: (params) => <SelectEditCell {...params} />,
-      renderCell: (params: CellParams) => (
-        <SelectCell params={params} label={params.row.display ?? "—"} />
-      ),
-    },
-    {
-      field: "color",
-      headerName: "Color",
-      width: 130,
-      sortable: false,
-      display: "flex",
-      renderHeader: headerLabel(PaletteOutlined, "Color"),
-      renderCell: ({ row }) => {
-        const { colors } = row;
-        if (colors)
-          return (
-            <Button
-              size="small"
-              variant="ghost"
-              disabled={disabled}
-              aria-label={`Channel colors of ${row.title}`}
-              onClick={(event) => setChannels({ id: row.id, anchor: event.currentTarget })}
-              sx={{ minWidth: 0, gap: 0.5 }}
-            >
-              {methylCChannelSchema.options.map((channel) => (
-                <ColorDot key={channel} color={colors[channel]} size={12} />
-              ))}
-            </Button>
-          );
-        if (row.color === undefined)
-          return (
-            <Typography variant="inherit" color="text.secondary">
-              —
-            </Typography>
-          );
-        return (
-          <Button
-            size="small"
-            variant="ghost"
-            disabled={disabled}
-            aria-label={`Color of ${row.title}: ${row.color}`}
-            startIcon={<ColorDot color={row.color} size={12} />}
-            onClick={(event) =>
-              setColor({ ids: [row.id], anchor: event.currentTarget, color: row.color! })
-            }
-            sx={{ fontFamily: "monospace", textTransform: "uppercase", minWidth: 0 }}
-          >
-            {row.color}
-          </Button>
-        );
-      },
-    },
-    {
-      field: "height",
-      headerName: "Height",
-      width: 110,
-      display: "flex",
-      type: "number",
-      align: "left",
-      headerAlign: "left",
-      editable: !disabled,
-      pastedValueParser: pastedNumber,
-      renderHeader: headerLabel(HeightIcon, "Height"),
-      renderCell: (params: CellParams) =>
-        params.row.height === undefined ? (
-          <Typography
-            variant="inherit"
-            color="text.secondary"
-            title={
-              params.row.type === "bam" ? "A BAM track sizes itself from its sections" : undefined
-            }
-          >
-            —
-          </Typography>
-        ) : (
-          <EditableCell params={params} />
-        ),
-    },
-    ...fields.map((field) =>
-      fieldColumnDef(field, rows, kept.get(fieldColumn(field.name)), disabled),
-    ),
-    {
-      field: "source",
-      // Not "Source", which is a common metadata field.
-      headerName: "Files",
-      flex: 1,
-      minWidth: 160,
-      display: "flex",
-      // Opens the row's panel, which edits them.
-      cellClassName: "track-table-opens",
-      renderHeader: headerLabel(LinkIcon, "Files"),
-      renderCell: ({ row }) => (
-        <Typography variant="inherit" color="text.secondary" noWrap title={row.source}>
-          {row.source}
-        </Typography>
-      ),
-    },
-    {
-      field: "actions",
-      width: 56,
-      sortable: false,
-      filterable: false,
-      hideable: false,
-      disableColumnMenu: true,
-      resizable: false,
-      display: "flex",
-      align: "center",
-      headerAlign: "center",
-      renderHeader: () => (
-        <IconButton
-          size="small"
-          label="Add a field"
-          disabled={disabled}
-          onClick={(event) => setAdding(event.currentTarget)}
-        >
-          <Add fontSize="small" />
-        </IconButton>
-      ),
-      renderCell: ({ row }) => (
-        <IconButton
-          size="small"
-          label={`Remove ${row.title}`}
-          disabled={disabled}
-          onClick={() => onRemove([row.id])}
-        >
-          <DeleteOutline fontSize="small" />
-        </IconButton>
-      ),
-    },
-  ];
-  return columns.map((column) => ({ ...column, pinnable: column.field === "actions" }));
+/** The rows a selection model names, in row order. */
+function selectedIds(model: GridRowSelectionModel, rows: readonly { id: string }[]) {
+  return rows
+    .filter(({ id }) => (model.type === "include" ? model.ids.has(id) : !model.ids.has(id)))
+    .map(({ id }) => id);
 }
 
 /**
- * Tracks to review and edit, one per row, which stay in place whatever their status: each shows
- * whether it's checked and ready, or why it needs attention, and a filter shows only those that
- * do, keeping each in place while it's fixed. Titles, types, displays, and metadata edit in their cells, from a pencil or a dropdown, a
- * double click, or Enter, and a range copied from a spreadsheet can paste into them; the color
- * opens swatches; a row's panel, opened from its chevron, status, or files, holds every other
- * setting. Selected rows change together from the bar that takes the summary's place. A field's
- * column menu renames or removes it, and the last column's header adds one.
+ * Tracks, one per row, to select, sort, filter, and group from the column menus, where the page
+ * lets them group; a group's checkbox selects its tracks. The Collections page and the Add custom
+ * tracks dialog both show theirs in it.
  *
- * The table is as tall as its container lets it be, such as a dialog at its tallest.
+ * With `editing`, titles, types, displays, heights, and metadata edit in their cells, from a pencil
+ * or a dropdown, a double click, or Enter, and a range copied from a spreadsheet can paste into
+ * them; the color opens swatches; a row's panel, opened from its chevron, status, or files, holds
+ * every other setting. A field's column menu renames or removes it, and the last column's header
+ * adds one.
  */
 export function TrackTable({
+  label,
   rows,
+  allRows = rows,
   fields: givenFields,
-  onEdit,
-  onRemove,
-  onAddField,
-  onRenameField,
-  onRemoveField,
-  renderDetails,
-  disabled = false,
+  editing,
+  selectable = true,
+  selected,
+  onSelect,
+  selectionBar,
+  status = false,
+  sessionColumn,
+  renderActions,
+  initialGrouping,
+  groupedTrackLabel,
+  apiRef: givenApiRef,
+  panelAnchor,
+  dense = false,
+  empty,
 }: TrackTableProps) {
-  const apiRef = useGridApiRef();
-  const [selected, setSelected] = useState<readonly string[]>([]);
-  // The rows that have needed attention since the filter for them was turned on, which it keeps
-  // showing while they're fixed; undefined while every row shows.
-  const [attention, setAttention] = useState<ReadonlySet<string>>();
+  const ownApiRef = useGridApiRef();
+  const apiRef = givenApiRef ?? ownApiRef;
   const [color, setColor] = useState<ColorChoice>();
   const [channels, setChannels] = useState<ChannelChoice>();
   const [adding, setAdding] = useState<HTMLElement>();
   const [renaming, setRenaming] = useState<{ name: string; anchor: HTMLElement }>();
-  const failing = rows.filter(({ status }) => status.kind === "error").map(({ id }) => id);
-  const failed = failing.length;
-  const ready = rows.filter(({ status }) => status.kind === "ready").length;
-  const checking = rows.length - failed - ready;
-  const shown = attention
-    ? rows.filter(({ id, status }) => attention.has(id) || status.kind === "error")
-    : rows;
-  // The filter turns off once its rows are all removed, so none hide behind an empty table.
-  if (attention && shown.length === 0) setAttention(undefined);
-  else if (attention && failing.some((id) => !attention.has(id)))
-    setAttention(new Set([...attention, ...failing]));
-  const present = new Set(rows.map(({ id }) => id));
-  const chosen = selected.filter((id) => present.has(id));
   const channelRow = channels && rows.find(({ id }) => id === channels.id);
+  const editable = editing !== undefined;
 
+  const [grouping, setGrouping] = useState(() => (initialGrouping ?? []).map(fieldColumn));
+  const labels = shortTrackLabels(initialGrouping ?? [], groupedTrackLabel);
+  const leafField =
+    labels && grouping.length === 1 && grouping[0] === fieldColumn(labels.groupBy)
+      ? fieldColumn(labels.labelBy)
+      : "title";
+  const [visibility, setVisibility] = useColumnVisibility(grouping, leafField);
   const [kept, followFilters] = useFilteredKinds<ColumnKind>();
   const fields = useMemo(
     () =>
@@ -1423,14 +301,18 @@ export function TrackTable({
   );
   // The widths columns were dragged to, which new column definitions would otherwise reset.
   const [widths, setWidths] = useState<Readonly<Record<string, number>>>({});
+  // Built again only when what they show changes, as the grid processes every column again for
+  // new ones.
   const columns = useMemo(
     () =>
       tableColumns({
-        rows,
+        rows: allRows,
         fields,
         kept,
-        disabled,
-        onRemove,
+        editable,
+        status,
+        session: sessionColumn,
+        renderActions,
         setColor,
         setChannels,
         setAdding,
@@ -1439,208 +321,289 @@ export function TrackTable({
           ? column
           : { ...column, width: widths[column.field], flex: 0 },
       ),
-    [rows, fields, kept, disabled, onRemove, widths],
+    [allRows, fields, kept, editable, status, sessionColumn, renderActions, widths],
   );
 
+  const [selectionModel, select, restartSelection] = useGroupSelection(rows, selected, onSelect);
+  const onRenameColumn = useCallback(
+    (name: string, field: string) => {
+      const anchor = apiRef.current?.getColumnHeaderElement(field);
+      if (anchor) setRenaming({ name, anchor });
+    },
+    [apiRef],
+  );
+  const { rowHeight, columnHeaderHeight } = heights[dense ? "dense" : "standard"];
+
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 1, minHeight: 0, flex: "1 1 auto" }}>
-      {/* The selected rows' bar takes the summary's place, so the table stays put. */}
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, height: 40, flexShrink: 0 }}>
-        {chosen.length > 0 ? (
-          <BulkBar
-            ids={chosen}
-            rows={rows}
-            fields={fields}
-            disabled={disabled}
-            onEdit={onEdit}
-            onAddField={onAddField}
-            onRemove={(ids) => {
-              onRemove(ids);
-              setSelected([]);
-            }}
-            onClear={() => setSelected([])}
-          />
-        ) : (
-          <>
-            <Typography variant="body2" color="text.secondary" role="status">
-              {summary(rows.length, ready, failed, checking)}
-            </Typography>
-            {(attention || failed > 0) && (
-              <Button
-                size="small"
-                variant="ghost"
-                aria-pressed={attention !== undefined}
-                onClick={() => setAttention(attention ? undefined : new Set(failing))}
-                sx={{ ml: "auto" }}
-              >
-                {attention ? "Show all tracks" : `Needs attention only (${failed})`}
-              </Button>
-            )}
-          </>
-        )}
-      </Box>
-      {/* A tall start that shrinks to the room left, down to a floor below which the dialog scrolls. */}
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: "column",
-          flex: "1 1 auto",
-          height: "100vh",
-          minHeight: 320,
-        }}
-      >
+    <Box
+      sx={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        flexGrow: 1,
+        minHeight: 0,
+      }}
+    >
+      {selectionBar && (
+        // Over the column headers beside the select-all checkbox, which stays usable, and above
+        // the bottom border, which stays visible.
+        <Box
+          sx={{
+            position: "absolute",
+            top: 0,
+            left:
+              GRID_CHECKBOX_SELECTION_COL_DEF.width! +
+              (editable && grouping.length === 0 ? toggleWidth : 0),
+            right: 0,
+            height: columnHeaderHeight - 1,
+            zIndex: 50,
+            display: "flex",
+            alignItems: "center",
+            bgcolor: "background.default",
+          }}
+        >
+          {selectionBar}
+        </Box>
+      )}
+      <DetailsContext value={editing?.renderDetails ?? noDetails}>
         <DataGridPremium
+          // A new grouping gets a new grid, so its filters, sorting, and open groups start over.
+          // Regrouping in place lets MUI find a group's tracks in its previous row order, so
+          // checking a group can select tracks nobody chose.
+          key={JSON.stringify(grouping)}
           apiRef={apiRef}
-          aria-label="Tracks to add"
-          rows={shown}
+          aria-label={label}
+          rows={rows}
           columns={columns}
-          rowHeight={40}
-          columnHeaderHeight={44}
+          rowHeight={rowHeight}
+          columnHeaderHeight={columnHeaderHeight}
           hideFooter
           disableAggregation
           disablePivoting
-          disableRowGrouping
-          disableRowSelectionOnClick
+          // A dragged column would go back on the next regroup, which starts the grid over.
           disableColumnReorder
-          // The grid's own undo changes only the cells it shows, not the tracks, and takes Cmd+Z
-          // from the fields in a row's panel.
-          historyStackSize={0}
-          checkboxSelection
-          showCellVerticalBorder
-          showColumnVerticalBorder
-          pinnedColumns={{ right: ["actions"] }}
-          rowSelectionModel={{ type: "include", ids: new Set(chosen) }}
-          onRowSelectionModelChange={(model: GridRowSelectionModel) =>
-            setSelected(
-              shown
-                .filter(({ id }) =>
-                  model.type === "include" ? model.ids.has(id) : !model.ids.has(id),
-                )
-                .map(({ id }) => id),
-            )
+          disableRowGrouping={initialGrouping === undefined}
+          rowGroupingModel={grouping}
+          onRowGroupingModelChange={(next) => {
+            restartSelection();
+            // The columns grouped by so far show again.
+            setVisibility(visibility);
+            followFilters({ items: [] }, () => undefined);
+            setGrouping(next);
+          }}
+          groupingColDef={{
+            leafField,
+            flex: 2,
+            minWidth: 260,
+            hideable: false,
+            pinnable: false,
+          }}
+          pinnedColumns={pinnedColumns}
+          columnVisibilityModel={visibility}
+          onColumnVisibilityModelChange={setVisibility}
+          onColumnWidthChange={({ colDef, width }) =>
+            setWidths((current) => ({ ...current, [colDef.field]: width }))
           }
-          cellSelection
-          onFilterModelChange={(model) =>
+          checkboxSelection={selectable}
+          disableRowSelectionOnClick
+          rowSelectionModel={selectionModel}
+          onRowSelectionModelChange={select}
+          onFilterModelChange={(model) => {
+            // Rows a filter hides would stay selected, and actions would take them unseen.
+            if (selected.length > 0) onSelect([]);
             followFilters(model, (column) => {
               const field = fields.find(({ name }) => fieldColumn(name) === column);
               if (field?.kind !== "text") return field?.kind;
               const { type } = columns.find((each) => each.field === column) ?? {};
               return type === "singleSelect" ? "category" : "text";
-            })
-          }
-          onColumnWidthChange={({ colDef, width }) =>
-            setWidths((current) => ({ ...current, [colDef.field]: width }))
-          }
-          isCellEditable={({ field, row }) =>
-            field === "display"
-              ? row.displays.length > 0
-              : field !== "height" || row.height !== undefined
-          }
+            });
+          }}
+          // The grid's own undo changes only the cells it shows, not the tracks, and takes Cmd+Z
+          // from the fields in a row's panel.
+          historyStackSize={0}
+          cellSelection={editable}
+          showCellVerticalBorder={editable}
+          showColumnVerticalBorder={editable}
+          isCellEditable={({ field, row, rowNode }) => {
+            if (rowNode.type !== "leaf") return false;
+            if (field === "type") return row.types.length > 1;
+            if (field === "display") return row.displays.length > 1;
+            if (field === "height") return row.height !== undefined;
+            // In groups, the grouping column shows the names, which doesn't edit.
+            return field !== "title" || grouping.length === 0;
+          }}
           processRowUpdate={(next, previous) => {
             const edit = cellEdit(next, previous, fields);
             // The grid shows the row returned here a moment after this returns. The edit's own
             // rows come after it, so the grid shows them, and not the row as typed, once both have.
-            if (Object.keys(edit).length > 0) setTimeout(() => onEdit([previous.id], edit));
+            if (Object.keys(edit).length > 0)
+              setTimeout(() => editing?.onEdit([previous.id], edit));
             return next;
           }}
-          onCellClick={({ id, field }, event) => {
+          {...(editable && {
+            getDetailPanelContent: detailPanel,
+            getDetailPanelHeight: detailPanelHeight,
+          })}
+          onCellClick={({ id, field, rowNode }, event) => {
             // A double click's second click leaves the panel as its first set it.
             if ((field === "status" || field === "source") && event.detail <= 1)
-              apiRef.current?.toggleDetailPanel(id);
+              if (rowNode.type === "leaf") apiRef.current?.toggleDetailPanel(id);
           }}
-          getDetailPanelContent={({ row }) => <DetailPanel>{renderDetails(row.id)}</DetailPanel>}
-          getDetailPanelHeight={() => "auto"}
-          getRowClassName={({ row }) => `track-table-${row.status.kind}`}
-          slots={{
-            columnMenu: TableColumnMenu,
-            detailPanelExpandIcon: ExpandIcon,
-            detailPanelCollapseIcon: CollapseIcon,
-          }}
+          // A group's row has no track, and so no status.
+          getRowClassName={({ row }: { row: Partial<TrackTableRow> }) =>
+            `track-table-${row.status?.kind ?? "group"}`
+          }
+          slots={tableSlots}
           slotProps={{
-            columnMenu: {
-              onRename: (name: string, field: string) => {
-                const anchor = apiRef.current?.getColumnHeaderElement(field);
-                if (anchor) setRenaming({ name, anchor });
-              },
-              onRemove: onRemoveField,
-            } as Partial<GridColumnMenuProps>,
+            ...(panelAnchor !== undefined && { panel: { target: panelAnchor } }),
+            columnsManagement: { getTogglableColumns: togglableColumns(grouping) },
+            columnMenu: (editing && {
+              onRename: onRenameColumn,
+              onRemove: editing.onRemoveField,
+            }) as Partial<GridColumnMenuProps> | undefined,
           }}
-          localeText={{ noRowsLabel: "No tracks to add" }}
-          sx={(theme) => ({
-            // A row's panel scrolls with the table, so it can stay in view as the columns do.
-            "& .MuiDataGrid-detailPanel": { overflow: "visible" },
-            "& .track-table-error": { bgcolor: alpha(theme.palette.error.main, 0.06) },
-            "& .track-table-error:hover": { bgcolor: alpha(theme.palette.error.main, 0.1) },
-            "& .track-table-opens": { cursor: "pointer" },
-            // A dropdown cell's editor stays where its box was, without the editing cell's shadow.
-            "& .MuiDataGrid-cell.track-table-select.MuiDataGrid-cell--editing": {
-              px: "10px",
-              alignItems: "center",
-              boxShadow: "none",
-              bgcolor: "transparent",
-              "& .MuiFormControl-root": { minWidth: 0, maxWidth: 1 },
-              "& .MuiInputBase-root": { height: 28 },
-            },
-            // A cell's pencil shows while the pointer is over it or it has focus, and always on
-            // a touch screen.
-            "& .track-table-edit": {
-              opacity: 0,
-              transition: theme.transitions.create("opacity", {
-                duration: theme.transitions.duration.shortest,
-              }),
-            },
-            "& .MuiDataGrid-cell:hover .track-table-edit, & .MuiDataGrid-cell:focus-within .track-table-edit":
-              { opacity: 1 },
-            "@media (hover: none)": { "& .track-table-edit": { opacity: 1 } },
-          })}
+          // The In session column filters by yes or no.
+          localeText={{ noRowsLabel: empty, filterValueTrue: "Yes", filterValueFalse: "No" }}
+          sx={dense ? tableSx : pageTableSx}
         />
-      </Box>
-      <ColorPopover
-        choice={color}
-        onPick={(picked) => {
-          if (!color) return;
-          onEdit(color.ids, { color: picked });
-          setColor({ ...color, color: picked });
-        }}
-        onClose={() => setColor(undefined)}
-      />
-      <ChannelColorsPopover
-        anchor={channelRow ? channels.anchor : undefined}
-        colors={channelRow?.colors}
-        onPick={(channel, picked) => {
-          if (channelRow?.colors)
-            onEdit([channelRow.id], { colors: { ...channelRow.colors, [channel]: picked } });
-        }}
-        onClose={() => setChannels(undefined)}
-      />
-      <FieldPopover
-        anchor={adding}
-        title="Add a field"
-        kinds
-        confirmLabel="Add field"
-        onConfirm={onAddField}
-        onClose={() => setAdding(undefined)}
-      />
-      <FieldPopover
-        anchor={renaming?.anchor}
-        title={`Rename ${renaming?.name ?? "field"}`}
-        initialName={renaming?.name}
-        confirmLabel="Rename"
-        onConfirm={(name) => (renaming ? onRenameField(renaming.name, name) : undefined)}
-        onClose={() => setRenaming(undefined)}
-      />
+      </DetailsContext>
+      {editing && (
+        <>
+          <ColorPopover
+            choice={color}
+            onPick={(picked) => {
+              if (!color) return;
+              editing.onEdit(color.ids, { color: picked });
+              setColor({ ...color, color: picked });
+            }}
+            onClose={() => setColor(undefined)}
+          />
+          <ChannelColorsPopover
+            anchor={channelRow ? channels.anchor : undefined}
+            colors={channelRow?.colors}
+            onPick={(channel, picked) => {
+              if (channelRow?.colors)
+                editing.onEdit([channelRow.id], {
+                  colors: { ...channelRow.colors, [channel]: picked },
+                });
+            }}
+            onClose={() => setChannels(undefined)}
+          />
+          <FieldPopover
+            anchor={adding}
+            title="Add a field"
+            kinds
+            confirmLabel="Add field"
+            onConfirm={editing.onAddField}
+            onClose={() => setAdding(undefined)}
+          />
+          <FieldPopover
+            anchor={renaming?.anchor}
+            title={`Rename ${renaming?.name ?? "field"}`}
+            initialName={renaming?.name}
+            confirmLabel="Rename"
+            onConfirm={(name) =>
+              renaming ? editing.onRenameField(renaming.name, name) : undefined
+            }
+            onClose={() => setRenaming(undefined)}
+          />
+        </>
+      )}
     </Box>
   );
 }
 
-const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+const noDetails = () => null;
 
-/** "7 tracks · 5 ready · 2 need attention", leaving out what's none. */
-function summary(total: number, ready: number, failed: number, checking: number) {
-  return [
-    counted(total, "track"),
-    ...(checking > 0 ? [`${checking} checking`] : []),
-    ...(ready > 0 ? [`${ready} ready`] : []),
-    ...(failed > 0 ? [`${failed} ${failed === 1 ? "needs" : "need"} attention`] : []),
-  ].join(" · ");
+const tableSlots = {
+  columnMenu: TableColumnMenu,
+  detailPanelExpandIcon: ExpandIcon,
+  detailPanelCollapseIcon: CollapseIcon,
+};
+
+const tableSx = (theme: Theme) => ({
+  // A row's panel scrolls with the table, so it can stay in view as the columns do.
+  "& .MuiDataGrid-detailPanel": { overflow: "visible" },
+  // A group has no panel to open.
+  "& .track-table-group .MuiDataGrid-detailPanelToggleCell": { visibility: "hidden" },
+  "& .track-table-error": { bgcolor: alpha(theme.palette.error.main, 0.06) },
+  "& .track-table-error:hover": { bgcolor: alpha(theme.palette.error.main, 0.1) },
+  [`& .${opensClass}`]: { cursor: "pointer" },
+  // A dropdown cell's editor stays where its box was, without the editing cell's shadow.
+  [`& .MuiDataGrid-cell.${selectClass}.MuiDataGrid-cell--editing`]: {
+    px: "10px",
+    alignItems: "center",
+    boxShadow: "none",
+    bgcolor: "transparent",
+    "& .MuiFormControl-root": { minWidth: 0, maxWidth: 1 },
+    "& .MuiInputBase-root": { height: 28 },
+  },
+  // A cell's pencil shows while the pointer is over it or it has focus, and always on a touch
+  // screen.
+  [`& .${pencilClass}`]: {
+    opacity: 0,
+    transition: theme.transitions.create("opacity", {
+      duration: theme.transitions.duration.shortest,
+    }),
+  },
+  [`& .MuiDataGrid-cell:hover .${pencilClass}, & .MuiDataGrid-cell:focus-within .${pencilClass}`]: {
+    opacity: 1,
+  },
+  "@media (hover: none)": { [`& .${pencilClass}`]: { opacity: 1 } },
+});
+const pageTableSx = (theme: Theme) => ({ border: 0, ...tableSx(theme) });
+
+/**
+ * Which columns show: those someone showed or hid, over the grouped ones, whose values label the
+ * groups instead, under a column that names each track by its `leafField`. A column grouped by shows
+ * again once it isn't, and so does one that named the tracks.
+ */
+function useColumnVisibility(grouping: readonly string[], leafField: string) {
+  const [chosen, setChosen] = useState<GridColumnVisibilityModel>({});
+  const visibility = useMemo(
+    () => ({
+      ...(leafField !== "title" && { [leafField]: false }),
+      ...chosen,
+      ...Object.fromEntries(grouping.map((field) => [field, false])),
+      title: grouping.length === 0,
+    }),
+    [chosen, grouping, leafField],
+  );
+  const choose = useCallback(
+    // The grid's model hides the grouped columns and the one naming the tracks, which nobody chose.
+    (model: GridColumnVisibilityModel) =>
+      setChosen((current) => {
+        const next = { ...model, ...Object.fromEntries(grouping.map((field) => [field, true])) };
+        if (leafField !== "title" && !model[leafField] && current[leafField] === undefined)
+          delete next[leafField];
+        return next;
+      }),
+    [grouping, leafField],
+  );
+  return [visibility, choose] as const;
+}
+
+/**
+ * The grid's own selection, which adds the groups whose tracks are all selected, so their
+ * checkboxes show it. It stands while it selects the page's tracks. Otherwise, as when the page
+ * clears the selection or the grid regroups, the grid gets the tracks and adds the groups again.
+ */
+function useGroupSelection(
+  rows: readonly TrackTableRow[],
+  selected: readonly string[],
+  onSelect: (ids: string[]) => void,
+) {
+  const [own, setOwn] = useState<{ model: GridRowSelectionModel; tracks: readonly string[] }>();
+  const tracksModel = useMemo<GridRowSelectionModel>(
+    () => ({ type: "include", ids: new Set(selected) }),
+    [selected],
+  );
+  const model = own && sameIds(own.tracks, selected) ? own.model : tracksModel;
+  const select = (next: GridRowSelectionModel) => {
+    const tracks = selectedIds(next, rows);
+    setOwn({ model: next, tracks });
+    // Only a change of tracks goes to the page, or adding groups would answer it every time.
+    if (!sameIds(tracks, selected)) onSelect(tracks);
+  };
+  return [model, select, () => setOwn(undefined)] as const;
 }

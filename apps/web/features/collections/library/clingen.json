@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "clingen",
+  "label": "ClinGen",
+  "description": "ClinGen dosage sensitivity, gene–disease validity, and variant curation specifications from UCSC hg38.",
+  "tracks": [
+    {
+      "type": "clingen",
+      "base": {
+        "id": "clinGenHaplo",
+        "title": "ClinGen Haploinsufficiency",
+        "display": "dense",
+        "height": 18,
+        "color": "#000000"
+      },
+      "config": {
+        "dataset": "clinGenHaplo",
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/bbi/clinGen/clinGenHaplo.bb"
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    },
+    {
+      "type": "clingen",
+      "base": {
+        "id": "clinGenTriplo",
+        "title": "ClinGen Triplosensitivity",
+        "display": "dense",
+        "height": 18,
+        "color": "#000000"
+      },
+      "config": {
+        "dataset": "clinGenTriplo",
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/bbi/clinGen/clinGenTriplo.bb"
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    },
+    {
+      "type": "clingen",
+      "base": {
+        "id": "clinGenGeneDisease",
+        "title": "ClinGen Gene–Disease Validity",
+        "display": "dense",
+        "height": 18,
+        "color": "#000000"
+      },
+      "config": {
+        "dataset": "clinGenGeneDisease",
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/bbi/clinGen/clinGenGeneDisease.bb"
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    },
+    {
+      "type": "clingen",
+      "base": {
+        "id": "clinGenCspec",
+        "title": "ClinGen VCEP Specifications",
+        "display": "dense",
+        "height": 18,
+        "color": "#000000"
+      },
+      "config": {
+        "dataset": "clinGenCspec",
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/hg38/bbi/clinGen/clinGenCspec.bb"
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    }
+  ]
+}

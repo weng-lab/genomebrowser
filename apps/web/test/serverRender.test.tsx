@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
 
 it("renders the session switcher on the server", () => {
   const html = renderToString(
-    <SessionProvider>
+    <SessionProvider addStartingTracks={async () => {}}>
       <SessionSwitcher onAllSessions={() => {}} />
     </SessionProvider>,
   );

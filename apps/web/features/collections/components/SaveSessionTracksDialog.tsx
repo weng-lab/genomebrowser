@@ -2,6 +2,7 @@
 
 import CreateNewFolderOutlined from "@mui/icons-material/CreateNewFolderOutlined";
 import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { useState } from "react";
 import { useStore } from "zustand";
@@ -11,7 +12,7 @@ import { ModalDialog } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
 import { useCollections } from "../CollectionsProvider";
-import { defaultCollectionName, type NewTrack } from "../schema";
+import type { NewTrack } from "../schema";
 import { entryFromTrack } from "../trackEntry";
 import { trackFile } from "../trackFile";
 
@@ -22,8 +23,8 @@ type SaveSessionTracksDialogProps = {
 };
 
 /**
- * Saves copies of the open session's tracks to a collection: an existing one, the default
- * collection, or a new one. Tracks without a file, such as the ruler, are left out.
+ * Saves copies of the open session's tracks to a collection: one of the user's, below its tracks or
+ * in place of them, or a new one. Tracks without a file, such as the ruler, are left out.
  */
 export function SaveSessionTracksDialog({
   open,
@@ -39,21 +40,25 @@ export function SaveSessionTracksDialog({
 }
 
 const newTarget = "new";
-const defaultTarget = "default";
 
 function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "open">) {
   const collections = useCollections((state) => state.collections);
   const createCollection = useCollections((state) => state.createCollection);
   const addTracks = useCollections((state) => state.addTracks);
+  const replaceTracks = useCollections((state) => state.replaceTracks);
   const all = useStore(trackStore, (state) => state.tracks);
   const tracks = all.filter((track) => trackFile(track) !== undefined);
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
-  const existingDefault = collections.find(({ isDefault }) => isDefault);
-  const [target, setTarget] = useState(existingDefault?.id ?? defaultTarget);
+  const [target, setTarget] = useState(
+    () => collections.find(({ builtIn }) => builtIn === "customTracks")?.id ?? newTarget,
+  );
+  const [replacing, setReplacing] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const chosen = tracks.filter(({ base }) => !unchecked.has(base.id));
   const naming = target === newTarget;
+  // How many tracks the collection holds, which the new ones can replace.
+  const held = collections.find(({ id }) => id === target)?.tracks.length ?? 0;
 
   const save = async () => {
     const copies = chosen.map((track): NewTrack => ({ entry: entryFromTrack(track) }));
@@ -62,7 +67,7 @@ function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "o
     try {
       saved = naming
         ? (await createCollection(name.trim(), copies)) !== undefined
-        : await addTracks(target === defaultTarget ? undefined : target, copies);
+        : await (replacing && held > 0 ? replaceTracks : addTracks)(target, copies);
     } finally {
       setSaving(false);
     }
@@ -70,10 +75,6 @@ function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "o
   };
 
   const options = [
-    // Kept while chosen, as saving makes the default collection before the dialog closes.
-    ...(!existingDefault || target === defaultTarget
-      ? [{ value: defaultTarget, label: defaultCollectionName }]
-      : []),
     ...collections.map(({ id, name: collectionName }) => ({ value: id, label: collectionName })),
     {
       value: newTarget,
@@ -96,7 +97,31 @@ function SaveForm({ trackStore, onClose }: Omit<SaveSessionTracksDialogProps, "o
       }}
       onCancel={onClose}
     >
-      <SelectField label="Collection" value={target} options={options} onChange={setTarget} />
+      <SelectField
+        label="Collection"
+        value={target}
+        options={options}
+        onChange={(value) => {
+          setTarget(value);
+          // Replacing was chosen for the other collection's tracks.
+          setReplacing(false);
+        }}
+      />
+      {held > 0 && (
+        <Stack>
+          <CheckboxField
+            label="Replace the tracks already there"
+            checked={replacing}
+            onChange={setReplacing}
+          />
+          {replacing && (
+            <Typography variant="body2" color="text.secondary">
+              {held === 1 ? "The track there goes" : `The ${held} tracks there go`} to Recently
+              deleted.
+            </Typography>
+          )}
+        </Stack>
+      )}
       {naming && (
         <TextField
           label="Collection name"

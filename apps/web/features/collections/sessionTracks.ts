@@ -187,8 +187,8 @@ function takeBack(
 /**
  * Add removed tracks back to the session that had them, while it is open, at the bottom: where
  * they were, their track sets, and whether they were hidden aren't restored. A track whose file
- * the session shows again, such as one added since, stays out, so no file shows twice. Returns
- * what to report.
+ * the session shows again, such as one added since, stays out, as when adding. Returns what to
+ * report.
  */
 function putBack(
   { trackStore, signal, isLocked }: OpenSession,
@@ -232,11 +232,11 @@ export function addLabel(
   return { label: `Add ${adding} to session${already}`, disabled: false };
 }
 
-/** The remove button's label for a plan, counting the rows' files the session shows. */
+/** The remove button's label for a plan, counting the session tracks it takes. */
 export function removeLabel(
-  { files }: RemovePlan,
+  { tracks }: RemovePlan,
   locked = false,
 ): { label: string; disabled: boolean } {
   if (locked) return { label: lockedLabel, disabled: true };
-  return { label: `Remove ${files} from session`, disabled: files === 0 };
+  return { label: `Remove ${tracks} from session`, disabled: tracks === 0 };
 }

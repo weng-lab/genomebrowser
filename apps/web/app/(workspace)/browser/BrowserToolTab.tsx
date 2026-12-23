@@ -8,11 +8,12 @@ import type { SessionStores } from "../../../features/browser/assemblies";
 
 /**
  * The content of a browser tool's right panel tab: `children`, given the open session's
- * stores, padded and scrolling within the panel. The browser page offers tool tabs only while
+ * stores, padded and scrolling within the panel unless it lays itself out. The browser page offers tool tabs only while
  * a session is open and closes them when it changes, so one is open whenever they show.
  */
 export function BrowserToolTab({
   changesSession = false,
+  padded = true,
   children,
 }: {
   /**
@@ -20,12 +21,25 @@ export function BrowserToolTab({
    * The right panel itself stays usable then, so Stop keeps working.
    */
   changesSession?: boolean;
+  /**
+   * Pads the content and scrolls it as a whole. A tool that lays out its own padding and
+   * scrolling, such as a list under a fixed header, turns it off and fills the tab instead.
+   */
+  padded?: boolean;
   children: (stores: SessionStores) => ReactNode;
 }) {
   const stores = useSession((session) => session.active?.stores);
   if (!stores) return null;
   const content = (
-    <Box sx={{ p: 2, flex: 1, minHeight: 0, overflow: "auto" }}>{children(stores)}</Box>
+    <Box
+      sx={
+        padded
+          ? { p: 2, flex: 1, minHeight: 0, overflow: "auto" }
+          : { display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }
+      }
+    >
+      {children(stores)}
+    </Box>
   );
   if (!changesSession) return content;
   return (

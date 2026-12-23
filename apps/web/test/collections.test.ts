@@ -1,23 +1,28 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createCollections,
   purgeCollectionsTrash,
+  type Collections,
 } from "../features/collections/server/collections";
 import { collectionTracksTable, collectionsTable } from "../features/collections/server/table";
 import { maxTrackMetadataBytes } from "../features/browser/trackMetadata";
 import {
-  defaultCollectionName,
   entryBytes,
   maxAccountTrackBytes,
   maxCollections,
   maxCollectionTrackBytes,
   maxCollectionTracks,
+  maxDefaultTracks,
   maxTracksPerRequest,
+  type BuiltIn,
+  type TrackChange,
+  type TrackEdit,
   type TrackEntry,
 } from "../features/collections/schema";
 import { readLibraryCollection } from "../features/collections/library";
+import { trackChange } from "../features/collections/trackChanges";
 import { createTestDatabase, testServerUrl } from "./sessionFixtures";
 
 // Real PostgreSQL with the committed migrations; see sessionFixtures.ts.
@@ -37,6 +42,13 @@ const entry = (title: string, color = "#2266aa"): TrackEntry => ({
   metadata: { Assay: "DNase-seq" },
 });
 const track = (title: string) => ({ entry: entry(title) });
+const edit = (trackId: string, change: TrackChange): TrackEdit => ({ trackId, change });
+/** The user's collections but the built-in ones, which every listing includes. */
+const own = async (user: Collections) =>
+  (await user.list("hg38")).collections.filter(({ builtIn }) => builtIn === null);
+const builtIn = async (user: Collections, which: BuiltIn) =>
+  (await user.list("hg38")).collections.find((each) => each.builtIn === which)!;
+const startingTitles = ["GENCODE 50 basic", "Human cCREs"];
 const titles = (tracks: { entry: TrackEntry }[]) => tracks.map(({ entry }) => entry.base.title);
 
 describe.skipIf(!testServerUrl)("collections", () => {
@@ -67,7 +79,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       assembly: "hg38",
       name: "Liver study",
-      isDefault: false,
+      builtIn: null,
       tracks: [
         { id: expect.stringMatching(/^[0-9a-f-]{36}$/), entry: entry("Liver") },
         { id: expect.stringMatching(/^[0-9a-f-]{36}$/), entry: entry("Kidney") },
@@ -75,7 +87,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
       createdAt: expect.any(Date),
       updatedAt: expect.any(Date),
     });
-    expect(await alice().list("hg38")).toEqual({ collections: [study] });
+    expect(await own(alice())).toEqual([study]);
   });
 
   it("holds tracks by value: the same file twice is two tracks, and an edit changes one", async () => {
@@ -88,54 +100,332 @@ describe.skipIf(!testServerUrl)("collections", () => {
     const { added } = await alice().addTracks(first.id, { tracks: [track("Liver")] });
     await alice().copyTracks(first.id, { to: second.id, trackIds: [first.tracks[0].id] });
 
-    const edited = await alice().editTrack(first.id, first.tracks[0].id, {
-      entry: entry("Liver", "#cc0000"),
+    const edited = await alice().editTracks(first.id, {
+      edits: [edit(first.tracks[0].id, { base: { color: "#cc0000" } })],
     });
 
     expect(edited.tracks).toEqual([
       { id: first.tracks[0].id, entry: entry("Liver", "#cc0000") },
       { id: added[0], entry: entry("Liver") },
     ]);
-    const [, copy] = (await alice().list("hg38")).collections;
+    const [, copy] = await own(alice());
     expect(copy.tracks).toEqual([{ id: expect.any(String), entry: entry("Liver") }]);
     expect(copy.tracks[0].id).not.toBe(first.tracks[0].id);
   });
 
+  it("changes only the fields an edit names, on every track it names, at once or not at all", async () => {
+    const study = await alice().create({
+      assembly: "hg38",
+      name: "Study",
+      tracks: [track("Liver"), track("Kidney"), track("Heart")],
+    });
+    const [liver, kidney, heart] = study.tracks;
+
+    // A field renamed on two tracks, one also changing type, as another tab colors the first.
+    await alice().editTracks(study.id, {
+      edits: [edit(liver.id, { base: { color: "#cc0000" } })],
+    });
+    const { tracks } = await alice().editTracks(study.id, {
+      edits: [
+        edit(kidney.id, {
+          type: "dynseq",
+          base: { title: "Kidney scores" },
+          config: { set: { twoBitUrl: "https://example.org/hg38.2bit" } },
+          metadata: { set: { Method: "DNase-seq" }, remove: ["Assay"] },
+        }),
+        edit(liver.id, { metadata: { set: { Method: "DNase-seq" }, remove: ["Assay"] } }),
+      ],
+    });
+
+    const metadata = { Method: "DNase-seq" };
+    expect(tracks).toEqual([
+      { id: liver.id, entry: { ...entry("Liver", "#cc0000"), metadata } },
+      {
+        id: kidney.id,
+        entry: {
+          type: "dynseq",
+          base: { ...entry("Kidney").base, title: "Kidney scores" },
+          config: { ...entry("Kidney").config, twoBitUrl: "https://example.org/hg38.2bit" },
+          metadata,
+        },
+      },
+      heart,
+    ]);
+
+    // One refused edit keeps the rest from being saved.
+    await expect(
+      alice().editTracks(study.id, {
+        edits: [
+          edit(heart.id, { base: { height: 99 } }),
+          edit(liver.id, { metadata: { set: { Notes: "x".repeat(maxTrackMetadataBytes) } } }),
+        ],
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect((await own(alice()))[0].tracks).toEqual(tracks);
+  });
+
+  it("keeps what one tab set in a group of settings when another saves, then undoes, the setting beside it", async () => {
+    const coverage = { show: true, height: 60, graph: "bars" };
+    const reads = (changed: Partial<typeof coverage> = {}): TrackEntry => ({
+      ...entry("Reads"),
+      type: "bam",
+      config: { url: "https://example.org/reads.bam", coverage: { ...coverage, ...changed } },
+    });
+    const study = await alice().create({
+      assembly: "hg38",
+      name: "Study",
+      tracks: [{ entry: reads() }],
+    });
+    // Each change is made from the track as its tab shows it, without the other tab's.
+    const save = async (before: TrackEntry, after: TrackEntry) => {
+      const edits = [edit(study.tracks[0].id, trackChange(before, after)!)];
+      return (await alice().editTracks(study.id, { edits })).tracks[0].entry;
+    };
+
+    await save(reads(), reads({ graph: "line" }));
+    expect(await save(reads(), reads({ height: 80 }))).toEqual(
+      reads({ graph: "line", height: 80 }),
+    );
+    expect(await save(reads({ height: 80 }), reads())).toEqual(reads({ graph: "line" }));
+  });
+
+  it("keeps an edit to a track stored as the old layered signal type", async () => {
+    const { id, tracks } = await alice().create({
+      assembly: "hg38",
+      name: "Study",
+      tracks: [track("Conservation")],
+    });
+    const { base, metadata } = entry("Conservation");
+    const primary = { id: "phyloP", label: "phyloP", color: "#2266aa" };
+    const sources = [{ ...primary, url: "https://example.org/old.bw" }];
+    // The API stores the current type, so only an older version of the app could have left this.
+    await db
+      .update(collectionTracksTable)
+      .set({
+        entry: { type: "bigwig-signal", base, metadata, config: { assembly: "hg38", sources } },
+      })
+      .where(eq(collectionTracksTable.id, tracks[0].id));
+
+    const edited = await alice().editTracks(id, {
+      edits: [edit(tracks[0].id, { config: { set: { url: "https://example.org/new.bw" } } })],
+    });
+    expect(edited.tracks[0].entry).toEqual({
+      ...entry("Conservation"),
+      config: {
+        url: "https://example.org/new.bw",
+        signal: { assembly: "hg38", primary, overlays: [] },
+      },
+    });
+  });
+
+  it("edits every track of a full collection in one request", async () => {
+    const titled = (from: number, length: number) =>
+      Array.from({ length }, (_, index) => track(`Track ${from + index}`));
+    const { id } = await alice().create({ assembly: "hg38", name: "Full", tracks: titled(0, 200) });
+    await alice().addTracks(id, { tracks: titled(200, 200) });
+    const { collection } = await alice().addTracks(id, { tracks: titled(400, 100) });
+    expect(collection.tracks).toHaveLength(maxCollectionTracks);
+
+    const { tracks } = await alice().editTracks(id, {
+      edits: collection.tracks.map((each) => edit(each.id, { base: { height: 20 } })),
+    });
+    expect(tracks.map((each) => each.entry.base)).toEqual(
+      collection.tracks.map((each) => ({ ...each.entry.base, height: 20 })),
+    );
+    // The size of each track, which the account's limit counts, follows the edit.
+    const [{ held }] = await db
+      .select({ held: sql<number>`sum(bytes)`.mapWith(Number) })
+      .from(collectionTracksTable);
+    expect(held).toBe(tracks.reduce((sum, each) => sum + entryBytes(each.entry), 0));
+  });
+
   it("saves a copy of a Library track like any other track, keeping no link to the Library", async () => {
     const [library] = (await readLibraryCollection("encode-aggregate-signals")).tracks;
-    // As the Collections page sends a Library row copied to a new or the default collection.
+    // As the Collections page sends a Library row copied to a new collection or one of the user's.
     const copy = { entry: library.entry };
 
     const created = await alice().create({ assembly: "hg38", name: "Copies", tracks: [copy] });
-    const { collection: saved } = await alice().saveTracks({ assembly: "hg38", tracks: [copy] });
+    const customTracks = await builtIn(alice(), "customTracks");
+    const { collection: saved } = await alice().addTracks(customTracks.id, { tracks: [copy] });
 
     for (const { tracks } of [created, saved])
       expect(tracks).toEqual([{ id: expect.any(String), entry: library.entry }]);
   });
 
-  it("saves to one default collection per assembly, made on first use, kept through a rename, and never deleted", async () => {
-    const [one, two] = await Promise.all([
-      alice().saveTracks({ assembly: "hg38", tracks: [track("Liver")] }),
-      alice().saveTracks({ assembly: "hg38", tracks: [track("Kidney")] }),
-    ]);
-    expect(one.collection.id).toBe(two.collection.id);
-    expect(two.collection).toMatchObject({ name: defaultCollectionName, isDefault: true });
+  describe("built-in collections", () => {
+    it("makes one of each on the first listing, however many come at once, and never again", async () => {
+      await alice().create({ assembly: "hg38", name: "Study" });
+      // Open the pool's connections first, or the first listing is done before the others connect.
+      await Promise.all(Array.from({ length: 8 }, () => db.execute(sql`select pg_sleep(0.1)`)));
+      const listings = await Promise.all(
+        Array.from({ length: 4 }, async () => (await alice().list("hg38")).collections),
+      );
+      for (const collections of listings) {
+        expect(collections).toEqual(listings[0]);
+        expect(
+          collections.map(({ name, builtIn, tracks }) => [name, builtIn, titles(tracks)]),
+        ).toEqual(
+          expect.arrayContaining([
+            ["Study", null, []],
+            ["My custom tracks", "customTracks", []],
+            ["Default tracks", "defaultTracks", startingTitles],
+          ]),
+        );
+        expect(collections).toHaveLength(3);
+      }
 
-    await alice().rename(one.collection.id, { name: "Inbox" });
-    const renamed = await alice().saveTracks({ assembly: "hg38", tracks: [track("Heart")] });
-    expect(renamed.collection).toMatchObject({ id: one.collection.id, name: "Inbox" });
-    expect(titles(renamed.collection.tracks).toSorted()).toEqual(["Heart", "Kidney", "Liver"]);
-
-    const mouse = await alice().saveTracks({ assembly: "mm10", tracks: [track("Mouse")] });
-    expect(mouse.collection.id).not.toBe(one.collection.id);
-
-    await expect(alice().remove(one.collection.id)).rejects.toMatchObject({
-      code: "INVALID_INPUT",
+      // Emptied, it stays empty.
+      const { id, tracks } = await builtIn(alice(), "defaultTracks");
+      await alice().removeTracks(id, { trackIds: tracks.map((each) => each.id) });
+      expect(await builtIn(alice(), "defaultTracks")).toMatchObject({ id, tracks: [] });
+      // Bob's are his own.
+      expect(titles((await builtIn(bob(), "defaultTracks")).tracks)).toEqual(startingTitles);
     });
-    expect((await alice().list("hg38")).collections).toMatchObject([
-      { id: one.collection.id, isDefault: true },
-    ]);
-    expect((await alice().trash("hg38")).collections).toEqual([]);
+
+    it("makes none for an assembly the app doesn't support, as a request can name any", async () => {
+      expect(await alice().list("made-up")).toEqual({ collections: [] });
+      expect(await alice().list("constructor")).toEqual({ collections: [] });
+      expect(await db.select().from(collectionsTable)).toEqual([]);
+    });
+
+    it("keeps updated_at at created_at until someone changes Default tracks, so a migration can tell", async () => {
+      const unchanged = async () =>
+        db
+          .select({ owner: collectionsTable.owner })
+          .from(collectionsTable)
+          .where(
+            sql`${collectionsTable.startsSessions} and ${collectionsTable.updatedAt} = ${collectionsTable.createdAt}`,
+          );
+      const { id, tracks } = await builtIn(alice(), "defaultTracks");
+      await bob().list("hg38");
+      expect(await unchanged()).toHaveLength(2);
+
+      await alice().editTracks(id, { edits: [edit(tracks[0].id, { base: { height: 20 } })] });
+      expect(await unchanged()).toEqual([{ owner: "user_bob" }]);
+    });
+
+    it("refuses to rename or delete either", async () => {
+      for (const which of ["customTracks", "defaultTracks"] as const) {
+        const { id, name } = await builtIn(alice(), which);
+        await expect(alice().rename(id, { name: "Inbox" })).rejects.toMatchObject({
+          code: "INVALID_INPUT",
+          message: `${name} can't be renamed.`,
+        });
+        await expect(alice().remove(id)).rejects.toMatchObject({
+          code: "INVALID_INPUT",
+          message: `${name} can't be deleted.`,
+        });
+        expect(await builtIn(alice(), which)).toMatchObject({ id, name });
+      }
+      expect((await alice().trash("hg38")).collections).toEqual([]);
+    });
+
+    it("brings back one that an older app version sharing the database deleted", async () => {
+      const { id } = await builtIn(alice(), "defaultTracks");
+      await db
+        .update(collectionsTable)
+        .set({ deletedAt: new Date() })
+        .where(eq(collectionsTable.id, id));
+
+      expect(await builtIn(alice(), "defaultTracks")).toMatchObject({ id });
+      expect(titles((await builtIn(alice(), "defaultTracks")).tracks)).toEqual(startingTitles);
+    });
+
+    it("keeps their names whatever an older app version sharing the database stored", async () => {
+      // As that version makes the default collection, which its user can also rename.
+      await db.insert(collectionsTable).values({
+        owner: "user_alice",
+        assembly: "hg38",
+        name: "Default collection",
+        isDefault: true,
+      });
+      const { id, name } = await builtIn(alice(), "customTracks");
+      expect(name).toBe("My custom tracks");
+
+      const { collection, added } = await alice().addTracks(id, { tracks: [track("Liver")] });
+      expect(collection.name).toBe("My custom tracks");
+      await alice().removeTracks(id, { trackIds: added });
+      expect((await alice().trash("hg38")).tracks).toMatchObject([
+        { collectionName: "My custom tracks" },
+      ]);
+    });
+
+    it("holds in Default tracks only what a new session has room for, however tracks arrive", async () => {
+      const { id, tracks } = await builtIn(alice(), "defaultTracks");
+      const batch = (length: number) =>
+        Array.from({ length }, (_, index) => track(`Track ${index}`));
+      const { collection: full } = await alice().addTracks(id, {
+        tracks: batch(maxDefaultTracks - tracks.length),
+      });
+      expect(full.tracks).toHaveLength(maxDefaultTracks);
+      const study = await alice().create({
+        assembly: "hg38",
+        name: "Study",
+        tracks: [track("Liver")],
+      });
+      const trackIds = [study.tracks[0].id];
+
+      const refused = {
+        code: "LIMIT",
+        message:
+          "Default tracks holds at most 49. 49 leaves room for 0, not 1. A new session holds 50 tracks, counting the ruler.",
+      };
+      await expect(alice().addTracks(id, { tracks: [track("Liver")] })).rejects.toMatchObject(
+        refused,
+      );
+      await expect(alice().copyTracks(study.id, { to: id, trackIds })).rejects.toMatchObject(
+        refused,
+      );
+      await expect(alice().moveTracks(study.id, { to: id, trackIds })).rejects.toMatchObject(
+        refused,
+      );
+      await alice().removeTracks(id, { trackIds: [full.tracks[0].id] });
+      await alice().addTracks(id, { tracks: [track("Instead")] });
+      await expect(alice().restore({ trackIds: [full.tracks[0].id] })).rejects.toMatchObject(
+        refused,
+      );
+      await expect(
+        alice().replaceTracks(id, { tracks: batch(maxDefaultTracks + 1) }),
+      ).rejects.toMatchObject({ code: "LIMIT" });
+      // Refused whole: the tracks it would have replaced are still there.
+      expect((await builtIn(alice(), "defaultTracks")).tracks).toHaveLength(maxDefaultTracks);
+    });
+  });
+
+  it("replaces a collection's tracks, counting only the new ones, and undoes it, restoring them in their order", async () => {
+    const { id, tracks } = await builtIn(alice(), "defaultTracks");
+    const fill = Array.from({ length: maxDefaultTracks }, (_, index) => track(`Track ${index}`));
+
+    const { collection, added, replaced } = await alice().replaceTracks(id, { tracks: fill });
+    expect(collection.tracks.map((each) => each.id)).toEqual(added);
+    expect(titles(collection.tracks)).toEqual(titles(fill));
+    expect(replaced.toSorted()).toEqual(tracks.map((each) => each.id).toSorted());
+    expect((await alice().trash("hg38")).tracks.map((each) => each.id)).toEqual(
+      tracks.map((each) => each.id),
+    );
+
+    // The new ones go for good.
+    expect((await alice().undoReplace(id, { added, replaced })).tracks).toEqual(tracks);
+    expect((await builtIn(alice(), "defaultTracks")).tracks).toEqual(tracks);
+    expect(await alice().trash("hg38")).toEqual({ collections: [], tracks: [] });
+  });
+
+  it("undoes none of a replacement when tracks added since leave the old ones no room", async () => {
+    const { id, tracks } = await builtIn(alice(), "defaultTracks");
+    const { added, replaced } = await alice().replaceTracks(id, { tracks: [track("Liver")] });
+    // As an agent can. With the new track gone, there's room for one of the two old ones.
+    const since = Array.from({ length: maxDefaultTracks - 1 }, (_, index) =>
+      track(`Track ${index}`),
+    );
+    const { collection: full } = await alice().addTracks(id, { tracks: since });
+
+    await expect(alice().undoReplace(id, { added, replaced })).rejects.toMatchObject({
+      code: "LIMIT",
+    });
+    expect((await builtIn(alice(), "defaultTracks")).tracks).toEqual(full.tracks);
+    expect((await alice().trash("hg38")).tracks.map((each) => each.id).toSorted()).toEqual(
+      tracks.map((each) => each.id).toSorted(),
+    );
   });
 
   it("copies and moves tracks to the end of another collection; a move keeps their IDs", async () => {
@@ -191,7 +481,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
     expect(titles(removed.collection.tracks)).toEqual(["Kidney"]);
 
     await alice().remove(study.id);
-    expect((await alice().list("hg38")).collections.map(({ name }) => name)).toEqual(["Other"]);
+    expect((await own(alice())).map(({ name }) => name)).toEqual(["Other"]);
     // The collection waits with the track it still held; Liver, removed before, goes with it.
     expect(await alice().trash("hg38")).toEqual({
       collections: [
@@ -215,21 +505,23 @@ describe.skipIf(!testServerUrl)("collections", () => {
       () => bob().rename(mine.id, { name: "Taken" }),
       () => bob().remove(mine.id),
       () => bob().addTracks(mine.id, { tracks: [track("Kidney")] }),
-      () => bob().editTrack(mine.id, liver, { entry: entry("Taken") }),
+      () => bob().replaceTracks(mine.id, { tracks: [track("Kidney")] }),
+      () => bob().undoReplace(mine.id, { added: [liver], replaced: [] }),
+      () => bob().editTracks(mine.id, { edits: [edit(liver, { base: { title: "Taken" } })] }),
       () => bob().removeTracks(mine.id, { trackIds: [liver] }),
       () => bob().copyTracks(mine.id, { to: other.id, trackIds: [liver] }),
       () => bob().moveTracks(other.id, { to: mine.id, trackIds: [liver] }),
     ]) {
       await expect(attempt()).rejects.toMatchObject({ code: "NOT_FOUND" });
     }
-    expect((await alice().list("hg38")).collections).toEqual([mine]);
+    expect(await own(alice())).toEqual([mine]);
   });
 
   it("refuses collections and tracks past the limits", async () => {
     const batch = Array.from({ length: maxTracksPerRequest }, (_, index) => track(`T${index}`));
     const full = await alice().create({ assembly: "hg38", name: "Full", tracks: batch });
-    while ((await alice().list("hg38")).collections[0].tracks.length < maxCollectionTracks) {
-      const room = maxCollectionTracks - (await alice().list("hg38")).collections[0].tracks.length;
+    while ((await own(alice()))[0].tracks.length < maxCollectionTracks) {
+      const room = maxCollectionTracks - (await own(alice()))[0].tracks.length;
       await alice().addTracks(full.id, { tracks: batch.slice(0, room) });
     }
     await expect(alice().addTracks(full.id, { tracks: [track("One more")] })).rejects.toMatchObject(
@@ -242,9 +534,8 @@ describe.skipIf(!testServerUrl)("collections", () => {
     await expect(alice().create({ assembly: "hg38", name: "One more" })).rejects.toMatchObject({
       code: "LIMIT",
     });
-    await expect(
-      alice().saveTracks({ assembly: "hg38", tracks: [track("Liver")] }),
-    ).rejects.toMatchObject({ code: "LIMIT" });
+    // The built-in collections aren't among those an account may keep, so it still gets them.
+    expect((await alice().list("hg38")).collections).toHaveLength(maxCollections + 2);
   });
 
   it("refuses tracks bigger than a session takes, however they arrive", async () => {
@@ -269,13 +560,23 @@ describe.skipIf(!testServerUrl)("collections", () => {
       alice().addTracks(study.id, { tracks: [{ entry: longUrl }] }),
     ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     await expect(
-      alice().saveTracks({ assembly: "hg38", tracks: [{ entry: notes }] }),
+      alice().replaceTracks(study.id, { tracks: [{ entry: notes }] }),
     ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     await expect(
-      alice().editTrack(study.id, study.tracks[0].id, { entry: longUrl }),
+      alice().editTracks(study.id, {
+        edits: [edit(study.tracks[0].id, { config: { set: longUrl.config } })],
+      }),
     ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      alice().editTracks(study.id, {
+        edits: [edit(study.tracks[0].id, { metadata: { set: notes.metadata } })],
+      }),
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      message: expect.stringContaining("metadata"),
+    });
 
-    const { collections } = await alice().list("hg38");
+    const collections = await own(alice());
     expect(collections.map(({ name, tracks }) => [name, titles(tracks)])).toEqual([
       ["Study", ["Liver"]],
     ]);
@@ -294,16 +595,20 @@ describe.skipIf(!testServerUrl)("collections", () => {
     const many = (prefix: string, length: number) =>
       Array.from({ length }, (_, index) => largest(`${prefix}${index}`));
 
-    // 499 of the largest tracks, a 1 KB one, and a 5 KB one leave 14 KB of room.
+    // 499 of the largest tracks, a 1 KB one, and 5 KB with the starting Default tracks, which
+    // count too, leave 14 KB of room.
+    const starting = (await builtIn(alice(), "defaultTracks")).tracks
+      .map(({ entry }) => entryBytes(entry))
+      .reduce((sum, each) => sum + each, 0);
     expect(maxAccountTrackBytes).toBe(500 * maxCollectionTrackBytes);
     const first = await alice().create({ assembly: "hg38", name: "First", tracks: many("A", 200) });
     await alice().addTracks(first.id, { tracks: [...many("B", 199), sized("Small", 1_000)] });
     const second = await alice().create({
       assembly: "hg38",
       name: "Second",
-      tracks: [...many("C", 100), sized("Filler", 5_000)],
+      tracks: [...many("C", 100), sized("Filler", 5_000 - starting)],
     });
-    const [held] = (await alice().list("hg38")).collections;
+    const [held] = await own(alice());
     const small = held.tracks.find(({ entry }) => entry.base.title === "Small")!;
 
     const over = sized("Over", 14_001);
@@ -312,35 +617,38 @@ describe.skipIf(!testServerUrl)("collections", () => {
     await expect(
       alice().create({ assembly: "hg38", name: "Third", tracks: [over] }),
     ).rejects.toMatchObject(refused);
-    await expect(alice().saveTracks({ assembly: "hg38", tracks: [over] })).rejects.toMatchObject(
+    // What it replaces waits in Recently deleted, where it still counts.
+    await expect(alice().replaceTracks(second.id, { tracks: [over] })).rejects.toMatchObject(
       refused,
     );
     await expect(
       alice().copyTracks(first.id, { to: second.id, trackIds: [held.tracks[0].id] }),
     ).rejects.toMatchObject(refused);
-    await expect(alice().editTrack(first.id, small.id, largest("Small"))).rejects.toMatchObject(
-      refused,
-    );
+    await expect(
+      alice().editTracks(first.id, {
+        edits: [edit(small.id, { config: { set: largest("Small").entry.config } })],
+      }),
+    ).rejects.toMatchObject(refused);
 
     // A move adds no bytes, a track that just fits is kept, and other accounts have their own room.
     await alice().moveTracks(first.id, { to: second.id, trackIds: [held.tracks[0].id] });
     await alice().addTracks(second.id, { tracks: [sized("Fits", 14_000)] });
     await bob().create({ assembly: "hg38", name: "Bob's", tracks: [largest("Bob")] });
 
-    const { collections } = await alice().list("hg38");
+    const collections = await own(alice());
     expect(collections.map(({ name, tracks }) => [name, tracks.length])).toEqual([
       ["First", 399],
       ["Second", 103],
     ]);
     const bytes = collections.flatMap(({ tracks }) => tracks.map(({ entry }) => entryBytes(entry)));
-    expect(bytes.reduce((sum, each) => sum + each, 0)).toBe(maxAccountTrackBytes);
+    expect(bytes.reduce((sum, each) => sum + each, starting)).toBe(maxAccountTrackBytes);
   });
 
   it("rejects signed-out requests", async () => {
     await expect(as(null).list("hg38")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
-    await expect(
-      as(null).saveTracks({ assembly: "hg38", tracks: [track("Liver")] }),
-    ).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    await expect(as(null).create({ assembly: "hg38", name: "Study" })).rejects.toMatchObject({
+      code: "UNAUTHENTICATED",
+    });
   });
   describe("Recently deleted", () => {
     /** Mark what `ids` name as deleted `days` ago, as if time had passed. */
@@ -371,7 +679,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
       const [liver, kidney] = study.tracks;
       await alice().removeTracks(study.id, { trackIds: [liver.id] });
 
-      expect(titles((await alice().list("hg38")).collections[0].tracks)).toEqual(["Kidney"]);
+      expect(titles((await own(alice()))[0].tracks)).toEqual(["Kidney"]);
       expect(await alice().trash("hg38")).toMatchObject({
         collections: [],
         tracks: [
@@ -379,7 +687,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
         ],
       });
       for (const attempt of [
-        () => alice().editTrack(study.id, liver.id, { entry: entry("Edited") }),
+        () => alice().editTracks(study.id, { edits: [edit(liver.id, { base: { height: 20 } })] }),
         () => alice().copyTracks(study.id, { to: other.id, trackIds: [liver.id] }),
         () => alice().moveTracks(study.id, { to: other.id, trackIds: [liver.id] }),
       ])
@@ -391,13 +699,13 @@ describe.skipIf(!testServerUrl)("collections", () => {
         () => alice().rename(study.id, { name: "Gone" }),
         () => alice().remove(study.id),
         () => alice().addTracks(study.id, { tracks: [track("Lung")] }),
-        () => alice().editTrack(study.id, kidney.id, { entry: entry("Edited") }),
+        () => alice().editTracks(study.id, { edits: [edit(kidney.id, { base: { height: 20 } })] }),
         () => alice().copyTracks(other.id, { to: study.id, trackIds: [] }),
       ])
         await expect(attempt()).rejects.toMatchObject({
           code: expect.stringMatching(/NOT_FOUND|INVALID_INPUT/),
         });
-      expect((await alice().list("hg38")).collections.map(({ name }) => name)).toEqual(["Other"]);
+      expect((await own(alice())).map(({ name }) => name)).toEqual(["Other"]);
       // Bob sees none of it.
       expect(await bob().trash("hg38")).toEqual({ collections: [], tracks: [] });
     });
@@ -419,7 +727,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
       // Kidney, removed on its own, still waits, and comes back to its place.
       expect((await alice().trash("hg38")).tracks.map(({ id }) => id)).toEqual([kidney.id]);
       await alice().restore({ trackIds: [kidney.id] });
-      expect((await alice().list("hg38")).collections[0].tracks.map(({ id }) => id)).toEqual([
+      expect((await own(alice()))[0].tracks.map(({ id }) => id)).toEqual([
         liver.id,
         kidney.id,
         heart.id,
@@ -428,7 +736,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
       // Bob can't restore Alice's.
       await alice().remove(study.id);
       expect(await bob().restore({ collectionIds: [study.id] })).toEqual({ collections: [] });
-      expect((await alice().list("hg38")).collections).toEqual([]);
+      expect(await own(alice())).toEqual([]);
     });
 
     it("counts deleted collections toward the account's limit until they're deleted forever", async () => {
@@ -444,7 +752,7 @@ describe.skipIf(!testServerUrl)("collections", () => {
       // Deleting forever only what's deleted: a live collection named too stays.
       await alice().deleteForever({ collectionIds: [made[0].id, made[1].id] });
       await bob().deleteForever({ collectionIds: [made[2].id] });
-      expect((await alice().list("hg38")).collections).toHaveLength(maxCollections - 1);
+      expect(await own(alice())).toHaveLength(maxCollections - 1);
       await expect(alice().create({ assembly: "hg38", name: "One more" })).resolves.toMatchObject({
         name: "One more",
       });
@@ -488,9 +796,9 @@ describe.skipIf(!testServerUrl)("collections", () => {
 
       expect(await alice().emptyTrash("hg38")).toEqual({ collections: 1, tracks: 1 });
       expect(await alice().trash("hg38")).toEqual({ collections: [], tracks: [] });
-      expect(
-        (await alice().list("hg38")).collections.map(({ name, tracks }) => [name, tracks.length]),
-      ).toEqual([["Study", 1]]);
+      expect((await own(alice())).map(({ name, tracks }) => [name, tracks.length])).toEqual([
+        ["Study", 1],
+      ]);
       expect((await alice().trash("mm10")).collections).toHaveLength(1);
       expect((await bob().trash("hg38")).collections).toHaveLength(1);
     });

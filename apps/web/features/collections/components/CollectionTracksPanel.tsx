@@ -36,7 +36,7 @@ import {
   type SessionTracks,
 } from "../sessionTracks";
 import type { LibrarySearch } from "../librarySearch";
-import { markInSession, searchTracks, trackRow, type TrackRow } from "../views";
+import { markInSession, searchTracks, shortTrackLabels, trackRow, type TrackRow } from "../views";
 import { AddTracksDialog } from "./AddTracksDialog";
 import {
   PanelCardSkeleton,
@@ -215,6 +215,8 @@ function saveBlocked(
   status: CollectionsState["status"],
 ) {
   if (status === "signed-out") return "Sign in to save tracks to a collection";
+  if (status === "unavailable") return "Your collections couldn’t be loaded";
+  if (status !== "ready") return "Loading your collections";
   if (!session) return "Open a session to save its tracks";
   if (tracks && tracks.files.size === 0) return "The session has no tracks to save";
   return undefined;
@@ -345,32 +347,44 @@ function usePanelLists({
   const shelves: Shelf[] = groups.map((shelf) => ({
     id: shelf.id,
     name: shelf.name,
-    collections: shelf.collections.map(({ id, name, description, trackCount }) => {
-      const loadable = fitsSession(trackCount);
-      const hit = searching ? hits.get(id) : undefined;
-      const path = viewPath({ kind: "libraryCollection", id });
-      const common = {
-        id: `library:${id}`,
-        name,
-        description,
-        count: trackCount,
-        session: shared,
-        // Only a collection small enough to list loads its file here; the search reads the big ones.
-        load: loadable ? async () => (await loadLibrary([id]))?.map(trackRow) : undefined,
-        // One found by its name alone would show none of its tracks searched there.
-        href: hit ? link(path) : path,
-      };
-      if (hit) {
-        const rows = hit.tracks && markInSession(hit.tracks.map(trackRow), shared?.files);
-        return { ...common, rows, matches: rows, found: hit.matches, listed: rows !== undefined };
-      }
-      const loaded = loadable ? library[id] : undefined;
-      const rows =
-        loaded?.status === "ready"
-          ? markInSession(loaded.tracks.map(trackRow), shared?.files)
-          : undefined;
-      return { ...common, rows, matches: rows, status: loaded?.status, listed: loadable };
-    }),
+    collections: shelf.collections.map(
+      ({ id, name, description, trackCount, groupedTrackLabel }) => {
+        const loadable = fitsSession(trackCount);
+        const hit = searching ? hits.get(id) : undefined;
+        const path = viewPath({ kind: "libraryCollection", id });
+        const common = {
+          id: `library:${id}`,
+          name,
+          description,
+          count: trackCount,
+          session: shared,
+          // Only a collection small enough to list loads its file here; the search reads the big ones.
+          load: loadable ? async () => (await loadLibrary([id]))?.map(trackRow) : undefined,
+          // One found by its name alone would show none of its tracks searched there.
+          href: hit ? link(path) : path,
+        };
+        if (hit) {
+          const rows = hit.tracks && markInSession(hit.tracks.map(trackRow), shared?.files);
+          return { ...common, rows, matches: rows, found: hit.matches, listed: rows !== undefined };
+        }
+        const loaded = loadable ? library[id] : undefined;
+        const rows =
+          loaded?.status === "ready"
+            ? markInSession(loaded.tracks.map(trackRow), shared?.files)
+            : undefined;
+        return {
+          ...common,
+          rows,
+          matches: rows,
+          status: loaded?.status,
+          listed: loadable,
+          trackGroups:
+            loaded?.status === "ready"
+              ? shortTrackLabels(loaded.grouping, groupedTrackLabel)
+              : undefined,
+        };
+      },
+    ),
   }));
   // A search shows the collections it finds tracks in, and Library collections it finds by name,
   // as they were.
@@ -495,8 +509,6 @@ function MineTab({ lists, card, onTab, onClear }: TabProps) {
     );
   if (searching && mine.length === 0)
     return <NoMatches lists={lists} tab="mine" onTab={onTab} onClear={onClear} />;
-  if (mine.length === 0)
-    return <PanelMessage message="No collections yet. Save the session’s tracks to start one." />;
   return <CardList>{mine.map(card)}</CardList>;
 }
 

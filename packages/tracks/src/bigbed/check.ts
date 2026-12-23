@@ -3,7 +3,7 @@ import { checkBedSchemaColumns, readBigBedHeader } from "../shared/bigBedFileChe
 import type { TrackFileCheckOptions } from "../shared/fileChecks";
 
 // The presets made only of standard BED columns, widest first.
-const standardPresets = ["bed9", "bed6", "bed5", "bed4", "bed3"] as const;
+export const standardPresets = ["bed9", "bed6", "bed5", "bed4", "bed3"] as const;
 
 /**
  * Checks that a URL serves a BigBed file this track can read, by reading its header. Without a

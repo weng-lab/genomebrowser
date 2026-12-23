@@ -1,13 +1,19 @@
 import "server-only";
 import { readJsonBody } from "../../../platform/server/readJsonBody";
+import { ccreZScoresQuery } from "../ccreActivity";
+import { geneExpressionQuery } from "../geneExpression";
+import { ensemblGeneId, isCcreAccession } from "../screenSearch";
 
-/** The lab's GraphQL gateway, which the browser's gene, SNP, and cCRE search reads. */
+/**
+ * The lab's GraphQL gateway, which the browser's gene, SNP, and cCRE search reads, as do the
+ * SCREEN plots in a feature's details.
+ */
 export const screenGraphqlEndpoint = "https://screen.api.wenglab.org/graphql";
 
-/** Searches are small queries; anything larger is refused. */
+/** Lookups are small queries; anything larger is refused. */
 const maxQueryBytes = 16 * 1024;
 
-/** How long the gateway has to answer a search before the relay gives up on it. */
+/** How long the gateway has to answer a lookup before the relay gives up on it. */
 const gatewayTimeoutMs = 10_000;
 
 /**
@@ -99,23 +105,28 @@ const lookups: Record<string, Lookup> = {
   Genes: { query: geneQuery, variables: geneVariables },
   suggestions: { query: snpQuery, variables: snpVariables },
   cCREAutocompleteQuery: { query: ccreQuery, variables: ccreVariables },
+  // A cCRE's z-scores in every biosample, for how its details plot SCREEN's classes.
+  CcreZScores: { query: ccreZScoresQuery, variables: ccreZScoresVariables },
+  // A gene's TPM in every RNA-seq experiment, for how its details plot its expression by tissue.
+  GeneExpression: { query: geneExpressionQuery, variables: geneExpressionVariables },
 };
 
 type ScreenGraphqlOptions = {
-  /** Returns whether the caller is signed in. Only signed-in users may relay searches. */
+  /** Returns whether the caller is signed in. Only signed-in users may relay lookups. */
   isSignedIn: () => Promise<boolean>;
-  /** The gateway's key, kept on the server. Without one, every search is refused. */
+  /** The gateway's key, kept on the server. Without one, every lookup is refused. */
   apiKey: string | undefined;
   fetch?: typeof globalThis.fetch;
 };
 
 /**
- * Relays signed-in users' gene, SNP, and cCRE searches to the lab's gateway with the app's key,
- * so the key never reaches the page and the gateway cannot be used through the app without an
- * account. Only those lookups are relayed, with checked variables; the gateway's reply passes
- * through unchanged.
+ * Relays signed-in users' gene, SNP, and cCRE searches, and the lookups behind a feature's SCREEN
+ * plots, to the lab's gateway with the app's key, so the key never reaches the page and the
+ * gateway cannot be used through the app without an account. Only those lookups are relayed,
+ * with checked variables; the gateway's successful replies pass through unchanged, and any other
+ * reply is a 502.
  */
-const refused = "Only gene, SNP, and cCRE search is available";
+const refused = "Only gene, SNP, and cCRE lookups are available";
 
 export function createScreenGraphql({
   isSignedIn,
@@ -153,6 +164,12 @@ export function createScreenGraphql({
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(gatewayTimeoutMs)]),
       });
     } catch {
+      return refuse(502, "Search is not available");
+    }
+    // Only the relay answers 503, for a missing key, so the page can tell that from the gateway
+    // being down.
+    if (!reply.ok) {
+      await reply.body?.cancel();
       return refuse(502, "Search is not available");
     }
     const contentType = reply.headers.get("content-type");
@@ -211,6 +228,22 @@ function ccreVariables(variables: Variables): Variables | undefined {
   if (includeiCREs !== undefined && typeof includeiCREs !== "boolean") return undefined;
   if (limit !== undefined && !isCount(limit, maxLimit)) return undefined;
   return { assembly, accession, accession_prefix, includeiCREs, limit };
+}
+
+/** The z-score lookup's variables: one cCRE by its whole accession, or undefined otherwise. */
+function ccreZScoresVariables(variables: Variables): Variables | undefined {
+  const { assembly, accession, ...rest } = variables;
+  if (Object.keys(rest).length > 0 || !isAssembly(assembly)) return undefined;
+  if (typeof accession !== "string" || !isCcreAccession(accession)) return undefined;
+  return { assembly, accession };
+}
+
+/** The expression lookup's variables: one gene by its Ensembl ID, unversioned, or undefined otherwise. */
+function geneExpressionVariables(variables: Variables): Variables | undefined {
+  const { assembly, gene_id, ...rest } = variables;
+  if (Object.keys(rest).length > 0 || !isAssembly(assembly)) return undefined;
+  if (typeof gene_id !== "string" || ensemblGeneId(gene_id) !== gene_id) return undefined;
+  return { assembly, gene_id };
 }
 
 const isAssembly = (value: unknown): value is string =>

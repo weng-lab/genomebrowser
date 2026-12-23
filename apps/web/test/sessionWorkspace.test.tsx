@@ -185,7 +185,18 @@ it("creates a session, saves edits, and keeps it open across workspace pages", a
   await vi.waitFor(() => expect(heading()).toBe("Promoter scan"));
   const [id] = server.stored.keys();
   expect(route.pathname()).toBe(`/browser/${id}`);
-  expect(server.stored.get(id)).toMatchObject({ name: "Promoter scan", snapshot: defaults() });
+  // Its Default tracks are copies, with IDs of their own.
+  const starting = defaults();
+  expect(server.stored.get(id)).toMatchObject({
+    name: "Promoter scan",
+    snapshot: {
+      ...starting,
+      tracks: starting.tracks.map((track) => ({
+        ...track,
+        base: { ...track.base, id: track.type === "ruler" ? "ruler" : expect.any(String) },
+      })),
+    },
+  });
   expect(newSessionForm()).toBeNull();
   await openSessions();
   expect(sessionNames()).toEqual(["Promoter scan"]);
@@ -209,6 +220,97 @@ it("creates a session, saves edits, and keeps it open across workspace pages", a
   // Panel children that reset per session must not share a key.
   expect(errors.mock.calls.flat().join("\n")).not.toContain("same key");
 }, 15_000);
+
+/** Create a session from the menu beside the title, keeping the form's name and assembly. */
+async function createSession() {
+  await openSessions();
+  await click(menuItem("New session"));
+  await click(withText('form[aria-label="New session"] button', "Create"));
+}
+const storedTitles = () =>
+  [...server.stored.values()].map(({ snapshot: { tracks } }) =>
+    tracks.map(({ base }) => base.title),
+  );
+
+it("starts each session with the ruler, then the user's Default tracks as they are now", async () => {
+  await visit("/browser");
+  await createSession();
+  await vi.waitFor(() =>
+    expect(storedTitles()).toEqual([["Coordinates", "GENCODE 50 basic", "Human cCREs"]]),
+  );
+
+  // Another tab reorders the tracks and renames one, and adds a second track of its file. New
+  // sessions start with every track, both of that file's included.
+  server.collections = server.collections.map((collection) => {
+    if (collection.builtIn !== "defaultTracks") return collection;
+    const [genes, ccres] = collection.tracks;
+    const renamed = structuredClone(genes);
+    renamed.entry.base.title = "My genes";
+    return { ...collection, tracks: [ccres, renamed, { ...genes, id: crypto.randomUUID() }] };
+  });
+  await createSession();
+  await vi.waitFor(() =>
+    expect(storedTitles()).toEqual([
+      ["Coordinates", "GENCODE 50 basic", "Human cCREs"],
+      ["Coordinates", "Human cCREs", "My genes", "GENCODE 50 basic"],
+    ]),
+  );
+  const { tracks, pinnedTrackIds } = [...server.stored.values()][1].snapshot;
+  expect(pinnedTrackIds).toEqual([tracks[0].base.id]);
+  // The session's tracks are copies, with IDs of their own.
+  const collected = server.collections.flatMap((each) => each.tracks.map(({ id }) => id));
+  for (const { base } of tracks) expect(collected).not.toContain(base.id);
+
+  // Emptied, it stays empty, and leaves the ruler alone.
+  server.collections = server.collections.map((collection) => ({ ...collection, tracks: [] }));
+  await createSession();
+  await vi.waitFor(() => expect(storedTitles()[2]).toEqual(["Coordinates"]));
+});
+
+it("starts a session without the Default tracks it can't show, naming them", async () => {
+  await visit("/browser");
+  await createSession();
+  await vi.waitFor(() => expect(server.stored.size).toBe(1));
+
+  // One tab made the genes a BigBed track while another, still showing them as genes, set a
+  // display BigBed lacks. The server keeps both edits.
+  server.collections = server.collections.map((collection) => ({
+    ...collection,
+    tracks: collection.tracks.map((track) =>
+      track.entry.type === "gene"
+        ? {
+            ...track,
+            entry: {
+              type: "bigbed",
+              base: { ...track.entry.base, display: "full" },
+              config: { url: track.entry.config.url },
+            },
+          }
+        : track,
+    ),
+  }));
+  await createSession();
+  await vi.waitFor(() => expect(storedTitles()[1]).toEqual(["Coordinates", "Human cCREs"]));
+  const message =
+    "This session started without “GENCODE 50 basic”, whose settings don’t fit its type. Fix or remove it in Default tracks.";
+  await vi.waitFor(() => expect(text()).toContain(message));
+  expect(route.pathname()).toBe(`/browser/${[...server.stored.keys()][1]}`);
+});
+
+it("creates no session when Default tracks can't be read, until trying again works", async () => {
+  await visit("/browser");
+  server.failCollections = 503;
+  await createSession();
+  const message = "Could not read your default tracks, so no session was created. Try again.";
+  await vi.waitFor(() => expect(text()).toContain(message));
+  expect(server.stored.size).toBe(0);
+  expect(route.pathname()).toBe("/browser");
+
+  server.failCollections = undefined;
+  await createSession();
+  await vi.waitFor(() => expect(server.stored.size).toBe(1));
+  expect(text()).not.toContain(message);
+});
 
 it("opens the session in the URL, from links, and from history", async () => {
   const a = server.add("Alpha", defaults());
@@ -1173,8 +1275,9 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
         : ["Human cCREs", "GENCODE 50 basic", "Coordinates"],
     );
 
-    await click(withText("button", "Sort tracks"));
-    // The sort opens as a right panel tab, not a dialog.
+    await click(withText("button", "Manage tracks"));
+    // Manage tracks opens as a right panel tab, not a dialog, and its Sort button shows the sort.
+    await click(document.querySelector('#right-panel button[aria-label="Sort tracks"]'));
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     if (grouped) expect(text()).toContain("Track sets move together");
     const picker = document.querySelector<HTMLInputElement>(
@@ -1209,9 +1312,10 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
     // The tab stays open beside the sorted browser.
     expect(text()).toContain("Order applied.");
     // Closing it and opening it again starts from the sort last applied.
-    await click(document.querySelector('#right-panel [title="Close Sort tracks"]'));
+    await click(document.querySelector('#right-panel [title="Close Manage tracks"]'));
     expect(text()).not.toContain("Apply order");
-    await click(withText("button", "Sort tracks"));
+    await click(withText("button", "Manage tracks"));
+    await click(document.querySelector('#right-panel button[aria-label="Sort tracks"]'));
     const priority = [
       ...document.querySelectorAll('[aria-label="Sort priority"] .MuiListItemText-primary'),
     ];
@@ -1245,7 +1349,7 @@ it("opens each track's settings in a right panel tab of its own, which closes on
   expect(document.activeElement?.textContent).toBe("GENCODE 50 basic");
   // The launcher offers the browser's tools, not every track's settings.
   await click(document.querySelector('#right-panel button[aria-label="New tab"]'));
-  expect(launcherEntries()).toEqual(["AI Assist", "Download image", "Sort tracks"]);
+  expect(launcherEntries()).toEqual(["AI Assist", "Download image", "Manage tracks"]);
 
   await click(withText('#right-panel [role="tab"]', "GENCODE 50 basic"));
   await click(shownTab()?.querySelector('button[aria-label="Remove track"]'));

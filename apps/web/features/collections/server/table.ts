@@ -21,12 +21,19 @@ export const collectionsTable = pgTable(
     /** Clerk user ID. */
     owner: text().notNull(),
     assembly: text().notNull(),
+    /** What the user named it. The app has its own names for the built-in ones, and ignores this. */
     name: text().notNull(),
     /**
-     * Gets the tracks a save puts in no named collection. At most one per owner and assembly, and
-     * it can't be deleted.
+     * Marks the built-in My custom tracks, once called the default collection. At most one per
+     * owner and assembly, and it can't be renamed or deleted.
      */
     isDefault: boolean("is_default").notNull().default(false),
+    /**
+     * Marks the built-in Default tracks, whose tracks new sessions start with. At most one per
+     * owner and assembly, and it can't be renamed or deleted. While nobody has changed it,
+     * `updatedAt` equals `createdAt`, so a migration can give those the app's newer list.
+     */
+    startsSessions: boolean("starts_sessions").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     /**
@@ -40,6 +47,9 @@ export const collectionsTable = pgTable(
     uniqueIndex("collections_default_idx")
       .on(table.owner, table.assembly)
       .where(sql`${table.isDefault}`),
+    uniqueIndex("collections_starts_sessions_idx")
+      .on(table.owner, table.assembly)
+      .where(sql`${table.startsSessions}`),
   ],
 );
 

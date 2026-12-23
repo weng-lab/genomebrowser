@@ -26,9 +26,7 @@ import type { CollectionsState, LibraryLoad } from "../collectionsStore";
 import { libraryCollections, type LibraryGroup } from "../library";
 import { trashDays, type NewTrack } from "../schema";
 import {
-  addLabel,
   asksBeforeRemoving,
-  removeLabel,
   useSessionTracks,
   type OpenSession,
   type SessionTracks,
@@ -41,10 +39,12 @@ import {
   type TrackRow,
 } from "../views";
 import { AddTracksDialog } from "./AddTracksDialog";
-import { CollectionGrid, LibraryGrid, TrackGrid, type GridApiRef } from "./CollectionGrids";
+import { CollectionGrid, LibraryGrid } from "./CollectionGrids";
 import { CollectionNameDialog } from "./CollectionNameDialog";
+import { CollectionTracks } from "./CollectionTracks";
 import { RemoveFromSessionDialog } from "./RemoveFromSessionDialog";
-import { TargetMenu, useTrackActions, type TrackActions } from "./TrackMenus";
+import { useTrackActions } from "./TrackMenus";
+import type { GridApiRef } from "./TrackTable";
 
 type Dialog =
   | { kind: "newCollection"; tracks?: NewTrack[] }
@@ -92,16 +92,23 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
     if (libraryId) void loadLibrary([libraryId]);
   }, [libraryId, loadLibrary]);
 
-  const { own, name, group, libraryLoad, tracks, grouping, rows, collections, shelf } =
-    useViewContents(view, search);
+  const {
+    own,
+    name,
+    group,
+    libraryLoad,
+    tracks,
+    grouping,
+    groupedTrackLabel,
+    rows,
+    collections,
+    shelf,
+  } = useViewContents(view, search);
   const library = isLibraryView(view);
   const sessionTracks = useSessionTracks(session, library);
   const files = sessionTracks?.files;
   // New rows only when the session's files change, as a click shouldn't regroup the grid.
   const shownRows = useMemo(() => rows && markInSession(rows, files), [rows, files]);
-  const chosen = new Set(selected);
-  // Selected rows a search hides stay selected, but actions take only the ones shown.
-  const selection = (shownRows ?? []).filter(({ id }) => chosen.has(id));
   const actions = useTrackActions(own?.id, (tracks) =>
     setDialog({ kind: "newCollection", tracks }),
   );
@@ -133,15 +140,13 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
         title={viewTitle(view, name, group)}
         onNavigate={onSelect}
         menu={
-          own && (
+          // The built-in collections can't be renamed or deleted.
+          own &&
+          !own.builtIn && (
             <OwnCollectionMenu
               name={own.name}
               onRename={() => setDialog({ kind: "rename", id: own.id, name: own.name })}
-              onDelete={
-                own.isDefault
-                  ? undefined
-                  : () => setDialog({ kind: "deleteCollection", id: own.id, name: own.name })
-              }
+              onDelete={() => setDialog({ kind: "deleteCollection", id: own.id, name: own.name })}
             />
           )
         }
@@ -154,11 +159,16 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
         }
         actions={<ViewActions view={view} onOpen={(kind) => setDialog({ kind })} />}
       />
+      {own?.builtIn === "defaultTracks" && (
+        <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
+          New sessions start with the coordinates ruler and these tracks.
+        </Typography>
+      )}
       <Box sx={{ flexGrow: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
         {message ??
           (tracks && shownRows ? (
-            <TrackGrid
-              // The grid reads its grouping only when it opens, so a Library collection that
+            <CollectionTracks
+              // The table reads its grouping only when it opens, so a Library collection that
               // loads again with another grouping opens a new one.
               key={JSON.stringify(grouping)}
               apiRef={apiRef}
@@ -166,23 +176,10 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
               tracks={tracks}
               rows={shownRows}
               initialGrouping={grouping}
+              groupedTrackLabel={groupedTrackLabel}
               selected={selected}
               onSelect={setSelected}
-              selectionBar={
-                selection.length > 0 && (
-                  <SelectionBar
-                    rows={selection}
-                    sourceId={own?.id}
-                    actions={actions}
-                    session={sessionTracks}
-                    onRemoveFromSession={(rows) =>
-                      removeFromSession(rows, { clearSelection: true })
-                    }
-                    onDone={() => setSelected([])}
-                  />
-                )
-              }
-              sourceId={own?.id}
+              collectionId={own?.id}
               actions={actions}
               session={sessionTracks}
               onRemoveFromSession={removeFromSession}
@@ -270,7 +267,7 @@ function useViewContents(view: CollectionsView, search: string) {
     () => viewTracks(view, collections, library),
     [view, collections, library],
   );
-  const rows = useMemo(() => tracks && searchTracks(tracks, search), [tracks, search]);
+  const rows = useFoundTracks(tracks, search);
   const query = search.trim().toLowerCase();
   const matches = (...texts: (string | undefined)[]) =>
     texts.some((text) => text?.toLowerCase().includes(query));
@@ -281,6 +278,7 @@ function useViewContents(view: CollectionsView, search: string) {
     libraryLoad,
     tracks,
     grouping: libraryLoad?.status === "ready" ? libraryLoad.grouping : ungrouped,
+    groupedTrackLabel: curated?.groupedTrackLabel,
     rows,
     collections: collections.filter(({ name }) => name.toLowerCase().includes(query)),
     shelf: shelf.filter(
@@ -290,6 +288,20 @@ function useViewContents(view: CollectionsView, search: string) {
     ),
   };
 }
+
+/**
+ * The tracks a search finds, and those it found that an edit has since made it miss, so no row
+ * leaves the table while it's edited. Searching for something else looks through them anew.
+ */
+function useFoundTracks(tracks: TrackRow[] | undefined, search: string) {
+  const matches = useMemo(() => tracks && searchTracks(tracks, search), [tracks, search]);
+  const [found, setFound] = useState({ search, ids: noIds });
+  const known = found.search === search ? found.ids : noIds;
+  if (matches && (found.search !== search || matches.some(({ id }) => !known.has(id))))
+    setFound({ search, ids: new Set([...known, ...matches.map(({ id }) => id)]) });
+  return useMemo(() => tracks?.filter(({ id }) => known.has(id)), [tracks, known]);
+}
+const noIds: ReadonlySet<string> = new Set();
 
 const isLibraryView = (view: CollectionsView) =>
   view.kind === "library" || view.kind === "libraryGroup" || view.kind === "libraryCollection";
@@ -342,10 +354,9 @@ function libraryLoadMessage(load: LibraryLoad | undefined, retry: () => void): R
 function emptyText(view: CollectionsView, search: string) {
   if (search) return "Nothing matches that search.";
   switch (view.kind) {
-    case "mine":
-      return "No collections yet. Use Add collection, or Add tracks to start your default collection.";
     case "collection":
       return "This collection is empty. Use Add tracks, or copy tracks here from the Library or another collection.";
+    case "mine":
     case "library":
     case "libraryGroup":
       return "No collections here yet.";
@@ -551,148 +562,13 @@ function OwnCollectionMenu({
 }: {
   name: string;
   onRename: () => void;
-  /** Absent for the default collection, which can't be deleted. */
-  onDelete?: () => void;
+  onDelete: () => void;
 }) {
   return (
     <ActionMenu label={`Actions for collection ${name}`}>
       <MenuAction label="Rename" onClick={onRename} />
-      {onDelete && <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />}
+      <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />
     </ActionMenu>
-  );
-}
-
-/**
- * What can be done with the selected tracks at once. Each action clears the selection, except an
- * add to or removal from the session that changes nothing.
- */
-function SelectionBar({
-  rows,
-  sourceId,
-  actions,
-  session,
-  onRemoveFromSession,
-  onDone,
-}: {
-  rows: TrackRow[];
-  sourceId: string | undefined;
-  actions: TrackActions;
-  session: SessionTracks | undefined;
-  /** Remove the rows from the session, asking first when one of their files has several tracks. */
-  onRemoveFromSession: (rows: TrackRow[]) => void;
-  onDone: () => void;
-}) {
-  const signedIn = useCollections((state) => state.status !== "signed-out");
-  const [menu, setMenu] = useState<{ mode: "copy" | "move"; anchor: HTMLElement }>();
-  return (
-    // Fills the column header row it replaces while rows are selected.
-    <Box
-      role="toolbar"
-      aria-label="Selection"
-      sx={{ display: "flex", alignItems: "center", gap: 1, flexGrow: 1, minWidth: 0, px: 1.25 }}
-    >
-      <Typography variant="body2" sx={{ mr: 1 }}>
-        {rows.length} {rows.length === 1 ? "track" : "tracks"} selected
-      </Typography>
-      <SessionButtons
-        rows={rows}
-        session={session}
-        onRemove={() => onRemoveFromSession(rows)}
-        onAdded={onDone}
-      />
-      <Button
-        size="small"
-        variant="secondary"
-        disabled={!signedIn}
-        onClick={(event) => setMenu({ mode: "copy", anchor: event.currentTarget })}
-      >
-        Copy to collection
-      </Button>
-      {sourceId && (
-        <>
-          <Button
-            size="small"
-            variant="secondary"
-            onClick={(event) => setMenu({ mode: "move", anchor: event.currentTarget })}
-          >
-            Move to collection
-          </Button>
-          <Button
-            size="small"
-            variant="danger-outline"
-            onClick={() => {
-              actions.remove(rows);
-              onDone();
-            }}
-          >
-            Remove from collection
-          </Button>
-        </>
-      )}
-      <Button size="small" onClick={onDone} sx={{ ml: "auto" }}>
-        Clear
-      </Button>
-      <TargetMenu
-        anchor={menu?.anchor ?? null}
-        mode={menu?.mode ?? "copy"}
-        sourceId={sourceId}
-        placement="below"
-        onPick={(target) => {
-          if (menu?.mode === "move" && target.kind === "collection") actions.move(rows, target.id);
-          else actions.copy(rows, target);
-          onDone();
-        }}
-        onClose={() => setMenu(undefined)}
-      />
-    </Box>
-  );
-}
-
-/**
- * Adding the selected tracks to the open session, and removing those it shows. Without a session,
- * the session menu at the top of the page opens one; while an agent has control, neither works.
- * Add is left out when the session shows every file, as Remove covers them.
- */
-function SessionButtons({
-  rows,
-  session,
-  onRemove,
-  onAdded,
-}: {
-  rows: TrackRow[];
-  session: SessionTracks | undefined;
-  onRemove: () => void;
-  onAdded: () => void;
-}) {
-  if (!session || session.locked)
-    return (
-      <Button size="small" variant="primary" disabled>
-        {session ? addLabel({ adding: 0, skipped: 0, room: 0 }, true).label : "Add to session"}
-      </Button>
-    );
-  const adding = session.planAdd(rows);
-  const add = addLabel(adding);
-  const remove = removeLabel(session.planRemove(rows));
-  return (
-    <>
-      {(adding.adding > 0 || remove.disabled) && (
-        <Button
-          size="small"
-          variant="primary"
-          disabled={add.disabled}
-          onClick={() => {
-            if (session.add(rows)) onAdded();
-          }}
-        >
-          {add.label}
-        </Button>
-      )}
-      {!remove.disabled && (
-        <Button size="small" variant="secondary" onClick={onRemove}>
-          {remove.label}
-        </Button>
-      )}
-    </>
   );
 }
 

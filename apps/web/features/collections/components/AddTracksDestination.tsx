@@ -15,9 +15,8 @@ import { urlTrackTypeLabels } from "../../browser/urlTrackTypes";
 import { useCollections } from "../CollectionsProvider";
 import {
   collectionNameSchema,
-  defaultCollectionName,
-  maxCollectionTracks,
   maxTracksPerRequest,
+  trackLimit,
   type Collection,
   type TrackEntry,
 } from "../schema";
@@ -28,14 +27,11 @@ import { trackRow } from "../views";
 
 /**
  * Where added tracks go unless the user chooses otherwise: the open session, as from the Tracks
- * panel, or a collection, as from the Collections page, where `id` undefined is the default
- * collection.
+ * panel, or a collection, as from the Collections page, where `id` undefined is My custom tracks.
  */
 export type AddTracksTarget = { kind: "session" } | { kind: "collection"; id: string | undefined };
 
-// The collection choices that aren't a collection's ID: the default collection before the account
-// has one, and a new collection.
-const newDefault = "default";
+/** The collection choice that isn't a collection's ID. */
 const newCollection = "new";
 
 /**
@@ -61,16 +57,10 @@ function sessionNote(plan: AddPlan | undefined): Note {
   return {};
 }
 
-/** The entries a collection doesn't have the files of yet, each file once. */
+/** The entries a collection doesn't have the files of yet, as `planLoad` picks a session's. */
 function newEntries(entries: readonly TrackEntry[], collection: Collection | undefined) {
   const had = new Set(collection?.tracks.flatMap(({ entry }) => trackFile(entry) ?? []) ?? []);
-  return entries.filter((entry) => {
-    const file = trackFile(entry);
-    if (file === undefined) return true;
-    if (had.has(file)) return false;
-    had.add(file);
-    return true;
-  });
+  return entries.filter((entry) => !had.has(trackFile(entry) ?? ""));
 }
 
 /** What saving `fresh` of `total` tracks to a collection would do, as its note. */
@@ -87,16 +77,17 @@ function collectionNote({
   name: string;
   nameMissing: boolean;
 }): Note {
-  const holding = collection?.tracks.length ?? 0;
   if (fresh === 0) return { hasAll: `${name} already has every one of these files.` };
   if (fresh > maxTracksPerRequest)
     return {
       problem: `A collection takes at most ${maxTracksPerRequest} tracks at once. Add these in smaller batches.`,
     };
-  if (holding + fresh > maxCollectionTracks)
+  if (collection && collection.tracks.length + fresh > trackLimit(collection)) {
+    const limit = trackLimit(collection);
     return {
-      problem: `A collection holds at most ${maxCollectionTracks} tracks, so ${name} has room for ${maxCollectionTracks - holding}.`,
+      problem: `${name} holds at most ${limit} tracks, so it has room for ${Math.max(0, limit - collection.tracks.length)}.`,
     };
+  }
   if (nameMissing) return { problem: "Name the new collection." };
   if (fresh < total)
     return {
@@ -171,7 +162,7 @@ type AddTracksDestinationProps = {
 };
 
 /**
- * The collection chosen for the tracks, which starts as the target's, or the default collection:
+ * The collection chosen for the tracks, which starts as the target's, or My custom tracks:
  * what it has room for and leaves out, and saving to it.
  */
 function useCollectionChoice(target: AddTracksTarget, entries: readonly TrackEntry[]) {
@@ -184,11 +175,10 @@ function useCollectionChoice(target: AddTracksTarget, entries: readonly TrackEnt
   const choice =
     chosen !== undefined && offered
       ? chosen
-      : (collections.find(({ isDefault }) => isDefault)?.id ?? newDefault);
+      : (collections.find(({ builtIn }) => builtIn === "customTracks")?.id ?? newCollection);
   const [newName, setNewName] = useState("");
   const collection = collections.find(({ id }) => id === choice);
-  const name =
-    choice === newCollection ? "the new collection" : (collection?.name ?? defaultCollectionName);
+  const name = collection?.name ?? "the new collection";
   const fresh = newEntries(entries, collection);
   const named = collectionNameSchema.safeParse(newName);
   return {
@@ -200,9 +190,6 @@ function useCollectionChoice(target: AddTracksTarget, entries: readonly TrackEnt
     /** How many of the tracks it doesn't have yet. */
     fresh: fresh.length,
     options: [
-      ...(collections.some(({ isDefault }) => isDefault)
-        ? []
-        : [{ value: newDefault, label: defaultCollectionName }]),
       ...collections.map(({ id, name }) => ({ value: id, label: name })),
       { value: newCollection, label: "New collection…", divider: true },
     ],
@@ -216,9 +203,9 @@ function useCollectionChoice(target: AddTracksTarget, entries: readonly TrackEnt
     /** Saves the tracks it doesn't have yet, resolving whether they were saved. */
     async save() {
       const tracks = fresh.map((entry) => ({ entry }));
-      if (choice === newCollection)
-        return (await createCollection(named.data ?? "", tracks)) !== undefined;
-      return addTracks(collection?.id, tracks);
+      return collection
+        ? addTracks(collection.id, tracks)
+        : (await createCollection(named.data ?? "", tracks)) !== undefined;
     },
   };
 }

@@ -2,6 +2,7 @@ import Button from "@mui/material/Button";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { checkBigBedLayout } from "../shared/bigBedFileChecks";
 import {
   TrackBaseSettings,
   TrackRowHeightSettings,
@@ -14,7 +15,7 @@ import {
   TrackSettingsUrlField,
   TrackSourceUrlField,
 } from "../shared/settings";
-import type { ClinVarItem } from "./fetch";
+import { checkClinVarLayout, type ClinVarItem } from "./fetch";
 import {
   clinVarConfigSchema,
   cnvSignificances,
@@ -47,18 +48,36 @@ export function ClinVarSettings(props: Settings) {
     <TrackSettingsLayout>
       <TrackBaseSettings {...props} showColor={false} />
       {interpretations ? <InterpretationSettings {...props} /> : <VariantSettings {...props} />}
-      <TrackSettingsSection title="Data sources">
-        <TrackSourceUrlField {...props} label="BigBed URL" />
-        {interpretations && (
-          <TrackSettingsUrlField
-            label="Submission details URL"
-            value={config.submissionUrl}
-            required
-            disabled={track.source === "host"}
-            onCommit={(submissionUrl) => update({ submissionUrl })}
+      {props.showSources !== false && (
+        <TrackSettingsSection title="Data sources">
+          <TrackSourceUrlField
+            {...props}
+            label="BigBed URL"
+            check={(url, options) =>
+              checkBigBedLayout(
+                url,
+                (metadata) => checkClinVarLayout(metadata, config.dataset),
+                options,
+              )
+            }
           />
-        )}
-      </TrackSettingsSection>
+          {interpretations && (
+            <TrackSettingsUrlField
+              check={(url, options) =>
+                checkBigBedLayout(url, (metadata) => checkClinVarLayout(metadata, "clinvarSub"), {
+                  ...options,
+                  file: { field: "submissionUrl", name: "submission details file" },
+                })
+              }
+              label="Submission details URL"
+              value={config.submissionUrl}
+              required
+              disabled={track.source === "host"}
+              onCommit={(submissionUrl) => update({ submissionUrl })}
+            />
+          )}
+        </TrackSettingsSection>
+      )}
       <Button
         size="small"
         onClick={() =>

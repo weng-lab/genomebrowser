@@ -23,7 +23,7 @@ export const tracks = [
   },
 ];
 
-const collection = { id: "collection", name: "Default collection", trackCount: 0 };
+const collection = { id: "collection", name: "My custom tracks", trackCount: 0 };
 
 /** Answers for every browser tool; put rules an eval needs ahead of these. */
 export const browser: ToolStub[] = [

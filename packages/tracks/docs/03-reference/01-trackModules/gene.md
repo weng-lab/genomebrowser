@@ -208,18 +208,39 @@ All part tooltips show the type, interval, and length. Additional details depend
 
 After narrowing `kind` to `"part"`, inspect `target.part.source` to distinguish transcript and merged geometry. Source-format and geometry aliases are internal; access their fields through these public types.
 
+## Feature details
+
+When the host shows feature details, a selected gene, transcript, or part shows the gene's name over the same fields as its tooltip. Where the tooltip shortens a part's supporting transcripts to two names and a count, the details show three and a `+N more` button that lists the rest. To add a button across from the name that opens a page about the gene, register a copy of the module whose details come from `geneDetails`, as with [cCRE details](ccre.md#feature-details):
+
+```ts
+import { geneDetails, geneModule } from "@weng-lab/genomebrowser-tracks/gene";
+
+const linkedGeneModule = {
+  ...geneModule,
+  detailsComponent: geneDetails({
+    featureLink: {
+      useHref: (item) => `https://example.test/gene/${item.feature.geneName}`,
+      label: "Open in Example",
+    },
+  }),
+};
+```
+
+Without an `icon`, the button shows an open-in-new-tab icon. `item` is the selected `GeneInteractionTarget`, so `item.feature.geneName` names the gene whether a gene, transcript, or part was selected. `useHref` is called like a React hook, so it may look up the gene's page, such as by `item.feature.geneId`, and return `undefined` until it's found; the button appears then. See [`FeatureLink`](ccre.md#feature-details) for every field.
+
 ## Exported types
 
-| Export                  | Description                                                             |
-| ----------------------- | ----------------------------------------------------------------------- |
-| `GeneCreateInput`       | Input accepted by `geneModule.create`.                                  |
-| `GeneConfig`            | Parsed source, color, highlighting, and row-layout configuration.       |
-| `GeneDisplay`           | `"full" \| "merged" \| "tagged"`.                                       |
-| `GeneTagColor`          | One exact transcript tag and its six-digit hexadecimal color.           |
-| `GeneData`              | Array of normalized `GeneTranscript` records returned by the fetcher.   |
-| `GeneTranscript`        | Transcript coordinates, names, tags, attributes, exons, and source row. |
-| `GroupedGene`           | Gene interval and its original transcript objects.                      |
-| `GeneInteractionTarget` | Typed gene, transcript, or part callback and tooltip payload.           |
-| `GeneInteraction`       | Callbacks receiving a `GeneInteractionTarget` and `GeneConfig`.         |
+| Export                  | Description                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GeneCreateInput`       | Input accepted by `geneModule.create`.                                                                                     |
+| `GeneConfig`            | Parsed source, color, highlighting, and row-layout configuration.                                                          |
+| `GeneDisplay`           | `"full" \| "merged" \| "tagged"`.                                                                                          |
+| `GeneTagColor`          | One exact transcript tag and its six-digit hexadecimal color.                                                              |
+| `GeneData`              | Array of normalized `GeneTranscript` records returned by the fetcher.                                                      |
+| `GeneTranscript`        | Transcript coordinates, names, tags, attributes, exons, and source row.                                                    |
+| `GroupedGene`           | Gene interval and its original transcript objects.                                                                         |
+| `GeneInteractionTarget` | Typed gene, transcript, or part callback and tooltip payload.                                                              |
+| `GeneInteraction`       | Callbacks receiving a `GeneInteractionTarget` and `GeneConfig`.                                                            |
+| `geneDetails`           | Gene details component, with an optional button linking to a page about the gene. See [Feature details](#feature-details). |
 
 Return to [Area index](README.md) or [Tracks API reference](../README.md).

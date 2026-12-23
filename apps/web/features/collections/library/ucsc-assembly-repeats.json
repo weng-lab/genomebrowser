@@ -2,8 +2,8 @@
   "version": 1,
   "assembly": "hg38",
   "id": "ucsc-assembly-repeats",
-  "label": "Repeat annotations",
-  "description": "UCSC hg38 Simple Repeats, Gaps, and Segmental Duplications.",
+  "label": "Repeat Annotations",
+  "description": "UCSC hg38 RepeatMasker, Simple Repeats, and Segmental Duplications.",
   "tracks": [
     {
       "type": "ucsc-annotations",
@@ -27,25 +27,6 @@
     {
       "type": "ucsc-annotations",
       "base": {
-        "id": "gaps",
-        "title": "Gaps",
-        "display": "dense",
-        "height": 14,
-        "color": "#202124"
-      },
-      "config": {
-        "dataset": "gap",
-        "url": "https://users.wenglab.org/niship/gap.hg38.bb",
-        "rowHeight": 14,
-        "maxRows": 100
-      },
-      "metadata": {
-        "Source": "UCSC"
-      }
-    },
-    {
-      "type": "ucsc-annotations",
-      "base": {
         "id": "segmental-duplications",
         "title": "Segmental Duplications",
         "display": "dense",
@@ -57,6 +38,26 @@
         "url": "https://users.wenglab.org/niship/genomicSuperDups.hg38.bb",
         "rowHeight": 14,
         "maxRows": 100
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    },
+    {
+      "type": "repeatmasker",
+      "base": {
+        "id": "repeatmasker",
+        "title": "RepeatMasker",
+        "display": "full",
+        "height": 240,
+        "color": "#333333"
+      },
+      "config": {
+        "sources": {
+          "standard": "https://users.wenglab.org/niship/hg38_ucsc_std_rmsk.bb",
+          "joined": "https://users.wenglab.org/niship/hg38_rmsk.bb"
+        },
+        "view": "standard"
       },
       "metadata": {
         "Source": "UCSC"

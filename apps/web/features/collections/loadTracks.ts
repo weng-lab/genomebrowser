@@ -26,21 +26,17 @@ type LoadFailure = { ok: false; code: string; error: string };
 type SnapshotTrack = BrowserSnapshot["tracks"][number];
 
 /**
- * Which of `tracks` a session showing `shown` would add: each whose file it doesn't show yet,
- * once. The rest are skipped. Tracks without a file, such as the ruler, are always added.
+ * Which of `tracks` a session showing `shown` would add: each whose file it doesn't show yet. The
+ * rest are skipped. Tracks given together that show the same file are all added, as someone who
+ * keeps one file twice, such as in two colors, wants both. Tracks without a file, such as the
+ * ruler, are always added.
  */
 export function planLoad<T extends { entry: TrackEntry }>(
   shown: readonly AnyTrackInstance[],
   tracks: readonly T[],
 ): { fresh: T[]; skipped: number } {
-  const files = new Set(shown.map(trackFile));
-  const fresh = tracks.filter(({ entry }) => {
-    const file = trackFile(entry);
-    if (file === undefined) return true;
-    if (files.has(file)) return false;
-    files.add(file);
-    return true;
-  });
+  const files = new Set(shown.flatMap((track) => trackFile(track) ?? []));
+  const fresh = tracks.filter(({ entry }) => !files.has(trackFile(entry) ?? ""));
   return { fresh, skipped: tracks.length - fresh.length };
 }
 
@@ -49,6 +45,19 @@ type SessionTrackState = {
   tracks: readonly AnyTrackInstance[];
   trackSets?: readonly TrackSet[];
 };
+
+/** A new session track, with its own ID, from a collection or Library track. */
+export const sessionTrack = ({
+  entry: { type, base, config, metadata },
+  library,
+}: TrackToLoad): SnapshotTrack => ({
+  type,
+  base: { ...base, id: crypto.randomUUID() },
+  config,
+  // Library tracks keep their data source fixed; collection tracks are the user's.
+  source: library ? "host" : "user",
+  ...(metadata && { metadata }),
+});
 
 /** Tracks to group in a new track set with `title`, each one of the tracks given to load. */
 type TrackSetToLoad<T> = { title: string; tracks: readonly T[] };
@@ -63,16 +72,7 @@ function prepareLoad<T extends TrackToLoad>(
   trackSets: readonly TrackSetToLoad<T>[],
 ) {
   const { fresh, skipped } = planLoad(session.tracks, tracks);
-  const added = fresh.map(
-    ({ entry: { type, base, config, metadata }, library }): SnapshotTrack => ({
-      type,
-      base: { ...base, id: crypto.randomUUID() },
-      config,
-      // Library tracks keep their data source fixed; collection tracks are the user's.
-      source: library ? "host" : "user",
-      ...(metadata && { metadata }),
-    }),
-  );
+  const added = fresh.map(sessionTrack);
   const addedIds = new Map(fresh.map((track, index) => [track, added[index].base.id]));
   const addTrackSets = trackSets
     .map(({ title, tracks: grouped }) => ({
@@ -99,8 +99,8 @@ function prepareLoad<T extends TrackToLoad>(
 /**
  * Add tracks below the session's own, as new tracks with their own IDs, through the same change
  * as any other add, so it saves as edits do. A track whose file the session already shows is
- * skipped, as is a repeat within the batch. Adds every other track or none. The session owns the
- * tracks from then on; collections never change them.
+ * skipped; tracks of one file given together all go in. Adds every other track or none. The
+ * session owns the tracks from then on; collections never change them.
  *
  * With `trackSets`, the same change also groups tracks in new track sets, one for each, with its
  * title: those of its `tracks` that are added, and the session's tracks of their files that no

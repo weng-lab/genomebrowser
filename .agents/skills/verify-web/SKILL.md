@@ -92,7 +92,7 @@ Run all browser interactions through the helper's `browser` subcommand so every 
 Driving rules:
 
 - Prefer ARIA roles and accessible names (`find role ... --name ...`), `find label` / `find placeholder`, or fresh element refs (`e12`) from `snapshot` over CSS selectors, DOM order, or pixel coordinates.
-- Omit `--exact` on standard text buttons (MUI applies uppercase text-transform and prepends a leading space for leading icons, e.g., `"CREATE"`, `" Sort tracks"`, `" NEW SESSION"`). Use `--exact` for icon-button `aria-label`s like `"Sessions"` or `"Actions for session <name>"`.
+- Omit `--exact` on standard text buttons (MUI applies uppercase text-transform and prepends a leading space for leading icons, e.g., `"CREATE"`, `" Manage tracks"`, `" NEW SESSION"`). Use `--exact` for icon-button `aria-label`s like `"Sessions"` or `"Actions for session <name>"`.
 - Wait on observable UI state rather than fixed sleeps: wait for `All changes saved` after mutations, wait for `!document.querySelector('[role="progressbar"], svg animateTransform[type="rotate"]')` before capturing track screenshots or triggering image exports, and wait for the URL to contain `/browser/` after creating or opening a session.
 - [Wait for MUI menus and popovers](#wait-for-mui-menus-and-popovers) to finish opening before clicking inside them.
 - Use the mapped recipes in [features/README.md](features/README.md) rather than inventing shortcuts. Never mutate internal app state directly or hit test-only shortcuts to prove a user-facing change.

@@ -17,30 +17,24 @@ import { useCollections } from "../CollectionsProvider";
 import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
 import { maxTracksPerRequest } from "../schema";
 import type { OpenSession } from "../sessionTracks";
+import { fieldNameProblem, tableFields, type TableField } from "../tableRows";
+import { updateForOther, type RowEdit, type SettingsUpdate } from "../trackEdits";
 import {
   editRow,
-  fieldNameProblem,
   filesKey,
   keyRequest,
   readyTracks,
   renameRowField,
-  rowColor,
-  rowColors,
-  rowDisplays,
-  rowHeights,
-  rowSource,
+  rowEntry,
   rowStatus,
-  rowTitle,
-  rowType,
   setFields,
-  tableFields,
+  updateRow,
   uploadRows,
-  type RowEdit,
-  type TableField,
+  uploadTableRow,
   type UploadRow,
 } from "../uploadRows";
 import { AddTracksDestination, type AddTracksTarget } from "./AddTracksDestination";
-import { TrackTable, type TrackTableRow } from "./TrackTable";
+import { ReviewTable } from "./ReviewTable";
 import { UploadRowPanel } from "./UploadRowPanel";
 
 export type { AddTracksTarget } from "./AddTracksDestination";
@@ -97,6 +91,7 @@ function AddTracksForm({
   // How each field's typed values are read, for fields added here, which keep their columns
   // while no track has a value for them yet.
   const [added, setAdded] = useState<TableField[]>([]);
+  const [selected, setSelected] = useState<readonly string[]>([]);
   const [error, setError] = useState<string>();
   const fileInput = useRef<HTMLInputElement>(null);
   const [queue] = useState(createCheckQueue);
@@ -139,6 +134,7 @@ function AddTracksForm({
     }
     setRows(uploadRows(sortByPriority(tracks)));
     setAdded([]);
+    setSelected([]);
     setStep("review");
   }
 
@@ -165,6 +161,7 @@ function AddTracksForm({
   const remove = useCallback((ids: readonly string[]) => {
     const removing = new Set(ids);
     setRows((current) => current.filter((row) => !removing.has(row.id)));
+    setSelected((current) => current.filter((id) => !removing.has(id)));
   }, []);
   const retry = (id: string) =>
     setRows((current) =>
@@ -173,7 +170,38 @@ function AddTracksForm({
       ),
     );
 
-  const fields = tableFields(rows, added);
+  // The other selected rows of a row's type, once their files are checked, which its settings form
+  // can change with it.
+  const othersOf = (id: string) => {
+    const row = rows.find((each) => each.id === id);
+    const entry = row && selected.includes(id) ? rowEntry(row) : undefined;
+    if (!entry) return [];
+    const chosen = new Set(selected);
+    return rows.filter(
+      (each) => each.id !== id && chosen.has(each.id) && rowEntry(each)?.type === entry.type,
+    );
+  };
+  const update = (id: string, change: SettingsUpdate, all: boolean) => {
+    const row = rows.find((each) => each.id === id)!;
+    const { result } = updateRow(row, change);
+    if (!result.ok) return result;
+    const edited = rowEntry(row)!;
+    const others = new Set(all ? othersOf(id).map((other) => other.id) : []);
+    setRows((current) =>
+      current.map((each) => {
+        if (each.id === id) return updateRow(each, change).row;
+        const entry = others.has(each.id) ? rowEntry(each) : undefined;
+        const own = entry && updateForOther(edited, change, entry);
+        return own ? updateRow(each, own).row : each;
+      }),
+    );
+    return result;
+  };
+
+  const fields = tableFields(
+    rows.map(({ request }) => request),
+    added,
+  );
   const statuses = new Map(rows.map((row) => [row.id, rowStatus(row, assembly)]));
   const failed = rows.filter((row) => statuses.get(row.id)?.kind === "error");
   const ready = rows.filter((row) => statuses.get(row.id)?.kind === "ready");
@@ -189,64 +217,56 @@ function AddTracksForm({
         onUpload={(input) => void upload(input)}
       />
     ) : (
-      <TrackTable
-        rows={rows.map(
-          (row): TrackTableRow => ({
-            id: row.id,
-            title: rowTitle(row),
-            type: rowType(row),
-            ...rowDisplays(row),
-            color: rowColor(row),
-            colors: rowColors(row),
-            ...rowHeights(row),
-            metadata: row.request.metadata ?? {},
-            source: rowSource(row),
-            status: statuses.get(row.id)!,
-          }),
-        )}
+      <ReviewTable
+        rows={rows.map((row) => uploadTableRow(row, statuses.get(row.id)!))}
         fields={fields}
-        onEdit={edit}
+        selected={selected}
+        onSelect={setSelected}
         onRemove={remove}
-        onAddField={(name, kind) => {
-          const problem = fieldNameProblem(name, fields);
-          if (!problem) setAdded((current) => [...current, { name, kind }]);
-          return problem;
-        }}
-        onRenameField={(from, to) => {
-          if (from === to) return undefined;
-          const problem = fieldNameProblem(to, fields);
-          if (problem) return problem;
-          setRows((current) => current.map((row) => renameRowField(row, from, to)));
-          setAdded((current) =>
-            current.map((field) => (field.name === from ? { ...field, name: to } : field)),
-          );
-          return undefined;
-        }}
-        onRemoveField={(name) => {
-          edit(
-            rows.map(({ id }) => id),
-            { metadata: { [name]: undefined } },
-          );
-          setAdded((current) => current.filter((field) => field.name !== name));
-        }}
-        renderDetails={(id) => {
-          const row = rows.find((each) => each.id === id);
-          return (
-            row && (
-              <UploadRowPanel
-                row={row}
-                assembly={assembly}
-                disabled={false}
-                onEdit={(change) => edit([id], change)}
-                onFields={(edited) =>
-                  setRows((current) =>
-                    current.map((each) => (each.id === id ? setFields(each, edited) : each)),
-                  )
-                }
-                onRetry={() => retry(id)}
-              />
-            )
-          );
+        editing={{
+          onEdit: edit,
+          onAddField(name, kind) {
+            const problem = fieldNameProblem(name, fields);
+            if (!problem) setAdded((current) => [...current, { name, kind }]);
+            return problem;
+          },
+          onRenameField(from, to) {
+            if (from === to) return undefined;
+            const problem = fieldNameProblem(to, fields);
+            if (problem) return problem;
+            setRows((current) => current.map((row) => renameRowField(row, from, to)));
+            setAdded((current) =>
+              current.map((field) => (field.name === from ? { ...field, name: to } : field)),
+            );
+            return undefined;
+          },
+          onRemoveField(name) {
+            edit(
+              rows.map(({ id }) => id),
+              { metadata: { [name]: undefined } },
+            );
+            setAdded((current) => current.filter((field) => field.name !== name));
+          },
+          renderDetails(id) {
+            const row = rows.find((each) => each.id === id);
+            return (
+              row && (
+                <UploadRowPanel
+                  row={row}
+                  assembly={assembly}
+                  others={othersOf(id).length}
+                  onEdit={(change) => edit([id], change)}
+                  onUpdate={(change, all) => update(id, change, all)}
+                  onFields={(edited) =>
+                    setRows((current) =>
+                      current.map((each) => (each.id === id ? setFields(each, edited) : each)),
+                    )
+                  }
+                  onRetry={() => retry(id)}
+                />
+              )
+            );
+          },
         }}
       />
     );
@@ -411,8 +431,8 @@ function PasteStep({
       <Typography variant="body2" color="text.secondary">
         Paste hosted file URLs or UCSC track lines, one per line, or cells copied from a spreadsheet
         whose first row names the columns, starting with URL. Or upload a .txt, .tsv, .csv, or .xlsx
-        file of them. BigWig, BigBed, BigGenePred, BAM, dynseq, and methylC files can be added; you
-        can review each track before adding.
+        file of them. BigWig, BigBed, and BAM files can be added, bigGenePred, dynseq, and methylC
+        among them; you can review each track before adding.
       </Typography>
       <Typography variant="body2" color="text.secondary">
         In a track line or a spreadsheet&apos;s URL cell, a track that reads several files names the

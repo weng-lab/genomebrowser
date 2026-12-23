@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "buildCommand": "cd ../.. && pnpm exec turbo run build --filter=@weng-lab/web",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [{ "key": "Content-Security-Policy", "value": "upgrade-insecure-requests" }]
+    }
+  ],
   "crons": [
     {
       "path": "/api/cron/purge-collections",

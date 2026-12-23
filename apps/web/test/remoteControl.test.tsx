@@ -256,7 +256,7 @@ it("shows the collections an agent changes on the server once the session's stre
       id: crypto.randomUUID(),
       assembly: "hg38",
       name: "Agent picks",
-      isDefault: false,
+      builtIn: null,
       tracks: [],
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -286,7 +286,7 @@ it("shows Recently deleted as an agent changes it on the server once the session
     id: crypto.randomUUID(),
     assembly: "hg38",
     name: "Agent removed",
-    isDefault: false,
+    builtIn: null,
     tracks: [],
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -362,11 +362,21 @@ it("locks the browser while an agent holds control, until it releases it or the 
   // A dialog the user had open, which renders outside the locked browser, closes.
   const toolbarButton = (label: string) =>
     [...document.querySelectorAll("button")].find((button) => button.textContent === label)!;
-  await act(async () => toolbarButton("Sort tracks").click());
+  await act(async () => toolbarButton("Manage tracks").click());
   const sortTab = () =>
     document.querySelector('#right-panel [role="tabpanel"]:not([inert]) [aria-busy="true"]');
-  expect(document.querySelector("#right-panel")?.textContent).toContain("Apply order");
+  expect(document.querySelector('#right-panel [aria-label="Session tracks"]')).not.toBeNull();
   expect(sortTab()).toBeNull();
+  // A track's menu renders outside the tab, so it closes too, rather than still removing it.
+  const trackMenu = '[role="menu"][aria-label="Actions for track GENCODE 50 basic"]';
+  await act(async () =>
+    document
+      .querySelector<HTMLElement>(
+        '#right-panel button[aria-label="Actions for track GENCODE 50 basic"]',
+      )!
+      .click(),
+  );
+  expect(document.querySelector(trackMenu)).not.toBeNull();
   // The Add tracks panel's dialog for tracks from URLs.
   await act(async () =>
     document
@@ -379,8 +389,9 @@ it("locks the browser while an agent holds control, until it releases it or the 
   await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e03");
   await vi.waitFor(() => expect(locked()).toBe(true));
   await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  expect(document.querySelector(trackMenu)).toBeNull();
   expect(sortTab()?.hasAttribute("inert")).toBe(true);
-  expect(sortTab()?.textContent).toContain("Apply order");
+  expect(sortTab()?.querySelector('[aria-label="Session tracks"]')).not.toBeNull();
   const assistTab = [...document.querySelectorAll('#right-panel [role="tab"]')].find(
     (tab) => tab.textContent === "AI Assist",
   )!;
@@ -706,17 +717,17 @@ it("tells the agent which named file can't be read, or doesn't belong to the typ
   const error = (result as { error: string }).error;
   expect(error).toContain("UNREACHABLE: The 2bit reference request returned HTTP 404.");
   expect(error).toContain(
-    "INVALID_FILES: BigWig tracks read one file, so they have no index file.",
+    "INVALID_FILES: The type Signal reads one file, so it has no index file.",
   );
   expect(error).toContain(
-    "INVALID_FILES: BigBed tracks read one file, so they have no index file.",
+    "INVALID_FILES: The type Regions reads one file, so it has no index file.",
   );
-  expect(error).toContain("INVALID_FILES: MethylC tracks have no main file.");
+  expect(error).toContain("INVALID_FILES: The type Methylation (methylC) has no main file.");
   expect(error).toContain(
     "MISSING_URL: Give the main file's URL, or for methylC, its named files.",
   );
   expect(error).toContain(
-    "INVALID_HEIGHT: The height 10 is less than the 20 pixels a BigWig track needs.",
+    "INVALID_HEIGHT: The height 10 is less than the 20 pixels the type Signal needs.",
   );
   expect(savedTracks()).toHaveLength(startingTitles.length);
 });
@@ -772,8 +783,7 @@ it("tells the agent why each URL in a batch cannot be added, and adds none of th
     {
       params: { url: `${dataHost}/download?id=7` },
       code: "UNKNOWN_TYPE",
-      error:
-        "The track type cannot be inferred from the URL. Choose one of: bigwig, bigbed, gene, ccre-bigbed, bam, dynseq, methylc.",
+      error: "The track type cannot be inferred from the URL. Choose a type.",
     },
     {
       params: { url: `${dataHost}/Registry-V4/GRCh38-cCREs.PLS.bed` },

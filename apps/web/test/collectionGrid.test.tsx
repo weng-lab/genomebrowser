@@ -5,10 +5,10 @@ import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { CollectionsProvider, CollectionsScope } from "../features/collections/CollectionsProvider";
-import { TrackGrid } from "../features/collections/components/CollectionGrids";
+import { CollectionTracks } from "../features/collections/components/CollectionTracks";
 import type { TrackActions } from "../features/collections/components/TrackMenus";
 import type { MetadataRecord } from "../features/browser/trackMetadata";
-import { trackRow, metadataColumns, type TrackRow } from "../features/collections/views";
+import { listedValues, trackRow, type TrackRow } from "../features/collections/views";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -51,7 +51,11 @@ const noActions: TrackActions = { copy: vi.fn(), move: vi.fn(), remove: vi.fn() 
 /** The grid as the Collections page shows it, keeping the selection it reports. */
 function renderGrid(
   initialRows: TrackRow[],
-  { grouping = [], sourceId }: { grouping?: string[]; sourceId?: string } = {},
+  {
+    grouping = [],
+    groupedTrackLabel,
+    collectionId,
+  }: { grouping?: string[]; groupedTrackLabel?: string; collectionId?: string } = {},
 ) {
   const onSelect = vi.fn<(ids: string[]) => void>();
   let api: GridApi | null = null;
@@ -65,20 +69,21 @@ function renderGrid(
     }, [apiRef]);
     const [selected, setSelected] = useState<readonly string[]>([]);
     return (
-      <TrackGrid
+      <CollectionTracks
         apiRef={apiRef}
         panelAnchor={null}
         tracks={rows}
         rows={rows}
         initialGrouping={grouping}
+        groupedTrackLabel={groupedTrackLabel}
         selected={selected}
         onSelect={(ids) => {
           onSelect(ids);
           setSelected(ids);
         }}
-        selectionBar={null}
-        sourceId={sourceId}
+        collectionId={collectionId}
         actions={noActions}
+        onRemoveFromSession={vi.fn()}
         empty="No tracks here yet."
       />
     );
@@ -99,6 +104,7 @@ function renderGrid(
     selected: () => onSelect.mock.lastCall?.[0],
     filter: (field: string, operator: string, value: string) =>
       act(() => api!.setFilterModel({ items: [{ id: 1, field, operator, value }] })),
+    group: (field: string) => act(() => api!.setRowGroupingModel([field])),
     setRows: (rows: TrackRow[]) => act(() => setRows(rows)),
   };
 }
@@ -149,7 +155,7 @@ it("shows each metadata field as a column, in the order the tracks first use the
   ]);
   expect(headers()).toEqual([
     "Name",
-    "Type",
+    "Track type",
     "File type",
     "Assay",
     "Target",
@@ -160,44 +166,21 @@ it("shows each metadata field as a column, in the order the tracks first use the
   ]);
 });
 
-it("filters metadata of a few text values by a list of them, and numbers as numbers", () => {
-  const samples = Array.from({ length: 31 }, (_, index) =>
-    track(`s${index}`, { Sample: `S${index}`, Age: 20 + index, Sex: index % 2 ? "F" : "M" }),
-  );
-  expect(metadataColumns([...samples, track("flagged", { Sex: "F", Done: true })])).toEqual([
-    { name: "Sample", type: "text" },
-    { name: "Age", type: "number" },
-    { name: "Sex", type: "text", values: ["F", "M"] },
-    { name: "Done", type: "text", values: ["true"] },
+it("lists text's values to filter by when they're short and repeat, and not notes'", () => {
+  const every = (count: number, value: (index: number) => string) =>
+    Array.from({ length: count }, (_, index) => value(index));
+  expect(listedValues(every(12, (index) => (index % 3 ? "Liver" : "Lung")))).toEqual([
+    "Liver",
+    "Lung",
   ]);
-});
-
-it("lists text as a category when its values are short and repeat, and filters notes as free text", () => {
-  const notes = [
-    "Strong peaks at promoters",
-    "Rerun after the flow cell failed",
-    "Low depth, use with care",
-  ];
-  const tracks = Array.from({ length: 12 }, (_, index) =>
-    track(`t${index}`, {
-      Tissue: index % 3 ? "Liver" : "Lung",
-      Notes: notes[index % 3] + ` (${index})`,
-      Batch: `B${index}`,
-      Protocol: "Fixed with formaldehyde, sonicated, and size-selected before library prep",
-    }),
-  );
+  // A few values list, distinct or not. Mostly distinct ones, once there are ten or more, don't.
+  expect(listedValues(["P2", "P10", "P1"])).toEqual(["P1", "P2", "P10"]);
+  expect(listedValues(every(12, (index) => `B${index}`))).toBeUndefined();
+  // Nor do more than thirty, however often each repeats, or values too long to list.
+  expect(listedValues(every(93, (index) => `S${index % 31}`))).toBeUndefined();
   expect(
-    metadataColumns([...tracks, track("few", { Pair: "P1" }), track("two", { Pair: "P2" })]),
-  ).toEqual([
-    { name: "Tissue", type: "text", values: ["Liver", "Lung"] },
-    // Mostly distinct values, once there are ten or more, are free text.
-    { name: "Notes", type: "text" },
-    { name: "Batch", type: "text" },
-    // So are values too long to list.
-    { name: "Protocol", type: "text" },
-    // A few values list, distinct or not.
-    { name: "Pair", type: "text", values: ["P1", "P2"] },
-  ]);
+    listedValues(every(12, () => "Fixed with formaldehyde, sonicated, and size-selected")),
+  ).toBeUndefined();
 });
 
 it("keeps a column's filter when new values would make it another kind of column", () => {
@@ -215,16 +198,68 @@ it("keeps a column's filter when new values would make it another kind of column
   expect(shown()).toEqual(["liver"]);
 });
 
-it("shows a user's tracks with their metadata A–Z", () => {
-  renderGrid(uneven, { sourceId: "8f0b6a3e-0e5f-4d6b-9c55-1d2a3b4c5d6e" });
+it("offers edits on a user's tracks, with their metadata A–Z, and none on the Library's", () => {
+  const edits = () => document.querySelectorAll('.track-table-edit, [aria-label="Expand"]').length;
+  const grid = renderGrid(uneven, { collectionId: "8f0b6a3e-0e5f-4d6b-9c55-1d2a3b4c5d6e" });
   // Saved tracks don't keep the order of their fields. The Library's keep it.
-  expect(headers()).toEqual(["Name", "Type", "File type", "Assay", "Source"]);
+  expect(headers()).toEqual([
+    "Name",
+    "Track type",
+    "File type",
+    "Display",
+    "Color",
+    "Height",
+    "Assay",
+    "Source",
+    "Files",
+  ]);
+  expect(edits()).toBeGreaterThan(uneven.length);
+  click(checkbox("gene50"));
+  expect(grid.selected()).toEqual(["signals::gene50"]);
+  const setField = () => document.querySelector('button[aria-label="Set field"]');
+  expect(setField()).not.toBeNull();
+
+  act(() => root!.unmount());
+  container!.remove();
+  renderGrid(uneven);
+  expect(headers()).toEqual(["Name", "Track type", "File type", "Source", "Assay"]);
+  expect(edits()).toBe(0);
+  click(checkbox("gene50"));
+  expect(setField()).toBeNull();
+});
+
+it.each([
+  { by: "type", groups: ["Signal (2)", "Regions (1)"] },
+  { by: "display", groups: ["full (2)", "dense (1)"] },
+  { by: "height", groups: ["30 (2)", "12 (1)"] },
+  { by: "metadata:Paired", groups: ["True (2)", "False (1)"] },
+])("names groups by $by as the column shows them, without a cell's controls", ({ by, groups }) => {
+  const peaks = track("peaks", { Paired: false });
+  const grid = renderGrid(
+    [
+      track("liver", { Paired: true }),
+      track("lung", { Paired: true }),
+      trackRow({
+        ...peaks,
+        entry: {
+          ...peaks.entry,
+          type: "bigbed",
+          base: { ...peaks.entry.base, display: "dense", height: 12 },
+        },
+      }),
+    ],
+    { collectionId: "8f0b6a3e-0e5f-4d6b-9c55-1d2a3b4c5d6e" },
+  );
+  grid.group(by);
+  const rows = [...document.querySelectorAll<HTMLElement>('[role="row"][data-id]')];
+  expect(rows.map((each) => each.textContent)).toEqual(groups);
+  for (const each of rows) expect(each.querySelector(".track-table-edit")).toBeNull();
 });
 
 it("opens grouped by the collection's grouping, and a group's checkbox selects its tracks", () => {
   const grid = renderGrid(uneven, { grouping: ["Source", "Assay"] });
   // The grouping column names the tracks, and the grouped fields label the groups.
-  expect(headers()).toEqual(["Name", "Type", "File type"]);
+  expect(headers()).toEqual(["Name", "Track type", "File type"]);
 
   click(checkbox("ENCODE (4)"));
   expect(grid.selected()).toEqual([
@@ -240,15 +275,39 @@ it("opens grouped by the collection's grouping, and a group's checkbox selects i
 it("keeps grouped columns hidden, out of the Columns panel, until nothing groups by them", () => {
   renderGrid(uneven, { grouping: ["Source"] });
   chooseFromColumnMenu("Assay", "Manage columns");
-  expect(panelColumns()).toEqual(["Type", "File type", "Assay"]);
+  expect(panelColumns()).toEqual(["Track type", "File type", "Assay"]);
   act(() => {
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   });
 
   chooseFromColumnMenu("Name", "Stop grouping by Source");
-  expect(headers()).toEqual(["Name", "Type", "File type", "Source", "Assay"]);
+  expect(headers()).toEqual(["Name", "Track type", "File type", "Source", "Assay"]);
   chooseFromColumnMenu("Assay", "Manage columns");
-  expect(panelColumns()).toEqual(["Type", "File type", "Source", "Assay"]);
+  expect(panelColumns()).toEqual(["Track type", "File type", "Source", "Assay"]);
+});
+
+it("shows the former short-label column after ungrouping and keeps the column the user hid", () => {
+  const genomeTracks = [
+    track("GENCODE 50 basic", { Release: "v50", "Annotation set": "Basic" }),
+    track("GENCODE 50 comprehensive", { Release: "v50", "Annotation set": "Comprehensive" }),
+  ];
+  renderGrid(genomeTracks, { grouping: ["Release"], groupedTrackLabel: "Annotation set" });
+  expect(headers()).toEqual(["Annotation set", "Track type", "File type"]);
+  expand("v50 (2)");
+  expect(row("Basic").textContent).not.toContain("GENCODE 50 basic");
+
+  chooseFromColumnMenu("File type", "Manage columns");
+  const fileType = [...document.querySelectorAll(".MuiDataGrid-columnsManagement label")].find(
+    (label) => label.textContent === "File type",
+  );
+  click(fileType?.querySelector<HTMLInputElement>("input"));
+  act(() => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  });
+
+  chooseFromColumnMenu("Annotation set", "Stop grouping by Release");
+  expect(headers()).toEqual(["Name", "Track type", "Release", "Annotation set"]);
+  expect(row("GENCODE 50 basic").textContent).toContain("Basic");
 });
 
 it("regroups from the column menus without selecting tracks nobody chose", () => {
@@ -272,5 +331,5 @@ it("regroups from the column menus without selecting tracks nobody chose", () =>
   expect(checkbox("DNase (1)").checked).toBe(false);
   // A grouped column shows again once nothing groups by it.
   chooseFromColumnMenu("Name", "Stop grouping by Assay");
-  expect(headers()).toEqual(["Name", "Type", "File type", "Assay"]);
+  expect(headers()).toEqual(["Name", "Track type", "File type", "Assay"]);
 });
