@@ -21,12 +21,9 @@ import { IconButton } from "../../../shared/ui/IconButton";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { SearchField } from "../../../shared/ui/SearchField";
 import { StatusMessage } from "../../../shared/ui/StatusMessage";
-import { AddTracksDialog, type AddTracks } from "../../browser/components/AddTracksDialog";
-import { checkTracksFromUrls, type UrlTrackLibrary } from "../../browser/urlTracks";
 import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState, LibraryLoad } from "../collectionsStore";
 import { libraryCollections, type LibraryGroup } from "../library";
-import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
 import { trashDays, type NewTrack } from "../schema";
 import {
   addLabel,
@@ -36,7 +33,6 @@ import {
   type OpenSession,
   type SessionTracks,
 } from "../sessionTracks";
-import { entryFromTrack } from "../trackEntry";
 import {
   markInSession,
   searchTracks,
@@ -44,6 +40,7 @@ import {
   type CollectionsView,
   type TrackRow,
 } from "../views";
+import { AddTracksDialog } from "./AddTracksDialog";
 import { CollectionGrid, LibraryGrid, TrackGrid, type GridApiRef } from "./CollectionGrids";
 import { CollectionNameDialog } from "./CollectionNameDialog";
 import { RemoveFromSessionDialog } from "./RemoveFromSessionDialog";
@@ -216,6 +213,7 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
         dialog={shownDialog}
         collectionId={own?.id}
         session={sessionTracks}
+        openSession={session}
         onClose={() => setDialog(undefined)}
         onDone={() => setSelected([])}
       />
@@ -650,22 +648,6 @@ function SelectionBar({
   );
 }
 
-/** Add tracks by URL: check them, then save them to `collectionId`, or the default collection. */
-function useSaveFromUrls(collectionId: string | undefined, library: UrlTrackLibrary): AddTracks {
-  const addTracks = useCollections((state) => state.addTracks);
-  return async (requests, signal) => {
-    const checked = await checkTracksFromUrls(requests, signal, library);
-    if (!checked.ok) return checked;
-    // Closing the dialog while the files were checked stops the save before it starts.
-    if (signal.aborted)
-      return { ok: false, code: "CANCELLED", error: "Adding the tracks was cancelled." };
-    const tracks = checked.tracks.map(({ track }) => ({ entry: entryFromTrack(track) }));
-    return (await addTracks(collectionId, tracks))
-      ? { ok: true, tracks: checked.tracks.map(({ added }) => added) }
-      : { ok: false, code: "NOT_SAVED", error: "The tracks were checked but could not be saved." };
-  };
-}
-
 /**
  * Adding the selected tracks to the open session, and removing those it shows. Without a session,
  * the session menu at the top of the page opens one; while an agent has control, neither works.
@@ -718,23 +700,23 @@ function ContentDialogs({
   dialog,
   collectionId,
   session,
+  openSession,
   onClose,
   onDone,
 }: {
   dialog: Dialog | undefined;
-  /** The user's collection the page shows, which Add tracks saves to. */
+  /** The user's collection the page shows, which Add tracks saves to unless another is chosen. */
   collectionId: string | undefined;
   /** The open session, which a confirmed removal takes tracks from. */
   session: SessionTracks | undefined;
+  /** The open session, which Add tracks can add to too. */
+  openSession: OpenSession | undefined;
   onClose: () => void;
   onDone: () => void;
 }) {
   const createCollection = useCollections((state) => state.createCollection);
   const renameCollection = useCollections((state) => state.renameCollection);
   const deleteCollection = useCollections((state) => state.deleteCollection);
-  const assembly = useCollections((state) => state.assembly);
-  const library = { assembly, findTrack: findLibraryOnlyTrack };
-  const addTracks = useSaveFromUrls(collectionId, library);
   const starting = dialog?.kind === "newCollection" ? dialog.tracks : undefined;
   const removing = dialog?.kind === "removeFromSession" ? dialog : undefined;
   // As the session's tracks are now, which confirming removes.
@@ -782,10 +764,10 @@ function ContentDialogs({
         onClose={onClose}
       />
       <AddTracksDialog
-        add={addTracks}
-        library={library}
         open={dialog?.kind === "addTracks"}
         onClose={onClose}
+        target={{ kind: "collection", id: collectionId }}
+        session={openSession}
       />
       <RemoveFromSessionDialog
         open={dialog?.kind === "removeFromSession"}

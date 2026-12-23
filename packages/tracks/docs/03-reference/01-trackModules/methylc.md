@@ -58,7 +58,7 @@ Color defaults are `cpg: "#648bd8"`, `chg: "#ff944d"`, `chh: "#ff00ff"`, and `de
 
 ## Source requirements
 
-Each non-empty channel URL must be an absolute public HTTP(S) BigWig URL. The server must return `206 Partial Content` for exact byte-range requests and allow browser requests through CORS. See [Data source troubleshooting](../../04-troubleshooting.md) if a file does not load. An empty URL produces empty channel data without a request.
+Each non-empty channel URL must be an absolute public HTTP(S) BigWig URL. The server must return `206 Partial Content` for exact byte-range requests and allow browser requests through CORS. See [Data source troubleshooting](../../04-troubleshooting.md) if a file does not load. An empty URL produces empty channel data without a request. To check the channel URLs before creating a track, call `checkMethylCFiles({ urls })`; see [Check source files](trackCreation.md#check-source-files).
 
 Each enabled channel chooses its own BigWig zoom level from the visible region and track width. It falls back to unzoomed values when that file has no suitable level. Channel files do not need matching zoom levels because the renderer condenses every channel to the same pixel grid.
 

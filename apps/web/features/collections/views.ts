@@ -76,8 +76,15 @@ export function searchTracks(rows: readonly TrackRow[], search: string) {
   return rows.filter(({ entry }) => matchesWords(entry, words));
 }
 
-/** The most text values a metadata column lists to filter by; one with more filters by text. */
+// Text is a category, which filters by a list of its values and groups well, when its values are
+// short and repeat. Long or mostly unique values, such as notes, are free text, which filters by
+// what it contains.
+/** The most values a category lists. */
 const maxListedValues = 30;
+/** The longest value a category has, in characters. */
+const maxCategoryLength = 40;
+/** Fields with at least this many values are free text once most of them differ. */
+const uniqueAfter = 10;
 
 /** A metadata field as a column of the grid. */
 export type MetadataColumn = {
@@ -85,9 +92,16 @@ export type MetadataColumn = {
   name: string;
   /** Number when every value is a number, else text. */
   type: "number" | "text";
-  /** The values, in order, when they are text and few enough to filter by a list of them. */
+  /** The values, in order, when the text is a category, to filter by a list of them. */
   values?: string[];
 };
+
+/** How a metadata column's values are read, which decides how it filters. */
+export type MetadataKind = "number" | "category" | "text";
+
+/** How a column reads its values. */
+export const columnKind = ({ type, values }: MetadataColumn): MetadataKind =>
+  type === "number" ? "number" : values ? "category" : "text";
 
 /** A track's value for a metadata field, or undefined when it has none. */
 export function metadataValue({ metadata }: TrackEntry, name: string) {
@@ -99,25 +113,55 @@ const byText = (a: string, b: string) => a.localeCompare(b, undefined, { numeric
 
 /**
  * The metadata fields the rows use, as columns, in the order the rows first use them or, with
- * `alphabetical`, A–Z. A field whose values are all numbers sorts and filters as numbers; one with
- * few text values filters by a list of them.
+ * `alphabetical`, A–Z. A field whose values are all numbers sorts and filters as numbers; one
+ * whose text is a category filters by a list of its values (see `metadataColumn`). `kept` gives
+ * the fields to read as a kind whatever their values.
  */
 export function metadataColumns(
   rows: readonly TrackRow[],
-  { alphabetical = false } = {},
+  {
+    alphabetical = false,
+    kept,
+  }: { alphabetical?: boolean; kept?: (name: string) => MetadataKind | undefined } = {},
 ): MetadataColumn[] {
   const names = trackMetadataFields(rows.map(({ entry }) => entry));
-  return (alphabetical ? names.toSorted(byText) : names).map((name) => {
-    const values = rows.flatMap(({ entry }) => metadataValue(entry, name) ?? []);
-    if (values.length > 0 && values.every((value) => typeof value === "number"))
-      return { name, type: "number" };
-    const texts = [...new Set(values.map(String))];
-    return texts.length <= maxListedValues
-      ? {
-          name,
-          type: "text",
-          values: texts.toSorted(byText),
-        }
-      : { name, type: "text" };
-  });
+  return (alphabetical ? names.toSorted(byText) : names).map((name) =>
+    metadataColumn(
+      name,
+      rows.flatMap(({ entry }) => metadataValue(entry, name) ?? []),
+      kept?.(name),
+    ),
+  );
+}
+
+/**
+ * A field as a column, from the values tracks have for it: numbers when every value is one;
+ * otherwise text, which is a category when its values are short and repeat, guessed as at most
+ * 30 distinct values of at most 40 characters, not mostly distinct once there are 10 or more.
+ * Anything else, such as notes, is free text. `kept` is the kind to read them as instead.
+ */
+export function metadataColumn(
+  name: string,
+  values: readonly (string | number | boolean)[],
+  kept?: MetadataKind,
+): MetadataColumn {
+  const texts = values.map(String);
+  const distinct = [...new Set(texts)];
+  const kind = kept ?? guessKind(values, texts, distinct.length);
+  if (kind === "number") return { name, type: "number" };
+  if (kind === "text") return { name, type: "text" };
+  return { name, type: "text", values: distinct.toSorted(byText) };
+}
+
+function guessKind(
+  values: readonly (string | number | boolean)[],
+  texts: readonly string[],
+  distinct: number,
+): MetadataKind {
+  if (values.length > 0 && values.every((value) => typeof value === "number")) return "number";
+  const category =
+    distinct <= maxListedValues &&
+    texts.every((text) => text.length <= maxCategoryLength && !/[\r\n]/.test(text)) &&
+    (texts.length < uniqueAfter || distinct <= texts.length / 2);
+  return category ? "category" : "text";
 }
