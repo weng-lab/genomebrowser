@@ -120,14 +120,21 @@ export function VersionMenu({
     <ListSubheader key={heading} sx={{ lineHeight: 2.5, bgcolor: "transparent" }}>
       {heading}
     </ListSubheader>,
-    ...tracks.map((track) => (
-      <MenuAction
-        key={`${heading} ${track.base.id}`}
-        icon={<ColorDot color={entryColor(entryFromTrack(track)) ?? null} size={12} />}
-        label={track.base.title}
-        onClick={() => choose(track)}
-      />
-    )),
+    ...tracks.map((track) => {
+      const { title } = track.base;
+      const color = entryColor(entryFromTrack(track)) ?? null;
+      const named = color === null ? title : `${title}, ${color.toUpperCase()}`;
+      return (
+        <MenuAction
+          key={`${heading} ${track.base.id}`}
+          icon={<ColorDot color={color} size={12} />}
+          label={title}
+          // Versions often share a name, and the heading can't take focus.
+          accessibleLabel={`${named}: ${heading}`}
+          onClick={() => choose(track)}
+        />
+      );
+    }),
     <Divider key={`${heading} divider`} />,
   ];
   return (

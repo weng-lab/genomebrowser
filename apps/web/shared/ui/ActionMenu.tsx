@@ -156,6 +156,11 @@ export type MenuActionProps = {
   /** Optional trailing icon (such as a chevron for a submenu trigger). */
   endIcon?: ReactNode;
   label: string;
+  /**
+   * What screen readers say instead of `label`, for an item told apart by its icon or by the
+   * heading above it. Start it with `label`.
+   */
+  accessibleLabel?: string;
   /** `danger` colors the action red for destructive actions. */
   tone?: "default" | "danger";
   disabled?: boolean;
@@ -175,6 +180,7 @@ export function MenuAction({
   icon,
   endIcon,
   label,
+  accessibleLabel,
   tone = "default",
   disabled = false,
   keepOpen = false,
@@ -188,6 +194,7 @@ export function MenuAction({
     <MenuItem
       // oxlint-disable-next-line jsx-a11y/no-autofocus -- Forwarded by MUI MenuList to focus the first item when a menu opens.
       autoFocus={autoFocus}
+      aria-label={accessibleLabel}
       disabled={disabled}
       onClick={(event) => {
         if (dismissed) return;

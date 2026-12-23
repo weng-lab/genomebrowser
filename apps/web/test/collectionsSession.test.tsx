@@ -447,6 +447,14 @@ it("lists the session's versions to choose from when it shows several", async ()
     "Add as another track",
     "Remove 2 from session",
   ]);
+  // Screen readers get what the dots and headings show, as versions often share a name.
+  const spoken = [...document.querySelectorAll('[role="menuitem"][aria-label]')];
+  expect(spoken.map((item) => item.getAttribute("aria-label"))).toEqual([
+    "Red liver, #FF0000: Switch a session track to this version",
+    "Blue liver, #0000FF: Switch a session track to this version",
+    "Red liver, #FF0000: Save a session track’s version here",
+    "Blue liver, #0000FF: Save a session track’s version here",
+  ]);
   await click(menuItem("Blue liver"));
   await vi.waitFor(() =>
     expect(savedTitles(id)).toEqual([...startingTitles, "Red liver", "Green liver"]),
