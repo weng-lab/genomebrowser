@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { detectPlatform } from "@tanstack/react-hotkeys";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { formatHotkeyDisplay } from "../shared/ui/hotkeys";
 import { setTestPathname } from "./workspaceFixture";
 import { Workspace } from "../shared/workspace/Workspace";
 import { WorkspacePage } from "../shared/workspace/WorkspacePage";
@@ -13,6 +15,7 @@ afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
   container?.remove();
+  vi.useRealTimers();
 });
 function setup() {
   setTestPathname("/home");
@@ -140,8 +143,32 @@ it("selects nested navigation routes only at a path boundary", () => {
   expect(container.querySelector("nav a")?.getAttribute("aria-current")).toBe("page");
 });
 
-it("toggles panels with keyboard shortcuts and ignores input fields", () => {
+it("toggles panels with keyboard shortcuts and ignores input fields", async () => {
+  vi.useFakeTimers();
   setup();
+  const leftToggle = container.querySelector<HTMLButtonElement>(
+    'button[aria-controls="left-panel"]',
+  )!;
+  expect(leftToggle.getAttribute("aria-keyshortcuts")).toBe("Control+b");
+  expect(rightToggle().getAttribute("aria-keyshortcuts")).toBe("Control+Alt+b");
+  const expectedRightShortcut = formatHotkeyDisplay("Control+Alt+B", {
+    platform: detectPlatform(),
+  });
+  act(() => {
+    rightToggle().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(500);
+  });
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(
+    `Show right panel (${expectedRightShortcut})`,
+  );
+  act(() => {
+    rightToggle().dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(500);
+  });
   const key = (target: EventTarget, altKey = false) => {
     act(() => {
       target.dispatchEvent(

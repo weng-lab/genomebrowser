@@ -21,11 +21,12 @@ export type RegionResult =
 const coordinatePattern = String.raw`[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)`;
 const coordinateRegex = new RegExp(`^${coordinatePattern}$`);
 const unsignedCoordinatePattern = String.raw`(?:\d+|\d{1,3}(?:,\d{3})+)`;
+const rangeSeparatorPattern = String.raw`[-\u2013\u2014\u2212]`;
 const displayLocusRegex = new RegExp(
-  `^(?<chromosome>[^\\s:]+)\\s*:\\s*(?<start>${unsignedCoordinatePattern})(?:\\s*-\\s*(?<end>${unsignedCoordinatePattern}))?$`,
+  `^(?<chromosome>[^\\s:]+)\\s*:\\s*(?<start>${unsignedCoordinatePattern})(?:\\s*${rangeSeparatorPattern}\\s*(?<end>${unsignedCoordinatePattern}))?$`,
 );
 const locusRegex = new RegExp(
-  `^(?<chromosome>[^\\s:]+)\\s*:\\s*(?<start>${coordinatePattern})\\s*-\\s*(?<end>${coordinatePattern})$`,
+  `^(?<chromosome>[^\\s:]+)\\s*:\\s*(?<start>${coordinatePattern})\\s*${rangeSeparatorPattern}\\s*(?<end>${coordinatePattern})$`,
 );
 
 /** Parses an assembly-independent, zero-based, half-open genomic region string. */

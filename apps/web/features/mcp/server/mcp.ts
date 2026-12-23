@@ -7,7 +7,7 @@ import {
   type CommandAgent,
   type CommandResult,
 } from "../../../platform/commands";
-import { authorizeRemoteControl, type AgentAccount } from "./access";
+import { authorizeRemoteControl, authorizeRemoval, type AgentAccount } from "./access";
 import type { CommandRelay } from "./relay";
 import { runServerStateCommand } from "./stateCommands";
 import { sessionIdSchema } from "../../sessions/schema";
@@ -22,6 +22,8 @@ export type McpCaller = {
   sessionId?: string;
   /** `"panel"` for a run of the agent panel, which acts through Eve's session credential. */
   agent: CommandAgent;
+  /** For the agent panel, the user who approved this call, when it needed and got approval. */
+  approvedBy?: string;
 };
 
 /** Resolved when needed, so missing configuration fails the affected call rather than every request. */
@@ -40,9 +42,10 @@ type Dependencies<AccountApp> = {
   sessionService(userId: string): Promise<SessionService>;
   /**
    * What account commands (`target: "account"`) act on for `userId`, scoped to the session
-   * `sessionId`, which the call has already been authorized for.
+   * `sessionId`, which the call has already been authorized for. It starts no change once
+   * `signal`, the call's, aborts.
    */
-  accountApp(userId: string, sessionId: string): Promise<AccountApp>;
+  accountApp(userId: string, sessionId: string, signal: AbortSignal): Promise<AccountApp>;
 };
 
 const failed = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });
@@ -75,6 +78,9 @@ function createServer<AccountApp>(
           ),
         }),
         outputSchema: command.result,
+        ...(command.removes && {
+          annotations: { readOnlyHint: false, destructiveHint: true },
+        }),
       },
       async ({ sessionId, ...params }, context) => {
         if (!caller) return failed("UNAUTHENTICATED: Sign in to connect to Genomebrowser");
@@ -83,7 +89,10 @@ function createServer<AccountApp>(
           return failed("FORBIDDEN: This credential is scoped to another session");
         let result: CommandResult;
         try {
-          const denied = await authorizeRemoteControl(await account(caller.userId), targetSession);
+          const acting = await account(caller.userId);
+          const denied =
+            (await authorizeRemoteControl(acting, targetSession)) ??
+            (command.removes ? await authorizeRemoval(acting, caller) : null);
           if (denied) return failed(`${denied.code}: ${denied.error}`);
 
           // The caller cancelling or disconnecting stops either kind of command.
@@ -97,12 +106,12 @@ function createServer<AccountApp>(
               command,
               params,
               signal,
-              () => accountApp(caller.userId, targetSession),
+              () => accountApp(caller.userId, targetSession, signal),
             );
           } else if (command.target === "account") {
             result = await runAccountCommand(
               command,
-              await accountApp(caller.userId, targetSession),
+              await accountApp(caller.userId, targetSession, signal),
               params,
               signal,
             );

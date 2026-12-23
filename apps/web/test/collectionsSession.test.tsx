@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
 // Import first: it mocks the Next.js router before the app's modules load.
-import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
+import { expandTrackGridGroup, route, stubLayout, WorkspaceApp } from "./workspaceApp";
 import CollectionsPath from "../app/(workspace)/collections/[[...path]]/page";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
+import type { Collection } from "../features/collections/schema";
 import type { SessionSnapshot } from "../features/sessions/snapshot";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
@@ -65,8 +66,10 @@ const menuItem = (label: string) =>
   );
 
 function row(title: string) {
-  const found = [...document.querySelectorAll<HTMLElement>('[role="row"]')].find((each) =>
-    each.textContent.includes(title),
+  const found = [...document.querySelectorAll<HTMLElement>('[role="row"]')].find(
+    (each) =>
+      each.textContent.includes(title) ||
+      each.querySelector(`[aria-label="Actions for track ${title}"]`),
   );
   if (!found) throw new Error(`No row shows ${title}`);
   return found;
@@ -133,6 +136,10 @@ async function openLibraryCollection(group: string, name: string, firstTrack: st
   // of its collections.
   await click((await treeItem(group)).querySelector(".MuiTreeItem-iconContainer"));
   await click((await treeItem(name)).querySelector(".MuiTreeItem-content"));
+  if (name === "GENCODE") {
+    await expandTrackGridGroup("v50");
+    await expandTrackGridGroup("v40");
+  }
   await vi.waitFor(() => expect(() => row(firstTrack)).not.toThrow());
 }
 
@@ -145,7 +152,7 @@ it("names what it shows in the URL, moving a Library collection to its group's p
   await vi.waitFor(() => expect(document.querySelector("main h2")?.textContent).toBe("MOHD RNA"));
 
   // A group's arrow opens it without leaving the collection.
-  const gencode = await treeItem("GENCODE");
+  const gencode = await treeItem("Gene Annotations");
   await click(gencode.querySelector(".MuiTreeItem-iconContainer"));
   expect(gencode.getAttribute("aria-expanded")).toBe("true");
   expect(route.pathname()).toBe("/collections/library/mohd/mohd-rna");
@@ -158,15 +165,15 @@ it("names what it shows in the URL, moving a Library collection to its group's p
     ].find((button) => button.textContent === name);
   await click(header("Library"));
   expect(route.pathname()).toBe("/collections/library");
-  await click((await treeItem("ENCODE")).querySelector(".MuiTreeItem-content"));
-  expect(route.pathname()).toBe("/collections/library/encode");
+  await click((await treeItem("SCREEN")).querySelector(".MuiTreeItem-content"));
+  expect(route.pathname()).toBe("/collections/library/screen");
   await click(header("My collections"));
   expect(route.pathname()).toBe("/collections");
 });
 
 it("adds and removes tracks from the In session column, with Undo and Open", async () => {
   const id = await visitWithSession(defaults());
-  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
+  await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
 
   // The column sits at the right, apart from the checkboxes. The starter GENCODE track shows the
   // same file as the Library's.
@@ -207,7 +214,7 @@ it("adds and removes tracks from the In session column, with Undo and Open", asy
 
 it("adds and removes the selected tracks, clearing the selection", async () => {
   const id = await visitWithSession(defaults());
-  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
+  await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
 
   await click(checkbox(gencode50));
   await click(checkbox(gencode40));
@@ -240,7 +247,7 @@ it("asks before removing a file the session shows in several tracks", async () =
     base: { ...gencode.base, id: "gencode-red", title: "Red GENCODE", color: "#ff0000" },
   };
   const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
-  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
+  await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
 
   await click(toggle(gencode50));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
@@ -268,7 +275,7 @@ it("ends a question about removing when another session opens, removing nothing"
   };
   const other = server.add("Other", { ...session, tracks: [...session.tracks, copy] });
   const id = await visitWithSession({ ...session, tracks: [...session.tracks, copy] });
-  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
+  await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
   await click(toggle(gencode50));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
     "The session shows this file in 2 tracks",
@@ -297,7 +304,7 @@ it("ends a question about removing when another session opens, removing nothing"
 it("says tracks can't be added without a session open", async () => {
   // Without a session there is no column, and nothing to add to.
   await visitCollections();
-  await openLibraryCollection("GENCODE", "Gene annotations", gencode50);
+  await openLibraryCollection("Gene Annotations", "GENCODE", gencode50);
   expect(headers()).not.toContain("In session");
   await click(checkbox(gencode40));
   expect(addButton()?.textContent).toBe("Add to session");
@@ -321,7 +328,7 @@ it("says when the session has no room for the tracks", async () => {
   const nearlyFull = defaults();
   await visitWithSession({ ...nearlyFull, tracks: [...nearlyFull.tracks, ...filler] });
   await openLibraryCollection(
-    "ENCODE",
+    "SCREEN",
     "Aggregate signals",
     "Aggregate DNase, all ENCODE biosamples",
   );
@@ -333,4 +340,62 @@ it("says when the session has no room for the tracks", async () => {
   await click(checkbox("Aggregate H3K4me3, all ENCODE biosamples"));
   expect(addButton()?.textContent).toBe("Add 2 to session");
   expect(addButton()?.disabled).toBe(false);
+});
+
+it("deletes a collection to Recently deleted, where it can be restored or deleted forever", async () => {
+  const made = (name: string): Collection => ({
+    id: crypto.randomUUID(),
+    assembly: "hg38",
+    name,
+    isDefault: false,
+    tracks: [
+      {
+        id: crypto.randomUUID(),
+        entry: {
+          type: "bigwig",
+          base: { title: `${name} signal`, display: "full", height: 50, color: "#2266aa" },
+          config: { url: `https://data.example.test/${encodeURIComponent(name)}.bigWig` },
+        },
+      },
+    ],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  server.collections = [made("Liver study"), made("Kidney study")];
+  await visitCollections();
+  const deleteFromItsPage = async (name: string) => {
+    await click((await treeItem(name)).querySelector(".MuiTreeItem-content"));
+    await click(document.querySelector(`button[aria-label="Actions for collection ${name}"]`));
+    await click(menuItem("Delete collection"));
+    expect(text()).toContain("go to Recently deleted, where you can restore them for 30 days");
+    await click(dialogButton("Delete collection"));
+    await vi.waitFor(() => expect(text()).toContain(`Deleted ${name}`));
+  };
+
+  await deleteFromItsPage("Liver study");
+  expect(server.deletedCollections.map(({ name }) => name)).toEqual(["Liver study"]);
+  await click((await treeItem("Recently deleted")).querySelector(".MuiTreeItem-content"));
+  expect(route.pathname()).toBe("/collections/trash");
+  await vi.waitFor(() => expect(text()).toContain("Collection · 1 track"));
+  expect(text()).toContain("30 days left");
+
+  // Restore puts it back in the tree.
+  await click(document.querySelector('button[aria-label="Restore Liver study"]'));
+  await vi.waitFor(() => expect(text()).toContain("Nothing deleted"));
+  expect(text()).toContain("Restored Liver study");
+  await treeItem("Liver study");
+
+  // Delete forever asks first, then leaves nothing to restore.
+  await deleteFromItsPage("Kidney study");
+  await click((await treeItem("Recently deleted")).querySelector(".MuiTreeItem-content"));
+  await vi.waitFor(() =>
+    expect(document.querySelector('button[aria-label="Delete Kidney study forever"]')).toBeTruthy(),
+  );
+  await click(document.querySelector('button[aria-label="Delete Kidney study forever"]'));
+  expect(text()).toContain("This can’t be undone.");
+  await click(dialogButton("Delete forever"));
+  await vi.waitFor(() => expect(text()).toContain("Deleted Kidney study forever"));
+  expect(text()).toContain("Nothing deleted");
+  expect(server.deletedCollections).toEqual([]);
+  expect(server.collections.map(({ name }) => name)).toEqual(["Liver study"]);
 });

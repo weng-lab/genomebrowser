@@ -13,10 +13,15 @@ import { browserCommands } from "./features/browser/commands";
 import { createScreenGraphql } from "./features/browser/server/screenGraphql";
 import { collectionCommands } from "./features/collections/commands";
 import { createCollectionsAccountApp } from "./features/collections/server/commandApp";
-import { createCollections, type Collections } from "./features/collections/server/collections";
+import {
+  createCollections,
+  purgeCollectionsTrash as purgeTrash,
+  type Collections,
+} from "./features/collections/server/collections";
 import { controlCommands } from "./features/mcp/commands";
 import type { AgentAccount } from "./features/mcp/server/access";
 import { readCommandCredential } from "./features/mcp/server/credential";
+import { removalApprovalHeader } from "./features/mcp/removalApproval";
 import { createMcpEndpoint, type McpCaller } from "./features/mcp/server/mcp";
 import { createCommandRelay, type CommandRelay } from "./features/mcp/server/relay";
 import { agentRedisNamespace } from "./platform/server/deployment";
@@ -62,6 +67,11 @@ export async function getSessions(): Promise<Sessions> {
 /** The signed-in user's collections. */
 export async function getCollections(): Promise<Collections> {
   return (await getServices()).collections;
+}
+
+/** Delete for good every user's collections and tracks deleted 30 days ago or more. */
+export async function purgeCollectionsTrash() {
+  return purgeTrash((await getServices()).db);
 }
 
 export async function getAccountSettings(): Promise<AccountSettingsStore> {
@@ -191,7 +201,8 @@ async function authenticateMcpRequest(request: Request): Promise<McpCaller | nul
   // Only Eve holds session credentials, so they act for the agent panel.
   if (bearer?.startsWith("gbmcp_")) {
     const principal = await readCommandCredential(bearer);
-    return principal && { ...principal, agent: "panel" };
+    const approvedBy = request.headers.get(removalApprovalHeader);
+    return principal && { ...principal, agent: "panel", ...(approvedBy && { approvedBy }) };
   }
   const userId = await clerkAgentIdentity.userId();
   return userId ? { userId, agent: "external" } : null;
@@ -200,17 +211,24 @@ async function authenticateMcpRequest(request: Request): Promise<McpCaller | nul
 const mcpCommands = [...browserCommands, ...controlCommands, ...collectionCommands] as const;
 
 /**
- * What account commands read for a verified user: their collections and the Library, for the
- * assembly of the session the call names, which the endpoint has authorized.
+ * What account commands read and change for a verified user: their collections and the Library,
+ * for the assembly of the session the call names, which the endpoint has authorized, and that
+ * session's tracks. The session's open tabs hear of each change to the collections. No change
+ * starts once `signal`, the call's, aborts.
  */
-async function accountAppForUser(userId: string, sessionId: string) {
+async function accountAppForUser(userId: string, sessionId: string, signal: AbortSignal) {
   const { db } = await getServices();
   const identity: Identity = { userId: async () => userId };
-  const { snapshot } = await createSessions({ db, identity }).load(sessionId);
-  return createCollectionsAccountApp(
-    createCollections({ db, identity }),
-    snapshot.browser.assembly,
-  );
+  const [{ snapshot }, sessionService] = await Promise.all([
+    createSessions({ db, identity }).load(sessionId),
+    getAgentSessionService(userId),
+  ]);
+  return createCollectionsAccountApp({
+    collections: createCollections({ db, identity }),
+    session: snapshot,
+    changed: () => sessionService.collectionsChanged(sessionId),
+    signal,
+  });
 }
 
 let mcp: ReturnType<typeof createMcpEndpoint> | undefined;

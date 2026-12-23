@@ -17,7 +17,7 @@ import Skeleton from "@mui/material/Skeleton";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import NextLink from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { IconButton } from "../../../shared/ui/IconButton";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
@@ -60,6 +60,8 @@ export type PanelCollection = {
   listed: boolean;
   /** Load a Library collection's tracks, resolving them, or undefined if they couldn't load. */
   load?: () => Promise<TrackRow[] | undefined>;
+  /** Metadata to use for collapsed groups of tracks and their short labels. */
+  trackGroups?: { groupBy: string; labelBy: string };
   /** Its place on the Collections page. */
   href: string;
 };
@@ -354,16 +356,30 @@ function CardContents({
   else {
     // Why a track can't be added now, if it can't, the same for every track of the card.
     const blocked = session && addLabel({ ...session.planAdd([]), adding: 1 }, session.locked);
+    const groups = collection.trackGroups;
+    const renderTrack = (row: TrackRow) => (
+      <TrackItem
+        key={row.id}
+        row={row}
+        label={groups ? String(row.entry.metadata?.[groups.labelBy] ?? row.title) : row.title}
+        session={session && blocked && { tracks: session, blocked }}
+        onRemove={onRemove}
+      />
+    );
     content = (
       <Box sx={{ borderLeft: 1, borderColor: "divider", pl: 0.5 }}>
-        {matches.map((row) => (
-          <TrackItem
-            key={row.id}
-            row={row}
-            session={session && blocked && { tracks: session, blocked }}
-            onRemove={onRemove}
-          />
-        ))}
+        {groups
+          ? [...Map.groupBy(matches, (row) => row.entry.metadata?.[groups.groupBy])].map(
+              ([name, rows]) =>
+                name === undefined ? (
+                  rows.map(renderTrack)
+                ) : (
+                  <TrackGroup key={String(name)} name={String(name)}>
+                    {rows.map(renderTrack)}
+                  </TrackGroup>
+                ),
+            )
+          : matches.map(renderTrack)}
       </Box>
     );
   }
@@ -387,16 +403,47 @@ function CardContents({
   );
 }
 
+function TrackGroup({ name, children }: { name: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? KeyboardArrowDown : KeyboardArrowRight;
+  return (
+    <Box>
+      <ButtonBase
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        sx={{
+          display: "flex",
+          justifyContent: "flex-start",
+          gap: 0.5,
+          width: "100%",
+          minHeight: 36,
+          px: 0.25,
+          borderRadius: radius,
+          "&:hover, &.Mui-focusVisible": { bgcolor: "action.hover" },
+        }}
+      >
+        <Chevron fontSize="small" />
+        <Typography variant="body2">{name}</Typography>
+      </ButtonBase>
+      <Collapse in={open} unmountOnExit sx={{ pl: 2.5 }}>
+        {children}
+      </Collapse>
+    </Box>
+  );
+}
+
 /**
  * A track: its title, with its details on hover or focus, and, with a session open, a button
  * that adds it or a check, when the session shows its file, that removes it.
  */
 function TrackItem({
   row,
+  label,
   session,
   onRemove,
 }: {
   row: TrackRow;
+  label: string;
   /** The open session, and why a track can't be added to it now, if it can't. */
   session: { tracks: SessionTracks; blocked: { label: string; disabled: boolean } } | undefined;
   onRemove: (rows: readonly TrackRow[]) => void;
@@ -477,7 +524,7 @@ function TrackItem({
           variant="body2"
           sx={{ ...threeLinesSx, flex: 1, minWidth: 0, px: 0.5, py: "5px" }}
         >
-          {row.title}
+          {label}
         </Typography>
         {action}
       </Box>

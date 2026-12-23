@@ -115,13 +115,26 @@ async function visit(pathname: string) {
 }
 
 /**
- * Loads `pathname` again, in the same tab or a new one. A test that times out keeps running after
- * the next one starts, so `signal` stops it here, before it unmounts or mounts that test's app.
+ * Loads `pathname` again, in the same tab, a new one, or a duplicated tab (which copies the live
+ * tab's `sessionStorage` without unloading it). A test that times out keeps running after the next
+ * one starts, so `signal` stops it here, before it unmounts or mounts that test's app.
  */
-async function reload(pathname: string, signal: AbortSignal, { newTab = false } = {}) {
+async function reload(
+  pathname: string,
+  signal: AbortSignal,
+  { newTab = false, duplicate = false } = {},
+) {
   signal.throwIfAborted();
+  if (!newTab && !duplicate) window.dispatchEvent(new Event("pagehide"));
+  const copied = duplicate
+    ? Array.from({ length: sessionStorage.length }, (_, index) => {
+        const key = sessionStorage.key(index)!;
+        return [key, sessionStorage.getItem(key)!] as const;
+      })
+    : undefined;
   probe?.unmount();
-  if (newTab) sessionStorage.clear();
+  if (newTab || duplicate) sessionStorage.clear();
+  for (const [key, value] of copied ?? []) sessionStorage.setItem(key, value);
   await visit(pathname);
 }
 
@@ -282,6 +295,71 @@ it("opens no session in a new tab", async ({ signal }) => {
   await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
   expect(heading()).toBe("No session open");
   expect(sessionLoads()).toHaveLength(loads);
+});
+
+it("opens no session in a duplicated tab, even after it reloads", async ({ signal }) => {
+  server.add("Alpha", defaults());
+  await visit("/settings");
+  await openSessions();
+  await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
+  await click(link("Alpha"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const loads = sessionLoads().length;
+
+  await reload("/settings", signal, { duplicate: true });
+  await openSessions();
+  await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
+  expect(heading()).toBe("No session open");
+  expect(sessionLoads()).toHaveLength(loads);
+
+  // Reloading the duplicated tab still opens no session.
+  await reload("/settings", signal);
+  await openSessions();
+  await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
+  expect(heading()).toBe("No session open");
+  expect(sessionLoads()).toHaveLength(loads);
+});
+
+it("opens no session when duplicated after returning from the back-forward cache", async ({
+  signal,
+}) => {
+  server.add("Alpha", defaults());
+  await visit("/settings");
+  await openSessions();
+  await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
+  await click(link("Alpha"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  const loads = sessionLoads().length;
+
+  // Leaving the page records the handoff; returning from bfcache clears it again.
+  window.dispatchEvent(new Event("pagehide"));
+  window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+
+  await reload("/settings", signal, { duplicate: true });
+  await openSessions();
+  await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
+  expect(heading()).toBe("No session open");
+  expect(sessionLoads()).toHaveLength(loads);
+});
+
+it("still reopens the tab's session after two quick reloads while sessions are listing", async ({
+  signal,
+}) => {
+  server.add("Alpha", defaults());
+  await visit("/settings");
+  await openSessions();
+  await vi.waitFor(() => expect(sessionNames()).toEqual(["Alpha"]));
+  await click(link("Alpha"));
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+
+  const listing = server.hold("GET");
+  await reload("/settings", signal);
+  expect(heading()).toBe("No session open");
+  // Reload again before the first reload finishes listing saved sessions.
+  await reload("/settings", signal);
+  listing.release();
+  await vi.waitFor(() => expect(heading()).toBe("Alpha"));
+  expect(route.pathname()).toBe("/settings");
 });
 
 it("keeps a session deleted since the tab showed it closed, without trying to open it", async ({

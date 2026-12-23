@@ -5,6 +5,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { Button } from "../../../shared/ui/Button";
+import { OverlayDismissalBoundary } from "../../../shared/ui/OverlayDismissalBoundary";
 import { useAgentControl } from "../RemoteControlProvider";
 
 /**
@@ -61,7 +62,7 @@ export function AgentControlBoundary({
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}
       >
-        {children}
+        <OverlayDismissalBoundary dismiss={held}>{children}</OverlayDismissalBoundary>
       </Box>
     </>
   );

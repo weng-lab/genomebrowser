@@ -22,9 +22,7 @@ import { SearchField } from "../../../shared/ui/SearchField";
 import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { visuallyHidden } from "../../../shared/ui/theme";
 import { tokens } from "../../../shared/ui/tokens";
-import { AddTracksDialog } from "../../browser/components/AddTracksDialog";
 import { maxSessionTracks } from "../../browser/limits";
-import { addTracksFromUrls } from "../../browser/urlTracks";
 import { CollectionsRequestError } from "../client";
 import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState } from "../collectionsStore";
@@ -38,7 +36,8 @@ import {
   type SessionTracks,
 } from "../sessionTracks";
 import type { LibrarySearch } from "../librarySearch";
-import { markInSession, searchTracks, trackRow, type TrackRow } from "../views";
+import { markInSession, searchTracks, shortTrackLabels, trackRow, type TrackRow } from "../views";
+import { AddTracksDialog } from "./AddTracksDialog";
 import {
   PanelCardSkeleton,
   PanelCollectionCard,
@@ -181,7 +180,9 @@ export function CollectionTracksPanel({ session }: { session: OpenSession | unde
           />
           {/* It renders outside the panel, which an agent's control makes inert, so it closes then. */}
           <AddTracksDialog
-            add={(requests, signal) => addTracksFromUrls(session.trackStore, requests, signal)}
+            target={{ kind: "session" }}
+            session={session}
+            offerOpen={false}
             open={addingCustom && !session.locked}
             onClose={() => setAddingCustom(false)}
           />
@@ -344,32 +345,44 @@ function usePanelLists({
   const shelves: Shelf[] = groups.map((shelf) => ({
     id: shelf.id,
     name: shelf.name,
-    collections: shelf.collections.map(({ id, name, description, trackCount }) => {
-      const loadable = fitsSession(trackCount);
-      const hit = searching ? hits.get(id) : undefined;
-      const path = viewPath({ kind: "libraryCollection", id });
-      const common = {
-        id: `library:${id}`,
-        name,
-        description,
-        count: trackCount,
-        session: shared,
-        // Only a collection small enough to list loads its file here; the search reads the big ones.
-        load: loadable ? async () => (await loadLibrary([id]))?.map(trackRow) : undefined,
-        // One found by its name alone would show none of its tracks searched there.
-        href: hit ? link(path) : path,
-      };
-      if (hit) {
-        const rows = hit.tracks && markInSession(hit.tracks.map(trackRow), shared?.files);
-        return { ...common, rows, matches: rows, found: hit.matches, listed: rows !== undefined };
-      }
-      const loaded = loadable ? library[id] : undefined;
-      const rows =
-        loaded?.status === "ready"
-          ? markInSession(loaded.tracks.map(trackRow), shared?.files)
-          : undefined;
-      return { ...common, rows, matches: rows, status: loaded?.status, listed: loadable };
-    }),
+    collections: shelf.collections.map(
+      ({ id, name, description, trackCount, groupedTrackLabel }) => {
+        const loadable = fitsSession(trackCount);
+        const hit = searching ? hits.get(id) : undefined;
+        const path = viewPath({ kind: "libraryCollection", id });
+        const common = {
+          id: `library:${id}`,
+          name,
+          description,
+          count: trackCount,
+          session: shared,
+          // Only a collection small enough to list loads its file here; the search reads the big ones.
+          load: loadable ? async () => (await loadLibrary([id]))?.map(trackRow) : undefined,
+          // One found by its name alone would show none of its tracks searched there.
+          href: hit ? link(path) : path,
+        };
+        if (hit) {
+          const rows = hit.tracks && markInSession(hit.tracks.map(trackRow), shared?.files);
+          return { ...common, rows, matches: rows, found: hit.matches, listed: rows !== undefined };
+        }
+        const loaded = loadable ? library[id] : undefined;
+        const rows =
+          loaded?.status === "ready"
+            ? markInSession(loaded.tracks.map(trackRow), shared?.files)
+            : undefined;
+        return {
+          ...common,
+          rows,
+          matches: rows,
+          status: loaded?.status,
+          listed: loadable,
+          trackGroups:
+            loaded?.status === "ready"
+              ? shortTrackLabels(loaded.grouping, groupedTrackLabel)
+              : undefined,
+        };
+      },
+    ),
   }));
   // A search shows the collections it finds tracks in, and Library collections it finds by name,
   // as they were.

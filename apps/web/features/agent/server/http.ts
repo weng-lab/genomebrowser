@@ -147,8 +147,8 @@ type ContextDependencies = {
 
 /**
  * What the agent knows about its session before each message: its ID, title,
- * and assembly, and the user's preferences. Eve asks with the scoped credential
- * it holds for the session.
+ * and assembly, the user's preferences, and whether the user lets agents remove
+ * things. Eve asks with the scoped credential it holds for the session.
  */
 export async function readAgentContext(
   request: Request,
@@ -164,13 +164,17 @@ export async function readAgentContext(
     const denied = await authorizeRemoteControl(acting, sessionId);
     if (denied) return denialResponse(denied);
     const session = await acting.sessions.load(sessionId);
-    const preferences = (await acting.settings.agentPreferences()).text || null;
+    const [{ text }, { agentRemovals }] = await Promise.all([
+      acting.settings.agentPreferences(),
+      acting.settings.get(),
+    ]);
     return Response.json(
       {
         sessionId,
         title: session.name,
         assembly: session.snapshot.browser.assembly,
-        preferences,
+        preferences: text || null,
+        agentRemovals,
       },
       { headers: noStoreHeaders },
     );

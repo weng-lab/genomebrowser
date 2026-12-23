@@ -8,7 +8,11 @@ import manifest from "../package.json" with { type: "json" };
 // The subpath name is also the track type unless the entry specifies a different one.
 const tracks = [
   { name: "ruler", module: "rulerModule" },
-  { name: "dynseq", module: "dynseqModule", helpers: ["NUCLEOTIDE_COLORS", "NUCLEOTIDE_GLYPHS"] },
+  {
+    name: "dynseq",
+    module: "dynseqModule",
+    helpers: ["checkDynseqFiles", "NUCLEOTIDE_COLORS", "NUCLEOTIDE_GLYPHS"],
+  },
   { name: "bigbed", module: "bigBedModule", helpers: ["checkBigBedFiles", "fetchBigBedRows"] },
   { name: "bigwig", module: "bigWigModule", helpers: ["checkBigWigFiles"] },
   { name: "bulkbed", module: "bulkBedModule" },
@@ -24,7 +28,7 @@ const tracks = [
     module: "geneModule",
     helpers: ["checkGeneFiles", "getGeneDatasetsForAssembly", "getGeneDatasetTitle"],
   },
-  { name: "methylc", module: "methylCModule" },
+  { name: "methylc", module: "methylCModule", helpers: ["checkMethylCFiles"] },
   { name: "bam", module: "bamModule", helpers: ["checkBamFiles"] },
   { name: "repeatmasker", module: "repeatMaskerModule" },
   { name: "clingen", module: "clinGenModule", helpers: ["createClinGenTrackSet"] },
@@ -33,6 +37,9 @@ const tracks = [
   { name: "gwas", module: "gwasModule", helpers: ["checkGwasFiles"] },
   { name: "dgv", module: "dgvModule" },
   { name: "ucsc-annotations", module: "ucscAnnotationModule" },
+  { name: "hgnc", module: "hgncModule" },
+  { name: "problematic-regions", module: "problematicRegionsModule" },
+  { name: "gnomad", module: "gnomadModule", helpers: ["gnomadDatasetUrls"] },
 ];
 const trackNames = tracks.map(({ name }) => name);
 

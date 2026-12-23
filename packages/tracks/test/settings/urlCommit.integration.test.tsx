@@ -56,8 +56,8 @@ it("applies a BigBed source change to the plotted intervals", async () => {
   const view = await mountTrack({ module: { ...bigBedModule, fetch }, track, region });
   const hoverInterval = () =>
     view.hover(view.content.querySelector('rect:not([fill="transparent"])')!);
-  expect(await hoverInterval()).toBe("firstLocationchr1:1–100");
+  expect(await hoverInterval()).toBe("firstLocationchr1:1-100");
   await changeSource(view, fetch);
   expect(fetch.mock.calls.map(([{ track }]) => track.config.url)).toEqual(["first", "second"]);
-  expect(await hoverInterval()).toBe("secondLocationchr1:1–100Score2.5");
+  expect(await hoverInterval()).toBe("secondLocationchr1:1-100Score2.5");
 });

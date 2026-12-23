@@ -24,7 +24,28 @@ it.each([
           url: `${host}/r.bam`,
           type: "bam",
           title: "My reads",
-          indexUrl: `${host}/r.bai`,
+          files: { index: `${host}/r.bai` },
+        },
+      },
+    ],
+  },
+  {
+    read: "a dynseq track's reference, and a methylC track's named files without bigDataUrl",
+    text: [
+      `track type=dynseq bigDataUrl=${host}/s.bw twoBit=${host}/hg38.2bit`,
+      `track type=methylC name=WGBS cpgPlus=${host}/cpg.plus.bw CPGMINUS=${host}/cpg.minus.bw`,
+    ].join("\n"),
+    tracks: [
+      {
+        line: 1,
+        request: { url: `${host}/s.bw`, type: "dynseq", files: { twoBit: `${host}/hg38.2bit` } },
+      },
+      {
+        line: 2,
+        request: {
+          type: "methylc",
+          title: "WGBS",
+          files: { cpgPlus: `${host}/cpg.plus.bw`, cpgMinus: `${host}/cpg.minus.bw` },
         },
       },
     ],
@@ -40,7 +61,7 @@ it.each([
     ],
   },
   {
-    read: "the color, visibility, description, and group, ignoring render settings",
+    read: "the color, visibility, height (maxHeightPixels' default), description, and group, ignoring render settings",
     text: `track type=bigWig bigDataUrl=${host}/s.bw color=255,0,16 visibility=pack description="H3K27ac in K562" group=regulation maxHeightPixels=100:50:8 autoScale=on`,
     tracks: [
       {
@@ -50,9 +71,23 @@ it.each([
           type: "bigwig",
           color: "#ff0010",
           visibility: "pack",
+          height: 50,
           metadata: { Description: "H3K27ac in K562", Group: "regulation" },
         },
       },
+    ],
+  },
+  {
+    read: "a height below the least its type takes as that least",
+    text: [
+      `track type=bigWig bigDataUrl=${host}/s.bw maxHeightPixels=100:16:8`,
+      `track bigDataUrl=${host}/s.bw maxHeightPixels=100:16:8`,
+      `track type=bigBed bigDataUrl=${host}/p.bb maxHeightPixels=100:16:8`,
+    ].join("\n"),
+    tracks: [
+      { line: 1, request: { url: `${host}/s.bw`, type: "bigwig", height: 20 } },
+      { line: 2, request: { url: `${host}/s.bw`, height: 20 } },
+      { line: 3, request: { url: `${host}/p.bb`, type: "bigbed", height: 16 } },
     ],
   },
   {
@@ -112,6 +147,10 @@ it("reports each line that can't become a track, and reads the others", () => {
     `track bigDataUrl=${host}/s.bw priority=first`,
     `track name="Unclosed bigDataUrl=${host}/s.bw`,
     `track ${host}/s.bw`,
+    `track bigDataUrl=${host}/r.bam bigDataIndex=${host}/r.bai index=${host}/r.bam.bai`,
+    `track type=methylC cpgPlus=data/cpg.bw`,
+    `track bigDataUrl=${host}/s.bw maxHeightPixels=60`,
+    `track bigDataUrl=${host}/s.bw maxHeightPixels=100:0:8`,
   ];
 
   const { tracks, errors } = parseCustomTracks(lines.join("\n"));
@@ -128,6 +167,10 @@ it("reports each line that can't become a track, and reads the others", () => {
     { line: 9, message: expect.stringContaining('priority "first"') },
     { line: 10, message: expect.stringContaining("quote that doesn't close") },
     { line: 11, message: expect.stringContaining("name=value") },
+    { line: 12, message: expect.stringContaining("bigDataIndex and index both") },
+    { line: 13, message: expect.stringContaining('CpG, plus strand URL "data/cpg.bw"') },
+    { line: 14, message: expect.stringContaining('maxHeightPixels "60" is not max:default:min') },
+    { line: 15, message: expect.stringContaining('maxHeightPixels "100:0:8"') },
   ]);
 });
 

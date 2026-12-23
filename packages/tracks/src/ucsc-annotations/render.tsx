@@ -59,19 +59,31 @@ function AnnotationRows({
   const fontSize = Math.min(11, rowHeight * 0.75);
   const x = createGenomicXScale(region, width);
   const viewport = { start: x(visibleRegion.start), end: x(visibleRegion.end) };
-  const labelItems = display === "pack" || display === "full";
-  const glyphs = items.map((item, key) => {
+  const conserved = config.dataset === "phastConsElements100way";
+  const labelItems =
+    (display === "pack" || display === "full") && (!conserved || config.showLabels !== false);
+  const minimumScore = config.minimumScore ?? 0;
+  const filteringByScore = conserved && minimumScore > 0;
+  const shown = filteringByScore
+    ? items.filter(
+        (item) => item.dataset === "phastConsElements100way" && item.score >= minimumScore,
+      )
+    : items;
+  const glyphs = shown.map((item, key) => {
     const start = x(item.start);
     const end = Math.max(start + 1, x(item.end));
     const name = annotationLabel(item);
     const visible = intersectsVisibleRegion(item, visibleRegion);
     const label =
-      labelItems && visible && fontSize >= 7
+      labelItems &&
+      visible &&
+      fontSize >= 7 &&
+      (item.dataset !== "phastConsElements100way" || item.name)
         ? placeIntervalLabel(name, fontSize, { start, end }, viewport, { prefer: "left" })
         : undefined;
     return { item, key, start, end, name, label, visible };
   });
-  const layout = layoutRows(glyphs, display, config.maxRows);
+  const layout = layoutRows(glyphs, display, config.maxRows, config.shadeByScore);
   const height = trackHeightFromRowCount(layout.visibleRowCount, rowHeight);
   const message = layout.hiddenCount
     ? `${layout.hiddenCount.toLocaleString("en-US")} annotations omitted (row limit)`
@@ -87,7 +99,7 @@ function AnnotationRows({
         <g key={row[0]?.key ?? "empty"} transform={`translate(0 ${index * rowHeight})`}>
           {row.map(({ item, key, start, end, name, label, visible }) => {
             const bounds = labeledBounds({ start, end, label });
-            const fill = annotationColor(item, color);
+            const fill = annotationColor(item, color, config.shadeByScore);
             return (
               <g key={key} {...(visible && events(item, name))}>
                 {visible && (
@@ -127,7 +139,9 @@ function AnnotationRows({
       ))}
       {!glyphs.some(({ visible }) => visible) && (
         <TrackLabel anchor="center" y={height / 2} overflow="truncate">
-          No annotations in view
+          {filteringByScore && items.some((item) => intersectsVisibleRegion(item, visibleRegion))
+            ? "No conserved elements in view meet the minimum BED score"
+            : "No annotations in view"}
         </TrackLabel>
       )}
       {message && (
@@ -169,11 +183,13 @@ function AnnotationGlyph({
 
 function layoutRows<
   T extends Parameters<typeof labeledBounds>[0] & { item: UcscAnnotation; visible: boolean },
->(glyphs: T[], display: Display, maxRows: number) {
+>(glyphs: T[], display: Display, maxRows: number, shadeByScore?: boolean) {
   if (display === "dense") {
     // Paint greater identity and failed overlap checks over overlapping lower-priority duplications.
-    const priority = ({ item }: T) =>
-      item.dataset === "genomicSuperDups" ? duplicationShade(item) : 0;
+    const priority = ({ item }: T) => {
+      if (item.dataset === "genomicSuperDups") return duplicationShade(item);
+      return item.dataset === "phastConsElements100way" && shadeByScore ? item.score : 0;
+    };
     return {
       rows: [glyphs.toSorted((a, b) => priority(a) - priority(b))],
       visibleRowCount: 1,
@@ -195,18 +211,22 @@ function layoutRows<
 
 function AnnotationCoverage({
   id,
+  config,
   color,
   region,
   width,
   data,
 }: Omit<Props, "data"> & { data: Exclude<UcscAnnotationData, { kind: "items" }> }) {
-  const bars = data.kind === "summary" ? bigBedCoverage(data.bins) : [];
+  // Indexed zoom bins summarize all scores, so they cannot honor a feature-level score filter.
+  const filtered = config.dataset === "phastConsElements100way" && (config.minimumScore ?? 0) > 0;
+  const bars = data.kind === "summary" && !filtered ? bigBedCoverage(data.bins) : [];
   const height = bars.length ? 34 : statusHeight;
   useTrackHeight(id, height);
   const x = createGenomicXScale(region, width);
   const max = bars.reduce((peak, bar) => Math.max(peak, bar.depth), 0) || 1;
-  const message =
-    data.kind === "zoom-in"
+  const message = filtered
+    ? "Zoom in to apply the BED score filter"
+    : data.kind === "zoom-in"
       ? "Zoom in to see annotations"
       : bars.length
         ? "Annotation density · zoom in for details"

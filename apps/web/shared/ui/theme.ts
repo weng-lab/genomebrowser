@@ -132,6 +132,13 @@ export const theme = createTheme({
         secondary: { marginTop: 6 },
       },
     },
+    // Suggestions stack lines of text, such as a gene's name over its description. Trimmed, they
+    // would touch or overlap, so restore the same gap between them.
+    MuiAutocomplete: {
+      styleOverrides: {
+        option: { "& .MuiTypography-root + .MuiTypography-root": { marginTop: 6 } },
+      },
+    },
     // Snackbars, such as Undo after a deletion, are near-black with a light blue action, which
     // stays readable on them where the navy primary would not.
     MuiSnackbarContent: {

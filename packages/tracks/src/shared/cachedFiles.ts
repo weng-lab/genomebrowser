@@ -139,8 +139,8 @@ export async function readBigBedItemsOrSummary<Schema extends z.ZodObject>(
   region: GenomicRegion,
   width: number,
   signal?: AbortSignal,
+  { maxDetailSpan = 5_000_000 }: { maxDetailSpan?: number } = {},
 ): Promise<BigBedIntervalData<BigBedRecord<Schema>>> {
-  const maxDetailSpan = 5_000_000;
   if (region.end - region.start <= maxDetailSpan) {
     try {
       const items = await file.read(region, {

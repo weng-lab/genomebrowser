@@ -12,7 +12,7 @@ export function getAutoSqlFieldNames(autoSql: string) {
   const declarations = autoSql.replace(/"(?:\\[^\r\n]|[^"\\\r\n])*(?:"|(?=[\r\n]|$))/g, "");
   return [
     ...declarations.matchAll(
-      /\b(?:uint|int|string|lstring|char|bigint|double|enum\s*\([^)]*\))(?:\s*\[\s*\w+\s*\])?\s+(\w+)\s*;/g,
+      /\b(?:uint|int|string|lstring|char|bigint|float|double|enum\s*\([^)]*\))(?:\s*\[\s*\w+\s*\])?\s+(\w+)\s*;/gi,
     ),
   ].map((match) => match[1]);
 }

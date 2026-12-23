@@ -1,6 +1,10 @@
 import type { SessionSnapshot } from "../features/sessions/snapshot.ts";
 import { vi } from "vitest";
-import { accountSettingsSchema, agentPreferencesSchema } from "../features/account/settings";
+import {
+  accountSettingsChangeSchema,
+  agentPreferencesSchema,
+  type AgentRemovals,
+} from "../features/account/settings";
 import { maxSessionBytes } from "../features/browser/limits";
 import {
   defaultCollectionName,
@@ -62,12 +66,15 @@ export function installSessionServer() {
     agentPreferences: new Map<string, string>(),
     /** Saved Remote Control preferences by user. Users without one have it on. */
     remoteControl: new Map<string, boolean>(),
+    agentRemovals: new Map<string, AgentRemovals>(),
     /** Settings requests, oldest first: `GET`, or the preference a `PUT` saved. */
     settingsRequests: [] as (boolean | "GET")[],
     /** Saved sessions of any owner, by ID. */
     stored,
     /** The signed-in user's collections, as the collections routes these tests use keep them. */
     collections: [] as Collection[],
+    /** The user's deleted collections, in Recently deleted, with when they were deleted. */
+    deletedCollections: [] as (Collection & { deletedAt: Date })[],
     /** How many Library searches to refuse next as `BUSY`, as a server running others' would. */
     busyLibrarySearches: 0,
     add(name: string, snapshot: SessionSnapshot, owner?: string): string {
@@ -144,11 +151,76 @@ export function installSessionServer() {
     },
   };
 
-  // Listing collections, and saving tracks to the default collection.
+  // Listing and creating collections, adding tracks to one or to the default collection, and
+  // deleting collections to Recently deleted, then restoring them or deleting them forever.
   function collectionsRoute(url: URL, init: RequestInit) {
     if (!server.user) return rejected("UNAUTHENTICATED", 401);
     if (url.pathname === "/api/collections" && (init.method ?? "GET") === "GET")
       return json({ collections: server.collections });
+    if (url.pathname === "/api/collections/trash")
+      return json({
+        collections: server.deletedCollections.map(({ id, name, tracks, deletedAt }) => ({
+          id,
+          name,
+          trackCount: tracks.length,
+          deletedAt,
+        })),
+        tracks: [],
+      });
+    if (url.pathname.startsWith("/api/collections/trash/")) {
+      const { collectionIds = [] } = JSON.parse(init.body as string) as {
+        collectionIds?: string[];
+      };
+      const named = server.deletedCollections.filter(({ id }) => collectionIds.includes(id));
+      server.deletedCollections = server.deletedCollections.filter((each) => !named.includes(each));
+      if (url.pathname.endsWith("/delete")) return new Response(null, { status: 204 });
+      const restored = named.map(({ deletedAt: _deletedAt, ...collection }) => collection);
+      server.collections = [...server.collections, ...restored];
+      return json({ collections: restored });
+    }
+    const deleting = /^\/api\/collections\/([^/]+)$/.exec(url.pathname)?.[1];
+    if (deleting && init.method === "DELETE") {
+      const collection = server.collections.find(({ id }) => id === deleting);
+      if (!collection) return rejected("NOT_FOUND", 404);
+      server.collections = server.collections.filter((each) => each !== collection);
+      server.deletedCollections = [
+        ...server.deletedCollections,
+        { ...collection, deletedAt: new Date() },
+      ];
+      return new Response(null, { status: 204 });
+    }
+    if (url.pathname === "/api/collections" && init.method === "POST") {
+      const { name, tracks = [] } = JSON.parse(init.body as string) as {
+        name: string;
+        tracks?: NewTrack[];
+      };
+      const now = new Date();
+      const created: Collection = {
+        id: crypto.randomUUID(),
+        assembly: "hg38",
+        name,
+        isDefault: false,
+        tracks: tracks.map((track) => ({ ...track, id: crypto.randomUUID() })),
+        createdAt: now,
+        updatedAt: now,
+      };
+      server.collections = [...server.collections, created];
+      return json(created);
+    }
+    const addingTo = /^\/api\/collections\/([^/]+)\/tracks$/.exec(url.pathname)?.[1];
+    if (addingTo && addingTo !== "default") {
+      const collection = server.collections.find(({ id }) => id === addingTo);
+      if (!collection) return rejected("NOT_FOUND", 404);
+      const { tracks } = JSON.parse(init.body as string) as { tracks: NewTrack[] };
+      const added = tracks.map((track) => ({ ...track, id: crypto.randomUUID() }));
+      const changed = {
+        ...collection,
+        tracks: [...collection.tracks, ...added],
+        updatedAt: new Date(),
+      };
+      server.collections = server.collections.map((each) => (each === collection ? changed : each));
+      return json({ collection: changed, added: added.map(({ id }) => id) });
+    }
     if (url.pathname !== "/api/collections/default/tracks")
       throw new Error(`Unexpected request ${url.pathname}`);
     const { tracks } = JSON.parse(init.body as string) as { tracks: NewTrack[] };
@@ -195,11 +267,16 @@ export function installSessionServer() {
     const owner = server.user;
     if (!owner) return rejected("UNAUTHENTICATED", 401);
     if (method === "PUT") {
-      const input = accountSettingsSchema.safeParse(body);
+      const input = accountSettingsChangeSchema.safeParse(body);
       if (!input.success) return rejected("INVALID_INPUT", 400);
-      server.remoteControl.set(owner, input.data.remoteControl);
+      const { remoteControl, agentRemovals } = input.data;
+      if (remoteControl !== undefined) server.remoteControl.set(owner, remoteControl);
+      if (agentRemovals !== undefined) server.agentRemovals.set(owner, agentRemovals);
     }
-    return json({ remoteControl: server.remoteControl.get(owner) ?? true });
+    return json({
+      remoteControl: server.remoteControl.get(owner) ?? true,
+      agentRemovals: server.agentRemovals.get(owner) ?? "ask",
+    });
   }
 
   function handle({ method, id, body, bytes }: Request) {
@@ -345,6 +422,9 @@ export function installSessionServer() {
       if (signal?.aborted) reject(signal.reason);
       signal?.addEventListener("abort", () => reject(signal.reason));
     });
+    // Only a gated request waits on it. A caller may abort a request that already finished, as
+    // a component does when it unmounts, which real `fetch` ignores.
+    aborted.catch(() => {});
     const index = gates.findIndex((gate) => gate.method === request.method);
     const gate = index < 0 ? undefined : gates.splice(index, 1)[0];
     const respond = () =>

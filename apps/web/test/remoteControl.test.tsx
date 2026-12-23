@@ -10,7 +10,7 @@ import { maxSessionTracks } from "../features/browser/limits";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { useSession } from "../features/sessions/SessionProvider";
 import { installSessionServer, type SessionServer } from "./sessionServer";
-import { bigBedWithColumns, trackFiles as files } from "./trackFiles";
+import { bigBedWithColumns, hg38TwoBit, trackFiles as files } from "./trackFiles";
 
 // EventSource and fetch are the external boundaries. The session owner, remote
 // control attachment, command execution, stores, and UI are real.
@@ -133,7 +133,8 @@ it("keeps the saved choice across reloads, and sessions save while it is off", a
 
   await reload();
   await vi.waitFor(() => expect(Stream.log.at(-1)).toBe(`open /api/sessions/${alpha}/commands`));
-  expect(server.settingsRequests).toEqual(["GET", true, "GET"]);
+  // The Settings page's Agent removals reads the settings once more.
+  expect(server.settingsRequests).toEqual(["GET", "GET", true, "GET"]);
 });
 
 it("detaches as soon as it is turned off, and attaches again if that cannot be saved", async () => {
@@ -241,6 +242,88 @@ async function serverSetsRegion(chromosome: string, start: number) {
     }
   });
 }
+
+it("shows the collections an agent changes on the server once the session's stream says so", async () => {
+  await click('nav a[aria-label="Collections"]');
+  await vi.waitFor(() => expect(route.pathname()).toBe("/collections"));
+  const tree = () =>
+    document.querySelector('nav[aria-label="Tracks and collections"]')?.textContent ?? "";
+  await vi.waitFor(() => expect(tree()).toContain("My collections"));
+
+  // An agent working in Alpha makes a collection on the server.
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "Agent picks",
+      isDefault: false,
+      tracks: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  // Nothing else tells the page.
+  await act(async () => {});
+  expect(tree()).not.toContain("Agent picks");
+
+  const streams = Stream.events.filter(
+    (stream) => stream.url === `/api/sessions/${alpha}/events` && !stream.closed,
+  );
+  expect(streams).not.toHaveLength(0);
+  await act(async () => {
+    for (const stream of streams)
+      stream.dispatchEvent(
+        new MessageEvent("collections-changed", {
+          data: JSON.stringify({ type: "collections-changed" }),
+        }),
+      );
+  });
+  await vi.waitFor(() => expect(tree()).toContain("Agent picks"));
+});
+
+it("shows Recently deleted as an agent changes it on the server once the session's stream says so", async () => {
+  const deleted = {
+    id: crypto.randomUUID(),
+    assembly: "hg38",
+    name: "Agent removed",
+    isDefault: false,
+    tracks: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  server.deletedCollections = [{ ...deleted, deletedAt: new Date() }];
+  await click('nav a[aria-label="Collections"]');
+  const tree = () =>
+    document.querySelector('nav[aria-label="Tracks and collections"]') ?? document.body;
+  const recentlyDeleted = await vi.waitFor(() => {
+    const item = [...tree().querySelectorAll('[role="treeitem"]')].find((element) =>
+      element.textContent?.startsWith("Recently deleted"),
+    );
+    if (!item) throw new Error("Waiting for Recently deleted");
+    return item;
+  });
+  await act(async () =>
+    recentlyDeleted.querySelector<HTMLElement>(".MuiTreeItem-content")!.click(),
+  );
+  const page = () => document.querySelector("main")?.textContent ?? "";
+  await vi.waitFor(() => expect(page()).toContain("Agent removed"));
+
+  // An agent working in Alpha restores it on the server.
+  server.deletedCollections = [];
+  server.collections = [...server.collections, deleted];
+  await act(async () => {
+    for (const stream of Stream.events.filter(
+      (each) => each.url === `/api/sessions/${alpha}/events` && !each.closed,
+    ))
+      stream.dispatchEvent(
+        new MessageEvent("collections-changed", {
+          data: JSON.stringify({ type: "collections-changed" }),
+        }),
+      );
+  });
+  await vi.waitFor(() => expect(page()).not.toContain("Agent removed"));
+  expect(tree().textContent).toContain("Agent removed");
+});
 
 it("locks the browser while an agent holds control, until it releases it or the user takes it back", async () => {
   await enableRemoteControl();
@@ -424,7 +507,9 @@ it("rejects unknown, server-only, invalid, and expired commands on the tab strea
 });
 
 const dataHost = "https://data.example.test";
-const addTracksCommand = (tracks: object[], expiresAt = Date.now() + 5000) => ({
+/** When a command expires, long enough that a slow test doesn't outlast it. */
+const inAMinute = () => Date.now() + 60_000;
+const addTracksCommand = (tracks: object[], expiresAt = inAMinute()) => ({
   commandId: crypto.randomUUID(),
   name: "add_tracks_from_urls",
   expiresAt,
@@ -563,6 +648,90 @@ it("adds a batch of tracks for the agent in order, and saves them", async () => 
   );
 });
 
+it("adds tracks that read several files for the agent, by the files' names", async () => {
+  const channel = (name: string) => `${dataHost}/wgbs/sample.${name}.bw`;
+  for (const url of [channel("cpg.plus"), channel("depth.minus"), `${dataHost}/scores.bw`])
+    server.files.set(url, files.bigWig);
+  server.files.set(hg38TwoBit, files.twoBit);
+  server.files.set(`${dataHost}/mm10.2bit`, files.twoBit);
+  await enableRemoteControl();
+
+  await addTracks([
+    // MethylC names each file and has no main one, so the names alone say what it is. A channel
+    // without a color keeps its own.
+    {
+      files: { cpgPlus: channel("cpg.plus"), depthMinus: channel("depth.minus") },
+      colors: { cpg: "#7b3fc4", depth: "#21737a" },
+      height: 150,
+    },
+    // A BigWig file with a reference is dynseq, which otherwise reads the assembly's.
+    { url: `${dataHost}/scores.bw`, files: { twoBit: `${dataHost}/mm10.2bit` } },
+    { url: `${dataHost}/scores.bw`, type: "dynseq" },
+  ]);
+
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  expect(reply().result).toMatchObject({
+    ok: true,
+    value: {
+      tracks: [
+        { title: "sample.cpg.plus", type: "methylc" },
+        { title: "scores", type: "dynseq" },
+        { title: "scores", type: "dynseq" },
+      ],
+    },
+  });
+  await vi.waitFor(() => expect(savedTracks()).toHaveLength(startingTitles.length + 3));
+  const [methylC, ...dynseq] = savedTracks().slice(startingTitles.length);
+  expect(methylC.base.height).toBe(150);
+  expect(methylC.config).toMatchObject({
+    urls: {
+      plusStrand: { cpg: { url: channel("cpg.plus") }, depth: { url: "" } },
+      minusStrand: { cpg: { url: "" }, depth: { url: channel("depth.minus") } },
+    },
+    colors: { cpg: "#7b3fc4", chg: "#ff944d", chh: "#ff00ff", depth: "#21737a" },
+  });
+  expect(dynseq.map(({ config }) => config)).toEqual([
+    expect.objectContaining({ url: `${dataHost}/scores.bw`, twoBitUrl: `${dataHost}/mm10.2bit` }),
+    expect.objectContaining({ url: `${dataHost}/scores.bw`, twoBitUrl: hg38TwoBit }),
+  ]);
+});
+
+it("tells the agent which named file can't be read, or doesn't belong to the type", async () => {
+  server.files.set(`${dataHost}/signal.bw`, files.bigWig);
+  server.files.set(`${dataHost}/missing.2bit`, 404);
+  await enableRemoteControl();
+
+  await addTracks([
+    { url: `${dataHost}/signal.bw`, files: { twoBit: `${dataHost}/missing.2bit` } },
+    { url: `${dataHost}/signal.bw`, type: "bigwig", files: { index: `${dataHost}/s.bai` } },
+    // Only BAM reads an index, but the file is still a BigBed.
+    { url: `${dataHost}/peaks.bb`, files: { index: `${dataHost}/s.bai` } },
+    { url: `${dataHost}/signal.bw`, files: { cpgPlus: `${dataHost}/signal.bw` } },
+    {},
+    { url: `${dataHost}/signal.bw`, height: 10 },
+  ]);
+
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  const { result } = reply();
+  expect(result).toMatchObject({ ok: false, code: "TRACKS_NOT_ADDED" });
+  const error = (result as { error: string }).error;
+  expect(error).toContain("UNREACHABLE: The 2bit reference request returned HTTP 404.");
+  expect(error).toContain(
+    "INVALID_FILES: BigWig tracks read one file, so they have no index file.",
+  );
+  expect(error).toContain(
+    "INVALID_FILES: BigBed tracks read one file, so they have no index file.",
+  );
+  expect(error).toContain("INVALID_FILES: MethylC tracks have no main file.");
+  expect(error).toContain(
+    "MISSING_URL: Give the main file's URL, or for methylC, its named files.",
+  );
+  expect(error).toContain(
+    "INVALID_HEIGHT: The height 10 is less than the 20 pixels a BigWig track needs.",
+  );
+  expect(savedTracks()).toHaveLength(startingTitles.length);
+});
+
 // State tools read the saved session, so a tool the agent calls next must find the tracks there.
 it("replies that tracks were added only once the session has saved them, through a failed write", async () => {
   server.files.set(`${dataHost}/signal.bw`, files.bigWig);
@@ -615,7 +784,7 @@ it("tells the agent why each URL in a batch cannot be added, and adds none of th
       params: { url: `${dataHost}/download?id=7` },
       code: "UNKNOWN_TYPE",
       error:
-        "The track type cannot be inferred from the URL. Choose one of: bigwig, bigbed, gene, ccre-bigbed, bam.",
+        "The track type cannot be inferred from the URL. Choose one of: bigwig, bigbed, gene, ccre-bigbed, bam, dynseq, methylc.",
     },
     {
       params: { url: `${dataHost}/Registry-V4/GRCh38-cCREs.PLS.bed` },
@@ -676,6 +845,31 @@ it("tells the agent why each URL in a batch cannot be added, and adds none of th
   await vi.waitFor(() =>
     expect(savedTracks().map(({ base }) => base.title)).toEqual([...startingTitles, "signal"]),
   );
+});
+
+it("offers actionable Library track IDs when an agent adds a mixed batch of URLs", async () => {
+  const signal = `${dataHost}/signal.bw`;
+  server.files.set(signal, files.bigWig);
+  await enableRemoteControl();
+
+  await addTracks([
+    { url: signal },
+    {
+      url: "https://hgdownload.soe.ucsc.edu/gbdb/hg38/problematic/encBlacklist.bb",
+      type: "bigbed",
+    },
+    { url: "https://hgdownload.soe.ucsc.edu/gbdb/hg38/problematic/grcExclusions.bb" },
+  ]);
+
+  await vi.waitFor(() => expect(server.replies).toHaveBeenCalledTimes(1));
+  expect(reply().result).toMatchObject({
+    ok: false,
+    code: "TRACKS_NOT_ADDED",
+    error: expect.stringContaining(
+      'Use add_collection_tracks with trackIds ["problematic::encBlacklist","problematic::grcExclusions"].',
+    ),
+  });
+  expect(savedTracks().map(({ base }) => base.title)).toEqual(startingTitles);
 });
 
 it("adds nothing from a batch whose checks outlast its command", async () => {
@@ -771,7 +965,7 @@ it("attaches as a new tab each time it attaches again", async () => {
   expect(latest().tab).not.toBe(first.tab);
 });
 
-const exportImage = (params: object, expiresAt = Date.now() + 5000) =>
+const exportImage = (params: object, expiresAt = inAMinute()) =>
   act(async () => latest().send({ commandId, name: "export_image", expiresAt, params }));
 const preview = () => document.querySelector('[aria-labelledby="agent-image-preview-title"]');
 

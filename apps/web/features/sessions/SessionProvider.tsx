@@ -16,7 +16,7 @@ import { UndoSnackbar } from "../../shared/ui/UndoSnackbar";
 import { createStores } from "../browser/assemblies";
 import { sessionIdSchema } from "./schema";
 import { createSession, type SessionState, type SessionStore } from "./session";
-import { readShownSession, rememberShownSession, showsSessionInUrl } from "./shownSession";
+import { rememberShownSession, showsSessionInUrl, takeShownSession } from "./shownSession";
 import { createSessionTransport } from "./transport";
 
 const SessionContext = createContext<SessionStore | null>(null);
@@ -49,7 +49,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       createStores,
       navigation: {
         show(id) {
-          rememberShownSession(id);
           // Pages without a session, such as Settings, keep their URL.
           const { pathname } = window.location;
           if (!showsSessionInUrl(pathname)) return;
@@ -76,19 +75,44 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const { sessionId } = useParams<{ sessionId?: string }>();
   const requested = sessionIdSchema.safeParse(sessionId).success ? sessionId : undefined;
   const listed = useStore(session.store, (state) => state.status === "ready");
+  // The session handed off from the previous load of this tab, taken once on mount so storage
+  // stays empty while the tab is open; `null` until taken, then cleared once handled.
+  const restored = useRef<string | undefined | null>(null);
   // Whether this load has had its one chance to open the session the tab showed before.
   const reopened = useRef(false);
 
   useEffect(() => session.start(), [session]);
+  useEffect(() => {
+    if (restored.current === null) restored.current = takeShownSession();
+    const save = () => {
+      const { active, pending } = session.store.getState();
+      const id =
+        active?.id ??
+        (pending?.operation === "open" ? pending.id : undefined) ??
+        restored.current ??
+        undefined;
+      rememberShownSession(id);
+    };
+    const clear = (event: PageTransitionEvent) => {
+      if (event.persisted) rememberShownSession(undefined);
+    };
+    window.addEventListener("pagehide", save);
+    window.addEventListener("pageshow", clear);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      window.removeEventListener("pageshow", clear);
+    };
+  }, [session]);
   // Once sessions are listed, so one deleted since is left closed rather than failing to open.
   useEffect(() => {
     if (!listed || reopened.current) return;
     reopened.current = true;
-    const id = readShownSession();
+    const id = restored.current === null ? takeShownSession() : restored.current;
+    restored.current = undefined;
     const { active, pending, sessions, open } = session.store.getState();
     // The session in the URL, or one already open or opening, comes first.
     if (!id || requested || active || pending) return;
-    if (!sessions.some((saved) => saved.id === id)) return rememberShownSession(undefined);
+    if (!sessions.some((saved) => saved.id === id)) return;
     // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
     void open(id);
   }, [session, listed, requested]);

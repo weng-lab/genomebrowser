@@ -1,12 +1,20 @@
-/** One uncompressed record on chr1 with a chromosome tree and regional index. */
+/** Uncompressed records at one interval on chr1 with a chromosome tree and regional index. */
 export function singleRecordBigBed(
   columns: string[],
-  { start = 100, end = 200, standardColumns = 9, autoSql = "" } = {},
+  {
+    start = 100,
+    end = 200,
+    standardColumns = 9,
+    autoSql = "",
+    additionalRecords = [] as string[][],
+  } = {},
 ) {
-  const payload = new TextEncoder().encode(columns.join("\t") + "\0");
-  const recordSize = 12 + payload.length;
+  const payloads = [columns, ...additionalRecords].map((fields) =>
+    new TextEncoder().encode(fields.join("\t") + "\0"),
+  );
+  const dataSize = payloads.reduce((size, payload) => size + 12 + payload.length, 0);
   const dataOffset = 124;
-  const indexOffset = dataOffset + recordSize;
+  const indexOffset = dataOffset + dataSize;
   const autoSqlOffset = indexOffset + 84;
   const schema = autoSql ? new TextEncoder().encode(autoSql + "\0") : new Uint8Array(0);
   const bytes = new Uint8Array(autoSqlOffset + schema.length);
@@ -32,11 +40,15 @@ export function singleRecordBigBed(
   bytes.set(new TextEncoder().encode("chr1"), 100);
   u32(108, 0);
   u32(112, 1_000_000);
-  u64(116, 1);
-  u32(dataOffset, 0);
-  u32(dataOffset + 4, start);
-  u32(dataOffset + 8, end);
-  bytes.set(payload, dataOffset + 12);
+  u64(116, payloads.length);
+  let offset = dataOffset;
+  for (const payload of payloads) {
+    u32(offset, 0);
+    u32(offset + 4, start);
+    u32(offset + 8, end);
+    bytes.set(payload, offset + 12);
+    offset += 12 + payload.length;
+  }
   u32(indexOffset, 0x2468ace0);
   u32(indexOffset + 4, 1);
   u64(indexOffset + 8, 1);
@@ -49,7 +61,7 @@ export function singleRecordBigBed(
   u32(indexOffset + 56, start);
   u32(indexOffset + 64, end);
   u64(indexOffset + 68, dataOffset);
-  u64(indexOffset + 76, recordSize);
+  u64(indexOffset + 76, dataSize);
   bytes.set(schema, autoSqlOffset);
   return bytes;
 }

@@ -47,15 +47,28 @@ const trackKinds: Record<string, { kind: string; fileType: string }> = {
   bigbed: { kind: "Regions", fileType: "BigBed" },
   "ccre-bigbed": { kind: "Regions", fileType: "BigBed" },
   gene: { kind: "Gene annotation", fileType: "BigGenePred" },
+  "problematic-regions": { kind: "Problematic regions", fileType: "BigBed" },
+  dbsnp: { kind: "Population variants", fileType: "BigBed" },
+  clinvar: { kind: "Clinical variants", fileType: "BigBed" },
+  clingen: { kind: "Clinical gene curation", fileType: "BigBed" },
   dgv: { kind: "Structural variants", fileType: "BigBed" },
   gwas: { kind: "GWAS Catalog", fileType: "BigBed" },
+  hgnc: { kind: "Gene annotation", fileType: "BigBed" },
+  gnomad: { kind: "gnomAD", fileType: "BigBed" },
   "ucsc-annotations": { kind: "Repeat annotations", fileType: "BigBed" },
+  repeatmasker: { kind: "Repeat annotations", fileType: "BigBed" },
   bam: { kind: "Alignments", fileType: "BAM" },
   methylc: { kind: "Methylation", fileType: "BigWig" },
+  dynseq: { kind: "Base scores", fileType: "BigWig" },
 };
 
-/** What a track of `type` shows, such as Signal, and the type of file it reads, such as BigWig. */
-export const trackKind = (type: string) => trackKinds[type] ?? { kind: type, fileType: type };
+/** What the track shows and the type of file it reads. */
+export function trackKind({ type, config }: TrackEntry) {
+  if (type === "ucsc-annotations" && config.dataset === "phastConsElements100way") {
+    return { kind: "Conserved elements", fileType: "BigBed" };
+  }
+  return trackKinds[type] ?? { kind: type, fileType: type };
+}
 
 /** The words of a search, in lowercase. */
 export const searchWords = (query: string) =>
@@ -67,7 +80,7 @@ export const searchWords = (query: string) =>
  * Collections page's, the Tracks panel's, the Library's on the server, and agents'.
  */
 export function matchesWords(entry: TrackEntry, words: readonly string[]) {
-  const { kind, fileType } = trackKind(entry.type);
+  const { kind, fileType } = trackKind(entry);
   const text = [
     entry.base.title,
     entry.type,

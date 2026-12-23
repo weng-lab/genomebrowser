@@ -21,17 +21,22 @@ const searchProps = vi.hoisted(() => ({
 vi.mock("@weng-lab/ui-components", () => ({
   GenomeSearch: (props: NonNullable<typeof searchProps.current>) => {
     searchProps.current = props;
+    const Go = props.slots?.button ?? "button";
     return (
-      <button
-        onClick={() =>
-          props.onSearchSubmit({
-            type: "Gene",
-            domain: { chromosome: "chr1", start: 40, end: 60 },
-          })
-        }
-      >
-        Submit test result
-      </button>
+      <div {...props.slotProps?.box}>
+        <input aria-label="Search text" />
+        <Go {...props.slotProps?.button} />
+        <button
+          onClick={() =>
+            props.onSearchSubmit?.({
+              type: "Gene",
+              domain: { chromosome: "chr1", start: 40, end: 60 },
+            })
+          }
+        >
+          Submit test result
+        </button>
+      </div>
     );
   },
 }));
@@ -125,6 +130,31 @@ it("converts coordinate search positions while preserving feature result domains
     }),
   );
   expect(store.getState().region).toEqual({ chromosome: "chr1", start: 300, end: 301 });
+});
+
+it("enables Go only while the search text names the chosen result", () => {
+  mount();
+  click("Edit region chr1:21-40");
+  const go = () =>
+    container.querySelector<HTMLButtonElement>("[aria-label='Go to search result']")!;
+  const type = (value: string) => {
+    const input = container.querySelector<HTMLInputElement>("[aria-label='Search text']")!;
+    act(() => {
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  expect(go().disabled).toBe(true);
+  const snp = { type: "SNP", title: "rs123", domain: { chromosome: "chr1", start: 300, end: 301 } };
+  act(() => searchProps.current!.onResultSelect!(snp));
+  expect(go().disabled).toBe(false);
+  type("rs1234");
+  expect(go().disabled).toBe(true);
+  type("RS123");
+  expect(go().disabled).toBe(false);
+  click("Cancel region search");
+  click("Edit region chr1:21-40");
+  expect(go().disabled).toBe(true);
 });
 
 it("omits management controls without callbacks", () => {

@@ -11,7 +11,7 @@ import { runBrowserCommands, type CommandRunner } from "../../platform/commands"
 import { useBrowserSvgRef } from "./BrowserSvg";
 import { browserCommands, type BrowserCommandApp } from "./commands";
 import { ImagePreviewDialog } from "./components/ImagePreviewDialog";
-import { addTracksFromUrls } from "./urlTracks";
+import { addTracksFromUrls, type FindLibraryTrack } from "./urlTracks";
 
 export type BrowserCommandRunnerFactory = (stores: GenomeBrowserStores) => CommandRunner;
 
@@ -20,7 +20,7 @@ export type BrowserCommandRunnerFactory = (stores: GenomeBrowserStores) => Comma
  * `add_tracks_from_urls`) along with the `ImagePreviewDialog` that displays exported
  * images until the user closes or downloads them.
  */
-export function useBrowserCommandRunner(): {
+export function useBrowserCommandRunner(findTrack: FindLibraryTrack): {
   createRunner: BrowserCommandRunnerFactory;
   dialog: ReactNode;
 } {
@@ -46,11 +46,15 @@ export function useBrowserCommandRunner(): {
           ),
         showImage: (image) => setPreview({ image, open: true }),
         addTracksFromUrls: (requests, signal) =>
-          addTracksFromUrls(stores.useTrackStore, requests, signal),
+          addTracksFromUrls(stores.useTrackStore, requests, {
+            assembly: stores.useBrowserStore.getState().assembly.id,
+            findTrack,
+            signal,
+          }),
       };
       return (message, context) => runBrowserCommands(browserCommands, app, message, context);
     },
-    [svgRef],
+    [svgRef, findTrack],
   );
 
   const dialog = (

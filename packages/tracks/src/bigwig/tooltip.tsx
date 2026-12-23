@@ -1,7 +1,14 @@
 import type { TrackTooltipComponent } from "@weng-lab/genomebrowser";
 import { formatSignalValue, TrackTooltip } from "../shared/tooltips";
-import type { SignalPoint } from "../shared/signal";
+import { SignalTooltip } from "./layered-render";
+import type { BigWigPoint } from "./types";
 import type { BigWigConfig } from "./schema";
-export const BigWigTooltip: TrackTooltipComponent<SignalPoint, BigWigConfig> = ({ item }) => (
-  <TrackTooltip rows={[{ label: "Signal", value: formatSignalValue(item.max) }]} />
-);
+export const BigWigTooltip: TrackTooltipComponent<BigWigPoint, BigWigConfig> = ({
+  item,
+  context,
+}) =>
+  "values" in item ? (
+    <SignalTooltip item={item} context={context} />
+  ) : (
+    <TrackTooltip rows={[{ label: "Signal", value: formatSignalValue(item.max) }]} />
+  );

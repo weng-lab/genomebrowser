@@ -21,12 +21,10 @@ import { IconButton } from "../../../shared/ui/IconButton";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { SearchField } from "../../../shared/ui/SearchField";
 import { StatusMessage } from "../../../shared/ui/StatusMessage";
-import { AddTracksDialog, type AddTracks } from "../../browser/components/AddTracksDialog";
-import { checkTracksFromUrls } from "../../browser/urlTracks";
 import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState, LibraryLoad } from "../collectionsStore";
 import { libraryCollections, type LibraryGroup } from "../library";
-import type { NewTrack } from "../schema";
+import { trashDays, type NewTrack } from "../schema";
 import {
   addLabel,
   asksBeforeRemoving,
@@ -36,13 +34,13 @@ import {
   type SessionTracks,
 } from "../sessionTracks";
 import {
-  entryFromTrack,
   markInSession,
   searchTracks,
   viewTracks,
   type CollectionsView,
   type TrackRow,
 } from "../views";
+import { AddTracksDialog } from "./AddTracksDialog";
 import { CollectionGrid, LibraryGrid, TrackGrid, type GridApiRef } from "./CollectionGrids";
 import { CollectionNameDialog } from "./CollectionNameDialog";
 import { RemoveFromSessionDialog } from "./RemoveFromSessionDialog";
@@ -94,8 +92,18 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
     if (libraryId) void loadLibrary([libraryId]);
   }, [libraryId, loadLibrary]);
 
-  const { own, name, group, libraryLoad, tracks, grouping, rows, collections, shelf } =
-    useViewContents(view, search);
+  const {
+    own,
+    name,
+    group,
+    libraryLoad,
+    tracks,
+    grouping,
+    groupedTrackLabel,
+    rows,
+    collections,
+    shelf,
+  } = useViewContents(view, search);
   const library = isLibraryView(view);
   const sessionTracks = useSessionTracks(session, library);
   const files = sessionTracks?.files;
@@ -139,7 +147,11 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
             <OwnCollectionMenu
               name={own.name}
               onRename={() => setDialog({ kind: "rename", id: own.id, name: own.name })}
-              onDelete={() => setDialog({ kind: "deleteCollection", id: own.id, name: own.name })}
+              onDelete={
+                own.isDefault
+                  ? undefined
+                  : () => setDialog({ kind: "deleteCollection", id: own.id, name: own.name })
+              }
             />
           )
         }
@@ -164,6 +176,7 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
               tracks={tracks}
               rows={shownRows}
               initialGrouping={grouping}
+              groupedTrackLabel={groupedTrackLabel}
               selected={selected}
               onSelect={setSelected}
               selectionBar={
@@ -211,6 +224,7 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
         dialog={shownDialog}
         collectionId={own?.id}
         session={sessionTracks}
+        openSession={session}
         onClose={() => setDialog(undefined)}
         onDone={() => setSelected([])}
       />
@@ -278,6 +292,7 @@ function useViewContents(view: CollectionsView, search: string) {
     libraryLoad,
     tracks,
     grouping: libraryLoad?.status === "ready" ? libraryLoad.grouping : ungrouped,
+    groupedTrackLabel: curated?.groupedTrackLabel,
     rows,
     collections: collections.filter(({ name }) => name.toLowerCase().includes(query)),
     shelf: shelf.filter(
@@ -302,6 +317,8 @@ function viewTitle(view: CollectionsView, collectionName = "", group?: LibraryGr
       return [{ label: "My collections" }];
     case "collection":
       return [{ label: "My collections", view: { kind: "mine" } }, { label: collectionName }];
+    case "trash":
+      return [{ label: "My collections", view: { kind: "mine" } }, { label: "Recently deleted" }];
     case "library":
       return [{ label: "Library" }];
     case "libraryGroup":
@@ -404,7 +421,7 @@ function ViewActions({
   );
 }
 
-function ViewHeader({
+export function ViewHeader({
   title,
   onNavigate,
   menu,
@@ -546,12 +563,13 @@ function OwnCollectionMenu({
 }: {
   name: string;
   onRename: () => void;
-  onDelete: () => void;
+  /** Absent for the default collection, which can't be deleted. */
+  onDelete?: () => void;
 }) {
   return (
     <ActionMenu label={`Actions for collection ${name}`}>
       <MenuAction label="Rename" onClick={onRename} />
-      <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />
+      {onDelete && <MenuAction tone="danger" label="Delete collection" onClick={onDelete} />}
     </ActionMenu>
   );
 }
@@ -642,22 +660,6 @@ function SelectionBar({
   );
 }
 
-/** Add tracks by URL: check them, then save them to `collectionId`, or the default collection. */
-function useSaveFromUrls(collectionId: string | undefined): AddTracks {
-  const addTracks = useCollections((state) => state.addTracks);
-  return async (requests, signal) => {
-    const checked = await checkTracksFromUrls(requests, signal);
-    if (!checked.ok) return checked;
-    // Closing the dialog while the files were checked stops the save before it starts.
-    if (signal.aborted)
-      return { ok: false, code: "CANCELLED", error: "Adding the tracks was cancelled." };
-    const tracks = checked.tracks.map(({ track }) => ({ entry: entryFromTrack(track) }));
-    return (await addTracks(collectionId, tracks))
-      ? { ok: true, tracks: checked.tracks.map(({ added }) => added) }
-      : { ok: false, code: "NOT_SAVED", error: "The tracks were checked but could not be saved." };
-  };
-}
-
 /**
  * Adding the selected tracks to the open session, and removing those it shows. Without a session,
  * the session menu at the top of the page opens one; while an agent has control, neither works.
@@ -710,21 +712,23 @@ function ContentDialogs({
   dialog,
   collectionId,
   session,
+  openSession,
   onClose,
   onDone,
 }: {
   dialog: Dialog | undefined;
-  /** The user's collection the page shows, which Add tracks saves to. */
+  /** The user's collection the page shows, which Add tracks saves to unless another is chosen. */
   collectionId: string | undefined;
   /** The open session, which a confirmed removal takes tracks from. */
   session: SessionTracks | undefined;
+  /** The open session, which Add tracks can add to too. */
+  openSession: OpenSession | undefined;
   onClose: () => void;
   onDone: () => void;
 }) {
   const createCollection = useCollections((state) => state.createCollection);
   const renameCollection = useCollections((state) => state.renameCollection);
   const deleteCollection = useCollections((state) => state.deleteCollection);
-  const addTracks = useSaveFromUrls(collectionId);
   const starting = dialog?.kind === "newCollection" ? dialog.tracks : undefined;
   const removing = dialog?.kind === "removeFromSession" ? dialog : undefined;
   // As the session's tracks are now, which confirming removes.
@@ -761,7 +765,7 @@ function ContentDialogs({
       <ConfirmDialog
         open={dialog?.kind === "deleteCollection"}
         title={`Delete ${dialog?.kind === "deleteCollection" ? dialog.name : "collection"}?`}
-        text="The collection and its tracks are deleted. Sessions keep the tracks they have."
+        text={`The collection and its tracks go to Recently deleted, where you can restore them for ${trashDays} days. Sessions keep the tracks they have.`}
         confirmLabel="Delete collection"
         tone="danger"
         onConfirm={() => {
@@ -771,7 +775,12 @@ function ContentDialogs({
         }}
         onClose={onClose}
       />
-      <AddTracksDialog add={addTracks} open={dialog?.kind === "addTracks"} onClose={onClose} />
+      <AddTracksDialog
+        open={dialog?.kind === "addTracks"}
+        onClose={onClose}
+        target={{ kind: "collection", id: collectionId }}
+        session={openSession}
+      />
       <RemoveFromSessionDialog
         open={dialog?.kind === "removeFromSession"}
         plan={removePlan}

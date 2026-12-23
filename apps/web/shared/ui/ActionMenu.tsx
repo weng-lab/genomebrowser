@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from "react";
 import { MoreActionsButton } from "./MoreActionsButton";
+import { useDismissOverlay, useOverlayDismissed } from "./OverlayDismissalBoundary";
 import { tokens } from "./tokens";
 
 const CloseMenu = createContext<(() => void) | undefined>(undefined);
@@ -55,10 +56,15 @@ export function ActionMenu({
   children,
 }: ActionMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const dismissed = useOverlayDismissed();
+  if (dismissed && anchor !== null) setAnchor(null);
   const menuId = useId();
   // Stable, so opening and closing the menu does not re-render every action through context.
   const close = useCallback(() => setAnchor(null), []);
-  const open = anchor !== null;
+  const open = anchor !== null && !dismissed;
+  const openFrom = (event: MouseEvent<HTMLElement>) => {
+    if (!dismissed) setAnchor(event.currentTarget);
+  };
 
   return (
     <>
@@ -66,7 +72,7 @@ export function ActionMenu({
         trigger({
           open,
           controls: open ? menuId : undefined,
-          onClick: (event) => setAnchor(event.currentTarget),
+          onClick: openFrom,
         })
       ) : (
         <MoreActionsButton
@@ -76,7 +82,7 @@ export function ActionMenu({
           disabled={disabled}
           edge={edge}
           dataAttributes={dataAttributes}
-          onClick={(event) => setAnchor(event.currentTarget)}
+          onClick={openFrom}
         />
       )}
       <MenuSurface id={menuId} anchor={anchor} open={open} onClose={close} label={label}>
@@ -116,14 +122,16 @@ export function MenuSurface({
   onKeyDown,
   children,
 }: MenuSurfaceProps) {
+  const dismissed = useDismissOverlay(open, onClose);
   return (
     // Outside the menu, whose MenuList looks for its first focusable item among direct children.
     <CloseMenu value={onClose}>
       <Menu
         id={id}
         anchorEl={anchor}
-        open={open}
+        open={open && !dismissed}
         onClose={onClose}
+        disableRestoreFocus={dismissed}
         {...(onKeyDown ? { onKeyDown } : {})}
         anchorOrigin={
           placement === "side"
@@ -133,7 +141,7 @@ export function MenuSurface({
         transformOrigin={{ vertical: "top", horizontal: "left" }}
         slotProps={{
           list: { dense: true, ...(label ? { "aria-label": label } : {}) },
-          paper: { sx: { minWidth, borderRadius: tokens.radius.overlay } },
+          paper: { inert: dismissed, sx: { minWidth, borderRadius: tokens.radius.overlay } },
         }}
       >
         {children}
@@ -174,6 +182,7 @@ export function MenuAction({
   onClick,
 }: MenuActionProps) {
   const close = use(CloseMenu);
+  const dismissed = useOverlayDismissed();
   const danger = tone === "danger";
   return (
     <MenuItem
@@ -181,6 +190,7 @@ export function MenuAction({
       autoFocus={autoFocus}
       disabled={disabled}
       onClick={(event) => {
+        if (dismissed) return;
         if (!keepOpen) close?.();
         onClick(event);
       }}

@@ -29,7 +29,8 @@ import {
   setRegionColor,
   setRegionsHidden,
 } from "../regions";
-import { isSearchOpen, RegionSearchFields, useRegionSearch } from "./RegionSearchFields";
+import { isSearchOpen, useRegionSearch } from "../useRegionSearch";
+import { RegionSearchFields } from "./RegionSearchFields";
 
 type RegionMenuProps = {
   highlight: Highlight;

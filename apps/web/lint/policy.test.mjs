@@ -754,6 +754,44 @@ export const ok = Button;
     );
     rmSync(join(fixture, "apps/web/features/browser/uiPrimitiveProbe.tsx"));
     rmSync(join(fixture, "apps/web/shared/ui/uiPrimitiveAllowed.tsx"));
+
+    write(
+      "apps/web/features/browser/asyncClientProbe.tsx",
+      [
+        '"use client";',
+        "export default async function BadClient() {",
+        '  const value = await Promise.resolve("ok");',
+        '  return <img src="/demo.png" alt={value} />;',
+        "}",
+      ].join("\n") + "\n",
+    );
+    write(
+      "apps/web/features/browser/asyncServerProbe.tsx",
+      [
+        "export default async function OkServer() {",
+        '  const value = await Promise.resolve("ok");',
+        '  return <img src="/demo.png" alt={value} />;',
+        "}",
+      ].join("\n") + "\n",
+    );
+    result = spawnSync(oxlint, [".", "--format", "json"], {
+      cwd: join(fixture, "apps/web"),
+      encoding: "utf8",
+    });
+    const nextDiags = JSON.parse(result.stdout).diagnostics.filter((diagnostic) =>
+      diagnostic.code.startsWith("next("),
+    );
+    assert.deepEqual(
+      nextDiags.map((diagnostic) => [
+        toPosix(diagnostic.filename),
+        diagnostic.code,
+        diagnostic.severity,
+      ]),
+      [["features/browser/asyncClientProbe.tsx", "next(no-async-client-component)", "error"]],
+      result.stdout,
+    );
+    rmSync(join(fixture, "apps/web/features/browser/asyncClientProbe.tsx"));
+    rmSync(join(fixture, "apps/web/features/browser/asyncServerProbe.tsx"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

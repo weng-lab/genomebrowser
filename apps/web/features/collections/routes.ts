@@ -5,12 +5,21 @@ import type { CollectionsView } from "./views";
 // The Collections page's URLs, which follow its breadcrumbs:
 //   /collections                                the user's collections
 //   /collections/<id>                           one of them
+//   /collections/trash                          Recently deleted
 //   /collections/library                        the Library
 //   /collections/library/<group>                a Library group
 //   /collections/library/<group>/<collection>   a Library collection
 
 /** The Collections page's title, which links to it from elsewhere say. */
 export const collectionsPageName = "Tracks and collections";
+
+// UCSC's former collections are spread across topics. Its bookmark opens the group
+// that holds Repeat Annotations and Problematic Regions.
+const legacyLibraryGroups = new Map([
+  ["encode", "screen"],
+  ["gencode", "gene-annotations"],
+  ["ucsc", "repeats-genome-quality"],
+]);
 
 const base = "/collections";
 const path = (...segments: string[]) =>
@@ -23,6 +32,8 @@ export function viewPath(view: CollectionsView): string {
       return base;
     case "collection":
       return path(view.id);
+    case "trash":
+      return path("trash");
     case "library":
       return path("library");
     case "libraryGroup":
@@ -48,6 +59,7 @@ export function pathView(pathname: string): CollectionsView {
   }
   const [first, second, third] = segments;
   if (first === undefined) return { kind: "mine" };
+  if (first === "trash" && segments.length === 1) return { kind: "trash" };
   if (first !== "library") {
     return segments.length === 1 && collectionIdSchema.safeParse(first).success
       ? { kind: "collection", id: first }
@@ -56,11 +68,9 @@ export function pathView(pathname: string): CollectionsView {
   const library = libraryCollections();
   if (third !== undefined && segments.length === 3 && library.some(({ id }) => id === third))
     return { kind: "libraryCollection", id: third };
-  if (
-    second !== undefined &&
-    segments.length === 2 &&
-    library.some(({ group }) => group.id === second)
-  )
-    return { kind: "libraryGroup", id: second };
+  if (second !== undefined && segments.length === 2) {
+    const id = legacyLibraryGroups.get(second) ?? second;
+    if (library.some(({ group }) => group.id === id)) return { kind: "libraryGroup", id };
+  }
   return { kind: "library" };
 }

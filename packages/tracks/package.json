@@ -84,9 +84,21 @@
       "types": "./dist/src/dbsnp/index.d.ts",
       "import": "./dist/dbsnp.js"
     },
+    "./problematic-regions": {
+      "types": "./dist/src/problematic-regions/index.d.ts",
+      "import": "./dist/problematic-regions.js"
+    },
     "./dgv": {
       "types": "./dist/src/dgv/index.d.ts",
       "import": "./dist/dgv.js"
+    },
+    "./gnomad": {
+      "types": "./dist/src/gnomad/index.d.ts",
+      "import": "./dist/gnomad.js"
+    },
+    "./hgnc": {
+      "types": "./dist/src/hgnc/index.d.ts",
+      "import": "./dist/hgnc.js"
     },
     "./gwas": {
       "types": "./dist/src/gwas/index.d.ts",
@@ -131,6 +143,7 @@
     "@emotion/react": "catalog:",
     "@emotion/styled": "catalog:",
     "@mui/material": "catalog:",
+    "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

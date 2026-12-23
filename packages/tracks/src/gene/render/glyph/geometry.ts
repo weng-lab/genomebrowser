@@ -77,7 +77,11 @@ export type CompositeGeneGeometry = {
   exonParts: CompositeGeneExonPart[];
 };
 
-export function createGeneTranscriptGeometry(transcript: GeneTranscript): GeneTranscriptGeometry {
+export function createGeneTranscriptGeometry(
+  transcript: Pick<GeneTranscript, "exons" | "strand"> & {
+    source: Pick<GeneTranscript["source"], "thickStart" | "thickEnd">;
+  },
+): GeneTranscriptGeometry {
   const { exons } = transcript;
   const codingStart = transcript.source.thickStart;
   const codingEnd = transcript.source.thickEnd;

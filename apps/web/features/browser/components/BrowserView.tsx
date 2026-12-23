@@ -13,6 +13,7 @@ import { useOpenTab, useShownTab } from "../../../shared/workspace/panels/rightT
 import { useBrowserSvgRef } from "../BrowserSvg";
 import { browserTabs, trackSettingsTabTrack } from "../panels";
 import { useBrowserTabContainers } from "../browserTabContainers";
+import { toolbarSearch } from "../screenSearch";
 import { TrackSetSettingsPane } from "./TrackSetSettingsPane";
 import { TrackSettingsPane } from "./TrackSettingsPane";
 
@@ -71,16 +72,14 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
   // The browser shades the track whose settings tab the right panel shows.
   const shownTab = useShownTab();
   const shownTrackId = shownTab === undefined ? undefined : trackSettingsTabTrack(shownTab);
+  const assembly = useBrowserStore((state) => state.assembly);
+  const search = useMemo(() => toolbarSearch(assembly), [assembly]);
   return (
     <>
       <Box key={locked ? "locked" : "free"} sx={{ mb: 2 }}>
         <ControlToolbar
           browserStore={useBrowserStore}
-          search={{
-            assembly: "GRCh38",
-            graphqlUrl: "/api/screen-graphql",
-            queries: ["Coordinate"],
-          }}
+          search={search}
           managementActions={
             <>
               <Button

@@ -13,7 +13,7 @@ import { createSessionService } from "../features/sessions/server/service";
 import { SessionError, type Sessions } from "../features/sessions/server/sessions";
 import type { SavedSession, SessionInput, SessionUpdate } from "../features/sessions/schema";
 import { sessionSnapshotSchema, type SessionSnapshot } from "../features/sessions/snapshot.ts";
-import { applyRemoteSnapshot, snapshot } from "../features/sessions/storeSnapshot";
+import { applyRemoteSnapshot, restore, snapshot } from "../features/sessions/storeSnapshot";
 import { diffSessionPatch, syncKey, type SessionEvent } from "../features/sessions/syncSchema";
 import { testNamespace, testRedisUrl } from "./redis";
 
@@ -281,6 +281,43 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     await bus.close();
   });
 
+  it("removes tracks without an open tab as the browser does, dissolving a set left with one track", async () => {
+    const sessions = createMemorySessions();
+    const bus = createMemorySessionBus();
+    const service = createSessionService({ sessions, bus });
+    const initial: SessionSnapshot = {
+      ...defaultSnapshot(),
+      trackSets: [
+        { id: "annotations", title: "Annotations", trackIds: ["genes", "ccres"], visible: true },
+      ],
+      hiddenTrackIds: ["ccres"],
+      pinnedTrackIds: ["genes"],
+    };
+    const { id } = await service.create({ name: "Grouped session", snapshot: initial });
+
+    expect(
+      await runStateCommand(service, id, "remove_tracks", { trackIds: ["ccres", "nope"] }),
+    ).toMatchObject({ ok: false, code: "TRACK_NOT_FOUND" });
+    expect((await service.load(id)).snapshot).toEqual(initial);
+
+    expect(await runStateCommand(service, id, "remove_tracks", { trackIds: ["genes"] })).toEqual({
+      ok: true,
+      value: { removed: [{ id: "genes", title: expect.any(String), type: "gene" }] },
+    });
+    // The browser's own removal of the same track, for comparison.
+    const stores = createStores("hg38")!;
+    restore(stores, initial);
+    expect(stores.useTrackStore.getState().applyTrackChanges({ remove: ["genes"] })).toEqual({
+      ok: true,
+    });
+    const { snapshot: saved } = await service.load(id);
+    expect(saved).toEqual(snapshot(stores));
+    expect(saved.tracks.map(({ base }) => base.id)).toEqual(["ccres", "ruler"]);
+    expect(saved.trackSets).toBeUndefined();
+    expect(saved.hiddenTrackIds).toBeUndefined();
+    await bus.close();
+  });
+
   it.each([
     ["hg38", "chr1:0-10", "INVALID_PARAMS"],
     ["hg38", "chr1:10-5", "INVALID_PARAMS"],
@@ -349,19 +386,43 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();
     const service = createSessionService({ sessions, bus });
-    const created = await service.create({ name: "Headless MCP", snapshot: defaultSnapshot() });
+    const initial = defaultSnapshot();
+    const created = await service.create({ name: "Headless MCP", snapshot: initial });
+    const url = (id: string) => initial.tracks.find(({ base }) => base.id === id)!.config.url;
 
-    // Listing initial tracks.
+    // Listing initial tracks, with the files they show.
     expect(await runStateCommand(service, created.id, "list_tracks", {})).toEqual({
       ok: true,
       value: {
         tracks: [
-          { id: "ruler", title: "Coordinates", type: "ruler", pinned: true, metadata: {} },
-          { id: "genes", title: "GENCODE 50 basic", type: "gene", pinned: false, metadata: {} },
-          { id: "ccres", title: "Human cCREs", type: "ccre-bigbed", pinned: false, metadata: {} },
+          {
+            id: "ruler",
+            title: "Coordinates",
+            type: "ruler",
+            pinned: true,
+            urls: {},
+            metadata: {},
+          },
+          {
+            id: "genes",
+            title: "GENCODE 50 basic",
+            type: "gene",
+            pinned: false,
+            urls: { url: url("genes") },
+            metadata: {},
+          },
+          {
+            id: "ccres",
+            title: "Human cCREs",
+            type: "ccre-bigbed",
+            pinned: false,
+            urls: { url: url("ccres") },
+            metadata: {},
+          },
         ],
       },
     });
+    expect(url("genes")).toMatch(/^https:\/\//);
 
     // Sorting validation and pinned-ruler preservation.
     expect(

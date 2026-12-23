@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "assembly": "hg38",
+  "id": "cons100way",
+  "label": "Conservation",
+  "description": "Conserved elements and basewise phyloP and phastCons scores from the hg38 100-way vertebrate alignment.",
+  "tracks": [
+    {
+      "type": "bigwig",
+      "base": {
+        "id": "phyloP100way",
+        "title": "100-way phyloP Scores",
+        "display": "full",
+        "height": 50,
+        "color": "#3c3c8c"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phyloP100way/hg38.phyloP100way.bw",
+        "signal": {
+          "assembly": "hg38",
+          "defaultHeight": 50,
+          "primary": {
+            "id": "phyloP100way",
+            "label": "phyloP score",
+            "color": "#3c3c8c"
+          }
+        },
+        "defaultRange": {
+          "min": -0.5,
+          "max": 4
+        },
+        "negativeColor": "#8c3c3c"
+      },
+      "metadata": {
+        "Category": "Comparative Genomics"
+      }
+    },
+    {
+      "type": "bigwig",
+      "base": {
+        "id": "phastCons100way",
+        "title": "100-way phastCons Scores",
+        "display": "full",
+        "height": 40,
+        "color": "#468246"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/phastCons100way/hg38.phastCons100way.bw",
+        "signal": {
+          "assembly": "hg38",
+          "defaultHeight": 40,
+          "primary": {
+            "id": "phastCons100way",
+            "label": "phastCons score",
+            "color": "#468246"
+          }
+        },
+        "defaultRange": {
+          "min": 0,
+          "max": 1
+        },
+        "negativeColor": "#824646"
+      },
+      "metadata": {
+        "Category": "Comparative Genomics"
+      }
+    },
+    {
+      "type": "ucsc-annotations",
+      "base": {
+        "id": "phastConsElements100way",
+        "title": "phastCons Conserved Elements",
+        "display": "dense",
+        "height": 14,
+        "color": "#6e0a28"
+      },
+      "config": {
+        "dataset": "phastConsElements100way",
+        "url": "https://users.wenglab.org/niship/phastConsElements100way.hg38.bb"
+      },
+      "metadata": {
+        "Category": "Evolutionary Conservation",
+        "Long label": "100-way phastCons Conserved Elements",
+        "Source": "UCSC Genome Browser",
+        "Alignment": "100-way vertebrate alignment"
+      }
+    }
+  ]
+}

@@ -12,6 +12,18 @@ import type { SavedSession } from "../features/sessions/schema";
 
 const commands = [...browserCommands, ...controlCommands, ...collectionCommands] as const;
 const notReached = () => Promise.reject(new Error("Not reached"));
+/** An account app's changes, which these tools never make. */
+const noChanges = {
+  sessionTracks: notReached,
+  createCollection: notReached,
+  renameCollection: notReached,
+  addTracks: notReached,
+  moveTracks: notReached,
+  deleteCollection: notReached,
+  removeTracks: notReached,
+  trash: notReached,
+  restore: notReached,
+};
 
 type Dependencies = Parameters<typeof createMcpEndpoint<CollectionsAccountApp>>[0];
 
@@ -33,7 +45,7 @@ async function connect(
 
 const allowed: AgentAccount = {
   sessions: { authorize: async () => {} } as unknown as AgentAccount["sessions"],
-  settings: { get: async () => ({ remoteControl: true }) },
+  settings: { get: async () => ({ remoteControl: true, agentRemovals: "ask" }) },
 };
 const sessionId = crypto.randomUUID();
 const stateCall = {
@@ -135,6 +147,7 @@ it("runs account tools on the server for the session they name, without a tab", 
     assembly: "mm10",
     collections: async () => [],
     readLibrary: notReached,
+    ...noChanges,
   }));
   const client = await connect({
     authenticate: async () => ({ userId: "user_alice", agent: "external" as const }),
@@ -148,7 +161,11 @@ it("runs account tools on the server for the session they name, without a tab", 
   expect(await client.callTool(listCall(sessionId))).toMatchObject({
     structuredContent: { assembly: "mm10", collections: [] },
   });
-  expect(accountApp).toHaveBeenCalledExactlyOnceWith("user_alice", sessionId);
+  expect(accountApp).toHaveBeenCalledExactlyOnceWith(
+    "user_alice",
+    sessionId,
+    expect.any(AbortSignal),
+  );
   await client.close();
 });
 
@@ -173,6 +190,7 @@ it("adds collection tracks to the saved session on the server, reading the accou
       },
     ],
     readLibrary: notReached,
+    ...noChanges,
   }));
   let saved = {
     name: "Session",
@@ -208,7 +226,11 @@ it("adds collection tracks to the saved session on the server, reading the accou
       skipped: [],
     },
   });
-  expect(accountApp).toHaveBeenCalledExactlyOnceWith("user_alice", sessionId);
+  expect(accountApp).toHaveBeenCalledExactlyOnceWith(
+    "user_alice",
+    sessionId,
+    expect.any(AbortSignal),
+  );
   expect(service.mutate).toHaveBeenCalledOnce();
   expect(saved.snapshot.tracks.at(-1)).toMatchObject({ base: { title: "Liver H3K27ac" } });
   await client.close();
@@ -239,7 +261,7 @@ it("authorizes account tools as it does every other tool", async () => {
     authenticate: async () => ({ userId: "user_alice", agent: "external" as const }),
     account: async () => ({
       ...allowed,
-      settings: { get: async () => ({ remoteControl: false }) },
+      settings: { get: async () => ({ remoteControl: false, agentRemovals: "ask" }) },
     }),
     relay: () => {
       throw new Error("Not reached");
@@ -253,4 +275,83 @@ it("authorizes account tools as it does every other tool", async () => {
   });
   await disabled.close();
   expect(accountApp).not.toHaveBeenCalled();
+});
+
+it("marks removals destructive and runs them only as the account's Agent removals setting says", async () => {
+  const collection = {
+    id: crypto.randomUUID(),
+    assembly: "hg38",
+    name: "Old work",
+    isDefault: false,
+    tracks: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const deleteCollection = vi.fn<CollectionsAccountApp["deleteCollection"]>(async () => ({
+    ok: true,
+    value: undefined,
+  }));
+  const deleteCall = {
+    name: "delete_collections",
+    arguments: { sessionId, collectionIds: [collection.id] },
+  };
+  async function attempt(
+    agentRemovals: "ask" | "allow" | "never",
+    caller: { agent: "panel" | "external"; approvedBy?: string },
+  ) {
+    deleteCollection.mockClear();
+    const client = await connect({
+      authenticate: async () => ({ userId: "user_alice", ...caller }),
+      account: async () => ({
+        ...allowed,
+        settings: { get: async () => ({ remoteControl: true, agentRemovals }) },
+      }),
+      relay: () => {
+        throw new Error("Not reached");
+      },
+      sessionService: notReached,
+      accountApp: async () => ({
+        assembly: "hg38",
+        collections: async () => [collection],
+        readLibrary: notReached,
+        ...noChanges,
+        deleteCollection,
+      }),
+    });
+    const result = await client.callTool(deleteCall);
+    const { tools } = await client.listTools();
+    await client.close();
+    return {
+      text: (result.content as { text: string }[])[0].text,
+      ran: deleteCollection.mock.calls.length > 0,
+      tools,
+    };
+  }
+
+  const { tools } = await attempt("allow", { agent: "external" });
+  const destructive = tools
+    .filter(({ annotations }) => annotations?.destructiveHint)
+    .map(({ name }) => name);
+  expect(destructive).toEqual(["remove_tracks", "remove_collection_tracks", "delete_collections"]);
+
+  expect(await attempt("allow", { agent: "external" })).toMatchObject({ ran: true });
+  expect(await attempt("allow", { agent: "panel" })).toMatchObject({ ran: true });
+  for (const agent of ["panel", "external"] as const)
+    expect(await attempt("never", { agent, approvedBy: "user_alice" })).toMatchObject({
+      ran: false,
+      text: expect.stringMatching(/^REMOVALS_DISABLED: /),
+    });
+  // Under Ask me, only AI Assist can ask, and only the account's own user can approve.
+  expect(await attempt("ask", { agent: "panel", approvedBy: "user_alice" })).toMatchObject({
+    ran: true,
+  });
+  for (const caller of [
+    { agent: "panel" as const },
+    { agent: "panel" as const, approvedBy: "user_mallory" },
+    { agent: "external" as const, approvedBy: "user_alice" },
+  ])
+    expect(await attempt("ask", caller)).toMatchObject({
+      ran: false,
+      text: expect.stringMatching(/^NOT_APPROVED: /),
+    });
 });
