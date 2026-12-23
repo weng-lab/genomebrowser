@@ -1173,8 +1173,9 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
         : ["Human cCREs", "GENCODE 50 basic", "Coordinates"],
     );
 
-    await click(withText("button", "Sort tracks"));
-    // The sort opens as a right panel tab, not a dialog.
+    await click(withText("button", "Manage tracks"));
+    // Manage tracks opens as a right panel tab, not a dialog, and its Sort button shows the sort.
+    await click(document.querySelector('#right-panel button[aria-label="Sort tracks"]'));
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     if (grouped) expect(text()).toContain("Track sets move together");
     const picker = document.querySelector<HTMLInputElement>(
@@ -1209,9 +1210,10 @@ it.each(["standalone tracks", "a track set and a standalone track"])(
     // The tab stays open beside the sorted browser.
     expect(text()).toContain("Order applied.");
     // Closing it and opening it again starts from the sort last applied.
-    await click(document.querySelector('#right-panel [title="Close Sort tracks"]'));
+    await click(document.querySelector('#right-panel [title="Close Manage tracks"]'));
     expect(text()).not.toContain("Apply order");
-    await click(withText("button", "Sort tracks"));
+    await click(withText("button", "Manage tracks"));
+    await click(document.querySelector('#right-panel button[aria-label="Sort tracks"]'));
     const priority = [
       ...document.querySelectorAll('[aria-label="Sort priority"] .MuiListItemText-primary'),
     ];
@@ -1245,7 +1247,7 @@ it("opens each track's settings in a right panel tab of its own, which closes on
   expect(document.activeElement?.textContent).toBe("GENCODE 50 basic");
   // The launcher offers the browser's tools, not every track's settings.
   await click(document.querySelector('#right-panel button[aria-label="New tab"]'));
-  expect(launcherEntries()).toEqual(["AI Assist", "Download image", "Sort tracks"]);
+  expect(launcherEntries()).toEqual(["AI Assist", "Download image", "Manage tracks"]);
 
   await click(withText('#right-panel [role="tab"]', "GENCODE 50 basic"));
   await click(shownTab()?.querySelector('button[aria-label="Remove track"]'));
