@@ -239,8 +239,8 @@ it("starts each session with the ruler, then the user's Default tracks as they a
     expect(storedTitles()).toEqual([["Coordinates", "GENCODE 50 basic", "Human cCREs"]]),
   );
 
-  // Another tab reorders the tracks and renames one, and adds a second track of its file, which
-  // a session shows once.
+  // Another tab reorders the tracks and renames one, and adds a second track of its file. New
+  // sessions start with every track, both of that file's included.
   server.collections = server.collections.map((collection) => {
     if (collection.builtIn !== "defaultTracks") return collection;
     const [genes, ccres] = collection.tracks;
@@ -252,7 +252,7 @@ it("starts each session with the ruler, then the user's Default tracks as they a
   await vi.waitFor(() =>
     expect(storedTitles()).toEqual([
       ["Coordinates", "GENCODE 50 basic", "Human cCREs"],
-      ["Coordinates", "Human cCREs", "My genes"],
+      ["Coordinates", "Human cCREs", "My genes", "GENCODE 50 basic"],
     ]),
   );
   const { tracks, pinnedTrackIds } = [...server.stored.values()][1].snapshot;

@@ -57,16 +57,10 @@ function sessionNote(plan: AddPlan | undefined): Note {
   return {};
 }
 
-/** The entries a collection doesn't have the files of yet, each file once. */
+/** The entries a collection doesn't have the files of yet, as `planLoad` picks a session's. */
 function newEntries(entries: readonly TrackEntry[], collection: Collection | undefined) {
   const had = new Set(collection?.tracks.flatMap(({ entry }) => trackFile(entry) ?? []) ?? []);
-  return entries.filter((entry) => {
-    const file = trackFile(entry);
-    if (file === undefined) return true;
-    if (had.has(file)) return false;
-    had.add(file);
-    return true;
-  });
+  return entries.filter((entry) => !had.has(trackFile(entry) ?? ""));
 }
 
 /** What saving `fresh` of `total` tracks to a collection would do, as its note. */

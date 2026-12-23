@@ -348,19 +348,20 @@ export function createCollections({
       eq(collectionsTable.assembly, assembly),
       liveCollection,
     );
-    const [collections, tracks] = await Promise.all([
-      db
-        .select(collectionColumns)
-        .from(collectionsTable)
-        .where(mine)
-        .orderBy(asc(collectionsTable.createdAt), asc(collectionsTable.id)),
-      db
-        .select(trackColumns)
-        .from(collectionTracksTable)
-        .innerJoin(collectionsTable, eq(collectionsTable.id, collectionTracksTable.collectionId))
-        .where(and(mine, liveTrack))
-        .orderBy(asc(collectionTracksTable.position)),
-    ]);
+    const collections = await db
+      .select(collectionColumns)
+      .from(collectionsTable)
+      .where(mine)
+      .orderBy(asc(collectionsTable.createdAt), asc(collectionsTable.id));
+    // After the collections, not with them: read together, the tracks could come from before a
+    // collection was made with them, as Default tracks is, and it would list as empty.
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const tracks = await db
+      .select(trackColumns)
+      .from(collectionTracksTable)
+      .innerJoin(collectionsTable, eq(collectionsTable.id, collectionTracksTable.collectionId))
+      .where(and(mine, liveTrack))
+      .orderBy(asc(collectionTracksTable.position));
     const held = Map.groupBy(tracks, ({ collectionId }) => collectionId);
     return collections.map((collection) => ({
       ...collection,
@@ -370,8 +371,8 @@ export function createCollections({
 
   /**
    * Makes the built-in collections the user lacks for an assembly, in one transaction and without
-   * `touch`, so `updatedAt` equals `createdAt` until a change. They pass the account's limits, or
-   * an account at one could never get them.
+   * `touch`, so `updatedAt` equals `createdAt` until a change. They're exempt from the account's
+   * limits, or an account at one could never get them, and couldn't list its collections.
    */
   async function makeBuiltIns(owner: string, assembly: string) {
     await db.transaction(async (tx) => {

@@ -1104,6 +1104,18 @@ it("saves to the collection it's opened from, leaving out files it has, and can 
   await vi.waitFor(() => expect(added().map(({ base }) => base.title)).toEqual(["a", "b"]));
 });
 
+it("adds a file given twice as two tracks, to the session and a collection alike", async () => {
+  server.files.set(`${host}/a.bw`, bigWig);
+  await openDialog();
+  await review(`${host}/a.bw\n${host}/a.bw`);
+  await click(button("Continue with 2 tracks"));
+  await click(checkbox("Save to a collection"));
+  expect(dialog()!.textContent).not.toContain("left out");
+  await click(button("Add 2 tracks"));
+  await vi.waitFor(() => expect(server.builtInTitles("customTracks")).toEqual(["a", "a"]));
+  await vi.waitFor(() => expect(added().map(({ base }) => base.title)).toEqual(["a", "a"]));
+});
+
 it("saves to a new collection, named in the last step", async () => {
   server.files.set(`${host}/a.bw`, bigWig);
   await openDialog();

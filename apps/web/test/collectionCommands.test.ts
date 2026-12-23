@@ -610,16 +610,31 @@ describe("add_collection_tracks", () => {
     expect(titles.indexOf("RefSeq All")).toBe(titles.indexOf("RefSeq Curated") + 1);
   });
 
-  it("skips a track whose file an earlier track of the call has", async () => {
+  it("adds every track of a call, though two show one file, and skips both once it's shown", async () => {
     const [liverSignal] = liverWork.tracks;
     const copy = { id: crypto.randomUUID(), entry: liverSignal.entry };
     const target = app({ mine: [{ ...liverWork, tracks: [...liverWork.tracks, copy] }] });
+    const session = sessions(starting());
+    const described = { title: "Liver H3K27ac", type: "bigwig" };
 
-    expect(await add([liverSignal.id, copy.id], { target })).toEqual({
+    expect(await add([liverSignal.id, copy.id], { target, session })).toEqual({
       ok: true,
       value: {
-        added: [{ id: expect.any(String), title: "Liver H3K27ac", type: "bigwig" }],
-        skipped: [{ id: copy.id, title: "Liver H3K27ac", type: "bigwig" }],
+        added: [
+          { id: expect.any(String), ...described },
+          { id: expect.any(String), ...described },
+        ],
+        skipped: [],
+      },
+    });
+    expect(await add([liverSignal.id, copy.id], { target, session })).toEqual({
+      ok: true,
+      value: {
+        added: [],
+        skipped: [
+          { id: liverSignal.id, ...described },
+          { id: copy.id, ...described },
+        ],
       },
     });
   });

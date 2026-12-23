@@ -272,6 +272,58 @@ it("adds and removes the selected tracks, clearing the selection", async () => {
   expect(text()).toContain("Removed 2 tracks from the session.");
 });
 
+it("adds every selected track, though two show one file, until the session shows that file", async () => {
+  const signal = (title: string, color: string) => ({
+    id: crypto.randomUUID(),
+    entry: {
+      type: "bigwig",
+      base: { title, display: "full", height: 50, color },
+      config: { url: "https://example.org/liver.bw" },
+    },
+  });
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "Liver study",
+      builtIn: null,
+      tracks: [signal("Red liver", "#ff0000"), signal("Blue liver", "#0000ff")],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  const id = await visitWithSession(defaults());
+  await click((await treeItem("Liver study")).querySelector(".MuiTreeItem-content"));
+  await vi.waitFor(() => expect(() => row("Red liver")).not.toThrow());
+  const selectBoth = async () => {
+    await click(checkbox("Red liver"));
+    await click(checkbox("Blue liver"));
+  };
+
+  await selectBoth();
+  expect(barButtons()).toEqual(["Add 2 to session"]);
+  await click(barButton("Add 2 to session"));
+  await vi.waitFor(() =>
+    expect(savedTitles(id)).toEqual([...startingTitles, "Red liver", "Blue liver"]),
+  );
+  expect(text()).toContain("Added 2 tracks.");
+  expect(text()).not.toContain("already in session");
+
+  // The bar counts the tracks it takes, as the question and the notice do.
+  await selectBoth();
+  expect(barButtons()).toEqual(["Remove 2 from session"]);
+  await click(barButton("Remove 2 from session"));
+  await click(dialogButton("Remove 2 tracks"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual(startingTitles));
+
+  // Once the session shows the file, both rows are in it, whichever was added.
+  await click(toggle("Red liver"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual([...startingTitles, "Red liver"]));
+  expect(inSession("Blue liver")).toBe(true);
+  await selectBoth();
+  expect(barButtons()).toEqual(["Remove 1 from session"]);
+});
+
 it("asks before removing a file the session shows in several tracks", async () => {
   // The starter GENCODE track, and a copy of it in another color.
   const session = defaults();

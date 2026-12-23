@@ -217,6 +217,37 @@ it("adds a whole collection from its card without opening it", async () => {
   await vi.waitFor(() => expect(savedTitles()).toEqual([...startingTitles, ...signals]));
 });
 
+it("adds both of a collection's tracks of one file from its card", async () => {
+  const signal = (title: string, color: string) => ({
+    id: crypto.randomUUID(),
+    entry: {
+      type: "bigwig",
+      base: { title, display: "full", height: 50, color },
+      config: { url: "https://downloads.wenglab.org/liver.bw" },
+    },
+  });
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "Liver review",
+      builtIn: null,
+      tracks: [signal("Red liver", "#ff0000"), signal("Blue liver", "#0000ff")],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  await openTracksPanel();
+  const addAll = () => labeled("Add all 2 tracks to the session");
+  await vi.waitFor(() => expect(addAll()).not.toBeNull());
+  await click(addAll());
+  await vi.waitFor(() =>
+    expect(savedTitles()).toEqual([...startingTitles, "Red liver", "Blue liver"]),
+  );
+  expect(document.body.textContent).toContain("Added 2 tracks.");
+  expect(document.body.textContent).toContain("2 tracks · 2 in session");
+});
+
 it("removes a track from the session with its check, as the Collections page does", async () => {
   // The starter GENCODE track, and a copy of it in another color.
   const session = snapshot(createStores("hg38")!);

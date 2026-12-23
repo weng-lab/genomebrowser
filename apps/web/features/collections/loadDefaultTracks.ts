@@ -1,13 +1,13 @@
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { CollectionsRequestError, createCollectionsClient } from "./client";
-import { loadTracks } from "./loadTracks";
+import { sessionTrack } from "./loadTracks";
 import type { Collection } from "./schema";
 
 const list = new Intl.ListFormat("en-US");
 
 /**
- * Add copies of the account's Default tracks to a new session's track store, as adding a
- * collection's tracks does. Reads them from the server each time, as this tab's collections may
+ * Add copies of the account's Default tracks to a new session's track store, every one of them,
+ * even two of the same file. Reads them from the server each time, as this tab's collections may
  * be behind another tab's or an agent's changes. Rejects with a message to show when they can't be
  * read, rather than starting the session with other tracks. Tracks a session can't show are left
  * out, resolving a message that names them.
@@ -32,7 +32,9 @@ export async function addDefaultTracks(
   // One at a time, so that one the track modules refuse keeps out no other. The server stores such
   // a track when two tabs' edits don't fit together, as it doesn't load the modules.
   const refused = (defaults?.tracks ?? []).filter(
-    ({ entry }) => !loadTracks(trackStore, [{ entry, library: false }]).ok,
+    ({ entry }) =>
+      !trackStore.getState().applyTrackChanges({ add: [sessionTrack({ entry, library: false })] })
+        .ok,
   );
   if (refused.length === 0) return undefined;
   const titles = list.format(refused.map(({ entry }) => `“${entry.base.title}”`));
