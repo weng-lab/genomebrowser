@@ -26,12 +26,7 @@ import { useCollections } from "../CollectionsProvider";
 import type { CollectionsState, LibraryLoad } from "../collectionsStore";
 import { libraryCollections, type LibraryGroup } from "../library";
 import { trashDays, type NewTrack } from "../schema";
-import {
-  asksBeforeRemoving,
-  useSessionTracks,
-  type OpenSession,
-  type SessionTracks,
-} from "../sessionTracks";
+import { useSessionTracks, type OpenSession, type SessionTracks } from "../sessionTracks";
 import { useTableOrdering } from "../useTableOrdering";
 import {
   markInSession,
@@ -116,14 +111,14 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
   );
   const ordering = useTableOrdering(apiRef, own?.id, rows?.length !== tracks?.length);
   const shownDialog = standingDialog(dialog, session, sessionTracks);
-  // Remove the rows from the session, asking first when that takes more tracks than the rows,
+  // Remove the rows from the session, asking first when one of them takes several tracks,
   // which may have different settings. The same function until the session changes, as the
   // grid's columns are built from it.
   const removeFromSession = useCallback(
     (rows: TrackRow[], { clearSelection = false } = {}) => {
       const plan = sessionTracks?.planRemove(rows);
       if (!session || !plan || plan.tracks === 0) return;
-      if (asksBeforeRemoving(plan))
+      if (plan.asks)
         setDialog({ kind: "removeFromSession", rows, clearSelection, signal: session.signal });
       else if (sessionTracks?.remove(rows) && clearSelection) setSelected([]);
     },
@@ -231,7 +226,7 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
  * The dialog to show. A question about removing from the session stands only for the session it
  * was asked about, while it is open and no agent has control of it, so confirming never removes
  * tracks from another. It counts the session's tracks as they are now, which is what confirming
- * removes, and stands only while that still takes more tracks than the rows.
+ * removes, and stands only while a row still takes several.
  */
 function standingDialog(
   dialog: Dialog | undefined,
@@ -243,7 +238,7 @@ function standingDialog(
     !dialog.signal.aborted &&
     tracks &&
     !tracks.locked &&
-    asksBeforeRemoving(tracks.planRemove(dialog.rows))
+    tracks.planRemove(dialog.rows).asks
     ? dialog
     : undefined;
 }

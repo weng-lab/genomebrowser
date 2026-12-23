@@ -28,7 +28,7 @@ import type { LibraryLoad } from "../collectionsStore";
 import { collectionsPageName } from "../routes";
 import { addLabel, addOneLabel, type SessionTracks } from "../sessionTracks";
 import type { TrackRow } from "../views";
-import { VersionMark, VersionMenu } from "./VersionMenu";
+import { SessionButton, useVersionMenu, VersionMenu } from "./VersionMenu";
 
 /**
  * A collection as the Tracks panel lists it: one of the user's, or a Library collection, whose
@@ -133,7 +133,7 @@ export function PanelCollectionCard({
   collection: PanelCollection;
   /** Whether a search is on, which opens every card it finds tracks in. */
   searching: boolean;
-  /** Remove rows from the session, asking first when that takes more tracks than the rows. */
+  /** Remove rows from the session, asking first when one of them takes several tracks. */
   onRemove: (rows: readonly TrackRow[]) => void;
 }) {
   // Opening or closing a card holds while the search stays on or off; then the search decides.
@@ -437,6 +437,28 @@ function TrackGroup({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
+/** A track's buttons for the session. */
+const looks = {
+  add: { icon: <Add fontSize="small" />, tone: "primary" },
+  remove: {
+    icon: (
+      <>
+        <Check className="added" fontSize="small" />
+        <Remove className="remove" fontSize="small" />
+      </>
+    ),
+    tone: "primary",
+    // The check turns into a minus on hover and focus, as it removes the track.
+    sx: {
+      "& .remove": { display: "none" },
+      "&:hover, &.Mui-focusVisible": {
+        "& .added": { display: "none" },
+        "& .remove": { display: "inline-block" },
+      },
+    },
+  },
+} as const;
+
 /**
  * A track: its title, with its details on hover or focus, and, with a session open, a button
  * that adds it, a check, when the session shows it, that removes it, or, when the session shows
@@ -456,60 +478,7 @@ function TrackItem({
   collectionId: string | undefined;
   onRemove: (rows: readonly TrackRow[]) => void;
 }) {
-  const [versions, setVersions] = useState<HTMLElement | null>(null);
-  let action;
-  let menu;
-  if (session && row.inSession?.state === "other") {
-    const { tracks } = session;
-    action = (
-      <VersionMark row={row} session={tracks} open={versions !== null} onOpen={setVersions} />
-    );
-    menu = (
-      <VersionMenu
-        row={row}
-        session={tracks}
-        collectionId={collectionId}
-        onRemove={onRemove}
-        anchor={versions}
-        onClose={() => setVersions(null)}
-      />
-    );
-  } else if (session && row.inSession?.state === "this") {
-    const { locked } = session.tracks;
-    action = (
-      <IconButton
-        size="small"
-        tone="primary"
-        label={locked ? session.blocked.label : `Remove ${row.title} from the session`}
-        disabled={locked}
-        onClick={() => onRemove([row])}
-        // The check turns into a minus on hover and focus, as it removes the track.
-        sx={{
-          "& .remove": { display: "none" },
-          "&:hover, &.Mui-focusVisible": {
-            "& .added": { display: "none" },
-            "& .remove": { display: "inline-block" },
-          },
-        }}
-      >
-        <Check className="added" fontSize="small" />
-        <Remove className="remove" fontSize="small" />
-      </IconButton>
-    );
-  } else if (session) {
-    const { blocked } = session;
-    action = (
-      <IconButton
-        size="small"
-        tone="primary"
-        label={blocked.disabled ? blocked.label : `Add ${row.title} to the session`}
-        disabled={blocked.disabled}
-        onClick={() => session.tracks.add([row])}
-      >
-        <Add fontSize="small" />
-      </IconButton>
-    );
-  }
+  const [menu, setMenu] = useVersionMenu(row);
   return (
     <>
       <Tooltip
@@ -552,10 +521,29 @@ function TrackItem({
           >
             {label}
           </Typography>
-          {action}
+          {session && (
+            <SessionButton
+              row={row}
+              session={session.tracks}
+              blocked={session.blocked}
+              looks={looks}
+              menuOpen={menu !== null}
+              onOpenMenu={setMenu}
+              onRemove={onRemove}
+            />
+          )}
         </Box>
       </Tooltip>
-      {menu}
+      {session && row.inSession?.state === "other" && (
+        <VersionMenu
+          row={row}
+          session={session.tracks}
+          collectionId={collectionId}
+          onRemove={onRemove}
+          anchor={menu}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </>
   );
 }

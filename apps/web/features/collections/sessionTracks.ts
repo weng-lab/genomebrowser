@@ -44,14 +44,13 @@ export type TrackSwitch = { row: TrackRow; trackId: string };
 /** The session tracks that switching to rows' versions would change, or why it can't tell. */
 export type SwitchPlan = { switches: readonly TrackSwitch[]; problem?: string };
 
-/** What removing rows from the session would do: how many of them it shows, in how many tracks. */
-export type RemovePlan = { shown: number; tracks: number };
-
 /**
- * Whether to ask before removing: when it takes more tracks than the rows chosen, such as every
- * version the session shows of a row it doesn't have as it is.
+ * What removing rows from the session would do: how many of them it shows, in how many tracks,
+ * and whether to ask first. It asks when any one row takes several tracks, such as every version
+ * the session shows of a row it doesn't have as it is. The totals can't tell, as rows of one file
+ * can take the same tracks.
  */
-export const asksBeforeRemoving = ({ shown, tracks }: RemovePlan) => tracks > shown;
+export type RemovePlan = { shown: number; tracks: number; asks: boolean };
 
 /**
  * Adding tracks to the open session, switching its tracks to other versions, and removing them, as
@@ -227,7 +226,11 @@ function sessionTracks(
     },
     planRemove(rows) {
       const { shown, ids } = tracksOfRows(rows, versions);
-      return { shown, tracks: ids.size };
+      return {
+        shown: shown.length,
+        tracks: ids.size,
+        asks: shown.some((tracks) => tracks.length > 1),
+      };
     },
     remove(rows) {
       if (!open()) return false;
@@ -245,15 +248,16 @@ function sessionTracks(
 }
 
 /**
- * How many of `rows` a session shows, as `versions` has them, and the IDs of the tracks it shows
- * them in: their own versions, or for a row it shows only other versions of, all of those.
+ * The tracks a session shows each of `rows` in, as `versions` has them, leaving out rows it
+ * doesn't show, and the IDs of them all: a row's own version, or for a row it shows only other
+ * versions of, all of those.
  */
 function tracksOfRows(rows: readonly TrackRow[], versions: ReturnType<typeof sessionVersions>) {
   const shown = rows.flatMap(({ entry }) => {
     const row = versions(entry);
     return row.state === "none" ? [] : [row.tracks];
   });
-  return { shown: shown.length, ids: new Set(shown.flat().map(({ base }) => base.id)) };
+  return { shown, ids: new Set(shown.flat().map(({ base }) => base.id)) };
 }
 
 /** Puts tracks in place of the session's with the same IDs, in one change. */
@@ -332,7 +336,7 @@ function putBack({ trackStore, signal, isLocked }: OpenSession, removed: Removed
 }
 
 /** Why the session can't take changes now, if it can't: an agent has control. */
-export const lockedLabel = "Agent has control";
+const lockedLabel = "Agent has control";
 
 /**
  * The add button's label for a plan, and whether it can add: the count it adds and skips, or why

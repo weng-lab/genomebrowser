@@ -4,7 +4,6 @@ import AddCircleOutline from "@mui/icons-material/AddCircleOutline";
 import CheckCircle from "@mui/icons-material/CheckCircle";
 import type { GridColDef } from "@mui/x-data-grid-premium";
 import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
-import { IconButton } from "../../../shared/ui/IconButton";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { MoreActionsButton } from "../../../shared/ui/MoreActionsButton";
 import { libraryTableRow, saved, savedTableRow } from "../collectionRows";
@@ -20,7 +19,7 @@ import { SelectionBar } from "./SelectionBar";
 import { SelectionEdits } from "./TrackEditControls";
 import { TrackMenu, type TrackActions } from "./TrackMenus";
 import { TrackTable, type GridApiRef, type TrackTableOrdering } from "./TrackTable";
-import { VersionControl } from "./VersionMenu";
+import { SessionButton, useVersionMenu, VersionMenu } from "./VersionMenu";
 
 type CollectionTracksProps = {
   apiRef: GridApiRef;
@@ -53,7 +52,7 @@ type CollectionTracksProps = {
    * `inSession`, and adds, switches, or removes each; the row menus do too.
    */
   session?: SessionTracks;
-  /** Remove rows from the session, asking first when that takes more tracks than the rows. */
+  /** Remove rows from the session, asking first when one of them takes several tracks. */
   onRemoveFromSession: (rows: TrackRow[], options?: { clearSelection?: boolean }) => void;
   empty: string;
 };
@@ -343,37 +342,61 @@ function inSessionColumn(
     headerAlign: "center",
     renderCell: ({ row, rowNode }) => {
       if (rowNode.type !== "leaf") return null;
-      if (row.inSession?.state === "other")
-        return (
-          <VersionControl
-            row={row.track!}
-            session={session}
-            collectionId={collectionId}
-            onRemove={onRemove}
-          />
-        );
-      if (row.inSession?.state === "this")
-        return (
-          <IconButton
-            size="small"
-            tone="primary"
-            label={session.locked ? blocked.label : `Remove ${row.title} from the session`}
-            disabled={session.locked}
-            onClick={() => onRemove([row.track!])}
-          >
-            <CheckCircle fontSize="small" />
-          </IconButton>
-        );
       return (
-        <IconButton
-          size="small"
-          label={blocked.disabled ? blocked.label : `Add ${row.title} to the session`}
-          disabled={blocked.disabled}
-          onClick={() => session.add([row.track!])}
-        >
-          <AddCircleOutline fontSize="small" />
-        </IconButton>
+        <InSessionCell
+          row={row.track!}
+          session={session}
+          blocked={blocked}
+          collectionId={collectionId}
+          onRemove={onRemove}
+        />
       );
     },
   };
+}
+
+const looks = {
+  add: { icon: <AddCircleOutline fontSize="small" /> },
+  remove: { icon: <CheckCircle fontSize="small" />, tone: "primary" },
+} as const;
+
+/** A track's button for the session, with the menu it opens for another version. */
+function InSessionCell({
+  row,
+  session,
+  blocked,
+  collectionId,
+  onRemove,
+}: {
+  row: TrackRow;
+  session: SessionTracks;
+  blocked: { label: string; disabled: boolean };
+  collectionId: string | undefined;
+  onRemove: (rows: TrackRow[]) => void;
+}) {
+  const [menu, setMenu] = useVersionMenu(row);
+  return (
+    <>
+      <SessionButton
+        row={row}
+        session={session}
+        blocked={blocked}
+        looks={looks}
+        tooltip
+        menuOpen={menu !== null}
+        onOpenMenu={setMenu}
+        onRemove={onRemove}
+      />
+      {row.inSession?.state === "other" && (
+        <VersionMenu
+          row={row}
+          session={session}
+          collectionId={collectionId}
+          onRemove={onRemove}
+          anchor={menu}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
+  );
 }

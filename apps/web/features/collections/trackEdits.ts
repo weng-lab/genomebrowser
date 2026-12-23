@@ -73,7 +73,7 @@ const rowHeightOf = ({ config: { rowHeight } }: TrackEntry) =>
   typeof rowHeight === "number" ? rowHeight : undefined;
 
 /** The rows a track lays its features out in, for a type whose rows grow with its height. */
-function rowsOf(entry: TrackEntry) {
+export function rowsOf(entry: TrackEntry) {
   const rowHeight = rowHeightOf(entry);
   return rowHeight === undefined
     ? defaultRows(entry.type)

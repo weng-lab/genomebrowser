@@ -1,8 +1,9 @@
 import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
+import { trackHeightFromRowCount } from "@weng-lab/genomebrowser-tracks/shared";
 import { takesHeight } from "../browser/trackModules";
 import type { TrackEntry } from "./schema";
 import { sameJson } from "./trackChanges";
-import { entryTrack } from "./trackEdits";
+import { entryTrack, rowsOf } from "./trackEdits";
 import { entryFromTrack } from "./trackEntry";
 import { trackFile } from "./trackFile";
 
@@ -15,8 +16,12 @@ export type InSession =
   | { state: "none" }
   /** It shows this version, in `tracks`. */
   | { state: "this"; tracks: readonly AnyTrackInstance[] }
-  /** It shows only other versions, in `tracks`; `differing` says in words how the first differs. */
-  | { state: "other"; tracks: readonly AnyTrackInstance[]; differing: readonly string[] };
+  /** It shows only other versions, in `tracks`; `differing` says in words how each differs. */
+  | {
+      state: "other";
+      tracks: readonly AnyTrackInstance[];
+      differing: readonly (readonly string[])[];
+    };
 
 const notShown: InSession = { state: "none" };
 
@@ -33,7 +38,7 @@ export function sessionVersions(
     const same = versions.filter((_, index) => differing[index].length === 0);
     return same.length > 0
       ? { state: "this", tracks: same }
-      : { state: "other", tracks: versions, differing: differing[0] };
+      : { state: "other", tracks: versions, differing };
   };
 }
 
@@ -92,8 +97,18 @@ export function heightAfter(next: TrackEntry, current: { height: number }) {
   return drawsOwnHeight(completeEntry(next)) ? current.height : next.base.height;
 }
 
-/** A collection's entry with the session track's version saved over it. */
+/**
+ * A collection's entry with the session track's version saved over it. Where rows set its height,
+ * it keeps its number of rows at the session's row height, as the session's height is only what
+ * the rows in view take.
+ */
 export function entryWithVersion(entry: TrackEntry, track: AnyTrackInstance): TrackEntry {
   const next = entryFromTrack(track);
-  return { ...next, base: { ...next.base, height: heightAfter(next, entry.base) } };
+  const { rowHeight } = next.config;
+  const rows = rowsOf(entry);
+  const height =
+    rows !== undefined && typeof rowHeight === "number"
+      ? trackHeightFromRowCount(rows, rowHeight)
+      : heightAfter(next, entry.base);
+  return { ...next, base: { ...next.base, height } };
 }

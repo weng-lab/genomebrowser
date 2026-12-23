@@ -390,10 +390,13 @@ it("switches a session track to a collection's version in its place, or shows bo
   const shown = () => server.stored.get(id)!.snapshot.tracks.map(({ base }) => base);
   expect(inSession("Red liver")).toBe(true);
 
+  await act(async () => versionMark("Blue liver")!.focus());
   await chooseVersion("Blue liver", "Switch to this version");
   await vi.waitFor(() =>
     expect(shown()[1]).toMatchObject({ id: "Red liver", title: "Blue liver", color: "#0000ff" }),
   );
+  // The arrows became a check, which has the keyboard's focus, so Tab goes on from the row.
+  expect(document.activeElement).toBe(toggle("Blue liver"));
   expect(shown()).toHaveLength(4);
   expect(inSession("Blue liver")).toBe(true);
   expect(versionMark("Red liver")).toBeTruthy();
@@ -439,26 +442,64 @@ it("lists the session's versions to choose from when it shows several", async ()
   const items = [...document.querySelectorAll('[role="menu"] li')].map((item) => item.textContent);
   expect(items.filter(Boolean)).toEqual([
     "Switch a session track to this version",
-    "Red liver",
-    "Blue liver",
+    "Red liverDifferent name and color",
+    "Blue liverDifferent name and color",
     "Save a session track’s version here",
-    "Red liver",
-    "Blue liver",
+    "Red liverDifferent name and color",
+    "Blue liverDifferent name and color",
     "Add as another track",
     "Remove 2 from session",
   ]);
   // Screen readers get what the dots and headings show, as versions often share a name.
   const spoken = [...document.querySelectorAll('[role="menuitem"][aria-label]')];
   expect(spoken.map((item) => item.getAttribute("aria-label"))).toEqual([
-    "Red liver, #FF0000: Switch a session track to this version",
-    "Blue liver, #0000FF: Switch a session track to this version",
-    "Red liver, #FF0000: Save a session track’s version here",
-    "Blue liver, #0000FF: Save a session track’s version here",
+    "Red liver, #FF0000, Different name and color: Switch a session track to this version",
+    "Blue liver, #0000FF, Different name and color: Switch a session track to this version",
+    "Red liver, #FF0000, Different name and color: Save a session track’s version here",
+    "Blue liver, #0000FF, Different name and color: Save a session track’s version here",
   ]);
-  await click(menuItem("Blue liver"));
+  await click(menuItem("Blue liverDifferent name and color"));
   await vi.waitFor(() =>
     expect(savedTitles(id)).toEqual([...startingTitles, "Red liver", "Green liver"]),
   );
+});
+
+it("says which track is which when the session's versions look the same", async () => {
+  const { red, green } = liver;
+  const session = sessionWith(red, red, red);
+  // Below the starting three. The last two are both taller than the row, by different amounts.
+  const tracks = session.tracks.map((track, index) => ({
+    ...track,
+    base: { ...track.base, id: `${index}`, height: [0, 0, 0, 50, 80, 120][index] || 50 },
+  }));
+  const id = await visitLiverStudy([green], { ...session, tracks });
+  await click(versionMark("Green liver"));
+  const choices = [
+    "Red liverDifferent name and color",
+    "Red liverDifferent name, color, and height · Track 5 of 6",
+    "Red liverDifferent name, color, and height · Track 6 of 6",
+  ];
+  const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
+  expect(items.slice(0, 6)).toEqual([...choices, ...choices]);
+  await click(menuItem(choices[2]));
+  await vi.waitFor(() =>
+    expect(savedTitles(id)).toEqual([...startingTitles, "Red liver", "Red liver", "Green liver"]),
+  );
+});
+
+it("asks before removing rows when one takes a version nobody chose", async () => {
+  const { red, blue, green } = liver;
+  // Green isn't in the session, so its row takes both that are, which is as many as were chosen.
+  const id = await visitLiverStudy([red, green], sessionWith(red, blue));
+  await click(checkbox("Red liver"));
+  await click(checkbox("Green liver"));
+  await click(barButton("Remove 2 from session"));
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    "In all, 2 tracks are removed.",
+  );
+  expect(savedTitles(id)).toEqual([...startingTitles, "Red liver", "Blue liver"]);
+  await click(dialogButton("Remove 2 tracks"));
+  await vi.waitFor(() => expect(savedTitles(id)).toEqual(startingTitles));
 });
 
 it("asks before removing every version the session shows of a file", async () => {

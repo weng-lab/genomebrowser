@@ -4,12 +4,12 @@ import SwapHoriz from "@mui/icons-material/SwapHoriz";
 import Divider from "@mui/material/Divider";
 import ListSubheader from "@mui/material/ListSubheader";
 import type { AnyTrackInstance } from "@weng-lab/genomebrowser";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { ColorDot } from "../../../shared/ui/ColorDot";
-import { IconButton } from "../../../shared/ui/IconButton";
+import { IconButton, type IconButtonProps } from "../../../shared/ui/IconButton";
 import { useCollections } from "../CollectionsProvider";
-import { addOneLabel, lockedLabel, type SessionTracks } from "../sessionTracks";
+import { addOneLabel, type SessionTracks } from "../sessionTracks";
 import { entryColor } from "../trackEdits";
 import { entryFromTrack } from "../trackEntry";
 import { entryWithVersion, type InSession } from "../trackVersions";
@@ -24,49 +24,83 @@ type VersionMenuProps = {
   onRemove: (rows: TrackRow[]) => void;
 };
 
-/** Marks a track the session shows another version of, with the menu of what to do about it. */
-export function VersionControl(props: VersionMenuProps) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+/** How the button of one state looks, such as a check on a track the session shows. */
+type ButtonLook = Pick<IconButtonProps, "tone" | "sx"> & { icon: ReactNode };
+
+/**
+ * A track's button for the open session. It adds the track, removes the version the session
+ * shows, or opens the `VersionMenu` of another version. It's one button whichever it does, so it
+ * keeps the keyboard's focus as the track goes from one to the next, or gets it back from the
+ * menu. Where an element around it has a tooltip, render the menu outside that element, as the
+ * pointer moving to a menu inside it wouldn't close the tooltip.
+ */
+export function SessionButton({
+  row,
+  session,
+  blocked,
+  looks,
+  tooltip = false,
+  menuOpen,
+  onOpenMenu,
+  onRemove,
+}: Pick<VersionMenuProps, "row" | "session" | "onRemove"> & {
+  /** Why a track can't be added now, if it can't, as `addOneLabel` says. */
+  blocked: { label: string; disabled: boolean };
+  /** The buttons of a track to add and of one to remove. */
+  looks: { add: ButtonLook; remove: ButtonLook };
+  /** Shows what the button does in a tooltip of its own. */
+  tooltip?: boolean;
+  menuOpen: boolean;
+  onOpenMenu: (anchor: HTMLElement) => void;
+}) {
+  const { inSession, title } = row;
+  let button: ButtonLook & Pick<IconButtonProps, "label" | "onClick"> & { hint?: string };
+  let disabled = session.locked;
+  if (inSession?.state === "other") {
+    button = {
+      icon: <SwapHoriz fontSize="small" />,
+      tone: "primary",
+      label: versionLabel(inSession, ` of ${title}`),
+      hint: versionLabel(inSession),
+      onClick: (event) => onOpenMenu(event.currentTarget),
+    };
+  } else if (inSession?.state === "this") {
+    button = {
+      ...looks.remove,
+      label: `Remove ${title} from the session`,
+      onClick: () => onRemove([row]),
+    };
+  } else {
+    disabled = blocked.disabled;
+    button = {
+      ...looks.add,
+      label: `Add ${title} to the session`,
+      onClick: () => session.add([row]),
+    };
+  }
+  const { icon, label, hint = label, ...props } = button;
   return (
-    <>
-      <VersionMark {...props} open={anchor !== null} onOpen={setAnchor} tooltip />
-      <VersionMenu {...props} anchor={anchor} onClose={() => setAnchor(null)} />
-    </>
+    <IconButton
+      {...props}
+      size="small"
+      label={disabled ? blocked.label : label}
+      tooltip={tooltip && !disabled ? hint : undefined}
+      disabled={disabled}
+      {...(inSession?.state === "other" && { "aria-haspopup": "menu", "aria-expanded": menuOpen })}
+    >
+      {icon}
+    </IconButton>
   );
 }
 
 /**
- * The button of a track the session shows another version of, which opens its `VersionMenu`. Where
- * an element around the button has a tooltip, render the menu outside that element, as the pointer
- * moving to a menu inside it wouldn't close the tooltip.
+ * What a row's open `VersionMenu` opens from, or null. The menu closes when the session no longer
+ * shows another version, however that came about, so it doesn't open by itself if one is back.
  */
-export function VersionMark({
-  row,
-  session: { locked },
-  open,
-  onOpen,
-  tooltip = false,
-}: Pick<VersionMenuProps, "row" | "session"> & {
-  open: boolean;
-  onOpen: (anchor: HTMLElement) => void;
-  /** Shows how the versions differ in a tooltip of its own. */
-  tooltip?: boolean;
-}) {
-  if (row.inSession?.state !== "other") return null;
-  return (
-    <IconButton
-      size="small"
-      tone="primary"
-      label={locked ? lockedLabel : versionLabel(row.inSession, ` of ${row.title}`)}
-      tooltip={tooltip && !locked ? versionLabel(row.inSession) : undefined}
-      disabled={locked}
-      aria-haspopup="menu"
-      aria-expanded={open}
-      onClick={(event) => onOpen(event.currentTarget)}
-    >
-      <SwapHoriz fontSize="small" />
-    </IconButton>
-  );
+export function useVersionMenu({ inSession }: TrackRow) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  if (anchor !== null && inSession?.state !== "other") setAnchor(null);
+  return [anchor, setAnchor] as const;
 }
 
 const list = new Intl.ListFormat("en-US");
@@ -78,13 +112,40 @@ const versionLabel = (
 ) =>
   tracks.length > 1
     ? `The session shows ${tracks.length} other versions${ofTrack}`
-    : `The session shows another version${ofTrack}: different ${list.format(differing)}`;
+    : `The session shows another version${ofTrack}: different ${list.format(differing[0])}`;
+
+/**
+ * The versions of a track the session shows, as the menu lists them to choose from: each one's
+ * name and color there, and how it differs from the row. Those that would read the same also say
+ * which of the session's tracks they are.
+ */
+function versionChoices(
+  { tracks, differing }: Extract<InSession, { state: "other" }>,
+  sessionTracks: readonly AnyTrackInstance[],
+) {
+  const choices = tracks.map((track, index) => ({
+    track,
+    title: track.base.title,
+    color: entryColor(entryFromTrack(track)) ?? null,
+    note: `Different ${list.format(differing[index])}`,
+  }));
+  const text = ({ title, color, note }: (typeof choices)[number]) =>
+    JSON.stringify([title, color, note]);
+  const alike = Map.groupBy(choices, text);
+  return choices.map((choice) =>
+    alike.get(text(choice))!.length === 1
+      ? choice
+      : {
+          ...choice,
+          note: `${choice.note} · Track ${sessionTracks.indexOf(choice.track) + 1} of ${sessionTracks.length}`,
+        },
+  );
+}
 
 /**
  * What to do about a track the session shows another version of: switch the session's to this one,
  * save the session's over this one, in a collection that can change, add this one too, or remove
- * the session's. With several in the session, it lists them to choose from, by their names and
- * colors there.
+ * the session's. With several in the session, it lists them to choose from.
  */
 export function VersionMenu({
   row,
@@ -100,7 +161,8 @@ export function VersionMenu({
   onClose: () => void;
 }) {
   const editTracks = useCollections((state) => state.editTracks);
-  const tracks = row.inSession?.state === "other" ? row.inSession.tracks : [];
+  const versions =
+    row.inSession?.state === "other" ? versionChoices(row.inSession, session.tracks) : [];
   const blocked = addOneLabel(session);
   const switchTo = ({ base }: AnyTrackInstance) => session.switchTo([{ row, trackId: base.id }]);
   const save =
@@ -120,17 +182,16 @@ export function VersionMenu({
     <ListSubheader key={heading} sx={{ lineHeight: 2.5, bgcolor: "transparent" }}>
       {heading}
     </ListSubheader>,
-    ...tracks.map((track) => {
-      const { title } = track.base;
-      const color = entryColor(entryFromTrack(track)) ?? null;
+    ...versions.map(({ track, title, color, note }) => {
       const named = color === null ? title : `${title}, ${color.toUpperCase()}`;
       return (
         <MenuAction
           key={`${heading} ${track.base.id}`}
           icon={<ColorDot color={color} size={12} />}
           label={title}
-          // Versions often share a name, and the heading can't take focus.
-          accessibleLabel={`${named}: ${heading}`}
+          description={note}
+          // The dot shows the color alone, and the heading can't take focus.
+          accessibleLabel={`${named}, ${note}: ${heading}`}
           onClick={() => choose(track)}
         />
       );
@@ -145,19 +206,19 @@ export function VersionMenu({
       label={`Versions of ${row.title}`}
       placement={placement}
     >
-      {tracks.length === 1
+      {versions.length === 1
         ? [
             <MenuAction
               key="switch"
               label="Switch to this version"
-              onClick={() => switchTo(tracks[0])}
+              onClick={() => switchTo(versions[0].track)}
             />,
             add,
             save && (
               <MenuAction
                 key="save"
                 label="Save the session’s version here"
-                onClick={() => save(tracks[0])}
+                onClick={() => save(versions[0].track)}
               />
             ),
             <Divider key="divider" />,
@@ -168,7 +229,9 @@ export function VersionMenu({
             add,
           ]}
       <MenuAction
-        label={tracks.length === 1 ? "Remove from session" : `Remove ${tracks.length} from session`}
+        label={
+          versions.length === 1 ? "Remove from session" : `Remove ${versions.length} from session`
+        }
         onClick={() => onRemove([row])}
       />
     </MenuSurface>

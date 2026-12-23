@@ -156,9 +156,11 @@ export type MenuActionProps = {
   /** Optional trailing icon (such as a chevron for a submenu trigger). */
   endIcon?: ReactNode;
   label: string;
+  /** A second line under the label, such as what sets an item apart from others of its name. */
+  description?: string;
   /**
-   * What screen readers say instead of `label`, for an item told apart by its icon or by the
-   * heading above it. Start it with `label`.
+   * What screen readers say instead of `label` and `description`, for an item told apart by its
+   * icon or by the heading above it. Start it with `label`.
    */
   accessibleLabel?: string;
   /** `danger` colors the action red for destructive actions. */
@@ -180,6 +182,7 @@ export function MenuAction({
   icon,
   endIcon,
   label,
+  description,
   accessibleLabel,
   tone = "default",
   disabled = false,
@@ -204,7 +207,11 @@ export function MenuAction({
       sx={danger ? { color: "error.main" } : undefined}
     >
       {icon && <ListItemIcon sx={danger ? { color: "inherit" } : undefined}>{icon}</ListItemIcon>}
-      <ListItemText primary={label} slotProps={{ primary: { noWrap: true } }} />
+      <ListItemText
+        primary={label}
+        secondary={description}
+        slotProps={{ primary: { noWrap: true } }}
+      />
       {endIcon}
     </MenuItem>
   );

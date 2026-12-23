@@ -34,7 +34,7 @@ export function SelectionBar({
   actions: TrackActions;
   session: SessionTracks | undefined;
   edits?: ReactNode;
-  /** Remove the rows from the session, asking first when that takes more tracks than the rows. */
+  /** Remove the rows from the session, asking first when one of them takes several tracks. */
   onRemoveFromSession: (rows: TrackRow[]) => void;
   onDone: () => void;
 }) {

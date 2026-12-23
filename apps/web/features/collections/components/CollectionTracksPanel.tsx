@@ -29,7 +29,6 @@ import type { CollectionsState } from "../collectionsStore";
 import { libraryGroups } from "../library";
 import { collectionsPageName, viewPath } from "../routes";
 import {
-  asksBeforeRemoving,
   useSessionTracks,
   type OpenSession,
   type RemovePlan,
@@ -724,8 +723,8 @@ function NoMatches({ lists, tab, onTab, onClear }: Omit<TabProps, "card"> & { ta
 }
 
 /**
- * Removing tracks from the session as the Collections page does, asking first when that takes more
- * tracks than the rows. `question` is what to pass the question's dialog.
+ * Removing tracks from the session as the Collections page does, asking first when a row takes
+ * several. `question` is what to pass the question's dialog.
  */
 function useRemoveFromSession(session: OpenSession | undefined, tracks: SessionTracks | undefined) {
   const [asking, setAsking] = useState<
@@ -733,17 +732,17 @@ function useRemoveFromSession(session: OpenSession | undefined, tracks: SessionT
   >();
   // A question stands only for the session it was asked about, while it is open and no agent
   // has control of it, so confirming never removes tracks from another. It counts the session's
-  // tracks as they are now, which is what confirming removes, and stands only while that still
-  // takes more tracks than the rows.
+  // tracks as they are now, which is what confirming removes, and stands only while a row
+  // still takes several.
   const live =
     asking && asking.signal === session?.signal && !asking.signal.aborted && !tracks?.locked
       ? tracks?.planRemove(asking.rows)
       : undefined;
-  const standing = live && asksBeforeRemoving(live) ? asking : undefined;
+  const standing = live?.asks ? asking : undefined;
   const remove = (rows: readonly TrackRow[]) => {
     const plan = tracks?.planRemove(rows);
     if (!session || !plan || plan.tracks === 0) return;
-    if (asksBeforeRemoving(plan)) setAsking({ ...plan, rows, signal: session.signal });
+    if (plan.asks) setAsking({ ...plan, rows, signal: session.signal });
     else tracks?.remove(rows);
   };
   const question = {
