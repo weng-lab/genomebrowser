@@ -50,6 +50,10 @@ type FieldProps<Checked> = Omit<TrackSettingsUrlFieldProps<Checked>, "check">;
 /** How long typing pauses before its URL is checked. */
 const checkDelayMs = 500;
 
+/** How long a check can take, as a host may accept a request and never answer it. */
+const checkLimitMs = 30_000;
+const tookTooLong = `The file took longer than ${checkLimitMs / 1000} seconds to check, so its host may be slow or down.`;
+
 type UrlDraft = {
   /** The text as typed, which stays as it is once applied, so the browser can still undo it. */
   text: string;
@@ -151,16 +155,23 @@ function CheckedUrlField<Checked>({
       if (url === "") return apply();
       next.draft = { text, base, checking: true };
       next.field.setDraft(next.draft);
-      next.field.check(url, { signal }).then(
-        (checked) => {
-          if (!signal.aborted) apply(checked);
-        },
-        (error: unknown) => {
-          if (!signal.aborted) fail(errorMessage(error));
-        },
-      );
+      timer = setTimeout(() => {
+        controller.abort();
+        fail(tookTooLong);
+      }, checkLimitMs);
+      next.field
+        .check(url, { signal })
+        .then(
+          (checked) => {
+            if (!signal.aborted) apply(checked);
+          },
+          (error: unknown) => {
+            if (!signal.aborted) fail(errorMessage(error));
+          },
+        )
+        .finally(() => clearTimeout(timer));
     };
-    const timer = setTimeout(() => next.start(), checkDelayMs);
+    let timer = setTimeout(() => next.start(), checkDelayMs);
     const next: PendingCheck<Checked> = {
       draft: { text, base },
       field: { check, onCommit, setDraft, fail: pending.fail },

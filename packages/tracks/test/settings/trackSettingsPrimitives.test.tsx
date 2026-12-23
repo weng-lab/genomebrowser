@@ -450,6 +450,40 @@ describe("a URL field that checks its file", () => {
     expect(commits).not.toHaveBeenCalled();
   });
 
+  it("fails a URL whose host doesn't answer in 30 seconds, to check again", async () => {
+    const { input, checks, commits, pause, button } = mountChecked();
+    updateInput(input, "https://a.test/silent");
+    keyDown(input, "Enter");
+    pause(29_999);
+    expect(container?.textContent).toContain("Checking the file");
+    pause(1);
+    expect(container?.textContent).toContain("The file took longer than 30 seconds to check");
+    expect(checks[0].signal.aborted).toBe(true);
+    expect(input.value).toBe("https://a.test/silent");
+    // An answer that comes after all is too late.
+    await checks[0].settle();
+    expect(commits).not.toHaveBeenCalled();
+
+    act(() => button("Check URL again")!.click());
+    await checks[1].settle(new Error("The host is down."));
+    pause(30_000);
+    expect(container?.textContent).toContain("The host is down.");
+  });
+
+  it("gives each URL typed its own 30 seconds", () => {
+    const { input, checks, pause } = mountChecked();
+    updateInput(input, "https://a.test/first");
+    keyDown(input, "Enter");
+    pause(20_000);
+    updateInput(input, "https://a.test/second");
+    keyDown(input, "Enter");
+    pause(29_999);
+    expect(container?.textContent).toContain("Checking the file");
+    expect(checks[1].signal.aborted).toBe(false);
+    pause(1);
+    expect(container?.textContent).toContain("30 seconds");
+  });
+
   it("applies only the last URL typed", async () => {
     const { input, checks, commits } = mountChecked();
     updateInput(input, "https://a.test/first");
