@@ -142,16 +142,18 @@ export function coreCollectionClasses(
   const distanceToTss = ccre.midccre_nearestgenes[0]?.distance ?? Infinity;
   const biosamples = new Map<string, { scores: Scores; boundByTf: boolean }>();
   for (const [, fileAccession, assay, name, , , , , score, boundByTf] of ccre.zscores) {
-    const key = assays[assay];
-    // ATAC plays no part in a class, and an experiment outside the pipeline has no real score.
-    if (!key || fileAccession === "NA") continue;
-    const biosample = biosamples.get(name) ?? { scores: {}, boundByTf: false };
-    // The gateway lists each biosample's assay once. Were one listed twice, the later row would
-    // count, as in SCREEN 3.0's `parseBiosampleRows`, so the bar matches SCREEN's either way.
-    biosample.scores[key] = score;
-    // Each row says whether a transcription factor binds there; any one saying so is enough.
-    biosample.boundByTf ||= boundByTf === "yes";
+    // An experiment outside the pipeline has no real score, so it isn't the biosample's.
+    if (fileAccession === "NA") continue;
+    // Each row says whether a transcription factor binds there. As in SCREEN 3.0's
+    // `parseBiosampleRows`, the biosample's first row, of any assay, says so for all of them.
+    const biosample = biosamples.get(name) ?? { scores: {}, boundByTf: boundByTf === "yes" };
     biosamples.set(name, biosample);
+    const key = assays[assay];
+    // ATAC plays no part in a class.
+    if (!key) continue;
+    // The gateway lists each biosample's assay once. Were one listed twice, the later row would
+    // count, as in SCREEN's `parseBiosampleRows`, so the bar matches SCREEN's either way.
+    biosample.scores[key] = score;
   }
   const counts = Object.fromEntries(ccreClasses.map(({ code }) => [code, 0])) as Record<
     CcreClass,
