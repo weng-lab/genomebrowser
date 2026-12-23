@@ -120,7 +120,8 @@ type ScreenGraphqlOptions = {
  * Relays signed-in users' gene, SNP, and cCRE searches, and the lookups behind a feature's SCREEN
  * plots, to the lab's gateway with the app's key, so the key never reaches the page and the
  * gateway cannot be used through the app without an account. Only those lookups are relayed,
- * with checked variables; the gateway's reply passes through unchanged.
+ * with checked variables; the gateway's successful replies pass through unchanged, and any other
+ * reply is a 502.
  */
 const refused = "Only gene, SNP, and cCRE lookups are available";
 
@@ -160,6 +161,12 @@ export function createScreenGraphql({
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(gatewayTimeoutMs)]),
       });
     } catch {
+      return refuse(502, "Search is not available");
+    }
+    // Only the relay answers 503, for a missing key, so the page can tell that from the gateway
+    // being down.
+    if (!reply.ok) {
+      await reply.body?.cancel();
       return refuse(502, "Search is not available");
     }
     const contentType = reply.headers.get("content-type");
