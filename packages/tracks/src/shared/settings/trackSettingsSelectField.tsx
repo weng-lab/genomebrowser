@@ -6,6 +6,7 @@ export function TrackSettingsSelectField<Option extends string>({
   value,
   options,
   labels,
+  disabled,
   error,
   sx,
   onChange,
@@ -14,6 +15,7 @@ export function TrackSettingsSelectField<Option extends string>({
   value: Option;
   options: readonly Option[];
   labels?: Partial<Record<Option, string>>;
+  disabled?: boolean;
   error?: string;
   sx?: TextFieldProps["sx"];
   onChange: (value: Option) => void;
@@ -25,6 +27,7 @@ export function TrackSettingsSelectField<Option extends string>({
       size="small"
       label={label}
       value={value}
+      disabled={disabled}
       error={error !== undefined}
       helperText={error}
       sx={sx}

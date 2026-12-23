@@ -50,6 +50,11 @@ export function useDraftController<Raw, Value>(
 ): DraftController<Raw, Value> {
   const [draft, setDraft] = useState<DraftState<Raw, Value>>();
 
+  // A settled draft shows only until the value moves on. Kept, it would show again once the value
+  // went back to what it was, as an undo of the change does.
+  if (draft && !draft.dirty && !options.isEqual(draft.externalValue, options.value))
+    setDraft(undefined);
+
   const currentBaseline = (currentDraft: DraftState<Raw, Value> | undefined) => {
     if (currentDraft !== undefined && options.isEqual(currentDraft.externalValue, options.value)) {
       return currentDraft.baseline;
@@ -198,14 +203,8 @@ export function useDraftController<Raw, Value>(
     }
   };
 
-  const externalSupersedesSettledDraft =
-    draft !== undefined && !draft.dirty && !options.isEqual(draft.externalValue, options.value);
-
   return {
-    value:
-      draft === undefined || externalSupersedesSettledDraft
-        ? options.toRaw(options.value)
-        : draft.raw,
+    value: draft === undefined ? options.toRaw(options.value) : draft.raw,
     error: draft?.error,
     change,
     blur: flush,

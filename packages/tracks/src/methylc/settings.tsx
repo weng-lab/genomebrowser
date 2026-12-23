@@ -12,6 +12,7 @@ import {
   TrackSettingsUrlField,
   useSettingsEditor,
 } from "../shared/settings";
+import { checkBigWigFile } from "../shared/fileChecks";
 import type { MethylCTooltipItem } from "./types";
 import type { MethylCConfig } from "./schema";
 
@@ -59,11 +60,13 @@ export function MethylCSettings(settings: MethylCSettingsProps) {
       <TrackBaseSettings {...settings}>
         <TrackHeightSettings {...settings} />
       </TrackBaseSettings>
-      <SourceSettings
-        config={editor.value}
-        disabled={track.source === "host"}
-        updateConfig={updateConfig}
-      />
+      {settings.showSources !== false && (
+        <SourceSettings
+          config={editor.value}
+          disabled={track.source === "host"}
+          updateConfig={updateConfig}
+        />
+      )}
       <ColorSettings config={editor.value} updateConfig={updateConfig} />
       <RenderingSettings config={editor.value} updateConfig={updateConfig} />
     </TrackSettingsLayout>
@@ -119,6 +122,13 @@ function MethylCUrlField({
 }) {
   return (
     <TrackSettingsUrlField
+      check={(url, { signal }) =>
+        checkBigWigFile(
+          { field: `urls.${strand}.${channel}.url`, name: "BigWig file" },
+          url,
+          signal,
+        )
+      }
       label={label}
       disabled={disabled}
       value={urls[strand][channel].url}

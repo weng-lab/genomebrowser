@@ -3,6 +3,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
 import { useState } from "react";
+import { checkBigBedLayout } from "../shared/bigBedFileChecks";
 import { maxDetailedRowsSchema } from "../shared/layout";
 import {
   MaxRowsField,
@@ -14,6 +15,7 @@ import {
   TrackSettingsSection,
   TrackSourceUrlField,
 } from "../shared/settings";
+import { checkUcscAnnotationLayout } from "./fetch";
 import {
   bedScoreSchema,
   conservedElementsDisplayDefaults,
@@ -60,9 +62,20 @@ export function UcscAnnotationSettings(
           </Button>
         </TrackSettingsSection>
       )}
-      <TrackSettingsSection title="BigBed">
-        <TrackSourceUrlField {...settings} />
-      </TrackSettingsSection>
+      {settings.showSources !== false && (
+        <TrackSettingsSection title="BigBed">
+          <TrackSourceUrlField
+            {...settings}
+            check={(url, options) =>
+              checkBigBedLayout(
+                url,
+                (metadata) => checkUcscAnnotationLayout(metadata, track.config.dataset),
+                options,
+              )
+            }
+          />
+        </TrackSettingsSection>
+      )}
     </TrackSettingsLayout>
   );
 }

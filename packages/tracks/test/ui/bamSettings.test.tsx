@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { bamModule, type BamConfigInput } from "@weng-lab/genomebrowser-tracks/bam";
+import { readerFixture, serveRanges } from "../fixtures/rangeHost";
 import { mountTrack, type MountedTrack } from "../mountTrack";
 
 let view: MountedTrack;
@@ -33,8 +34,15 @@ function duplicatesCheckbox() {
     .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
 }
 describe("BAM settings", () => {
-  it("commits the index URL explicitly and exposes filtering and display controls", async () => {
-    const config = await setup("user");
+  it("commits an index that fits the BAM file and exposes filtering and display controls", async () => {
+    const url = "https://example.test/a.bam";
+    const indexUrl = "https://example.test/other.bai";
+    const files: Record<string, Uint8Array> = {
+      [url]: readerFixture("bam/bamExample.bam"),
+      [indexUrl]: readerFixture("bam/bamExample.bam.bai"),
+    };
+    serveRanges((requested) => files[requested], { allowWholeFiles: true });
+    const config = await setup("user", { url });
     for (const label of [
       "Display mode",
       "BAM URL",
@@ -50,15 +58,16 @@ describe("BAM settings", () => {
     await settle(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
         index,
-        "UPDATED_INDEX",
+        indexUrl,
       );
       index.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(config()).toEqual(defaults);
+    expect(config()).toEqual({ ...defaults, url });
     await settle(() =>
-      container.querySelector<HTMLButtonElement>('button[aria-label="Set BAI URL"]')!.click(),
+      index.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
     );
-    expect(config().indexUrl).toBe("UPDATED_INDEX");
+    await settle(() => vi.waitFor(() => expect(config().indexUrl).toBe(indexUrl)));
+    vi.unstubAllGlobals();
     await settle(() => duplicatesCheckbox().click());
     expect(config().filters).toEqual({ ...defaults.filters, includeDuplicates: false });
   });

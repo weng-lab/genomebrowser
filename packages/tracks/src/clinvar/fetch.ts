@@ -6,7 +6,6 @@ import {
   type BigBedRecord,
   type BigBedSummaryRecord,
 } from "@weng-lab/genomic-reader";
-import type { z } from "zod";
 import { getCachedBigBedFile, readBigBedSummaries } from "../shared/cachedFiles";
 import { bigBedFieldNames, bigBedLayoutMismatch } from "../shared/autoSql";
 import {
@@ -62,12 +61,7 @@ export async function fetchClinVar({
   if (assembly.id !== "hg38") throw new Error("UCSC ClinVar tracks require the hg38 assembly.");
   if (config.dataset === "clinvarSubLolly") {
     const file = getCachedBigBedFile(resources, config.url, interpretationSchema);
-    validateClinVarLayout(
-      await file.getMetadata({ signal }),
-      interpretationSchema,
-      9,
-      config.dataset,
-    );
+    checkClinVarLayout(await file.getMetadata({ signal }), config.dataset);
     try {
       const records = await file.read(region, { signal, ...regionalLimit });
       return {
@@ -88,7 +82,7 @@ export async function fetchClinVar({
 
   const file = getCachedBigBedFile(resources, config.url, variantSchema);
   const metadata = await file.getMetadata({ signal });
-  validateClinVarLayout(metadata, variantSchema, 12, config.dataset);
+  checkClinVarLayout(metadata, config.dataset);
   if (
     config.dataset === "clinvarMain" &&
     visibleRegion.end - visibleRegion.start > snvWindowCoverage
@@ -118,7 +112,7 @@ async function readClinVarSubmissions(
   circle: ClinVarInterpretation,
   signal: AbortSignal,
 ): Promise<ClinVarSubmission[]> {
-  validateClinVarLayout(await file.getMetadata({ signal }), submissionSchema, 9, "clinvarSub");
+  checkClinVarLayout(await file.getMetadata({ signal }), "clinvarSub");
   const region: GenomicRegion = {
     chromosome: circle.chromosome,
     start: circle.start,
@@ -142,14 +136,21 @@ async function readClinVarSubmissions(
   );
 }
 
-function validateClinVarLayout<Schema extends z.ZodObject>(
+/**
+ * Rejects a file whose columns aren't those of the dataset. `clinvarSub` holds the submissions
+ * behind the interpretations.
+ */
+export function checkClinVarLayout(
   metadata: BigBedMetadata,
-  schema: Schema,
-  definedFieldCount: number,
-  source: string,
+  source: ClinVarConfig["dataset"] | "clinvarSub",
 ) {
-  const expected = bigBedFieldNames(schema);
-  if (bigBedLayoutMismatch(metadata, definedFieldCount, expected)) {
+  const layout =
+    source === "clinvarSub"
+      ? { schema: submissionSchema, standardFields: 9 }
+      : source === "clinvarSubLolly"
+        ? { schema: interpretationSchema, standardFields: 9 }
+        : { schema: variantSchema, standardFields: 12 };
+  if (bigBedLayoutMismatch(metadata, layout.standardFields, bigBedFieldNames(layout.schema))) {
     throw new Error(`The BigBed AutoSQL layout does not match UCSC ${source}.`);
   }
 }

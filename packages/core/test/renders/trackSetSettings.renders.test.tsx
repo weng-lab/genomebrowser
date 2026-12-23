@@ -24,7 +24,9 @@ function Settings({
         value={track.config.label}
         onChange={(event) => updateTrack({ config: { label: event.target.value } })}
       />
-      <button onClick={() => updateTracksOfType(() => ({ config: { label: "Grouped signals" } }))}>
+      <button
+        onClick={() => updateTracksOfType?.(() => ({ config: { label: "Grouped signals" } }))}
+      >
         Apply to signals in set
       </button>
     </>

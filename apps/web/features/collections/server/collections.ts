@@ -3,14 +3,14 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lte, sql } from 
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { z } from "zod";
 import type { Identity } from "../../account/server/identity";
+import { upgradePreviewBigWig } from "../../browser/snapshot";
 import {
   CollectionsError,
   addTracksInputSchema,
   collectionIdSchema,
-  collectionTrackIdSchema,
   createCollectionInputSchema,
   defaultCollectionName,
-  editTrackInputSchema,
+  editTracksInputSchema,
   entryBytes,
   maxAccountTrackBytes,
   maxCollections,
@@ -18,6 +18,7 @@ import {
   removeTracksInputSchema,
   renameCollectionInputSchema,
   saveTracksInputSchema,
+  storedEntrySchema,
   transferTracksInputSchema,
   trashDays,
   trashItemsInputSchema,
@@ -33,10 +34,12 @@ import {
   type RemovedTracks,
   type Restored,
   type SaveTracksInput,
+  type TrackEdit,
   type TrackEntry,
   type Trash,
   type TrashItemsInput,
 } from "../schema";
+import { applyTrackChange } from "../trackChanges";
 import { collectionTracksTable, collectionsTable } from "./table";
 
 /**
@@ -62,8 +65,11 @@ export type Collections = {
   addTracks(id: string, input: AddTracksInput): Promise<AddedTracks>;
   /** Add tracks to the assembly's default collection, created on first use. */
   saveTracks(input: SaveTracksInput): Promise<AddedTracks>;
-  /** Replace one track's entry. Its ID and place stay. */
-  editTrack(id: string, trackId: string, input: { entry: TrackEntry }): Promise<Collection>;
+  /**
+   * Change fields of tracks, in one transaction. Their other fields, IDs, and places stay. Every
+   * track must be in the collection, and stay within the limits on one track.
+   */
+  editTracks(id: string, input: { edits: TrackEdit[] }): Promise<Collection>;
   /**
    * Move tracks of a collection to Recently deleted, or delete them for good with
    * `permanently`. Tracks it lacks are ignored.
@@ -449,30 +455,28 @@ export function createCollections({
       });
     },
 
-    async editTrack(id, trackId, input) {
+    async editTracks(id, input) {
       const owner = await actingUser();
-      const { entry } = parse(editTrackInputSchema, input);
+      const { edits } = parse(editTracksInputSchema, input);
+      const changes = new Map(edits.map(({ trackId, change }) => [trackId, change]));
       return db.transaction(async (tx) => {
         await lockOwner(tx, owner);
         const collection = await lockCollection(tx, owner, id);
-        const edited = collectionTrackIdSchema.safeParse(trackId).success
-          ? await tx
-              .update(collectionTracksTable)
-              .set({ entry, bytes: entryBytes(entry) })
-              .where(
-                and(
-                  eq(collectionTracksTable.id, trackId),
-                  eq(collectionTracksTable.collectionId, id),
-                  liveTrack,
-                ),
-              )
-              .returning({ id: collectionTracksTable.id })
-          : [];
-        if (edited.length === 0)
-          throw new CollectionsError(
-            "TRACK_NOT_FOUND",
-            `Track ${trackId} is not in ${collection.name}`,
-          );
+        const tracks = await tracksIn(tx, collection, [...changes.keys()]);
+        const edited = tracks.map((track) => {
+          // The change was made to the track as the app shows it, so upgrade an older one first.
+          const current = upgradePreviewBigWig(track.entry);
+          const entry = parse(storedEntrySchema, applyTrackChange(current, changes.get(track.id)!));
+          return { id: track.id, entry, bytes: entryBytes(entry) };
+        });
+        // One statement for every track, as a collection's hundreds would each take a round trip.
+        await tx.execute(sql`
+          update ${collectionTracksTable}
+          set entry = edited.entry, bytes = edited.bytes
+          from jsonb_to_recordset(${JSON.stringify(edited)}::jsonb)
+            as edited(id uuid, entry jsonb, bytes integer)
+          where ${collectionTracksTable.id} = edited.id
+        `);
         await checkAccountBytes(tx, owner);
         return touch(tx, id);
       });

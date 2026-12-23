@@ -155,7 +155,13 @@ export type ReadonlyTrackInstance<Config, InteractionItem = unknown> = Readonly<
 export type TrackSettingsProps<Config, InteractionItem = unknown> = {
   track: ReadonlyTrackInstance<Config, InteractionItem>;
   displayOptions: readonly string[];
-  updateTracksOfType: (
+  /**
+   * Whether to show the track's files, true unless false. A host that edits files next to the form,
+   * such as while adding a track, passes false.
+   */
+  showSources?: boolean;
+  /** Edits every track of this type. Absent where a form edits one track, as outside a browser. */
+  updateTracksOfType?: (
     createUpdate: (
       track: ReadonlyTrackInstance<Config, InteractionItem>,
     ) => TrackUpdate<Config, InteractionItem>,

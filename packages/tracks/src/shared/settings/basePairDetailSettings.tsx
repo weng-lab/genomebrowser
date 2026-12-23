@@ -1,4 +1,8 @@
-import { useBasePairDetailStatus, useGenomeBrowser } from "@weng-lab/genomebrowser";
+import {
+  useBasePairDetailStatus,
+  useGenomeBrowser,
+  useHasGenomeBrowser,
+} from "@weng-lab/genomebrowser";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -10,8 +14,16 @@ const previewBases = Array.from("ACGTGCAATGCTACGTGCAATGCTACGTGCAATGCT", (base, p
 }));
 const colors = { A: "#248348", C: "#2864bd", G: "#a76a08", T: "#c74252" };
 
-/** A width-aware view of the browser's shared sequence preference. */
+/**
+ * A width-aware view of the browser's shared sequence preference. It belongs to the browser, not
+ * the track, so a form outside one doesn't show it.
+ */
 export function BasePairDetailSettings({ unavailableReason }: { unavailableReason?: string }) {
+  if (!useHasGenomeBrowser()) return null;
+  return <BasePairDetailControls unavailableReason={unavailableReason} />;
+}
+
+function BasePairDetailControls({ unavailableReason }: { unavailableReason?: string }) {
   const { useBrowserStore } = useGenomeBrowser();
   const span = useBrowserStore((state) => state.region.end - state.region.start);
   const setDetail = useBrowserStore((state) => state.setBasePairDetail);
