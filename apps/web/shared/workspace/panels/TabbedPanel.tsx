@@ -1,9 +1,5 @@
 import {
   DndContext,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
   type Announcements,
   type DragEndEvent,
   type UniqueIdentifier,
@@ -34,6 +30,7 @@ import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
 import { onPrimaryStateSx, primarySurfaceSx, visuallyHidden } from "../../ui/theme";
 import { Button } from "../../ui/Button";
+import { useDragSensors } from "../../ui/dragSensors";
 import { IconButton } from "../../ui/IconButton";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { Resizable } from "./Resizable";
@@ -97,10 +94,7 @@ export function TabbedPanel({
   movable,
   onMove,
 }: TabbedPanelProps) {
-  const sensors = useSensors(
-    useSensor(PrimaryButtonMouseSensor, mouseActivation),
-    useSensor(TouchSensor, touchActivation),
-  );
+  const sensors = useDragSensors();
   const canMove = new Set(movable);
   /** What the last keyboard move did, for screen readers, as the moved tab keeps focus. */
   const [moved, setMoved] = useState("");
@@ -517,24 +511,6 @@ function moveStep(event: KeyboardEvent): -1 | 1 | undefined {
 // within the strip's scroller, not the tab list: in an overflowing strip, the list is only as
 // wide as the scroller and moves with its scroll, so it would hold tabs out of its right part.
 const dragModifiers = [restrictToHorizontalAxis, restrictToFirstScrollableAncestor];
-
-// A mouse press moves a tab only once dragged a few pixels, so clicking still selects it.
-const mouseActivation = { activationConstraint: { distance: 4 } };
-
-/**
- * Moves tabs with the primary mouse button only. dnd-kit's own sensor moves them with any but
- * the right button, so a middle-button drag would move a tab, then close it as its middle
- * click.
- */
-class PrimaryButtonMouseSensor extends MouseSensor {
-  static activators = MouseSensor.activators.map(({ eventName, handler }) => ({
-    eventName,
-    handler: (...args: Parameters<typeof handler>) =>
-      args[0].nativeEvent.button === 0 && handler(...args),
-  }));
-}
-// A touch moves a tab only after a long press, so a swipe still scrolls the strip.
-const touchActivation = { activationConstraint: { delay: 250, tolerance: 5 } };
 
 /**
  * Scrolls the strip sideways with a vertical mouse wheel, as the strip has no scroll buttons.

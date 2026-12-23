@@ -6,7 +6,7 @@ import { GenomeBrowser } from "@weng-lab/genomebrowser";
 import { ControlToolbar } from "@weng-lab/genomebrowser-ui";
 import Box from "@mui/material/Box";
 import DownloadIcon from "@mui/icons-material/Download";
-import SortIcon from "@mui/icons-material/Sort";
+import LayersIcon from "@mui/icons-material/Layers";
 import { Button } from "../../../shared/ui/Button";
 import { visuallyHidden } from "../../../shared/ui/theme";
 import { useOpenTab, useShownTab } from "../../../shared/workspace/panels/rightTabs";
@@ -84,10 +84,10 @@ export function BrowserView({ stores, locked = false }: BrowserViewProps) {
             <>
               <Button
                 size="small"
-                startIcon={<SortIcon />}
-                onClick={() => openTab(browserTabs.sortTracks)}
+                startIcon={<LayersIcon />}
+                onClick={() => openTab(browserTabs.manageTracks)}
               >
-                Sort tracks
+                Manage tracks
               </Button>
               <Button
                 size="small"

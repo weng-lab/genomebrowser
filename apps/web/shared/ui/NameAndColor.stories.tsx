@@ -6,7 +6,7 @@ import { swatchColors } from "./color";
 import { NameAndColor } from "./NameAndColor";
 import { tokens } from "./tokens";
 
-function NameAndColorExample() {
+function NameAndColorExample({ withColor = true }: { withColor?: boolean }) {
   const [color, setColor] = useState<string | null>(swatchColors[1].color);
   return (
     <Box
@@ -23,14 +23,18 @@ function NameAndColorExample() {
         initialName="HS2 enhancer"
         onRename={fn()}
         onDone={fn()}
-        color={{
-          label: "Region color",
-          colors: swatchColors,
-          value: color,
-          onChange: setColor,
-          allowNone: true,
-          noneLabel: "Hidden",
-        }}
+        color={
+          withColor
+            ? {
+                label: "Region color",
+                colors: swatchColors,
+                value: color,
+                onChange: setColor,
+                allowNone: true,
+                noneLabel: "Hidden",
+              }
+            : undefined
+        }
       />
     </Box>
   );
@@ -44,3 +48,6 @@ const meta = {
 export default meta;
 
 export const Default: StoryObj<typeof meta> = {};
+
+/** A name alone, for something without a color, such as a track set. */
+export const NameOnly: StoryObj<typeof meta> = { args: { withColor: false } };
