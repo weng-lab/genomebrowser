@@ -2,6 +2,7 @@ import Button from "@mui/material/Button";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
 import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { useState } from "react";
 import { maxDetailedRowsSchema } from "../shared/layout";
 import {
   MaxRowsField,
@@ -24,14 +25,21 @@ export function UcscAnnotationSettings(
   settings: TrackSettingsProps<UcscAnnotationConfig, UcscAnnotation>,
 ) {
   const { track, updateTrack } = settings;
+  // A successful reset discards accepted and invalid display drafts, even at the same value.
+  const [resetCount, setResetCount] = useState(0);
   return (
     <TrackSettingsLayout>
-      <TrackBaseSettings {...settings} showColor={track.config.dataset !== "genomicSuperDups"}>
+      <TrackBaseSettings
+        key={resetCount}
+        {...settings}
+        showColor={track.config.dataset !== "genomicSuperDups"}
+      >
         <TrackRowHeightSettings {...settings} />
       </TrackBaseSettings>
       <TrackSettingsSection title="Display">
         <TrackSettingsFieldRow>
           <MaxRowsField
+            key={resetCount}
             schema={maxDetailedRowsSchema}
             value={track.config.maxRows}
             onCommit={(maxRows) => updateTrack({ config: { maxRows } })}
@@ -39,7 +47,18 @@ export function UcscAnnotationSettings(
         </TrackSettingsFieldRow>
       </TrackSettingsSection>
       {track.config.dataset === "phastConsElements100way" && (
-        <ConservedElementSettings {...settings} />
+        <TrackSettingsSection title="Conserved elements">
+          <ConservedElementSettings key={resetCount} {...settings} />
+          <Button
+            onClick={() => {
+              if (updateTrack(conservedElementsDisplayDefaults).ok) {
+                setResetCount((count) => count + 1);
+              }
+            }}
+          >
+            Restore display defaults
+          </Button>
+        </TrackSettingsSection>
       )}
       <TrackSettingsSection title="BigBed">
         <TrackSourceUrlField {...settings} />
@@ -53,7 +72,7 @@ function ConservedElementSettings({
   updateTrack,
 }: TrackSettingsProps<UcscAnnotationConfig, UcscAnnotation>) {
   return (
-    <TrackSettingsSection title="Conserved elements">
+    <>
       <FormControlLabel
         label="Show feature labels in Pack and Full"
         control={
@@ -86,9 +105,6 @@ function ConservedElementSettings({
           onCommit={(minimumScore) => updateTrack({ config: { minimumScore } })}
         />
       </TrackSettingsFieldRow>
-      <Button onClick={() => updateTrack(conservedElementsDisplayDefaults)}>
-        Restore display defaults
-      </Button>
-    </TrackSettingsSection>
+    </>
   );
 }

@@ -9,7 +9,7 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { exportTrackSvg } from "../exportTrackSvg";
 import { singleRecordBigBed } from "../fixtures/bigBed";
 import { serveRanges } from "../fixtures/rangeHost";
-import { mountTrack } from "../mountTrack";
+import { mountTrack, type MountedTrack } from "../mountTrack";
 import { createResources } from "../trackResources";
 
 const region = { chromosome: "chr1", start: 0, end: 600 };
@@ -205,28 +205,33 @@ it("opens the annotation dialog when embedded without a feature details host", a
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("AGP component");
 });
 
+function settingsField(dialog: Element, label: string) {
+  return [...dialog.querySelectorAll("input")].find((field) =>
+    [...(field.labels ?? [])].some((element) => element.textContent === label),
+  )!;
+}
+
+async function enterNumber(view: MountedTrack, input: HTMLInputElement, value: string) {
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await view.settle(() => {
+    setValue.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await view.settle(() =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+}
+
 it("reports an out-of-range row limit and saves the maximum valid value", async () => {
   const view = await mount("gap", "pack");
   const settings = await view.openSettings();
-  const input = [...settings.querySelectorAll("input")].find((field) =>
-    [...(field.labels ?? [])].some((label) => label.textContent === "Maximum rows"),
-  )!;
-  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-  const enterRows = async (value: string) => {
-    await view.settle(() => {
-      setValue.call(input, value);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await view.settle(() =>
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
-    );
-  };
+  const input = settingsField(settings, "Maximum rows");
 
-  await enterRows("500");
+  await enterNumber(view, input, "500");
   expect(settings.textContent).toContain("Enter an integer from 1 to 250.");
   expect(view.trackStore.getState().getTrack("gap")?.config).toMatchObject({ maxRows: 100 });
 
-  await enterRows("250");
+  await enterNumber(view, input, "250");
   expect(settings.textContent).not.toContain("Enter an integer from 1 to 250.");
   expect(view.trackStore.getState().getTrack("gap")?.config).toMatchObject({ maxRows: 250 });
 });
@@ -251,6 +256,12 @@ it("preserves the official chr1 BED5 record and guards the assembly and score", 
     serve(conserved, { values });
     await expect(fetchData(conserved)).rejects.toThrow();
   }
+  serve(conserved);
+  const assembly = { ...hg38, chromosomes: { chr2: hg38.chromosomes.chr2 } };
+  await expect(fetchData(conserved, region, assembly)).rejects.toThrow(
+    "Invalid genomic coordinates",
+  );
+
   serve(conserved, { start: 100, end: 100 });
   await expect(fetchData(conserved)).rejects.toThrow("Invalid genomic coordinates");
 });
@@ -270,8 +281,47 @@ it("uses independent BED score, label, and color settings for conserved elements
   expect(label()).toBe("lod=313");
   await view.update({ config: { minimumScore: 563 } });
   expect(view.content.querySelector('[aria-label="lod=313"]')).toBeNull();
+  expect(view.container.textContent).toContain(
+    "No conserved elements in view meet the minimum BED score",
+  );
+  await view.setView({ visibleRegion: { ...region, start: 300 } });
+  expect(view.container.textContent).toContain("No annotations in view");
+  await view.setView({ visibleRegion: region });
   await view.update({ config: { minimumScore: 562 } });
   expect(label()).toBe("lod=313");
+});
+
+it("restores conserved element settings and discards accepted and invalid drafts", async () => {
+  const view = await mount(conserved, "pack");
+  const dialog = await view.openSettings();
+  const field = (label: string) => settingsField(dialog, label);
+  const score = () => field("Minimum BED score");
+  const getTrack = () => view.trackStore.getState().getTrack(conserved);
+  const restore = () =>
+    view.click(
+      [...dialog.querySelectorAll("button")].find(
+        (button) => button.textContent?.trim() === "Restore display defaults",
+      )!,
+    );
+
+  await enterNumber(view, score(), "563");
+  expect(getTrack()?.config).toMatchObject({ minimumScore: 563 });
+  await restore();
+  expect(getTrack()?.base.display).toBe("dense");
+  expect(score().value).toBe("0");
+
+  await enterNumber(view, score(), "563");
+  expect(getTrack()?.config).toMatchObject({ minimumScore: 563 });
+  await enterNumber(view, score(), "1001");
+  await enterNumber(view, field("Maximum rows"), "251");
+  expect(dialog.textContent).toContain("Enter an integer from 0 to 1000.");
+  expect(dialog.textContent).toContain("Enter an integer from 1 to 250.");
+
+  await restore();
+  expect(getTrack()?.config).toMatchObject({ minimumScore: 0, maxRows: 100 });
+  expect(score().value).toBe("0");
+  expect(field("Maximum rows").value).toBe("100");
+  expect(dialog.textContent).not.toContain("Enter an integer from");
 });
 
 it("shows separate scores and links in conserved element details", async () => {

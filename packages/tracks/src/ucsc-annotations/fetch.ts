@@ -55,7 +55,12 @@ export async function fetchUcscAnnotations({
         throw new Error("phastCons Conserved Elements requires the hg38 assembly.");
       }
       return read(conservedElementSchema, 5, (row) => {
-        if (row.start >= row.end || row.end > assembly.chromosomes[row.chromosome]) {
+        const chromosomeLength = assembly.chromosomes[row.chromosome];
+        if (
+          typeof chromosomeLength !== "number" ||
+          row.start >= row.end ||
+          row.end > chromosomeLength
+        ) {
           throw new Error(
             "Invalid genomic coordinates in the phastCons Conserved Elements BigBed.",
           );

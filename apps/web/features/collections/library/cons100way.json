@@ -70,7 +70,7 @@
       "base": {
         "id": "phastConsElements100way",
         "title": "phastCons Conserved Elements",
-        "display": "pack",
+        "display": "dense",
         "height": 14,
         "color": "#6e0a28"
       },

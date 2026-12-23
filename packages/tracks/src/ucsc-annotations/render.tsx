@@ -63,12 +63,12 @@ function AnnotationRows({
   const labelItems =
     (display === "pack" || display === "full") && (!conserved || config.showLabels !== false);
   const minimumScore = config.minimumScore ?? 0;
-  const shown =
-    conserved && minimumScore > 0
-      ? items.filter(
-          (item) => item.dataset === "phastConsElements100way" && item.score >= minimumScore,
-        )
-      : items;
+  const filteringByScore = conserved && minimumScore > 0;
+  const shown = filteringByScore
+    ? items.filter(
+        (item) => item.dataset === "phastConsElements100way" && item.score >= minimumScore,
+      )
+    : items;
   const glyphs = shown.map((item, key) => {
     const start = x(item.start);
     const end = Math.max(start + 1, x(item.end));
@@ -139,7 +139,9 @@ function AnnotationRows({
       ))}
       {!glyphs.some(({ visible }) => visible) && (
         <TrackLabel anchor="center" y={height / 2} overflow="truncate">
-          No annotations in view
+          {filteringByScore && items.some((item) => intersectsVisibleRegion(item, visibleRegion))
+            ? "No conserved elements in view meet the minimum BED score"
+            : "No annotations in view"}
         </TrackLabel>
       )}
       {message && (

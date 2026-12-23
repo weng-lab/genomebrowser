@@ -84,7 +84,7 @@ describe("Library", () => {
     expect(signals.every(({ entry }) => entry.type === "bigwig")).toBe(true);
     expect(conservation.tracks[2].entry).toMatchObject({
       type: "ucsc-annotations",
-      base: { title: "phastCons Conserved Elements", display: "pack", color: "#6e0a28" },
+      base: { title: "phastCons Conserved Elements", display: "dense", color: "#6e0a28" },
       config: {
         dataset: "phastConsElements100way",
         url: "https://users.wenglab.org/niship/phastConsElements100way.hg38.bb",

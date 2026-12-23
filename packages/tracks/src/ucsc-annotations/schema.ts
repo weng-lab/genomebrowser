@@ -11,7 +11,7 @@ const datasetSchema = z.enum([
   "phastConsElements100way",
 ]);
 export const conservedElementsDisplayDefaults = {
-  base: { color: "#6e0a28", display: "pack" },
+  base: { color: "#6e0a28", display: "dense" },
   config: { rowHeight: 14, maxRows: 100, showLabels: true, shadeByScore: false, minimumScore: 0 },
 } as const;
 export const bedScoreSchema = z.number().int().min(0).max(1000);
