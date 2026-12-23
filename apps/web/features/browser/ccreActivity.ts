@@ -146,6 +146,8 @@ export function coreCollectionClasses(
     // ATAC plays no part in a class, and an experiment outside the pipeline has no real score.
     if (!key || fileAccession === "NA") continue;
     const biosample = biosamples.get(name) ?? { scores: {}, boundByTf: false };
+    // The gateway lists each biosample's assay once. Were one listed twice, the later row would
+    // count, as in SCREEN 3.0's `parseBiosampleRows`, so the bar matches SCREEN's either way.
     biosample.scores[key] = score;
     // Each row says whether a transcription factor binds there; any one saying so is enough.
     biosample.boundByTf ||= boundByTf === "yes";
