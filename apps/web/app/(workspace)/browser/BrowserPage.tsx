@@ -2,7 +2,7 @@
 
 import AutoAwesome from "@mui/icons-material/AutoAwesome";
 import Download from "@mui/icons-material/Download";
-import Sort from "@mui/icons-material/Sort";
+import Layers from "@mui/icons-material/Layers";
 import type { AnyTrackInstance, TrackStore } from "@weng-lab/genomebrowser";
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
@@ -27,7 +27,7 @@ import { WorkspacePage, type WorkspacePageProps } from "../../../shared/workspac
 import { BrowserTools } from "./BrowserTools";
 import { DownloadImageTab } from "./DownloadImageTab";
 import { FeatureDetailsIcon, FeatureDetailsTab } from "./FeatureDetailsTab";
-import { SortTracksTab } from "./SortTracksTab";
+import { ManageTracksTab } from "./ManageTracksTab";
 import {
   TrackSetSettingsIcon,
   TrackSetSettingsTab,
@@ -81,10 +81,10 @@ export function BrowserPage({ children }: { children: ReactNode }) {
               children: <DownloadImageTab />,
             },
             {
-              id: browserTabs.sortTracks,
-              title: "Sort tracks",
-              icon: <Sort />,
-              children: <SortTracksTab />,
+              id: browserTabs.manageTracks,
+              title: "Manage tracks",
+              icon: <Layers />,
+              children: <ManageTracksTab />,
             },
           ]}
         >
