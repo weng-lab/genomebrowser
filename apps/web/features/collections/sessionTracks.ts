@@ -3,12 +3,22 @@
 import type { AnyTrackInstance, TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { maxSessionTracks } from "../browser/limits";
+import { removeTracks, restoreTracks, type RemovedTracks } from "../browser/manageTracks/trackList";
 import { limitFailure } from "../browser/urlTracks";
 import { useCollections } from "./CollectionsProvider";
-import type { CollectionsState } from "./collectionsStore";
+import type { AnnounceOptions, CollectionsState } from "./collectionsStore";
 import { libraryTrackSetTitle } from "./library";
-import { loadMessage, loadTracks, planLoad, tracksLabel } from "./loadTracks";
+import {
+  loadMessage,
+  loadTracks,
+  planLoad,
+  sessionTrack,
+  tracksLabel,
+  type LoadOutcome,
+} from "./loadTracks";
+import { entryFromTrack } from "./trackEntry";
 import { trackFile } from "./trackFile";
+import { distinctVersions, heightAfter, sameVersion, sessionVersions } from "./trackVersions";
 import type { TrackRow } from "./views";
 
 /**
@@ -25,50 +35,72 @@ export type OpenSession = {
   isLocked: () => boolean;
 };
 
-/** What adding tracks to the session would do: how many it adds, skips, and has room for. */
-export type AddPlan = { adding: number; skipped: number; room: number };
+/**
+ * What adding tracks to the session would do: how many it adds, skips as the session shows their
+ * files, leaves out as identical copies of others it adds, and has room for.
+ */
+export type AddPlan = { adding: number; skipped: number; copies: number; room: number };
 
-/** What removing rows from the session would do: how many of their files it shows, in how many tracks. */
-export type RemovePlan = { files: number; tracks: number };
+/** A session track to switch to a row's version of it. */
+export type TrackSwitch = { row: TrackRow; trackId: string };
+
+/** The session tracks that switching to rows' versions would change, or why it can't tell. */
+export type SwitchPlan = { switches: readonly TrackSwitch[]; problem?: string };
 
 /**
- * Whether to ask before removing: when the session shows one of the files in several tracks,
- * which may have different settings, as removing takes them all.
+ * What removing rows from the session would do: how many of them it shows, in how many tracks,
+ * and whether to ask first. It asks when any one row takes several tracks, such as every version
+ * the session shows of a row it doesn't have as it is. The totals can't tell, as rows of one file
+ * can take the same tracks.
  */
-export const asksBeforeRemoving = ({ files, tracks }: RemovePlan) => tracks > files;
+export type RemovePlan = { shown: number; tracks: number; asks: boolean };
 
-/** Adding tracks to the open session and removing them, as the Collections page and the Tracks panel offer it. */
+/**
+ * Adding tracks to the open session, switching its tracks to other versions, and removing them, as
+ * the Collections page and the Tracks panel offer it. Each change is reported, offering Undo.
+ */
 export type SessionTracks = {
-  /** The files the session shows, as type and data URL, so rows can show they're in it. */
-  files: ReadonlySet<string>;
-  /** Whether an agent has control, so nothing is added or removed. */
+  /** The session's tracks, which `markInSession` compares rows with. */
+  tracks: readonly AnyTrackInstance[];
+  /** Whether an agent has control, so nothing is added, switched, or removed. */
   locked: boolean;
   /** What adding `rows` would do now. */
   planAdd(rows: readonly TrackRow[]): AddPlan;
   /**
-   * Add `rows` and report it, offering Undo and Open. Returns whether any were added. Every track
-   * of a Library collection marked `addsAsTrackSet` goes in as a track set.
+   * Add `rows`, less those whose file the session shows and further copies of one version, unless
+   * the hook was asked for every copy. Returns whether any were added. Every track of a Library collection marked `addsAsTrackSet` goes in as a track
+   * set.
    */
   add(rows: readonly TrackRow[]): boolean;
+  /** Add `row` as one more track, though the session shows its file. Returns whether it did. */
+  addAnother(row: TrackRow): boolean;
+  /** What switching the session's tracks to the versions `rows` are would do now. */
+  planSwitch(rows: readonly TrackRow[]): SwitchPlan;
+  /**
+   * Switch session tracks to rows' versions, each in its place, its track set, and its visibility.
+   * Returns whether any were.
+   */
+  switchTo(switches: readonly TrackSwitch[]): boolean;
   /** What removing `rows` would do now. */
   planRemove(rows: readonly TrackRow[]): RemovePlan;
   /**
-   * Remove every session track that shows one of the rows' files, and report it, offering Undo,
-   * which puts them back at the bottom. Returns whether any were removed.
+   * Remove the session's tracks of the rows' versions, and for a row it shows only other versions
+   * of, all of those. Undo puts them back where they were. Returns whether any were removed.
    */
   remove(rows: readonly TrackRow[]): boolean;
 };
 
 /**
- * Adding to and removing from `session`, following its tracks as they change, or undefined while
+ * Adding to, switching, and removing from `session`, following its tracks as they change, or undefined while
  * none is open. `library` is whether the rows are the Library's, whose tracks keep their data
  * source fixed. An add offers Open, to see the tracks in the browser, unless `offerOpen` is false,
- * as beside the browser. Session changes only show: they change no selection, filter, or grouping.
+ * as beside the browser. Copies of one version go in once, unless `everyCopy` is true, as for
+ * files someone listed twice. Session changes only show: they change no selection, filter, or grouping.
  */
 export function useSessionTracks(
   session: OpenSession | undefined,
   library: boolean,
-  { offerOpen = true }: { offerOpen?: boolean } = {},
+  { offerOpen = true, everyCopy = false }: { offerOpen?: boolean; everyCopy?: boolean } = {},
 ): SessionTracks | undefined {
   const announce = useCollections((state) => state.announce);
   const trackStore = session?.trackStore;
@@ -83,88 +115,180 @@ export function useSessionTracks(
   );
   // The same object until the session or its tracks change, as grids rebuild their columns from it.
   return useMemo(
-    () => session && tracks && sessionTracks(session, tracks, { library, offerOpen }, announce),
-    [session, tracks, library, offerOpen, announce],
+    () =>
+      session &&
+      tracks &&
+      sessionTracks(session, tracks, { library, offerOpen, everyCopy }, announce),
+    [session, tracks, library, offerOpen, everyCopy, announce],
   );
 }
 
 function sessionTracks(
   session: OpenSession,
   tracks: readonly AnyTrackInstance[],
-  { library, offerOpen }: { library: boolean; offerOpen: boolean },
+  { library, offerOpen, everyCopy }: { library: boolean; offerOpen: boolean; everyCopy: boolean },
   announce: CollectionsState["announce"],
 ): SessionTracks {
-  const files = sessionFiles(tracks);
-  const open = () => !session.isLocked() && !session.signal.aborted;
+  const { trackStore } = session;
+  const versions = sessionVersions(tracks);
+  const toAdd = (rows: readonly TrackRow[]) => (everyCopy ? rows : distinctVersions(rows));
+  /** How many of `rows` an add to a session showing `shown` adds, skips, and leaves out. */
+  function counts(rows: readonly TrackRow[], shown: readonly AnyTrackInstance[]) {
+    const { fresh, skipped } = planLoad(shown, rows);
+    const adding = toAdd(fresh).length;
+    return { adding, skipped, copies: fresh.length - adding };
+  }
+  /** Whether the session can change now. Reports why not when an agent has taken control. */
+  function open() {
+    if (session.signal.aborted) return false;
+    return !session.isLocked() || unchanged(lockedMessage);
+  }
+  const link = offerOpen ? { link: { label: "Open", href: "/browser" } } : {};
+  /** Reports a change, and what its Undo and Open do. Returns true, as the session changed. */
+  function changed(message: string, options: AnnounceOptions) {
+    // oxlint-disable-next-line typescript/no-floating-promises -- Only shows a notice.
+    void announce(message, options);
+    return true;
+  }
+  /** Reports why nothing changed. Returns false, as the session is as it was. */
+  function unchanged(message: string, severity: AnnounceOptions["severity"] = "error") {
+    // oxlint-disable-next-line typescript/no-floating-promises -- Only shows a notice.
+    void announce(message, { severity });
+    return false;
+  }
+  function reportAdd(outcome: LoadOutcome, copies = 0) {
+    const message = loadMessage(outcome, copies);
+    if (!outcome.ok) return unchanged(message);
+    const { ids, added } = outcome;
+    if (ids.length === 0) return unchanged(message, "info");
+    return changed(message, { undo: () => takeBack(session, ids, added), ...link });
+  }
   return {
-    files,
+    tracks,
     locked: session.locked,
-    planAdd(rows) {
-      const { fresh, skipped } = planLoad(tracks, rows);
-      return { adding: fresh.length, skipped, room: Math.max(0, maxSessionTracks - tracks.length) };
-    },
+    planAdd: (rows) => ({
+      ...counts(rows, tracks),
+      room: Math.max(0, maxSessionTracks - tracks.length),
+    }),
     add(rows) {
       if (!open()) return false;
       const title = library ? libraryTrackSetTitle(rows.map(({ id }) => id)) : undefined;
-      const tracks = rows.map(({ entry }) => ({ entry, library }));
+      const adding = toAdd(rows).map(({ entry }) => ({ entry, library }));
+      // Of the rows given, as the button that added them counts.
+      const { skipped, copies } = counts(rows, trackStore.getState().tracks);
       const outcome = loadTracks(
-        session.trackStore,
-        tracks,
-        title === undefined ? [] : [{ title, tracks }],
+        trackStore,
+        adding,
+        title === undefined ? [] : [{ title, tracks: adding }],
       );
-      const added = outcome.ok && outcome.ids.length > 0 ? outcome : undefined;
-      // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-      void announce(loadMessage(outcome), {
-        severity: outcome.ok ? "info" : "error",
-        ...(added && {
-          undo: () => takeBack(session, added.ids, added.added),
-          ...(offerOpen && { link: { label: "Open", href: "/browser" } }),
-        }),
+      return reportAdd(outcome.ok ? { ...outcome, skipped } : outcome, copies);
+    },
+    addAnother({ entry }) {
+      if (!open()) return false;
+      const loading = { entry, library };
+      const track = sessionTrack(loading);
+      const result =
+        limitFailure(trackStore, 1) ?? trackStore.getState().applyTrackChanges({ add: [track] });
+      const { id, title } = track.base;
+      return reportAdd(
+        result.ok ? { ok: true, added: [title], ids: [id], loaded: [loading], skipped: 0 } : result,
+      );
+    },
+    planSwitch(rows) {
+      const chosen = distinctVersions(rows);
+      const ofFile = Map.groupBy(chosen, ({ entry }) => trackFile(entry));
+      const switching = chosen.flatMap((row) => {
+        const shown = versions(row.entry);
+        return shown.state === "other" ? [{ row, tracks: shown.tracks }] : [];
       });
-      return added !== undefined;
+      // Which version goes where is a choice that only each row's own menu can offer.
+      const problem = switching.some(({ row }) => ofFile.get(trackFile(row.entry))!.length > 1)
+        ? "several versions of one track"
+        : switching.some(({ tracks }) => tracks.length > 1)
+          ? "shown in several tracks"
+          : undefined;
+      return {
+        switches: switching.map(({ row, tracks }) => ({ row, trackId: tracks[0].base.id })),
+        ...(problem && { problem }),
+      };
+    },
+    switchTo(switches) {
+      if (!open()) return false;
+      const chosen = new Map(switches.map(({ trackId, row }) => [trackId, row.entry]));
+      const before = trackStore.getState().tracks.filter(({ base }) => chosen.has(base.id));
+      const after = before.map((track) => {
+        const entry = chosen.get(track.base.id)!;
+        const { base, ...rest } = sessionTrack({ entry, library });
+        return {
+          ...rest,
+          base: { ...base, id: track.base.id, height: heightAfter(entry, track.base) },
+        };
+      });
+      if (before.length === 0) return unchanged("The session no longer has that track.");
+      const result = replaceTracks(trackStore, after);
+      return result.ok
+        ? changed(switchedMessage(before, after), {
+            undo: () => switchBack(session, before, after),
+            ...link,
+          })
+        : unchanged(result.error);
     },
     planRemove(rows) {
-      const shown = rowFiles(rows, files);
+      const { shown, ids } = tracksOfRows(rows, versions);
       return {
-        files: shown.size,
-        tracks: tracks.filter((track) => shown.has(trackFile(track) ?? "")).length,
+        shown: shown.length,
+        tracks: ids.size,
+        asks: shown.some((tracks) => tracks.length > 1),
       };
     },
     remove(rows) {
       if (!open()) return false;
-      const shown = rowFiles(rows, files);
-      const removed = session.trackStore
-        .getState()
-        .tracks.filter((track) => shown.has(trackFile(track) ?? ""));
-      if (removed.length === 0) return false;
-      const result = session.trackStore
-        .getState()
-        .applyTrackChanges({ remove: removed.map(({ base }) => base.id) });
-      const titles = removed.map(({ base }) => base.title);
-      // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-      void announce(result.ok ? `Removed ${tracksLabel(titles)} from the session.` : result.error, {
-        severity: result.ok ? "info" : "error",
-        ...(result.ok && { undo: () => putBack(session, removed) }),
+      const { ids } = tracksOfRows(rows, sessionVersions(trackStore.getState().tracks));
+      if (ids.size === 0) return false;
+      const result = removeTracks(trackStore, [...ids]);
+      if (!result.ok) return unchanged(result.error);
+      const { removed } = result;
+      const titles = removed.tracks.map(({ base }) => base.title);
+      return changed(`Removed ${tracksLabel(titles)} from the session.`, {
+        undo: () => putBack(session, removed),
       });
-      return result.ok;
     },
   };
 }
 
-/** The files `tracks` show, as type and data URL. */
-function sessionFiles(tracks: readonly AnyTrackInstance[]): ReadonlySet<string> {
-  return new Set(tracks.flatMap((track) => trackFile(track) ?? []));
+/**
+ * The tracks a session shows each of `rows` in, as `versions` has them, leaving out rows it
+ * doesn't show, and the IDs of them all: a row's own version, or for a row it shows only other
+ * versions of, all of those.
+ */
+function tracksOfRows(rows: readonly TrackRow[], versions: ReturnType<typeof sessionVersions>) {
+  const shown = rows.flatMap(({ entry }) => {
+    const row = versions(entry);
+    return row.state === "none" ? [] : [row.tracks];
+  });
+  return { shown, ids: new Set(shown.flat().map(({ base }) => base.id)) };
 }
 
-/** Why Undo leaves the session as it is while an agent has control of it. */
-const lockedUndo = "An agent has control of the session, so it stays as it is.";
-
-/** The files of `rows` that the session shows, which `files` lists. */
-function rowFiles(rows: readonly TrackRow[], files: ReadonlySet<string>) {
-  return new Set(
-    rows.flatMap(({ entry }) => trackFile(entry) ?? []).filter((file) => files.has(file)),
-  );
+/** Puts tracks in place of the session's with the same IDs, in one change. */
+function replaceTracks(trackStore: TrackStoreInstance, next: readonly AnyTrackInstance[]) {
+  const byId = new Map(next.map((track) => [track.base.id, track]));
+  const { tracks, setTracks } = trackStore.getState();
+  return setTracks(tracks.map((track) => byId.get(track.base.id) ?? track));
 }
+
+type Titled = { base: { title: string } };
+
+/** What a switch did: one track by its title before and after, or several by their count. */
+function switchedMessage(before: readonly Titled[], after: readonly Titled[]) {
+  const label = tracksLabel(before.map(({ base }) => base.title));
+  const next = after[0].base.title;
+  return before.length === 1 && next !== label
+    ? `Switched ${label} to ${next}.`
+    : `Switched ${label} to this collection’s ${before.length === 1 ? "version" : "versions"}.`;
+}
+
+/** Why the session stays as it is when an agent has control of it by the time it would change. */
+const lockedMessage = "An agent has control of the session, so it stays as it is.";
 
 /**
  * Remove the tracks an add put in the session, those still there, while that session is open,
@@ -176,7 +300,7 @@ function takeBack(
   titles: string[],
 ) {
   if (signal.aborted) return "That session is no longer open, so its tracks stay.";
-  if (isLocked()) return lockedUndo;
+  if (isLocked()) return lockedMessage;
   const shown = new Set(trackStore.getState().tracks.map(({ base }) => base.id));
   const removed = trackStore
     .getState()
@@ -185,29 +309,53 @@ function takeBack(
 }
 
 /**
- * Add removed tracks back to the session that had them, while it is open, at the bottom: where
- * they were, their track sets, and whether they were hidden aren't restored. A track whose file
- * the session shows again, such as one added since, stays out, as when adding. Returns what to
- * report.
+ * Put switched tracks back as they were `before`, those still in the session, while it is open,
+ * returning what to report. A track changed since the switch made it as it was `after` stays, so
+ * no later edit is lost.
  */
-function putBack(
+function switchBack(
   { trackStore, signal, isLocked }: OpenSession,
-  removed: readonly AnyTrackInstance[],
+  before: readonly AnyTrackInstance[],
+  after: readonly AnyTrackInstance[],
 ) {
-  if (signal.aborted) return "That session is no longer open, so its tracks stay removed.";
-  if (isLocked()) return lockedUndo;
-  const { tracks } = trackStore.getState();
-  const ids = new Set(tracks.map(({ base }) => base.id));
-  const files = sessionFiles(tracks);
-  const missing = removed.filter(
-    (track) => !ids.has(track.base.id) && !files.has(trackFile(track) ?? ""),
+  if (signal.aborted) return "That session is no longer open, so its tracks stay as they are.";
+  if (isLocked()) return lockedMessage;
+  const switched = new Map(after.map((track) => [track.base.id, entryFromTrack(track)]));
+  const shown = trackStore.getState().tracks.filter(({ base }) => switched.has(base.id));
+  if (shown.length === 0) return "The session no longer has those tracks.";
+  const isChanged = (track: AnyTrackInstance) =>
+    !sameVersion(entryFromTrack(track), switched.get(track.base.id)!);
+  const changed = shown.filter(isChanged).map(({ base }) => base.title);
+  const stay =
+    changed.length === 1
+      ? `${changed[0]} has changed since, so it stays as it is.`
+      : `${tracksLabel(changed)} have changed since, so they stay as they are.`;
+  if (changed.length === shown.length) return stay;
+  const unchangedIds = new Set(
+    shown.filter((track) => !isChanged(track)).map(({ base }) => base.id),
   );
-  if (missing.length === 0) return "The session shows those files again, so it stays as it is.";
-  const refused = limitFailure(trackStore, missing.length);
-  if (refused) return refused.error;
-  const added = trackStore.getState().applyTrackChanges({ add: missing });
-  const label = tracksLabel(missing.map(({ base }) => base.title));
-  return added.ok ? `Put ${label} back at the bottom of the session.` : added.error;
+  const back = before.filter(({ base }) => unchangedIds.has(base.id));
+  const result = replaceTracks(trackStore, back);
+  if (!result.ok) return result.error;
+  const message = `Switched ${tracksLabel(back.map(({ base }) => base.title))} back.`;
+  return changed.length === 0 ? message : `${message} ${stay}`;
+}
+
+/**
+ * Put removed tracks back where they were in the session that had them, while it is open. A track
+ * the session shows the same version of again, such as one added since, stays out rather than show
+ * twice. Returns what to report.
+ */
+function putBack({ trackStore, signal, isLocked }: OpenSession, removed: RemovedTracks) {
+  if (signal.aborted) return "That session is no longer open, so its tracks stay removed.";
+  if (isLocked()) return lockedMessage;
+  const versions = sessionVersions(trackStore.getState().tracks);
+  const tracks = removed.tracks.filter((track) => versions(entryFromTrack(track)).state !== "this");
+  if (tracks.length === 0) return "The session shows those tracks again, so it stays as it is.";
+  const restored = restoreTracks(trackStore, { ...removed, tracks });
+  return restored.ok
+    ? `Put ${tracksLabel(tracks.map(({ base }) => base.title))} back in the session.`
+    : restored.error;
 }
 
 /** Why the session can't take changes now, if it can't: an agent has control. */
@@ -218,7 +366,7 @@ const lockedLabel = "Agent has control";
  * it can't, such as a session with no room for them.
  */
 export function addLabel(
-  { adding, skipped, room }: AddPlan,
+  { adding, skipped, room }: Omit<AddPlan, "copies">,
   locked = false,
 ): { label: string; disabled: boolean } {
   if (locked) return { label: lockedLabel, disabled: true };
@@ -231,6 +379,16 @@ export function addLabel(
   const already = skipped === 0 ? "" : ` (${skipped} already in session)`;
   return { label: `Add ${adding} to session${already}`, disabled: false };
 }
+
+/** Why the session can't take one more track now, if it can't, as its button's label. */
+export const addOneLabel = (session: SessionTracks) =>
+  addLabel({ ...session.planAdd([]), adding: 1 }, session.locked);
+
+/** The switch button's label for a plan: how many tracks it switches, or why it can't tell. */
+export const switchLabel = ({ switches, problem }: SwitchPlan) =>
+  problem === undefined
+    ? { label: `Switch ${switches.length} in session`, disabled: false }
+    : { label: `Can’t switch: ${problem}`, disabled: true };
 
 /** The remove button's label for a plan, counting the session tracks it takes. */
 export function removeLabel(

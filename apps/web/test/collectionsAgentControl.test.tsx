@@ -6,6 +6,7 @@ import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStores } from "../features/browser/assemblies";
+import { defaultHeight } from "../features/browser/trackModules";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
 import { trackFiles } from "./trackFiles";
@@ -90,6 +91,22 @@ const toggle = (title: string, label: string) =>
     )
     ?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
+/** Chooses to remove both of the session's other versions of a track, from the track's mark. */
+async function removeVersions(within: ParentNode, title: string) {
+  const mark = await vi.waitFor(() => {
+    const found = within.querySelector<HTMLElement>(
+      `[aria-label="The session shows 2 other versions of ${title}"]`,
+    );
+    expect(found).toBeTruthy();
+    return found!;
+  });
+  await act(async () => mark.click());
+  const remove = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (item) => item.textContent === "Remove 2 from session",
+  );
+  await act(async () => remove!.click());
+}
+
 beforeEach(async () => {
   Stream.opened = [];
   vi.stubGlobal("EventSource", Stream);
@@ -161,25 +178,76 @@ it("leaves the session as it is when Undo comes after an agent takes control", a
   expect(savedTitles()).toContain(gencode40);
 });
 
-it("puts back no track whose file the session shows again", async () => {
-  const dnase = "Aggregate DNase, all ENCODE biosamples";
-  const url = "https://downloads.wenglab.org/DNAse_All_ENCODE_MAR20_2024_merged.bw";
+it("stops an open version menu from changing the session once an agent takes control", async () => {
+  const gencode50 = "GENCODE 50 basic";
+  await openLibraryCollection("Gene Annotations", "GENCODE", "GENCODE 40 comprehensive");
+  await expandTrackGridGroup("v50");
+  const before = savedTracks();
+  await click(`[aria-label^="The session shows another version of ${gencode50}"]`);
+  const items = () =>
+    [...document.querySelectorAll('[role="menuitem"]')].map((item) => [
+      item.textContent,
+      item.getAttribute("aria-disabled") === "true",
+    ]);
+  expect(items()).toEqual([
+    ["Switch to this version", false],
+    ["Add as another track", false],
+    ["Remove from session", false],
+  ]);
+  await control("take_control", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e29");
+  await vi.waitFor(() =>
+    expect(items()).toEqual([
+      ["Switch to this version", true],
+      ["Agent has control", true],
+      ["Remove from session", true],
+    ]),
+  );
+  expect(savedTracks()).toEqual(before);
+});
+
+it("puts back no track the session shows the same version of again", async () => {
+  const url = "https://example.org/liver.bw";
   const showing = () => savedTracks().filter(({ config }) => config.url === url);
-  await openLibraryCollection("SCREEN", "Aggregate signals", dnase);
-  await act(async () => toggle(dnase, `Add ${dnase} to the session`)!.click());
+  const title = "Red liver";
+  const color = "#ff0000";
+  server.collections = [
+    {
+      id: crypto.randomUUID(),
+      assembly: "hg38",
+      name: "Liver study",
+      builtIn: null,
+      tracks: [
+        {
+          id: crypto.randomUUID(),
+          entry: {
+            type: "bigwig",
+            base: { title, color, display: "full", height: defaultHeight("bigwig") },
+            config: { url },
+          },
+        },
+      ],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  ];
+  await click('nav a[aria-label="Collections"]');
+  const item = await treeItem("Liver study");
+  await act(async () => item.querySelector<HTMLElement>(".MuiTreeItem-content")!.click());
+  await vi.waitFor(() => expect(toggle(title, `Add ${title} to the session`)).toBeTruthy());
+  await act(async () => toggle(title, `Add ${title} to the session`)!.click());
   await vi.waitFor(() => expect(showing()).toHaveLength(1));
-  await act(async () => toggle(dnase, `Remove ${dnase} from the session`)!.click());
+  await act(async () => toggle(title, `Remove ${title} from the session`)!.click());
   await vi.waitFor(() => expect(showing()).toHaveLength(0));
 
-  // The same file comes back as a new track, with no notice to replace the removal's.
+  // The same version comes back as a new track, with no notice to replace the removal's.
   server.files.set(url, trackFiles.bigWig);
   await control("add_tracks_from_urls", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e24", {
-    tracks: [{ url, type: "bigwig" }],
+    tracks: [{ url, type: "bigwig", title, color }],
   });
   await vi.waitFor(() => expect(showing()).toHaveLength(1));
   await act(async () => noticeButton("Undo")!.click());
   await vi.waitFor(() =>
-    expect(text()).toContain("The session shows those files again, so it stays as it is."),
+    expect(text()).toContain("The session shows those tracks again, so it stays as it is."),
   );
   expect(showing()).toHaveLength(1);
 });
@@ -191,13 +259,15 @@ it("asks about removing the tracks the session shows when it is confirmed", asyn
   const question = () => document.querySelector('[role="dialog"]')?.textContent ?? "";
   server.files.set(url, trackFiles.bigWig);
   await openLibraryCollection("SCREEN", "Aggregate signals", dnase);
-  await act(async () => toggle(dnase, `Add ${dnase} to the session`)!.click());
-  await vi.waitFor(() => expect(showing()).toHaveLength(1));
+  // Two other versions of the Library's track, with the names their file gives them.
   await control("add_tracks_from_urls", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e25", {
-    tracks: [{ url, type: "bigwig" }],
+    tracks: [
+      { url, type: "bigwig" },
+      { url, type: "bigwig" },
+    ],
   });
   await vi.waitFor(() => expect(showing()).toHaveLength(2));
-  await act(async () => toggle(dnase, `Remove ${dnase} from the session`)!.click());
+  await removeVersions(document, dnase);
   expect(question()).toContain("The session shows this file in 2 tracks");
 
   // Another track for the file arrives while the question is open, so it asks about all three.
@@ -242,15 +312,14 @@ it("asks in the Tracks panel about removing the tracks the session shows when it
   await press('#left-panel [role="tab"]', "Library");
   await press('#left-panel [role="tabpanel"] button', "SCREEN");
   await expand("Aggregate signals");
-  const add = await vi.waitFor(() => labeled(`Add ${dnase} to the session`)!);
-  await act(async () => add.click());
-  await vi.waitFor(() => expect(showing()).toHaveLength(1));
   await control("add_tracks_from_urls", "0b6f0bd5-9a77-4a43-9d21-0c7a3c3d0e27", {
-    tracks: [{ url, type: "bigwig" }],
+    tracks: [
+      { url, type: "bigwig" },
+      { url, type: "bigwig" },
+    ],
   });
   await vi.waitFor(() => expect(showing()).toHaveLength(2));
-  const remove = await vi.waitFor(() => labeled(`Remove ${dnase} from the session`)!);
-  await act(async () => remove.click());
+  await removeVersions(document.querySelector("#left-panel")!, dnase);
   expect(question()).toContain("The session shows this file in 2 tracks");
 
   // Another track for the file arrives while the question is open, so it asks about all three.

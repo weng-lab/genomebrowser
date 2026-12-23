@@ -157,8 +157,11 @@ function ungroupedTracks(
     .map(({ base }) => base.id);
 }
 
-/** What loading did, as the panel and the Collections page report it. */
-export function loadMessage(outcome: LoadOutcome) {
+/**
+ * What loading did, as the panel and the Collections page report it. `copies` is how many tracks
+ * were left out as the same version as another being added.
+ */
+export function loadMessage(outcome: LoadOutcome, copies = 0) {
   if (!outcome.ok) return outcome.error;
   const { added, skipped } = outcome;
   if (added.length === 0)
@@ -167,8 +170,14 @@ export function loadMessage(outcome: LoadOutcome) {
       : "Those tracks are already in session.";
   const already =
     skipped === 0 ? "" : ` ${skipped} ${skipped === 1 ? "was" : "were"} already in session.`;
-  return `Added ${tracksLabel(added)}.${already}`;
+  const left =
+    copies === 0 ? "" : ` ${copiesLabel(copies)} ${copies === 1 ? "was" : "were"} left out.`;
+  return `Added ${tracksLabel(added)}.${already}${left}`;
 }
+
+/** How many identical copies, in words. */
+export const copiesLabel = (count: number) =>
+  `${count} identical ${count === 1 ? "copy" : "copies"}`;
 
 /** One track by its title, or several by their count. */
 export const tracksLabel = (titles: readonly string[]) =>

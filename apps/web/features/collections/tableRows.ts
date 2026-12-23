@@ -6,6 +6,7 @@ import {
   type UrlTrackType,
 } from "../browser/urlTrackTypes";
 import type { RowEdit } from "./trackEdits";
+import type { InSession } from "./trackVersions";
 import type { TrackRow } from "./views";
 
 /** A track as the table shows it, whichever page it's on. */
@@ -33,8 +34,8 @@ export type TrackTableRow = {
   /** Its main file's URL, or how many files it reads. */
   source: string;
   status: RowStatus;
-  /** Whether the open session shows its file, when a session is open. */
-  inSession?: boolean;
+  /** How the open session stands with it, when a session is open. */
+  inSession?: InSession;
   /** The collection's or the Library's track it shows, for a track that's saved. */
   track?: TrackRow;
 };

@@ -4,13 +4,12 @@ import AddCircleOutline from "@mui/icons-material/AddCircleOutline";
 import CheckCircle from "@mui/icons-material/CheckCircle";
 import type { GridColDef } from "@mui/x-data-grid-premium";
 import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
-import { IconButton } from "../../../shared/ui/IconButton";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { MoreActionsButton } from "../../../shared/ui/MoreActionsButton";
 import { libraryTableRow, saved, savedTableRow } from "../collectionRows";
 import { useCollections } from "../CollectionsProvider";
 import { unsavedMessage } from "../collectionsStore";
-import { addLabel, type SessionTracks } from "../sessionTracks";
+import { addOneLabel, type SessionTracks } from "../sessionTracks";
 import { tableFields, type TrackTableRow } from "../tableRows";
 import { useCollectionEdits } from "../useCollectionEdits";
 import { tableOrder } from "../useTableOrdering";
@@ -20,6 +19,7 @@ import { SelectionBar } from "./SelectionBar";
 import { SelectionEdits } from "./TrackEditControls";
 import { TrackMenu, type TrackActions } from "./TrackMenus";
 import { TrackTable, type GridApiRef, type TrackTableOrdering } from "./TrackTable";
+import { SessionButton, useVersionMenu, VersionMenu } from "./VersionMenu";
 
 type CollectionTracksProps = {
   apiRef: GridApiRef;
@@ -48,11 +48,11 @@ type CollectionTracksProps = {
   actions: TrackActions;
   /**
    * Adding to and removing from the open session, or undefined while none is open. With a session,
-   * the In session column, pinned at the right, shows which rows it has, from the rows'
-   * `inSession`, and adds or removes each; the row menus do too.
+   * the In session column, pinned at the right, shows how it stands with each row, from the rows'
+   * `inSession`, and adds, switches, or removes each; the row menus do too.
    */
   session?: SessionTracks;
-  /** Remove rows from the session, asking first when one of their files has several tracks. */
+  /** Remove rows from the session, asking first when one of them takes several tracks. */
   onRemoveFromSession: (rows: TrackRow[], options?: { clearSelection?: boolean }) => void;
   empty: string;
 };
@@ -279,8 +279,8 @@ function useRowActions(
   const menuId = useId();
   const menuRow = menu?.row.id;
   const sessionColumn = useMemo(
-    () => session && inSessionColumn(session, onRemoveFromSession),
-    [session, onRemoveFromSession],
+    () => session && inSessionColumn(session, sourceId, onRemoveFromSession),
+    [session, sourceId, onRemoveFromSession],
   );
   const renderActions = useCallback(
     ({ id, title, track }: TrackTableRow) => (
@@ -312,49 +312,91 @@ function useRowActions(
   };
 }
 
+/** How the session stands with a track, as the In session column sorts and filters it, in order. */
+const standings = { this: "Yes", other: "Another version", none: "No" } as const;
+const standingOrder = Object.values(standings);
+
 /**
- * Whether the open session shows each track's file: a check that removes it from the session, or
- * a button that adds it. It sorts and filters as yes or no. Changes to the session change no
- * selection, filter, or grouping.
+ * How the open session stands with each track: a check that removes the track from the session, a
+ * mark for another version of it, whose menu switches between them, or a button that adds it.
+ * Changes to the session change no selection, filter, or grouping.
  */
 function inSessionColumn(
   session: SessionTracks,
+  collectionId: string | undefined,
   onRemove: (rows: TrackRow[]) => void,
 ): GridColDef<TrackTableRow> {
   // A track not in the session adds one; the label says why when it can't.
-  const blocked = addLabel({ ...session.planAdd([]), adding: 1 }, session.locked);
+  const blocked = addOneLabel(session);
   return {
     field: "inSession",
     headerName: "In session",
-    type: "boolean",
+    type: "singleSelect",
+    valueOptions: standingOrder,
+    // A group's row has no track to show.
+    valueGetter: (_, row) => row.inSession && standings[row.inSession.state],
+    sortComparator: (a, b) => standingOrder.indexOf(a) - standingOrder.indexOf(b),
     width: 110,
     display: "flex",
     align: "center",
     headerAlign: "center",
     renderCell: ({ row, rowNode }) => {
       if (rowNode.type !== "leaf") return null;
-      if (row.inSession)
-        return (
-          <IconButton
-            size="small"
-            tone="primary"
-            label={session.locked ? blocked.label : `Remove ${row.title} from the session`}
-            disabled={session.locked}
-            onClick={() => onRemove([row.track!])}
-          >
-            <CheckCircle fontSize="small" />
-          </IconButton>
-        );
       return (
-        <IconButton
-          size="small"
-          label={blocked.disabled ? blocked.label : `Add ${row.title} to the session`}
-          disabled={blocked.disabled}
-          onClick={() => session.add([row.track!])}
-        >
-          <AddCircleOutline fontSize="small" />
-        </IconButton>
+        <InSessionCell
+          row={row.track!}
+          session={session}
+          blocked={blocked}
+          collectionId={collectionId}
+          onRemove={onRemove}
+        />
       );
     },
   };
+}
+
+const looks = {
+  add: { icon: <AddCircleOutline fontSize="small" /> },
+  remove: { icon: <CheckCircle fontSize="small" />, tone: "primary" },
+} as const;
+
+/** A track's button for the session, with the menu it opens for another version. */
+function InSessionCell({
+  row,
+  session,
+  blocked,
+  collectionId,
+  onRemove,
+}: {
+  row: TrackRow;
+  session: SessionTracks;
+  blocked: { label: string; disabled: boolean };
+  collectionId: string | undefined;
+  onRemove: (rows: TrackRow[]) => void;
+}) {
+  const [menu, setMenu] = useVersionMenu(row);
+  return (
+    <>
+      <SessionButton
+        row={row}
+        session={session}
+        blocked={blocked}
+        looks={looks}
+        tooltip
+        menuOpen={menu !== null}
+        onOpenMenu={setMenu}
+        onRemove={onRemove}
+      />
+      {row.inSession?.state === "other" && (
+        <VersionMenu
+          row={row}
+          session={session}
+          collectionId={collectionId}
+          onRemove={onRemove}
+          anchor={menu}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
+  );
 }

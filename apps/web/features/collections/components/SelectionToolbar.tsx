@@ -56,6 +56,7 @@ export function BarButton({
   label,
   name = label,
   alwaysLabeled = false,
+  labelFrom,
   danger = false,
   popup,
   open,
@@ -69,6 +70,8 @@ export function BarButton({
   name?: string;
   /** Keeps the label at any width, for one that says more than its icon, such as a count. */
   alwaysLabeled?: boolean;
+  /** The narrowest the bar shows this label, in pixels, for one that stays longer than the rest. */
+  labelFrom?: number;
   danger?: boolean;
   /** What it opens, if anything. */
   popup?: "menu" | "dialog";
@@ -77,13 +80,14 @@ export function BarButton({
   disabled?: boolean;
   onClick?: (event: MouseEvent<HTMLElement>) => void;
 }) {
-  return (
+  const title = alwaysLabeled ? undefined : name;
+  const button = (
     <Button
       size="small"
       variant={danger ? "danger-ghost" : "neutral"}
       startIcon={icon}
       aria-label={name}
-      title={alwaysLabeled ? undefined : name}
+      title={title}
       aria-haspopup={popup}
       aria-expanded={open}
       aria-controls={controls}
@@ -92,10 +96,27 @@ export function BarButton({
       sx={{ minWidth: 0, px: 0.75, "& .MuiButton-startIcon": { m: 0 } }}
     >
       {/* The gap is the label's, so none is left beside an icon alone. */}
-      <Box component="span" className={alwaysLabeled ? undefined : labelClass} sx={{ ml: 0.5 }}>
+      <Box
+        component="span"
+        className={alwaysLabeled || labelFrom !== undefined ? undefined : labelClass}
+        sx={{
+          ml: 0.5,
+          ...(labelFrom !== undefined && {
+            [`@container selection-bar (max-width: ${labelFrom - 1}px)`]: { display: "none" },
+          }),
+        }}
+      >
         {label}
       </Box>
     </Button>
+  );
+  // A disabled button takes no pointer, so its title shows from around it.
+  return disabled && title ? (
+    <Box component="span" title={title} sx={{ display: "inline-flex" }}>
+      {button}
+    </Box>
+  ) : (
+    button
   );
 }
 
