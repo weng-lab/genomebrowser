@@ -2,6 +2,8 @@
 
 An editable React and TypeScript application built with the Weng Lab genome browser packages. It starts with hg38 and reference tracks.
 
+The starter uses the 3.0 prereleases of core, tracks, and UI for versioned track collections. The editor uses the schema from the installed tracks package.
+
 ## Run locally
 
 With Node.js 22.12+ or 24+ installed:
