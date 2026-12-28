@@ -32,7 +32,7 @@ export function SessionSwitcher({ onAllSessions }: SessionSwitcherProps) {
       <SessionTitle />
       <IconButton
         size="small"
-        tone="primary"
+        tone="onPrimary"
         sx={{ flexShrink: 0, ml: 1 }}
         label="Session menu"
         aria-haspopup="dialog"

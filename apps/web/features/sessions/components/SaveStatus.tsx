@@ -23,5 +23,5 @@ export function SaveStatus() {
   if (!status) return null;
   const { label, tone, busy } = looks[status];
   // Just the dot or spinner in a narrow title row, so the session name keeps its room.
-  return <StatusTag label={label} tone={tone} busy={busy} compactWhen={narrowTitleRow} />;
+  return <StatusTag label={label} tone={tone} busy={busy} compactWhen={narrowTitleRow} onPrimary />;
 }

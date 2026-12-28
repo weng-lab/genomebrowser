@@ -2,7 +2,7 @@ import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import { alpha, type Theme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
-import { visuallyHidden } from "./theme";
+import { onPrimaryOutline, visuallyHidden } from "./theme";
 
 export type StatusTone = "neutral" | "success" | "warning" | "error";
 
@@ -17,16 +17,25 @@ export type StatusTagProps = {
    * title row. The label stays readable by screen readers.
    */
   compactWhen?: string;
+  /** Set on a navy surface, such as the top bar: light text, with the tone left to the dot. */
+  onPrimary?: boolean;
 };
 
 /**
  * A small bordered tag with a dot, or a spinner while busy, and a short label. It announces
  * label changes politely to screen readers.
  */
-export function StatusTag({ label, tone = "neutral", busy = false, compactWhen }: StatusTagProps) {
+export function StatusTag({
+  label,
+  tone = "neutral",
+  busy = false,
+  compactWhen,
+  onPrimary = false,
+}: StatusTagProps) {
   const color = tone === "neutral" ? undefined : tone;
   const tint = (theme: Theme, opacity: number) =>
     alpha(color ? theme.palette[color].main : theme.palette.text.primary, opacity);
+  const onPrimaryTint = (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.08);
   return (
     <Box
       component="output"
@@ -42,9 +51,10 @@ export function StatusTag({ label, tone = "neutral", busy = false, compactWhen }
         borderRadius: 1.5,
         flexShrink: 0,
         // A light tint of the tone's color, with darker text and a stronger tint for the border.
-        color: color ? `${color}.dark` : "text.secondary",
-        bgcolor: (theme: Theme) => tint(theme, 0.1),
-        borderColor: (theme: Theme) => tint(theme, 0.24),
+        // On navy, the tone's tints would not read, so only the dot carries it.
+        color: onPrimary ? "primary.contrastText" : color ? `${color}.dark` : "text.secondary",
+        bgcolor: onPrimary ? onPrimaryTint : (theme: Theme) => tint(theme, 0.1),
+        borderColor: onPrimary ? onPrimaryOutline : (theme: Theme) => tint(theme, 0.24),
         ...(compactWhen && { [compactWhen]: { px: 1 } }),
       }}
     >
@@ -56,7 +66,11 @@ export function StatusTag({ label, tone = "neutral", busy = false, compactWhen }
             width: 8,
             height: 8,
             borderRadius: "50%",
-            bgcolor: color ? `${color}.main` : "text.secondary",
+            bgcolor: color
+              ? `${color}.${onPrimary ? "light" : "main"}`
+              : onPrimary
+                ? "currentColor"
+                : "text.secondary",
           }}
         />
       )}

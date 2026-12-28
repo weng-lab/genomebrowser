@@ -5,7 +5,9 @@ import ButtonBase from "@mui/material/ButtonBase";
 import InputBase from "@mui/material/InputBase";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
+import { alpha, type Theme } from "@mui/material/styles";
 import { useRef, useState, type KeyboardEvent } from "react";
+import { onPrimaryOutline } from "../../../shared/ui/theme";
 import { sessionInputSchema } from "../schema";
 import { useSession } from "../SessionProvider";
 
@@ -117,7 +119,8 @@ const nameRequired = "Enter a name, or press Escape to keep the current one.";
 
 /**
  * The name and its rename field share one fixed-size outlined box, so neither editing nor
- * switching sessions changes its size. Long names end in an ellipsis.
+ * switching sessions changes its size. Long names end in an ellipsis. The box sits on the top
+ * bar's navy, so it is a light outline over a faint light tint.
  */
 const nameBoxHeight = 34;
 const nameBoxSx = {
@@ -127,9 +130,10 @@ const nameBoxSx = {
   maxWidth: "100%",
   px: 1.5,
   border: 1,
-  borderColor: "divider",
+  borderColor: onPrimaryOutline,
   borderRadius: 1,
-  bgcolor: "background.default",
+  bgcolor: (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.08),
+  color: "primary.contrastText",
 } as const;
 
 /** One line of text filling the box, centered between its borders, cut off with an ellipsis. */
@@ -144,23 +148,26 @@ const nameLineSx = {
 } as const;
 
 /** Holds the box's place while no session is open, so opening one does not move the controls. */
-const statusBoxSx = nameLineSx;
+const statusBoxSx = {
+  ...nameLineSx,
+  color: (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.72),
+} as const;
 
-/** Reads as the session's name in a box, which darkens its border on hover to show it can be edited. */
+/** Reads as the session's name in a box, which brightens its border on hover to show it can be edited. */
 const nameButtonSx = {
   // The font shorthand resets line height, so the line styles come after it.
   font: "inherit",
   ...nameLineSx,
   textAlign: "left",
-  "&:hover": { borderColor: "text.secondary" },
-  "&.Mui-focusVisible": { outline: 2, outlineColor: "primary.main", outlineOffset: -1 },
+  "&:hover": { borderColor: "primary.contrastText" },
+  "&.Mui-focusVisible": { outline: 2, outlineColor: "secondary.light", outlineOffset: -1 },
 } as const;
 
 /** Sits where the name was, at the same size and padding. */
 const renameFieldSx = {
   ...nameBoxSx,
   typography: "body1",
-  "&.Mui-focused": { borderColor: "primary.main" },
+  "&.Mui-focused": { borderColor: "secondary.light" },
   "& input": { p: 0, height: "auto" },
-  "&.Mui-error": { borderColor: "error.main" },
+  "&.Mui-error": { borderColor: "error.light" },
 } as const;

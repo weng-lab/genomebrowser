@@ -1,4 +1,5 @@
 import Box from "@mui/material/Box";
+import type { Theme } from "@mui/material/styles";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -8,6 +9,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { tokens } from "../../ui/tokens";
+import { TITLE_ROW_HEIGHT } from "../frame/layout";
 import { useTransitionEnabled } from "../useTransitionEnabled";
 
 type ResizableProps = {
@@ -205,6 +208,9 @@ export function Resizable({
             minHeight: 0,
             [side === "left" ? "borderRight" : "borderLeft"]: 1,
             borderColor: "divider",
+            // Through the top bar, the border takes the bar's border color, so the bar reads as one.
+            borderImage: ({ palette }: Theme) =>
+              `linear-gradient(${tokens.color.titleBarBorder} ${TITLE_ROW_HEIGHT + 1}px, ${palette.divider} ${TITLE_ROW_HEIGHT + 1}px) 1`,
           }}
         >
           {children}

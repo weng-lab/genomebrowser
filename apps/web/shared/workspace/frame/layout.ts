@@ -1,4 +1,6 @@
 import type { Theme } from "@mui/material/styles";
+import { titleBarSurfaceSx } from "../../ui/theme";
+import { tokens } from "../../ui/tokens";
 
 /** Height of the floating header and of every column's title row beneath it. */
 export const TITLE_ROW_HEIGHT = 48;
@@ -13,13 +15,15 @@ export const TOGGLE_CLEARANCE = 6.5;
 export const narrowTitleRow = "@container title-row (max-width: 480px)";
 
 /**
- * The top row of each column. The rows line up so their bottom borders form one line.
+ * The top row of each column. The rows line up, in the top bar's navy, so they read as one
+ * bar across the window with one bottom border.
  * Set `clearLeft` or `clearRight` while the header's toggle on that side sits over the row.
  * Set `animate` while a panel toggle animates, so content slides clear of the header's
  * toggle with the panel; otherwise the padding changes instantly, as on page changes.
  */
 export function titleRowSx({ clearLeft = false, clearRight = false, animate = false } = {}) {
   return {
+    ...titleBarSurfaceSx,
     display: "flex",
     alignItems: "center",
     flexShrink: 0,
@@ -32,7 +36,7 @@ export function titleRowSx({ clearLeft = false, clearRight = false, animate = fa
     pl: clearLeft ? TOGGLE_CLEARANCE : 1.5,
     pr: clearRight ? TOGGLE_CLEARANCE : 1.5,
     borderBottom: 1,
-    borderColor: "divider",
+    borderColor: tokens.color.titleBarBorder,
     // Give every title the same line box, including in browsers without text-box support.
     "& .MuiTypography-root, & .MuiBreadcrumbs-li, & .MuiBreadcrumbs-separator": {
       textBox: "normal",

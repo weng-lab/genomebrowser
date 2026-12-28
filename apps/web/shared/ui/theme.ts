@@ -50,7 +50,7 @@ export const onPrimaryIconButtonSx = {
 } as const;
 
 /**
- * A navy surface, such as the side bar and the side panels' title rows. MUI text, icon
+ * A navy surface, such as the side bar. MUI text, icon
  * buttons, and inputs set their own colors, so inside the surface they inherit its light
  * text color instead. Menus and dialogs opened from it render outside it and stay light.
  */
@@ -61,10 +61,25 @@ export const primarySurfaceSx = {
   "& .MuiDivider-root": {
     borderColor: (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.24),
   },
-  // Current links, such as the side bar's current page, keep their own stronger tint.
-  "& .MuiButtonBase-root:not([aria-current]):hover, & .MuiButtonBase-root:not([aria-current]).Mui-focusVisible":
+  // Current links, such as the side bar's current page, and pressed toggles, such as the top
+  // bar's panel button, keep their own stronger fill.
+  "& .MuiButtonBase-root:not([aria-current], [aria-pressed='true']):hover, & .MuiButtonBase-root:not([aria-current], [aria-pressed='true']).Mui-focusVisible":
     onPrimaryStateSx,
 } as const;
+
+/**
+ * The workspace's top bar: every column's title row, in a lighter navy than the side bar, so
+ * the rows read as one bar across the window. Controls inside it take the navy surface's
+ * light text and hover tint.
+ */
+export const titleBarSurfaceSx = {
+  ...primarySurfaceSx,
+  bgcolor: tokens.color.titleBar,
+  "& .MuiDivider-root": { borderColor: tokens.color.titleBarBorder },
+} as const;
+
+/** A light outline for a control on a navy surface, such as a field or an outlined button. */
+export const onPrimaryOutline = (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.32);
 
 /** The corner radius of control cards and the buttons inside them, so the two match. */
 const controlRadius = (theme: Theme) => Number(theme.shape.borderRadius) * tokens.radius.control;
