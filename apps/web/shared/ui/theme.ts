@@ -50,8 +50,7 @@ export const onPrimaryIconButtonSx = {
 } as const;
 
 /**
- * A navy surface, such as the side bar and the side panels' title rows. MUI text, icon
- * buttons, and inputs set their own colors, so inside the surface they inherit its light
+ * A navy surface, such as the side bar. MUI text, icon buttons, and inputs set their own colors, so inside the surface they inherit its light
  * text color instead. Menus and dialogs opened from it render outside it and stay light.
  */
 export const primarySurfaceSx = {
@@ -65,6 +64,23 @@ export const primarySurfaceSx = {
   "& .MuiButtonBase-root:not([aria-current]):hover, & .MuiButtonBase-root:not([aria-current]).Mui-focusVisible":
     onPrimaryStateSx,
 } as const;
+
+/**
+ * The workspace's top bar: every column's title row, in a lighter navy than the side bar, so
+ * the rows read as one bar across the window. Controls inside it take the navy surface's
+ * light text and hover tint.
+ */
+export const titleBarSurfaceSx = {
+  ...primarySurfaceSx,
+  bgcolor: tokens.color.titleBar,
+  "& .MuiDivider-root": { borderColor: tokens.color.titleBarBorder },
+} as const;
+
+/** A light outline for a control on a navy surface, such as a field or an outlined button. */
+export const onPrimaryOutline = (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.32);
+
+/** A faint light fill for a control on a navy surface, such as a field or a status tag. */
+export const onPrimaryFill = (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.08);
 
 /** The corner radius of control cards and the buttons inside them, so the two match. */
 const controlRadius = (theme: Theme) => Number(theme.shape.borderRadius) * tokens.radius.control;

@@ -2,7 +2,6 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { useId } from "react";
 import { titleRowSx } from "../frame/layout";
-import { primarySurfaceSx } from "../../ui/theme";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { Resizable } from "./Resizable";
 import type { Side, WorkspacePanel } from "../types";
@@ -46,12 +45,7 @@ export function SidePanel({ side, panel, open, animate }: SidePanelProps) {
             bgcolor: "background.paper",
           }}
         >
-          <Box
-            sx={{
-              ...titleRowSx({ clearLeft: side === "left" }),
-              ...primarySurfaceSx,
-            }}
-          >
+          <Box sx={titleRowSx({ clearLeft: side === "left" })}>
             {panel.icon && (
               <Box
                 aria-hidden

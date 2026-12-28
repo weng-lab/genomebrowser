@@ -1,5 +1,6 @@
 import Box from "@mui/material/Box";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
+import { alpha, type Theme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
 import { titleRowSx } from "./layout";
@@ -36,17 +37,17 @@ export function PageTitleRow({
       sx={titleRowSx({ clearLeft: clearLeftToggle, clearRight: clearRightToggle, animate })}
     >
       {heading ?? (
-        <Breadcrumbs aria-label="Breadcrumb" sx={{ minWidth: 0, typography: "body2" }}>
+        <Breadcrumbs aria-label="Breadcrumb" sx={breadcrumbsSx}>
           <Typography
             variant="body2"
             component={title ? "span" : "h1"}
             display="block"
-            color={title ? "text.secondary" : "text.primary"}
+            sx={title ? parentCrumbSx : undefined}
           >
             {label}
           </Typography>
           {title && (
-            <Typography variant="body2" component="h1" color="text.primary" noWrap>
+            <Typography variant="body2" component="h1" noWrap>
               {title}
             </Typography>
           )}
@@ -60,3 +61,21 @@ export function PageTitleRow({
     </Box>
   );
 }
+
+/**
+ * The row is the top bar's navy, whose light text the current page's crumb takes. The page label
+ * before it, and the separators, are dimmer so the current page stands out.
+ */
+const dimOnNavy = (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.72);
+
+const breadcrumbsSx = {
+  minWidth: 0,
+  typography: "body2",
+  "& .MuiBreadcrumbs-separator": { color: dimOnNavy },
+} as const;
+
+/**
+ * Three class selectors, so it outranks the top bar's two-class rule that MUI text inherits the
+ * bar's light color, whatever order the styles load in.
+ */
+const parentCrumbSx = { "&&&": { color: dimOnNavy } } as const;

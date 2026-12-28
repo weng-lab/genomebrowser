@@ -2,7 +2,7 @@ import Box from "@mui/material/Box";
 import Tooltip from "@mui/material/Tooltip";
 import type { ReactNode, Ref } from "react";
 import { Button } from "../../ui/Button";
-import { visuallyHidden } from "../../ui/theme";
+import { onPrimaryOutline, visuallyHidden } from "../../ui/theme";
 import { tokens } from "../../ui/tokens";
 import { narrowTitleRow } from "../frame/layout";
 
@@ -24,6 +24,8 @@ type PanelButtonProps = {
  * It is a toggle button pressed while the main tab shows, not an expander: the panel can be open
  * on another tab, which the header's right panel toggle reports with `aria-expanded`. Its name
  * stays the tab's title, and the tooltip describes what a press does.
+ *
+ * It sits on the top bar's navy: a light outline, filled in the accent color while pressed.
  */
 export function PanelButton({ title, icon, open, onToggle, ref }: PanelButtonProps) {
   return (
@@ -35,7 +37,7 @@ export function PanelButton({ title, icon, open, onToggle, ref }: PanelButtonPro
         startIcon={icon}
         aria-pressed={open}
         onClick={onToggle}
-        sx={[buttonSx, icon !== undefined && iconOnlyWhenNarrowSx]}
+        sx={[buttonSx, open ? pressedSx : unpressedSx, icon !== undefined && iconOnlyWhenNarrowSx]}
       >
         {icon === undefined ? (
           title
@@ -56,6 +58,25 @@ const buttonSx = {
   borderRadius: tokens.radius.control,
   typography: "body1",
   "& .MuiButton-startIcon": { mr: 1 },
+} as const;
+
+const unpressedSx = {
+  color: "primary.contrastText",
+  borderColor: onPrimaryOutline,
+  "&:hover": { borderColor: "primary.contrastText" },
+} as const;
+
+/**
+ * Filled in the accent color. Hover and focus lighten it rather than taking the navy surface's
+ * light tint, whose rule has four parts (two classes, the `:not()` attribute, the state); five
+ * here outrank it.
+ */
+const pressedSx = {
+  bgcolor: "secondary.main",
+  color: "secondary.contrastText",
+  "&&&[aria-pressed='true']:hover, &&&[aria-pressed='true'].Mui-focusVisible": {
+    bgcolor: "secondary.light",
+  },
 } as const;
 
 /** In a narrow title row, only the icon shows; the title stays the button's name. */

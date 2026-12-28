@@ -34,8 +34,8 @@ export function PanelToggleButton({
       label={label}
       tooltip={shortcutLabel ? `${label} (${shortcutLabel})` : label}
       tooltipPlacement={tooltipPlacement}
-      // While the panel is open, the button sits over the panel's navy title row.
-      tone={open ? "onPrimary" : "default"}
+      // The button always sits over the top bar: the panel's title row, or the page's.
+      tone="onPrimary"
       aria-expanded={open}
       aria-controls={`${side}-panel`}
       aria-keyshortcuts={ariaKeyShortcuts}

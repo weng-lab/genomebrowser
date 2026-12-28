@@ -9,6 +9,8 @@
 const palettePrimitives = {
   navy900: "#0F133E",
   navy800: "#171C55",
+  navy700: "#2C3570",
+  navy600: "#49539A",
   navy500: "#5260A4",
   sky500: "#5C88D5",
   sky400: "#7FA6E8",
@@ -51,6 +53,10 @@ export const tokens = {
     border: {
       divider: palettePrimitives.ink200,
     },
+    /** The workspace's top bar, which every column's title row is part of. */
+    titleBar: palettePrimitives.navy700,
+    /** The top bar's borders: its bottom edge and the lines between its columns. */
+    titleBarBorder: palettePrimitives.navy600,
   },
   /** Corner radii in MUI's 4px spacing units, derived from one scale across the app. */
   radius: {

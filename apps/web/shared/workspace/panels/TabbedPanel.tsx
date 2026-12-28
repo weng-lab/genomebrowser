@@ -28,9 +28,10 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { titleRowSx } from "../frame/layout";
-import { onPrimaryStateSx, primarySurfaceSx, visuallyHidden } from "../../ui/theme";
+import { onPrimaryStateSx, visuallyHidden } from "../../ui/theme";
 import { Button } from "../../ui/Button";
 import { useDragSensors } from "../../ui/dragSensors";
+import { tokens } from "../../ui/tokens";
 import { IconButton } from "../../ui/IconButton";
 import { sidePanelSizes, usePanelState } from "./panelState";
 import { Resizable } from "./Resizable";
@@ -196,7 +197,7 @@ export function TabbedPanel({
           bgcolor: "background.paper",
         }}
       >
-        <Box sx={{ ...titleRowSx({ clearRight: true }), ...primarySurfaceSx, pl: 0 }}>
+        <Box sx={{ ...titleRowSx({ clearRight: true }), pl: 0 }}>
           <DndContext
             sensors={sensors}
             collisionDetection={closestToPointer}
@@ -550,7 +551,7 @@ function stopDragStart(event: SyntheticEvent) {
 
 /**
  * The dragged tab, over the tabs it passes. The strip's hover tint is translucent, so layer it
- * over the strip's own navy to hide them.
+ * over the top bar's navy to hide them.
  */
 const draggingSx = {
   zIndex: 1,
@@ -558,7 +559,7 @@ const draggingSx = {
   cursor: "grabbing",
   backgroundImage: ({ palette }: Theme) => {
     const tint = alpha(palette.primary.contrastText, 0.12);
-    const surface = palette.primary.main;
+    const surface = tokens.color.titleBar;
     return `linear-gradient(${tint}, ${tint}), linear-gradient(${surface}, ${surface})`;
   },
 } as const;
@@ -569,7 +570,7 @@ const closeSx = {
   p: 0.25,
   borderRadius: "50%",
   cursor: "pointer",
-  // The strip's own buttons get this tint from its navy surface; this target is not a button.
+  // The strip's own buttons get this tint from the top bar's surface; this target is not a button.
   "&:hover": onPrimaryStateSx,
 } as const;
 

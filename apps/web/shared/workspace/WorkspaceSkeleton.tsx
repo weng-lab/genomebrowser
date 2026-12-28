@@ -36,7 +36,7 @@ export function WorkspaceSkeleton() {
         </Box>
         <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
           <Box sx={titleRowSx()}>
-            <Skeleton variant="text" width={160} />
+            <Skeleton variant="text" width={160} sx={onRailSx} />
           </Box>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1, flexGrow: 1, p: 1 }}>
             <Skeleton variant="text" width={220} />
@@ -48,7 +48,7 @@ export function WorkspaceSkeleton() {
   );
 }
 
-/** A light tint, so the rail's placeholders show on navy. */
+/** A light tint, so the rail's and top bar's placeholders show on navy. */
 const onRailSx = {
   bgcolor: (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.16),
 } as const;
