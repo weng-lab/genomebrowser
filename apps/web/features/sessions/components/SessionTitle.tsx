@@ -7,7 +7,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { alpha, type Theme } from "@mui/material/styles";
 import { useRef, useState, type KeyboardEvent } from "react";
-import { onPrimaryOutline } from "../../../shared/ui/theme";
+import { onPrimaryFill, onPrimaryOutline } from "../../../shared/ui/theme";
 import { sessionInputSchema } from "../schema";
 import { useSession } from "../SessionProvider";
 
@@ -26,7 +26,7 @@ export function SessionTitle() {
 
   if (id === undefined || name === undefined)
     return (
-      <Typography variant="body1" component="h1" color="text.secondary" noWrap sx={{ minWidth: 0 }}>
+      <Typography variant="body1" component="h1" noWrap sx={{ minWidth: 0 }}>
         <Box component="span" sx={statusBoxSx}>
           {opening ? "Opening session…" : "No session open"}
         </Box>
@@ -132,7 +132,7 @@ const nameBoxSx = {
   border: 1,
   borderColor: onPrimaryOutline,
   borderRadius: 1,
-  bgcolor: (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.08),
+  bgcolor: onPrimaryFill,
   color: "primary.contrastText",
 } as const;
 

@@ -1,5 +1,5 @@
 import Box from "@mui/material/Box";
-import type { Theme } from "@mui/material/styles";
+import { alpha, type Theme } from "@mui/material/styles";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { tokens } from "../../ui/tokens";
-import { TITLE_ROW_HEIGHT } from "../frame/layout";
+import { TITLE_BAR_HEIGHT } from "../frame/layout";
 import { useTransitionEnabled } from "../useTransitionEnabled";
 
 type ResizableProps = {
@@ -207,10 +207,9 @@ export function Resizable({
             width: panelWidth,
             minHeight: 0,
             [side === "left" ? "borderRight" : "borderLeft"]: 1,
-            borderColor: "divider",
             // Through the top bar, the border takes the bar's border color, so the bar reads as one.
             borderImage: ({ palette }: Theme) =>
-              `linear-gradient(${tokens.color.titleBarBorder} ${TITLE_ROW_HEIGHT + 1}px, ${palette.divider} ${TITLE_ROW_HEIGHT + 1}px) 1`,
+              `${barThenBelow(tokens.color.titleBarBorder, palette.divider)} 1`,
           }}
         >
           {children}
@@ -243,6 +242,8 @@ export function Resizable({
           cursor: "col-resize",
           touchAction: "none",
           outline: "none",
+          // The line shows on hover and focus, and strengthens while dragging. Through the top
+          // bar it is light, so it shows on the navy.
           "&::after": {
             content: '""',
             position: "absolute",
@@ -250,12 +251,24 @@ export function Resizable({
             bottom: 0,
             left: 3,
             width: 2,
-            transition: "background-color 150ms",
+            opacity: 0,
+            transition: "opacity 150ms",
+            backgroundImage: ({ palette }: Theme) =>
+              barThenBelow(alpha(palette.primary.contrastText, 0.48), palette.divider),
           },
-          "&:hover::after, &:focus-visible::after": { bgcolor: "divider" },
-          "&:active::after": { bgcolor: "primary.main" },
+          "&:hover::after, &:focus-visible::after": { opacity: 1 },
+          "&:active::after": {
+            opacity: 1,
+            backgroundImage: ({ palette }: Theme) =>
+              barThenBelow(palette.secondary.light, palette.primary.main),
+          },
         }}
       />
     </Box>
   );
+}
+
+/** A vertical gradient: `bar` through the top bar, and `below` under it. */
+function barThenBelow(bar: string, below: string) {
+  return `linear-gradient(${bar} ${TITLE_BAR_HEIGHT}px, ${below} ${TITLE_BAR_HEIGHT}px)`;
 }

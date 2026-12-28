@@ -66,10 +66,17 @@ const unpressedSx = {
   "&:hover": { borderColor: "primary.contrastText" },
 } as const;
 
+/**
+ * Filled in the accent color. Hover and focus lighten it rather than taking the navy surface's
+ * light tint, whose rule has four parts (two classes, the `:not()` attribute, the state); five
+ * here outrank it.
+ */
 const pressedSx = {
   bgcolor: "secondary.main",
   color: "secondary.contrastText",
-  "&:hover": { bgcolor: "secondary.light" },
+  "&&&[aria-pressed='true']:hover, &&&[aria-pressed='true'].Mui-focusVisible": {
+    bgcolor: "secondary.light",
+  },
 } as const;
 
 /** In a narrow title row, only the icon shows; the title stays the button's name. */

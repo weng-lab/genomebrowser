@@ -2,7 +2,7 @@ import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import { alpha, type Theme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
-import { onPrimaryOutline, visuallyHidden } from "./theme";
+import { onPrimaryFill, onPrimaryOutline, visuallyHidden } from "./theme";
 
 export type StatusTone = "neutral" | "success" | "warning" | "error";
 
@@ -35,7 +35,6 @@ export function StatusTag({
   const color = tone === "neutral" ? undefined : tone;
   const tint = (theme: Theme, opacity: number) =>
     alpha(color ? theme.palette[color].main : theme.palette.text.primary, opacity);
-  const onPrimaryTint = (theme: Theme) => alpha(theme.palette.primary.contrastText, 0.08);
   return (
     <Box
       component="output"
@@ -51,15 +50,20 @@ export function StatusTag({
         borderRadius: 1.5,
         flexShrink: 0,
         // A light tint of the tone's color, with darker text and a stronger tint for the border.
-        // On navy, the tone's tints would not read, so only the dot carries it.
+        // On navy, the tone's tints would not read, so only the dot or spinner carries it.
         color: onPrimary ? "primary.contrastText" : color ? `${color}.dark` : "text.secondary",
-        bgcolor: onPrimary ? onPrimaryTint : (theme: Theme) => tint(theme, 0.1),
+        bgcolor: onPrimary ? onPrimaryFill : (theme: Theme) => tint(theme, 0.1),
         borderColor: onPrimary ? onPrimaryOutline : (theme: Theme) => tint(theme, 0.24),
         ...(compactWhen && { [compactWhen]: { px: 1 } }),
       }}
     >
       {busy ? (
-        <CircularProgress size={10} thickness={6} color="inherit" />
+        <CircularProgress
+          size={10}
+          thickness={6}
+          color="inherit"
+          sx={onPrimary && color ? { color: `${color}.light` } : undefined}
+        />
       ) : (
         <Box
           sx={{
