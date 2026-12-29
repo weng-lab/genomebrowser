@@ -1,9 +1,5 @@
 "use client";
 
-import InboxOutlined from "@mui/icons-material/InboxOutlined";
-import Layers from "@mui/icons-material/Layers";
-import LayersOutlined from "@mui/icons-material/LayersOutlined";
-import StarOutline from "@mui/icons-material/StarOutline";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
@@ -17,6 +13,7 @@ import { MenuAction, MenuSurface } from "../../../shared/ui/ActionMenu";
 import { MoreActionsButton } from "../../../shared/ui/MoreActionsButton";
 import type { LibraryCollection } from "../library";
 import type { BuiltIn, Collection } from "../schema";
+import { CollectionIcon } from "./CollectionIcon";
 import type { GridApiRef } from "./TrackTable";
 
 // Comfortable rows, no footer, and nothing to select. Column menus sort and filter; pinning,
@@ -57,21 +54,6 @@ const actionsColumn = {
 /** The distinct values of a column, in order, for a single-select column's filter. */
 const valuesOf = <Row,>(rows: readonly Row[], value: (row: Row) => string) =>
   [...new Set(rows.map(value))].toSorted((a, b) => a.localeCompare(b));
-
-const builtInIcons = { customTracks: InboxOutlined, defaultTracks: StarOutline };
-
-/**
- * A collection's icon: an inbox for My custom tracks, a star for Default tracks, else layers,
- * outlined when empty.
- */
-export function CollectionIcon({ builtIn, count }: { builtIn: BuiltIn | null; count: number }) {
-  const Icon = builtIn ? builtInIcons[builtIn] : count > 0 ? Layers : LayersOutlined;
-  return (
-    <Box sx={{ display: "flex", color: "primary.dark" }}>
-      <Icon fontSize="small" />
-    </Box>
-  );
-}
 
 /**
  * A collection's icon and name, which opens it. The ellipsis goes on a span inside the button: a
