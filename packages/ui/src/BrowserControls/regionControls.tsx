@@ -1,4 +1,9 @@
-import { useRef, useState, type ComponentProps } from "react";
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import {
   Box,
   ButtonBase,
@@ -12,7 +17,12 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import CloseIcon from "@mui/icons-material/Close";
-import { formatDisplayRegion, type BrowserStoreInstance } from "@weng-lab/genomebrowser";
+import {
+  formatDisplayRegion,
+  parseDisplayRegion,
+  type BrowserStoreInstance,
+  type GenomicRegion,
+} from "@weng-lab/genomebrowser";
 import { type Result, GenomeSearch } from "@weng-lab/ui-components";
 import { LabeledGroup } from "../LabeledGroup/labeledGroup";
 
@@ -25,26 +35,25 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
   const region = useBrowserStore((s) => s.region);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState("");
-  // GenomeSearch keeps its chosen result while the text changes, and Go submits that result, so
-  // Go is enabled only while the text still names the chosen result.
   const [text, setText] = useState("");
-  const [chosen, setChosen] = useState<Result | null>(null);
-  const canSubmit = chosen !== null && sameText(chosen.title ?? "", text);
+  const inputRef = useRef<HTMLInputElement>(null);
   const displayRef = useRef<HTMLButtonElement>(null);
   const coordinates = formatDisplayRegion(region);
   const span = `${(region.end - region.start).toLocaleString("en-US")} bp`;
   function closeEditor(restoreFocus: boolean) {
     setEditing(false);
     setText("");
-    setChosen(null);
     if (restoreFocus) requestAnimationFrame(() => displayRef.current?.focus());
   }
   function submit(result: Result) {
     if (!result.domain) return;
-    const domain =
+    goTo(
       result.type === "Coordinate"
         ? { ...result.domain, start: result.domain.start - 1 }
-        : result.domain;
+        : result.domain,
+    );
+  }
+  function goTo(domain: GenomicRegion) {
     const mutation = useBrowserStore.getState().setRegion(domain);
     if (!mutation.ok) {
       setMessage(mutation.error);
@@ -52,6 +61,36 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
     }
     setMessage("");
     closeEditor(true);
+  }
+  // Enter on typed coordinates goes there without waiting for suggestions, which GenomeSearch
+  // would submit only if the text matched a suggestion's comma-grouped title. Text with a colon
+  // is a locus, since gene, SNP and cCRE names have none, so a malformed one stays here with its
+  // error rather than falling through to a suggestion GenomeSearch read more loosely. Any other
+  // text falls through to the list, which picks its highlighted (top) suggestion.
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Enter") return;
+    let typed: GenomicRegion | undefined;
+    let error = "";
+    try {
+      typed = parseDisplayRegion(text);
+    } catch (caught) {
+      if (!text.includes(":")) return;
+      error = caught instanceof Error ? caught.message : String(caught);
+    }
+    event.preventDefault();
+    (event as typeof event & { defaultMuiPrevented?: boolean }).defaultMuiPrevented = true;
+    if (typed) goTo({ ...typed, chromosome: resolveChromosome(typed.chromosome) });
+    else setMessage(error);
+  }
+  // The store matches chromosomes exactly, but GenomeSearch's suggestions accept `chrx` for
+  // `chrX`, so typed text resolves to the assembly's one chromosome that differs only in case.
+  function resolveChromosome(chromosome: string) {
+    const { chromosomes } = useBrowserStore.getState().assembly;
+    if (Object.hasOwn(chromosomes, chromosome)) return chromosome;
+    const matches = Object.keys(chromosomes).filter(
+      (name) => name.toLowerCase() === chromosome.toLowerCase(),
+    );
+    return matches.length === 1 ? matches[0] : chromosome;
   }
   async function copy() {
     try {
@@ -76,11 +115,13 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
             {editing ? (
               <GenomeSearch
                 {...search}
-                onSearchSubmit={submit}
+                // Picking a suggestion goes there at once. Null means the text was emptied.
                 onResultSelect={(result) => {
-                  setChosen(result);
-                  setText(result?.title ?? "");
+                  if (result) submit(result);
                 }}
+                autoHighlight
+                // Keep typed text when focus moves to the Go button.
+                clearOnBlur={false}
                 size="small"
                 sx={{
                   flex: "1 1 0",
@@ -92,6 +133,8 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
                 slotProps={{
                   input: {
                     autoFocus: true,
+                    inputRef,
+                    onKeyDown: handleKeyDown,
                     label: `${coordinates} · ${span}`,
                     placeholder: "Region, gene, SNP or cCRE",
                     slotProps: { inputLabel: { shrink: true } },
@@ -104,7 +147,14 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
                   },
                   button: {
                     "aria-label": "Go to search result",
-                    disabled: !canSubmit,
+                    disabled: text.trim() === "",
+                    // Keep focus in the box so its list stays open for the Enter below.
+                    onMouseDown: (event) => event.preventDefault(),
+                    // Go does what Enter does: typed coordinates, else the top suggestion.
+                    onClick: () =>
+                      inputRef.current?.dispatchEvent(
+                        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+                      ),
                     children: <SearchIcon fontSize="small" />,
                   },
                 }}
@@ -188,9 +238,4 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
       </ClickAwayListener>
     </LabeledGroup>
   );
-}
-
-/** Whether two search texts match, ignoring case as GenomeSearch does when Enter submits. */
-function sameText(a: string, b: string) {
-  return a.toLowerCase() === b.toLowerCase();
 }
