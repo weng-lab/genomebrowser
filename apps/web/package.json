@@ -16,6 +16,7 @@
     "format": "oxfmt .",
     "format:check": "oxfmt . --check",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "db:start": "docker compose up --detach --wait",
     "db:stop": "docker compose stop",
     "db:generate": "drizzle-kit generate",

@@ -15,7 +15,7 @@ import { snapshot } from "../features/sessions/storeSnapshot";
 import { click, enter, field, leave, waitForUi } from "./domInput";
 import { setupCollectionTest } from "./collectionTest";
 import type { SessionServer } from "./sessionServer";
-import { bigBedWithColumns, hg38TwoBit, trackFiles } from "./trackFiles";
+import { bigBedWithColumns, hg38TwoBit, trackFiles } from "./trackFiles.mts";
 
 let server: SessionServer;
 let render: (content: ReactNode) => void;

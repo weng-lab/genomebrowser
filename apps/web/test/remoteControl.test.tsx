@@ -10,7 +10,7 @@ import { maxSessionTracks } from "../features/browser/limits";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { useSession } from "../features/sessions/SessionProvider";
 import { installSessionServer, type SessionServer } from "./sessionServer";
-import { bigBedWithColumns, hg38TwoBit, trackFiles as files } from "./trackFiles";
+import { bigBedWithColumns, hg38TwoBit, trackFiles as files } from "./trackFiles.mts";
 
 // EventSource and fetch are the external boundaries. The session owner, remote
 // control attachment, command execution, stores, and UI are real.

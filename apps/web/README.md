@@ -146,6 +146,21 @@ GB_TEST_REDIS_URL=redis://127.0.0.1:6379 \
 pnpm web test
 ```
 
+### Browser journeys
+
+Run the [Playwright journeys](e2e/) from the repository root. After installing dependencies, prepare the local services, Chromium and the workspace packages once.
+
+```sh
+pnpm web db:start
+pnpm exec playwright install chromium
+pnpm exec turbo run build --filter='@weng-lab/web^...'
+pnpm web test:e2e
+```
+
+Pass a filename to focus a run, for example `pnpm web test:e2e saved-regions`. Rebuild the packages after editing their source. The suite starts its own Next.js development server on a free localhost port. Stop any other Next.js dev server in this checkout first. For a failed run, use the `playwright show-trace` command in its output.
+
+Each run creates, migrates and drops a PostgreSQL database and uses its own Redis namespace. Each test starts in a fresh browser context as a different user. Set `GB_TEST_DATABASE_URL` (with permission to create databases) and `GB_TEST_REDIS_URL` to override the compose defaults. No Clerk tenant, external files or model key are needed. Clerk's server middleware verifies locally signed cookies. The hosted sign-in UI, remote file hosts, SCREEN, gene aliases and the model are simulated. The same environment powers [verify-web](../../.agents/skills/verify-web/SKILL.md). Use its `--live` option for real providers and data.
+
 ### Agent evals
 
 `evals/` holds model evals of the agent's judgment. They stub every browser tool, but the agent still lists its tools from the app, so start `pnpm dev` with Redis running, then run `pnpm web eval` from the repository root. They call the real model, so they cost tokens and are not part of `pnpm verify`; use `--repeat` to see how stable a result is.

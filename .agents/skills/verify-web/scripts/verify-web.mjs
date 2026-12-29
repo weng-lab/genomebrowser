@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Harness for driving and verifying @weng-lab/web (and its Storybook)
- * with isolated Playwright CLI sessions, Clerk dev sign-in tokens, health checks,
+ * with isolated Playwright CLI sessions, local or live Clerk, health checks,
  * evidence capture, deterministic screencast replay, and safe teardown.
  */
 import { execFile, spawn } from "node:child_process";
@@ -23,6 +23,9 @@ import net from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+
+import { sessionCookies, testClerk } from "../../../../apps/web/test/testClerk.mts";
+import { postgresUrl, redisUrl as testRedisUrl } from "../../../../apps/web/e2e/services.mts";
 
 const execFileAsync = promisify(execFile);
 
@@ -46,7 +49,7 @@ function usage() {
   console.log(`Usage: verify-web.mjs <command> [options]
 
 Commands:
-  launch [--port <n>] [--run-id <id>] [--signed-out] [--design] [--skip-migrate] [--viewport <WxH>]
+  launch [--port <n>] [--run-id <id>] [--signed-out] [--design | --live [--skip-migrate]] [--viewport <WxH>]
       Start an isolated @weng-lab/web (or Storybook) instance and open a matching Playwright CLI session.
   doctor [--run-id <id>]
       Read-only health check: server process, HTTP readiness, Postgres/Redis, browser session, auth, and git HEAD.
@@ -482,6 +485,8 @@ function parseViewport(viewportStr) {
 async function cmdLaunch(args) {
   const isDesign = extractFlag(args, "--design");
   const signedOut = extractFlag(args, "--signed-out");
+  const live = extractFlag(args, "--live");
+  const local = !isDesign && !live;
   const skipMigrate = extractFlag(args, "--skip-migrate");
   const runId =
     extractOption(args, "--run-id") || `${Date.now()}-${randomBytes(2).toString("hex")}`;
@@ -501,7 +506,7 @@ async function cmdLaunch(args) {
 
   await requirePlaywright();
 
-  const env = loadWebEnv();
+  const env = local ? process.env : loadWebEnv();
   const baseUrl = `http://localhost:${port}`;
   const browserSession = `gb-verify-${runId}`;
   const stateDir = stateDirFor(runId);
@@ -511,21 +516,27 @@ async function cmdLaunch(args) {
   mkdirSync(stateDir, { recursive: true });
   mkdirSync(evidenceDir, { recursive: true });
 
-  writeFileSync(
-    cliConfigPath,
-    `${JSON.stringify({ browser: { contextOptions: { viewport } } }, null, 2)}\n`,
-    "utf8",
-  );
+  const clerk = local ? testClerk() : null;
+  const user = local && !signedOut ? { id: `user_${crypto.randomUUID()}`, email: "local" } : null;
+  const browser = { contextOptions: { viewport } };
+  if (local) {
+    browser.initPage = [join(WEB_DIR, "e2e/offline.mts")];
+    const cookies = sessionCookies(user?.id ?? null, clerk.privateKey, baseUrl);
+    browser.contextOptions.storageState = { cookies, origins: [] };
+  }
+  writeFileSync(cliConfigPath, JSON.stringify({ browser }), { mode: 0o600 });
 
   let serverPid = null;
   let browserOpenAttempted = false;
 
   try {
-    let clerkUser = null;
-    const redisUrl = env.REDIS_URL || DEFAULT_REDIS_URL;
+    let clerkUser = user;
+    const redisUrl = local ? testRedisUrl : env.REDIS_URL || DEFAULT_REDIS_URL;
     let redisReady = false;
 
-    if (!isDesign) {
+    if (local) {
+      redisReady = await checkRedisPing(redisUrl);
+    } else if (!isDesign) {
       const missing = [
         "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
         "CLERK_SECRET_KEY",
@@ -592,12 +603,16 @@ async function cmdLaunch(args) {
           String(port),
         ];
 
-    const child = spawn("pnpm", spawnArgs, {
-      cwd: REPO_ROOT,
-      env: spawnEnv,
-      detached: true,
-      stdio: ["ignore", logFd, logFd],
-    });
+    const child = spawn(
+      local ? process.execPath : "pnpm",
+      local ? ["e2e/server.ts", String(port)] : spawnArgs,
+      {
+        cwd: local ? WEB_DIR : REPO_ROOT,
+        env: local ? { ...env, ...clerk.env, GB_E2E_NAMESPACE: `verify-${runId}` } : spawnEnv,
+        detached: true,
+        stdio: ["ignore", logFd, logFd],
+      },
+    );
     closeSync(logFd);
     serverPid = child.pid;
     child.unref();
@@ -627,7 +642,7 @@ async function cmdLaunch(args) {
           return true;
         }`,
       );
-    } else if (signedOut) {
+    } else if (signedOut || local) {
       browserOpenAttempted = true;
       await runPlaywrightCli(browserSession, stateDir, [
         "open",
@@ -639,7 +654,10 @@ async function cmdLaunch(args) {
         browserSession,
         stateDir,
         `async (page) => {
-          await page.getByText('Sign in to open and save sessions.').first().waitFor({ state: 'visible', timeout: 60000 });
+          const ready = ${signedOut}
+            ? page.getByText("Sign in to open and save sessions.").first()
+            : page.getByRole("button", { name: "Account", exact: true });
+          await ready.waitFor({ state: "visible", timeout: 60000 });
           return true;
         }`,
       );
@@ -674,6 +692,7 @@ async function cmdLaunch(args) {
 
     const state = {
       runId,
+      local,
       mode: isDesign ? "design" : signedOut ? "signed-out" : "signed-in",
       pid: serverPid,
       port,
@@ -713,7 +732,7 @@ async function cmdDoctor(args) {
   const runId = extractOption(args, "--run-id");
   const state = loadState(runId);
   const stateDir = stateDirFor(state.runId);
-  const env = loadWebEnv();
+  const env = state.local ? { DATABASE_URL: postgresUrl, REDIS_URL: testRedisUrl } : loadWebEnv();
   const checks = [];
   let healthy = true;
 
@@ -756,8 +775,8 @@ async function cmdDoctor(args) {
       name: "redis",
       ok: redisOk,
       detail: redisOk
-        ? `${redisUrl} PONG (remote control / MCP ready)`
-        : `${redisUrl} unreachable (sessions still work; remote control / MCP unavailable)`,
+        ? `${new URL(redisUrl).host} PONG (remote control / MCP ready)`
+        : "Redis unreachable (sessions still work; remote control / MCP unavailable)",
     });
   }
 
@@ -2227,7 +2246,7 @@ async function cmdCleanup(args) {
   }
 
   const deletedSessions = [];
-  if (state.mode === "signed-in" && isPidAlive(state.pid)) {
+  if (!state.local && state.mode === "signed-in" && isPidAlive(state.pid)) {
     try {
       const current = await listSessionsInBrowser(state.browserSession, stateDir);
       const baseline = new Set(state.baselineSessionIds ?? []);

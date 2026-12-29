@@ -14,7 +14,7 @@ export default defineConfig({
     maxWorkers: Math.max(1, Math.min(6, availableParallelism() - 1)),
     // Those flows can outlast the default five seconds on a slow CI machine.
     testTimeout: 15_000,
-    exclude: [...configDefaults.exclude, "lint/**"],
+    exclude: [...configDefaults.exclude, "lint/**", "e2e/**"],
     setupFiles: [
       "@weng-lab/render-probe/setup",
       "./test/trackData.setup.ts",

@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { sessionCookies, sessionToken, testClerk } from "./testClerk.mts";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { NextFetchEvent } from "next/dist/server/web/spec-extension/fetch-event";
@@ -21,12 +21,8 @@ const serverOnly = require.resolve("server-only");
 require.cache[serverOnly] = { exports: {} } as NodeJS.Module;
 
 export async function startAgentAuthorizationServer() {
-  const key = generateKeyPairSync("rsa", { modulusLength: 2048 });
-  const frontendApi = "clerk.example.test";
-  vi.stubEnv("NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED", "1");
-  vi.stubEnv("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", `pk_test_${btoa(`${frontendApi}$`)}`);
-  vi.stubEnv("CLERK_SECRET_KEY", "sk_test_offline");
-  vi.stubEnv("CLERK_JWT_KEY", key.publicKey.export({ type: "spki", format: "pem" }).toString());
+  const clerk = testClerk();
+  for (const [name, value] of Object.entries(clerk.env)) vi.stubEnv(name, value);
   const database = await createTestDatabase();
   vi.stubEnv("DATABASE_URL", database.url);
   vi.stubEnv("REDIS_URL", process.env.GB_TEST_REDIS_URL ?? "redis://127.0.0.1:6379");
@@ -40,20 +36,8 @@ export async function startAgentAuthorizationServer() {
   const { POST: mcp } = await import("../app/api/mcp/route");
   const { closeServerConnections, getAccountSettings, getSessions } = await import("../server");
 
-  function token(userId: string) {
-    const now = Math.floor(Date.now() / 1000);
-    const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-    const payload = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({
-      sub: userId,
-      sid: `sess_${userId}`,
-      iss: `https://${frontendApi}`,
-      iat: now,
-      nbf: now - 5,
-      exp: now + 600,
-      azp: "https://browser.test:8443",
-    })}`;
-    return `${payload}.${sign("sha256", Buffer.from(payload), key.privateKey).toString("base64url")}`;
-  }
+  const token = (userId: string) =>
+    sessionToken(userId, clerk.privateKey, "https://browser.test:8443");
 
   async function authenticated<T>(request: NextRequest, operation: () => Promise<T>) {
     const response = await proxy(
@@ -126,7 +110,9 @@ export async function startAgentAuthorizationServer() {
     origin: `http://127.0.0.1:${address.port}`,
     token,
     cookie: (userId: string) =>
-      `__session=${token(userId)}; __client_uat=${Math.floor(Date.now() / 1000) - 10}; __clerk_db_jwt=development-browser`,
+      sessionCookies(userId, clerk.privateKey, "https://browser.test:8443")
+        .map(({ name, value }) => `${name}=${value}`)
+        .join("; "),
     createSession: (userId: string) =>
       asUser(userId, async () =>
         (await getSessions()).create({ name: "Agent auth", snapshot: snapshot() }),

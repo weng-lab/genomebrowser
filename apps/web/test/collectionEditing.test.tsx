@@ -10,7 +10,7 @@ import type { TrackEntry } from "../features/collections/schema";
 import { button, click, enter, field, leave, menuItem, press, waitForUi } from "./domInput";
 import { setupCollectionTest } from "./collectionTest";
 import type { SessionServer } from "./sessionServer";
-import { bigBedWithColumns, trackFiles } from "./trackFiles";
+import { bigBedWithColumns, trackFiles } from "./trackFiles.mts";
 
 // The Collections page and the workspace are real. Next routing, Clerk, and `fetch` are replaced;
 // see workspaceApp.tsx and sessionServer.ts.
