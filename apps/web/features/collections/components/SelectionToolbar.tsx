@@ -4,10 +4,28 @@ import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
 import type { SxProps, Theme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useId,
+  useState,
+  useRef,
+  type Dispatch,
+  type MouseEvent,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { Button } from "../../../shared/ui/Button";
 
 const labelClass = "selection-bar-label";
+
+/**
+ * The one button the bar names, if any. The bar holds it rather than each button, so hovering one
+ * while another keeps keyboard focus names only the hovered one, rather than both overlapping.
+ */
+const NamedContext = createContext<
+  [named: string | null, setNamed: Dispatch<SetStateAction<string | null>>] | null
+>(null);
 
 /**
  * The bar of what can be done with the selected tracks. Its `BarButton`s look alike, each an icon
@@ -24,37 +42,40 @@ export function SelectionToolbar({
   sx?: SxProps<Theme>;
   children: ReactNode;
 }) {
+  const named = useState<string | null>(null);
   return (
-    <Box
-      role="toolbar"
-      aria-label="Selection"
-      sx={[
-        {
-          container: "selection-bar / inline-size",
-          display: "flex",
-          alignItems: "center",
-          gap: 0.5,
-          minWidth: 0,
-          // Where even its icons don't fit, as on a phone, it scrolls.
-          overflowX: "auto",
-          scrollbarWidth: "none",
-          "& > *": { flexShrink: 0 },
-          [`@container selection-bar (max-width: ${labelsFrom - 1}px)`]: {
-            [`& .${labelClass}`]: { display: "none" },
+    <NamedContext.Provider value={named}>
+      <Box
+        role="toolbar"
+        aria-label="Selection"
+        sx={[
+          {
+            container: "selection-bar / inline-size",
+            display: "flex",
+            alignItems: "center",
+            gap: 0.5,
+            minWidth: 0,
+            // Where even its icons don't fit, as on a phone, it scrolls.
+            overflowX: "auto",
+            scrollbarWidth: "none",
+            "& > *": { flexShrink: 0 },
+            [`@container selection-bar (max-width: ${labelsFrom - 1}px)`]: {
+              [`& .${labelClass}`]: { display: "none" },
+            },
           },
-        },
-        ...(Array.isArray(sx) ? sx : [sx]),
-      ]}
-    >
-      {children}
-    </Box>
+          ...(Array.isArray(sx) ? sx : [sx]),
+        ]}
+      >
+        {children}
+      </Box>
+    </NamedContext.Provider>
   );
 }
 
 /**
  * One of the bar's actions. Where the bar shows only its icon, hovering or focusing it names it in
  * a tooltip at once, as icons alone are hard to tell apart. A disabled one, which takes no focus,
- * is named on hover.
+ * is named on hover. The bar names one at a time: the last pointed at or focused.
  */
 export function BarButton({
   icon,
@@ -86,7 +107,12 @@ export function BarButton({
   onClick?: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const labelRef = useRef<HTMLSpanElement>(null);
-  const [named, setNamed] = useState(false);
+  const id = useId();
+  const ownNamed = useState<string | null>(null);
+  const [namedId, setNamedId] = useContext(NamedContext) ?? ownNamed;
+  const named = namedId === id;
+  // Unnames this button, leaving alone another named since.
+  const unname = () => setNamedId((current) => (current === id ? null : current));
   const button = (
     <Button
       size="small"
@@ -99,7 +125,7 @@ export function BarButton({
       disabled={disabled}
       onClick={(event) => {
         // Clicking opens what it names, so the tooltip goes until the button is pointed at again.
-        setNamed(false);
+        unname();
         onClick?.(event);
       }}
       sx={{ minWidth: 0, px: 0.75, "& .MuiButton-startIcon": { m: 0 } }}
@@ -133,9 +159,11 @@ export function BarButton({
       // button opened is open, MUI reports no closing, so nothing is named then either.
       open={named && !open}
       onOpen={() => {
-        if (!open) setNamed(labelRef.current?.getClientRects().length === 0);
+        if (open) return;
+        if (labelRef.current?.getClientRects().length === 0) setNamedId(id);
+        else unname();
       }}
-      onClose={() => setNamed(false)}
+      onClose={unname}
     >
       {/* A disabled button takes no pointer, so the tooltip listens on a wrapper, always there so
           that disabling the button doesn't remount it. The button names itself: the explicit

@@ -48,6 +48,7 @@ function renderBar({ menuOpen = false }: { menuOpen?: boolean } = {}) {
           popup="menu"
           open={menuOpen}
         />
+        <BarButton icon={<Add />} label="Move to" name="Move to collection" />
         <BarButton icon={<Add />} label="Remove" disabled />
       </SelectionToolbar>,
     ),
@@ -55,6 +56,8 @@ function renderBar({ menuOpen = false }: { menuOpen?: boolean } = {}) {
 }
 
 const tooltip = () => document.querySelector('[role="tooltip"]')?.textContent ?? null;
+const tooltips = () =>
+  [...document.querySelectorAll('[role="tooltip"]')].map((element) => element.textContent);
 const button = (name: string) => document.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
 
 /** Point at an element, as hovering it does, then away again. */
@@ -95,6 +98,19 @@ it("names a disabled icon too, from around it", () => {
   expect(remove).toHaveProperty("disabled", true);
   hover(remove.parentElement!);
   expect(tooltip()).toBe("Remove");
+});
+
+it("names one icon at a time, the one hovered over the one focused", async () => {
+  labelsShown(false);
+  renderBar();
+  act(() => button("Copy to collection").focus());
+  expect(tooltips()).toEqual(["Copy to collection"]);
+  hover(button("Move to collection"));
+  await vi.waitFor(() => expect(tooltips()).toEqual(["Move to collection"]));
+  // Copy keeps focus, and pointing back at it names it again.
+  expect(document.activeElement).toBe(button("Copy to collection"));
+  hover(button("Copy to collection"));
+  await vi.waitFor(() => expect(tooltips()).toEqual(["Copy to collection"]));
 });
 
 it("leaves a button with its label shown, or one always labeled, unnamed", () => {
