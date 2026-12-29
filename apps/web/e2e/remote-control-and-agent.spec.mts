@@ -1,0 +1,121 @@
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import type { Page } from "@playwright/test";
+import { createSession, expect, goToRegion, test } from "./workspace.mts";
+
+test("an agent can be stopped after leaving the browser, then navigate and save again", async ({
+  page,
+}) => {
+  await createSession(page, "Agent session");
+  await page.getByRole("button", { name: "AI Assist" }).click();
+  const chat = page.getByRole("tabpanel", { name: "AI Assist" });
+  const message = chat.getByRole("textbox", { name: "Message the agent" });
+  await message.fill("take control and wait for stop");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(chat.getByText("Waiting for Stop.")).toBeVisible();
+  const lock = page.getByText("The agent has control of the browser while it works.");
+  await expect(lock).toBeVisible();
+
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("switch", { name: /Allow agents/ })).toBeChecked();
+  await page.getByRole("link", { name: "Browser", exact: true }).click();
+  await expect(lock).toBeVisible();
+  await page.getByRole("main").getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(lock).toBeHidden();
+  await expect(message).toBeEnabled();
+
+  await message.fill("navigate to my example");
+  await chat.getByRole("button", { name: "Send" }).click();
+  const location = page.getByRole("button", { name: "Edit region chr1:1,001-2,000" });
+  await expect(location).toBeVisible();
+  await expect(message).toBeEnabled();
+  await page.reload();
+  await expect(location).toBeVisible();
+});
+
+test("agent control dismisses a deletion and the user can revoke access", async ({ page }) => {
+  await createSession(page, "Remote control");
+  const { client, sessionId } = await connect(page);
+  const take = () => client.callTool({ name: "take_control", arguments: { sessionId } });
+  try {
+    await page.getByRole("button", { name: "AI Assist" }).click();
+    await expect(page.getByText(/^Connected\. MCP tools/)).toBeVisible();
+    await page.getByRole("button", { name: "Add region", exact: true }).click();
+    await page.getByRole("textbox", { name: "Region name" }).fill("Keep me");
+    await page.getByRole("button", { name: "Add current region" }).click();
+    await page.getByRole("button", { name: "Delete all regions" }).click();
+    const confirm = page.getByRole("dialog", { name: "Delete all regions?" });
+    await expect(confirm).toBeVisible();
+
+    expect((await take()).structuredContent).toEqual({ held: true });
+    await expect(confirm).toBeHidden();
+    await page.getByRole("button", { name: "Take back control" }).click();
+    await expect(confirm).toHaveCount(0);
+    await page.getByRole("button", { name: /^Keep me chr12:/ }).click();
+
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
+    const permission = page.getByRole("switch", {
+      name: "Allow agents to control my open session",
+    });
+    await permission.uncheck();
+    await expect(permission).toBeEnabled();
+    await page.reload();
+    await expect(permission).toBeEnabled();
+    await expect(permission).not.toBeChecked();
+    expect(await take()).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining("REMOTE_CONTROL_DISABLED") }],
+    });
+  } finally {
+    await client.close();
+  }
+});
+
+test("a remote client adds a track and the user chooses whether to download its image", async ({
+  page,
+}) => {
+  await createSession(page, "Measurements");
+  await goToRegion(page, "chr1:1-100");
+  await page.getByRole("button", { name: "AI Assist" }).click();
+  await expect(page.getByText(/^Connected\. MCP tools/)).toBeVisible();
+  const { client, sessionId } = await connect(page);
+  try {
+    const added = await client.callTool({
+      name: "add_tracks_from_urls",
+      arguments: {
+        sessionId,
+        tracks: [{ url: "https://data.example.test/signal.bw", title: "Coverage" }],
+      },
+    });
+    expect(added.structuredContent).toMatchObject({
+      tracks: [{ title: "Coverage", type: "bigwig" }],
+    });
+    await expect(page.getByText("-4.5", { exact: true })).toBeVisible();
+
+    const downloads: string[] = [];
+    page.on("download", (file) => downloads.push(file.suggestedFilename()));
+    const preview = await client.callTool({
+      name: "export_image",
+      arguments: { sessionId, format: "svg", filename: "Measurement" },
+    });
+    expect(preview.structuredContent).toMatchObject({ filename: "Measurement.svg" });
+    const dialog = page.getByRole("dialog", { name: "Exported image" });
+    await expect(dialog).toBeVisible();
+    expect(downloads).toEqual([]);
+    await dialog.getByRole("button", { name: "Download SVG" }).click();
+    await expect.poll(() => downloads).toEqual(["Measurement.svg"]);
+  } finally {
+    await client.close();
+  }
+});
+
+async function connect(page: Page) {
+  const sessionId = new URL(page.url()).pathname.split("/").pop();
+  const token = (await page.context().cookies()).find(({ name }) => name === "__session")!;
+  const client = new Client({ name: "remote-client", version: "1.0.0" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL("/api/mcp", page.url()), {
+      requestInit: { headers: { authorization: `Bearer ${token.value}` } },
+    }),
+  );
+  return { client, sessionId };
+}

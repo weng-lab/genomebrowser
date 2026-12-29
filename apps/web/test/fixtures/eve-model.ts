@@ -51,7 +51,7 @@ export default defineAgent({
               controller.close();
               return;
             }
-            if (prompt.includes("wait for stop")) {
+            if (prompt.includes("wait for stop") && !tool) {
               controller.enqueue({ type: "text-start", id: "waiting" });
               controller.enqueue({ type: "text-delta", id: "waiting", delta: "Waiting for Stop." });
               options.abortSignal?.addEventListener(

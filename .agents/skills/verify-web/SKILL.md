@@ -5,7 +5,7 @@ description: Drive, screenshot, record, and verify @weng-lab/web (the Next.js ge
 
 # Verify `@weng-lab/web`
 
-Drive the real Next.js application (`@weng-lab/web`) through an isolated Playwright CLI session (`@playwright/test` 1.65+ / Chromium) with the [same isolated environment as the browser journeys](../../../apps/web/README.md#browser-journeys). Read the [feature map](features/README.md) before driving a feature.
+Drive the real Next.js application (`@weng-lab/web`) through an isolated Playwright CLI session (`@playwright/test` 1.65+ / Chromium) with the [same isolated environment as the browser journeys](../../../apps/web/README.md#browser-journeys). Use the [feature map](features/README.md) to find the nearest executable example. Run it with `pnpm web test:e2e <filename>` before exploring a nearby case. Finish one run before starting the other in this checkout.
 
 This skill complements static verification ([verify](../../../docs/contributing/verify.md)): use `pnpm format` and `pnpm verify` for code checks (`pnpm run doctor` is optional for manual React diagnostics), and `verify-web` to prove live UI and interactive behavior with screenshots, recordings, ARIA snapshots, and persistence checks.
 
@@ -84,7 +84,7 @@ Run all browser interactions through the helper's `browser` subcommand so every 
 .agents/skills/verify-web/scripts/verify-web.mjs browser snapshot
 .agents/skills/verify-web/scripts/verify-web.mjs browser find role button click --name "Sessions" --exact
 .agents/skills/verify-web/scripts/verify-web.mjs browser find role button click --name "Add custom tracks"
-.agents/skills/verify-web/scripts/verify-web.mjs browser find label "Name" fill "Demo session"
+.agents/skills/verify-web/scripts/verify-web.mjs browser find label "Session name" fill "Demo session"
 .agents/skills/verify-web/scripts/verify-web.mjs browser wait --text "All changes saved"
 .agents/skills/verify-web/scripts/verify-web.mjs browser errors
 .agents/skills/verify-web/scripts/verify-web.mjs browser console
@@ -96,7 +96,7 @@ Driving rules:
 - Omit `--exact` on standard text buttons (MUI applies uppercase text-transform and prepends a leading space for leading icons, e.g., `"CREATE"`, `" Manage tracks"`, `" NEW SESSION"`). Use `--exact` for icon-button `aria-label`s like `"Sessions"` or `"Actions for session <name>"`.
 - Wait on observable UI state rather than fixed sleeps: wait for `All changes saved` after mutations, wait for `!document.querySelector('[role="progressbar"], svg animateTransform[type="rotate"]')` before capturing track screenshots or triggering image exports, and wait for the URL to contain `/browser/` after creating or opening a session.
 - [Wait for MUI menus and popovers](#wait-for-mui-menus-and-popovers) to finish opening before clicking inside them.
-- Use the mapped recipes in [features/README.md](features/README.md) rather than inventing shortcuts. Never mutate internal app state directly or hit test-only shortcuts to prove a user-facing change.
+- Follow the linked journey and choose one extra case from the [feature map](features/README.md). Verify it through the same controls a user has.
 - For `/api/mcp` remote-control verification, fetch a short-lived Clerk Bearer token from the active browser session with `verify-web.mjs mcp-token` (never write the token to evidence files or logs).
 
 ### Wait for MUI menus and popovers
@@ -230,9 +230,9 @@ All commands live in [scripts/verify-web.mjs](scripts/verify-web.mjs) (executabl
 
 ## Feature map & upkeep
 
-Read [features/README.md](features/README.md) for baseline preconditions, driving conventions, and per-feature verification recipes.
+Use [features/README.md](features/README.md) for journey links, product notes and exploratory checks.
 
-Keep this skill aligned with the **product**, not internal code:
+Keep the map focused on what users see and do.
 
 - **Update automatically with product changes:** whenever a user-facing feature in `@weng-lab/web` is added, changed, or removed, update the matching file in `features/` (and `features/README.md`) in the same change. Describe what users see and do, not implementation details.
 - **Suggest GitHub issues for feedback:** whenever you hit a failure, hurdle, flaky wait, awkward flow, or missing harness capability while driving the app, check open issues first and suggest filing a GitHub issue (with the `agent-dx` label for harness/agent friction, following [github-contribution](../github-contribution/SKILL.md)) at handoff so both the product and this verification skill keep improving.

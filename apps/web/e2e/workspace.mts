@@ -14,11 +14,31 @@ export const test = base.extend({
     );
     await run({ cookies, origins: [] });
   },
-  context: async ({ context }, run) => {
+  context: async ({ context }, run, info) => {
     const errors: string[] = [];
     context.on("weberror", (error) => errors.push(error.error().stack ?? error.error().message));
     context.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text());
+      if (message.type() !== "error") return;
+      const text = message.text();
+      // The Premium grid logs this in development without a local license.
+      if (text.includes("MUI X: Missing license key.") && text.includes("@mui/x-data-grid-premium"))
+        return;
+      // Chromium also logs expected HTTP denials as console errors. Scope each to
+      // the journey that exercises it and the endpoint that issued it.
+      const url = message.location().url;
+      if (
+        info.tags.includes("@sign-out") &&
+        text.endsWith("401 (Unauthorized)") &&
+        /\/api\/(account\/settings|sessions(?:\/[^/]+)?)$/.test(url)
+      )
+        return;
+      if (
+        info.tags.includes("@multi-tab") &&
+        text.endsWith("409 (Conflict)") &&
+        /\/api\/sessions\/[^/]+\/commands\?tab=/.test(url)
+      )
+        return;
+      errors.push(text);
     });
     await offline(context);
     await run(context);
@@ -34,4 +54,14 @@ export async function createSession(page: Page, name: string) {
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page).toHaveURL(/\/browser\/.+/);
   await expect(page.getByText("All changes saved")).toBeVisible();
+}
+
+/** Choose the matching coordinate suggestion, then submit it. */
+export async function goToRegion(page: Page, coordinates: string) {
+  const region = page.getByRole("group", { name: "Region", exact: true });
+  await region.getByRole("button", { name: /^Edit region/ }).click();
+  await region.getByRole("combobox").fill(coordinates);
+  await page.getByRole("option").filter({ hasText: coordinates }).click();
+  await region.getByRole("button", { name: "Go to search result" }).click();
+  await expect(region.getByRole("button", { name: `Edit region ${coordinates}` })).toBeVisible();
 }

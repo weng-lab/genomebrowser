@@ -106,6 +106,10 @@ jobs:
         if: matrix.services
         run: pnpm exec playwright install --with-deps --only-shell chromium
 
+      - name: Exercise sequence rendering in Chromium
+        if: matrix.services
+        run: pnpm tracks test:e2e
+
       - name: Exercise the web workspace
         if: matrix.services
         run: pnpm web test:e2e

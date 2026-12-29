@@ -6,10 +6,10 @@ import { createSession } from "../features/sessions/session";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import type { SessionEvent } from "../features/sessions/syncSchema";
 import { createSessionTransport } from "../features/sessions/transport";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { controlSessionRequests, type SessionRequests } from "./sessionRequests";
 
 /**
- * In-memory EventSource broker wired to `installSessionServer` so two real
+ * In-memory EventSource broker wired to `controlSessionRequests` so two real
  * `createSession` web clients sync live via lightweight revision hints + GET.
  */
 class LiveEventSource extends EventTarget {
@@ -38,7 +38,7 @@ class LiveEventSource extends EventTarget {
   }
 }
 
-let server: SessionServer;
+let server: SessionRequests;
 const cleanups: (() => void)[] = [];
 
 function openClient() {
@@ -58,7 +58,7 @@ function openClient() {
 beforeEach(() => {
   LiveEventSource.streams.clear();
   vi.stubGlobal("EventSource", LiveEventSource);
-  server = installSessionServer();
+  server = controlSessionRequests();
 
   // Wrap fetch so every successful PATCH or DELETE broadcasts a lightweight hint.
   const baseFetch = globalThis.fetch;
