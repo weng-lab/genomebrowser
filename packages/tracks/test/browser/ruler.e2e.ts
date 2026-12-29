@@ -119,7 +119,8 @@ test("ruler hover follows one base and clears without touching saved highlights"
   expect(await highlights()).toMatchObject([saved, { color: "#00aa88", region: region(101, 102) }]);
   // Keep the mouse on the first ruler while a second pointer enters the other one.
   const other = base("two", "chr1:103 A");
-  await other.dispatchEvent("pointerover", { pointerType: "pen", pointerId: 2 });
+  const pen = { pointerType: "pen", pointerId: 2 };
+  await other.dispatchEvent("pointerover", pen);
   expect(await highlights()).toMatchObject([
     saved,
     { region: region(101, 102) },
@@ -127,7 +128,7 @@ test("ruler hover follows one base and clears without touching saved highlights"
   ]);
   await page.mouse.move(0, 0);
   expect(await highlights()).toMatchObject([saved, { color: "#0088ff", region: region(102, 103) }]);
-  await other.dispatchEvent("pointermove", { pointerType: "pen", pointerId: 2, buttons: 1 });
+  await other.dispatchEvent("pointermove", { ...pen, buttons: 1 });
   expect(await highlights()).toEqual([saved]);
   await other.hover();
   expect(await highlights()).toMatchObject([saved, { color: "#0088ff", region: region(102, 103) }]);
@@ -138,8 +139,10 @@ test("ruler hover follows one base and clears without touching saved highlights"
   expect(await highlights()).toHaveLength(2);
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   expect(await highlights()).toEqual([saved]);
-  await base("one", "chr1:104 G").hover();
-  expect(await highlights()).toHaveLength(2);
+  // Keep the mouse outside the plot so panning cannot put a new base under it.
+  await page.mouse.move(0, 0);
+  await base("one", "chr1:104 G").dispatchEvent("pointerover", pen);
+  expect(await highlights()).toMatchObject([saved, { region: region(103, 104) }]);
   await moveTo(host, 101, 201);
   await expect.poll(highlights).toEqual([saved]);
   await base("two", "chr1:105 T").hover();

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type ViteDevServer } from "vite";
 import { singleRecordBigBed } from "../fixtures/bigBed.ts";
 import { transcriptFile } from "../fixtures/gene.ts";
 
@@ -42,6 +42,34 @@ const files = new Map<string, Uint8Array>([
   ],
 ]);
 
+// Use the same fixture routes for the manual Vite page and the bundled test page.
+function serveFixtures({ middlewares }: Pick<ViteDevServer, "middlewares">) {
+  middlewares.use((req, res, next) => {
+    if (req.url === "/broken.2bit") {
+      res.writeHead(404).end();
+      return;
+    }
+    const bytes = files.get(req.url ?? "");
+    if (!bytes) return next();
+    if (req.url?.endsWith(".bai") && !req.headers.range) {
+      res.end(bytes);
+      return;
+    }
+    const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? "");
+    if (!range || Number(range[1]) >= bytes.length) {
+      res.writeHead(416).end();
+      return;
+    }
+    const start = Number(range[1]);
+    const end = Math.min(Number(range[2]), bytes.length - 1);
+    res.writeHead(206, {
+      "Content-Range": `bytes ${start}-${end}/${bytes.length}`,
+      "Content-Type": "application/octet-stream",
+    });
+    res.end(bytes.subarray(start, end + 1));
+  });
+}
+
 export default defineConfig({
   resolve: {
     dedupe: ["react", "react-dom", "@emotion/react", "@emotion/styled"],
@@ -50,38 +78,13 @@ export default defineConfig({
       "@weng-lab/genomic-reader": resolve(import.meta.dirname, "../../../reader/src/lib.ts"),
     },
   },
-  cacheDir: "../../node_modules/.vite/track-browser",
-  server: { hmr: false, fs: { allow: [resolve(import.meta.dirname, "../../../..")] } },
+  build: { outDir: "../../node_modules/.vite/track-browser/site", emptyOutDir: true },
   plugins: [
     react(),
     {
       name: "genomic-fixtures",
-      configureServer(server) {
-        server.middlewares.use((req, res, next) => {
-          if (req.url === "/broken.2bit") {
-            res.writeHead(404).end();
-            return;
-          }
-          const bytes = files.get(req.url ?? "");
-          if (!bytes) return next();
-          if (req.url?.endsWith(".bai") && !req.headers.range) {
-            res.end(bytes);
-            return;
-          }
-          const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? "");
-          if (!range || Number(range[1]) >= bytes.length) {
-            res.writeHead(416).end();
-            return;
-          }
-          const start = Number(range[1]);
-          const end = Math.min(Number(range[2]), bytes.length - 1);
-          res.writeHead(206, {
-            "Content-Range": `bytes ${start}-${end}/${bytes.length}`,
-            "Content-Type": "application/octet-stream",
-          });
-          res.end(bytes.subarray(start, end + 1));
-        });
-      },
+      configureServer: serveFixtures,
+      configurePreviewServer: serveFixtures,
     },
   ],
 });

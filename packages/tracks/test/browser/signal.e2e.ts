@@ -20,9 +20,15 @@ test("BigWig and MethylC hover use the base under the pointer at a cell boundary
       },
     ],
   });
+  // MouseEvent.clientX is integral. Scale the SVG so pixel 48 lands at track x=9.6,
+  // just inside the first base. Rounding instead of flooring would report the next base.
+  await page.locator("#root").evaluate((root) => {
+    root.style.transformOrigin = "left";
+    root.style.transform = "scaleX(5)";
+  });
   for (const id of ["signal", "methyl"]) {
     const { move, guideX, tooltip } = await plot(page, id);
-    await move(9.6);
+    await move(48);
     await expect(tooltip.locator("text")).toHaveText(
       id === "signal"
         ? ["Signal", "1.00"]
@@ -45,10 +51,10 @@ test("BigWig and MethylC hover use the base under the pointer at a cell boundary
             "No data",
           ],
     );
-    expect(await guideX()).toBeCloseTo(9);
-    await move(10);
+    expect(await guideX()).toBeCloseTo(45);
+    await move(50);
     await expect(tooltip).toContainText("2.00");
-    await move(39);
+    await move(195);
     await expect(tooltip).toContainText("4.00");
   }
 });

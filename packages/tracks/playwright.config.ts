@@ -12,7 +12,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: "vite test/browser --host 127.0.0.1 --port 0",
+    command: "vite build test/browser && vite preview test/browser --host 127.0.0.1 --port 0",
     env: { FORCE_COLOR: "0" },
     wait: { stdout: /Local:\s+(?<TRACKS_ORIGIN>http:\/\/127\.0\.0\.1:\d+)/ },
   },

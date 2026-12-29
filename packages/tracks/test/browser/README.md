@@ -1,6 +1,6 @@
 # Track browser tests
 
-Run these journeys for interactions that depend on real layout, pointer events or multiple tracks sharing a view. Playwright starts a local Vite server on a free port. Each test gets a fresh Chromium page with the real `GenomeBrowser`, first-party track modules and genomic readers. The suite runs independently of Next.js, PostgreSQL, Redis and authentication.
+Run these journeys for interactions that depend on real layout, pointer events or multiple tracks sharing a view. Playwright builds the fixture page once with Vite and serves it on a free local port. Each test gets a fresh Chromium page with the real `GenomeBrowser`, first-party track modules and genomic readers. The suite runs independently of Next.js, PostgreSQL, Redis and authentication.
 
 From the repository root, install Chromium once and run the suite or a single file.
 
