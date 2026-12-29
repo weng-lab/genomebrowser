@@ -1,4 +1,4 @@
-import { createSession, expect, test } from "./workspace.mts";
+import { captureJourney, createSession, expect, test } from "./workspace.mts";
 
 test("restore a deleted collection with its tracks after a reload", async ({ page }) => {
   await createSession(page, "Collections");
@@ -25,4 +25,5 @@ test("restore a deleted collection with its tracks after a reload", async ({ pag
   await genes.click();
   await expect(page.getByRole("heading", { name: "My genes", exact: true })).toBeVisible();
   await expect(gene).toBeVisible();
+  await captureJourney(page, "restored-collection");
 });

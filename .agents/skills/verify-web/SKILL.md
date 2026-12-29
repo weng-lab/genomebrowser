@@ -97,6 +97,7 @@ Driving rules:
 - Wait on observable UI state rather than fixed sleeps: wait for `All changes saved` after mutations, wait for `!document.querySelector('[role="progressbar"], svg animateTransform[type="rotate"]')` before capturing track screenshots or triggering image exports, and wait for the URL to contain `/browser/` after creating or opening a session.
 - [Wait for MUI menus and popovers](#wait-for-mui-menus-and-popovers) to finish opening before clicking inside them.
 - Follow the linked journey and choose one extra case from the [feature map](features/README.md). Verify it through the same controls a user has.
+- Inspect the matching [journey screenshots](../../../docs/contributing/verify.md#review-a-browser-journey) at full size. Reproduce suspected layout failures in the browser, then use [fix-bug](../fix-bug/SKILL.md) for a confirmed regression.
 - For `/api/mcp` remote-control verification, fetch a short-lived Clerk Bearer token from the active browser session with `verify-web.mjs mcp-token` (never write the token to evidence files or logs).
 
 ### Wait for MUI menus and popovers

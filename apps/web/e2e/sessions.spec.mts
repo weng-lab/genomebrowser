@@ -1,4 +1,4 @@
-import { createSession, expect, test } from "./workspace.mts";
+import { captureJourney, createSession, expect, test } from "./workspace.mts";
 
 test(
   "an edit reaches a second tab, whose own edits survive reopening",
@@ -44,7 +44,10 @@ test("a copy can be deleted and restored without changing the original", async (
   await page.reload();
   await expect(page.getByRole("heading", { name: "Copy of Reference" })).toBeVisible();
   await page.getByRole("button", { name: "Sessions", exact: true }).click();
-  await page.getByRole("link", { name: /^Reference hg38/ }).click();
+  const reference = page.getByRole("link", { name: /^Reference hg38/ });
+  await expect(reference).toBeVisible();
+  await captureJourney(page, "restored-session");
+  await reference.click();
   await expect(page).toHaveURL(original);
   await expect(page.getByRole("heading", { name: "Reference", exact: true })).toBeVisible();
 });

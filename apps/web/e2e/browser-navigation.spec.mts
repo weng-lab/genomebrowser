@@ -1,4 +1,4 @@
-import { createSession, expect, goToRegion, test } from "./workspace.mts";
+import { captureJourney, createSession, expect, goToRegion, test } from "./workspace.mts";
 
 test("pan by a quarter of the window and return to a saved locus", async ({ page }) => {
   await createSession(page, "Navigation");
@@ -39,4 +39,6 @@ test("showing a saved track set keeps its individually hidden track hidden", asy
   await expect(ccres).toBeHidden();
   await panel.getByRole("button", { name: "Show Human cCREs" }).click();
   await expect(ccres).toBeVisible();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await captureJourney(page, "track-set");
 });

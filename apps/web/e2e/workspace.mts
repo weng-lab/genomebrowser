@@ -71,3 +71,16 @@ export async function goToRegion(page: Page, coordinates: string) {
   await region.getByRole("button", { name: "Go to search result" }).click();
   await expect(region.getByRole("button", { name: `Edit region ${coordinates}` })).toBeVisible();
 }
+
+/** Save a settled state for visual review. The assertions own the test result. */
+export async function captureJourney(page: Page, name: string) {
+  try {
+    await page.screenshot({
+      path: test.info().outputPath(`journey-${name}.png`),
+      animations: "disabled",
+      timeout: 3_000,
+    });
+  } catch {
+    console.warn(`Skipped visual review image for ${name}.`);
+  }
+}

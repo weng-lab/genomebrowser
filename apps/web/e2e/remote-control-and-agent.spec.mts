@@ -1,6 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import type { Page } from "@playwright/test";
-import { createSession, expect, goToRegion, test } from "./workspace.mts";
+import { captureJourney, createSession, expect, goToRegion, test } from "./workspace.mts";
 
 test("an agent can be stopped after leaving the browser, then navigate and save again", async ({
   page,
@@ -106,7 +106,10 @@ test("a remote client adds a track and the user chooses whether to download its 
     });
     expect(preview.structuredContent).toMatchObject({ filename: "Measurement.svg" });
     const dialog = page.getByRole("dialog", { name: "Exported image" });
-    await expect(dialog).toBeVisible();
+    const image = dialog.getByRole("img", { name: "Preview of the exported genome browser image" });
+    await expect(image).toBeVisible();
+    await expect(image).not.toHaveJSProperty("naturalWidth", 0);
+    await captureJourney(page, "export-preview");
     expect(downloads).toEqual([]);
     await dialog.getByRole("button", { name: "Download SVG" }).click();
     await expect.poll(() => downloads).toEqual(["Measurement.svg"]);
