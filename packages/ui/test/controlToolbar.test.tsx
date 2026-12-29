@@ -18,24 +18,32 @@ const searchProps = vi.hoisted(() => ({
     | ComponentProps<typeof import("@weng-lab/ui-components").GenomeSearch>
     | undefined,
 }));
+const topSuggestion = {
+  type: "Gene",
+  title: "Top",
+  domain: { chromosome: "chr1", start: 40, end: 60 },
+};
+// Stands in for GenomeSearch's list: Enter that the box doesn't claim picks the top suggestion.
 vi.mock("@weng-lab/ui-components", () => ({
   GenomeSearch: (props: NonNullable<typeof searchProps.current>) => {
     searchProps.current = props;
     const Go = props.slots?.button ?? "button";
+    const input = props.slotProps?.input;
     return (
-      <div {...props.slotProps?.box}>
-        <input aria-label="Search text" />
+      <div
+        {...props.slotProps?.box}
+        role="presentation"
+        onKeyDown={(event) => {
+          const claimed = (event as typeof event & { defaultMuiPrevented?: boolean })
+            .defaultMuiPrevented;
+          if (event.key === "Enter" && !claimed) props.onResultSelect?.(topSuggestion);
+        }}
+      >
+        <div role="presentation" onKeyDown={input?.onKeyDown}>
+          <input aria-label="Search text" ref={input?.inputRef} />
+        </div>
         <Go {...props.slotProps?.button} />
-        <button
-          onClick={() =>
-            props.onSearchSubmit?.({
-              type: "Gene",
-              domain: { chromosome: "chr1", start: 40, end: 60 },
-            })
-          }
-        >
-          Submit test result
-        </button>
+        <button onClick={() => props.onResultSelect?.(topSuggestion)}>Submit test result</button>
       </div>
     );
   },
@@ -114,7 +122,7 @@ it("converts coordinate search positions while preserving feature result domains
   const store = mount();
   click("Edit region chr1:21-40");
   act(() =>
-    searchProps.current!.onSearchSubmit({
+    searchProps.current!.onResultSelect!({
       type: "Coordinate",
       domain: { chromosome: "chr1", start: 101, end: 200 },
     }),
@@ -124,7 +132,7 @@ it("converts coordinate search positions while preserving feature result domains
 
   click("Edit region chr1:101-200");
   act(() =>
-    searchProps.current!.onSearchSubmit({
+    searchProps.current!.onResultSelect!({
       type: "SNP",
       domain: { chromosome: "chr1", start: 300, end: 301 },
     }),
@@ -132,29 +140,112 @@ it("converts coordinate search positions while preserving feature result domains
   expect(store.getState().region).toEqual({ chromosome: "chr1", start: 300, end: 301 });
 });
 
-it("enables Go only while the search text names the chosen result", () => {
+function type(value: string) {
+  const input = container.querySelector<HTMLInputElement>("[aria-label='Search text']")!;
+  act(() => {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  return input;
+}
+
+function pressEnter(input: HTMLInputElement) {
+  act(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+}
+
+it("asks the list to highlight its top suggestion and keep typed text on blur", () => {
   mount();
+  click("Edit region chr1:21-40");
+  expect(searchProps.current).toMatchObject({ autoHighlight: true, clearOnBlur: false });
+});
+
+it("goes to typed coordinates on Enter without waiting for a suggestion", () => {
+  const store = mount();
+  click("Edit region chr1:21-40");
+  pressEnter(type("chr1:101-200"));
+  expect(store.getState().region).toEqual({ chromosome: "chr1", start: 100, end: 200 });
+  expect(container.querySelector("[aria-label='Cancel region search']")).toBeNull();
+});
+
+it("goes to the top suggestion on Enter when the text isn't coordinates", () => {
+  const store = mount();
+  click("Edit region chr1:21-40");
+  pressEnter(type("Top"));
+  expect(store.getState().region).toEqual({ chromosome: "chr1", start: 40, end: 60 });
+});
+
+it("goes to a picked suggestion at once and ignores an emptied box", () => {
+  const store = mount();
+  click("Edit region chr1:21-40");
+  act(() => searchProps.current!.onResultSelect!(null));
+  expect(container.querySelector("[aria-label='Cancel region search']")).not.toBeNull();
+  click("Submit test result");
+  expect(store.getState().region).toEqual({ chromosome: "chr1", start: 40, end: 60 });
+  expect(container.querySelector("[aria-label='Cancel region search']")).toBeNull();
+});
+
+it("makes Go do what Enter does and keeps focus in the box", () => {
+  const store = mount();
   click("Edit region chr1:21-40");
   const go = () =>
     container.querySelector<HTMLButtonElement>("[aria-label='Go to search result']")!;
-  const type = (value: string) => {
-    const input = container.querySelector<HTMLInputElement>("[aria-label='Search text']")!;
-    act(() => {
-      input.value = value;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-  };
   expect(go().disabled).toBe(true);
-  const snp = { type: "SNP", title: "rs123", domain: { chromosome: "chr1", start: 300, end: 301 } };
-  act(() => searchProps.current!.onResultSelect!(snp));
-  expect(go().disabled).toBe(false);
-  type("rs1234");
+  type("  ");
   expect(go().disabled).toBe(true);
-  type("RS123");
-  expect(go().disabled).toBe(false);
-  click("Cancel region search");
+
+  type("chr1:301-400");
+  const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  act(() => {
+    go().dispatchEvent(mouseDown);
+  });
+  expect(mouseDown.defaultPrevented).toBe(true);
+  click("Go to search result");
+  expect(store.getState().region).toEqual({ chromosome: "chr1", start: 300, end: 400 });
+
+  click("Edit region chr1:301-400");
+  type("Top");
+  click("Go to search result");
+  expect(store.getState().region).toEqual({ chromosome: "chr1", start: 40, end: 60 });
+});
+
+it("keeps the box open with its text when typed coordinates are rejected", () => {
+  const store = mount();
   click("Edit region chr1:21-40");
-  expect(go().disabled).toBe(true);
+  const input = type("chrUnknown:1-10");
+  pressEnter(input);
+  expect(store.getState().region).toEqual({ chromosome: "chr1", start: 20, end: 40 });
+  expect(container.querySelector("[aria-label='Cancel region search']")).not.toBeNull();
+  expect(input.value).toBe("chrUnknown:1-10");
+  expect(container.textContent).toContain("chrUnknown");
+});
+
+it("keeps malformed coordinates in the box with their error instead of a suggestion", () => {
+  const store = mount();
+  click("Edit region chr1:21-40");
+  for (const value of ["chr1:1,2-500", "chr1:0-100"]) {
+    const input = type(value);
+    pressEnter(input);
+    expect(store.getState().region).toEqual({ chromosome: "chr1", start: 20, end: 40 });
+    expect(container.querySelector("[aria-label='Cancel region search']")).not.toBeNull();
+    expect(input.value).toBe(value);
+    expect(container.textContent).toContain(`received "${value}"`);
+  }
+  click("Go to search result");
+  expect(store.getState().region).toEqual({ chromosome: "chr1", start: 20, end: 40 });
+});
+
+it("resolves a typed chromosome that differs only in case from the assembly's", () => {
+  const store = createBrowserStore({
+    assembly: { id: "test", chromosomes: { chr1: 1000, chrX: 1000 } },
+    region: { chromosome: "chr1", start: 20, end: 40 },
+    trackWidth: 500,
+  });
+  mount({ browserStore: store });
+  click("Edit region chr1:21-40");
+  pressEnter(type("chrx:101-200"));
+  expect(store.getState().region).toEqual({ chromosome: "chrX", start: 100, end: 200 });
 });
 
 it("omits management controls without callbacks", () => {
@@ -279,8 +370,8 @@ it("keeps rejected searches open and reports the validation error", () => {
   const rejected = store.getState().setRegion(domain);
   expect(rejected.ok).toBe(false);
   act(() =>
-    searchProps.current!.onSearchSubmit({ domain } as Parameters<
-      NonNullable<typeof searchProps.current>["onSearchSubmit"]
+    searchProps.current!.onResultSelect!({ domain } as Parameters<
+      NonNullable<NonNullable<typeof searchProps.current>["onResultSelect"]>
     >[0]),
   );
   expect(container.querySelector("[aria-label='Cancel region search']")).toBe(editor);
