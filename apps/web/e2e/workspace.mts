@@ -62,12 +62,11 @@ export async function createSession(page: Page, name: string) {
   await expect(page.getByText("All changes saved")).toBeVisible();
 }
 
-/** Choose the matching coordinate suggestion, then submit it. */
+/** Picking a suggestion navigates immediately. */
 export async function goToRegion(page: Page, coordinates: string) {
   const region = page.getByRole("group", { name: "Region", exact: true });
   await region.getByRole("button", { name: /^Edit region/ }).click();
   await region.getByRole("combobox").fill(coordinates);
   await page.getByRole("option").filter({ hasText: coordinates }).click();
-  await region.getByRole("button", { name: "Go to search result" }).click();
   await expect(region.getByRole("button", { name: `Edit region ${coordinates}` })).toBeVisible();
 }
