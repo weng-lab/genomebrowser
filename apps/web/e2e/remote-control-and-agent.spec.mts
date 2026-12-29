@@ -89,6 +89,13 @@ test("a remote client adds a track and the user chooses whether to download its 
     expect(added.structuredContent).toMatchObject({
       tracks: [{ title: "Coverage", type: "bigwig" }],
     });
+    // The next tool reads from the database, even while the tab is still rendering.
+    const saved = await client.callTool({ name: "list_tracks", arguments: { sessionId } });
+    expect(saved.structuredContent).toMatchObject({
+      tracks: expect.arrayContaining([
+        expect.objectContaining({ title: "Coverage", type: "bigwig" }),
+      ]),
+    });
     await expect(page.getByText("-4.5", { exact: true })).toBeVisible();
 
     const downloads: string[] = [];
@@ -107,6 +114,42 @@ test("a remote client adds a track and the user chooses whether to download its 
     await client.close();
   }
 });
+
+test(
+  "a remote client learns when the server cannot save a track the tab just added",
+  { tag: "@oversized-save" },
+  async ({ page }) => {
+    await createSession(page, "Save limit");
+    await page.getByRole("button", { name: "AI Assist" }).click();
+    await expect(page.getByText(/^Connected\. MCP tools/)).toBeVisible();
+    const { client, sessionId } = await connect(page);
+    try {
+      // Grow the wire payload past 1 MB with JSON whitespace. The real session
+      // route decides whether to reject the write and the tab reports the result.
+      await page.route(`/api/sessions/${sessionId}`, async (route, request) => {
+        if (request.method() !== "PATCH") return route.continue();
+        await route.continue({ postData: request.postData()!.padEnd(1_000_001) });
+      });
+      const added = await client.callTool({
+        name: "add_tracks_from_urls",
+        arguments: {
+          sessionId,
+          tracks: [{ url: "https://data.example.test/signal.bw", title: "Unsent" }],
+        },
+      });
+      expect(added).toMatchObject({
+        isError: true,
+        content: [{ text: expect.stringMatching(/^NOT_SAVED:.*1 MB/) }],
+      });
+      const saved = await client.callTool({ name: "list_tracks", arguments: { sessionId } });
+      expect(saved.structuredContent).toMatchObject({
+        tracks: expect.not.arrayContaining([expect.objectContaining({ title: "Unsent" })]),
+      });
+    } finally {
+      await client.close();
+    }
+  },
+);
 
 async function connect(page: Page) {
   const sessionId = new URL(page.url()).pathname.split("/").pop();

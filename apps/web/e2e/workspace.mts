@@ -38,6 +38,12 @@ export const test = base.extend({
         /\/api\/sessions\/[^/]+\/commands\?tab=/.test(url)
       )
         return;
+      if (
+        info.tags.includes("@oversized-save") &&
+        text.endsWith("400 (Bad Request)") &&
+        /\/api\/sessions\/[^/]+$/.test(url)
+      )
+        return;
       errors.push(text);
     });
     await offline(context);
