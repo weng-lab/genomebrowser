@@ -108,3 +108,52 @@ it("starts the automatic scales at zero so the lowest visible value keeps its he
   const cpg = view.content.querySelector('path[fill="#648bd8"]');
   expect(cpg?.getAttribute("d")).toMatch(/ 10(\.0+)? /);
 });
+
+it("draws no depth line across a viewport with no depth records", async () => {
+  const region = { chromosome: "chr1", start: 0, end: 300 };
+  const record = (start: number, value: number) => ({
+    kind: "value" as const,
+    chromosome: "chr1",
+    start,
+    end: start + 1,
+    value,
+  });
+  const view = await mountTrack({
+    module: methylCModule,
+    track: {
+      base: { id: "methylc", title: "MethylC", height: 100 },
+      config: {
+        urls: {
+          plusStrand: {
+            cpg: { url: "" },
+            chg: { url: "" },
+            chh: { url: "" },
+            depth: { url: "https://example.org/plus-depth.bw" },
+          },
+          minusStrand: {
+            cpg: { url: "" },
+            chg: { url: "" },
+            chh: { url: "" },
+            depth: { url: "https://example.org/minus-depth.bw" },
+          },
+        },
+      },
+    },
+    // Depth flanks the viewport on both sides but has nothing inside it, on either strand.
+    data: [
+      [],
+      [],
+      [],
+      [record(90, 70), record(220, 371)],
+      [],
+      [],
+      [],
+      [record(80, 20), record(230, 40)],
+    ],
+    region,
+    visibleRegion: { ...region, start: 100, end: 200 },
+    width: 300,
+  });
+
+  expect(view.content.querySelector('path[stroke="#525252"]')).toBeNull();
+});

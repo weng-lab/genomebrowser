@@ -38,6 +38,12 @@ export function SplitMethylC({
   );
   const effectiveRange = config.range || methylRange;
   const depthRange = useMemo(() => getMethylCRange([visible[3], visible[7]]), [visible]);
+  // The depth line joins points across gaps, so with nothing on screen it would draw a line
+  // between two off-screen points, clamped to the empty-view fallback scale.
+  const depthVisible = useMemo(
+    () => [visible[3], visible[7]].map((channel) => channel.some((point) => point.max !== null)),
+    [visible],
+  );
   const signals = useMemo(
     () => ({
       cpgPlus: generateSignal2(
@@ -51,7 +57,9 @@ export function SplitMethylC({
       ),
       chgPlus: generateSignal2(rendered[1], half, config.colors.chg, false, effectiveRange),
       chhPlus: generateSignal2(rendered[2], half, config.colors.chh, false, effectiveRange),
-      depthPlus: generateLineGraph(rendered[3], half, config.colors.depth, false, depthRange),
+      depthPlus: depthVisible[0]
+        ? generateLineGraph(rendered[3], half, config.colors.depth, false, depthRange)
+        : null,
       cpgMinus: generateSignal2(
         rendered[4],
         half,
@@ -63,9 +71,19 @@ export function SplitMethylC({
       ),
       chgMinus: generateSignal2(rendered[5], half, config.colors.chg, true, effectiveRange),
       chhMinus: generateSignal2(rendered[6], half, config.colors.chh, true, effectiveRange),
-      depthMinus: generateLineGraph(rendered[7], half, config.colors.depth, true, depthRange),
+      depthMinus: depthVisible[1]
+        ? generateLineGraph(rendered[7], half, config.colors.depth, true, depthRange)
+        : null,
     }),
-    [config.colors, config.maskCpgByCoverage, depthRange, effectiveRange, half, rendered],
+    [
+      config.colors,
+      config.maskCpgByCoverage,
+      depthRange,
+      depthVisible,
+      effectiveRange,
+      half,
+      rendered,
+    ],
   );
   const showRows = useMemo<MethylCShowRows>(
     () => ({
