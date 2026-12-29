@@ -123,6 +123,24 @@ try {
     Math.abs(geometry.height - 80) < 0.001,
     "Offscreen outliers must not flatten visible letters",
   );
+  // Drag before resizing queues a refetch. At 100 bases per 1,000 pixels, a
+  // 50-pixel drag moves the window five bases. Drag back from empty title space.
+  const title = page.getByRole("region", { name: "Dynseq" }).getByText("Signal (full)");
+  const dragTitle = async (offset, distance) => {
+    await title.hover();
+    const box = await title.boundingBox();
+    const x = box.x + box.width / 2 + offset;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + distance, y, { steps: 5 });
+    await page.mouse.up();
+  };
+  await dragTitle(0, -50);
+  await page.getByText("195:295", { exact: true }).waitFor();
+  await dragTitle(-150, 50);
+  await page.getByText("190:290", { exact: true }).waitFor();
+
   await click("Clamp");
   await click("Hide letters");
   await letters(false);
@@ -147,23 +165,6 @@ try {
     sequenceRequests,
     "Resizing must reuse the loaded reference window",
   );
-  // The 100 bases now span 1,000 plot pixels. Dragging the title 50 pixels
-  // left moves the window five bases right. Drag back from empty title space.
-  const title = page.getByRole("region", { name: "Dynseq" }).getByText("Signal (full)");
-  const dragTitle = async (offset, distance) => {
-    const box = await title.boundingBox();
-    const x = box.x + box.width / 2 + offset;
-    const y = box.y + box.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + distance, y, { steps: 5 });
-    await page.mouse.up();
-  };
-  await dragTitle(0, -50);
-  await page.getByText("195:295", { exact: true }).waitFor();
-  await dragTitle(-150, 50);
-  await page.getByText("190:290", { exact: true }).waitFor();
-
   await click("Negative");
   await page.getByText("450:550").first().waitFor({ state: "visible" });
   await page.waitForFunction((selector) => {

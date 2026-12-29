@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { readerFixture, serveRanges } from "../fixtures/rangeHost";
 import { mountTrack } from "../mountTrack";
 import { button, enter, field, typeInto } from "../settings/fields";
+import { hostSettings } from "../settings/hostSettings";
 
 const strand = (side: string) => ({
   cpg: { url: `https://example.test/${side}-cpg.bw` },
@@ -27,7 +28,7 @@ async function openMethylation(source: "host" | "user") {
   });
   const dialog = await view.openSettings();
   const config = () => methylCModule.validate(view.trackStore.getState().getTrack("methyl")).config;
-  return { view, dialog, config, input: (name: string) => field(dialog, name) };
+  return { dialog, config, input: (name: string) => field(dialog, name) };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -47,19 +48,28 @@ it("locks the host's eight files while preserving independent changes to the dis
   expect(config().maskCpgByCoverage).toBe(false);
 });
 
-it("edits one channel after an undo without reapplying the discarded file", async () => {
+it("edits one channel without replaying a discarded file when the host restores the original config", async () => {
   const file = readerFixture("bigwig/basic.bw");
   serveRanges(() => file);
-  const { view, config, input } = await openMethylation("user");
+  const original = methylCModule.create({
+    base: { id: "methyl", title: "Methylation" },
+    config: { urls },
+  });
+  let saved = original.config.urls;
+  const { container, show } = hostSettings(methylCModule.settingsComponent!, (update) => {
+    if (update.config?.urls) saved = update.config.urls;
+    return { ok: true };
+  });
   const first = "https://example.test/first.bw";
   const second = "https://example.test/second.bw";
-  await enter(input("Plus-strand CpG URL"), first);
-  await vi.waitFor(() => expect(config().urls.plusStrand.cpg.url).toBe(first));
-
-  await view.update({ config: { urls } });
-  await enter(input("Plus-strand CHG URL"), second);
-  await vi.waitFor(() => expect(config().urls.plusStrand.chg.url).toBe(second));
-  expect(config().urls).toEqual({
+  show(original);
+  await enter(field(container, "Plus-strand CpG URL"), first);
+  await vi.waitFor(() => expect(saved.plusStrand.cpg.url).toBe(first));
+  show({ ...original, config: { ...original.config, urls: saved } });
+  show(original);
+  await enter(field(container, "Plus-strand CHG URL"), second);
+  await vi.waitFor(() => expect(saved.plusStrand.chg.url).toBe(second));
+  expect(saved).toEqual({
     ...urls,
     plusStrand: { ...urls.plusStrand, chg: { url: second } },
   });

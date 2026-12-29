@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { bulkBedModule } from "@weng-lab/genomebrowser-tracks/bulkbed";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { singleRecordBigBed } from "../fixtures/bigBed";
 import { serveRanges } from "../fixtures/rangeHost";
 import { mountTrack } from "../mountTrack";
 import { button, enter, field, typeInto } from "../settings/fields";
+import { hostSettings } from "../settings/hostSettings";
 
 const datasets = [
   { name: "Dataset A", url: "DATASET_A_URL" },
@@ -60,16 +60,21 @@ it("locks hosted files without locking dataset names or spacing", async () => {
   });
 });
 
-it("edits a file after undo without replaying a discarded name or replacing its neighbor", async () => {
+it("edits a file without replaying a discarded name when the host restores the original datasets", async () => {
   serveRanges(() => bed9);
-  const { view, input, stored } = await openDatasets();
-  await enter(input(1, "Name"), "Discard this");
-  expect(stored().datasets[0].name).toBe("Discard this");
-  await view.update({ config: { datasets } });
-  await enter(input(1, "URL"), url);
-  await vi.waitFor(() =>
-    expect(stored().datasets).toEqual([{ name: "Dataset A", url }, datasets[1]]),
-  );
+  const original = bulkBedModule.create({ base, config });
+  let saved = original.config.datasets;
+  const { container, show } = hostSettings(bulkBedModule.settingsComponent!, (update) => {
+    if (update.config?.datasets) saved = update.config.datasets;
+    return { ok: true };
+  });
+  show(original);
+  await enter(field(row(container, 1), "Name"), "Discard this");
+  expect(saved[0].name).toBe("Discard this");
+  show({ ...original, config: { ...original.config, datasets: saved } });
+  show(original);
+  await enter(field(row(container, 1), "URL"), url);
+  await vi.waitFor(() => expect(saved).toEqual([{ name: "Dataset A", url }, datasets[1]]));
 });
 
 it("keeps a draft on its dataset across a reorder and a settings update", async () => {
@@ -166,29 +171,14 @@ it.each(["open", "closed"])(
   },
 );
 
-// A host can refuse an otherwise valid change. Exercise that public callback directly.
-it("keeps rejected drafts editable until the host switches tracks", async ({ onTestFinished }) => {
+it("keeps rejected drafts editable until the host switches tracks", async () => {
   serveRanges(() => bed9);
-  const Settings = bulkBedModule.settingsComponent!;
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  onTestFinished(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-  const show = (id: string) =>
-    act(() =>
-      root.render(
-        <Settings
-          displayOptions={["full"]}
-          track={bulkBedModule.create({ base: { ...base, id }, config })}
-          updateTrack={() => ({ ok: false, code: "INVALID_TRACK", error: "Update rejected" })}
-          updateTracksOfType={() => ({ ok: true })}
-        />,
-      ),
-    );
-  show("original");
+  const { container, show } = hostSettings(bulkBedModule.settingsComponent!, () => ({
+    ok: false,
+    code: "INVALID_TRACK",
+    error: "Update rejected",
+  }));
+  show(bulkBedModule.create({ base, config }));
   act(() => button(container, "Remove dataset 1").click());
   expect(field(row(container, 1), "Name").value).toBe("Dataset A");
   act(() => button(container, "Add dataset").click());
@@ -198,6 +188,6 @@ it("keeps rejected drafts editable until the host switches tracks", async ({ onT
   await enter(field(row(container, 1), "Name"), "Edited");
   expect(row(container, 1).textContent).toContain("Update rejected");
   expect(field(row(container, 1), "Name").value).toBe("Edited");
-  show("replacement");
+  show(bulkBedModule.create({ base: { ...base, id: "replacement" }, config }));
   expect(field(row(container, 1), "Name").value).toBe("Dataset A");
 });
