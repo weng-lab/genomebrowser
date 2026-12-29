@@ -64,3 +64,49 @@ test("the host receives the selected BAM read and the track fits each display", 
   await expect(page.locator('[data-bam-section="junctions"]')).toBeAttached();
   await expect.poll(height).toBe(100 + 4 + 48);
 });
+
+test("filtering a hovered splice junction clears its tooltip and keeps the other strand", async ({
+  page,
+}) => {
+  const host = await mount(page, {
+    region: region(1000, 1500),
+    tracks: [
+      {
+        type: "bam",
+        base: { id: "bam", title: "Reads", display: "pack" },
+        config: {
+          url: file("reads.bam"),
+          indexUrl: file("reads.bam.bai"),
+          junctions: { show: true, showCounts: false },
+        },
+      },
+    ],
+  });
+  const junction = page.locator('[data-junction-group="1130-1170"]');
+  const tooltip = page.getByRole("tooltip");
+  const hoverArc = async (strand: "+" | "-") => {
+    const arc = junction.locator(`[data-strand="${strand}"]`);
+    // The curve peaks at the top center of its box. The center is empty.
+    const [x, y] = await arc.evaluate((node) => {
+      const { left, top, width } = node.getBoundingClientRect();
+      return [left + width / 2, top];
+    });
+    await page.mouse.move(x, y);
+  };
+  await hoverArc("-");
+  await expect(tooltip).toContainText("- (reverse)");
+  await expect(tooltip).toContainText(/1 alignment/);
+
+  // Keep the pointer still while the host filters out the reverse strand.
+  await host.evaluate(({ tracks }) =>
+    tracks.getState().updateTrack("bam", {
+      config: { junctions: { show: true, showCounts: false, minimumSupport: 2 } },
+    }),
+  );
+  await expect(junction.locator('[data-strand="-"]')).toHaveCount(0);
+  await expect(junction.locator('[data-strand="+"]')).toBeVisible();
+  await expect(tooltip).toBeHidden();
+  await hoverArc("+");
+  await expect(tooltip).toContainText("+ (forward)");
+  await expect(tooltip).toContainText("2 alignments");
+});
