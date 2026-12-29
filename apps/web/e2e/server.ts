@@ -3,7 +3,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
-import { freePort, startScriptedEve } from "../test/scriptedEve.ts";
+import { freePort, startScriptedEve, stopServer } from "../test/scriptedEve.ts";
 import { postgresUrl, redisUrl } from "./services.mts";
 
 const port = process.argv[2] ?? String(await freePort("localhost"));
@@ -47,9 +47,13 @@ try {
       },
     },
   );
-  lifetime.signal.addEventListener("abort", () => next?.kill());
-  const exited = once(next, "exit");
-  while (next.exitCode === null && next.signalCode === null && !lifetime.signal.aborted) {
+  // Stop the whole workspace when either server exits, including during startup.
+  const stopped = Promise.race([
+    once(lifetime.signal, "abort").then(() => 0),
+    once(next, "exit").then(([code]) => code ?? 1),
+    eve.exited.then(() => 1),
+  ]).finally(() => lifetime.abort());
+  while (!lifetime.signal.aborted) {
     const response = await fetch(`${origin}/browser`, {
       redirect: "manual",
       signal: lifetime.signal,
@@ -62,9 +66,7 @@ try {
     }
     await delay(200);
   }
-  const [code] = await exited;
-  process.exitCode = code ?? 0;
+  process.exitCode = await stopped;
 } finally {
-  next?.kill();
-  await Promise.all([eve?.close(), database.drop()]);
+  await Promise.all([stopServer(next), eve?.close(), database.drop()]);
 }

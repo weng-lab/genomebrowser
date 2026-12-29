@@ -2,6 +2,7 @@
 
 import { setTestPathname } from "./workspaceFixture";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
+import { useParams } from "next/navigation";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import WorkspaceLayout from "../app/(workspace)/layout";
@@ -13,7 +14,7 @@ import { snapshot } from "../features/sessions/storeSnapshot";
 import { controlSessionRequests, type SessionRequests } from "./sessionRequests";
 
 // Render budgets need the mounted subscribers and precise control of the save acknowledgement.
-// Use one fixed route and a ruler-only session so no reader, navigation or data-grid mocks are needed.
+// A ruler-only session keeps track readers out of the measurement.
 vi.mock("@clerk/nextjs", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: "user_alice" }),
   useClerk: () => ({}),
@@ -38,14 +39,21 @@ function RemoteControlReader() {
   return <p>{useRemoteControl().preference.enabled ? "Enabled" : "Disabled"}</p>;
 }
 
+function BrowserRoute() {
+  const { sessionId } = useParams<{ sessionId?: string }>();
+  return (
+    <BrowserPage>
+      <BrowserSessionView key={sessionId} sessionId={sessionId} />
+    </BrowserPage>
+  );
+}
+
 async function mount(sessionId?: string) {
   setTestPathname(sessionId ? `/browser/${sessionId}` : "/browser");
   mounted = await renderWithProbe(
     <WorkspaceLayout>
-      <BrowserPage>
-        <BrowserSessionView sessionId={sessionId} />
-        <RemoteControlReader />
-      </BrowserPage>
+      <BrowserRoute />
+      <RemoteControlReader />
     </WorkspaceLayout>,
   );
   if (sessionId) await vi.waitFor(() => expect(heading()).toBe("Alpha"));
@@ -181,16 +189,16 @@ it("budgets the session menu when another session is deleted", async () => {
 });
 
 // The new URL mounts its page, still showing the open session; opening then swaps the stores.
-// Stay on one page. The store update commits once, without a second render from a route remount.
 it("budgets session readers when the open session changes", async () => {
   const a = server.add("Alpha", defaults());
-  server.add("Beta", defaults());
+  const b = server.add("Beta", defaults());
   const probe = await mount(a);
   await openSessions();
   const report = await probe.measure(async () => {
     link("Beta")!.click();
     await vi.waitFor(() => expect(heading()).toBe("Beta"));
   });
+  expect(window.location.pathname).toBe(`/browser/${b}`);
   expect(
     report.pick(
       "SessionSwitcher",
@@ -201,8 +209,8 @@ it("budgets session readers when the open session changes", async () => {
     ),
   ).toMatchInlineSnapshot(`
     {
-      "BrowserSessionView": 1,
-      "BrowserView": 1,
+      "BrowserSessionView": 2,
+      "BrowserView": 2,
       "RemoteControlReader": 0,
       "SessionSwitcher": 1,
       "SessionTitle": 2,
@@ -245,7 +253,7 @@ it("budgets the agent panel while a session hands off its connection", async () 
     },
   );
   const id = server.add("Alpha", defaults());
-  server.add("Beta", defaults());
+  const b = server.add("Beta", defaults());
   const probe = await mount(id);
   await vi.waitFor(() => expect(connections).toHaveLength(1));
   act(() => connections[0].onopen());
@@ -255,12 +263,13 @@ it("budgets the agent panel while a session hands off its connection", async () 
     await vi.waitFor(() => expect(connections).toHaveLength(2));
     act(() => connections[1].onopen());
   });
+  expect(window.location.pathname).toBe(`/browser/${b}`);
   expect(report.pick("RemoteControlProvider", "AgentPanel", "BrowserSessionView", "BrowserView"))
     .toMatchInlineSnapshot(`
       {
-        "AgentPanel": 3,
-        "BrowserSessionView": 1,
-        "BrowserView": 1,
+        "AgentPanel": 4,
+        "BrowserSessionView": 2,
+        "BrowserView": 2,
         "RemoteControlProvider": 3,
       }
     `);
