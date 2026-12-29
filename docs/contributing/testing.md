@@ -23,7 +23,7 @@ Follow [saved regions](../../apps/web/e2e/saved-regions.spec.mts). Start with th
 
 Run `pnpm web test:e2e saved-regions` to focus that file. Use [verify-web](../../.agents/skills/verify-web/SKILL.md) to explore nearby cases and inspect layout. Keep the journey short. Put input combinations and protocol edge cases in focused tests. Avoid rebuilding the workspace in jsdom, intercepting app routes to return the desired result, and waiting a fixed number of milliseconds.
 
-If a layout would be hard to judge from the asserted values, call `await captureJourney(page, "saved-regions")` with a unique name after the visible result settles. Use only synthetic data. The [visual review](verify.md#review-a-browser-journey) is advisory. Keep the assertion that proves the behavior.
+If a layout would be hard to judge from the asserted values, call `await captureJourney(page, "saved-regions")` with a unique name after the visible result settles. Use only synthetic data. Keep the assertion that proves the behavior and use the [screenshot](verify.md#review-a-browser-journey) for manual inspection.
 
 ## The two-edit check
 

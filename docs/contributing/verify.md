@@ -18,7 +18,7 @@ Editing a library README or Markdown under its `docs/` still runs formatting and
 
 Open the `web-journeys` artifact on a successful pull request run or look under `apps/web/test-results/` after `pnpm web test:e2e`. Inspect the named PNGs at full size for clipped labels, overlaps and obscured controls. CI keeps them for seven days. A failed run has a separate `web-test-results` artifact with traces.
 
-On same-repository pull requests outside drafts and Dependabot, an advisory job sends up to ten of these synthetic screenshots to the existing AI Gateway and puts its observations in the Actions run summary. **Verify** runs independently. Check any finding against the image and reproduce it with [verify-web](../../.agents/skills/verify-web/SKILL.md) before changing code.
+Review the screenshots manually. If you spot a problem, reproduce it with [verify-web](../../.agents/skills/verify-web/SKILL.md) before changing code.
 
 ## Evidence
 

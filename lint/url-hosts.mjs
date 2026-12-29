@@ -54,7 +54,6 @@ export const knownHosts = new Set([
   "zustand.docs.pmnd.rs",
   "models.opencode.ai",
   "vercel.com",
-  "ai-gateway.vercel.sh",
   "oidc.vercel.com",
   "openapi.vercel.sh",
   "docs.cloud.google.com",
