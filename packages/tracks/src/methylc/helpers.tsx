@@ -13,10 +13,12 @@ export function condenseMethylCChannels(data: MethylCData, region: GenomicRegion
     channel.length > 0 ? condenseSignalRecords(channel, region, width) : [],
   );
 }
+/** Methylation fractions and read depth start at zero, so the lowest visible value keeps its height. */
 export function getMethylCRange(channels: SignalPoint[][]): YRange {
-  const { min, max } = signalExtent(channels);
-  if (min === max) return { min: Math.min(0, min), max: max === 0 ? 1 : max };
-  return { min, max };
+  const extent = signalExtent(channels);
+  const min = Math.min(0, extent.min);
+  const max = Math.max(0, extent.max);
+  return min < max ? { min, max } : { min: 0, max: 1 };
 }
 function normalize(point: SignalPoint, range: YRange, height: number, inverted: boolean) {
   const normalized = signalIntensity(point.max ?? range.min, range);

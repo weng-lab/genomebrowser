@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import IconButton from "@mui/material/IconButton";
+import IconButton, { type IconButtonProps } from "@mui/material/IconButton";
 import Popover from "@mui/material/Popover";
 import Stack from "@mui/material/Stack";
 import { ControlTooltip } from "./ControlTooltip";
@@ -10,6 +10,33 @@ export type ControlAction = {
   disabled?: boolean;
   run: () => void;
 };
+
+/**
+ * An icon button that can draw inside an SVG `foreignObject`. WebKit paints HTML there without
+ * the SVG transforms above it once the HTML gets its own layer, so in Safari a button with
+ * MUI's `position: relative` or its absolutely placed ripple draws at the top of the SVG or not
+ * at all. This one stays static, has no ripple, and shows keyboard focus with an outline. Keep
+ * other HTML in a `foreignObject` free of positioning, transforms, and opacity for the same reason.
+ */
+export function ControlButton({ sx, ...props }: IconButtonProps) {
+  return (
+    <IconButton
+      {...props}
+      disableRipple
+      sx={[
+        {
+          position: "static",
+          "&.Mui-focusVisible": {
+            outline: "2px solid",
+            outlineColor: "primary.main",
+            outlineOffset: -2,
+          },
+        },
+        ...(Array.isArray(sx) ? sx : [sx]),
+      ]}
+    />
+  );
+}
 
 /** Shared presentation for track and track-set commands; their stores own mutations. */
 export function ControlActions({
@@ -26,7 +53,7 @@ export function ControlActions({
       {actions.map((action) => (
         <ControlTooltip key={action.label} title={action.label} placement="right">
           <span>
-            <IconButton
+            <ControlButton
               size="small"
               aria-label={action.label}
               disabled={action.disabled}
@@ -34,7 +61,7 @@ export function ControlActions({
               sx={{ width: size, height: size, p: 0.25 }}
             >
               {action.icon}
-            </IconButton>
+            </ControlButton>
           </span>
         </ControlTooltip>
       ))}
