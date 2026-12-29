@@ -1,10 +1,19 @@
-import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
+import {
+  createPrivateKey,
+  createPublicKey,
+  generateKeyPairSync,
+  sign,
+  type KeyObject,
+} from "node:crypto";
 
 const frontendApi = "clerk.example.test";
 
 /** Only the public key reaches Next. The real proxy and auth() verify each request. */
-export function testClerk() {
-  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+export function testClerk(signingKey?: string) {
+  const privateKey = signingKey
+    ? createPrivateKey(signingKey)
+    : generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
+  const publicKey = createPublicKey(privateKey);
   return {
     privateKey,
     env: {
@@ -25,7 +34,8 @@ export function sessionToken(userId: string, key: KeyObject | string, azp?: stri
     iss: `https://${frontendApi}`,
     iat: now,
     nbf: now - 5,
-    exp: now + 3600,
+    // The offline Clerk client can't refresh a token during a long verify-web session.
+    exp: now + 24 * 60 * 60,
     azp,
   };
   const content = `${encode({ alg: "RS256", typ: "JWT" })}.${encode(claims)}`;

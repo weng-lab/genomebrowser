@@ -13,7 +13,7 @@ test("dragging the title text or its empty space pans the same genomic distance"
 }) => {
   const host = await mount(page, { region: region(190, 290), tracks: [dynseq()] });
   const title = page.getByText("Sequence (full)");
-  const drag = async (offset: number, distance: number) => {
+  const drag = async (offset: number, distance: number, interrupt?: string) => {
     await title.hover();
     const box = (await title.boundingBox())!;
     const x = box.x + box.width / 2 + offset;
@@ -21,10 +21,19 @@ test("dragging the title text or its empty space pans the same genomic distance"
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + distance, y, { steps: 5 });
+    if (interrupt) {
+      await expect(title).toHaveCSS("cursor", "grabbing");
+      await title.dispatchEvent(interrupt, { pointerId: 1 });
+      await expect(title).toHaveCSS("cursor", "grab");
+    }
     await page.mouse.up();
   };
   // 100 bases span the default 1,000 px plot.
   const current = () => host.evaluate(({ browser }) => browser.getState().region);
+  for (const interrupt of ["pointercancel", "lostpointercapture"]) {
+    await drag(-150, -50, interrupt);
+    expect(await current()).toEqual(region(190, 290));
+  }
   await drag(0, -50);
   await expect.poll(current).toEqual(region(195, 295));
   await drag(-150, 50);
