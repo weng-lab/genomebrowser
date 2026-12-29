@@ -2,7 +2,6 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 import Box from "@mui/material/Box";
 import Divider from "@mui/material/Divider";
-import IconButton from "@mui/material/IconButton";
 import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -22,7 +21,7 @@ import {
 import { getTrackSetMovement } from "../state/trackPlacement";
 import { useTrackDrag } from "./reorder/trackDragContext";
 import { TRACK_SET_GUTTER_WIDTH, type TrackSetLayout } from "./layout/trackLayout";
-import { ControlActionsPopover, type ControlAction } from "./ControlActions";
+import { ControlActionsPopover, ControlButton, type ControlAction } from "./ControlActions";
 import { SettingsIcon, MoveUpIcon, MoveDownIcon } from "./frame/icons";
 import type { TrackMutationResult } from "../../modules/types";
 
@@ -197,7 +196,7 @@ function TrackSetControl({
         }}
         style={{ touchAction: trackSet.visible && !busy && !pinned ? "none" : "auto" }}
       >
-        <IconButton
+        <ControlButton
           size="small"
           aria-label={
             trackSet.visible
@@ -231,7 +230,7 @@ function TrackSetControl({
               <path d="M5 6L11 12L5 18" fill="none" stroke="currentColor" strokeWidth={1.5} />
             )}
           </svg>
-        </IconButton>
+        </ControlButton>
       </foreignObject>
     </ControlTooltip>
   );

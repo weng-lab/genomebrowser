@@ -42,7 +42,7 @@ for (const type of ["bigwig", "bigbed"] as const) {
 
     await enter(page, "URL", replacement);
     await expect.poll(source).toBe(replacement);
-    await ready(page);
+    await ready(page, host);
     await close.click();
     await move(signal ? 15 : 300);
     await expect(tooltip.locator("text")).toHaveText(
@@ -80,7 +80,7 @@ test("a late MethylC source check preserves changes made after reopening setting
     await expect
       .poll(urls)
       .toMatchObject({ plusStrand: { cpg: { url: "" } }, minusStrand: { depth: { url: fast } } });
-    await ready(page);
+    await ready(page, host);
   } finally {
     release();
   }

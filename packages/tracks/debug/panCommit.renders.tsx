@@ -219,6 +219,7 @@ async function measurePanCommit() {
 
 describe("pan commit inside loaded data", () => {
   it("measures renders and DOM mutations after panning", async () => {
+    // MethylC scales to the visible region. This pan leaves its scale unchanged.
     const result = await measurePanCommit();
 
     console.log({ renders: result.renders, mutations: result.mutations });

@@ -1,9 +1,13 @@
 import { useShallow } from "zustand/react/shallow";
 import { memo, useRef, useState } from "react";
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
 import { ControlTooltip } from "../ControlTooltip";
-import { ControlActions, ControlActionsPopover, type ControlAction } from "../ControlActions";
+import {
+  ControlActions,
+  ControlActionsPopover,
+  ControlButton,
+  type ControlAction,
+} from "../ControlActions";
 import { useTrackDrag } from "../reorder/trackDragContext";
 import type { DrawnTrack } from "../../../modules/types";
 import { findTrackSet, isTrackPinned, getTrackBlocks } from "../../state/trackSets";
@@ -138,7 +142,7 @@ export const TrackControls = memo(function TrackControls({
               disabled={Boolean(anchor)}
               placement="right"
             >
-              <IconButton
+              <ControlButton
                 size="small"
                 aria-label={`Actions for track ${track.base.title}`}
                 aria-haspopup="dialog"
@@ -153,7 +157,7 @@ export const TrackControls = memo(function TrackControls({
                   <circle cx={12} cy={12} r={1.5} />
                   <circle cx={12} cy={19} r={1.5} />
                 </svg>
-              </IconButton>
+              </ControlButton>
             </ControlTooltip>
           ) : (
             <ControlActions

@@ -11,7 +11,7 @@ Editing a library README or Markdown under its `docs/` still runs formatting and
 `pnpm verify` skips (run when touching those areas, and note any unrun check briefly in the PR's **Risk** section):
 
 - Web DB, Redis relay, and MCP integration tests without test servers (see [apps/web/README.md](../../apps/web/README.md#tests); CI runs them).
-- Browser journeys run separately with `pnpm web test:e2e` and `pnpm tracks test:e2e`.
+- For track rendering or interactions, run `pnpm tracks test:e2e` with [Chromium and local fixtures](../../packages/tracks/test/browser/). For workspace flows, run `pnpm web test:e2e` with the [local services](../../apps/web/README.md#browser-journeys). CI runs both in the web job.
 - Rust converter tests: `cargo test --manifest-path tools/gtf-to-big-gene-pred-plus/Cargo.toml --locked`.
 
 ## Review a browser journey
