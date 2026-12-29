@@ -1,5 +1,25 @@
 import { act } from "react";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
+
+/**
+ * Wait for a rendered change, including debounced saves. React flushes effects as act closes,
+ * so check the result between acts. Advancing timers outside act leaves grid updates pending.
+ */
+export async function waitForUi<T>(check: () => T): Promise<T> {
+  const start = performance.now();
+  const interval = 50;
+  for (let elapsed = 0; ; elapsed += interval) {
+    try {
+      return check();
+    } catch (error) {
+      if ((vi.isFakeTimers() ? elapsed : performance.now() - start) >= 4000) throw error;
+    }
+    await act(async () => {
+      if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(interval);
+      else await new Promise((resolve) => setTimeout(resolve, interval));
+    });
+  }
+}
 
 export async function click(element: Element | null | undefined) {
   expect(element).toBeTruthy();
