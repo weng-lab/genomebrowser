@@ -5,6 +5,7 @@ Open **Collections** in the rail to browse the **Tracks and collections** tree. 
 ## What to check
 
 - Check that Add tracks cards match the Collections icons (inbox for My custom tracks, star for Default tracks, layers for other collections, outlined when empty).
+- Narrow the **Selection** toolbar until the action labels collapse to icons. Hover or focus an icon to see its name immediately. Only the hovered icon should show a tooltip, including disabled actions, and clicking should dismiss it.
 - **My custom tracks** receives custom files by default. **Default tracks** supplies copies for new sessions in that assembly. These built-in collections cannot be deleted or renamed. Compare a new session with one created before an edit.
 - **Add collection** starts empty. A row menu or a selection can copy to **New collection…**. Try copying from the Library and moving between personal collections. Check that a copy leaves the source intact.
 - Use the **In session** column, the selection bar or an **Add tracks** card. Compare adding a track, removing it, undoing, and switching versions of one file. A collection edit can leave a different version in the session. Check both versions after reload before deciding which to keep.

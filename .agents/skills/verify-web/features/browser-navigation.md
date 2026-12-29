@@ -1,9 +1,10 @@
 # Browser navigation and image export
 
-Open a session in **Browser**. The coordinate button opens region search. Choose a suggestion, then use **Go to search result** or Enter. Use **Copy current region** to check the displayed locus. Pan and zoom magnitudes sit between the toolbar buttons.
+Open a session in **Browser**. Click the coordinates to search. Type a range and press Enter or click **Go to search result**. Picking a suggestion navigates immediately. Use **Copy current region** to check the displayed locus. Pan and zoom magnitudes sit between the toolbar buttons.
 
 ## Regions and tracks
 
+- Try `chrx:101-200` on hg38, then a malformed range like `chr12:1,2-500`. Check that the first goes to chrX and the second keeps the text and error in the box. For a name, wait for suggestions before using Enter or **Go to search result** to pick the top match. Reload to check the saved region.
 - Compare the ruler, label, copied coordinates and underlying tracks after a pan, zoom or drag. Try a chromosome edge. The local session shows a Demo transcript and seven cCREs on chr12. Use SOX2 for gene search or the [sample files](add-tracks.md) on chr1.
 - Select a feature to open its details. Check keyboard activation where available. Move to another locus, change the data source or remove the track and look for stale details. Check that hints disappear on Escape, menu opening, scrolling and resize.
 - With live data, try a gene, rsID and cCRE accession. In a session containing dbSNP, try `rs429358` at `chr19:44,908,500-44,909,500`. ClinVar needs a session with that track. Compare wide-view density with individual variants and try more than one consequence filter. Report unavailable datasets explicitly.
