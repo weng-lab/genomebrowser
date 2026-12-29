@@ -103,6 +103,7 @@ jobs:
         run: ${{ matrix.command }}
 
       - name: Install Chromium
+        id: chromium
         if: matrix.services
         run: pnpm exec playwright install --with-deps --only-shell chromium
 
@@ -111,7 +112,7 @@ jobs:
         run: pnpm tracks test:e2e
 
       - name: Exercise the web workspace
-        if: matrix.services
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
         run: pnpm web test:e2e
 
       - name: Save browser failure traces and screenshots

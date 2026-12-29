@@ -13,14 +13,22 @@ test("a hidden group survives a reload and its bookmarks still navigate", async 
   await page.getByRole("button", { name: "Apply", exact: true }).click();
 
   await page.getByRole("button", { name: "Add group", exact: true }).click();
-  await page.getByRole("textbox", { name: "Group name" }).fill("Targets");
+  const groupName = page.getByRole("textbox", { name: "Group name" });
+  await groupName.fill("Draft");
   await page.getByRole("checkbox", { name: /Promoter/ }).check();
   await page.getByRole("checkbox", { name: /SOX2/ }).check();
   await page.getByRole("button", { name: "Create group" }).click();
+  await page.getByRole("button", { name: "Actions for group Draft" }).click();
+  await groupName.fill("Targets");
+  // Clearing the draft keeps the last nonblank name.
+  await groupName.fill(" ");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Hide highlights in Targets" }).click();
+  await page.getByRole("button", { name: /^Targets/, expanded: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
 
   await page.reload();
+  await page.getByRole("button", { name: /^Targets/, expanded: false }).click();
   await expect(page.getByRole("button", { name: "Show highlights in Targets" })).toBeVisible();
   const group = page.getByRole("list", { name: "Targets" });
   await expect(group.getByRole("button", { name: /^Promoter .*Hidden/ })).toBeVisible();
@@ -29,6 +37,21 @@ test("a hidden group survives a reload and its bookmarks still navigate", async 
   await expect(
     page.getByRole("button", { name: "Edit region chr3:181,711,925-181,714,436" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Show highlights in Targets" }).click();
+  await expect(group.getByRole("button", { name: /Hidden/ })).toHaveCount(0);
+  await expect(group.getByRole("button", { name: /^SOX2 chr3:/ })).toBeVisible();
+
+  // Moving out and ungrouping both keep the bookmarks and return focus to their actions.
+  const promoter = page.getByRole("button", { name: "Actions for region Promoter" });
+  await promoter.click();
+  await page.getByRole("menuitem", { name: "Remove from group" }).click();
+  await expect(promoter).toBeFocused();
+  await expect(group.getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: "Actions for group Targets" }).click();
+  await page.getByRole("menuitem", { name: "Ungroup" }).click();
+  await expect(group).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Actions for region SOX2" })).toBeFocused();
+  await expect(promoter).toBeVisible();
 });
 
 test("correct a reversed range and keep the bookmark until deletion is confirmed", async ({
@@ -61,4 +84,74 @@ test("correct a reversed range and keep the bookmark until deletion is confirmed
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.reload();
   await expect(page.getByText("No regions yet")).toBeVisible();
+});
+
+test("an older unnamed highlight can be renamed, recolored and moved", async ({ page }) => {
+  await createSession(page, "Older session");
+  // Older sessions can have an ID and a CSS color without a name or a matching swatch.
+  const region = { chromosome: "chr11", start: 5_280_600, end: 5_281_000 };
+  const id = new URL(page.url()).pathname.split("/").pop();
+  const saved = await page.request.patch(`/api/sessions/${id}`, {
+    data: {
+      clientId: crypto.randomUUID(),
+      saveId: crypto.randomUUID(),
+      patch: { browser: { highlights: [{ id: "HS2", region, color: "tomato", type: "filled" }] } },
+    },
+  });
+  await expect(saved).toBeOK();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "HS2 chr11:5,280,601-5,281,000" })).toBeVisible();
+  await page.getByRole("button", { name: "Actions for region HS2" }).click();
+  const colors = page.getByRole("radiogroup", { name: "Region color" });
+  await expect(colors).toBeVisible();
+  await expect(colors.getByRole("radio", { checked: true })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Region name" }).fill("Enhancer");
+  await colors.getByRole("radio", { name: "Red" }).click();
+  await page.getByRole("menuitem", { name: "Edit coordinates" }).click();
+  const edit = page.getByRole("form", { name: "Edit coordinates" });
+  await edit.getByRole("combobox").fill("chr11:501-800");
+  await edit.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Enhancer chr11:501-800" })).toBeVisible();
+  await page.getByRole("button", { name: "Actions for region Enhancer" }).click();
+  await expect(colors.getByRole("radio", { name: "Red" })).toBeChecked();
+});
+
+test("apply a group's color and keep keyboard focus on the next row after deletion", async ({
+  page,
+}) => {
+  await createSession(page, "Grouped bookmarks");
+  const actions = (name: string) => page.getByRole("button", { name: `Actions for ${name}` });
+  const choose = (name: string) => page.getByRole("menuitem", { name, exact: true }).click();
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole("button", { name: "Add region", exact: true }).click();
+    await page.getByRole("button", { name: "Add current region" }).click();
+  }
+  await page.getByRole("button", { name: "Add group", exact: true }).click();
+  await page.getByRole("textbox", { name: "Group name" }).fill("Targets");
+  await page.getByRole("radio", { name: "Green" }).click();
+  await expect(page.getByRole("checkbox", { name: "Apply color to all regions" })).toBeDisabled();
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByText("No regions in this group")).toBeVisible();
+
+  await actions("region Region 1").click();
+  await choose("Move to group");
+  await choose("Targets");
+  await actions("group Targets").click();
+  await choose("Apply color to all regions");
+  const group = page.getByRole("list", { name: "Targets" });
+  await group.getByRole("button", { name: "Actions for region Region 1" }).click();
+  await expect(page.getByRole("radio", { name: "Green" })).toBeChecked();
+  await page.keyboard.press("Escape");
+
+  await actions("region Region 2").click();
+  await choose("Delete");
+  await expect(actions("region Region 3")).toBeFocused();
+  await actions("group Targets").click();
+  await choose("Delete group and regions");
+  await page.getByRole("button", { name: "Delete group and regions" }).click();
+  await expect(actions("region Region 3")).toBeFocused();
+  await expect(group).toHaveCount(0);
 });

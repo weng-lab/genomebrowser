@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -10,9 +10,21 @@ export async function freePort(host: string) {
   const server = createServer().listen(0, host);
   await once(server, "listening");
   const address = server.address();
-  server.close();
+  await server[Symbol.asyncDispose]();
   if (!address || typeof address === "string") throw new Error("No test port");
   return address.port;
+}
+
+/** Leave time to remove the test directory and database before verify-web's 5s cutoff. */
+export async function stopServer(child?: ChildProcess, group = false) {
+  if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return;
+  const pid = group ? -child.pid : child.pid;
+  const exited = once(child, "exit");
+  process.kill(pid, "SIGTERM");
+  if ((await Promise.race([exited, delay(1500, null, { ref: false })])) === null) {
+    process.kill(pid, "SIGKILL");
+    await exited;
+  }
 }
 
 /** Start the real Eve agent with only its model replaced. Both suites run from apps/web. */
@@ -25,12 +37,11 @@ export async function startScriptedEve(
   let child: ReturnType<typeof spawn> | undefined;
 
   async function close() {
-    if (child?.pid && child.exitCode === null && child.signalCode === null) {
-      const exited = once(child, "exit");
-      process.kill(-child.pid, "SIGTERM");
-      await exited;
+    try {
+      await stopServer(child, true);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
     }
-    await rm(directory, { recursive: true, force: true });
   }
 
   try {
@@ -64,13 +75,14 @@ export async function startScriptedEve(
     };
     child.stdout?.on("data", append);
     child.stderr?.on("data", append);
+    const exited = once(child, "exit");
     const deadline = Date.now() + 60_000;
     while (Date.now() < deadline && child.exitCode === null && child.signalCode === null) {
       signal.throwIfAborted();
       const response = await fetch(`${origin}/eve/v1/health`, {
-        signal: AbortSignal.timeout(2000),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(2000)]),
       }).catch(() => undefined);
-      if (response?.ok) return { origin, close, logs: () => logs };
+      if (response?.ok) return { origin, close, exited, logs: () => logs };
       await delay(200);
     }
     throw new Error(`Eve did not start at ${origin}\n${logs}`);
