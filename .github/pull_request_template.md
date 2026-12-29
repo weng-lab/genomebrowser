@@ -11,7 +11,7 @@ Explanations that need more than a few sentences belong in the issue, an ADR, or
 
 ## Evidence
 
-<!-- Show the change working; don't write click-through instructions for the reviewer. -->
+<!-- Show the outcome and explain the test choice in one line. For fixes, say what failed on unfixed code and what passed afterward. -->
 <!-- - Visual or layout change: before and after screenshots side by side in a Markdown table. -->
 <!-- - Interactive or multi-step flow: a short video recording (~10–25 s) of the user journey. -->
 <!-- - Non-UI change (refactor, lint, API, performance): a compact before/after table, command output, or metric delta. -->

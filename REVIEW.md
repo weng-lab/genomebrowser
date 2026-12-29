@@ -14,7 +14,13 @@ Post a finding only if the author would be glad to hear it before merging.
 - Server routes, credentials, and agent/MCP endpoints (`apps/web/app/api/`, `apps/web/features/*/server/`).
 - Workflows in `.github/workflows/`.
 
-Give docs, copy, tests, and the design gallery a quick pass; for docs, the main failure is claiming behavior the code doesn't do.
+Give docs, copy and the design gallery a quick pass. Check that docs describe behavior the code actually supports.
+
+## Reviewing tests
+
+Use the [testing guide](docs/contributing/testing.md) to trace the promised outcome from input to assertion. Name a real break the test would miss, or a harmless refactor that would make it fail. Flag a fake workspace in jsdom, a mocked first-party call that supplies the answer, or a check that repeats a constant or style. Point to the smallest useful replacement or the existing coverage that makes deletion safe.
+
+For bug fixes look for a brief account of the failure on unfixed code and the result after the fix. Flag a missing reproduction or a test that passes with the bug intact. Accept concrete visual evidence for a visual-only defect and a stated reason when a new automated test adds no signal. A test count alone says little.
 
 ## Worth reporting
 
