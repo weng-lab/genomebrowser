@@ -17,9 +17,10 @@ export async function mountView(ui: ReactNode) {
     act(() => root.unmount());
     container.remove();
   };
+  const rerender = (next: ReactNode) => interact(() => root.render(next));
   try {
-    await interact(() => root.render(ui));
-    return { unmount, rerender: (next: ReactNode) => root.render(next) };
+    await rerender(ui);
+    return { unmount, rerender };
   } catch (error) {
     unmount();
     throw error;

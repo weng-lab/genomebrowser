@@ -4,7 +4,10 @@ import Add from "@mui/icons-material/Add";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { BarButton, SelectionToolbar } from "../../features/collections/components/SelectionToolbar";
+import {
+  BarButton,
+  SelectionToolbar,
+} from "../../features/collections/components/SelectionToolbar";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

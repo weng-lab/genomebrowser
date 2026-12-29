@@ -239,7 +239,7 @@ it("inherits the host theme for group chrome and the default dialog without chan
   expect(bracket().getAttribute("stroke")).toBe("currentColor");
   expect(getComputedStyle(header()).color).toBe("rgb(82, 99, 116)");
   expect(header().style.fontFamily).toBe("Georgia");
-  await interact(() => mountedView!.rerender(tree(dark)));
+  await mountedView.rerender(tree(dark));
   expect(header().querySelector("rect")!.getAttribute("fill")).toBe("#101820");
   expect(bracket().getAttribute("stroke")).toBe("currentColor");
   expect(getComputedStyle(header()).color).toBe("rgb(120, 154, 188)");

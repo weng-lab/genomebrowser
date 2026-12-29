@@ -1,6 +1,6 @@
 # @weng-lab/render-probe
 
-Run `pnpm renders` to inspect committed React renders or `pnpm tracks renders panCommit` to focus one scenario. These private diagnostics run on demand. Changes to counts never fail CI.
+Run `pnpm renders` from the repository root to build dependencies and inspect committed React renders. Use `pnpm renders --filter=./packages/tracks -- panCommit` to focus one scenario. These private diagnostics run on demand. Changes to counts never fail CI.
 
 Place scenarios in `debug/*.renders.tsx` in core, tracks or web with `// @vitest-environment jsdom`. Only the `renders` mode loads the DevTools hook before React DOM. For ordinary behavior tests, the `@weng-lab/render-probe/mount` entry point provides a plain React root and `act` without instrumentation.
 

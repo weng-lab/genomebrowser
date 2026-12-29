@@ -43,6 +43,11 @@
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*", "!README.md", "!docs/**/*.md"],
       "env": ["NEXT_PUBLIC_MUI_X_LICENSE_KEY", "VITE_MUI_X_LICENSE_KEY"]
     },
+    "renders": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["NEXT_PUBLIC_MUI_X_LICENSE_KEY", "VITE_MUI_X_LICENSE_KEY"]
+    },
     "typecheck": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!README.md", "!docs/**/*.md"],
