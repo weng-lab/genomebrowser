@@ -2,8 +2,8 @@ import { defineConfig } from "@playwright/test";
 import { testClerk } from "./test/testClerk.mts";
 
 // The runner and each worker load this config. Keep one signing key for the run.
-const clerk = testClerk();
-process.env.GB_E2E_SIGNING_KEY ??= clerk.privateKey
+const clerk = testClerk(process.env.GB_E2E_SIGNING_KEY);
+process.env.GB_E2E_SIGNING_KEY = clerk.privateKey
   .export({ type: "pkcs8", format: "pem" })
   .toString();
 
