@@ -1,25 +1,27 @@
 import { act } from "react";
 import { expect, vi } from "vitest";
 
+// Keep real I/O and the simulated file timeout on the same polling cadence.
+const realSetTimeout = setTimeout;
+
 /**
  * Wait for a rendered change, including debounced saves. React flushes effects as act closes,
  * so check the result between acts. Advancing timers outside act leaves grid updates pending.
  */
 export async function waitForUi<T>(check: () => T): Promise<T> {
-  const start = performance.now();
+  const deadline = vi.getRealSystemTime() + 4000;
   const interval = 50;
-  for (let elapsed = 0; ; elapsed += interval) {
+  for (;;) {
     try {
       return check();
     } catch (error) {
-      if ((vi.isFakeTimers() ? elapsed : performance.now() - start) >= 4000) throw error;
+      if (vi.getRealSystemTime() >= deadline) throw error;
     }
     await act(async () => {
       if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(interval);
-      else
-        await new Promise<void>((resolve) => {
-          setTimeout(resolve, interval);
-        });
+      await new Promise<void>((resolve) => {
+        realSetTimeout(resolve, interval);
+      });
     });
   }
 }
