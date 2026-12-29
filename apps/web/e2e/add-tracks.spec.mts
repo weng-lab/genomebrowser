@@ -44,9 +44,7 @@ test("edit a file before adding it, reopen and export its measured signal and pe
   expect(svg).toContain('aria-label="alpha"');
 });
 
-test("import an Excel sheet and choose when a collection edit reaches the session", async ({
-  page,
-}) => {
+test("retry a workbook import and edit tracks", { tag: "@collection-retry" }, async ({ page }) => {
   await createSession(page, "Workbook");
   const dialog = await addTracks(page);
   await dialog
@@ -54,8 +52,23 @@ test("import an Excel sheet and choose when a collection edit reaches the sessio
     .setInputFiles(join(import.meta.dirname, "../test/fixtures/tracks.xlsx"));
   await dialog.getByRole("button", { name: "Continue with 2 tracks" }).click();
   await dialog.getByRole("checkbox", { name: "Save to a collection" }).check();
-  await dialog.getByRole("button", { name: "Add 2 tracks" }).click();
+  // The session succeeds immediately. Only the first collection write fails.
+  await page.route("**/api/collections/*/tracks", (route) => route.fulfill({ status: 503 }), {
+    times: 1,
+  });
+  const add = dialog.getByRole("button", { name: "Add 2 tracks" });
+  await add.click();
+  await expect(dialog.getByText(/The session has them/)).toBeVisible();
+  await expect(
+    dialog.getByText("The session already shows every one of these files."),
+  ).toBeVisible();
+  await add.click();
   await expect(dialog).toBeHidden();
+  for (const name of ["Peaks", "Signal"]) {
+    await expect(page.getByRole("button", { name: `Move or configure track ${name}` })).toHaveCount(
+      1,
+    );
+  }
   await page.getByRole("link", { name: "Collections", exact: true }).click();
   await page.getByRole("treeitem", { name: "My custom tracks 2" }).click();
 
