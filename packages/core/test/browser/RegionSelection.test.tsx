@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { installSvgCoordinates } from "../svgCoordinates";
 import { createBrowserContextValue } from "./createBrowserContextValue";
 
 import { act, useLayoutEffect, type ReactNode } from "react";
@@ -47,11 +48,7 @@ async function mount(input: Partial<BrowserStoreInput> = {}, geometry: Partial<G
     idleDataSource,
   );
   svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x, y: point.y }) };
-  Object.assign(svg, {
-    createSVGPoint: () => point,
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
+  installSvgCoordinates(svg);
   document.body.appendChild(svg);
   root = createRoot(svg);
   await render({ region: store.getState().region, ...geometry });

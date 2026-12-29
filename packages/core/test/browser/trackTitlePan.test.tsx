@@ -1,3 +1,4 @@
+import { installSvgCoordinates } from "../svgCoordinates";
 import { openTrackSettings } from "../trackActions";
 // @vitest-environment jsdom
 
@@ -53,11 +54,7 @@ async function renderBrowser(height: number) {
     ),
   );
   const svg = container.querySelector("svg")!;
-  const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x, y: point.y }) };
-  Object.assign(svg, {
-    createSVGPoint: () => point,
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
+  installSvgCoordinates(svg);
   return { browserStore, trackStore };
 }
 

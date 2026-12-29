@@ -90,14 +90,19 @@ it("rejects unsupported assemblies through the fetch promise", async () => {
   await expect(result).rejects.toThrow("requires the hg38 assembly");
 });
 
+async function goldData(modifyColumns?: (columns: string) => string) {
+  serve("gold", { modifyColumns });
+  const data = await fetchVariants("dgvGold");
+  if (data.kind !== "items") throw new Error("Expected DGV Gold variants");
+  return data;
+}
+
 async function mountGold(
   display: DgvDisplay,
   modifyColumns?: (columns: string) => string,
   featureDetails?: FeatureDetailsHost,
 ) {
-  serve("gold", { modifyColumns });
-  const data = await fetchVariants("dgvGold");
-  if (data.kind !== "items") throw new Error("Expected DGV Gold variants");
+  const data = await goldData(modifyColumns);
   return mountTrack({
     module: dgvModule,
     track: { base: { ...base, display }, config: { url, dataset: "dgvGold" } },
@@ -112,10 +117,27 @@ async function mountGold(
 it.each(["dense", "squish", "pack", "full"] as const)(
   "draws Gold Standard blocks in %s",
   async (display) => {
-    const view = await mountGold(display);
-    expect(view.content.querySelectorAll('rect[fill="rgb(0,0,200)"]')).toHaveLength(3);
+    const data = await goldData();
+    const second = {
+      ...data.items[0],
+      name: "gssvG124",
+      dgvID: "gssvG124",
+      start: 300,
+      end: 400,
+      thickStart: 400,
+      thickEnd: 400,
+    };
+    const view = await mountTrack({
+      module: dgvModule,
+      track: { base: { ...base, display }, config: { url, dataset: "dgvGold" } },
+      data: { ...data, items: [...data.items, second] },
+      assembly: hg38,
+      region,
+      width: 820,
+    });
+    expect(view.content.querySelectorAll('rect[fill="rgb(0,0,200)"]')).toHaveLength(6);
     expect(view.content.querySelector("line")).not.toBeNull();
-    expect(view.height).toBe(display === "squish" ? 7 : 14);
+    expect(view.height).toBe({ dense: 14, squish: 7, pack: 14, full: 28 }[display]);
     await expect(await exportTrackSvg(view.container.querySelector("svg")!)).toMatchFileSnapshot(
       `./__snapshots__/dgv.${display}.svg`,
     );

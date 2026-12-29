@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { installSvgCoordinates } from "../svgCoordinates";
 import { renderWithProbe, type Probe, type RenderReport } from "@weng-lab/render-probe";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
@@ -909,9 +910,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
   it("shows and hides a tooltip", async () => {
     const { probe } = await mountBrowser({ tooltipTrack: true });
     const svg = document.querySelector<SVGSVGElement>("#browserSVG")!;
-    const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x, y: point.y }) };
-    const matrix = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse: () => matrix };
-    Object.assign(svg, { createSVGPoint: () => point, getScreenCTM: () => matrix });
+    installSvgCoordinates(svg);
     Object.defineProperty(SVGElement.prototype, "getBBox", {
       configurable: true,
       value: () => ({ x: 0, y: 0, width: 120, height: 30 }),
@@ -1064,18 +1063,6 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     `);
   });
 });
-
-function installSvgCoordinates(svg: SVGSVGElement) {
-  const point = {
-    x: 0,
-    y: 0,
-    matrixTransform: () => ({ x: point.x, y: point.y }),
-  };
-  Object.assign(svg, {
-    createSVGPoint: () => point,
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
-}
 
 function installPointerCapture(element: SVGGElement) {
   let capturedPointerId: number | null = null;

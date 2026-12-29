@@ -117,6 +117,29 @@ it("decodes source-specific columns and rejects an incompatible file and an abor
   await expect(clinVarModule.fetch(context(0))).rejects.toThrow("404");
 });
 
+/** A short CNV can share a row with the right-edge variant, alongside the merged spanning CNVs. */
+async function mountCnvs(display: ClinVarDisplay) {
+  const data = await clinVarModule.fetch(context(1));
+  if (data.kind !== "variants") throw new Error("Expected ClinVar CNVs");
+  const short = {
+    ...data.records[0],
+    name: "Short CNV",
+    start: 43_050_200,
+    end: 43_050_300,
+    _varLen: 100,
+    blockSizes: [100],
+    chromStarts: [0],
+  };
+  const { base, config } = tracks[1];
+  return mountTrack({
+    module: clinVarModule,
+    track: { base: { ...base, display }, config },
+    data: { ...data, records: [...data.records, short].sort((a, b) => a.start - b.start) },
+    region,
+    assembly: hg38,
+  });
+}
+
 const modes = ["dense", "squish", "pack", "full"] as const;
 it.each(
   ["snvs", "cnvs", "interpretations"].flatMap((name, index) =>
@@ -124,7 +147,7 @@ it.each(
   ),
 )("draws UCSC $name in $mode", async ({ index, name, mode }) => {
   serveClinVar();
-  const view = await mount(index, mode);
+  const view = name === "cnvs" ? await mountCnvs(mode) : await mount(index, mode);
   const svg = view.container.querySelector("svg");
   if (!svg) throw new Error("ClinVar track did not mount");
   await expect(await exportTrackSvg(svg)).toMatchFileSnapshot(

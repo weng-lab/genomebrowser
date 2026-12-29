@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { installSvgCoordinates } from "../svgCoordinates";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -69,11 +70,7 @@ describe("TrackStack subscriptions", () => {
       useTrackStore.getState().addTrack(createTrack("third", 20));
       useTrackStore.getState().setPinnedTrackIds(["first"]);
       await renderBrowser(useTrackStore);
-      const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x, y: point.y }) };
-      Object.assign(browserSvg(), {
-        createSVGPoint: () => point,
-        getScreenCTM: () => ({ inverse: () => ({}) }),
-      });
+      installSvgCoordinates(browserSvg());
       const startDrag = async (id: string) => {
         const handle = trackRow(id).querySelector('rect[style*="cursor: grab"]');
         if (!handle) throw new Error("Drag handle not found");
