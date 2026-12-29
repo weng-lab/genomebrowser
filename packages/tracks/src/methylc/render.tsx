@@ -8,6 +8,7 @@ import {
 } from "./helpers";
 import { MirroredValueLabels } from "./MirroredValueLabels";
 import { SignalHoverOverlay } from "../shared/signal";
+import { viewportWidth } from "../shared/viewport";
 import type { MethylCData, MethylCShowRows, MethylCTooltipItem } from "./types";
 import type { MethylCConfig } from "./schema";
 
@@ -16,6 +17,7 @@ export function SplitMethylC({
   config,
   data,
   region,
+  visibleRegion,
   width,
   height,
 }: TrackRendererProps<MethylCConfig, MethylCData>) {
@@ -23,21 +25,19 @@ export function SplitMethylC({
     () => condenseMethylCChannels(data, region, width),
     [data, region, width],
   );
+  // Automatic scales follow what's on screen, as bigWig's do, not the off-screen margin
+  // loaded for panning.
+  const visible = useMemo(
+    () => condenseMethylCChannels(data, visibleRegion, viewportWidth(region, visibleRegion, width)),
+    [data, region, visibleRegion, width],
+  );
   const half = height / 2;
   const methylRange = useMemo(
-    () =>
-      getMethylCRange([
-        rendered[0],
-        rendered[1],
-        rendered[2],
-        rendered[4],
-        rendered[5],
-        rendered[6],
-      ]),
-    [rendered],
+    () => getMethylCRange([visible[0], visible[1], visible[2], visible[4], visible[5], visible[6]]),
+    [visible],
   );
   const effectiveRange = config.range || methylRange;
-  const depthRange = useMemo(() => getMethylCRange([rendered[3], rendered[7]]), [rendered]);
+  const depthRange = useMemo(() => getMethylCRange([visible[3], visible[7]]), [visible]);
   const signals = useMemo(
     () => ({
       cpgPlus: generateSignal2(
