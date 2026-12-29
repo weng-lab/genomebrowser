@@ -430,6 +430,21 @@ describe("track image downloads through the public hook and settings", () => {
     expect(saved).toHaveLength(0);
     expect(api.isDownloading).toBe(false);
   });
+  it("shows preparation and a conversion error in the track settings", async () => {
+    installPngBoundary();
+    const { container } = await mount();
+    const download = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Download track as PNG"]',
+    )!;
+    await act(async () => download.click());
+    expect(container.querySelector("output")?.textContent).toBe("Preparing image…");
+    await act(async () => image.onerror?.(new Event("error")));
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
+      "could not be converted",
+    );
+    expect(download.disabled).toBe(false);
+  });
+
   it("reports decode failures and permits retry without leaking the source URL", async () => {
     installPngBoundary();
     await mount();

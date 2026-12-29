@@ -64,6 +64,7 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
     const misplaced = {
       "packages/core/src/zoom.test.ts": "",
       "packages/core/test/zoom.test.tsx": "",
+      "packages/ui/test/zoom.test.tsx": 'import { Profiler } from "react";',
       "packages/core/test/browser/pan.renders.test.tsx": "",
       "packages/tracks/test/browser/chart.test.tsx": "",
       "packages/tracks/test/files/chart.e2e.ts": "",
@@ -83,11 +84,7 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
     const misplacedFiles = JSON.parse(layout.stdout)
       .diagnostics.filter((d) => d.code === "genomebrowser(test-layout)")
       .map((d) => toPosix(d.filename));
-    assert.deepEqual(
-      [...new Set(misplacedFiles)].sort(),
-      Object.keys(misplaced).sort(),
-      layout.stdout,
-    );
+    assert.deepEqual(misplacedFiles.sort(), Object.keys(misplaced).sort(), layout.stdout);
     for (const path of Object.keys(layoutFiles)) rmSync(join(fixture, path));
 
     const cases = [

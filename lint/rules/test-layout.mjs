@@ -16,7 +16,8 @@ export const testLayout = {
       vitest: "Put Vitest tests in {{folder}}/*.test.ts or *.test.tsx.",
       browser: "Put Playwright journeys in {{folder}}*{{suffix}} and import test from {{fixture}}.",
       fixture: "Import test from {{fixture}} so journeys use the shared browser setup.",
-      debug: "Keep render measurements in debug/*.renders.tsx. Run them with pnpm renders.",
+      debug:
+        "Keep render measurements in debug/*.renders.tsx under core, tracks or web. Run pnpm renders.",
       sleep: "Wait for a visible result or a request in this journey instead of sleeping.",
     },
   },
@@ -46,15 +47,18 @@ export const testLayout = {
             return;
           }
           const expected = file.slice(0, -path.length) + host.folder + host.fixture;
-          const setup = node.body.some(
+          const runners = node.body.filter(
             (item) =>
               item.type === "ImportDeclaration" &&
-              resolve(dirname(file), item.source.value).replaceAll("\\", "/") === expected &&
-              item.specifiers.some(
-                (s) => s.type === "ImportSpecifier" && s.imported.name === "test",
-              ),
+              item.importKind !== "type" &&
+              item.specifiers.some((s) => s.importKind !== "type" && s.imported?.name === "test"),
           );
-          if (!setup) context.report({ node, messageId: "fixture", data: host });
+          if (
+            runners.length !== 1 ||
+            resolve(dirname(file), runners[0].source.value).replaceAll("\\", "/") !== expected
+          ) {
+            context.report({ node, messageId: "fixture", data: host });
+          }
         } else if (!vitest.test(path)) {
           context.report({
             node,
@@ -65,20 +69,12 @@ export const testLayout = {
       },
       ImportDeclaration(node) {
         const source = node.source.value;
-        if (
-          !diagnostic &&
-          workspace !== "packages/render-probe" &&
-          (source === "@weng-lab/render-probe" || source === "@weng-lab/render-probe/setup")
-        ) {
+        const profiling =
+          source === "@weng-lab/render-probe" ||
+          source === "@weng-lab/render-probe/setup" ||
+          (source === "react" && node.specifiers.some((s) => s.imported?.name === "Profiler"));
+        if (profiling && !diagnostic && workspace !== "packages/render-probe") {
           context.report({ node, messageId: "debug" });
-        }
-        if (
-          browser &&
-          path.endsWith(host.suffix) &&
-          source === "@playwright/test" &&
-          node.specifiers.some((s) => s.imported?.name === "test")
-        ) {
-          context.report({ node, messageId: "fixture", data: host });
         }
       },
       CallExpression(node) {

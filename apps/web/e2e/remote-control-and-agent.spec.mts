@@ -70,13 +70,21 @@ test("agent control dismisses a deletion and the user can revoke access", async 
   }
 });
 
-test("a remote client adds a track and the user chooses whether to download its image", async ({
+test("remote control follows a session switch and the user can download the new track", async ({
   page,
 }) => {
   await createSession(page, "Measurements");
-  await goToRegion(page, "chr1:1-100");
+  const original = page.url();
   await page.getByRole("button", { name: "AI Assist" }).click();
-  await expect(page.getByText(/^Connected\. MCP tools/)).toBeVisible();
+  const connected = page.getByText(/^Connected\. MCP tools/);
+  await expect(connected).toBeVisible();
+  await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for session Measurements" }).click();
+  await page.getByRole("menuitem", { name: "Save a copy" }).click();
+  await expect(page.getByRole("heading", { name: "Copy of Measurements" })).toBeVisible();
+  await expect(page).not.toHaveURL(original);
+  await expect(connected).toBeVisible();
+  await goToRegion(page, "chr1:1-100");
   const { client, sessionId } = await connect(page);
   try {
     const added = await client.callTool({
