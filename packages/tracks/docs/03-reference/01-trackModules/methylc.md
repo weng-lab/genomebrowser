@@ -112,7 +112,7 @@ See [Signal condensation](../03-dataPrimitives/condenseSignalRecords.md) for the
 
 Split display labels the mirrored methylation scale at the left of the plot and the depth scale at the right. Depth labels include a "Depth" prefix. Only configured channel groups receive labels.
 
-The automatic methylation and depth scales use the values in the visible viewport. Signal retained outside the viewport for panning does not expand either scale.
+The automatic methylation and depth scales run from zero to the largest value in the visible viewport, so the lowest visible value still draws. Signal retained outside the viewport for panning does not expand either scale.
 
 Labels use monospace text on translucent white backgrounds and do not intercept pointer interactions. They stay fixed at the visible plot edges during panning and update with the rendered scale. Labels that would overlap vertically are omitted, and tracks shorter than 14 pixels omit labels.
 

@@ -224,12 +224,12 @@ describe("pan commit inside loaded data", () => {
     // Budget: a higher number fails. Gene transcripts keep their glyphs, labels, and hit
     // targets across the pan; re-packed rows move by transform instead of remounting.
     // Before vertical controls this measured 136 renders. Controls now skip
-    // region-only redraws. MethylC's automatic scales follow the visible region, like
-    // bigWig's, so it redraws when the pan changes them (93 → 105 DOM writes).
+    // region-only redraws; scientific data still performs the same 93 DOM writes.
+    // MethylC's scales follow the visible region from zero, and this pan leaves them alone.
     // oxlint-disable-next-line genomebrowser/no-arbitrary-snapshots -- Render and DOM mutation performance budget.
     expect({ renders: result.renders, mutations: result.mutations }).toMatchInlineSnapshot(`
       {
-        "mutations": 105,
+        "mutations": 93,
         "renders": 108,
       }
     `);
