@@ -410,6 +410,38 @@ it("lists the user's collections first, and only points to one bigger than a ses
   expect(document.body.textContent).toContain("2 tracks · 1 in session");
 });
 
+it("gives each collection the icon the Collections page gives it", async () => {
+  const empty = {
+    id: crypto.randomUUID(),
+    assembly: "hg38",
+    name: "Empty review",
+    builtIn: null,
+    tracks: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  server.collections = [empty];
+  await openTracksPanel();
+  // A card's icon is in its header, the button that opens it.
+  const iconOf = async (name: string) => {
+    const header = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll('[aria-expanded="false"]')].find((element) =>
+        element.textContent?.startsWith(name),
+      );
+      expect(found).toBeDefined();
+      return found!;
+    });
+    return header
+      .querySelector("svg[data-testid]:not([data-testid^='KeyboardArrow'])")
+      ?.getAttribute("data-testid");
+  };
+  expect(await iconOf("Empty review")).toBe("LayersOutlinedIcon");
+  expect(await iconOf("My custom tracks")).toBe("InboxOutlinedIcon");
+  expect(await iconOf("Default tracks")).toBe("StarOutlineIcon");
+  await openGroup("Gene Annotations");
+  expect(await iconOf("GENCODE")).toBe("LayersIcon");
+});
+
 it("links every collection and Library group to the Collections page", async () => {
   await openTracksPanel();
 

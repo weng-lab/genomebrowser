@@ -325,13 +325,14 @@ function usePanelLists({
   const link = (path: string) =>
     searching ? `${path}?${new URLSearchParams({ search: query })}` : path;
 
-  const mine: PanelCollection[] = collections.map(({ id, name, tracks }) => {
+  const mine: PanelCollection[] = collections.map(({ id, name, builtIn, tracks }) => {
     const rows = markInSession(tracks.map(trackRow), own?.tracks);
     const matches = searchTracks(rows, query);
     return {
       id,
       collectionId: id,
       name,
+      builtIn,
       count: tracks.length,
       rows,
       matches,
@@ -357,6 +358,7 @@ function usePanelLists({
           id: `library:${id}`,
           name,
           description,
+          builtIn: null,
           count: trackCount,
           session: shared,
           // Only a collection small enough to list loads its file here; the search reads the big ones.
