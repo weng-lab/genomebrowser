@@ -23,7 +23,7 @@ vi.mock("@weng-lab/ui-components", () => ({
     searchProps.current = props;
     const Go = props.slots?.button ?? "button";
     return (
-      <div {...props.slotProps?.box}>
+      <div onInput={props.slotProps?.box?.onInput}>
         <input aria-label="Search text" />
         <Go {...props.slotProps?.button} />
         <button
@@ -114,7 +114,7 @@ it("converts coordinate search positions while preserving feature result domains
   const store = mount();
   click("Edit region chr1:21-40");
   act(() =>
-    searchProps.current!.onSearchSubmit({
+    searchProps.current!.onSearchSubmit!({
       type: "Coordinate",
       domain: { chromosome: "chr1", start: 101, end: 200 },
     }),
@@ -124,7 +124,7 @@ it("converts coordinate search positions while preserving feature result domains
 
   click("Edit region chr1:101-200");
   act(() =>
-    searchProps.current!.onSearchSubmit({
+    searchProps.current!.onSearchSubmit!({
       type: "SNP",
       domain: { chromosome: "chr1", start: 300, end: 301 },
     }),
@@ -278,11 +278,7 @@ it("keeps rejected searches open and reports the validation error", () => {
   const domain = { chromosome: "chrUnknown", start: 40, end: 60 };
   const rejected = store.getState().setRegion(domain);
   expect(rejected.ok).toBe(false);
-  act(() =>
-    searchProps.current!.onSearchSubmit({ domain } as Parameters<
-      NonNullable<typeof searchProps.current>["onSearchSubmit"]
-    >[0]),
-  );
+  act(() => searchProps.current!.onSearchSubmit!({ type: "Gene", domain }));
   expect(container.querySelector("[aria-label='Cancel region search']")).toBe(editor);
   expect(store.getState().region).toEqual({ chromosome: "chr1", start: 20, end: 40 });
   if (!rejected.ok) expect(container.textContent).toContain(rejected.error);

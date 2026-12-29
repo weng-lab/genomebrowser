@@ -50,7 +50,7 @@ function sortRecords(
 
 /** Sorts tracks by one value each; `undefined` leaves a track without the field. */
 function sortValues(values: readonly TrackSortValue[], direction: TrackSortDirection) {
-  const records = values.map((value) => (value === undefined ? {} : { v: value }));
+  const records = values.map((value): TrackMetadata => (value === undefined ? {} : { v: value }));
   return sortRecords(records, [["v", direction]]).map((metadata) => metadata?.v);
 }
 
