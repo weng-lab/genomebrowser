@@ -37,4 +37,4 @@ Domain terms for code, issues, and docs. Add new domain concepts here when two n
 
 ## Testing
 
-- **Render budget**: Exact committed React render count allowed for an interaction.
+- **Render probe** measures which React components commit renders during an interaction and why.

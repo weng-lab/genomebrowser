@@ -2,10 +2,11 @@
   "name": "@weng-lab/render-probe",
   "version": "0.0.0",
   "private": true,
-  "description": "Deterministic React render counts for tests.",
+  "description": "React render diagnostics and test mounting helpers.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./mount": "./src/mount.ts",
     "./setup": "./src/setup.ts"
   },
   "scripts": {

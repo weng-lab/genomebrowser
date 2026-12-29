@@ -91,6 +91,7 @@
       }
     ],
     "typescript/unbound-method": "off",
+    "genomebrowser/test-layout": "error",
     "genomebrowser/no-own-source-mock": "error",
     "genomebrowser/store-hook-name": "error",
     "genomebrowser/no-dynamic-in": "error",
@@ -341,6 +342,10 @@
           }
         ]
       }
+    },
+    {
+      "files": ["**/debug/*.renders.tsx"],
+      "rules": { "vitest/expect-expect": "off" }
     },
     {
       "files": ["packages/*/test/**", "apps/*/test/**", "**/*.test.*", "**/*.spec.*"],

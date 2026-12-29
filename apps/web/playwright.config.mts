@@ -9,6 +9,7 @@ process.env.GB_E2E_SIGNING_KEY ??= clerk.privateKey
 
 export default defineConfig({
   testDir: "./e2e",
+  testMatch: "**/*.spec.mts",
   forbidOnly: true,
   workers: 1,
   timeout: 60_000,

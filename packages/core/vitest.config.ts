@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   test: {
     environment: "node",
     coverage: {
@@ -9,6 +9,7 @@ export default defineConfig({
       reporter: ["text", "html", "json-summary"],
       reportsDirectory: "coverage",
     },
-    setupFiles: ["@weng-lab/render-probe/setup"],
+    include: mode === "renders" ? ["debug/*.renders.tsx"] : ["test/**/*.test.{ts,tsx}"],
+    setupFiles: mode === "renders" ? ["@weng-lab/render-probe/setup"] : [],
   },
-});
+}));

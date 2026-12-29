@@ -16,6 +16,7 @@
     "format": "oxfmt .",
     "format:check": "oxfmt . --check",
     "test": "vitest run",
+    "renders": "vitest run --mode renders --reporter=verbose --silent=false",
     "test:e2e": "playwright test",
     "db:start": "docker compose up --detach --wait",
     "db:stop": "docker compose stop",

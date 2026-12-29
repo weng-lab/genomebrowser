@@ -123,6 +123,7 @@
     "build:checked": "pnpm typecheck && pnpm build",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "renders": "vitest run --mode renders --reporter=verbose --silent=false",
     "test:e2e": "playwright test",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",

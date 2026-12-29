@@ -54,6 +54,42 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
       }),
     );
 
+    const journeys = {
+      "packages/tracks/test/browser/zoom.e2e.ts": 'import { test } from "./host";',
+      "apps/web/e2e/save.spec.mts": 'import { test } from "./workspace.mts";',
+      "packages/core/debug/pan.renders.tsx":
+        'import { renderWithProbe } from "@weng-lab/render-probe";',
+      "packages/core/test/browser/zoom.test.ts": 'import { test } from "vitest";',
+    };
+    const misplaced = {
+      "packages/core/src/zoom.test.ts": "",
+      "packages/core/test/zoom.test.tsx": "",
+      "packages/core/test/browser/pan.renders.test.tsx": "",
+      "packages/tracks/test/browser/chart.test.tsx": "",
+      "packages/tracks/test/files/chart.e2e.ts": "",
+      "packages/tracks/test/browser/chart.e2e.ts": 'import { test } from "@playwright/test";',
+      "apps/web/test/sessions/restore.spec.mts": "",
+      "apps/web/e2e/restore.spec.mts":
+        'import { test } from "./workspace.mts"; page.waitForTimeout(50);',
+      "apps/web/test/sessions/save.test.ts":
+        'import { renderWithProbe } from "@weng-lab/render-probe";',
+    };
+    const layoutFiles = { ...journeys, ...misplaced };
+    for (const [path, source] of Object.entries(layoutFiles)) write(path, source + "\n");
+    const layout = spawnSync(oxlint, [...Object.keys(layoutFiles), "--format", "json"], {
+      cwd: fixture,
+      encoding: "utf8",
+    });
+    const misplacedFiles = JSON.parse(layout.stdout)
+      .diagnostics.filter((d) => d.code === "genomebrowser(test-layout)")
+      .map((d) => toPosix(d.filename));
+    assert.deepEqual(
+      [...new Set(misplacedFiles)].sort(),
+      Object.keys(misplaced).sort(),
+      layout.stdout,
+    );
+    for (const path of Object.keys(layoutFiles)) rmSync(join(fixture, path));
+
     const cases = [
       // package boundaries
       ["packages/core/src/probe.ts", "@weng-lab/genomebrowser-tracks", false],
@@ -281,7 +317,7 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
     rmSync(join(fixture, "packages/core/src/publicSecretProbe.ts"));
 
     write(
-      "packages/core/test/snapshotBad.test.ts",
+      "packages/core/test/api/snapshotBad.test.ts",
       [
         "declare const expect: (value: unknown) => {",
         "  toMatchSnapshot(): void;",
@@ -298,48 +334,6 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
         'expect("<svg/>").toMatchFileSnapshot(`${dynamicPath}/out.svg`);',
       ].join("\n") + "\n",
     );
-    write(
-      "packages/core/test/snapshotRenderOk.renders.test.ts",
-      [
-        'import { renderWithProbe, type Probe, type RenderReport } from "@weng-lab/render-probe";',
-        "declare const expect: (value: unknown) => { toMatchInlineSnapshot(s: string): void };",
-        "declare const describe: (name: string, fn: () => void) => void;",
-        "declare const layout: { measure(): unknown };",
-        "declare function makeStateReader(): () => unknown;",
-        "function serialize(_probe: Probe) { return { unrelated: true }; }",
-        "function measureHelper(probe: Probe) { return probe.measure(() => {}); }",
-        "export async function check(probe: Probe, r: RenderReport) {",
-        "  const report = await probe.measure(() => {});",
-        "  const fromHelper = await measureHelper(probe);",
-        "  const bad = serialize(probe);",
-        "  expect(r).toMatchInlineSnapshot('{}');",
-        "  expect(report.pick('Foo')).toMatchInlineSnapshot('{}');",
-        "  expect(fromHelper.pick('Foo')).toMatchInlineSnapshot('{}');",
-        "  expect({ unrelated: true }).toMatchInlineSnapshot('{}');",
-        "  expect(layout.measure()).toMatchInlineSnapshot('{}');",
-        "  expect(bad).toMatchInlineSnapshot('{}');",
-        "  expect(serialize(probe)).toMatchInlineSnapshot('{}');",
-        "}",
-        "describe('a', () => {",
-        "  const act = async (probe: Probe) => probe.measure(() => {});",
-        "  const snap = (probe: Probe) => probe.measure(() => {});",
-        "  void snap;",
-        "  async function run() {",
-        "    const probe = await renderWithProbe(null);",
-        "    expect(await act(probe)).toMatchInlineSnapshot('{}');",
-        "  }",
-        "  void run;",
-        "});",
-        "describe('b', () => {",
-        "  const act = () => 1;",
-        "  void act;",
-        "  const snap = makeStateReader();",
-        "  expect(snap()).toMatchInlineSnapshot('{}');",
-        "  const report = { unrelated: true };",
-        "  expect(report).toMatchInlineSnapshot('{}');",
-        "});",
-      ].join("\n") + "\n",
-    );
     result = spawnSync(oxlint, [".", "--format", "json"], {
       cwd: join(fixture, "packages/core"),
       encoding: "utf8",
@@ -352,22 +346,15 @@ test("workspace lint policy rejects forbidden imports and enforces repository ru
         .map((diagnostic) => [toPosix(diagnostic.filename), diagnostic.labels?.[0]?.span?.line])
         .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]),
       [
-        ["test/snapshotBad.test.ts", 7],
-        ["test/snapshotBad.test.ts", 8],
-        ["test/snapshotBad.test.ts", 9],
-        ["test/snapshotBad.test.ts", 10],
-        ["test/snapshotBad.test.ts", 11],
-        ["test/snapshotRenderOk.renders.test.ts", 15],
-        ["test/snapshotRenderOk.renders.test.ts", 16],
-        ["test/snapshotRenderOk.renders.test.ts", 17],
-        ["test/snapshotRenderOk.renders.test.ts", 18],
-        ["test/snapshotRenderOk.renders.test.ts", 34],
-        ["test/snapshotRenderOk.renders.test.ts", 36],
+        ["test/api/snapshotBad.test.ts", 7],
+        ["test/api/snapshotBad.test.ts", 8],
+        ["test/api/snapshotBad.test.ts", 9],
+        ["test/api/snapshotBad.test.ts", 10],
+        ["test/api/snapshotBad.test.ts", 11],
       ],
       result.stdout,
     );
-    rmSync(join(fixture, "packages/core/test/snapshotBad.test.ts"));
-    rmSync(join(fixture, "packages/core/test/snapshotRenderOk.renders.test.ts"));
+    rmSync(join(fixture, "packages/core/test/api/snapshotBad.test.ts"));
 
     write(
       "packages/ui/src/staticIdProbe.tsx",
@@ -570,7 +557,7 @@ export const quoted = (item: object) => \`kind\` in item;
     rmSync(join(fixture, "packages/ui/src/checkedInputProbe.tsx"));
 
     write(
-      "packages/core/test/vitestTuning.test.tsx",
+      "packages/core/test/browser/vitestTuning.test.tsx",
       [
         'import { expect, it, test, vi } from "vitest";',
         "declare function expectFetchCounts(count: number): void;",
@@ -611,7 +598,7 @@ export const quoted = (item: object) => \`kind\` in item;
       ],
       result.stdout,
     );
-    rmSync(join(fixture, "packages/core/test/vitestTuning.test.tsx"));
+    rmSync(join(fixture, "packages/core/test/browser/vitestTuning.test.tsx"));
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }

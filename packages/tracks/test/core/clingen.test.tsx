@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
+import { mountView, interact } from "@weng-lab/render-probe/mount";
 import { act } from "react";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { renderWithProbe } from "@weng-lab/render-probe";
 import {
   GenomeBrowser,
   createBrowserStore,
@@ -426,7 +426,7 @@ it("keeps the four tracks in one set, and restores the group's independent child
   const modules = [clinGenModule];
   const browserStore = createBrowserStore({ assembly: hg38, region, trackWidth: 1000 });
   const trackStore = createTrackStore({ modules, ...options });
-  const probe = await renderWithProbe(
+  const mountedView = await mountView(
     <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
   );
   try {
@@ -440,18 +440,18 @@ it("keeps the four tracks in one set, and restores the group's independent child
     const dots = document.querySelector<HTMLButtonElement>(
       '[aria-label="Actions for track set ClinGen"]',
     )!;
-    await probe.measure(() => dots.click());
+    await interact(() => dots.click());
     const settings = document.querySelector<HTMLButtonElement>(
       '[aria-label="Settings for track set ClinGen"]',
     )!;
-    await probe.measure(() => settings.click());
+    await interact(() => settings.click());
     const checkbox = document.querySelector<HTMLInputElement>(
       '[aria-label="Show ClinGen Triplosensitivity"]',
     )!;
-    await probe.measure(() => checkbox.click());
+    await interact(() => checkbox.click());
     expect(document.querySelector('[data-track-id="clinGenTriplo"]')).toBeNull();
     expect(document.querySelector('[data-track-id="clinGenHaplo"]')).not.toBeNull();
-    await probe.measure(() => {
+    await interact(() => {
       expect(trackStore.getState().updateTrackSetDisplay("clingen", "pack")).toEqual({ ok: true });
       expect(trackStore.getState().updateTrackSet("clingen", { visible: false })).toEqual({
         ok: true,
@@ -472,6 +472,6 @@ it("keeps the four tracks in one set, and restores the group's independent child
       "pack",
     ]);
   } finally {
-    probe.unmount();
+    mountedView.unmount();
   }
 });

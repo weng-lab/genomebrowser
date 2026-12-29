@@ -46,6 +46,7 @@
     "build:checked": "pnpm typecheck && pnpm build",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "renders": "vitest run --mode renders --reporter=verbose --silent=false",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",
     "format": "oxfmt .",

@@ -18,9 +18,10 @@ for (const [subpath, entry] of Object.entries(manifest.exports)) {
   trackAliases[`${manifest.name}/${name}`] = source;
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   test: {
-    setupFiles: ["@weng-lab/render-probe/setup"],
+    include: mode === "renders" ? ["debug/*.renders.tsx"] : ["test/**/*.test.{ts,tsx}"],
+    setupFiles: mode === "renders" ? ["@weng-lab/render-probe/setup"] : [],
     alias: {
       "@emotion/react": path.join(packageNodeModules, "@emotion/react"),
       "@emotion/styled": path.join(packageNodeModules, "@emotion/styled"),
@@ -64,4 +65,4 @@ export default defineConfig({
     cssCodeSplit: true,
     cssMinify: true,
   },
-});
+}));

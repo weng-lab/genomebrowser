@@ -11,11 +11,13 @@ import { noStaticJsxId } from "./rules/no-static-jsx-id.mjs";
 import { noTrackGlobalListeners } from "./rules/no-track-global-listeners.mjs";
 import { preferFeatureEvents } from "./rules/prefer-feature-events.mjs";
 import { requireDisableReason } from "./rules/require-disable-reason.mjs";
+import { testLayout } from "./rules/test-layout.mjs";
 import { storeHookName } from "./rules/store-hook-name.mjs";
 
 export default {
   meta: { name: "genomebrowser" },
   rules: {
+    "test-layout": testLayout,
     "no-own-source-mock": noOwnSourceMock,
     "store-hook-name": storeHookName,
     "no-dynamic-in": noDynamicIn,

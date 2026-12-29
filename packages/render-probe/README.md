@@ -1,29 +1,8 @@
 # @weng-lab/render-probe
 
-Measures which React components committed a render, how many times, and why, so tests can hold render counts to exact budgets. It is a private workspace test utility. It is not published and has no build step; consumers import its TypeScript source through `workspace:*`.
+Run `pnpm renders` to inspect committed React renders or `pnpm tracks renders panCommit` to focus one scenario. These private diagnostics run on demand. Changes to counts never fail CI.
 
-The probe mounts a tree and observes every commit through the React DevTools hook, using [bippy](https://github.com/aidenybai/bippy) internally. The code under test needs no changes or instrumentation.
-
-## Setup
-
-Add the package as a development dependency and load its setup module in the vitest config:
-
-```json
-"devDependencies": {
-  "@weng-lab/render-probe": "workspace:*"
-}
-```
-
-```ts
-// vitest.config.ts
-export default defineConfig({
-  test: {
-    setupFiles: ["@weng-lab/render-probe/setup"],
-  },
-});
-```
-
-The setup module installs the DevTools hook, which must exist before `react-dom` loads. A test file cannot do this itself because its imports are hoisted. The module is harmless in `node`-environment test files. Tests that render need `// @vitest-environment jsdom`. `renderWithProbe` throws if the setup module has not run.
+Place scenarios in `debug/*.renders.tsx` in core, tracks or web with `// @vitest-environment jsdom`. Only the `renders` mode loads the DevTools hook before React DOM. For ordinary behavior tests, the `@weng-lab/render-probe/mount` entry point provides a plain React root and `act` without instrumentation.
 
 ## Usage
 
@@ -33,14 +12,14 @@ import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 let probe: Probe | undefined;
 afterEach(() => probe?.unmount());
 
-it("re-renders only the rows for a region change", async () => {
+it("measures a region change", async () => {
   probe = await renderWithProbe(
     <GenomeBrowser sizing="fixed" browserStore={browserStore} trackStore={trackStore} />,
   );
 
   const report = await probe.measure(() => browserStore.getState().setRegion(next));
 
-  expect(report.pick("TrackRow", "TrackControls")).toMatchInlineSnapshot();
+  console.log(report.pick("TrackRow", "TrackControls"));
 });
 ```
 
@@ -53,7 +32,7 @@ it("re-renders only the rows for a region change", async () => {
 A `RenderReport` exposes:
 
 - `counts`: renders per component name, sorted by name.
-- `pick(...names)`: `counts` limited to the named components, for focused snapshots. It throws for a name that neither rendered nor is mounted.
+- `pick(...names)`: `counts` limited to the named components, for a focused report. It throws for a name that neither rendered nor is mounted.
 - `why(name)`: one entry per rendered instance, such as `{ instance: "Item#a", renders: 1, because: ["props.label"] }`.
 - `String(report)`: a table of counts and reasons for debugging.
 
@@ -88,5 +67,5 @@ function HookHost() {
 
 probe = await renderWithProbe(<HookHost />);
 const report = await probe.measure(() => browserStore.getState().setRegion(next));
-expect(report.counts.HookHost).toBe(1);
+console.log(report.why("HookHost"));
 ```
