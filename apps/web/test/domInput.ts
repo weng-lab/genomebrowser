@@ -16,7 +16,10 @@ export async function waitForUi<T>(check: () => T): Promise<T> {
     }
     await act(async () => {
       if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(interval);
-      else await new Promise((resolve) => setTimeout(resolve, interval));
+      else
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, interval);
+        });
     });
   }
 }
