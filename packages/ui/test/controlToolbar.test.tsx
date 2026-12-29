@@ -221,6 +221,33 @@ it("keeps the box open with its text when typed coordinates are rejected", () =>
   expect(container.textContent).toContain("chrUnknown");
 });
 
+it("keeps malformed coordinates in the box with their error instead of a suggestion", () => {
+  const store = mount();
+  click("Edit region chr1:21-40");
+  for (const value of ["chr1:1,2-500", "chr1:0-100"]) {
+    const input = type(value);
+    pressEnter(input);
+    expect(store.getState().region).toEqual({ chromosome: "chr1", start: 20, end: 40 });
+    expect(container.querySelector("[aria-label='Cancel region search']")).not.toBeNull();
+    expect(input.value).toBe(value);
+    expect(container.textContent).toContain(`received "${value}"`);
+  }
+  click("Go to search result");
+  expect(store.getState().region).toEqual({ chromosome: "chr1", start: 20, end: 40 });
+});
+
+it("resolves a typed chromosome that differs only in case from the assembly's", () => {
+  const store = createBrowserStore({
+    assembly: { id: "test", chromosomes: { chr1: 1000, chrX: 1000 } },
+    region: { chromosome: "chr1", start: 20, end: 40 },
+    trackWidth: 500,
+  });
+  mount({ browserStore: store });
+  click("Edit region chr1:21-40");
+  pressEnter(type("chrx:101-200"));
+  expect(store.getState().region).toEqual({ chromosome: "chrX", start: 100, end: 200 });
+});
+
 it("omits management controls without callbacks", () => {
   mount();
   expect(container.textContent).not.toContain("Manage");

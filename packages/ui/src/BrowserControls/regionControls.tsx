@@ -63,19 +63,34 @@ export function RegionControls({ browserStore: useBrowserStore, search }: Region
     closeEditor(true);
   }
   // Enter on typed coordinates goes there without waiting for suggestions, which GenomeSearch
-  // would submit only if the text matched a suggestion's comma-grouped title. Any other text
-  // falls through to the list, which picks its highlighted (top) suggestion.
+  // would submit only if the text matched a suggestion's comma-grouped title. Text with a colon
+  // is a locus, since gene, SNP and cCRE names have none, so a malformed one stays here with its
+  // error rather than falling through to a suggestion GenomeSearch read more loosely. Any other
+  // text falls through to the list, which picks its highlighted (top) suggestion.
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key !== "Enter") return;
-    let typed: GenomicRegion;
+    let typed: GenomicRegion | undefined;
+    let error = "";
     try {
       typed = parseDisplayRegion(text);
-    } catch {
-      return;
+    } catch (caught) {
+      if (!text.includes(":")) return;
+      error = caught instanceof Error ? caught.message : String(caught);
     }
     event.preventDefault();
     (event as typeof event & { defaultMuiPrevented?: boolean }).defaultMuiPrevented = true;
-    goTo(typed);
+    if (typed) goTo({ ...typed, chromosome: resolveChromosome(typed.chromosome) });
+    else setMessage(error);
+  }
+  // The store matches chromosomes exactly, but GenomeSearch's suggestions accept `chrx` for
+  // `chrX`, so typed text resolves to the assembly's one chromosome that differs only in case.
+  function resolveChromosome(chromosome: string) {
+    const { chromosomes } = useBrowserStore.getState().assembly;
+    if (Object.hasOwn(chromosomes, chromosome)) return chromosome;
+    const matches = Object.keys(chromosomes).filter(
+      (name) => name.toLowerCase() === chromosome.toLowerCase(),
+    );
+    return matches.length === 1 ? matches[0] : chromosome;
   }
   async function copy() {
     try {
