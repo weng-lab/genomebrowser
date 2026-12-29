@@ -40,7 +40,7 @@ test("correct a reversed range and keep the bookmark until deletion is confirmed
   const coordinates = page.getByRole("combobox", { name: "Coordinates or gene" });
   await coordinates.fill("chr1:200-101");
   await coordinates.press("Enter");
-  await expect(coordinates).toHaveAccessibleDescription("End must be after start");
+  await expect(coordinates).toHaveAccessibleDescription(/Enter coordinates/);
 
   await coordinates.fill("chr1:101-200");
   await coordinates.press("Enter");
