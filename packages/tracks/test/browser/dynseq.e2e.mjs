@@ -147,6 +147,23 @@ try {
     sequenceRequests,
     "Resizing must reuse the loaded reference window",
   );
+  // The 100 bases now span 1,000 plot pixels. Dragging the title 50 pixels
+  // left moves the window five bases right. Drag back from empty title space.
+  const title = page.getByRole("region", { name: "Dynseq" }).getByText("Signal (full)");
+  const dragTitle = async (offset, distance) => {
+    const box = await title.boundingBox();
+    const x = box.x + box.width / 2 + offset;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + distance, y, { steps: 5 });
+    await page.mouse.up();
+  };
+  await dragTitle(0, -50);
+  await page.getByText("195:295", { exact: true }).waitFor();
+  await dragTitle(-150, 50);
+  await page.getByText("190:290", { exact: true }).waitFor();
+
   await click("Negative");
   await page.getByText("450:550").first().waitFor({ state: "visible" });
   await page.waitForFunction((selector) => {
@@ -193,7 +210,7 @@ try {
   assert.match(snapshot, /Show clamp indicators/);
   assert.match(snapshot, /Scores BigWig URL/);
   console.log(
-    "PASS: BigWig parity, sequence zoom, sparse glyph widths, thresholds, resize, negative scores, dense display, and reference independence",
+    "PASS: BigWig parity, sequence zoom, sparse glyph widths, thresholds, resize, title panning, negative scores, dense display, and reference independence",
   );
 } finally {
   await browser?.close().catch(() => {});

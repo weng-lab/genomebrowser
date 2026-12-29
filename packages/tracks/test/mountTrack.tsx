@@ -1,4 +1,4 @@
-import { act, useSyncExternalStore, type ComponentType } from "react";
+import { act, useSyncExternalStore, type ComponentType, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { onTestFinished } from "vitest";
 import {
@@ -48,6 +48,8 @@ export type MountTrackOptions<M extends HostedModule> = {
   assembly?: AssemblyDefinition;
   /** Shows selected feature details in the test's containers instead of the track's window. */
   featureDetails?: FeatureDetailsHost;
+  /** Mount the browser under a consumer provider, such as a custom settings control. */
+  wrap?: (browser: ReactElement) => ReactElement;
 };
 
 /**
@@ -65,6 +67,7 @@ export async function mountTrack<M extends HostedModule>({
   width = 1000,
   assembly = { id: "test", chromosomes: { [region.chromosome]: 248_956_422 } },
   featureDetails,
+  wrap,
 }: MountTrackOptions<M>) {
   const mountId = String(++mounts);
   let started = 0;
@@ -154,16 +157,15 @@ export async function mountTrack<M extends HostedModule>({
     await settle(() => element.dispatchEvent(new MouseEvent(type, { bubbles: true, ...point })));
     return tooltip()?.textContent ?? "";
   }
-  await settle(() =>
-    root.render(
-      <GenomeBrowser
-        sizing="fixed"
-        browserStore={browserStore}
-        trackStore={trackStore}
-        featureDetails={featureDetails}
-      />,
-    ),
+  const browser = (
+    <GenomeBrowser
+      sizing="fixed"
+      browserStore={browserStore}
+      trackStore={trackStore}
+      featureDetails={featureDetails}
+    />
   );
+  await settle(() => root.render(wrap ? wrap(browser) : browser));
   // Tooltip anchoring maps client points through the SVG transform jsdom lacks.
   const svg = container.querySelector<SVGSVGElement>("#browserSVG")!;
   const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x, y: point.y }) };

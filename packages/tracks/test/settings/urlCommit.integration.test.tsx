@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi, type Mock } from "vitest";
 import { bigBedModule } from "@weng-lab/genomebrowser-tracks/bigbed";
 import { bigWigModule } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { methylCModule, type MethylCConfig } from "@weng-lab/genomebrowser-tracks/methylc";
+import { enter, field } from "./fields";
 import { hoverSignal } from "../core/signalHover";
 import { singleRecordBigBed } from "../fixtures/bigBed";
 import { readerFixture, requestUrl, serveRanges } from "../fixtures/rangeHost";
@@ -20,21 +21,12 @@ async function changeSource(view: MountedTrack, fetch: Mock, file: Uint8Array) {
   const dialog = await view.openSettings();
   const input = dialog.querySelector<HTMLInputElement>('input[type="url"]')!;
   const source = () => view.trackStore.getState().getTrack("track")?.config.url;
-  const enter = async (url: string) => {
-    await view.settle(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, url);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await view.settle(() =>
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
-    );
-  };
-  await enter("https://example.test/missing");
+  await enter(input, "https://example.test/missing");
   await vi.waitFor(() => expect(dialog.textContent).toContain("returned HTTP 404"));
   expect(source()).toBe("first");
   expect(fetch).toHaveBeenCalledOnce();
 
-  await enter(second);
+  await enter(input, second);
   await view.settle(() => vi.waitFor(() => expect(source()).toBe(second)));
 }
 
@@ -93,16 +85,6 @@ it("keeps every methylC file chosen while another's check ran as the settings cl
     if (requestUrl(request[0]) === slow) await held;
     return serve(...request);
   });
-  const type = async (dialog: Element, index: number, url: string) => {
-    const input = dialog.querySelectorAll<HTMLInputElement>('input[type="url"]')[index];
-    await view.settle(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, url);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await view.settle(() =>
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
-    );
-  };
   const urls = () => {
     const { config } = view.trackStore.getState().getTrack("track")!;
     const { plusStrand, minusStrand } = (config as MethylCConfig).urls;
@@ -110,11 +92,11 @@ it("keeps every methylC file chosen while another's check ran as the settings cl
   };
 
   const dialog = await view.openSettings();
-  await type(dialog, 0, slow);
+  await enter(field(dialog, "Plus-strand CpG URL"), slow);
   await view.settle(() =>
     dialog.querySelector<HTMLButtonElement>('button[aria-label="Close settings"]')!.click(),
   );
-  await type(await view.openSettings(), 7, second);
+  await enter(field(await view.openSettings(), "Minus-strand Depth URL"), second);
   await vi.waitFor(() => expect(urls()).toEqual(["old", second]));
   answer();
   await vi.waitFor(() => expect(urls()[0]).toBe(slow));

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { hg38 } from "@weng-lab/genomebrowser";
 import { rulerModule, type RulerData } from "@weng-lab/genomebrowser-tracks/ruler";
 import { tickStep } from "../../src/ruler/helpers";
+import { enter, field } from "../settings/fields";
 import { mountTrack } from "../mountTrack";
 import { createResources } from "../trackResources";
 
@@ -16,21 +17,15 @@ afterEach(async () => {
   vi.resetAllMocks();
 });
 /** The ruler's markup in a mounted browser whose span and width decide base-pair detail. */
-async function render(
-  width: number,
-  data: RulerData,
-  sequenceUrl: string | null = url,
-  viewportSpan = 10,
-  distinguishMaskedBases = false,
-) {
+async function render(width: number, data: RulerData, sequenceUrl: string | null = url) {
   const view = await mountTrack({
     module: rulerModule,
     track: {
       ...input,
-      config: { sequenceUrl: sequenceUrl ?? undefined, distinguishMaskedBases },
+      config: { sequenceUrl: sequenceUrl ?? undefined },
     },
     data,
-    region: { ...region, end: region.start + viewportSpan },
+    region,
     width,
   });
   return view.content.innerHTML;
@@ -39,10 +34,10 @@ describe("ruler module", () => {
   it("rejects invalid highlight colors and non-HTTP reference URLs", () => {
     expect(() =>
       rulerModule.create({ ...input, config: { sequenceHighlightColor: "invalid" } }),
-    ).toThrow();
+    ).toThrow(/six-digit hexadecimal color/);
     expect(() =>
       rulerModule.create({ ...input, config: { sequenceUrl: "file:///ref.2bit" } }),
-    ).toThrow();
+    ).toThrow(/sequenceUrl/);
   });
   it("uses readable tick intervals at chromosome and base scale", async () => {
     expect(tickStep(1000, 1000)).toBe(200);
@@ -62,16 +57,29 @@ describe("ruler module", () => {
     );
     expect(lastBase?.[1]).toBe("114");
   });
-  it("renders uppercase bases at equal resolution across viewport widths", async () => {
-    const data = { records: [{ ...region, sequence: "ACGTNacgtn" }] };
-    const plain = await render(120, data);
-    expect(plain).toContain('aria-label="chr1:101 A"');
-    expect(plain).toContain('aria-label="chr1:106 A"');
-    expect(plain).toContain('aria-label="chr1:110 N"');
-    const masked = await render(120, data, url, 10, true);
-    expect(masked).toContain('aria-label="chr1:106 a"');
-    expect(masked).toContain('aria-label="chr1:101 A"');
-    expect(masked).toContain('fill="#228b22"');
+  it("distinguishes soft-masked bases after editing the host ruler's display", async () => {
+    const view = await mountTrack({
+      module: rulerModule,
+      track: { ...input, source: "host", config: { sequenceUrl: url } },
+      data: { records: [{ ...region, sequence: "ACGTNacgtn" }] },
+      region,
+      width: 120,
+    });
+    expect(view.content.innerHTML).toContain('aria-label="chr1:106 A"');
+    expect(view.content.innerHTML).toContain('aria-label="chr1:110 N"');
+    const dialog = await view.openSettings();
+    expect(field(dialog, "2bit URL").disabled).toBe(true);
+    await enter(field(dialog, "Sequence highlight color"), "#ff8800");
+    await view.settle(() => field(dialog, "Distinguish masked bases").click());
+
+    expect(view.trackStore.getState().getTrack("ruler")?.config.sequenceHighlightColor).toBe(
+      "#FF8800",
+    );
+    expect(view.content.innerHTML).toContain('aria-label="chr1:106 a"');
+    expect(view.content.innerHTML).toContain('aria-label="chr1:101 A"');
+    expect(view.content.innerHTML).toContain('fill="#228b22"');
+  });
+  it("reports a failed reference read", async () => {
     expect(await render(120, { records: [], error: "CORS" })).toContain(
       "Reference sequence unavailable",
     );

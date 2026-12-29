@@ -588,9 +588,7 @@ describe("GenomeBrowser render budgets with three tracks", () => {
     )!;
     await probe.measure(() => addField.click());
     const [name, value] = Array.from(
-      document.querySelectorAll<HTMLInputElement>(
-        '[aria-label="Field 1"] input:not(.MuiSelect-nativeInput)',
-      ),
+      document.querySelectorAll<HTMLInputElement>('[aria-label="Field 1"] input[type="text"]'),
     );
     const type = (input: HTMLInputElement, text: string) => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);

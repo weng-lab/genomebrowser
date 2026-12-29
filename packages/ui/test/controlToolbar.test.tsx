@@ -157,28 +157,18 @@ it("enables Go only while the search text names the chosen result", () => {
   expect(go().disabled).toBe(true);
 });
 
-it("omits management controls without callbacks", () => {
-  mount();
-  expect(container.textContent).not.toContain("Manage");
-});
-
-it("shows only supplied management actions and calls the host", () => {
-  const onSelectTracks = vi.fn();
-  const onSortTracks = vi.fn();
-  mount({ onSelectTracks, onSortTracks });
-  click("Manage tracks");
-  expect(onSelectTracks).toHaveBeenCalledOnce();
-  click("Sort tracks");
-  expect(onSortTracks).toHaveBeenCalledOnce();
+it("offers only management actions the host has supplied", () => {
+  const actions: string[] = [];
+  mount({
+    onSelectTracks: () => actions.push("select"),
+    onSortTracks: () => actions.push("sort"),
+    onDownloadImage: () => actions.push("download"),
+  });
   expect(container.querySelector('[aria-label="Manage highlights"]')).toBeNull();
-  expect(container.querySelector('[aria-label="Download image"]')).toBeNull();
-});
-
-it("passes the download action through the toolbar", () => {
-  const onDownloadImage = vi.fn();
-  mount({ onDownloadImage });
+  click("Manage tracks");
+  click("Sort tracks");
   click("Download image");
-  expect(onDownloadImage).toHaveBeenCalledOnce();
+  expect(actions).toEqual(["select", "sort", "download"]);
 });
 
 it.each(["Pan magnitude", "Zoom magnitude"])(

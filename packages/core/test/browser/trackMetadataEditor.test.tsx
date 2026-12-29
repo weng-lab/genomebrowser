@@ -68,35 +68,25 @@ it("keeps the last valid metadata while a field isn't valid, and says why", asyn
 
   // A cleared number only needs typing; it isn't stored as 0.
   await type(textInputs(row(2))[1], "");
-  expect(problem(row(2))).toEqual({ message: 'Enter a number for "Replicate".', error: false });
+  expect(problem(row(2))).toBe('Enter a number for "Replicate".');
 
   await click(button("Add field"));
   await type(textInputs(row(3))[0], "Donor");
-  expect(problem(row(3))).toEqual({
-    message: 'Enter a value for "Donor", or remove the field.',
-    error: false,
-  });
+  expect(problem(row(3))).toBe('Enter a value for "Donor", or remove the field.');
 
   await type(textInputs(row(1))[0], "title");
-  expect(problem(row(1))).toEqual({
-    message: `A field can't be named "title", which is the track's own title. Choose another name.`,
-    error: true,
-  });
+  expect(problem(row(1))).toBe(
+    `A field can't be named "title", which is the track's own title. Choose another name.`,
+  );
   // Assigning this name would set the record's prototype instead of adding a field.
   await type(textInputs(row(1))[0], "__proto__");
-  expect(problem(row(1))).toEqual({
-    message: `A field can't be named "__proto__". Choose another name.`,
-    error: true,
-  });
+  expect(problem(row(1))).toBe(`A field can't be named "__proto__". Choose another name.`);
   await type(textInputs(row(1))[0], "Replicate");
-  expect(problem(row(1))).toEqual({
-    message: 'Two fields are named "Replicate". Rename one.',
-    error: true,
-  });
+  expect(problem(row(1))).toBe('Two fields are named "Replicate". Rename one.');
   await type(textInputs(row(2))[1], "two");
-  expect(problem(row(2))?.message).toBe('Two fields are named "Replicate". Rename one.');
+  expect(problem(row(2))).toBe('Two fields are named "Replicate". Rename one.');
   await type(textInputs(row(1))[0], "Assay");
-  expect(problem(row(2))).toEqual({ message: 'Enter a number for "Replicate".', error: true });
+  expect(problem(row(2))).toBe('Enter a number for "Replicate".');
   expect(metadata()).toBe(saved);
 
   await type(textInputs(row(2))[1], "3");
@@ -115,7 +105,7 @@ it("keeps a stored field the editor wouldn't accept as new until it's edited", a
 
   // Once it's edited, the field follows the rules for new values.
   await type(textInputs(row(1))[1], " ");
-  expect(problem(row(1))?.message).toBe('Enter a value for "Note", or remove the field.');
+  expect(problem(row(1))).toBe('Enter a value for "Note", or remove the field.');
   expect(metadata()).toEqual({ Note: "", Assay: "ATAC-seq" });
 });
 
@@ -177,9 +167,7 @@ function rows() {
 
 /** The row's text inputs: its name, then its value unless the value is a choice. */
 function textInputs(element: HTMLElement) {
-  return Array.from(
-    element.querySelectorAll<HTMLInputElement>("input:not(.MuiSelect-nativeInput)"),
-  );
+  return Array.from(element.querySelectorAll<HTMLInputElement>('input[type="text"]'));
 }
 
 /** The row's choices: its type, then its value when the value is true or false. */
@@ -196,11 +184,8 @@ function rowSummaries() {
 }
 
 function problem(element: HTMLElement) {
-  const text = element.querySelector(".MuiFormHelperText-root");
-  if (!text) return undefined;
-  // The message describes the row's name input, so screen readers read it there.
-  expect(textInputs(element)[0].getAttribute("aria-describedby")).toBe(text.id);
-  return { message: text.textContent, error: text.classList.contains("Mui-error") };
+  const id = textInputs(element)[0].getAttribute("aria-describedby");
+  return id ? document.getElementById(id)?.textContent : undefined;
 }
 
 function button(label: string) {

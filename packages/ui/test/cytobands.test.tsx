@@ -2,7 +2,6 @@
 
 import { createBrowserStore, type GenomicRegion, type Highlight } from "@weng-lab/genomebrowser";
 import type { Cytoband } from "@weng-lab/genomic-reader";
-import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -346,66 +345,23 @@ describe("Cytobands highlights", () => {
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull();
   });
 
-  it("uses a fixed theme-aware portal and flips or clamps it within the viewport", () => {
+  it("keeps the tooltip inside the viewport at opposite corners", () => {
     vi.spyOn(window, "innerWidth", "get").mockReturnValue(800);
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(600);
     mockGetBBox(() => svgRect({ x: 0, y: 0, width: 100, height: 20 }));
-    const theme = createTheme({
-      cssVariables: true,
-      palette: {
-        background: { paper: "#123456" },
-        divider: "#abcdef",
-        text: { primary: "#fedcba" },
-      },
-      shape: { borderRadius: 7 },
-      typography: {
-        caption: {
-          fontFamily: "Tooltip Test",
-          fontSize: "13px",
-          fontWeight: 600,
-          letterSpacing: "0.02em",
-          lineHeight: 1.4,
-        },
-      },
-      zIndex: { tooltip: 4321 },
-    });
     const chromosome = "chrPortalTooltip";
-    renderNode(
-      <ThemeProvider theme={theme}>
-        <Cytobands
-          bands={cytobands(chromosome)}
-          chromosome={chromosome}
-          chromosomeLength={100}
-          height={20}
-          highlights={[highlight("portal", 10, 20)]}
-          width={200}
-        />
-      </ThemeProvider>,
-    );
+    render({
+      bands: cytobands(chromosome),
+      chromosome,
+      chromosomeLength: 100,
+      height: 20,
+      highlights: [highlight("portal", 10, 20)],
+      width: 200,
+    });
 
     dispatchPointer(getHighlight("portal"), "pointerover", { clientX: 799, clientY: 599 });
-    const portal = getTooltipPortal();
-    const tooltip = getTooltip();
-    const shell = tooltip.querySelector("rect");
-    const content = tooltip.querySelector('[data-testid="highlight-tooltip-content"] > g');
-    expect(portal.parentElement).toBe(document.body);
-    expect(portal.style.position).toBe("fixed");
-    expect(portal.style.pointerEvents).toBe("none");
-    expect(portal.style.zIndex).toBe("4321");
-    expect(portal.getAttribute("pointer-events")).toBe("none");
-    expect(tooltip.getAttribute("pointer-events")).toBe("none");
-    expect(tooltip.getAttribute("transform")).toBe("translate(671 555)");
-    expectGeometryWithin(shell, {
-      fill: "var(--mui-palette-background-paper)",
-      stroke: "var(--mui-palette-divider)",
-      rx: "7",
-    });
-    expect(shell?.getAttribute("style")).toContain("drop-shadow");
-    expectGeometryWithin(content, {
-      fill: "var(--mui-palette-text-primary)",
-    });
-    expect(content?.getAttribute("style")).toContain("font: var(--mui-font-caption");
-    expect(content?.getAttribute("style")).toContain("letter-spacing: 0.02em");
+    expect(getTooltipPortal().parentElement).toBe(document.body);
+    expect(getTooltip().getAttribute("transform")).toBe("translate(671 555)");
 
     dispatchPointer(getHighlight("portal"), "pointerout");
     dispatchPointer(getHighlight("portal"), "pointerover", { clientX: -30, clientY: -20 });

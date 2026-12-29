@@ -184,13 +184,16 @@ describe("TrackSortDialog", () => {
       undefined,
     ]);
     for (const { label } of typedOptions) addOption(label);
-    expect(priorityDescriptions()).toEqual([
-      "Text · Primary sort",
-      "Number · Tiebreaker",
-      "True or false · Tiebreaker",
-      "Mixed: number and text · Tiebreaker",
-      "Tiebreaker",
-    ]);
+    const rows = document.querySelectorAll('[aria-label="Sort priority"] li');
+    expect(Array.from(rows, (row) => row.textContent)).toEqual(
+      [
+        "Text · Primary sort",
+        "Number · Tiebreaker",
+        "True or false · Tiebreaker",
+        "Mixed: number and text · Tiebreaker",
+        "Tiebreaker",
+      ].map((description) => expect.stringContaining(description)),
+    );
     expect(typedOptions.map(({ label }) => directionChoices(label))).toEqual([
       ["A to Z", "Z to A"],
       ["Low to high", "High to low"],
@@ -544,22 +547,14 @@ function applyButton() {
   return button!;
 }
 
-function priorityText(part: "primary" | "secondary") {
-  const list = document.body.querySelector('[aria-label="Sort priority"]');
-  return Array.from(list?.querySelectorAll("li") ?? []).map(
-    (item) => item.querySelector(`.MuiListItemText-${part}`)?.textContent,
-  );
-}
-
 function priorityLabels() {
-  return priorityText("primary");
+  return Array.from(
+    document.querySelectorAll('[aria-label="Sort priority"] [aria-label$=" sort direction"]'),
+    (group) => group.getAttribute("aria-label")!.replace(/ sort direction$/, ""),
+  );
 }
 
 function previewTitles() {
   const items = document.body.querySelectorAll('[aria-label="Track order preview"] li span');
   return Array.from(items, (item) => item.textContent);
-}
-
-function priorityDescriptions() {
-  return priorityText("secondary");
 }

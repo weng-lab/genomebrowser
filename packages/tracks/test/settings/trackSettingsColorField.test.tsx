@@ -4,6 +4,7 @@ import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { button, field, typeInto } from "./fields";
 import { TrackSettingsColorField } from "@weng-lab/genomebrowser-tracks/shared";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -27,7 +28,7 @@ describe("TrackSettingsColorField", () => {
     mount(<RequiredHarness initialValue="#123456" onCommit={onCommit} />);
     const input = getInput("Track color");
 
-    updateInput(input, "#abc");
+    typeInto(input, "#abc");
     expect(input.value).toBe("#abc");
     expect(document.body.textContent).toContain("Enter a six-digit hexadecimal color");
     act(() => {
@@ -35,16 +36,16 @@ describe("TrackSettingsColorField", () => {
     });
     expect(onCommit).not.toHaveBeenCalled();
 
-    updateInput(input, "#a1b2c3");
+    typeInto(input, "#a1b2c3");
     keyDown(input, "Enter");
     expect(onCommit).toHaveBeenLastCalledWith("#A1B2C3");
     expect(input.value).toBe("#A1B2C3");
 
-    updateInput(input, "not a color");
+    typeInto(input, "not a color");
     keyDown(input, "Escape");
     expect(input.value).toBe("#A1B2C3");
 
-    updateInput(input, "#fedcba");
+    typeInto(input, "#fedcba");
     blur(input);
     expect(onCommit).toHaveBeenLastCalledWith("#FEDCBA");
   });
@@ -65,7 +66,7 @@ describe("TrackSettingsColorField", () => {
     );
     mount(field("#123456"));
     const input = getInput("Track color");
-    updateInput(input, "#abcdef");
+    typeInto(input, "#abcdef");
     keyDown(input, "Enter");
     expect(document.body.textContent).toContain("Core rejected this color.");
 
@@ -92,7 +93,7 @@ describe("TrackSettingsColorField", () => {
     const focus = document.activeElement;
     expect(focus).not.toBe(document.body);
     expect(picker.contains(focus) || focus?.contains(picker)).toBe(true);
-    const saturation = getPickerSlider("Saturation");
+    const saturation = getPickerSlider("Color");
     expect(saturation.getAttribute("aria-valuetext")).toContain("Saturation 100%");
     expect(getPickerSlider("Hue").getAttribute("aria-valuenow")).toBe("0");
 
@@ -204,28 +205,8 @@ function rerender(node: React.ReactNode) {
   act(() => root?.render(node));
 }
 
-function getInput(label: string) {
-  const input = Array.from(container?.querySelectorAll<HTMLInputElement>("input") ?? []).find(
-    (candidate) =>
-      Array.from(candidate.labels ?? []).some(
-        (element) => element.textContent?.replace("*", "").trim() === label,
-      ),
-  );
-  if (!input) throw new Error(`Could not find input labeled ${label}`);
-  return input;
-}
-
-function getButton(name: string) {
-  const button = getOptionalButton(name);
-  if (!button) throw new Error(`Could not find button named ${name}`);
-  return button;
-}
-
-function getOptionalButton(name: string) {
-  return Array.from(document.body.querySelectorAll<HTMLButtonElement>("button")).find(
-    (button) => button.getAttribute("aria-label") === name,
-  );
-}
+const getInput = (label: string) => field(container!, label);
+const getButton = (name: string) => button(document.body, name);
 
 function getPicker() {
   const picker = document.body.querySelector<HTMLElement>(
@@ -235,23 +216,10 @@ function getPicker() {
   return picker;
 }
 
-function getPickerSlider(label: "Hue" | "Saturation") {
-  const selector =
-    label === "Hue"
-      ? '.react-colorful__hue [role="slider"]'
-      : '.react-colorful__saturation [role="slider"]';
-  const slider = getPicker().querySelector<HTMLElement>(selector);
+function getPickerSlider(label: "Hue" | "Color") {
+  const slider = getPicker().querySelector<HTMLElement>(`[role="slider"][aria-label="${label}"]`);
   if (!slider) throw new Error(`Could not find picker slider ${label}`);
   return slider;
-}
-
-function updateInput(input: HTMLInputElement, value: string) {
-  const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Input value setter is unavailable");
-  valueSetter.call(input, value);
-  act(() => {
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
 }
 
 function blur(input: HTMLInputElement) {
