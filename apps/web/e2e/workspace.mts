@@ -44,6 +44,12 @@ export const test = base.extend({
         /\/api\/sessions\/[^/]+$/.test(url)
       )
         return;
+      if (
+        info.tags.includes("@collection-retry") &&
+        text.endsWith("503 (Service Unavailable)") &&
+        /\/api\/collections\/[^/]+\/tracks$/.test(url)
+      )
+        return;
       errors.push(text);
     });
     await offline(context);
