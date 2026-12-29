@@ -80,6 +80,7 @@ test("correct a reversed range and keep the bookmark until deletion is confirmed
   await remove.click();
   await dialog.getByRole("button", { name: "Delete all" }).click();
   await expect(page.getByText("No regions yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add region", exact: true })).toBeFocused();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.reload();
   await expect(page.getByText("No regions yet")).toBeVisible();
@@ -118,14 +119,18 @@ test("an older unnamed highlight can be renamed, recolored and moved", async ({ 
   await expect(colors.getByRole("radio", { name: "Red" })).toBeChecked();
 });
 
-test("apply a group's color and keep keyboard focus on the next row after deletion", async ({
+test("apply a group's color to every member and keep focus on a neighboring row after deletion", async ({
   page,
 }) => {
   await createSession(page, "Grouped bookmarks");
   const actions = (name: string) => page.getByRole("button", { name: `Actions for ${name}` });
   const choose = (name: string) => page.getByRole("menuitem", { name, exact: true }).click();
-  for (let i = 0; i < 3; i++) {
+  for (const name of ["Region 1", "Region 2", "Region 3", "Region 4"]) {
     await page.getByRole("button", { name: "Add region", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Region name" })).toHaveAttribute(
+      "placeholder",
+      name,
+    );
     await page.getByRole("button", { name: "Add current region" }).click();
   }
   await page.getByRole("button", { name: "Add group", exact: true }).click();
@@ -135,19 +140,35 @@ test("apply a group's color and keep keyboard focus on the next row after deleti
   await page.getByRole("button", { name: "Create group" }).click();
   await expect(page.getByText("No regions in this group")).toBeVisible();
 
-  await actions("region Region 1").click();
-  await choose("Move to group");
-  await choose("Targets");
+  await actions("region Region 2").click();
+  await choose("Hide on tracks");
+  const members = ["Region 1", "Region 2"];
+  for (const name of members) {
+    await actions(`region ${name}`).click();
+    await choose("Move to group");
+    await choose("Targets");
+  }
   await actions("group Targets").click();
   await choose("Apply color to all regions");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.reload();
   const group = page.getByRole("list", { name: "Targets" });
-  await group.getByRole("button", { name: "Actions for region Region 1" }).click();
-  await expect(page.getByRole("radio", { name: "Green" })).toBeChecked();
-  await page.keyboard.press("Escape");
-
+  await expect(group.getByRole("button", { name: /^Region 2 .*Hidden/ })).toBeVisible();
+  // A hidden bookmark shows "Hidden" in the picker until it is shown again.
   await actions("region Region 2").click();
-  await choose("Delete");
-  await expect(actions("region Region 3")).toBeFocused();
+  await choose("Show on tracks");
+  for (const name of members) {
+    await group.getByRole("button", { name: `Actions for region ${name}` }).click();
+    await expect(page.getByRole("radio", { name: "Green" })).toBeChecked();
+    await page.keyboard.press("Escape");
+  }
+
+  // The middle row passes focus forward, the last row passes it back.
+  for (const name of ["Region 2", "Region 4"]) {
+    await actions(`region ${name}`).click();
+    await choose("Delete");
+    await expect(actions("region Region 3")).toBeFocused();
+  }
   await actions("group Targets").click();
   await choose("Delete group and regions");
   await page.getByRole("button", { name: "Delete group and regions" }).click();
