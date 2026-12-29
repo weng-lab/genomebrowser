@@ -15,7 +15,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { useCollections } from "../CollectionsProvider";
 import { libraryGroups } from "../library";
 import type { CollectionsView } from "../views";
-import { CollectionIcon } from "./CollectionGrids";
+import { CollectionIcon } from "./CollectionIcon";
 
 type CollectionTreeProps = {
   view: CollectionsView;
