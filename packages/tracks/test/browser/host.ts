@@ -31,12 +31,13 @@ export function region(start: number, end: number) {
 export async function mount(page: Page, options: Parameters<Window["mount"]>[0]) {
   const host = await page.evaluateHandle((input) => window.mount(input), options);
   await expect(page.locator("[data-track-id]")).toHaveCount(options.tracks.length);
-  await ready(page);
+  await ready(page, host);
   return host;
 }
 
-/** The browser blocks track changes while data is loading, including background reads. */
-export async function ready(page: Page) {
+/** Call after the triggering change. The store starts reads synchronously, before React draws the shield. */
+export async function ready(page: Page, host: Host) {
+  await expect.poll(() => host.evaluate(({ browser }) => browser.getState().isLoading)).toBe(false);
   await expect(page.locator('[aria-label="Genome browser is updating track data"]')).toHaveCount(0);
   await expect(page.getByText(/^Error —/)).toHaveCount(0);
 }
@@ -59,9 +60,16 @@ export async function holdRequest(page: Page, url: string) {
 }
 
 export async function settings(page: Page, title: string) {
-  const actions = page.getByRole("button", { name: "Actions for track " + title, exact: true });
-  if (await actions.isVisible()) await actions.click();
-  await page.getByRole("button", { name: "Settings for " + title, exact: true }).click();
+  const name = "Actions for track " + title;
+  const actions = page.getByRole("button", { name, exact: true });
+  const button = page.getByRole("button", { name: "Settings for " + title, exact: true });
+  // The row can switch between compact and inline controls while data loads.
+  await actions.or(button).click();
+  const menu = page.getByRole("dialog", { name, exact: true });
+  const close = page.getByRole("button", { name: "Close settings", exact: true });
+  await expect(menu.or(close)).toBeVisible();
+  if (await menu.isVisible()) await button.click();
+  await expect(close).toBeVisible();
 }
 
 export type Host = Awaited<ReturnType<typeof mount>>;

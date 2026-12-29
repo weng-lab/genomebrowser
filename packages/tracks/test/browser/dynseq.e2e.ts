@@ -74,6 +74,7 @@ test("only visible bases are keyboard targets and report their signed score to t
 test("Dynseq matches BigWig in signal mode and only fetches bases for readable letters", async ({
   page,
 }) => {
+  await page.clock.install();
   const reference: string[] = [];
   page.on("request", (req) => {
     if (req.url().endsWith(".2bit")) reference.push(req.url());
@@ -90,7 +91,7 @@ test("Dynseq matches BigWig in signal mode and only fetches bases for readable l
   const row = page.locator('[data-track-id="seq"]');
   const letters = row.locator('g[transform*="scale("] > path');
   const sameSignal = async () => {
-    await ready(page);
+    await ready(page, host);
     await expect(letters).toHaveCount(0);
     // Compare the two plots, including clamp indicators, without track controls or generated IDs.
     await expect
@@ -141,8 +142,12 @@ test("Dynseq matches BigWig in signal mode and only fetches bases for readable l
   ] as const) {
     await page.setViewportSize({ width: width + margins, height: 800 });
     await expect(row).toHaveAttribute("data-track-width", String(width));
-    if (show) await expect(letters.first()).toBeAttached();
-    else await sameSignal();
+    // The width changes before the debounced read starts.
+    await page.clock.fastForward(1000);
+    if (show) {
+      await ready(page, host);
+      await expect(letters.first()).toBeAttached();
+    } else await sameSignal();
   }
   expect(reference).toHaveLength(loaded);
   const broken = file("broken.2bit");
