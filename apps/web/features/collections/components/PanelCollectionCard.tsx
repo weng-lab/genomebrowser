@@ -5,7 +5,6 @@ import ArrowOutward from "@mui/icons-material/ArrowOutward";
 import Check from "@mui/icons-material/Check";
 import KeyboardArrowDown from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowRight from "@mui/icons-material/KeyboardArrowRight";
-import LayersRounded from "@mui/icons-material/LayersRounded";
 import PlaylistAdd from "@mui/icons-material/PlaylistAdd";
 import Remove from "@mui/icons-material/Remove";
 import Box from "@mui/material/Box";
@@ -27,8 +26,10 @@ import { tokens } from "../../../shared/ui/tokens";
 import type { LibraryLoad } from "../collectionsStore";
 import { copiesLabel } from "../loadTracks";
 import { collectionsPageName } from "../routes";
+import type { BuiltIn } from "../schema";
 import { addLabel, addOneLabel, type SessionTracks } from "../sessionTracks";
 import type { TrackRow } from "../views";
+import { CollectionIcon } from "./CollectionIcon";
 import { SessionButton, useVersionMenu, VersionMenu } from "./VersionMenu";
 
 /**
@@ -42,6 +43,8 @@ export type PanelCollection = {
   collectionId?: string;
   name: string;
   description?: string;
+  /** Which built-in collection it is, if it is one; the Library's are none. */
+  builtIn: BuiltIn | null;
   /** How many tracks it holds. */
   count: number;
   /** Its tracks, marked with how the session stands with them, once loaded. */
@@ -181,7 +184,7 @@ export function PanelCollectionCard({
             <Chevron fontSize="small" />
           </Box>
           <Box sx={{ ...iconBoxSx, width: 16 }}>
-            <LayersRounded sx={{ fontSize: 16 }} />
+            <CollectionIcon builtIn={collection.builtIn} count={collection.count} size={16} />
           </Box>
           <Box sx={{ flex: 1, minWidth: 0, py: "5px", pr: 0.5 }}>
             <Typography variant="body2" title={name} sx={threeLinesSx}>
