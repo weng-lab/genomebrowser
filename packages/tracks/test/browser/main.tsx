@@ -1,117 +1,86 @@
 import { createRoot } from "react-dom/client";
-import { useState } from "react";
-import { GenomeBrowser, createBrowserStore, createTrackStore } from "@weng-lab/genomebrowser";
-import { dynseqModule } from "../../src/dynseq";
-import { bigWigModule } from "../../src/bigwig";
+import {
+  GenomeBrowser,
+  createBrowserStore,
+  createTrackStore,
+  type AnyTrackModule,
+  type BrowserStoreInput,
+  type ModuleCreateInput,
+} from "@weng-lab/genomebrowser";
+import { firstPartyTrackModules } from "../../src/lib";
 import { ClinGenExample } from "./ClinGenExample";
 import { ClinVarExample } from "./ClinVarExample";
 
-const url = new URL("/scores.bw", location.href).href;
-const twoBitUrl = new URL("/reference.2bit", location.href).href;
-const useBrowserStore = createBrowserStore({
-  assembly: { id: "test", chromosomes: { chr1: 12000 } },
-  region: { chromosome: "chr1", start: 0, end: 12000 },
-  trackWidth: 600,
-  marginWidth: 100,
-});
-const dynseqStore = createTrackStore({
-  modules: [dynseqModule],
-  tracks: [
-    dynseqModule.create({
-      base: { id: "signal", title: "Signal" },
-      config: { url, twoBitUrl },
+type Module = (typeof firstPartyTrackModules)[number];
+type Track = {
+  [M in Module as M["type"]]: { type: M["type"] } & ModuleCreateInput<M>;
+}[Module["type"]];
+
+const root = createRoot(document.getElementById("root")!);
+const marginWidth = 100;
+const assembly = { id: "test", chromosomes: { chr1: 12000 } };
+type View = Omit<BrowserStoreInput, "assembly"> & {
+  assembly?: BrowserStoreInput["assembly"];
+  tracks: readonly Track[];
+  sizing?: "fixed" | "responsive";
+  detailsFor?: string;
+};
+
+function mount({ tracks: inputs, sizing = "fixed", detailsFor, ...options }: View) {
+  const browser = createBrowserStore({ assembly, marginWidth, ...options });
+  const modules: readonly AnyTrackModule[] = firstPartyTrackModules;
+  const tracks = createTrackStore({
+    modules: firstPartyTrackModules,
+    tracks: inputs.map(({ type, ...input }) => {
+      const module = modules.find((m) => m.type === type);
+      if (!module) throw new Error("Unknown track type: " + type);
+      return module.create(input);
     }),
-  ],
-});
-const bigwigStore = createTrackStore({
-  modules: [bigWigModule],
-  tracks: [
-    bigWigModule.create({
-      base: { id: "signal", title: "Signal" },
-      config: { url },
-    }),
-  ],
-});
-function App() {
-  const [width, setWidth] = useState(1100);
-  const region = useBrowserStore((state) => state.region);
-  const setRegion = useBrowserStore((state) => state.setRegion);
-  return (
-    <>
-      <button onClick={() => setRegion({ chromosome: "chr1", start: 0, end: 12000 })}>Wide</button>
-      <button onClick={() => setRegion({ chromosome: "chr1", start: 190, end: 290 })}>
-        Sequence
-      </button>
-      <button onClick={() => setRegion({ chromosome: "chr1", start: 450, end: 550 })}>
-        Negative
-      </button>
-      <button onClick={() => setWidth(300)}>Narrow</button>
-      <button onClick={() => setWidth(800)}>Buffer width</button>
-      <button onClick={() => setWidth(1100)}>Expand</button>
-      <button onClick={() => useBrowserStore.getState().setBasePairDetail({ maxVisibleBases: 50 })}>
-        Hide letters
-      </button>
-      <button
-        onClick={() => useBrowserStore.getState().setBasePairDetail({ maxVisibleBases: 100 })}
-      >
-        Show letters
-      </button>
-      <button
-        onClick={() =>
-          dynseqStore.getState().updateTrack("signal", {
-            config: { twoBitUrl: new URL("/broken.2bit", location.href).href },
-          })
-        }
-      >
-        Break reference
-      </button>
-      <button
-        onClick={() => dynseqStore.getState().updateTrack("signal", { config: { twoBitUrl } })}
-      >
-        Restore reference
-      </button>
-      <button
-        onClick={() => {
-          for (const store of [dynseqStore, bigwigStore])
-            store.getState().updateTrack("signal", { base: { display: "dense" } });
-        }}
-      >
-        Dense
-      </button>
-      <button
-        onClick={() => {
-          for (const store of [dynseqStore, bigwigStore])
-            store.getState().updateTrack("signal", { base: { display: "full" } });
-        }}
-      >
-        Full
-      </button>
-      <button
-        onClick={() => {
-          for (const store of [dynseqStore, bigwigStore])
-            store.getState().updateTrack("signal", {
-              config: { yRange: { min: -2, max: 2 }, fillWithZero: true },
-            });
-        }}
-      >
-        Clamp
-      </button>
-      <output>
-        {region.start}:{region.end}
-      </output>
-      <section id="dynseq" aria-label="Dynseq" style={{ width }}>
-        <GenomeBrowser browserStore={useBrowserStore} trackStore={dynseqStore} />
-      </section>
-      <section id="bigwig" aria-label="BigWig" style={{ width }}>
-        <GenomeBrowser browserStore={useBrowserStore} trackStore={bigwigStore} />
-      </section>
-    </>
+  });
+  const panel = document.getElementById("details")!;
+  const featureDetails = detailsFor
+    ? {
+        containers: new Map([[detailsFor, panel]]),
+        onOpen: () => {
+          panel.hidden = false;
+        },
+      }
+    : undefined;
+  root.render(
+    <GenomeBrowser
+      browserStore={browser}
+      trackStore={tracks}
+      sizing={sizing}
+      featureDetails={featureDetails}
+    />,
   );
+  return { browser, tracks };
 }
+
+declare global {
+  interface Window {
+    mount: typeof mount;
+  }
+}
+
 const preview = new URLSearchParams(location.search);
-const Example = preview.has("clinvar")
-  ? ClinVarExample
-  : preview.has("clingen")
-    ? ClinGenExample
-    : App;
-createRoot(document.getElementById("root")!).render(<Example />);
+if (preview.has("clinvar")) root.render(<ClinVarExample />);
+else if (preview.has("clingen")) root.render(<ClinGenExample />);
+else if (preview.has("test")) window.mount = mount;
+else {
+  const url = new URL("/scores.bw", location.href).href;
+  const twoBitUrl = new URL("/reference.2bit", location.href).href;
+  mount({
+    region: { chromosome: "chr1", start: 190, end: 290 },
+    sizing: "responsive",
+    tracks: [
+      {
+        type: "ruler",
+        base: { id: "ruler", title: "Coordinates" },
+        config: { sequenceUrl: twoBitUrl },
+      },
+      { type: "dynseq", base: { id: "scores", title: "Dynseq" }, config: { url, twoBitUrl } },
+      { type: "bigwig", base: { id: "signal", title: "BigWig" }, config: { url } },
+    ],
+  });
+}

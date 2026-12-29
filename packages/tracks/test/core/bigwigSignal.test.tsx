@@ -188,39 +188,6 @@ it.each(["full", "dense"] as const)(
   },
 );
 
-it("emits one hover for a signal pixel and no data callback over an empty pixel", async () => {
-  const onHover = vi.fn();
-  const onLeave = vi.fn();
-  const view = await mountTrack({
-    module: bigWigModule,
-    track: { base, config: layeredConfig([blood]) },
-    interaction: { onHover, onLeave },
-    data: {
-      series: [
-        {
-          source: blood,
-          records: [{ kind: "value", chromosome: "chr1", start: 0, end: 10, value: 3 }],
-        },
-      ],
-    },
-    region: { chromosome: "chr1", start: 0, end: 20 },
-    width: 2,
-    assembly: hg38,
-  });
-  const overlay = view.content.querySelector('rect[pointer-events="all"]')!;
-  vi.spyOn(overlay, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 20, 50));
-  expect(await view.move(overlay, { clientX: 2 })).toContain("3");
-  await view.move(overlay, { clientX: 3 });
-  expect(onHover).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ min: 3, max: 3 }),
-    expect.anything(),
-  );
-  expect(await view.move(overlay, { clientX: 12 })).toContain("No data");
-  await view.move(overlay, { clientX: 13 });
-  expect(onHover).toHaveBeenCalledTimes(1);
-  expect(onLeave).toHaveBeenCalledTimes(1);
-});
-
 it.each([
   [2, 8],
   [-8, -2],

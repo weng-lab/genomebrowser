@@ -1,4 +1,4 @@
-import { singleRecordBigBed } from "./bigBed";
+import { singleRecordBigBed } from "./bigBed.ts";
 
 // Positional BigGenePred columns after chromosome, start, and end.
 const rawFields = {
