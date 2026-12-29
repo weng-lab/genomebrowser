@@ -74,11 +74,17 @@ export async function goToRegion(page: Page, coordinates: string) {
 
 /** Save a settled state for visual review. The assertions own the test result. */
 export async function captureJourney(page: Page, name: string) {
+  const timeout = 3_000;
+  const deadline = Date.now() + timeout;
   try {
+    await page
+      .locator('[role="progressbar"], svg animateTransform[type="rotate"]')
+      .first()
+      .waitFor({ state: "detached", timeout });
     await page.screenshot({
       path: test.info().outputPath(`journey-${name}.png`),
       animations: "disabled",
-      timeout: 3_000,
+      timeout: Math.max(1, deadline - Date.now()),
     });
   } catch {
     console.warn(`Skipped visual review image for ${name}.`);
