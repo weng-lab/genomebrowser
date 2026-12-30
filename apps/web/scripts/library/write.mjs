@@ -1,7 +1,7 @@
 // Writes generated Library collections: one folder per source under
 // `features/collections/library/`, holding a collection file per collection and an `index.ts`
-// that `library.ts` lists them from. `test/library.test.ts` checks every file against the track
-// modules and its index entry, so run it after regenerating.
+// that `library.ts` lists them from. Run `test/collections/library.test.ts` after regenerating
+// to check every file against the track modules and its index entry.
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

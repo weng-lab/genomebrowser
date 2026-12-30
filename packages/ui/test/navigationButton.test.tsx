@@ -5,7 +5,7 @@ import {
   type BrowserStoreInstance,
   type GenomicRegion,
 } from "@weng-lab/genomebrowser";
-import { act, Profiler, type ReactNode } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { NavigationButton, type NavigationAction } from "../src/lib";
@@ -43,10 +43,13 @@ describe("NavigationButton", () => {
   it("preserves the viewport span while clamping pan movement to chromosome bounds", () => {
     const browserStore = createTestStore({ chromosome: "chr1", start: 5, end: 25 });
     mountButton(browserStore, { type: "pan", fraction: -1 }, "Move left");
-
+    act(() => {
+      browserStore.getState().setTrackWidth(640);
+    });
+    expect(getButton().disabled).toBe(false);
     clickButton();
-
     expect(browserStore.getState().region).toEqual({ chromosome: "chr1", start: 0, end: 20 });
+    expect(getButton().disabled).toBe(true);
   });
 
   it("zooms in and back out around the latest viewport center", () => {
@@ -192,30 +195,6 @@ describe("NavigationButton", () => {
     );
     expect(getButton().hasAttribute("aria-label")).toBe(false);
     expect(getButton().getAttribute("aria-labelledby")).toBe("navigation-name");
-  });
-
-  it("does not rerender for unrelated store updates but reacts to region availability", () => {
-    const browserStore = createTestStore();
-    let renderCount = 0;
-    mount(
-      <Profiler id="navigation" onRender={() => renderCount++}>
-        <NavigationButton action={{ type: "pan", fraction: -0.5 }} browserStore={browserStore}>
-          Move
-        </NavigationButton>
-      </Profiler>,
-    );
-    const initialRenderCount = renderCount;
-
-    act(() => {
-      browserStore.getState().setTrackWidth(640);
-    });
-    expect(renderCount).toBe(initialRenderCount);
-
-    act(() => {
-      browserStore.getState().setRegion({ chromosome: "chr1", start: 0, end: 20 });
-    });
-    expect(renderCount).toBeGreaterThan(initialRenderCount);
-    expect(getButton().disabled).toBe(true);
   });
 });
 

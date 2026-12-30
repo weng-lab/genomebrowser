@@ -10,7 +10,7 @@ text below, then run it again and commit the workbooks with this script.
 
 The column names, type names, dropdown values, and the 50-track limit here follow the app:
 the table reader in `features/browser/trackTable.ts`, the lists in `urlTrackTypes.ts`, and
-`maxSessionTracks`. `test/trackTemplates.test.ts` reads both workbooks back with the reader
+`maxSessionTracks`. `test/tracks/trackTemplates.test.ts` reads both workbooks back with the reader
 and checks each dropdown against those lists, so a value that drifts fails the tests.
 """
 

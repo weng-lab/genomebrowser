@@ -4,19 +4,15 @@ Name the failure a user or package consumer would notice. Start with the closest
 
 ## Decide on every change
 
-| Change                                            | Smallest useful proof                                                                                                                                                                 |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New web workflow or browser interaction           | Add or extend one [Playwright journey](../../apps/web/e2e/) when the outcome depends on browser behavior or app wiring. Reopen saved work and use it.                                 |
-| Isolated rule or control in an existing flow      | Exercise the public function or mounted component. Keep input variations here so the journey only covers the workflow once.                                                           |
-| Bug fix                                           | Reproduce the exact symptom on unfixed code at the narrowest real boundary. Fix it and rerun the same assertion. Use Chromium when the bug depends on browser behavior or app wiring. |
-| Published contract                                | Exercise the public API, mounted component or executable. Assert the outcome a consumer relies on.                                                                                    |
-| Track interaction or SVG layout                   | Use the [track browser](../../packages/tracks/test/browser/) for pointer targets, drag, resize and interactions between tracks.                                                       |
-| Track appearance or display mode                  | Inspect and compare a [render snapshot](#track-render-snapshots). Check values a user reads separately.                                                                               |
-| Authorization, persistence, concurrency or sync   | Exercise the route, database or relay with real PostgreSQL or Redis where relevant. Control request ordering for client races.                                                        |
-| Rendering performance                             | Measure an interaction with a render budget (`*.renders.test.tsx`). Use [verify-renders](../../.agents/skills/verify-renders/SKILL.md).                                               |
-| Refactor already covered, copy or cosmetic change | Run the relevant checks. Skip a new test when it would just repeat the implementation. Capture [visual evidence](verify.md#evidence) where relevant.                                  |
+| Environment | Responsibility | Example |
+| --- | --- | --- |
+| Vitest | Algorithms, parsing, transformations, edge cases and focused integration tests | [BAM aggregates](../../packages/tracks/test/bam/bamAggregates.test.ts) |
+| Minimal Vite + Playwright | Track rendering, settings, interactions, geometry and browser APIs | [Signal hover](../../packages/tracks/test/browser/signal.e2e.ts) |
+| Next.js + Playwright | Product workflows, persistence, authentication and agent integration | [Saved regions](../../apps/web/e2e/saved-regions.spec.mts) |
 
-Explain your choice briefly in the PR. For fixes include what failed before the fix and what passed afterward. See [fix-bug](../../.agents/skills/fix-bug/SKILL.md).
+For a new workflow, extend a journey. For a [bug fix](../../.agents/skills/fix-bug/SKILL.md), reproduce the symptom on unfixed code at the narrowest real boundary, then rerun the same assertion. Skip a new test when existing coverage already proves the outcome.
+
+Use [SVG snapshots](#track-render-snapshots) for track appearance. To investigate React renders, run `pnpm renders` or [profile one interaction](../../.agents/skills/verify-renders/SKILL.md). Counts stay outside CI.
 
 ## A web journey
 
@@ -30,7 +26,7 @@ If a layout would be hard to judge from the asserted values, call `await capture
 
 Start with the [track browser](../../packages/tracks/test/browser/). Mount the smallest useful set of tracks with local files. Use real pointer and keyboard input. Check the displayed value, visible selection or callback a host receives. For example, [signal hover](../../packages/tracks/test/browser/signal.e2e.ts) checks what happens when the pointer crosses from a measured zero into a gap.
 
-Run `pnpm tracks test:e2e signal` to focus that file. Keep data transformations, display permutations and render budgets in Vitest. If a test needs to invent SVG geometry or simulate a drag by dispatching a string of events, move that behavior to Chromium.
+Run `pnpm tracks test:e2e signal` to focus that file. Keep data transformations and display permutations in Vitest. If a test needs to invent SVG geometry or simulate a drag by dispatching a string of events, move that behavior to Chromium.
 
 ## The two-edit check
 

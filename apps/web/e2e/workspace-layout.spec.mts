@@ -38,13 +38,14 @@ test("keyboard resizing leaves room for the genome and keeps the chosen width ac
   const edge = page.getByRole("separator", { name: "Resize left panel" });
   const controls = page.getByRole("group", { name: "Genome browser controls" });
   const initial = (await controls.boundingBox())!.width;
+  const width = (await edge.getAttribute("aria-valuemax"))!;
   await edge.press("End");
+  await expect(edge).toHaveAttribute("aria-valuenow", width);
   await expect.poll(async () => (await controls.boundingBox())?.width).toBeLessThan(initial);
-  const width = await edge.getAttribute("aria-valuenow");
   await page.getByRole("link", { name: "Collections", exact: true }).click();
   await expect(page.getByRole("tree", { name: "My collections" })).toBeVisible();
-  await expect(edge).toHaveAttribute("aria-valuenow", width!);
+  await expect(edge).toHaveAttribute("aria-valuenow", width);
   await page.getByRole("link", { name: "Browser", exact: true }).click();
   await expect(controls).toBeVisible();
-  await expect(edge).toHaveAttribute("aria-valuenow", width!);
+  await expect(edge).toHaveAttribute("aria-valuenow", width);
 });

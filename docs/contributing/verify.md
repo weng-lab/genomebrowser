@@ -26,7 +26,7 @@ Show the change working in the PR's **Evidence** section—do not substitute cli
 
 - **Visual fix or layout change:** 1–2 screenshots showing broken/fixed or before/after (side by side in a Markdown table; use `<img src="..." width="..." alt="..." />` if tall/wide).
 - **Multi-step interaction or new feature flow:** short deterministic video recording (~10–25 s `.mp4`) captured with `verify-web`.
-- **Non-visual change (refactor, perf, render budget, API, lint, or schema):** compact Markdown table of before/after values, command outputs, timings, or counts.
+- **Non-visual change (refactor, performance, API, lint, or schema):** compact Markdown table of before/after values, command outputs, timings, or counts.
 
 Upload media directly to GitHub (never commit to git, enforced by `pnpm lint:media`). Collapse extra screenshots, videos, or long tables inside `<details>` so the summary, evidence, and risk stay scannable.
 
