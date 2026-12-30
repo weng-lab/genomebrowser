@@ -35,6 +35,8 @@ export type TrackRowProps = {
   hidden: boolean;
   /** Pinned, on its own or with its set. */
   pinned: boolean;
+  /** What it sorts by, shown under its title while a sort is open, such as "K562, DNase". */
+  sortValues?: string;
   /** The set it is in, if any. */
   trackSet: TrackSet | undefined;
   /** The session's unpinned sets, which it can move into. */
@@ -61,11 +63,23 @@ export type TrackRowProps = {
  * or Alt+Shift+ArrowUp or ArrowDown on it, moves it, unless it is pinned.
  */
 export function TrackRow(props: TrackRowProps) {
-  const { id, title, color, hidden, pinned, trackSet, onOpenSettings, onToggleHidden, onStep } =
-    props;
+  const {
+    id,
+    title,
+    color,
+    hidden,
+    pinned,
+    sortValues,
+    trackSet,
+    onOpenSettings,
+    onToggleHidden,
+    onStep,
+  } = props;
   const drag = useTrackDrag({ kind: "track", id }, pinned);
   // A set's header says when the set is pinned, so its tracks don't repeat it.
-  const status = [pinned && !trackSet && "Pinned", hidden && "Hidden"].filter(Boolean).join(" · ");
+  const status = [pinned && !trackSet && "Pinned", hidden && "Hidden", sortValues]
+    .filter(Boolean)
+    .join(" · ");
   const pinTarget = trackSet ? `${title} with its track set` : title;
   return (
     <ListItem
@@ -102,7 +116,7 @@ export function TrackRow(props: TrackRowProps) {
         {...drag.listeners}
         ref={drag.ref}
         data-drag-track={id}
-        aria-keyshortcuts={pinned ? undefined : moveShortcuts}
+        aria-keyshortcuts={drag.movable ? moveShortcuts : undefined}
         onClick={() => onOpenSettings(id)}
         onKeyDown={(event) => {
           const direction = moveDirection(event);

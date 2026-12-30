@@ -10,8 +10,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
+  applyTrackSort,
+  getTrackSortOrder,
   TrackSortDialog,
   TrackSortForm,
+  type TrackSortLevel,
   type TrackSortOption,
   type TrackSortValue,
 } from "../src/lib";
@@ -385,6 +388,59 @@ describe("TrackSortForm in a host's own panel", () => {
     expect(priorityLabels()).toEqual(["Sample"]);
   });
 
+  it("lets a host keep the sort, show its order and apply it", () => {
+    const trackStore = createStore();
+    const original = [...trackStore.getState().order];
+    mount(<SortHost trackStore={trackStore} />);
+    expect(document.body.querySelector('[aria-label="Track order preview"]')).toBeNull();
+    expect(container!.textContent).not.toContain("Apply order");
+
+    addOption("Sample");
+    addOption("Assay");
+    setDirection("Sample", "Z to A");
+    expect(priorityLabels()).toEqual(["Sample", "Assay"]);
+    expect(hostOrder()).toEqual([
+      "pinned-s2-atac",
+      "s2-atac",
+      "s2-rna",
+      "s1-atac",
+      "s1-rna",
+      "genes",
+      "other",
+    ]);
+    // Showing the order leaves the store as it was.
+    expect(trackStore.getState().order).toEqual(original);
+
+    clickButton("Host apply");
+    expect(trackStore.getState().order).toEqual(hostOrder());
+
+    // The host clears the sort; the form follows.
+    clickButton("Host clear");
+    expect(priorityLabels()).toEqual([]);
+    expect(pickerOptions()).toEqual(["Sample", "Assay"]);
+  });
+
+  it("stops confirming an applied order once the host changes the sort", () => {
+    const trackStore = createStore();
+    function Host() {
+      const [sort, setSort] = useState<readonly TrackSortLevel[]>([]);
+      return (
+        <>
+          <TrackSortForm trackStore={trackStore} options={options} sort={sort} onChange={setSort} />
+          <button onClick={() => setSort([])}>Host clear</button>
+        </>
+      );
+    }
+    mount(<Host />);
+    addOption("Assay");
+    clickButton("Apply order");
+    expect(container!.textContent).toContain("Order applied.");
+
+    clickButton("Host clear");
+    expect(priorityLabels()).toEqual([]);
+    expect(container!.textContent).not.toContain("Order applied.");
+  });
+
   it("follows track changes in the kinds of value each option holds", () => {
     const values = new Map<string, TrackSortValue>([
       ["pinned", "two"],
@@ -433,6 +489,39 @@ function DialogHost({
       />
     </>
   );
+}
+
+/** A host that keeps the sort, lists the order it would give, and applies it itself. */
+function SortHost({ trackStore }: { trackStore: TrackStoreInstance }) {
+  const [sort, setSort] = useState<readonly TrackSortLevel[]>([]);
+  const rules = sort.map(({ id, direction }) => ({
+    option: options.find((option) => option.id === id)!,
+    direction,
+  }));
+  return (
+    <>
+      <TrackSortForm
+        trackStore={trackStore}
+        options={options}
+        sort={sort}
+        onChange={setSort}
+        preview={false}
+        applyButton={false}
+      />
+      <ol aria-label="Host order">
+        {getTrackSortOrder(trackStore.getState(), rules).map((id) => (
+          <li key={id}>{id}</li>
+        ))}
+      </ol>
+      <button onClick={() => applyTrackSort(trackStore, rules)}>Host apply</button>
+      <button onClick={() => setSort([])}>Host clear</button>
+    </>
+  );
+}
+
+function hostOrder() {
+  const items = document.body.querySelectorAll('[aria-label="Host order"] li');
+  return Array.from(items, (item) => item.textContent);
 }
 
 function createStore() {

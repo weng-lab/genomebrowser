@@ -8,11 +8,15 @@ import {
   getTrackBlocks,
   type TrackMoveSource,
   type TrackSet,
+  type TrackSortRule,
   type TrackStore,
   type TrackStoreInstance,
 } from "@weng-lab/genomebrowser";
+import { applyTrackSort } from "@weng-lab/genomebrowser-ui";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { Button } from "../../../../shared/ui/Button";
+import { DraftSection } from "../../../../shared/ui/DraftSection";
 import { neighbors, useRowFocus } from "../../../../shared/ui/rowFocus";
 import { rowListSx } from "../../../../shared/ui/rowList";
 import { EmptyState } from "../../../../shared/ui/EmptyState";
@@ -32,6 +36,7 @@ import {
   type RemovedTracks,
   type TrackListResult,
 } from "../trackList";
+import { getSortPreview, notSorted, type SortPreview } from "../sortPreview";
 import { useTrackMoves } from "../useTrackMoves";
 import { NewTrackSetForm } from "./NewTrackSetForm";
 import { TrackDragArea } from "./TrackDragArea";
@@ -42,6 +47,15 @@ export type ManageTracksPanelProps = {
   trackStore: TrackStoreInstance;
   /** The sort form, shown under the header while its Sort button has it open. */
   sortForm: ReactNode;
+  /**
+   * The sort in the form, not yet applied. While the form is open and the sort would move
+   * tracks, the list shows the order it gives, to apply or discard.
+   */
+  sortRules: readonly TrackSortRule[];
+  /** Called once **Apply order** has sorted the tracks by `sortRules`. */
+  onSortApplied: () => void;
+  /** Called by **Discard**, to clear the sort. */
+  onSortDiscarded: () => void;
   /** Opens a track's settings tab. */
   onOpenTrackSettings: (trackId: string) => void;
   /** Opens a track set's settings tab. */
@@ -67,19 +81,26 @@ type Removal = { id: string; message: string; removed: RemovedTracks };
 /** The last failure, which its notice reports. */
 type Failure = { id: string; message: string };
 
+/** Said when a move is tried while the list shows a sort that is not applied. */
+const frozenMessage = "Apply or discard the sort to move tracks.";
+
 /** Track IDs, titles, and colors, as one flat list, so the panel renders only when one changes. */
 const selectLabels = (state: TrackStore) =>
   state.tracks.flatMap(({ base }) => [base.id, base.title, base.color]);
 
 /**
  * The open session's tracks, in browser order, with each track set's tracks under it: sort
- * them, drag them or a set into a new order or into and out of sets, group them in new sets,
+ * them, showing the order a sort gives and what each track sorts by before it is applied, drag
+ * them or a set into a new order or into and out of sets, group them in new sets,
  * hide or show and pin or unpin them, open their settings, and remove one or a set from the
  * session, with Undo. Nothing removes every track at once, which would take the ruler too.
  */
 export function ManageTracksPanel({
   trackStore,
   sortForm,
+  sortRules,
+  onSortApplied,
+  onSortDiscarded,
   onOpenTrackSettings,
   onOpenTrackSetSettings,
   locked,
@@ -98,9 +119,23 @@ export function ManageTracksPanel({
       byId.set(flatLabels[index], { title: flatLabels[index + 1], color: flatLabels[index + 2] });
     return byId;
   }, [flatLabels]);
+  const [form, setForm] = useState<OpenForm | null>(null);
+  // While the sort form is open with a sort, the order it gives and what each block sorts by.
+  // A string, so the panel renders only when either changes, not on each track update.
+  const sorting = form?.kind === "sort" && sortRules.length > 0;
+  const previewKey = useTrackStore((state) =>
+    sorting ? JSON.stringify(getSortPreview(state, sortRules)) : "",
+  );
+  const preview = useMemo(
+    () => (previewKey ? (JSON.parse(previewKey) as SortPreview) : undefined),
+    [previewKey],
+  );
+  // The sort would move tracks, so the list shows its order until it is applied or discarded.
+  const pending = preview !== undefined && !sameOrder(preview.order, order);
+  const shownTrackOrder = pending ? preview.order : order;
   const blocks = useMemo(
-    () => getTrackBlocks({ order, trackSets, pinnedTrackIds }),
-    [order, trackSets, pinnedTrackIds],
+    () => getTrackBlocks({ order: shownTrackOrder, trackSets, pinnedTrackIds }),
+    [shownTrackOrder, trackSets, pinnedTrackIds],
   );
   const hidden = useMemo(() => new Set(hiddenTrackIds), [hiddenTrackIds]);
   const pinned = useMemo(() => new Set(pinnedTrackIds), [pinnedTrackIds]);
@@ -113,12 +148,9 @@ export function ManageTracksPanel({
     [blocks],
   );
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const [form, setForm] = useState<OpenForm | null>(null);
-  // The sort form stays mounted, though hidden, once opened, so closing it or opening the new
-  // set form keeps an unapplied sort. Closing the tab discards it.
-  const [sortMounted, setSortMounted] = useState(false);
   const [removal, setRemoval] = useState<Removal>();
   const [failure, setFailure] = useState<Failure>();
+  const sortButton = useRef<HTMLButtonElement>(null);
   const setButton = useRef<HTMLButtonElement>(null);
   const sortFormId = useId();
   const setFormId = useId();
@@ -163,13 +195,33 @@ export function ManageTracksPanel({
       });
     report(restoreTracks(trackStore, last.removed));
   };
-  const { moved, move, step } = useTrackMoves({
+  const { moved, announce, move, step } = useTrackMoves({
     trackStore,
     blocks,
     title: sourceTitle,
     canChange,
     report,
+    frozen: pending ? frozenMessage : undefined,
   });
+  // Applying ends sorting: the form, the draft, and the values close, and focus goes to the
+  // button that opens them again. Moves after it stand, since no sort is shown to undo them.
+  const applySort = () => {
+    if (!canChange())
+      return report({
+        ok: false,
+        error: "An agent has control of the session, so the tracks stay where they are.",
+      });
+    if (!report(applyTrackSort(trackStore, sortRules))) return;
+    setForm(null);
+    sortButton.current?.focus();
+    announce("Order applied.");
+    onSortApplied();
+  };
+  // The draft and its buttons go, so focus goes to the list.
+  const discardSort = () => {
+    rowFocus.focusNext(order);
+    onSortDiscarded();
+  };
   const closeForm = () => {
     if (form?.kind === "set") form.opener?.focus();
     setForm(null);
@@ -177,10 +229,8 @@ export function ManageTracksPanel({
   // A header button closes its own form, but replaces one a track's menu opened.
   const toggle = (kind: "sort" | "set") => {
     if (form?.kind === kind && !(form.kind === "set" && form.trackId !== undefined)) setForm(null);
-    else if (kind === "sort") {
-      setSortMounted(true);
-      setForm({ kind });
-    } else setForm({ kind, opener: setButton.current });
+    else if (kind === "sort") setForm({ kind });
+    else setForm({ kind, opener: setButton.current });
   };
   const toggleCollapsed = (trackSetId: string) => {
     const next = new Set(collapsed);
@@ -194,6 +244,8 @@ export function ManageTracksPanel({
       id={trackId}
       title={title(trackId)}
       color={labels.get(trackId)?.color}
+      // A set's tracks sort by its first one's values, which its header shows.
+      sortValues={trackSet ? undefined : sortValuesOf(trackId)}
       hidden={hidden.has(trackId)}
       // A track in a set pins with the whole set.
       pinned={(trackSet?.trackIds ?? [trackId]).some((id) => pinned.has(id))}
@@ -222,6 +274,19 @@ export function ManageTracksPanel({
     />
   );
 
+  /** What a block sorts by, by its first track, while the sort form is open. */
+  const sortValuesOf = (firstTrackId: string) => {
+    const values = preview?.values[firstTrackId];
+    return values === null ? notSorted : values;
+  };
+  /** A set's first track's values, which it sorts by, and that track's title. */
+  const setSortValues = (firstTrackId: string) => {
+    const values = preview?.values[firstTrackId];
+    if (values === undefined || values === null) return sortValuesOf(firstTrackId);
+    const from = title(firstTrackId);
+    return values ? `${values} · from ${from}` : `From ${from}`;
+  };
+
   // The tracks a new set can take: those in no set, which include any whose menu opened it.
   const candidates =
     form?.kind === "set"
@@ -242,7 +307,8 @@ export function ManageTracksPanel({
               icon: <Sort />,
               onClick: () => toggle("sort"),
               expanded: form?.kind === "sort",
-              controls: sortMounted ? sortFormId : undefined,
+              controls: form?.kind === "sort" ? sortFormId : undefined,
+              ref: sortButton,
             },
             {
               label: "New track set",
@@ -257,8 +323,8 @@ export function ManageTracksPanel({
       </Box>
       {/* The forms scroll with the list, so a tall sort still reaches its buttons. */}
       <Box sx={{ flexGrow: 1, minHeight: 0, overflow: "auto", px: 1 }}>
-        {sortMounted && (
-          <Box id={sortFormId} hidden={form?.kind !== "sort"} sx={{ px: 0.5, pb: 1.5 }}>
+        {form?.kind === "sort" && (
+          <Box id={sortFormId} sx={{ px: 0.5, pb: 1.5 }}>
             {sortForm}
           </Box>
         )}
@@ -286,57 +352,61 @@ export function ManageTracksPanel({
           </Box>
         )}
         {blocks.length > 0 ? (
-          // Starts afresh with the list when an agent takes control, which ends a drag.
-          <TrackDragArea
-            key={locked ? "locked" : "free"}
-            blocks={blocks}
-            title={sourceTitle}
-            onDrop={move}
-          >
-            <List
-              ref={listRef}
-              aria-label="Session tracks"
-              // Takes focus when no shown row can take over from one that left.
-              tabIndex={-1}
-              disablePadding
-              sx={{ ...rowListSx, mx: 0.5 }}
+          <SortDraft pending={pending} onApply={applySort} onDiscard={discardSort}>
+            {/* Starts afresh with the list when an agent takes control, which ends a drag. */}
+            <TrackDragArea
+              key={locked ? "locked" : "free"}
+              blocks={blocks}
+              title={sourceTitle}
+              onDrop={move}
+              frozen={pending}
             >
-              {blocks.map(({ id, trackSet, trackIds, pinned: blockPinned }) =>
-                trackSet ? (
-                  <TrackSetSection
-                    key={id}
-                    trackSet={trackSet}
-                    pinned={blockPinned}
-                    expanded={!collapsed.has(id)}
-                    onToggle={() => toggleCollapsed(id)}
-                    onTogglePinned={() => report(togglePinned(trackStore, trackIds))}
-                    onRename={(name) =>
-                      report(trackStore.getState().updateTrackSet(id, { title: name }))
-                    }
-                    onToggleHidden={(value) =>
-                      report(trackStore.getState().updateTrackSet(id, { visible: !value }))
-                    }
-                    onOpenSettings={() => onOpenTrackSetSettings(id)}
-                    // Its tracks mount again on their own, and focus goes to the first.
-                    onUngroup={() => {
-                      rowFocus.focusNext(trackIds);
-                      report(trackStore.getState().ungroupTrackSet(id));
-                    }}
-                    // Its menu's button goes with it, so focus goes to a neighbor's.
-                    onRemove={() => {
-                      rowFocus.focusNext(neighbors(shownOrder, trackIds));
-                      remove(trackIds);
-                    }}
-                    onStep={(direction) => step({ kind: "set", id }, direction)}
-                  >
-                    {trackIds.map((trackId) => row(trackId, trackSet))}
-                  </TrackSetSection>
-                ) : (
-                  row(id, undefined)
-                ),
-              )}
-            </List>
-          </TrackDragArea>
+              <List
+                ref={listRef}
+                aria-label={pending ? "Session tracks, sorted order not applied" : "Session tracks"}
+                // Takes focus when no shown row can take over from one that left.
+                tabIndex={-1}
+                disablePadding
+                sx={{ ...rowListSx, mx: 0.5 }}
+              >
+                {blocks.map(({ id, trackSet, trackIds, pinned: blockPinned }) =>
+                  trackSet ? (
+                    <TrackSetSection
+                      key={id}
+                      trackSet={trackSet}
+                      pinned={blockPinned}
+                      sortValues={setSortValues(trackIds[0])}
+                      expanded={!collapsed.has(id)}
+                      onToggle={() => toggleCollapsed(id)}
+                      onTogglePinned={() => report(togglePinned(trackStore, trackIds))}
+                      onRename={(name) =>
+                        report(trackStore.getState().updateTrackSet(id, { title: name }))
+                      }
+                      onToggleHidden={(value) =>
+                        report(trackStore.getState().updateTrackSet(id, { visible: !value }))
+                      }
+                      onOpenSettings={() => onOpenTrackSetSettings(id)}
+                      // Its tracks mount again on their own, and focus goes to the first.
+                      onUngroup={() => {
+                        rowFocus.focusNext(trackIds);
+                        report(trackStore.getState().ungroupTrackSet(id));
+                      }}
+                      // Its menu's button goes with it, so focus goes to a neighbor's.
+                      onRemove={() => {
+                        rowFocus.focusNext(neighbors(shownOrder, trackIds));
+                        remove(trackIds);
+                      }}
+                      onStep={(direction) => step({ kind: "set", id }, direction)}
+                    >
+                      {trackIds.map((trackId) => row(trackId, trackSet))}
+                    </TrackSetSection>
+                  ) : (
+                    row(id, undefined)
+                  ),
+                )}
+              </List>
+            </TrackDragArea>
+          </SortDraft>
         ) : (
           <Box sx={{ px: 1 }}>
             <EmptyState
@@ -364,4 +434,44 @@ export function ManageTracksPanel({
       />
     </Box>
   );
+}
+
+/**
+ * The list in a draft, with **Discard** and **Apply order**, while it shows a sort's order that
+ * is not applied; otherwise the list alone. The list stays mounted as the draft comes and goes,
+ * so its rows keep focus, open menus, and edits.
+ */
+function SortDraft({
+  pending,
+  onApply,
+  onDiscard,
+  children,
+}: {
+  pending: boolean;
+  onApply: () => void;
+  onDiscard: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <DraftSection
+      active={pending}
+      title="Sorted order, not applied"
+      actions={
+        <>
+          <Button variant="neutral" size="small" onClick={onDiscard}>
+            Discard
+          </Button>
+          <Button variant="primary" size="small" onClick={onApply}>
+            Apply order
+          </Button>
+        </>
+      }
+    >
+      {children}
+    </DraftSection>
+  );
+}
+
+function sameOrder(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
 }

@@ -26,11 +26,27 @@ export type TrackSortFormProps = {
    */
   defaultSort?: readonly TrackSortLevel[];
   /**
+   * The sort, for a host that keeps it: the form shows these levels and reports each change
+   * through `onChange` instead of keeping its own. `defaultSort` is ignored then. Levels whose
+   * option is not offered are left out.
+   */
+  sort?: readonly TrackSortLevel[];
+  /**
    * Called when the user changes the sort, before it is applied, with its levels: adding,
    * removing, or moving an option, or changing a direction. Not called when a level drops out
    * because its option stops being offered.
    */
   onChange?: (sort: readonly TrackSortLevel[]) => void;
+  /**
+   * Shows the numbered order the sort would give. `false` leaves it out, for a host that shows
+   * the order in its own track list.
+   */
+  preview?: boolean;
+  /**
+   * Shows **Apply order**. `false` leaves it out, for a host that applies the sort itself, such
+   * as with `applyTrackSort`.
+   */
+  applyButton?: boolean;
   /** Called after **Apply order** commits the order, with the levels it sorted by. */
   onApplied?: (sort: readonly TrackSortLevel[]) => void;
   /** Adds a Cancel button, which calls it. */
@@ -69,7 +85,10 @@ export function TrackSortFormParts({
   trackStore,
   options,
   defaultSort = [],
+  sort,
   onChange,
+  preview = true,
+  applyButton = true,
   onApplied,
   onCancel,
   onMovingChange,
@@ -85,21 +104,27 @@ export function TrackSortFormParts({
   });
   const order = useTrackStore((state) => state.order);
   const hasTrackSets = useTrackStore((state) => state.trackSets.length > 0);
+  const isOffered = ({ id }: TrackSortLevel) => options.some((option) => option.id === id);
   // Options no longer offered, such as a field whose tracks were removed, drop out.
-  const [levels, setLevels] = useState(() =>
-    defaultSort.filter(({ id }) => options.some((option) => option.id === id)),
-  );
+  const [ownLevels, setOwnLevels] = useState(() => defaultSort.filter(isOffered));
   // Options can stop being offered while the form is open. Their levels drop out of the sort
-  // then, rather than hiding and coming back later or being lost on the next reorder.
-  const offered = levels.filter(({ id }) => options.some((option) => option.id === id));
-  if (offered.length !== levels.length) setLevels(offered);
+  // then, rather than hiding and coming back later or being lost on the next reorder. A host
+  // that keeps the sort keeps its levels; the form leaves them out.
+  const offeredOwn = ownLevels.filter(isOffered);
+  if (!sort && offeredOwn.length !== ownLevels.length) setOwnLevels(offeredOwn);
+  const levels = sort ? sort.filter(isOffered) : offeredOwn;
   // Why the last Apply order changed nothing, until the sort changes or applies.
   const [error, setError] = useState<string>();
   // The track order the last Apply produced, kept until the sort changes or the tracks first
   // move by other means. Moving them back to that order later does not confirm it again.
   const [appliedOrder, setAppliedOrder] = useState<readonly string[]>();
   if (appliedOrder !== undefined && !sameOrder(order, appliedOrder)) setAppliedOrder(undefined);
-  const applied = appliedOrder !== undefined;
+  // The host's sort the last Apply order ran with. A host that keeps the sort can change it
+  // without an edit here, such as by clearing it; the confirmation and error then no longer
+  // describe it, so they show only while it is the same.
+  const [appliedSort, setAppliedSort] = useState(sort);
+  const current = appliedSort === sort;
+  const applied = appliedOrder !== undefined && current;
   const fieldsRef = useRef<HTMLDivElement>(null);
   // Where focus goes once a removed row's Remove button is gone: the next row's option, or
   // the picker when none is left.
@@ -141,7 +166,7 @@ export function TrackSortFormParts({
   const edit = (update: (current: TrackSortLevel[]) => TrackSortLevel[]) => {
     const next = update(pendingLevels.current ?? levels);
     pendingLevels.current = next;
-    setLevels(next);
+    if (!sort) setOwnLevels(next);
     onChange?.(next);
     setAppliedOrder(undefined);
     setError(undefined);
@@ -163,6 +188,7 @@ export function TrackSortFormParts({
     edit((current) => current.map((level) => (level.id === id ? { ...level, direction } : level)));
 
   const apply = () => {
+    setAppliedSort(sort);
     const result = applyTrackSort(trackStore, rows);
     // `reorderTracks` can refuse an invalid order; nothing is applied then.
     if (!result.ok) {
@@ -197,25 +223,28 @@ export function TrackSortFormParts({
         onRemove={remove}
         onMovingChange={onMovingChange}
       />
-      <TrackSortPreview trackStore={trackStore} rules={rows} />
+      {preview && <TrackSortPreview trackStore={trackStore} rules={rows} />}
       {applied && (
         <Typography component="output" variant="caption" color="text.secondary">
           Order applied.
         </Typography>
       )}
-      {error && (
+      {error && current && (
         <Alert severity="error" sx={{ py: 0 }}>
           {error}
         </Alert>
       )}
     </Stack>
   );
-  const actions = (
+  // Left out without buttons, so the layout leaves no gap for it.
+  const actions = (onCancel || applyButton) && (
     <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
       {onCancel && <Button onClick={onCancel}>Cancel</Button>}
-      <Button variant="contained" disabled={rows.length === 0} onClick={apply}>
-        Apply order
-      </Button>
+      {applyButton && (
+        <Button variant="contained" disabled={rows.length === 0} onClick={apply}>
+          Apply order
+        </Button>
+      )}
     </Stack>
   );
   return <>{layout({ fields, actions })}</>;

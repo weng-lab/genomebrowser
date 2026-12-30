@@ -137,6 +137,21 @@ const result = applyTrackSort(trackStore, [
 
 The first rule orders the tracks, and each later rule breaks ties left by the rules before it, in its own direction. Tracks without a value for a rule go after the tracks with one in either direction, and tracks that tie on every rule keep their current order. Track sets move as described in [How values order](#how-values-order). The store's tracks are read when the function runs; tracks added later are not sorted until the next call. Returns `reorderTracks`' [mutation result](https://github.com/weng-lab/genomebrowser/blob/main/packages/core/docs/03-reference/01-browserSetup/trackStore.md#mutation-results).
 
+### getTrackSortOrder
+
+`getTrackSortOrder(state, rules)` returns the track IDs in the order `applyTrackSort` would commit for the same tracks and rules, without changing the store. Use it to show a sort before applying it, as a host's own track list can beside [`TrackSortForm`](TrackSortForm.md#show-the-order-in-your-own-track-list).
+
+```ts
+import { getTrackSortOrder } from "@weng-lab/genomebrowser-ui";
+
+const { tracks, order, trackSets, pinnedTrackIds } = trackStore.getState();
+const ids = getTrackSortOrder({ tracks, order, trackSets, pinnedTrackIds }, [
+  { option: byAssay, direction: "ascending" },
+]);
+```
+
+`state` holds the track store's `tracks`, `order`, `trackSets`, and `pinnedTrackIds`. Pinned tracks lead in their current order, and the rest sort as `applyTrackSort` describes. Returns every track ID in `order`, each once.
+
 ### TrackSortRule and TrackSortDirection
 
 `TrackSortRule` and `TrackSortDirection` are exported from the package root. A rule is one level of a sort.
