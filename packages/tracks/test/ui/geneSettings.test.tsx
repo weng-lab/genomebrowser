@@ -6,9 +6,7 @@ import {
   getGeneDatasetTitle,
   type GeneCreateInput,
 } from "@weng-lab/genomebrowser-tracks/gene";
-import { describe, expect, it, vi } from "vitest";
-import { transcriptFile } from "../fixtures/gene";
-import { serveRanges } from "../fixtures/rangeHost";
+import { describe, expect, it } from "vitest";
 import { button, choose, field, typeInto } from "../settings/fields";
 import { mountTrack, type MountedTrack } from "../mountTrack";
 
@@ -161,82 +159,5 @@ describe("Gene settings", () => {
     expect(container.textContent).toContain("No datasets available for mm39.");
     expect(field(container, "Annotation dataset").disabled).toBe(true);
     expect(stored().config.url).toBe("YOUR_URL_HERE");
-  });
-
-  it("offers newly observed transcript tags in the open settings when panning", async ({
-    onTestFinished,
-  }) => {
-    const file = transcriptFile();
-    serveRanges(() => file);
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
-    view = await mountTrack({
-      module: geneModule,
-      track: {
-        base: { id: "genes", title: "Genes" },
-        config: { url: "https://example.org/settings-tags.bb" },
-      },
-      region: { chromosome: "chr1", start: 50_000, end: 50_120 },
-    });
-    container = await view.openSettings();
-    await view.setView({ region: { chromosome: "chr1", start: 90, end: 210 } });
-    await settle(() => button(container, "Add tag").click());
-    const selectorInput = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
-      (candidate) => candidate.labels?.[0]?.textContent === "Transcript tag" && !candidate.value,
-    );
-    if (!selectorInput) throw new Error("Could not find the new tag selector input");
-    await settle(() =>
-      selectorInput.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
-      ),
-    );
-
-    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
-      (candidate) => candidate.textContent === "Ensembl_canonical",
-    );
-    if (!option) throw new Error("Could not find the observed Ensembl_canonical option");
-    await settle(() => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-
-    expect(view.trackStore.getState().getTrack("genes")?.config.tagColors).toEqual([
-      { tag: "MANE_Select", color: "#000000" },
-      { tag: "Ensembl_canonical", color: "#000000" },
-    ]);
-  });
-
-  it("changes tag color priority when a handle is dragged onto another tag", async () => {
-    const stored = await openGeneSettings({
-      base: {
-        id: "genes",
-        title: "Genes",
-      },
-      config: {
-        url: "YOUR_URL_HERE",
-        tagColors: [
-          { tag: "MANE_Select", color: "#112233" },
-          { tag: "basic", color: "#445566" },
-        ],
-      },
-    });
-    const firstHandle = container.querySelector('[data-tag-drag-handle="MANE_Select"]');
-    const secondHandle = container.querySelector('[data-tag-drag-handle="basic"]');
-    if (!firstHandle?.parentElement || !secondHandle?.parentElement)
-      throw new Error("Could not find tag rows");
-    // jsdom has no layout, so give the two sortable rows adjacent hit areas.
-    firstHandle.parentElement.getBoundingClientRect = () => new DOMRect(0, 0, 180, 32);
-    secondHandle.parentElement.getBoundingClientRect = () => new DOMRect(0, 32, 180, 32);
-    const pointer = (target: EventTarget, type: string, clientY: number) => {
-      const event = new MouseEvent(type, { clientX: 10, clientY, bubbles: true });
-      Object.assign(event, { pointerId: 1, isPrimary: true });
-      return settle(() => target.dispatchEvent(event));
-    };
-    await pointer(firstHandle, "pointerdown", 16);
-    await pointer(document, "pointermove", 24);
-    await pointer(document, "pointermove", 48);
-    await pointer(document, "pointerup", 48);
-    expect(stored().config.tagColors).toEqual([
-      { tag: "basic", color: "#445566" },
-      { tag: "MANE_Select", color: "#112233" },
-    ]);
   });
 });

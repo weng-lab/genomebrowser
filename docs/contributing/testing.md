@@ -10,6 +10,7 @@ Name the failure a user or package consumer would notice. Start with the closest
 | Isolated rule or control in an existing flow      | Exercise the public function or mounted component. Keep input variations here so the journey only covers the workflow once.                                                           |
 | Bug fix                                           | Reproduce the exact symptom on unfixed code at the narrowest real boundary. Fix it and rerun the same assertion. Use Chromium when the bug depends on browser behavior or app wiring. |
 | Published contract                                | Exercise the public API, mounted component or executable. Assert the outcome a consumer relies on.                                                                                    |
+| Track interaction or SVG layout                   | Use the [track browser](../../packages/tracks/test/browser/) for pointer targets, drag, resize and interactions between tracks.                                                       |
 | Track appearance or display mode                  | Inspect and compare a [render snapshot](#track-render-snapshots). Check values a user reads separately.                                                                               |
 | Authorization, persistence, concurrency or sync   | Exercise the route, database or relay with real PostgreSQL or Redis where relevant. Control request ordering for client races.                                                        |
 | Rendering performance                             | Measure an interaction with a render budget (`*.renders.test.tsx`). Use [verify-renders](../../.agents/skills/verify-renders/SKILL.md).                                               |
@@ -25,6 +26,12 @@ Run `pnpm web test:e2e saved-regions` to focus that file. Use [verify-web](../..
 
 If a layout would be hard to judge from the asserted values, call `await captureJourney(page, "saved-regions")` with a unique name after the visible result settles. Use only synthetic data. Keep the assertion that proves the behavior and use the [screenshot](verify.md#review-a-browser-journey) for manual inspection.
 
+## A track journey
+
+Start with the [track browser](../../packages/tracks/test/browser/). Mount the smallest useful set of tracks with local files. Use real pointer and keyboard input. Check the displayed value, visible selection or callback a host receives. For example, [signal hover](../../packages/tracks/test/browser/signal.e2e.ts) checks what happens when the pointer crosses from a measured zero into a gap.
+
+Run `pnpm tracks test:e2e signal` to focus that file. Keep data transformations, display permutations and render budgets in Vitest. If a test needs to invent SVG geometry or simulate a drag by dispatching a string of events, move that behavior to Chromium.
+
 ## The two-edit check
 
 A useful test fails when you break the behavior and keeps passing when you change only internals. Get the expected value from a requirement, fixture or independently worked example. For a new behavior, deliberately break it once, check the failure and restore it. A regression that already failed for the reported reason on unfixed code has passed that check.
@@ -37,7 +44,7 @@ Assert calls only at real boundaries such as consumer callbacks or requests to a
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `reader`   | Decode fixture files over HTTP range requests or pass good and malformed input to public parsers.                                                                       |
 | `core`     | Mount `GenomeBrowser`, use documented store operations or exercise the module contract. Check output, state or callbacks.                                               |
-| `tracks`   | Mount a module in `GenomeBrowser` with a fixture through `mountTrack`. Check SVG, tooltips and setting effects.                                                         |
+| `tracks`   | Use `mountTrack` for isolated rendering and settings. Use the [track browser](#a-track-journey) when layout or input matters.                                                         |
 | `ui`       | Use the component and check screen content or browser store state.                                                                                                      |
 | `apps/web` | Use the workspace, a route or MCP. Check reopened data, responses or tool results. For client lifecycle tests, control when server responses arrive and check recovery. |
 | `create`   | Run the executable in a temporary directory. Check generated files, exit code and output.                                                                               |
