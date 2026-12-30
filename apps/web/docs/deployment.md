@@ -204,7 +204,7 @@ Set these on Production only and leave Preview on the development resources.
 
 1. **Database.** Production already has its own database. Give it a login with only the privileges the app needs ([Create a database](#create-a-database) lists the grants), and move it to a production instance unless this one is sized and backed up for production. Check the instance's connection limit against expected traffic: each server process holds up to five connections.
 2. **Google access.** Create a production service account with `roles/cloudsql.client`, grant `roles/iam.workloadIdentityUser` on it to `owner:TEAM_SLUG:project:genomebrowser:environment:production`, and remove that subject from the development service account.
-3. **Clerk.** Serve Production on a `wenglab.org` subdomain, configure sign-in methods on the production instance, and switch Production to its keys. Sessions belong to Clerk user IDs, so users on the production instance won't own beta sessions saved under the development instance.
+3. **Clerk.** Serve Production on a `wenglab.org` subdomain, configure sign-in methods on the production instance, and switch Production to its keys. Eve sends Clerk cookies to `https://$VERCEL_PROJECT_PRODUCTION_URL` by default. If Vercel selects a different domain (including a `vercel.app` host), set `GB_AGENT_APP_ORIGIN` in Production to the full Clerk-enabled origin including `https://`. After deploying, start, reopen, and end a conversation on that domain. Sessions belong to Clerk user IDs, so users on the production instance won't own beta sessions saved under the development instance.
 4. **Access.** Decide whether Production stays behind Vercel Authentication or opens to the public.
 
 ## Check a deployment
