@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SaveStatus } from "../../features/sessions/components/SaveStatus";
+import { SessionAlert } from "../../features/sessions/components/SessionAlert";
 import { Workspace } from "../../shared/workspace/Workspace";
 import { WorkspaceAccountControls } from "./WorkspaceAccountControls";
 import { WorkspaceProviders } from "./WorkspaceProviders";
@@ -16,6 +17,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
         footer={<WorkspaceAccountControls />}
         heading={<WorkspaceSessionSwitcher />}
         actions={<SaveStatus />}
+        banner={<SessionAlert />}
       >
         {children}
       </Workspace>

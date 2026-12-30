@@ -7,7 +7,7 @@ import { useSession } from "../SessionProvider";
 
 /**
  * How each status looks: a short label, a tone, and a dot, or a spinner while a write is
- * in flight. The alert above the browser explains failures in full.
+ * in flight. The alert below the title row explains failures in full.
  */
 const looks = {
   saved: { label: "All changes saved", tone: "success", busy: false },

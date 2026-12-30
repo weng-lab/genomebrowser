@@ -156,6 +156,14 @@ test(
       expect(saved.structuredContent).toMatchObject({
         tracks: expect.not.arrayContaining([expect.objectContaining({ title: "Unsent" })]),
       });
+
+      const alert = page.getByRole("alert").filter({ hasText: "too large or invalid to save" });
+      await expect(alert).toBeVisible();
+      await page.getByRole("link", { name: "Collections", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Add collection", exact: true })).toBeVisible();
+      await expect(alert).toBeVisible();
+      await page.getByRole("button", { name: "Close without saving" }).click();
+      await expect(alert).toHaveCount(0);
     } finally {
       await client.close();
     }

@@ -30,8 +30,9 @@ export function Workspace({
   footer,
   heading,
   actions,
+  banner,
 }: WorkspaceProps) {
-  const title = useMemo(() => ({ heading, actions }), [heading, actions]);
+  const title = useMemo(() => ({ heading, actions, banner }), [heading, actions, banner]);
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
