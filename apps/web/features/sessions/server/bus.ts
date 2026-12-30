@@ -122,13 +122,32 @@ export function createRedisSessionBus(options: RedisSessionBusOptions): SessionB
 
   return {
     async publish(id, event) {
-      try {
+      async function send(signal?: AbortSignal) {
         const { publisher } = await connect();
+        signal?.throwIfAborted();
         await publisher
-          .withCommandOptions({ abortSignal: AbortSignal.timeout(timeoutMs) })
+          .withCommandOptions({ abortSignal: signal ?? AbortSignal.timeout(timeoutMs) })
           .publish(eventChannel(id), JSON.stringify(event));
+      }
+
+      try {
+        await send();
       } catch (error) {
-        console.error("Session bus publish failed", error);
+        if (closed || event.type !== "updated") {
+          console.error("Session bus publish failed", error);
+          return;
+        }
+        // Subscribers ignore duplicate revisions. Bound the retry including reconnect
+        // so a Redis outage doesn't hold up the already committed save.
+        const signal = AbortSignal.timeout(Math.min(timeoutMs, 500));
+        const expired = new Promise<never>((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+        try {
+          await Promise.race([send(signal), expired]);
+        } catch (retryError) {
+          console.error("Session bus publish failed", retryError);
+        }
       }
     },
 
