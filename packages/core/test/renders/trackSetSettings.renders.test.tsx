@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { installSvgCoordinates } from "../svgCoordinates";
 import { afterEach, expect, it } from "vitest";
 import { renderWithProbe, type Probe, type RenderReport } from "@weng-lab/render-probe";
 import { z } from "zod";
@@ -274,17 +275,7 @@ it("uses the host palette for a track-set drag preview and cancels it without ch
     </ThemeProvider>,
   );
   const svg = document.querySelector<SVGSVGElement>('svg[aria-label="Genome browser"]')!;
-  const point = {
-    x: 0,
-    y: 0,
-    matrixTransform() {
-      return { x: this.x, y: this.y };
-    },
-  };
-  Object.assign(svg, {
-    createSVGPoint: () => point,
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
+  installSvgCoordinates(svg);
   const pointer = (type: string, y: number, target: EventTarget) => {
     const event = new MouseEvent(type, {
       clientX: 20,

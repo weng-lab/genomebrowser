@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { installSvgCoordinates } from "../svgCoordinates";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -85,11 +86,7 @@ async function mount() {
       <GenomeBrowser sizing="fixed" browserStore={useBrowserStore} trackStore={useTrackStore} />,
     ),
   );
-  const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x, y: point.y }) };
-  Object.assign(container.querySelector("svg")!, {
-    createSVGPoint: () => point,
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
+  installSvgCoordinates(container.querySelector("svg")!);
   return { useTrackStore, onClick };
 }
 async function event(id: string, type: string) {

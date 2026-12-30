@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { installSvgCoordinates } from "../svgCoordinates";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -195,18 +196,8 @@ it("previews and commits membership drags without refetching, and cancels stale 
   probe = await renderWithProbe(
     <GenomeBrowser sizing="fixed" browserStore={useBrowserStore} trackStore={useTrackStore} />,
   );
-  const svg = document.querySelector('svg[aria-label="Genome browser"]')!;
-  const point = {
-    x: 0,
-    y: 0,
-    matrixTransform() {
-      return { x: this.x, y: this.y };
-    },
-  };
-  Object.assign(svg, {
-    createSVGPoint: () => point,
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
+  const svg = document.querySelector<SVGSVGElement>('svg[aria-label="Genome browser"]')!;
+  installSvgCoordinates(svg);
   const pointer = (type: string, y: number, target: EventTarget = document) => {
     const event = new MouseEvent(type, {
       clientX: 20,

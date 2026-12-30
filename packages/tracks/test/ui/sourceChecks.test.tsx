@@ -64,14 +64,17 @@ type FormProps = {
 };
 type Form = {
   name: string;
-  module: { type: string; settingsComponent?: unknown; create: (input: never) => object };
+  module: { settingsComponent?: unknown; create: (input: never) => object };
   config: object;
   /** The field's label, and a file its track can read. */
   label: string;
   reads: Uint8Array;
+  /** The config patch for fields other than the primary URL. */
+  expected?: object;
 };
 
 const kept = "https://example.test/kept";
+const right = "https://example.test/right";
 const channel = { url: "" };
 const strand = { cpg: { url: kept }, chg: channel, chh: channel, depth: channel };
 
@@ -109,6 +112,7 @@ const forms: Form[] = [
     name: "BAM index",
     module: bamModule,
     config: { url: kept, indexUrl: kept },
+    expected: { indexUrl: right },
     label: "BAI URL",
     reads: bai,
   },
@@ -116,6 +120,7 @@ const forms: Form[] = [
     name: "BAM reference",
     module: bamModule,
     config: { url: kept, indexUrl: kept },
+    expected: { sequenceUrl: right },
     label: "Reference 2bit URL",
     reads: twoBit,
   },
@@ -130,6 +135,7 @@ const forms: Form[] = [
     name: "dynseq reference",
     module: dynseqModule,
     config: { url: kept, twoBitUrl: kept },
+    expected: { twoBitUrl: right },
     label: "Reference 2bit URL",
     reads: twoBit,
   },
@@ -137,6 +143,7 @@ const forms: Form[] = [
     name: "methylC channel",
     module: methylCModule,
     config: { urls: { plusStrand: strand, minusStrand: strand } },
+    expected: { urls: { plusStrand: strand, minusStrand: { ...strand, chg: { url: right } } } },
     label: "Minus-strand CHG URL",
     reads: bigWig,
   },
@@ -144,6 +151,7 @@ const forms: Form[] = [
     name: "ruler reference",
     module: rulerModule,
     config: { sequenceUrl: kept },
+    expected: { sequenceUrl: right },
     label: "2bit URL",
     reads: twoBit,
   },
@@ -151,6 +159,7 @@ const forms: Form[] = [
     name: "bulk BED dataset",
     module: bulkBedModule,
     config: { bedSchema: "bed6", datasets: [{ name: "One", url: kept }] },
+    expected: { datasets: [{ name: "One", url: right }] },
     label: "URL",
     reads: bed6,
   },
@@ -158,6 +167,7 @@ const forms: Form[] = [
     name: "RepeatMasker standard",
     module: repeatMaskerModule,
     config: { sources: { standard: kept, joined: kept } },
+    expected: { sources: { standard: right, joined: kept } },
     label: "Standard annotations URL",
     reads: layout(standardRepeatMaskerSchema, 6),
   },
@@ -165,6 +175,7 @@ const forms: Form[] = [
     name: "RepeatMasker joined",
     module: repeatMaskerModule,
     config: { sources: { standard: kept, joined: kept } },
+    expected: { sources: { standard: kept, joined: right } },
     label: "Joined repeats URL",
     reads: layout(bigRmskSchema, 9),
   },
@@ -193,6 +204,7 @@ const forms: Form[] = [
     name: "ClinVar submissions",
     module: clinVarModule,
     config: { url: kept, dataset: "clinvarSubLolly" },
+    expected: { submissionUrl: right },
     label: "Submission details URL",
     reads: layout(clinVar.submissionSchema, 9),
   },
@@ -296,26 +308,33 @@ async function enter(label: string, url: string) {
   });
 }
 
-it.each(forms)("takes only a $name file its track can read", async ({ label, reads, ...form }) => {
-  // A BigBed file that opens, but isn't what the field takes.
-  const other = reads === bed6 ? columns(numbered(5), 5) : bed6;
-  const files: Record<string, Uint8Array> = {
-    "https://example.test/other": other,
-    "https://example.test/right": reads,
-    // What the track's other files are, as for a BAM index, which only fits its own BAM.
-    [kept]: bam,
-  };
-  serveRanges((url) => files[url], { allowWholeFiles: true });
-  const updateTrack = renderForm(form);
+it.each(forms)(
+  "takes only a $name file its track can read",
+  async ({ label, reads, expected = { url: right }, ...form }) => {
+    // A BigBed file that opens, but isn't what the field takes.
+    const other = reads === bed6 ? columns(numbered(5), 5) : bed6;
+    const files: Record<string, Uint8Array> = {
+      "https://example.test/other": other,
+      [right]: reads,
+      // What the track's other files are, as for a BAM index, which only fits its own BAM.
+      [kept]: bam,
+    };
+    serveRanges((url) => files[url], { allowWholeFiles: true });
+    const updateTrack = renderForm(form);
+    // Standalone editors still offer a title and omit browser-only actions.
+    expect(field("Title")).toBeDefined();
+    expect(container!.textContent).not.toContain("Apply to all");
+    expect(container!.textContent).not.toContain("Sequence letters");
 
-  await enter(label, "https://example.test/other");
-  await vi.waitFor(() => expect(field(label)!.getAttribute("aria-invalid")).toBe("true"));
-  expect(updateTrack).not.toHaveBeenCalled();
+    await enter(label, "https://example.test/other");
+    await vi.waitFor(() => expect(field(label)!.getAttribute("aria-invalid")).toBe("true"));
+    expect(updateTrack).not.toHaveBeenCalled();
 
-  await enter(label, "https://example.test/right");
-  await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledOnce());
-  expect(JSON.stringify(updateTrack.mock.lastCall)).toContain("https://example.test/right");
-});
+    await enter(label, right);
+    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledOnce());
+    expect(updateTrack).toHaveBeenCalledWith({ config: expected });
+  },
+);
 
 it.each(forms)("hides the $name files where the host edits them itself", ({ label, ...form }) => {
   renderForm(form, false);
@@ -331,16 +350,6 @@ it.each([
   const section = field("Maximum window (bp)")?.closest("fieldset");
   expect(section?.querySelector("legend")?.textContent).toBe(heading);
 });
-
-it.each(forms.map(({ module, config }) => ({ type: module.type, module, config })))(
-  "offers $type settings outside a browser without what only a browser can do",
-  (form) => {
-    renderForm(form);
-    expect(field("Title")).toBeDefined();
-    expect(container!.textContent).not.toContain("Apply to all");
-    expect(container!.textContent).not.toContain("Sequence letters");
-  },
-);
 
 it.each<{ index: string; files: Record<string, Uint8Array>; taken: boolean }>([
   { index: "beside it", files: { "https://example.test/b.bam.bai?key=1": bai }, taken: true },

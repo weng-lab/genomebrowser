@@ -87,7 +87,22 @@ async function mount(display: HgncDisplay, featureDetails?: FeatureDetailsHost) 
   return mountTrack({
     module: hgncModule,
     track: { base: { ...base, display }, config },
-    data: { kind: "items", items: [item, overlapping] },
+    data: {
+      kind: "items",
+      items: [
+        item,
+        overlapping,
+        {
+          ...item,
+          name: "HGNC:1002",
+          symbol: "GENE3",
+          start: 420,
+          end: 520,
+          thickStart: 420,
+          thickEnd: 520,
+        },
+      ],
+    },
     region,
     assembly: hg38,
     featureDetails,
@@ -133,9 +148,9 @@ it("bounds detail reads on wide regions", async () => {
 
 it.each(["dense", "squish", "pack", "full"] as const)("renders HGNC in %s", async (display) => {
   const view = await mount(display);
-  expect(view.content.querySelectorAll('rect[fill="rgb(13,20,118)"]')).toHaveLength(1);
-  expect(view.content.querySelectorAll('[role="button"]')).toHaveLength(2);
-  expect(view.height).toBe(display === "dense" || display === "squish" ? 14 : 28);
+  expect(view.content.querySelectorAll('rect[fill="rgb(13,20,118)"]')).toHaveLength(2);
+  expect(view.content.querySelectorAll('[role="button"]')).toHaveLength(3);
+  expect(view.height).toBe({ dense: 14, squish: 14, pack: 28, full: 42 }[display]);
   expect(view.content.textContent?.includes("GENE1")).toBe(
     display === "pack" || display === "full",
   );

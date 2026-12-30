@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { installSvgCoordinates } from "../svgCoordinates";
 import { afterEach, expect, it } from "vitest";
 import { z } from "zod";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
@@ -51,11 +52,7 @@ it("centers messages, restores full text after resizing, and permits panning fro
   expect(label.parentElement?.getAttribute("pointer-events")).toBe("auto");
 
   const svg = document.querySelector<SVGSVGElement>("#browserSVG")!;
-  const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x, y: point.y }) };
-  Object.assign(svg, {
-    createSVGPoint: () => point,
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
+  installSvgCoordinates(svg);
   const pan = Array.from(svg.querySelectorAll("g")).find((g) => g.style.cursor === "grab")!;
   Object.assign(pan, {
     setPointerCapture: () => {},

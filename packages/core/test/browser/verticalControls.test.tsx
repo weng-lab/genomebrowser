@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { installSvgCoordinates } from "../svgCoordinates";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
@@ -58,17 +59,8 @@ async function click(label: string) {
 }
 
 function dragEvents() {
-  const svg = document.querySelector('svg[aria-label="Genome browser"]')!;
-  Object.assign(svg, {
-    createSVGPoint: () => ({
-      x: 0,
-      y: 0,
-      matrixTransform() {
-        return { x: this.x, y: this.y };
-      },
-    }),
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
+  const svg = document.querySelector<SVGSVGElement>('svg[aria-label="Genome browser"]')!;
+  installSvgCoordinates(svg);
   return (type: string, x: number, y: number, target: EventTarget = document) => {
     const event = new MouseEvent(type, {
       bubbles: true,

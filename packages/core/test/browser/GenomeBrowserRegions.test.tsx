@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { installSvgCoordinates } from "../svgCoordinates";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -331,18 +332,6 @@ function requiredElement<E extends Element>(selector: string) {
   const element = container?.querySelector<E>(selector);
   if (!element) throw new Error(`Element not found: ${selector}`);
   return element;
-}
-
-function installSvgCoordinates(svg: SVGSVGElement) {
-  const point = {
-    x: 0,
-    y: 0,
-    matrixTransform: () => ({ x: point.x, y: point.y }),
-  };
-  Object.assign(svg, {
-    createSVGPoint: () => point,
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
 }
 
 function installPointerCapture(element: SVGGElement) {

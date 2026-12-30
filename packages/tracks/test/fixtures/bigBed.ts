@@ -1,4 +1,4 @@
-/** Uncompressed records at one interval on chr1 with a chromosome tree and regional index. */
+/** Uncompressed records on chr1 with a chromosome tree and regional index. */
 export function singleRecordBigBed(
   columns: string[],
   {
@@ -6,11 +6,14 @@ export function singleRecordBigBed(
     end = 200,
     standardColumns = 9,
     autoSql = "",
-    additionalRecords = [] as string[][],
+    additionalRecords = [] as { start: number; end: number; columns: string[] }[],
   } = {},
 ) {
-  const payloads = [columns, ...additionalRecords].map((fields) =>
-    new TextEncoder().encode(fields.join("\t") + "\0"),
+  const records = [{ start, end, columns }, ...additionalRecords];
+  const first = Math.min(...records.map((record) => record.start));
+  const last = Math.max(...records.map((record) => record.end));
+  const payloads = records.map((record) =>
+    new TextEncoder().encode(record.columns.join("\t") + "\0"),
   );
   const dataSize = payloads.reduce((size, payload) => size + 12 + payload.length, 0);
   const dataOffset = 124;
@@ -42,7 +45,8 @@ export function singleRecordBigBed(
   u32(112, 1_000_000);
   u64(116, payloads.length);
   let offset = dataOffset;
-  for (const payload of payloads) {
+  for (const [index, payload] of payloads.entries()) {
+    const { start, end } = records[index];
     u32(offset, 0);
     u32(offset + 4, start);
     u32(offset + 8, end);
@@ -52,14 +56,14 @@ export function singleRecordBigBed(
   u32(indexOffset, 0x2468ace0);
   u32(indexOffset + 4, 1);
   u64(indexOffset + 8, 1);
-  u32(indexOffset + 20, start);
-  u32(indexOffset + 28, end);
+  u32(indexOffset + 20, first);
+  u32(indexOffset + 28, last);
   u64(indexOffset + 32, indexOffset);
   u32(indexOffset + 40, 1);
   bytes[indexOffset + 48] = 1;
   u16(indexOffset + 50, 1);
-  u32(indexOffset + 56, start);
-  u32(indexOffset + 64, end);
+  u32(indexOffset + 56, first);
+  u32(indexOffset + 64, last);
   u64(indexOffset + 68, dataOffset);
   u64(indexOffset + 76, dataSize);
   bytes.set(schema, autoSqlOffset);

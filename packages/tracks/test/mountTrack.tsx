@@ -90,8 +90,13 @@ export async function mountTrack<M extends HostedModule>({
       display,
       function MountedRenderer(props: TrackRendererProps<unknown, unknown>) {
         const pinned = useSyncExternalStore(subscribe, () => view);
+        // Core positions the overscanned window. The pinned renderer starts at its own
+        // region's first base, which would otherwise be clipped off the left of the SVG.
+        const offset =
+          ((pinned.region.start - props.region.start) * props.width) /
+          (props.region.end - props.region.start);
         return (
-          <g data-mounted-track="">
+          <g data-mounted-track="" transform={offset ? `translate(${offset},0)` : undefined}>
             <Renderer
               {...props}
               region={pinned.region}

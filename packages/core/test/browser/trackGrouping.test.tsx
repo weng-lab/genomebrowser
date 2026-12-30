@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { installSvgCoordinates } from "../svgCoordinates";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
@@ -160,17 +161,8 @@ async function mount(trackSets: TrackSetInput[] = []) {
   probe = await renderWithProbe(
     <GenomeBrowser sizing="fixed" browserStore={browser} trackStore={store} />,
   );
-  const svg = document.querySelector('svg[aria-label="Genome browser"]')!;
-  Object.assign(svg, {
-    createSVGPoint: () => ({
-      x: 0,
-      y: 0,
-      matrixTransform() {
-        return { x: this.x, y: this.y };
-      },
-    }),
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
+  const svg = document.querySelector<SVGSVGElement>('svg[aria-label="Genome browser"]')!;
+  installSvgCoordinates(svg);
   const bounds = (id: string) => {
     const row = document.querySelector(`[data-track-id="${id}"]`)!;
     const y = Number(row.getAttribute("transform")!.match(/translate\(0,([^)]+)\)/)![1]);

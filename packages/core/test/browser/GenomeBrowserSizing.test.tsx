@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { installSvgCoordinates } from "../svgCoordinates";
 import { act, StrictMode, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -269,7 +270,7 @@ describe("browser sizing", () => {
       useBrowserStore.getState().setSelectionMode("zoom");
       await render(<GenomeBrowser {...props} sizing={sizing} scale={1.25} />);
       const element = svg();
-      installCoordinates(element, 1.25);
+      installSvgCoordinates(element, 1.25);
       const trackWidth = geometry().viewBox![2] - 50;
       const hitArea = element.querySelector("[data-selection-overlay]")!;
       await act(async () =>
@@ -296,7 +297,7 @@ describe("browser sizing", () => {
     });
     await render(<GenomeBrowser {...props} sizing="fixed" />);
     const element = svg();
-    installCoordinates(element, 1);
+    installSvgCoordinates(element, 1);
     const hitArea = element.querySelector("[data-selection-overlay]")!;
     await act(async () => hitArea.dispatchEvent(pointerEvent("pointerdown", 50 + 750 * 0.25)));
     await act(async () => document.dispatchEvent(pointerEvent("pointerup", 50 + 750 * 0.75)));
@@ -321,7 +322,7 @@ describe("browser sizing", () => {
     const { props, useBrowserStore } = fixture();
     await render(<GenomeBrowser {...props} sizing="fixed" scale={scale} />);
     const element = svg();
-    installCoordinates(element, scale);
+    installSvgCoordinates(element, scale);
     const target = Array.from(element.querySelectorAll("g")).find(
       (group) => group.style.cursor === "grab",
     )!;
@@ -342,14 +343,6 @@ describe("browser sizing", () => {
     });
   });
 });
-
-function installCoordinates(element: SVGSVGElement, scale: number) {
-  const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x / scale, y: point.y / scale }) };
-  Object.assign(element, {
-    createSVGPoint: () => point,
-    getScreenCTM: () => ({ inverse: () => ({}) }),
-  });
-}
 
 function pointerEvent(type: string, clientX: number) {
   const event = new MouseEvent(type, { bubbles: true, button: 0, clientX });

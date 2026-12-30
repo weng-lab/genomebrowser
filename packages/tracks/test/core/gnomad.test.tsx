@@ -60,7 +60,12 @@ const fixture = {
 
 function serve(
   dataset: GnomadDataset,
-  options: { columns?: string; fields?: string; end?: number; additionalRecords?: string[] } = {},
+  options: {
+    columns?: string;
+    fields?: string;
+    end?: number;
+    additionalRecords?: { start: number; end: number; columns: string }[];
+  } = {},
 ) {
   const { columns, fields, standardColumns } = fixture[dataset];
   const autoSql = (options.fields ?? fields)
@@ -72,7 +77,11 @@ function serve(
       autoSql,
       standardColumns,
       end: options.end,
-      additionalRecords: options.additionalRecords?.map((record) => record.split("|")),
+      additionalRecords: options.additionalRecords?.map(({ start, end, columns }) => ({
+        start,
+        end,
+        columns: columns.split("|"),
+      })),
     }),
   );
 }
@@ -173,9 +182,11 @@ it.each([lof, missense] as const)(
   async (dataset) => {
     const { columns } = fixture[dataset];
     serve(dataset, {
-      additionalRecords: ["0,", "0,10,", "0,95,", "0,N/A,"].map((starts, index) =>
-        columns.replace("ENST00000000001", `bad-${index}`).replace("0,70,", starts),
-      ),
+      additionalRecords: ["0,", "0,10,", "0,95,", "0,N/A,"].map((starts, index) => ({
+        start: 100,
+        end: 200,
+        columns: columns.replace("ENST00000000001", `bad-${index}`).replace("0,70,", starts),
+      })),
     });
     await expect(read(dataset)).resolves.toMatchObject({
       kind: "items",
@@ -260,10 +271,21 @@ it("uses bounded indexed reads and stops cancelled reads", async () => {
 it.each(["dense", "squish", "pack", "full"] as const)(
   "draws transcript exon geometry in %s",
   async (display) => {
-    serve(lof);
+    // Leave enough room for the second transcript and its label on the first row in Pack.
+    serve(lof, {
+      additionalRecords: [
+        {
+          start: 280,
+          end: 380,
+          columns: fixture[lof].columns
+            .replace("ENST00000000001", "ENST00000000002")
+            .replace("|120|182|", "|300|362|"),
+        },
+      ],
+    });
     const view = await mount(lof, display);
-    expect(view.content.querySelectorAll('[data-gene-part="utr"]')).toHaveLength(2);
-    expect(view.content.querySelectorAll('[data-gene-part="cds"]')).toHaveLength(2);
+    expect(view.content.querySelectorAll('[data-gene-part="utr"]')).toHaveLength(4);
+    expect(view.content.querySelectorAll('[data-gene-part="cds"]')).toHaveLength(4);
     expect(view.content.querySelector("[data-intron-direction-mark]")).not.toBeNull();
     expect(view.content.textContent?.includes("ENST00000000001")).toBe(
       display === "pack" || display === "full",

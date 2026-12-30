@@ -1,3 +1,4 @@
+import { installSvgCoordinates } from "../svgCoordinates";
 import { openTrackSettings } from "../trackActions";
 // @vitest-environment jsdom
 
@@ -237,16 +238,12 @@ describe("useGenomeBrowser", () => {
     );
     for (const [index, stores] of [first, second].entries()) {
       const host = container!.querySelector(`[data-browser="${index}"]`)!;
-      const point = { x: 0, y: 0, matrixTransform: () => ({ x: 10, y: 10 }) };
-      Object.assign(host.querySelector("svg")!, {
-        createSVGPoint: () => point,
-        getScreenCTM: () => ({ inverse: () => ({}) }),
-      });
+      installSvgCoordinates(host.querySelector("svg")!);
       await openTrackSettings("Shared", host);
       await act(async () => {
         host
           .querySelector("[data-renderer]")!
-          .dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+          .dispatchEvent(new MouseEvent("mouseover", { bubbles: true, clientX: 10, clientY: 10 }));
       });
       await act(async () => {
         await new Promise((resolve) => {
@@ -314,11 +311,7 @@ describe("useGenomeBrowser", () => {
       value: () => ({ x: 0, y: 0, width: 20, height: 20 }),
     });
     const svg = container!.querySelector("svg")!;
-    const point = { x: 0, y: 0, matrixTransform: () => ({ x: point.x, y: point.y }) };
-    Object.assign(svg, {
-      createSVGPoint: () => point,
-      getScreenCTM: () => ({ inverse: () => ({}) }),
-    });
+    installSvgCoordinates(svg);
     const panTarget = Array.from(svg.querySelectorAll<SVGGElement>("g")).find(
       (group) => group.style.cursor === "grab",
     )!;
