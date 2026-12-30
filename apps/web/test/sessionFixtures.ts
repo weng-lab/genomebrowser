@@ -38,11 +38,15 @@ export async function createTestDatabase() {
   await admin(`CREATE DATABASE ${name}`);
   const url = new URL(testServerUrl!);
   url.pathname = `/${name}`;
+  const drop = () => admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
   const migrations = droppablePool(url.toString());
   try {
     await migrate(drizzle({ client: migrations }), {
       migrationsFolder: resolve(import.meta.dirname, "../drizzle"),
     });
+  } catch (error) {
+    await drop();
+    throw error;
   } finally {
     await migrations.end();
   }
@@ -57,7 +61,7 @@ export async function createTestDatabase() {
     },
     async drop() {
       await Promise.all(pools.map((pool) => pool.end()));
-      await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      await drop();
     },
   };
 }

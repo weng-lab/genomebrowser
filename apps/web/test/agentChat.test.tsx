@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
 
-import { spawn, type ChildProcess } from "node:child_process";
-import { once } from "node:events";
-import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
-import { createServer } from "node:net";
-import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { startScriptedEve } from "./scriptedEve";
 import { act, StrictMode } from "react";
 import { Client } from "eve/client";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
@@ -25,58 +20,14 @@ const available = Boolean(testServerUrl && testRedisUrl);
 const proxyOrigin = "https://browser.test:8443";
 let sessionId = "e376d6ef-36c9-4d01-ad52-9847bad99f3c";
 let authorization: Awaited<ReturnType<typeof startAgentAuthorizationServer>> | undefined;
-const children: ChildProcess[] = [];
+let agent: Awaited<ReturnType<typeof startScriptedEve>> | undefined;
 const nativeFetch = globalThis.fetch;
-let directory: string | undefined;
 let eve = "";
-let logs = "";
 let probe: Probe | undefined;
 let connection: RedisConnection | undefined;
 let relay: ReturnType<typeof createCommandRelay> | undefined;
 let tab: Exclude<Awaited<ReturnType<typeof attachTab>>, "taken"> | undefined;
 const lifetime = new AbortController();
-
-async function freePort() {
-  const server = createServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("No test port");
-  await new Promise<void>((resolveClose) => {
-    server.close(() => resolveClose());
-  });
-  return address.port;
-}
-
-function start(args: string[], cwd: string, env: Record<string, string>) {
-  const child = spawn(process.execPath, args, {
-    cwd,
-    env: { ...process.env, ...env },
-    detached: true,
-    stdio: "pipe",
-  });
-  children.push(child);
-  child.stdout?.on("data", (data) => {
-    logs += String(data);
-  });
-  child.stderr?.on("data", (data) => {
-    logs += String(data);
-  });
-}
-
-async function ready(url: string) {
-  await vi.waitFor(
-    async () => {
-      try {
-        const response = await nativeFetch(url);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      } catch {
-        throw new Error(`Waiting for ${url}\n${logs.slice(-4000)}`);
-      }
-    },
-    { timeout: 60_000, interval: 200 },
-  );
-}
 
 async function thread() {
   const response = await nativeFetch(
@@ -114,38 +65,16 @@ describe.skipIf(!available)("Eve agent chat", () => {
   beforeAll(async () => {
     authorization = await startAgentAuthorizationServer();
     sessionId = (await authorization.createSession("user_alice")).id;
-    directory = await mkdtemp(resolve(tmpdir(), "genomebrowser-eve-test-"));
-    // Run the real Eve agent with a deterministic scripted model; link app features in place.
-    await cp(resolve("agent"), resolve(directory, "agent"), { recursive: true });
-    await cp(resolve("package.json"), resolve(directory, "package.json"));
-    await cp(resolve("test/fixtures/eve-model.ts"), resolve(directory, "agent/agent.ts"));
-    await symlink(resolve("node_modules"), resolve(directory, "node_modules"), "dir");
-    await symlink(resolve("features"), resolve(directory, "features"), "dir");
-    await symlink(resolve("platform"), resolve(directory, "platform"), "dir");
-    await symlink(resolve("shared"), resolve(directory, "shared"), "dir");
-    const evePort = await freePort();
-    eve = `http://127.0.0.1:${evePort}`;
-    start(
-      [
-        resolve("node_modules/eve/bin/eve.js"),
-        "dev",
-        "--no-ui",
-        "--no-default-extensions",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        String(evePort),
-      ],
-      directory,
+    agent = await startScriptedEve(
       {
-        NODE_ENV: "development",
         GB_AGENT_APP_ORIGIN: authorization.origin,
-        GB_AGENT_NAMESPACE: process.env.GB_AGENT_NAMESPACE ?? "",
-        REDIS_URL: testRedisUrl!,
+        GB_AGENT_NAMESPACE: process.env.GB_AGENT_NAMESPACE,
+        REDIS_URL: testRedisUrl,
         GB_AGENT_TAB_GRACE_MS: "1000",
       },
+      lifetime.signal,
     );
-    await ready(`${eve}/eve/v1/health`);
+    eve = agent.origin;
     // The app reaches Eve's routes through its own origin, which here is Eve itself.
     vi.stubEnv("GB_AGENT_APP_ORIGIN", eve);
     // Same-origin rewrite boundary, as configured by withEve in Next.js: `/eve` reaches the
@@ -182,7 +111,7 @@ describe.skipIf(!available)("Eve agent chat", () => {
     tab?.close();
     await relay?.close();
     await connection?.close();
-    if (task.result?.state === "fail") console.error(logs.slice(-10_000));
+    if (task.result?.state === "fail") console.error(agent?.logs());
     probe?.unmount();
     probe = undefined;
   });
@@ -190,14 +119,7 @@ describe.skipIf(!available)("Eve agent chat", () => {
   afterAll(async () => {
     lifetime.abort();
     vi.unstubAllGlobals();
-    for (const child of children) {
-      if (child.pid && child.exitCode === null) {
-        const exited = once(child, "exit");
-        process.kill(-child.pid, "SIGTERM");
-        await exited;
-      }
-    }
-    if (directory) await rm(directory, { recursive: true, force: true });
+    await agent?.close();
     await authorization?.close();
     vi.unstubAllEnvs();
   }, 15_000);

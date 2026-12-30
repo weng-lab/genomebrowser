@@ -9,7 +9,7 @@ import { createStores } from "../features/browser/assemblies";
 import { defaultHeight } from "../features/browser/trackModules";
 import { snapshot } from "../features/sessions/storeSnapshot";
 import { installSessionServer, type SessionServer } from "./sessionServer";
-import { trackFiles } from "./trackFiles";
+import { trackFiles } from "./trackFiles.mts";
 
 // Kept apart from remoteControl.test.tsx: the Collections page adds enough CSS rules that jsdom's
 // getComputedStyle slows down for every test after it in the same file, past their time limits.

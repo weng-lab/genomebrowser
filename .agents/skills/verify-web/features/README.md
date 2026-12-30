@@ -5,8 +5,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Baseline preconditions
 
 - Launch `@weng-lab/web` on `localhost` with `.agents/skills/verify-web/scripts/verify-web.mjs launch`.
-- If the branch adds or changes a migration, launch on a [copy of the local database](../../../../apps/web/README.md#try-a-migration-locally).
-- Let `launch` apply pending Drizzle migrations (`pnpm web db:migrate`) and authenticate the isolated Playwright CLI Chromium session as the dedicated Clerk dev test user (`verify-web+clerk_test@example.com`).
+- The default [local fixtures](../SKILL.md#launch) cover the opening tracks, SOX2, sample BigWig and BigBed files and scripted chat, with a new account and database per run. Use `launch --live` for the hosted sign-in UI, real annotations, other data or live model responses. Only `--live` applies migrations to the configured database. Use a [copy of the local database](../../../../apps/web/README.md#try-a-migration-locally) in that mode when migrations change.
 - Run `.agents/skills/verify-web/scripts/verify-web.mjs doctor` and require `healthy: true` with `mode: "signed-in"` (or `mode: "signed-out"` when explicitly testing signed-out flows).
 - Never drive a server instance that was not started by this verification run.
 
