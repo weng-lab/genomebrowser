@@ -7,11 +7,11 @@ import { snapshot } from "../features/sessions/storeSnapshot";
 import { maxSessionBytes } from "../features/browser/limits";
 import { createSession } from "../features/sessions/session";
 import { createSessionTransport } from "../features/sessions/transport";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { controlSessionRequests, type SessionRequests } from "./sessionRequests";
 
 // The session owner, its Effect autosave, the HTTP transport, and the stores are real.
 // Only `fetch` is replaced, by the in-memory session routes, and timers are fake.
-let server: SessionServer;
+let server: SessionRequests;
 let session: ReturnType<typeof createSession>;
 let stop: () => void;
 let shown: (string | undefined)[];
@@ -107,7 +107,7 @@ function savedSnapshot(): SessionSnapshot {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-  server = installSessionServer();
+  server = controlSessionRequests();
   start();
 });
 

@@ -10,16 +10,12 @@ export default defineConfig({
     },
   },
   test: {
-    // The jsdom workspace flows slow down when too many workers mount them at once.
+    // Limit concurrent jsdom and service tests on CI runners.
     maxWorkers: Math.max(1, Math.min(6, availableParallelism() - 1)),
-    // Those flows can outlast the default five seconds on a slow CI machine.
+    // Live service tests can outlast the default five seconds on a slow CI machine.
     testTimeout: 15_000,
     exclude: [...configDefaults.exclude, "lint/**", "e2e/**"],
-    setupFiles: [
-      "@weng-lab/render-probe/setup",
-      "./test/trackData.setup.ts",
-      "./test/waitFor.setup.ts",
-    ],
+    setupFiles: ["@weng-lab/render-probe/setup", "./test/waitFor.setup.ts"],
     // Transform Clerk so the `server-only` alias and the `next/headers` mock reach it.
     server: { deps: { inline: ["@clerk/nextjs"] } },
   },

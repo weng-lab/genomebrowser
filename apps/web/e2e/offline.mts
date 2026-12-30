@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
-import { trackFiles } from "../test/trackFiles.mts";
 
 // The hosted Clerk script is the external boundary. React's ClerkProvider and
 // the server proxy both read the identity of the same signed cookie.
@@ -56,6 +55,7 @@ function loadClerk() {
   });
 }
 
+const readerFixtures = new URL("../../../packages/reader/test/fixtures/", import.meta.url);
 const files = new Map<string, Uint8Array>([
   [
     "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.basic.annotation.bb",
@@ -65,8 +65,8 @@ const files = new Map<string, Uint8Array>([
     "https://downloads.wenglab.org/GRCh38-cCREs.DCC.bigBed",
     readFileSync(new URL("../test/fixtures/ccres.bb", import.meta.url)),
   ],
-  ["https://data.example.test/signal.bw", trackFiles.bigWig],
-  ["https://data.example.test/peaks.bb", trackFiles.bed6],
+  ["https://data.example.test/signal.bw", readFileSync(new URL("bigwig/basic.bw", readerFixtures))],
+  ["https://data.example.test/peaks.bb", readFileSync(new URL("bigbed/basic.bb", readerFixtures))],
 ]);
 
 /** Only the workspace itself reaches the network. Serve genuine HTTP byte ranges to the readers. */
