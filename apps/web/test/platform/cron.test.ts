@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { isCronRequest } from "../../platform/server/cron";
+import vercel from "../../vercel.json";
 
 const purge = await import("../../app/api/cron/purge-collections/route");
 
@@ -10,6 +11,17 @@ const call = (authorization?: string) =>
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+it("schedules the GET-only cleanup once a day without a duplicate cron job", () => {
+  const path = "/api/cron/purge-collections";
+  expect(vercel).toMatchObject({
+    schedules: { "purge-collections": { path, requestMethod: "GET", schedule: "0 9 * * *" } },
+  });
+  expect(vercel).not.toHaveProperty(
+    "crons",
+    expect.arrayContaining([expect.objectContaining({ path })]),
+  );
 });
 
 it("lets only requests bearing the deployment's cron secret run scheduled jobs", () => {
