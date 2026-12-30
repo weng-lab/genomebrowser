@@ -18,7 +18,15 @@ Follow [contributing](../../../docs/contributing/README.md) and the matching tem
 
 ## Attaching media
 
-Never commit screenshots or recordings to the repository. Upload images and videos to an issue, PR, or comment with `gh`'s `--attach` flag (`gh` 2.99.0+) on `gh pr create`, `gh pr edit`, `gh pr comment`, or `gh issue create`/`comment`. Supported formats: PNG, JPEG, GIF, WebP, and SVG (up to 10 MB), plus MP4, MOV, and WebM videos (10 MB free / 100 MB paid). Reference the local file paths from `verify-web` in the Markdown body (for example in a side-by-side table or `<img src="/tmp/gb-verify-evidence/.../after.png" width="420" alt="..." />`) and pass `--attach <path>` for each file so `gh` uploads it to GitHub and rewrites the path to the hosted asset URL in place, or pass `--attach "/tmp/gb-verify-evidence/.../demo.mp4#Demo"` to append it.
+Never commit screenshots or recordings to the repository. With `gh` 2.99.0+, pass `--attach <path>` once per file when creating, editing, or commenting on a PR or issue. Supported formats include PNG, JPEG, GIF, WebP, and SVG (up to 10 MB), plus MP4, MOV, and WebM videos (10 MB free / 100 MB paid).
+
+- **Screenshots** — Write `![After](./after.png)` in the body and pass `--attach ./after.png`. GitHub CLI rewrites the Markdown image reference in place.
+- **Width-capped images and videos** — GitHub CLI leaves local paths in HTML `<img>` tags and bare video paths unchanged. It appends unmatched uploads to the end of the body. To place them yourself, use two steps:
+
+  1. Upload with `--attach ./after.png --attach ./demo.mp4`. Leave placeholders where the media should appear. For a PR, save the resulting body with `gh pr view N --json body --jq .body > body.md`.
+  2. Move the appended `https://github.com/user-attachments/assets/...` URLs into place. Use the image URL as the `src` in `<img src="URL" width="420" alt="After" />` and put the video URL alone in its own paragraph. Remove the leftover attachment markup and run `gh pr edit N --body-file body.md` without reattaching the files.
+
+For issues, use `gh issue view` and `gh issue edit`. For comments, read and edit the comment itself, leaving the PR or issue description intact.
 
 ## Agent attribution
 
