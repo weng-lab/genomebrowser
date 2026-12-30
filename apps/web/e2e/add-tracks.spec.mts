@@ -17,6 +17,9 @@ test("edit a file before adding it, reopen and export its measured signal and pe
   await dialog
     .getByRole("textbox")
     .fill("https://data.example.test/signal.bw\nhttps://data.example.test/peaks.bb");
+  await expect(dialog.getByRole("combobox", { name: "Assembly for file URLs" })).toContainText(
+    "hg38",
+  );
   await dialog.getByRole("button", { name: "Review", exact: true }).click();
   await dialog.getByRole("gridcell", { name: "signal", exact: true }).dblclick();
   await dialog.getByRole("textbox").fill("Test signal");
@@ -113,4 +116,51 @@ test("retry a workbook import and edit tracks", { tag: "@collection-retry" }, as
   await expect(
     tracks.getByRole("button", { name: "Move or configure track Peaks", exact: true }),
   ).toHaveCount(0);
+});
+
+test("save tracks by assembly and add only the matching file to the session", async ({ page }) => {
+  await createSession(page, "Human study");
+  const dialog = await addTracks(page);
+  const paste = dialog.getByRole("textbox");
+  const assembly = dialog.getByRole("combobox", { name: "Assembly for file URLs" });
+  await paste.fill("track db=mm10 bigDataUrl=https://data.example.test/peaks.bb");
+  await expect(assembly).toHaveCount(0);
+  await paste.fill("https://data.example.test/peaks.bb");
+  await assembly.click();
+  await page.getByRole("option", { name: "Mouse (GRCm38/mm10)" }).click();
+  await dialog.getByRole("button", { name: "Review", exact: true }).click();
+  await expect(dialog.getByRole("gridcell", { name: "mm10", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Continue with 1 track" }).click();
+  await expect(dialog.getByRole("checkbox", { name: "Add to the current session" })).toBeDisabled();
+  await expect(dialog.getByText(/Your session uses hg38/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Back to table" }).click();
+  await dialog.getByRole("button", { name: "Back to text" }).click();
+
+  await paste.fill(
+    "URL\tAssembly\nhttps://data.example.test/peaks.bb\tmm10\nhttps://data.example.test/signal.bw\thg38",
+  );
+  await dialog.getByRole("button", { name: "Review", exact: true }).click();
+  await dialog.getByRole("button", { name: "Continue with 2 tracks" }).click();
+  for (const id of ["mm10", "hg38"]) {
+    await dialog.getByRole("checkbox", { name: `Save ${id} tracks to a collection` }).check();
+  }
+  await dialog.getByRole("button", { name: "Add 2 tracks" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Move or configure track signal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Move or configure track peaks" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Collections", exact: true }).click();
+  const custom = page.getByRole("treeitem", { name: "My custom tracks 1" });
+  await custom.click();
+  await expect(page.getByRole("row").filter({ hasText: "signal" })).toContainText("hg38");
+  await page.getByRole("combobox", { name: "Assembly" }).click();
+  await page.getByRole("option", { name: "Mouse (GRCm38/mm10)" }).click();
+  const mouse = page.getByRole("row").filter({ hasText: "My custom tracks" });
+  await expect(mouse).toContainText("mm10");
+  await mouse.getByRole("button", { name: "My custom tracks" }).click();
+  await expect(page.getByRole("row").filter({ hasText: "peaks" })).toContainText("mm10");
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: "peaks" })).toContainText("mm10");
+  await expect(page.getByText(/Only hg38 tracks can be added/)).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "In session" })).toHaveCount(0);
+  await captureJourney(page, "mouse-collection");
 });

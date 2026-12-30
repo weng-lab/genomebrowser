@@ -4,16 +4,17 @@ import UploadFile from "@mui/icons-material/UploadFile";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { ModalDialog, ModalDialogLayout, useDialogBusy } from "../../../shared/ui/ModalDialog";
+import { SelectField } from "../../../shared/ui/SelectField";
+import { assemblyIds, assemblyOptions } from "../../browser/assemblyDefinitions";
 import { TextField } from "../../../shared/ui/TextField";
 import { sortByPriority, type LineError } from "../../browser/customTracks";
 import { readTrackFile, readTracks } from "../../browser/trackInput";
 import { checkRequestFiles, requestFiles } from "../../browser/urlTracks";
 import { createCheckQueue, type CheckQueue } from "../checkQueue";
-import { useCollections } from "../CollectionsProvider";
 import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
 import { maxTracksPerRequest } from "../schema";
 import type { OpenSession } from "../sessionTracks";
@@ -82,7 +83,7 @@ function AddTracksForm({
   offerOpen,
   onClose,
 }: Omit<AddTracksDialogProps, "open">) {
-  const assembly = useCollections((state) => state.assembly);
+  const [urlAssembly, setUrlAssembly] = useState(assemblyOptions[0].value);
   const [step, setStep] = useState<Step>("paste");
   const [text, setText] = useState("");
   // The lines or table rows that can't be tracks, which stop the review.
@@ -104,8 +105,10 @@ function AddTracksForm({
     );
   }, []);
 
-  function review(content: string) {
-    const reading = readTracks(content);
+  const input = useMemo(() => readTracks(text), [text]);
+  const hasUrls = input.ok && input.tracks.some(({ assembly }) => !assembly);
+
+  function review(reading: ReturnType<typeof readTracks>) {
     setFailedLines(undefined);
     setError(undefined);
     if (!reading.ok) {
@@ -132,7 +135,7 @@ function AddTracksForm({
       );
       return;
     }
-    setRows(uploadRows(sortByPriority(tracks)));
+    setRows(uploadRows(sortByPriority(tracks), urlAssembly));
     setAdded([]);
     setSelected([]);
     setStep("review");
@@ -151,7 +154,9 @@ function AddTracksForm({
       return;
     }
     setText(read.text);
-    review(read.text);
+    const reading = readTracks(read.text);
+    // A URL list needs the same assembly choice as pasted URLs.
+    if (!reading.ok || !reading.tracks.some(({ assembly }) => !assembly)) review(reading);
   }
 
   const edit = useCallback((ids: readonly string[], change: RowEdit) => {
@@ -202,7 +207,7 @@ function AddTracksForm({
     rows.map(({ request }) => request),
     added,
   );
-  const statuses = new Map(rows.map((row) => [row.id, rowStatus(row, assembly)]));
+  const statuses = new Map(rows.map((row) => [row.id, rowStatus(row)]));
   const failed = rows.filter((row) => statuses.get(row.id)?.kind === "error");
   const ready = rows.filter((row) => statuses.get(row.id)?.kind === "ready");
   const checking = rows.length - failed.length - ready.length;
@@ -211,6 +216,8 @@ function AddTracksForm({
     step === "paste" ? (
       <PasteStep
         text={text}
+        urlAssembly={hasUrls ? urlAssembly : undefined}
+        onAssembly={setUrlAssembly}
         failedLines={failedLines}
         fileInput={fileInput}
         onText={setText}
@@ -253,7 +260,6 @@ function AddTracksForm({
               row && (
                 <UploadRowPanel
                   row={row}
-                  assembly={assembly}
                   others={othersOf(id).length}
                   onEdit={(change) => edit([id], change)}
                   onUpdate={(change, all) => update(id, change, all)}
@@ -276,13 +282,13 @@ function AddTracksForm({
   useDialogBusy(step !== "paste");
 
   const checks = rows.map((row) => (
-    <RowCheck key={row.id} row={row} assembly={assembly} queue={queue} onChecked={checked} />
+    <RowCheck key={row.id} row={row} queue={queue} onChecked={checked} />
   ));
 
   if (step === "confirm")
     return (
       <AddTracksDestination
-        tracks={readyTracks(ready, assembly)}
+        tracks={readyTracks(ready)}
         left={failed.length + checking}
         target={target}
         session={session}
@@ -308,7 +314,7 @@ function AddTracksForm({
             <Button variant="neutral" onClick={onClose}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={() => review(text)} disabled={text.trim() === ""}>
+            <Button variant="primary" onClick={() => review(input)} disabled={text.trim() === ""}>
               Review
             </Button>
           </>
@@ -359,16 +365,14 @@ function AddTracksForm({
  */
 function RowCheck({
   row,
-  assembly,
   queue,
   onChecked,
 }: {
   row: UploadRow;
-  assembly: string;
   queue: CheckQueue;
   onChecked: (id: string, check: UploadRow["check"]) => void;
 }) {
-  const { id, request, check } = row;
+  const { id, request, check, assembly } = row;
   const key = filesKey(request);
   const done = check.key === key && check.state !== "checking";
   // What can be told without reading the files shows as the row's status instead.
@@ -415,12 +419,16 @@ function RowCheck({
 
 function PasteStep({
   text,
+  urlAssembly,
+  onAssembly,
   failedLines,
   fileInput,
   onText,
   onUpload,
 }: {
   text: string;
+  urlAssembly: string | undefined;
+  onAssembly: (assembly: string) => void;
   failedLines: { unit: "Line" | "Row"; errors: LineError[] } | undefined;
   fileInput: RefObject<HTMLInputElement | null>;
   onText: (text: string) => void;
@@ -429,10 +437,9 @@ function PasteStep({
   return (
     <>
       <Typography variant="body2" color="text.secondary">
-        Paste hosted file URLs or UCSC track lines, one per line, or cells copied from a spreadsheet
-        whose first row names the columns, starting with URL. Or upload a .txt, .tsv, .csv, or .xlsx
-        file of them. BigWig, BigBed, and BAM files can be added, bigGenePred, dynseq, and methylC
-        among them; you can review each track before adding.
+        Paste hosted URLs or UCSC track lines, one per line, or copy cells from a spreadsheet. Each
+        track line needs <code>db=</code> and each spreadsheet needs an Assembly column. Use{" "}
+        {assemblyIds}. You can also upload a .txt, .tsv, .csv, or .xlsx file.
       </Typography>
       <Typography variant="body2" color="text.secondary">
         In a track line or a spreadsheet&apos;s URL cell, a track that reads several files names the
@@ -448,6 +455,14 @@ function PasteStep({
         </Link>
         . Each has a sheet that explains the columns.
       </Typography>
+      {urlAssembly && (
+        <SelectField
+          label="Assembly for file URLs"
+          options={assemblyOptions}
+          value={urlAssembly}
+          onChange={onAssembly}
+        />
+      )}
       <TextField
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- The dialog opens to paste.
         autoFocus

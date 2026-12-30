@@ -500,6 +500,7 @@ export function tableColumns(options: ColumnOptions): GridColDef<TrackTableRow>[
       renderHeader: headerLabel(Title, "Name"),
       renderCell: ofTrack((params) => <NameCell params={params} status={status} />),
     },
+    { field: "assembly", headerName: "Assembly", width: 115, groupable: false, hideable: false },
     ...(status ? [statusColumn] : []),
     ...(session ? [session] : []),
     typeColumn(rows, editable),

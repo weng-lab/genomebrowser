@@ -17,7 +17,7 @@ const maxUploadBytes = 1_000_000;
 
 /**
  * Reads pasted text. Spreadsheets copy cells as tab-separated text, so text whose first line
- * holds a tab, or is just `URL` (one copied column), is a table (`readTrackTable`). Other text,
+ * holds a tab, or is just `URL` or `Assembly` (one copied column), is a table (`readTrackTable`). Other text,
  * and text that starts with a UCSC track line, browser line, or comment, is file URLs and track
  * lines (`parseCustomTracks`).
  */
@@ -26,7 +26,7 @@ export function readTracks(text: string): TrackReading {
   const table =
     first !== undefined &&
     !isUcscLine(first) &&
-    (first.includes("\t") || first.trim().toLowerCase() === "url");
+    (first.includes("\t") || /^(url|assembly)$/i.test(first.trim()));
   if (!table) return { ok: true, ...parseCustomTracks(text), unit: "Line" };
   const read = readTrackTable(parseDelimited(text, "\t"));
   return read.ok ? { ...read, unit: "Row" } : read;

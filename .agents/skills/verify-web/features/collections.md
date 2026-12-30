@@ -4,6 +4,10 @@ Open **Collections** in the rail to browse the **Tracks and collections** tree. 
 
 ## What to check
 
+- Switch **Assembly** above the tree between Human (GRCh38/hg38) and Mouse (GRCm38/mm10). Check the **Assembly** column in My collections, Library and their track tables. Open a collection link in the other assembly and reload. Its assembly should stay selected and the page should explain why those tracks cannot be added to the open session.
+- In **Add tracks**, check each track's assembly label in both tabs. With a session open the panel follows its assembly. With no session open use the assembly selector to browse either catalog.
+- Expand **Library** → **Gene Annotations** → **GENCODE**. The hg38 releases are v50, v49, v48, v47, v46, v40 and v29. For mm10 expand vM25. Each release offers Basic and Comprehensive. Use `--live` to add a track and check the saved view after reload.
+
 - Check that Add tracks cards match the Collections icons (inbox for My custom tracks, star for Default tracks, layers for other collections, outlined when empty).
 - Narrow the **Selection** toolbar until the action labels collapse to icons. Hover or focus an icon to see its name immediately. Only the hovered icon should show a tooltip, including disabled actions, and clicking should dismiss it.
 - **My custom tracks** receives custom files by default. **Default tracks** supplies copies for new sessions in that assembly. These built-in collections cannot be deleted or renamed. Compare a new session with one created before an edit.

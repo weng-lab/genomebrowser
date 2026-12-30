@@ -26,4 +26,39 @@ export const startingDefaultTracks: Readonly<Record<string, readonly TrackEntry[
       config: { url: "https://downloads.wenglab.org/GRCh38-cCREs.DCC.bigBed", rowHeight: 12 },
     },
   ],
+  mm10: [
+    {
+      type: "gene",
+      base: {
+        title: "GENCODE M25 basic",
+        display: "merged",
+        height: 12,
+        color: "#4b9560",
+      },
+      config: {
+        url: "https://users.wenglab.org/niship/gencodefiles/mouse.gencode.vM25.basic.annotation.bb",
+        tagColors: [
+          {
+            tag: "MANE_Select",
+            color: "#000000",
+          },
+        ],
+        highlightColor: "#000000",
+        rowHeight: 12,
+      },
+    },
+    {
+      type: "ccre-bigbed",
+      base: {
+        title: "Mouse cCREs",
+        display: "dense",
+        height: 12,
+        color: "#4b9560",
+      },
+      config: {
+        url: "https://downloads.wenglab.org/mm10-cCREs.DCC.bigBed",
+        rowHeight: 12,
+      },
+    },
+  ],
 };

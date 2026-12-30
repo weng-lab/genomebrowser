@@ -13,6 +13,7 @@ import type { TrackRow } from "./views";
 export type TrackTableRow = {
   id: string;
   title: string;
+  assembly: string;
   /** Its type's name, or undefined until it's known, such as for a URL without a telling extension. */
   type: string | undefined;
   /** The types it can be, its own among them; none when its type is fixed. */
@@ -98,7 +99,8 @@ function fieldKind(values: readonly (string | number | boolean)[]): FieldKind {
 const reservedNames = new Set<string>([...builtInTrackFields, "__proto__"]);
 
 /** Whether a name is the track's own, which no metadata field can have. */
-export const reservedField = (name: string) => reservedNames.has(name);
+export const reservedField = (name: string) =>
+  reservedNames.has(name) || name.toLowerCase() === "assembly";
 
 /** Why a field can't be named `name` beside `fields`, or undefined when it can. */
 export function fieldNameProblem(name: string, fields: readonly TableField[]) {

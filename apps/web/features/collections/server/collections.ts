@@ -78,6 +78,8 @@ export type Collections = {
    * makes the built-in ones, for an assembly the app supports.
    */
   list(assembly: string): Promise<CollectionsOverview>;
+  /** Resolve a direct link without listing another assembly or creating built-in collections. */
+  assemblyOf(id: string): Promise<{ assembly: string }>;
   /** Create a collection, with tracks when given. */
   create(input: CreateCollectionInput): Promise<Collection>;
   rename(id: string, input: { name: string }): Promise<Collection>;
@@ -474,6 +476,17 @@ export function createCollections({
   }
 
   return {
+    async assemblyOf(id) {
+      const owner = await actingUser();
+      if (!collectionIdSchema.safeParse(id).success) throw notFound();
+      const [found] = await db
+        .select({ assembly: collectionsTable.assembly })
+        .from(collectionsTable)
+        .where(and(eq(collectionsTable.id, id), eq(collectionsTable.owner, owner), liveCollection));
+      if (!found) throw notFound();
+      return found;
+    },
+
     async list(assembly) {
       const owner = await actingUser();
       const listed = await listCollections(owner, assembly);

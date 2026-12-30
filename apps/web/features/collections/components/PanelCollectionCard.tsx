@@ -23,6 +23,7 @@ import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { visuallyHidden } from "../../../shared/ui/theme";
 import { tokens } from "../../../shared/ui/tokens";
+import { useCollections } from "../CollectionsProvider";
 import type { LibraryLoad } from "../collectionsStore";
 import { copiesLabel } from "../loadTracks";
 import { collectionsPageName } from "../routes";
@@ -485,6 +486,7 @@ function TrackItem({
   collectionId: string | undefined;
   onRemove: (rows: readonly TrackRow[]) => void;
 }) {
+  const assembly = useCollections((state) => state.assembly);
   const [menu, setMenu] = useVersionMenu(row);
   return (
     <>
@@ -527,6 +529,9 @@ function TrackItem({
             sx={{ ...threeLinesSx, flex: 1, minWidth: 0, px: 0.5, py: "5px" }}
           >
             {label}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0, px: 0.75 }}>
+            {assembly}
           </Typography>
           {session && (
             <SessionButton

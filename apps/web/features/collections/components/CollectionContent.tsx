@@ -102,7 +102,9 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
     shelf,
   } = useViewContents(view, search);
   const library = isLibraryView(view);
-  const sessionTracks = useSessionTracks(session, library);
+  const assembly = useCollections((state) => state.assembly);
+  const mismatch = session && session.assembly !== assembly;
+  const sessionTracks = useSessionTracks(mismatch ? undefined : session, library);
   const shown = sessionTracks?.tracks;
   // New rows only when the session's tracks change, as a click shouldn't regroup the grid.
   const shownRows = useMemo(() => rows && markInSession(rows, shown), [rows, shown]);
@@ -162,6 +164,11 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
         }
         actions={<ViewActions view={view} onOpen={(kind) => setDialog({ kind })} />}
       />
+      {mismatch && (
+        <InlineAlert severity="info">
+          Your session uses {session.assembly}. Only {session.assembly} tracks can be added to it.
+        </InlineAlert>
+      )}
       {own?.builtIn === "defaultTracks" && (
         <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>
           New sessions start with the coordinates ruler and these tracks.
@@ -196,7 +203,11 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
               collections={shelf}
               showGroup={view.kind === "library"}
               onOpen={({ id }) => onSelect({ kind: "libraryCollection", id })}
-              empty={emptyText(view, search)}
+              empty={
+                shelf.length === 0 && !search
+                  ? `The Library has no collections for ${assembly} yet.`
+                  : emptyText(view, search)
+              }
             />
           ) : (
             <CollectionGrid

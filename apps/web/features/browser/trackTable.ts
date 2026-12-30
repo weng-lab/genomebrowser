@@ -1,5 +1,6 @@
 import { builtInTrackFields, type TrackMetadata } from "@weng-lab/genomebrowser";
 import { isHexColor } from "../../platform/color";
+import { assemblyDefinition, assemblyIds } from "./assemblyDefinitions";
 import { hexColor, type LineError, type ParsedTrack } from "./customTracks";
 import { readFileList } from "./requestFiles";
 import { parseUrl, type TrackRequest } from "./urlTracks";
@@ -20,6 +21,7 @@ export type TrackTable =
   | { ok: false; error: string };
 
 type RequestField =
+  | "assembly"
   | "url"
   | "title"
   | "type"
@@ -36,6 +38,7 @@ type Column =
 // column is a metadata field.
 const requestColumns: [header: string, field: RequestField][] = [
   ["URL", "url"],
+  ["Assembly", "assembly"],
   ["Title", "title"],
   ["Track type", "type"],
   ["Visibility", "visibility"],
@@ -67,7 +70,7 @@ const choices = (values: readonly string[]) => disjunction.format(values);
 
 /**
  * Reads a table of tracks, as a spreadsheet lays it out. The first row that isn't blank names
- * the columns: `URL`, which every row needs, then any of `Title`, `Track type`, `Visibility`,
+ * the columns: `URL` and `Assembly`, which every row needs, then any of `Title`, `Track type`, `Visibility`,
  * `Color`, `Height`, `BED columns`, and `BAI index URL`, matched without case. Each other column is
  * a metadata field named by its header, typed by a `(text)`, `(number)`, or `(true/false)` ending,
  * and holding text without one. Each row below it is one track:
@@ -100,7 +103,7 @@ export function readTrackTable(rows: readonly (readonly string[])[]): TrackTable
     const line = index + 1;
     const request = readRow(row, columns);
     if (typeof request === "string") errors.push({ line, message: request });
-    else tracks.push({ line, request });
+    else tracks.push({ line, ...request });
   }
   return { ok: true, tracks, errors };
 }
@@ -128,7 +131,10 @@ function readHeader(
     const column = readColumn(name);
     if (column.field === "metadata" && column.name === "")
       return `Column ${letter}, "${name}", needs a field name before its type.`;
-    if (column.field === "metadata" && reservedNames.has(column.name))
+    if (
+      column.field === "metadata" &&
+      (reservedNames.has(column.name) || column.name.toLowerCase() === "assembly")
+    )
       return `Column ${letter} can't be named "${column.name}", which is reserved. Rename it.`;
     const label = column.field === "metadata" ? column.name : headersByField.get(column.field)!;
     const first = named.get(label);
@@ -138,6 +144,7 @@ function readHeader(
   }
   if (!columns.some((column) => column?.field === "url"))
     return "A table's first row names its columns, and one must be URL. The others can be Title, Track type, Visibility, Color, Height, BED columns, and BAI index URL. Any other column is a metadata field, typed by a (text), (number), or (true/false) ending, and holding text without one.";
+  if (!named.has("Assembly")) return "Add an Assembly column to the table.";
   return columns;
 }
 
@@ -154,12 +161,16 @@ function readColumn(header: string): Column {
 /** A row's request, or why the row can't be a track. */
 function readRow(row: readonly string[], columns: readonly (Column | undefined)[]) {
   let request: TrackRequest = {};
+  let assembly: string | undefined;
   let indexUrl: string | undefined;
   const metadata: TrackMetadata = {};
   for (const [index, column] of columns.entries()) {
     const cell = (row[index] ?? "").trim();
     if (!column || cell === "") continue;
     switch (column.field) {
+      case "assembly":
+        assembly = cell;
+        break;
       case "url": {
         const files = readFileList(cell);
         if (typeof files === "string") return `URL: ${files}`;
@@ -218,13 +229,15 @@ function readRow(row: readonly string[], columns: readonly (Column | undefined)[
   }
   if (request.url === undefined && request.files === undefined)
     return "The URL is empty. Enter the file's URL, or delete the row.";
+  if (!assembly || !assemblyDefinition(assembly))
+    return `Enter ${assemblyIds} in the Assembly column.`;
   if (indexUrl !== undefined) {
     if (request.files?.index !== undefined)
       return "The BAI index is given twice, as index= in URL and in BAI index URL. Keep one.";
     request.files = { ...request.files, index: indexUrl };
   }
   if (Object.keys(metadata).length > 0) request.metadata = metadata;
-  return request;
+  return { request, assembly };
 }
 
 const channels = methylCChannelSchema.options;

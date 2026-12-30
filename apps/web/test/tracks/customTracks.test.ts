@@ -16,7 +16,7 @@ it.each([
   },
   {
     read: "a track line's file, title, type, and index",
-    text: `track type=bam name="My reads" bigDataUrl=${host}/r.bam bigDataIndex=${host}/r.bai`,
+    text: `track db=hg38 type=bam name="My reads" bigDataUrl=${host}/r.bam bigDataIndex=${host}/r.bai`,
     tracks: [
       {
         line: 1,
@@ -32,8 +32,8 @@ it.each([
   {
     read: "a dynseq track's reference, and a methylC track's named files without bigDataUrl",
     text: [
-      `track type=dynseq bigDataUrl=${host}/s.bw twoBit=${host}/hg38.2bit`,
-      `track type=methylC name=WGBS cpgPlus=${host}/cpg.plus.bw CPGMINUS=${host}/cpg.minus.bw`,
+      `track db=hg38 type=dynseq bigDataUrl=${host}/s.bw twoBit=${host}/hg38.2bit`,
+      `track db=hg38 type=methylC name=WGBS cpgPlus=${host}/cpg.plus.bw CPGMINUS=${host}/cpg.minus.bw`,
     ].join("\n"),
     tracks: [
       {
@@ -52,7 +52,7 @@ it.each([
   },
   {
     read: "single quotes, and a UCSC type with its BED columns",
-    text: `track type=bigBed 6 + name='Peaks, rep 1' bigDataUrl=${host}/p.bb`,
+    text: `track db=hg38 type=bigBed 6 + name='Peaks, rep 1' bigDataUrl=${host}/p.bb`,
     tracks: [
       {
         line: 1,
@@ -62,7 +62,7 @@ it.each([
   },
   {
     read: "the color, visibility, height (maxHeightPixels' default), description, and group, ignoring render settings",
-    text: `track type=bigWig bigDataUrl=${host}/s.bw color=255,0,16 visibility=pack description="H3K27ac in K562" group=regulation maxHeightPixels=100:50:8 autoScale=on`,
+    text: `track db=hg38 type=bigWig bigDataUrl=${host}/s.bw color=255,0,16 visibility=pack description="H3K27ac in K562" group=regulation maxHeightPixels=100:50:8 autoScale=on`,
     tracks: [
       {
         line: 1,
@@ -80,9 +80,9 @@ it.each([
   {
     read: "a height below the least its type takes as that least",
     text: [
-      `track type=bigWig bigDataUrl=${host}/s.bw maxHeightPixels=100:16:8`,
-      `track bigDataUrl=${host}/s.bw maxHeightPixels=100:16:8`,
-      `track type=bigBed bigDataUrl=${host}/p.bb maxHeightPixels=100:16:8`,
+      `track db=hg38 type=bigWig bigDataUrl=${host}/s.bw maxHeightPixels=100:16:8`,
+      `track db=hg38 bigDataUrl=${host}/s.bw maxHeightPixels=100:16:8`,
+      `track db=hg38 type=bigBed bigDataUrl=${host}/p.bb maxHeightPixels=100:16:8`,
     ].join("\n"),
     tracks: [
       { line: 1, request: { url: `${host}/s.bw`, type: "bigwig", height: 20 } },
@@ -93,7 +93,7 @@ it.each([
   {
     read: "numbered visibilities, and hide as the type's default",
     text: [1, 2, 3, 4, 0, "hide"]
-      .map((visibility) => `track bigDataUrl=${host}/s.bw visibility=${visibility}`)
+      .map((visibility) => `track db=hg38 bigDataUrl=${host}/s.bw visibility=${visibility}`)
       .join("\n"),
     tracks: [
       { line: 1, request: { url: `${host}/s.bw`, visibility: "dense" } },
@@ -114,7 +114,7 @@ it.each([
       "type=bigBed 12 +",
       "type=bigGenePred",
     ]
-      .map((type) => `track ${type} bigDataUrl=${host}/f.bb`)
+      .map((type) => `track db=hg38 ${type} bigDataUrl=${host}/f.bb`)
       .join("\n"),
     tracks: [
       { line: 1, request: { url: `${host}/f.bb`, type: "bigbed" } },
@@ -127,11 +127,28 @@ it.each([
   },
   {
     read: "priority beside the request",
-    text: `track bigDataUrl=${host}/s.bw priority=2.5`,
+    text: `track db=hg38 bigDataUrl=${host}/s.bw priority=2.5`,
     tracks: [{ line: 1, request: { url: `${host}/s.bw` }, priority: 2.5 }],
   },
 ])("reads $read", ({ text, tracks }) => {
-  expect(parseCustomTracks(text)).toEqual({ tracks, errors: [] });
+  const expected = text.startsWith("track ")
+    ? tracks.map((track) => ({ ...track, assembly: "hg38" }))
+    : tracks;
+  expect(parseCustomTracks(text)).toEqual({ tracks: expected, errors: [] });
+});
+
+it("requires a supported db on each UCSC line and leaves bare URLs for the picker", () => {
+  const { tracks, errors } = parseCustomTracks(
+    [
+      `track db=mm10 bigDataUrl=${host}/mouse.bw`,
+      `track bigDataUrl=${host}/missing.bw`,
+      `track db=mm39 bigDataUrl=${host}/unknown.bw`,
+      `${host}/bare.bw`,
+      `track db=hg38 db=mm10 bigDataUrl=${host}/duplicate.bw`,
+    ].join("\n"),
+  );
+  expect(tracks.map(({ assembly }) => assembly)).toEqual(["mm10", undefined]);
+  expect(errors.map(({ line }) => line)).toEqual([2, 3, 5]);
 });
 
 it("reports each line that can't become a track, and reads the others", () => {
@@ -140,17 +157,17 @@ it("reports each line that can't become a track, and reads the others", () => {
     "chr1\t100\t200\tpeak",
     "ftp://data.example.test/s.bw",
     "track name=Inline type=bed",
-    `track type=vcfTabix bigDataUrl=${host}/v.vcf.gz`,
-    `track type=bigBed 2 bigDataUrl=${host}/p.bb`,
-    `track bigDataUrl=${host}/s.bw color=300,0,0`,
-    `track bigDataUrl=${host}/s.bw visibility=tall`,
-    `track bigDataUrl=${host}/s.bw priority=first`,
-    `track name="Unclosed bigDataUrl=${host}/s.bw`,
+    `track db=hg38 type=vcfTabix bigDataUrl=${host}/v.vcf.gz`,
+    `track db=hg38 type=bigBed 2 bigDataUrl=${host}/p.bb`,
+    `track db=hg38 bigDataUrl=${host}/s.bw color=300,0,0`,
+    `track db=hg38 bigDataUrl=${host}/s.bw visibility=tall`,
+    `track db=hg38 bigDataUrl=${host}/s.bw priority=first`,
+    `track db=hg38 name="Unclosed bigDataUrl=${host}/s.bw`,
     `track ${host}/s.bw`,
-    `track bigDataUrl=${host}/r.bam bigDataIndex=${host}/r.bai index=${host}/r.bam.bai`,
-    `track type=methylC cpgPlus=data/cpg.bw`,
-    `track bigDataUrl=${host}/s.bw maxHeightPixels=60`,
-    `track bigDataUrl=${host}/s.bw maxHeightPixels=100:0:8`,
+    `track db=hg38 bigDataUrl=${host}/r.bam bigDataIndex=${host}/r.bai index=${host}/r.bam.bai`,
+    `track db=hg38 type=methylC cpgPlus=data/cpg.bw`,
+    `track db=hg38 bigDataUrl=${host}/s.bw maxHeightPixels=60`,
+    `track db=hg38 bigDataUrl=${host}/s.bw maxHeightPixels=100:0:8`,
   ];
 
   const { tracks, errors } = parseCustomTracks(lines.join("\n"));
@@ -179,7 +196,7 @@ it("orders tracks by priority, lowest first and stable, with unprioritized track
     ["a priority=3", "b", "c priority=1", "d priority=3", "e"]
       .map((track) => {
         const [name, priority = ""] = track.split(" ");
-        return `track name=${name} bigDataUrl=${host}/${name}.bw ${priority}`;
+        return `track db=hg38 name=${name} bigDataUrl=${host}/${name}.bw ${priority}`;
       })
       .join("\n"),
   );
