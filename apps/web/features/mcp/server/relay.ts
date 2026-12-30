@@ -28,7 +28,10 @@ export type RelayRedisClients = {
 
 export type CommandRelayOptions = {
   /** Shared Redis connection pair managed by the caller so the relay and session bus share sockets. */
-  connection: { connect(): Promise<RelayRedisClients> };
+  connection: {
+    connect(): Promise<RelayRedisClients>;
+    onDisconnect(listener: () => void): () => void;
+  };
   /** Prefix for every Redis key and channel. Deployments that must not reach each other's tabs use different ones. */
   namespace: string;
   /** Bounds a whole dispatch that gives no limit of its own, from reaching Redis to the tab's reply, and every other Redis wait. */
@@ -326,7 +329,11 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
         settle = resolve;
       }),
     );
+    // A discarded subscriber loses this stream's channel. Let the tab reattach
+    // instead of renewing a lease that can no longer receive commands.
+    const stopDisconnect = options.connection.onDisconnect(end);
     const settled = () => {
+      stopDisconnect();
       streams.delete(end);
       settle();
     };

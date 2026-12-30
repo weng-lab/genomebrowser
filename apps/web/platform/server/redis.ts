@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "redis";
+import { redisDeadline } from "./redisDeadline";
 
 function instantiateClient(url: string, timeoutMs: number) {
   return createClient({
@@ -11,7 +12,46 @@ function instantiateClient(url: string, timeoutMs: number) {
 }
 
 export type RedisClient = ReturnType<typeof instantiateClient>;
-export type RedisClients = { publisher: RedisClient; subscriber: RedisClient };
+
+function boundedClients(
+  publisher: RedisClient,
+  subscriber: RedisClient,
+  timeoutMs: number,
+  reset: () => void,
+) {
+  const bound = <T>(command: Promise<T>, signal?: AbortSignal) =>
+    redisDeadline(command, AbortSignal.timeout(timeoutMs), reset, signal);
+  return {
+    publisher: {
+      get isOpen() {
+        return publisher.isOpen;
+      },
+      withCommandOptions(options: { abortSignal: AbortSignal }) {
+        const client = publisher.withCommandOptions(options);
+        return {
+          publish: (channel: string, message: string) =>
+            bound(client.publish(channel, message), options.abortSignal),
+          eval: (script: string, args: { keys: string[]; arguments: string[] }) =>
+            bound(client.eval(script, args), options.abortSignal),
+          zRem: (key: string, member: string) =>
+            bound(client.zRem(key, member), options.abortSignal),
+        };
+      },
+    },
+    subscriber: {
+      get isOpen() {
+        return subscriber.isOpen;
+      },
+      subscribe: (channel: string, listener: (message: string) => void) =>
+        bound(subscriber.subscribe(channel, listener)),
+      unsubscribe: (channel: string, listener: (message: string) => void) =>
+        bound(subscriber.unsubscribe(channel, listener)),
+    },
+    destroy: reset,
+  };
+}
+
+export type RedisClients = ReturnType<typeof boundedClients>;
 
 /**
  * Shared Redis publisher + subscriber connection pair so `SessionBus` and
@@ -66,19 +106,24 @@ export function createRedisConnection({
         subscriber: makeClient("subscriber"),
       };
       const all = Object.values(clients);
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const stalled = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("Redis did not connect in time")), timeoutMs);
-      });
-      try {
-        await Promise.race([Promise.all(all.map((client) => client.connect())), stalled]);
-        return clients;
-      } catch (error) {
+      const destroy = () => {
         for (const client of all) if (client.isOpen) client.destroy();
+      };
+      try {
+        await redisDeadline(
+          Promise.all(all.map((client) => client.connect())),
+          AbortSignal.timeout(timeoutMs),
+          destroy,
+        );
+      } catch (error) {
+        destroy();
         throw error;
-      } finally {
-        clearTimeout(timer);
       }
+      const ready = connecting;
+      return boundedClients(clients.publisher, clients.subscriber, timeoutMs, () => {
+        if (connecting === ready) connecting = undefined;
+        destroy();
+      });
     })().catch((error: unknown) => {
       connecting = undefined;
       throw error;
@@ -98,7 +143,7 @@ export function createRedisConnection({
       closed = true;
       const clients = await connecting?.catch(() => undefined);
       connecting = undefined;
-      for (const client of Object.values(clients ?? {})) if (client.isOpen) client.destroy();
+      clients?.destroy();
     },
   };
 }

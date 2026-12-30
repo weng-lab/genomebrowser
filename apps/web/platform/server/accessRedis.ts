@@ -1,4 +1,5 @@
 import { createClient } from "redis";
+import { redisDeadline } from "./redisDeadline";
 
 // Imported by both Next.js and Eve's Nitro runtime, so this file cannot import `server-only`.
 
@@ -63,22 +64,24 @@ export async function withAgentRedis<T>(
   { timeoutMs: limit = timeoutMs, signal }: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<T> {
   const timeout = AbortSignal.timeout(limit);
-  const client = await accessClient();
-  try {
-    return await operation(
-      client.withCommandOptions({
-        abortSignal: signal ? AbortSignal.any([timeout, signal]) : timeout,
-      }),
-    );
-  } catch (error) {
-    // A connection that stopped answering, such as one cut while the process
-    // was suspended, is not used again.
-    if (timeout.aborted && shared?.client === client) {
+  signal?.throwIfAborted();
+  const ready = accessClient();
+  const abortSignal = signal ? AbortSignal.any([timeout, signal]) : timeout;
+  const operationResult = ready.then((client) => {
+    abortSignal.throwIfAborted();
+    return operation(client.withCommandOptions({ abortSignal }));
+  });
+  return redisDeadline(
+    operationResult,
+    timeout,
+    () => {
+      if (shared?.ready !== ready) return;
+      const { client } = shared;
       shared = undefined;
       if (client.isOpen) client.destroy();
-    }
-    throw error;
-  }
+    },
+    signal,
+  );
 }
 
 /** Close and reset the shared agent access Redis connection (for graceful shutdown and tests). */

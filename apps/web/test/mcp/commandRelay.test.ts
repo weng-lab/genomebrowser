@@ -303,6 +303,17 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     expect(await result).toEqual({ ok: true, value: 1 });
   });
 
+  it("lets a tab reattach when the shared subscriber is discarded", async () => {
+    const commands = relay();
+    const id = session();
+    const tab = await attachTab(commands, id);
+    if (tab === "taken") throw new Error("Tab was refused");
+    const clients = await connections[0].connect();
+    clients.destroy();
+    await tab.ended;
+    await expect.poll(() => attachTab(commands, id)).not.toBe("taken");
+  });
+
   it("ends a tab stream when its lifetime ends, freeing the session for its reconnect", async () => {
     const commands = relay({ streamLifetimeMs: 200 });
     const id = session();
