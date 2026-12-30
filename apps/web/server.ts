@@ -24,7 +24,7 @@ import { readCommandCredential } from "./features/mcp/server/credential";
 import { removalApprovalHeader } from "./features/mcp/removalApproval";
 import { createMcpEndpoint, type McpCaller } from "./features/mcp/server/mcp";
 import { createCommandRelay, type CommandRelay } from "./features/mcp/server/relay";
-import { agentRedisNamespace } from "./platform/server/deployment";
+import { agentRedisNamespace, sessionRedisNamespace } from "./platform/server/deployment";
 import { createAgentThreads, type AgentThreads } from "./features/agent/server/threads";
 import {
   createMemorySessionBus,
@@ -142,7 +142,7 @@ function getSessionBus(): SessionBus {
   return (bus ??= process.env.REDIS_URL
     ? createRedisSessionBus({
         connection: getSharedRedis(process.env.REDIS_URL),
-        namespace: agentRedisNamespace(),
+        namespace: sessionRedisNamespace(),
       })
     : createMemorySessionBus());
 }

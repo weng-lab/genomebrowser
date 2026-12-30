@@ -122,7 +122,9 @@ Sessions belong to Clerk user IDs, so users of one instance never see sessions s
 
 Set `REDIS_URL` to a Redis server that supports publish/subscribe and Lua scripts over TCP, such as a Redis database from the Vercel Marketplace. HTTP-only Redis APIs do not work. Use `rediss://` when the provider requires TLS.
 
-Requests and streams for one session can run in different function instances. Redis publishes each saved revision to every instance streaming that session's events, so all its open tabs stay in sync, and passes browser-only agent commands and replies between an MCP call and the client's command stream. It holds no application data, only short-lived leases naming each session's connection. Every key starts with the deployment's namespace, so Preview and Production can share a server without one deployment's agents reaching another's clients. Without `REDIS_URL`, sessions still save and agent state tools still run, but tabs sync only within one instance and browser-only tools fail.
+Redis broadcasts session revisions and deletions to open tabs across deployments that share a database. Session channels use `VERCEL_ENV`, so all Preview branches share channels and Production has its own. A tab still connected to an older deployment keeps receiving updates after a rollout.
+
+Browser-only agent commands, replies, connection leases, and scoped credentials stay separate per deployment. Preview and Production can share a Redis server without one deployment's agents reaching another's clients. Without `REDIS_URL`, sessions still save and agent state tools still run, but tabs sync only within one instance and browser-only tools fail.
 
 ## Collections trash
 

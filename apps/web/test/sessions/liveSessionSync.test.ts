@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRedisConnection, type RedisConnection } from "../../platform/server/redis";
+import { sessionRedisNamespace } from "../../platform/server/deployment";
 import { createStores } from "../../features/browser/assemblies";
 import { browserCommands } from "../../features/browser/commands";
 import { runServerStateCommand } from "../../features/mcp/server/stateCommands";
@@ -752,7 +753,16 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
 });
 
 describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
-  const namespace = testNamespace();
+  const prefix = testNamespace();
+  const namespaceFor = (deployment: string) => {
+    const env: NodeJS.ProcessEnv = {
+      NODE_ENV: "production",
+      VERCEL_ENV: "production",
+      VERCEL_DEPLOYMENT_ID: deployment,
+    };
+    return `${prefix}:${sessionRedisNamespace(env)}`;
+  };
+  const namespace = namespaceFor("new");
   let connA: RedisConnection;
   let connB: RedisConnection;
   let busA: SessionBus;
@@ -762,7 +772,7 @@ describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
     connA = createRedisConnection({ url: testRedisUrl! });
     connB = createRedisConnection({ url: testRedisUrl! });
     busA = createRedisSessionBus({ connection: connA, namespace });
-    busB = createRedisSessionBus({ connection: connB, namespace });
+    busB = createRedisSessionBus({ connection: connB, namespace: namespaceFor("old") });
   });
 
   afterAll(async () => {
@@ -791,6 +801,9 @@ describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
     });
 
     expect(await received).toEqual({ type: "updated", revision: 2, sourceClientId });
+
+    await serviceA.remove(created.id);
+    expect(await eventsOnB.next()).toEqual({ type: "deleted", sessionId: created.id });
 
     controller.abort();
   });

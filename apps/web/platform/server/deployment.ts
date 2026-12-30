@@ -14,6 +14,12 @@ export function agentRedisNamespace(env: NodeJS.ProcessEnv = process.env) {
   return `gb:${namespace ?? "local"}`;
 }
 
+/** Session rows are shared across deployments of each environment, including all preview branches. */
+export function sessionRedisNamespace(env: NodeJS.ProcessEnv = process.env) {
+  const environment = env.VERCEL_ENV?.trim();
+  return environment ? `gb:env:${environment}` : `gb:${env.GB_AGENT_NAMESPACE?.trim() || "local"}`;
+}
+
 /**
  * Base origin for server-to-server calls from Eve back to this deployment.
  * Always comes from deployment configuration, never from an incoming Host or Origin header.
