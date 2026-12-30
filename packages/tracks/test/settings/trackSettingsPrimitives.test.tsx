@@ -3,6 +3,7 @@
 import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { field, typeInto } from "./fields";
 import { TrackSettingsScope } from "@weng-lab/genomebrowser";
 import {
   TrackSettingsNumberField,
@@ -40,22 +41,22 @@ describe("track settings fields", () => {
     );
     const input = getInput("Threshold");
 
-    updateInput(input, "");
+    typeInto(input, "");
     expect(input.value).toBe("");
     expect(container?.textContent).toContain("Enter a number.");
 
-    updateInput(input, "-");
+    typeInto(input, "-");
     expect(input.value).toBe("-");
-    updateInput(input, ".");
+    typeInto(input, ".");
     expect(input.value).toBe(".");
-    updateInput(input, "1.");
+    typeInto(input, "1.");
     expect(input.value).toBe("1.");
     act(() => {
       vi.advanceTimersByTime(300);
     });
     expect(onCommit).not.toHaveBeenCalled();
 
-    updateInput(input, "1.5");
+    typeInto(input, "1.5");
     act(() => {
       vi.advanceTimersByTime(299);
     });
@@ -79,15 +80,15 @@ describe("track settings fields", () => {
     );
     const input = getInput("Title");
 
-    updateInput(input, "First title");
+    typeInto(input, "First title");
     keyDown(input, "Enter");
     expect(onCommit).toHaveBeenCalledWith("First title");
 
-    updateInput(input, "Second title");
+    typeInto(input, "Second title");
     blur(input);
     expect(onCommit).toHaveBeenLastCalledWith("Second title");
 
-    updateInput(input, "Discarded title");
+    typeInto(input, "Discarded title");
     keyDown(input, "Escape");
     expect(input.value).toBe("Second title");
     act(() => {
@@ -111,7 +112,7 @@ describe("track settings fields", () => {
     );
     const input = getInput("Title");
 
-    updateInput(input, "Rejected title");
+    typeInto(input, "Rejected title");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -179,8 +180,8 @@ describe("track settings fields", () => {
     const height = getInput("Height");
     const maximum = getInput("Maximum");
 
-    updateInput(height, "120");
-    updateInput(maximum, "20");
+    typeInto(height, "120");
+    typeInto(maximum, "20");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -191,7 +192,7 @@ describe("track settings fields", () => {
     expect([height.value, maximum.value]).toEqual(["80", ""]);
 
     // The same change can be made again.
-    updateInput(height, "120");
+    typeInto(height, "120");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -216,7 +217,7 @@ describe("track settings fields", () => {
     );
     const input = getInput("Title");
 
-    updateInput(input, "Retry title");
+    typeInto(input, "Retry title");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -244,8 +245,8 @@ describe("track settings fields", () => {
     );
     const input = getInput("Assembly");
 
-    updateInput(input, "GRCh37");
-    updateInput(input, "T2T-CHM13");
+    typeInto(input, "GRCh37");
+    typeInto(input, "T2T-CHM13");
     rerender(
       <TrackSettingsTextField
         label="Assembly"
@@ -260,7 +261,7 @@ describe("track settings fields", () => {
     expect(staleCommit).not.toHaveBeenCalled();
     expect(latestCommit).toHaveBeenCalledWith("T2T-CHM13");
 
-    updateInput(input, "hg19");
+    typeInto(input, "hg19");
     act(() => root?.unmount());
     act(() => {
       vi.advanceTimersByTime(300);
@@ -285,7 +286,7 @@ describe("track settings fields", () => {
     expect(input.autocomplete).toBe("url");
     expect(input.inputMode).toBe("url");
 
-    updateInput(input, "");
+    typeInto(input, "");
     expect(input.value).toBe("");
     expect(container?.textContent).toContain("Enter a URL.");
     act(() => {
@@ -293,7 +294,7 @@ describe("track settings fields", () => {
     });
     expect(onCommit).not.toHaveBeenCalled();
 
-    updateInput(input, "YOUR_OTHER_URL_HERE");
+    typeInto(input, "YOUR_OTHER_URL_HERE");
     act(() => {
       vi.advanceTimersByTime(1_000);
     });
@@ -314,14 +315,14 @@ describe("track settings fields", () => {
     mount(<TrackSettingsUrlField value="YOUR_URL_HERE" onCommit={onCommit} />);
     const input = getInput("URL");
     const button = container!.querySelector<HTMLButtonElement>('button[aria-label="Set URL"]')!;
-    updateInput(input, "YOUR_OTHER_URL_HERE");
+    typeInto(input, "YOUR_OTHER_URL_HERE");
     act(() => button.click());
     expect(input.value).toBe("YOUR_OTHER_URL_HERE");
     expect(container?.textContent).toContain("Source rejected");
     act(() => button.click());
     expect(onCommit).toHaveBeenCalledTimes(2);
     expect(container?.textContent).not.toContain("Source rejected");
-    updateInput(input, "unfinished");
+    typeInto(input, "unfinished");
     keyDown(input, "Escape");
     expect(input.value).toBe("YOUR_OTHER_URL_HERE");
     expect(onCommit).toHaveBeenCalledTimes(2);
@@ -406,9 +407,9 @@ describe("a URL field that checks its file", () => {
     // This track shows its new URL a moment after it takes it, as a table row can.
     const { input, checks, commits, trackUrl, pause, button, set } = mountChecked({ late: true });
     expect(button("Set URL")).toBeNull();
-    updateInput(input, "https://a.test/n");
+    typeInto(input, "https://a.test/n");
     pause(499);
-    updateInput(input, "https://a.test/new");
+    typeInto(input, "https://a.test/new");
     pause(499);
     expect(checks).toHaveLength(0);
     pause(1);
@@ -433,7 +434,7 @@ describe("a URL field that checks its file", () => {
 
   it("keeps the track's URL while a file fails, to check again or revert", async () => {
     const { input, checks, commits, trackUrl, button } = mountChecked();
-    updateInput(input, "https://a.test/down");
+    typeInto(input, "https://a.test/down");
     keyDown(input, "Enter");
     await checks[0].settle(new Error("The host is down."));
     expect(container?.textContent).toContain("The host is down.");
@@ -452,7 +453,7 @@ describe("a URL field that checks its file", () => {
 
   it("fails a URL whose host doesn't answer in 30 seconds, to check again", async () => {
     const { input, checks, commits, pause, button } = mountChecked();
-    updateInput(input, "https://a.test/silent");
+    typeInto(input, "https://a.test/silent");
     keyDown(input, "Enter");
     pause(29_999);
     expect(container?.textContent).toContain("Checking the file");
@@ -472,10 +473,10 @@ describe("a URL field that checks its file", () => {
 
   it("gives each URL typed its own 30 seconds", () => {
     const { input, checks, pause } = mountChecked();
-    updateInput(input, "https://a.test/first");
+    typeInto(input, "https://a.test/first");
     keyDown(input, "Enter");
     pause(20_000);
-    updateInput(input, "https://a.test/second");
+    typeInto(input, "https://a.test/second");
     keyDown(input, "Enter");
     pause(29_999);
     expect(container?.textContent).toContain("Checking the file");
@@ -486,9 +487,9 @@ describe("a URL field that checks its file", () => {
 
   it("applies only the last URL typed", async () => {
     const { input, checks, commits } = mountChecked();
-    updateInput(input, "https://a.test/first");
+    typeInto(input, "https://a.test/first");
     keyDown(input, "Enter");
-    updateInput(input, "https://a.test/second");
+    typeInto(input, "https://a.test/second");
     expect(checks[0].signal.aborted).toBe(true);
     blur(input);
     await checks[0].settle();
@@ -499,7 +500,7 @@ describe("a URL field that checks its file", () => {
 
   it("shows a URL the track gets another way, dropping what was typed", async () => {
     const { input, checks, commits, set, pause } = mountChecked();
-    updateInput(input, "https://a.test/typed");
+    typeInto(input, "https://a.test/typed");
     keyDown(input, "Enter");
     set("https://a.test/restored");
     expect(input.value).toBe("https://a.test/restored");
@@ -508,7 +509,7 @@ describe("a URL field that checks its file", () => {
     expect(commits).not.toHaveBeenCalled();
 
     // Undoing the field's own edit is one of those ways.
-    updateInput(input, "https://a.test/typed");
+    typeInto(input, "https://a.test/typed");
     keyDown(input, "Enter");
     await checks[1].settle();
     set("https://a.test/restored");
@@ -517,7 +518,7 @@ describe("a URL field that checks its file", () => {
 
   it("still applies a URL being checked when its pane closes", async () => {
     const { input, checks, commits } = mountChecked();
-    updateInput(input, "https://a.test/new");
+    typeInto(input, "https://a.test/new");
     keyDown(input, "Enter");
     act(() => root?.render(null));
     await checks[0].settle();
@@ -526,13 +527,13 @@ describe("a URL field that checks its file", () => {
 
   it("applies only a URL typed after its settings close and open again, not the one checked before", async () => {
     const { input, checks, commits, trackUrl, close, reopen } = mountChecked();
-    updateInput(input, "https://a.test/first");
+    typeInto(input, "https://a.test/first");
     keyDown(input, "Enter");
     close();
     const reopened = reopen();
     expect(reopened.value).toBe("https://a.test/first");
     expect(container?.textContent).toContain("Checking the file");
-    updateInput(reopened, "https://a.test/second");
+    typeInto(reopened, "https://a.test/second");
     keyDown(reopened, "Enter");
     expect(checks[0].signal.aborted).toBe(true);
 
@@ -545,7 +546,7 @@ describe("a URL field that checks its file", () => {
 
   it("says why a URL failed in settings opened again while it was checked", async () => {
     const { input, checks, onFailure, close, reopen } = mountChecked();
-    updateInput(input, "https://a.test/down");
+    typeInto(input, "https://a.test/down");
     keyDown(input, "Enter");
     close();
     const reopened = reopen();
@@ -557,7 +558,7 @@ describe("a URL field that checks its file", () => {
 
   it("reports a URL that fails with its settings closed, and keeps it to check again or revert", async () => {
     const { input, checks, commits, onFailure, trackUrl, close, reopen, button } = mountChecked();
-    updateInput(input, "https://a.test/down");
+    typeInto(input, "https://a.test/down");
     keyDown(input, "Enter");
     close();
     await checks[0].settle(new Error("The host is down."));
@@ -584,7 +585,7 @@ describe("a URL field that checks its file", () => {
 
   it("drops a URL that failed once the track's URL changes another way", async () => {
     const { input, checks, set, close, reopen } = mountChecked();
-    updateInput(input, "https://a.test/down");
+    typeInto(input, "https://a.test/down");
     keyDown(input, "Enter");
     await checks[0].settle(new Error("The host is down."));
     close();
@@ -595,7 +596,7 @@ describe("a URL field that checks its file", () => {
 
   it("drops a URL being checked when settings open again on a track whose URL changed", async () => {
     const { input, checks, commits, set, close, reopen } = mountChecked();
-    updateInput(input, "https://a.test/typed");
+    typeInto(input, "https://a.test/typed");
     keyDown(input, "Enter");
     close();
     set("https://a.test/restored");
@@ -606,7 +607,7 @@ describe("a URL field that checks its file", () => {
 
   it("clears an optional URL without a check, and refuses to clear a required one", () => {
     const optional = mountChecked();
-    updateInput(optional.input, "");
+    typeInto(optional.input, "");
     optional.pause();
     expect(optional.commits).toHaveBeenCalledExactlyOnceWith("", undefined);
     expect(optional.checks).toHaveLength(0);
@@ -614,7 +615,7 @@ describe("a URL field that checks its file", () => {
     container?.remove();
 
     const required = mountChecked({ required: true });
-    updateInput(required.input, "");
+    typeInto(required.input, "");
     required.pause();
     expect(container?.textContent).toContain("Enter a URL.");
     expect(required.commits).not.toHaveBeenCalled();
@@ -634,25 +635,7 @@ function rerender(node: React.ReactNode) {
   act(() => root?.render(node));
 }
 
-function getInput(label: string) {
-  const input = Array.from(container?.querySelectorAll<HTMLInputElement>("input") ?? []).find(
-    (candidate) =>
-      Array.from(candidate.labels ?? []).some(
-        (element) => element.textContent?.replace("*", "").trim() === label,
-      ),
-  );
-  if (!input) throw new Error(`Could not find input labeled ${label}`);
-  return input;
-}
-
-function updateInput(input: HTMLInputElement, value: string) {
-  const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Input value setter is unavailable");
-  act(() => {
-    valueSetter.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
+const getInput = (label: string) => field(container!, label);
 
 function blur(input: HTMLInputElement) {
   act(() => {

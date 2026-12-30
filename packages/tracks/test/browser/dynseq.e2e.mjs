@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import react from "@vitejs/plugin-react";
 import { createServer } from "vite";
 
@@ -123,6 +123,33 @@ try {
     Math.abs(geometry.height - 80) < 0.001,
     "Offscreen outliers must not flatten visible letters",
   );
+  // Drag before resizing queues a refetch. At 100 bases per 1,000 pixels, a
+  // 50-pixel drag moves the window five bases. Drag back from empty title space.
+  const title = page.getByRole("region", { name: "Dynseq" }).getByText("Signal (full)");
+  const dragTitle = async (offset, distance, interrupt) => {
+    await title.hover();
+    const box = await title.boundingBox();
+    const x = box.x + box.width / 2 + offset;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + distance, y, { steps: 5 });
+    if (interrupt) {
+      await expect(title).toHaveCSS("cursor", "grabbing");
+      await title.dispatchEvent(interrupt, { pointerId: 1 });
+      await expect(title).toHaveCSS("cursor", "grab");
+    }
+    await page.mouse.up();
+  };
+  for (const interrupt of ["pointercancel", "lostpointercapture"]) {
+    await dragTitle(-150, -50, interrupt);
+    await expect(page.getByText("190:290", { exact: true })).toBeVisible();
+  }
+  await dragTitle(0, -50);
+  await page.getByText("195:295", { exact: true }).waitFor();
+  await dragTitle(-150, 50);
+  await page.getByText("190:290", { exact: true }).waitFor();
+
   await click("Clamp");
   await click("Hide letters");
   await letters(false);
@@ -193,7 +220,7 @@ try {
   assert.match(snapshot, /Show clamp indicators/);
   assert.match(snapshot, /Scores BigWig URL/);
   console.log(
-    "PASS: BigWig parity, sequence zoom, sparse glyph widths, thresholds, resize, negative scores, dense display, and reference independence",
+    "PASS: BigWig parity, sequence zoom, sparse glyph widths, thresholds, resize, title panning, negative scores, dense display, and reference independence",
   );
 } finally {
   await browser?.close().catch(() => {});

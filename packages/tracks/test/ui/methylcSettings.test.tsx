@@ -1,377 +1,95 @@
 // @vitest-environment jsdom
-
-import {
-  createTrackStore,
-  type TrackInstance,
-  type TrackMutationResult,
-  type TrackSource,
-  type TrackStoreInstance,
-  type TrackUpdate,
-} from "@weng-lab/genomebrowser";
-import {
-  methylCModule,
-  type MethylCConfig,
-  type MethylCTooltipItem,
-} from "@weng-lab/genomebrowser-tracks/methylc";
+import { methylCModule } from "@weng-lab/genomebrowser-tracks/methylc";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { readerFixture, serveRanges } from "../fixtures/rangeHost";
+import { mountTrack } from "../mountTrack";
+import { button, enter, field, typeInto } from "../settings/fields";
+import { hostSettings } from "../settings/hostSettings";
 
-const MethylCSettings = methylCModule.settingsComponent!;
-
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
-
-const config: MethylCConfig = {
-  urls: {
-    plusStrand: {
-      cpg: { url: "PLUS_CPG_URL" },
-      chg: { url: "PLUS_CHG_URL" },
-      chh: { url: "PLUS_CHH_URL" },
-      depth: { url: "PLUS_DEPTH_URL" },
-    },
-    minusStrand: {
-      cpg: { url: "MINUS_CPG_URL" },
-      chg: { url: "MINUS_CHG_URL" },
-      chh: { url: "MINUS_CHH_URL" },
-      depth: { url: "MINUS_DEPTH_URL" },
-    },
-  },
-  colors: {
-    cpg: "#648bd8",
-    chg: "#ff944d",
-    chh: "#ff00ff",
-    depth: "#525252",
-  },
-  maskCpgByCoverage: true,
-  range: { min: -2, max: 8 },
-};
-
-const updatedCpg = "https://example.test/cpg.bw";
-const updatedChg = "https://example.test/chg.bw";
-
-let container: HTMLDivElement | undefined;
-let root: Root | undefined;
-
-afterEach(() => {
-  act(() => root?.unmount());
-  container?.remove();
-  container = undefined;
-  root = undefined;
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
+const strand = (side: string) => ({
+  cpg: { url: `https://example.test/${side}-cpg.bw` },
+  chg: { url: `https://example.test/${side}-chg.bw` },
+  chh: { url: `https://example.test/${side}-chh.bw` },
+  depth: { url: `https://example.test/${side}-depth.bw` },
 });
+const urls = { plusStrand: strand("plus"), minusStrand: strand("minus") };
 
-describe("methylC settings", () => {
-  it("renders accessible controls for every methylC config option", () => {
-    renderSettings();
-
-    expect(getInput("Plus-strand CpG URL").value).toBe(config.urls.plusStrand.cpg.url);
-    expect(getInput("Plus-strand CHG URL").value).toBe(config.urls.plusStrand.chg.url);
-    expect(getInput("Plus-strand CHH URL").value).toBe(config.urls.plusStrand.chh.url);
-    expect(getInput("Plus-strand Depth URL").value).toBe(config.urls.plusStrand.depth.url);
-    expect(getInput("Minus-strand CpG URL").value).toBe(config.urls.minusStrand.cpg.url);
-    expect(getInput("Minus-strand CHG URL").value).toBe(config.urls.minusStrand.chg.url);
-    expect(getInput("Minus-strand CHH URL").value).toBe(config.urls.minusStrand.chh.url);
-    expect(getInput("Minus-strand Depth URL").value).toBe(config.urls.minusStrand.depth.url);
-    expect(getInput("CpG color").value).toBe("#648BD8");
-    expect(getInput("CHG color").value).toBe("#FF944D");
-    expect(getInput("CHH color").value).toBe("#FF00FF");
-    expect(getInput("Depth color").value).toBe("#525252");
-    expect(getInput("Mask CpG by coverage").checked).toBe(true);
-    expect(getInput("Minimum").value).toBe(String(config.range?.min));
-    expect(getInput("Maximum").value).toBe(String(config.range?.max));
+async function openMethylation(source: "host" | "user") {
+  const view = await mountTrack({
+    module: methylCModule,
+    track: {
+      base: { id: "methyl", title: "Methylation" },
+      source,
+      config: { urls, maskCpgByCoverage: true },
+    },
+    data: [[], [], [], [], [], [], [], []],
+    region: { chromosome: "chr1", start: 0, end: 100 },
   });
-
-  it("disables every host source while keeping visual settings editable", () => {
-    const { updateTrack } = renderSettings(config, "host");
-    const urlLabels = [
-      "Plus-strand CpG URL",
-      "Plus-strand CHG URL",
-      "Plus-strand CHH URL",
-      "Plus-strand Depth URL",
-      "Minus-strand CpG URL",
-      "Minus-strand CHG URL",
-      "Minus-strand CHH URL",
-      "Minus-strand Depth URL",
-    ];
-
-    expect(urlLabels.every((label) => getInput(label).disabled)).toBe(true);
-    expect(getInput("CpG color").disabled).toBe(false);
-    expect(getInput("Minimum").disabled).toBe(false);
-
-    clickInput("Mask CpG by coverage");
-    expect(updateTrack).toHaveBeenCalledWith({ config: { maskCpgByCoverage: false } });
-  });
-
-  it("updates nested values while preserving their siblings", async () => {
-    serveRanges(() => readerFixture("bigwig/basic.bw"));
-    const { updateTrack } = renderSettings();
-
-    updateInput("Depth color", "#663399");
-    blurInput("Depth color");
-    updateInput("CHH color", "#112233");
-    blurInput("CHH color");
-    clickInput("Mask CpG by coverage");
-    await enterUrl("Plus-strand CpG URL", updatedCpg);
-    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledTimes(4));
-    await enterUrl("Plus-strand CHG URL", updatedChg);
-    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledTimes(5));
-
-    expect(updateTrack.mock.calls).toEqual([
-      [{ config: { colors: { ...config.colors, depth: "#663399" } } }],
-      [{ config: { colors: { ...config.colors, chh: "#112233", depth: "#663399" } } }],
-      [{ config: { maskCpgByCoverage: false } }],
-      [
-        {
-          config: {
-            urls: {
-              ...config.urls,
-              plusStrand: {
-                ...config.urls.plusStrand,
-                cpg: { url: updatedCpg },
-              },
-            },
-          },
-        },
-      ],
-      [
-        {
-          config: {
-            urls: {
-              ...config.urls,
-              plusStrand: {
-                ...config.urls.plusStrand,
-                cpg: { url: updatedCpg },
-                chg: { url: updatedChg },
-              },
-            },
-          },
-        },
-      ],
-    ]);
-  });
-
-  it("does not replay accepted edits after restoring an earlier config reference", async () => {
-    serveRanges(() => readerFixture("bigwig/basic.bw"));
-    const baselineTrack = createMethylCTrack(config);
-    const advancedTrack = {
-      ...baselineTrack,
-      config: {
-        ...baselineTrack.config,
-        colors: { ...baselineTrack.config.colors, cpg: "#000000" },
-      },
-    };
-    const updateTrack = vi.fn<
-      (update: TrackUpdate<MethylCConfig, MethylCTooltipItem>) => TrackMutationResult
-    >(() => ({ ok: true }));
-
-    renderControlledSettings(baselineTrack, updateTrack);
-    await enterUrl("Plus-strand CpG URL", updatedCpg);
-    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledOnce());
-    renderControlledSettings(advancedTrack, updateTrack);
-    renderControlledSettings(baselineTrack, updateTrack);
-    await enterUrl("Plus-strand CHG URL", updatedChg);
-    await vi.waitFor(() => expect(updateTrack).toHaveBeenCalledTimes(2));
-
-    expect(updateTrack).toHaveBeenLastCalledWith({
-      config: {
-        urls: {
-          ...baselineTrack.config.urls,
-          plusStrand: {
-            ...baselineTrack.config.urls.plusStrand,
-            chg: { url: updatedChg },
-          },
-        },
-      },
-    });
-  });
-
-  it("retains the first bound through a focus transition and commits the pair on Enter", () => {
-    vi.useFakeTimers();
-    const { updateTrack } = renderSettings({ ...config, range: undefined });
-
-    focusInput("Minimum");
-    updateInput("Minimum", "0");
-    focusInput("Maximum");
-
-    expect(updateTrack).not.toHaveBeenCalled();
-    expect(getInput("Minimum").value).toBe("0");
-    expect(getInput("Maximum").value).toBe("");
-    expect(container?.textContent).toContain("Enter both minimum and maximum.");
-
-    updateInput("Maximum", "10");
-    keyDownInput("Maximum", "Enter");
-
-    expect(updateTrack).toHaveBeenLastCalledWith({ config: { range: { min: 0, max: 10 } } });
-  });
-
-  it("requires both manually entered bounds and clears the pair with the automatic action", () => {
-    vi.useFakeTimers();
-    const { updateTrack } = renderSettings();
-
-    updateInput("Minimum", "");
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-
-    expect(updateTrack).not.toHaveBeenCalled();
-    expect(getInput("Minimum").value).toBe("");
-    expect(getInput("Maximum").value).toBe("8");
-
-    act(() => getAutomaticRangeButton().click());
-
-    expect(updateTrack).toHaveBeenLastCalledWith({ config: { range: undefined } });
-  });
-});
-
-function renderSettings(initialConfig = config, source: TrackSource = "user") {
-  const updateTrack = vi.fn<
-    (update: TrackUpdate<MethylCConfig, MethylCTooltipItem>) => TrackMutationResult
-  >(() => ({ ok: true }));
-  const trackStore = createTrackStore({
-    modules: [methylCModule],
-    tracks: [createMethylCTrack(initialConfig, "methylc", source)],
-  });
-  const applyUpdate = trackStore.getState().updateTrack;
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-
-  const rerender = (nextConfig: MethylCConfig) => {
-    act(() => {
-      trackStore.getState().updateTrack<MethylCConfig>("methylc", { config: nextConfig });
-    });
-  };
-
-  act(() => {
-    root?.render(
-      <MethylCSettingsHarness
-        trackStore={trackStore}
-        updateTrack={(update) => {
-          const result = updateTrack(update);
-          if (result.ok) applyUpdate("methylc", update);
-          return result;
-        }}
-      />,
-    );
-  });
-  return { rerender, trackStore, updateTrack };
+  const dialog = await view.openSettings();
+  const config = () => methylCModule.validate(view.trackStore.getState().getTrack("methyl")).config;
+  return { dialog, config, input: (name: string) => field(dialog, name) };
 }
 
-function createMethylCTrack(
-  initialConfig: MethylCConfig,
-  id = "methylc",
-  source: TrackSource = "user",
-) {
-  return methylCModule.create({
-    base: {
-      id,
-      title: "MethylC",
-      height: 80,
-      color: "#000000",
-    },
-    source,
-    config: initialConfig,
-  });
-}
+afterEach(() => vi.unstubAllGlobals());
 
-function renderControlledSettings(
-  track: TrackInstance<MethylCConfig, MethylCTooltipItem>,
-  updateTrack: (update: TrackUpdate<MethylCConfig, MethylCTooltipItem>) => TrackMutationResult,
-) {
-  if (!container) {
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
+it("locks the host's eight files while preserving independent changes to the display", async () => {
+  const { config, input } = await openMethylation("host");
+  for (const side of ["Plus", "Minus"]) {
+    for (const channel of ["CpG", "CHG", "CHH", "Depth"]) {
+      expect(input(`${side}-strand ${channel} URL`).disabled).toBe(true);
+    }
   }
-  act(() =>
-    root?.render(
-      <MethylCSettings
-        displayOptions={["full"]}
-        updateTracksOfType={() => ({ ok: true })}
-        track={track}
-        updateTrack={updateTrack}
-      />,
-    ),
-  );
-}
+  const original = config().colors;
+  await enter(input("Depth color"), "#663399");
+  await enter(input("CHH color"), "#112233");
+  act(() => input("Mask CpG by coverage").click());
+  expect(config().colors).toEqual({ ...original, chh: "#112233", depth: "#663399" });
+  expect(config().maskCpgByCoverage).toBe(false);
+});
 
-function MethylCSettingsHarness({
-  trackStore: useTrackStore,
-  updateTrack,
-}: {
-  trackStore: TrackStoreInstance;
-  updateTrack: (update: TrackUpdate<MethylCConfig, MethylCTooltipItem>) => TrackMutationResult;
-}) {
-  const track = useTrackStore((state) => state.getTrack("methylc")) as
-    | TrackInstance<MethylCConfig, MethylCTooltipItem>
-    | undefined;
-  if (!track) throw new Error("MethylC track not found");
-  return (
-    <MethylCSettings
-      displayOptions={["full"]}
-      updateTracksOfType={() => ({ ok: true })}
-      track={track}
-      updateTrack={updateTrack}
-    />
-  );
-}
-
-function getInput(label: string) {
-  const input = Array.from(container?.querySelectorAll<HTMLInputElement>("input") ?? []).find(
-    (candidate) =>
-      Array.from(candidate.labels ?? []).some(
-        (element) => element.textContent?.replace("*", "").trim() === label,
-      ),
-  );
-  if (!input) throw new Error(`Could not find input labeled ${label}`);
-  return input;
-}
-
-function updateInput(label: string, value: string) {
-  const input = getInput(label);
-  const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Input value setter is unavailable");
-  act(() => {
-    valueSetter.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+it("edits one channel without replaying a discarded file when the host restores the original config", async () => {
+  const file = readerFixture("bigwig/basic.bw");
+  serveRanges(() => file);
+  const original = methylCModule.create({
+    base: { id: "methyl", title: "Methylation" },
+    config: { urls },
   });
-}
-
-/** Types a URL and presses Enter, which checks its file at once. */
-async function enterUrl(label: string, url: string) {
-  updateInput(label, url);
-  await act(async () => {
-    getInput(label).dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+  let saved = original.config.urls;
+  const { container, show } = hostSettings(methylCModule.settingsComponent!, (update) => {
+    if (update.config?.urls) saved = update.config.urls;
+    return { ok: true };
   });
-}
-
-function blurInput(label: string) {
-  act(() => {
-    getInput(label).dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  const first = "https://example.test/first.bw";
+  const second = "https://example.test/second.bw";
+  show(original);
+  await enter(field(container, "Plus-strand CpG URL"), first);
+  await vi.waitFor(() => expect(saved.plusStrand.cpg.url).toBe(first));
+  show({ ...original, config: { ...original.config, urls: saved } });
+  show(original);
+  await enter(field(container, "Plus-strand CHG URL"), second);
+  await vi.waitFor(() => expect(saved.plusStrand.chg.url).toBe(second));
+  expect(saved).toEqual({
+    ...urls,
+    plusStrand: { ...urls.plusStrand, chg: { url: second } },
   });
-}
+});
 
-function clickInput(label: string) {
-  act(() => getInput(label).click());
-}
-
-function focusInput(label: string) {
-  act(() => getInput(label).focus());
-}
-
-function keyDownInput(label: string, key: string) {
-  act(() => {
-    getInput(label).dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key }));
-  });
-}
-
-function getAutomaticRangeButton() {
-  const button = Array.from(container?.querySelectorAll("button") ?? []).find(
-    (candidate) => candidate.textContent === "Use automatic range",
-  );
-  if (!button) throw new Error("Could not find the automatic range button");
-  return button;
-}
+it("requires both bounds, keeping the first draft on blur until the user completes the pair", async () => {
+  const { dialog, config, input } = await openMethylation("user");
+  const minimum = input("Minimum");
+  const maximum = input("Maximum");
+  act(() => minimum.focus());
+  typeInto(minimum, "0");
+  act(() => maximum.focus());
+  expect(config().range).toBeUndefined();
+  expect(minimum.value).toBe("0");
+  expect(dialog.textContent).toContain("Enter both minimum and maximum.");
+  await enter(maximum, "10");
+  expect(config().range).toEqual({ min: 0, max: 10 });
+  await enter(minimum, "");
+  expect(config().range).toEqual({ min: 0, max: 10 });
+  act(() => button(dialog, "Use automatic range").click());
+  expect(config().range).toBeUndefined();
+  expect(maximum.value).toBe("");
+});

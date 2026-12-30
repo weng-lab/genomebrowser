@@ -11,6 +11,7 @@ import {
   type TrackStoreInstance,
   type TrackUpdate,
 } from "@weng-lab/genomebrowser";
+import { button, choose, field, findField, selectField, typeInto } from "./fields";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -74,12 +75,12 @@ describe("TrackBaseSettings", () => {
 
     const title = getInput("Title");
     const height = getInput("Height");
-    updateInput(title, "");
+    typeInto(title, "");
     expect(title.value).toBe("");
     expect(container?.textContent).toContain("Enter a title.");
 
-    updateInput(title, "Updated title");
-    updateInput(height, "1.");
+    typeInto(title, "Updated title");
+    typeInto(height, "1.");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -87,7 +88,7 @@ describe("TrackBaseSettings", () => {
     expect(height.value).toBe("1.");
     expect(updateTrack).toHaveBeenCalledTimes(1);
 
-    updateInput(height, "100");
+    typeInto(height, "100");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -104,7 +105,7 @@ describe("TrackBaseSettings", () => {
     const height = getInput("Height");
     const rowHeight = getInput("Row height");
 
-    updateInput(height, "2");
+    typeInto(height, "2");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -113,7 +114,7 @@ describe("TrackBaseSettings", () => {
       config: { rowHeight: 1 },
     });
 
-    updateInput(rowHeight, "2");
+    typeInto(rowHeight, "2");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -143,7 +144,7 @@ describe("TrackBaseSettings", () => {
     await mountSettings(updateTrack, ["full"]);
 
     expect(getOptionalInput("Row height")).toBeUndefined();
-    expect(getOptionalSelect("Display mode")).toBeUndefined();
+    expect(selectField(container!, "Display mode")).toBeUndefined();
     expect(getInput("Height").getAttribute("min")).toBe("20");
   });
 
@@ -184,7 +185,7 @@ describe("TrackBaseSettings", () => {
     });
     await mountBaseSettings(trackStore, "signal-a");
 
-    updateInput(getInput("Height"), "100");
+    typeInto(getInput("Height"), "100");
     act(() => {
       vi.advanceTimersByTime(300);
     });
@@ -197,7 +198,7 @@ describe("TrackBaseSettings", () => {
     expect(trackStore.getState().getTrack("signal-b")?.base.height).toBe(100);
     expect(trackStore.getState().getTrack("interval")?.base.height).toBe(40);
 
-    updateInput(getInput("Height"), "10");
+    typeInto(getInput("Height"), "10");
     expect(getButton("Apply Height to all tracks of this type").disabled).toBe(true);
     expect(trackStore.getState().getTrack("signal-b")?.base.height).toBe(100);
   });
@@ -241,7 +242,7 @@ describe("TrackBaseSettings", () => {
     });
     await mountBaseSettings(trackStore, "bulkbed-a");
 
-    updateInput(getInput("Row height"), "10");
+    typeInto(getInput("Row height"), "10");
     clickButton("Apply Row height to all tracks of this type");
 
     expect(trackStore.getState().getTrack("bulkbed-a")).toMatchObject({
@@ -287,7 +288,7 @@ describe("TrackBaseSettings", () => {
     await mountBaseSettings(trackStore, "status");
 
     expect(getOptionalInput("Height")).toBeUndefined();
-    updateInput(getInput("Row height"), "20");
+    typeInto(getInput("Row height"), "20");
     clickButton("Apply Row height to all tracks of this type");
 
     expect(trackStore.getState().getTrack("status")).toMatchObject({
@@ -307,9 +308,9 @@ describe("TrackBaseSettings", () => {
       .mockReturnValueOnce({ ok: true });
     await mountSettings(updateTrack, ["full", "dense"]);
 
-    updateInput(getInput("Color"), "#abcdef");
+    typeInto(getInput("Color"), "#abcdef");
     blurInput("Color");
-    updateInput(getSelectInput(), "dense");
+    await choose(container!, "Display mode", "dense");
 
     expect(updateTrack).toHaveBeenNthCalledWith(1, { base: { color: "#ABCDEF" } });
     expect(updateTrack).toHaveBeenNthCalledWith(2, { base: { display: "dense" } });
@@ -324,7 +325,7 @@ describe("TrackBaseSettings", () => {
     await mountSettings(updateTrack, ["full", "dense"]);
 
     const title = getInput("Title");
-    updateInput(title, "");
+    typeInto(title, "");
 
     const describedBy = title.getAttribute("aria-describedby");
     expect(describedBy).toBeTruthy();
@@ -476,57 +477,12 @@ async function mountBigBedBaseSettings(
   await openTrackSettings(trackStore.getState().getTrack(settingsTrackId)!.base.title);
 }
 
-function getInput(label: string) {
-  const input = getOptionalInput(label);
-  if (!input) throw new Error(`Could not find input labeled ${label}`);
-  return input;
-}
-
-function getOptionalInput(label: string) {
-  const input = Array.from(container?.querySelectorAll<HTMLInputElement>("input") ?? []).find(
-    (candidate) =>
-      Array.from(candidate.labels ?? []).some(
-        (element) => element.textContent?.replace("*", "").trim() === label,
-      ),
-  );
-  return input;
-}
-
-function getOptionalSelect(label: string) {
-  const select = container?.querySelector<HTMLElement>('[role="combobox"]');
-  if (!select) return undefined;
-
-  const labelIds = select.getAttribute("aria-labelledby")?.split(" ") ?? [];
-  return labelIds.some((id) => document.getElementById(id)?.textContent?.trim() === label)
-    ? select
-    : undefined;
-}
-
-function getSelectInput() {
-  const input = container?.querySelector<HTMLInputElement>(".MuiSelect-nativeInput");
-  if (!input) throw new Error("Could not find native select input");
-  return input;
-}
-
-function getButton(label: string) {
-  const button = Array.from(container?.querySelectorAll<HTMLButtonElement>("button") ?? []).find(
-    (candidate) => candidate.getAttribute("aria-label") === label,
-  );
-  if (!button) throw new Error(`Could not find button labeled ${label}`);
-  return button;
-}
+const getInput = (name: string) => field(container!, name);
+const getOptionalInput = (name: string) => findField(container!, name);
+const getButton = (name: string) => button(container!, name);
 
 function clickButton(label: string) {
   act(() => getButton(label).click());
-}
-
-function updateInput(input: HTMLInputElement, value: string) {
-  const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-  if (!valueSetter) throw new Error("Input value setter is unavailable");
-  act(() => {
-    valueSetter.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
 }
 
 function blurInput(label: string) {

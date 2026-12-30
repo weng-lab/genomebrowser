@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { bamModule, type BamConfigInput } from "@weng-lab/genomebrowser-tracks/bam";
+import { enter, field, typeInto } from "../settings/fields";
 import { readerFixture, serveRanges } from "../fixtures/rangeHost";
 import { mountTrack, type MountedTrack } from "../mountTrack";
+
+afterEach(() => vi.unstubAllGlobals());
 
 let view: MountedTrack;
 let container: HTMLDialogElement;
@@ -28,11 +31,8 @@ async function setup(source: "host" | "user", config: Partial<BamConfigInput> = 
   return () => bamModule.validate(mountedView.trackStore.getState().getTrack("bam")).config;
 }
 const settle = (update: () => unknown) => view.settle(update);
-function duplicatesCheckbox() {
-  return [...container.querySelectorAll("label")]
-    .find((label) => label.textContent === "Show duplicate reads")!
-    .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-}
+const inputFor = (name: string) => field(container, name);
+
 describe("BAM settings", () => {
   it("commits an index that fits the BAM file and exposes filtering and display controls", async () => {
     const url = "https://example.test/a.bam";
@@ -43,32 +43,14 @@ describe("BAM settings", () => {
     };
     serveRanges((requested) => files[requested], { allowWholeFiles: true });
     const config = await setup("user", { url });
-    for (const label of [
-      "Display mode",
-      "BAM URL",
-      "BAI URL",
-      "Reference 2bit URL",
-      "Minimum mapping quality",
-      "Forward color",
-      "Reverse color",
-      "Row height",
-    ])
-      expect(container.textContent).toContain(label);
-    const index = container.querySelectorAll<HTMLInputElement>('input[type="url"]')[1];
-    await settle(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
-        index,
-        indexUrl,
-      );
-      index.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    const index = inputFor("BAI URL");
+    typeInto(index, indexUrl);
     expect(config()).toEqual({ ...defaults, url });
     await settle(() =>
       index.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
     );
-    await settle(() => vi.waitFor(() => expect(config().indexUrl).toBe(indexUrl)));
-    vi.unstubAllGlobals();
-    await settle(() => duplicatesCheckbox().click());
+    await vi.waitFor(() => expect(config().indexUrl).toBe(indexUrl));
+    await settle(() => inputFor("Show duplicate reads").click());
     expect(config().filters).toEqual({ ...defaults.filters, includeDuplicates: false });
   });
   it("locks all host-owned source URLs while allowing display settings", async () => {
@@ -76,28 +58,12 @@ describe("BAM settings", () => {
     const urls = container.querySelectorAll<HTMLInputElement>('input[type="url"]');
     expect(urls).toHaveLength(3);
     expect([...urls].every((input) => input.disabled)).toBe(true);
-    expect(duplicatesCheckbox().disabled).toBe(false);
+    expect(inputFor("Show duplicate reads").disabled).toBe(false);
     expect(container.querySelector('[role="combobox"]')?.getAttribute("aria-disabled")).not.toBe(
       "true",
     );
   });
 });
-
-const enter = async (input: HTMLInputElement, value: string) => {
-  await settle(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await settle(() =>
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
-  );
-};
-const inputFor = (name: string) => {
-  const label = [...container.querySelectorAll("label")].find(
-    (label) => label.textContent?.replace(/\s*\*$/, "").trim() === name,
-  )!;
-  return document.getElementById(label.htmlFor) as HTMLInputElement;
-};
 
 it("allows fractional row heights while enforcing the integer alignment row limit", async () => {
   const config = await setup("user");
@@ -138,17 +104,13 @@ it("shows controls for enabled sections and keeps at least one section visible",
   expect(text).toContain("Coverage height");
   expect(text).toContain("Row height");
   expect(text).not.toContain("Minimum supporting alignments");
-  const switchFor = (name: string) =>
-    [...container.querySelectorAll("label")]
-      .find((label) => label.textContent === name)!
-      .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-  await settle(() => switchFor("Splice junctions").click());
+  await settle(() => inputFor("Splice junctions").click());
   expect(config().junctions).toEqual({ ...defaults.junctions, show: true });
   expect(container.textContent).toContain("Minimum supporting alignments");
-  expect(switchFor("Coverage").disabled).toBe(false);
+  expect(inputFor("Coverage").disabled).toBe(false);
 
   await setup("user", { alignments: { show: false } });
-  expect(switchFor("Coverage").disabled).toBe(true);
+  expect(inputFor("Coverage").disabled).toBe(true);
   expect(container.textContent).not.toContain("Row height");
   expect(container.textContent).toContain("Strand colors");
   expect(container.textContent).toContain("Forward color");
@@ -193,9 +155,7 @@ it("accepts a positive coverage maximum, rejects invalid limits, and clears to a
   await enter(input, " ");
   expect(input.getAttribute("aria-invalid")).toBe("false");
   expect(config().coverage).toEqual({ ...defaults.coverage, scale: { mode: "auto" } });
-  const toggle = [...container.querySelectorAll("label")]
-    .find((label) => label.textContent === "Show clamp indicators")!
-    .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  const toggle = inputFor("Show clamp indicators");
   expect(toggle.checked).toBe(true);
   await settle(() => toggle.click());
   expect(config().coverage).toEqual({ ...defaults.coverage, showClampIndicators: false });

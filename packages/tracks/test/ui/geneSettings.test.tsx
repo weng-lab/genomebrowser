@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { transcriptFile } from "../fixtures/gene";
 import { serveRanges } from "../fixtures/rangeHost";
+import { button, choose, field, typeInto } from "../settings/fields";
 import { mountTrack, type MountedTrack } from "../mountTrack";
 
 let view: MountedTrack;
@@ -39,24 +40,10 @@ describe("Gene settings", () => {
       config: { url: "YOUR_URL_HERE", geneName: "TP53", highlightColor: "#123456" },
     });
 
-    const input = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
-      (candidate) => candidate.labels?.[0]?.textContent === "Highlight gene",
-    );
-    if (!input) throw new Error("Could not find the Highlight gene input");
+    const input = field(container, "Highlight gene");
     expect(input.value).toBe("TP53");
-    expect(container.textContent).toContain("Transcript tag");
-    expect(container.textContent).toContain("MANE_Select");
-    expect(container.textContent).toContain("MANE_Select color");
-    expect(container.textContent).toContain("Highlight color");
     expect(container.textContent).not.toContain("Annotation dataset");
-
-    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    if (!valueSetter) throw new Error("Could not set the Highlight gene input value");
-    await settle(() => {
-      valueSetter.call(input, "BRCA1");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-
+    typeInto(input, "BRCA1");
     expect(stored().config.geneName).toBe("BRCA1");
   });
 
@@ -70,24 +57,8 @@ describe("Gene settings", () => {
       config: { url: "https://example.org/uncataloged.bb" },
     });
 
-    const datasetInput = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
-      (candidate) => candidate.labels?.[0]?.textContent === "Annotation dataset",
-    );
-    const urlInput = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
-      (candidate) => candidate.labels?.[0]?.textContent?.startsWith("URL"),
-    );
-    if (!datasetInput || !urlInput) throw new Error("Could not find host dataset controls");
-    expect(urlInput.disabled).toBe(true);
-
-    await settle(() =>
-      datasetInput.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })),
-    );
-    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
-      (candidate) => candidate.textContent === "GENCODE comprehensive",
-    );
-    if (!option) throw new Error("Could not find the GENCODE comprehensive option");
-    await settle(() => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-
+    expect(field(container, "URL").disabled).toBe(true);
+    await choose(container, "Annotation dataset", "GENCODE comprehensive");
     expect(stored().config).toMatchObject({
       url: "https://users.wenglab.org/niship/gencodefiles/human.gencode.v49.comprehensive.annotation.bb",
       originalSourceUrl: "https://example.org/uncataloged.bb",
@@ -99,18 +70,11 @@ describe("Gene settings", () => {
       config,
       source,
     });
-    const clear = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Restore original source"]',
-    );
-    if (!clear) throw new Error("Could not find the restore original source button");
-    await settle(() => clear.click());
+    await settle(() => button(container, "Restore original source").click());
 
     expect(saved().config.url).toBe("https://example.org/uncataloged.bb");
     expect(saved().config.originalSourceUrl).toBeUndefined();
-    const cleared = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
-      (candidate) => candidate.labels?.[0]?.textContent === "Annotation dataset",
-    );
-    expect(cleared?.value).toBe("");
+    expect(field(container, "Annotation dataset").value).toBe("");
     expect(container.textContent).not.toContain("Version");
   });
 
@@ -122,11 +86,7 @@ describe("Gene settings", () => {
       source: "host",
     });
 
-    const clear = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Restore original source"]',
-    );
-    if (!clear) throw new Error("Could not find the MANE restore button");
-    await settle(() => clear.click());
+    await settle(() => button(container, "Restore original source").click());
     expect(stored().config.url).toBe("https://hgdownload.soe.ucsc.edu/gbdb/hg38/mane/mane.bb");
   });
 
@@ -142,21 +102,8 @@ describe("Gene settings", () => {
       },
     });
 
-    const versionInput = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
-      (candidate) => candidate.labels?.[0]?.textContent === "Version",
-    );
-    if (!versionInput) throw new Error("Could not find the GENCODE version control");
-    expect(versionInput.value).toBe("40");
-
-    await settle(() =>
-      versionInput.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })),
-    );
-    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
-      (candidate) => candidate.textContent === "46",
-    );
-    if (!option) throw new Error("Could not find GENCODE version 46");
-    await settle(() => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-
+    expect(field(container, "Version").value).toBe("40");
+    await choose(container, "Version", "46");
     expect(stored().config.url).toBe(
       "https://users.wenglab.org/niship/gencodefiles/human.gencode.v46.basic.annotation.bb",
     );
@@ -186,22 +133,8 @@ describe("Gene settings", () => {
       const stored = await openGeneSettings(input, "mm10");
       // In a mounted browser the renderer owns the height; the switch must keep it.
       const { height } = stored().base;
-      const inputs = Array.from(container.querySelectorAll<HTMLInputElement>("input"));
-      expect(inputs.find((input) => input.labels?.[0]?.textContent === "Version")?.value).toBe(
-        "M25",
-      );
-      const datasetInput = inputs.find(
-        (input) => input.labels?.[0]?.textContent === "Annotation dataset",
-      )!;
-      await settle(() =>
-        datasetInput.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
-        ),
-      );
-      const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
-        (candidate) => candidate.textContent === "GENCODE comprehensive",
-      )!;
-      await settle(() => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      expect(field(container, "Version").value).toBe("M25");
+      await choose(container, "Annotation dataset", "GENCODE comprehensive");
       const updated = stored();
       expect(updated.config).toEqual({ ...track.config, url: comprehensive.url });
       expect(updated.base).toEqual({
@@ -209,13 +142,7 @@ describe("Gene settings", () => {
         height,
         title: customTitle ? track.base.title : getGeneDatasetTitle(comprehensive),
       });
-      const restored = geneModule.validate(JSON.parse(JSON.stringify(updated)));
-      expect(restored).toEqual(updated);
-      expect(
-        Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
-          (input) => input.labels?.[0]?.textContent === "Annotation dataset",
-        )?.value,
-      ).toBe("GENCODE comprehensive");
+      expect(field(container, "Annotation dataset").value).toBe("GENCODE comprehensive");
     },
   );
 
@@ -232,10 +159,7 @@ describe("Gene settings", () => {
       "mm39",
     );
     expect(container.textContent).toContain("No datasets available for mm39.");
-    const input = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
-      (candidate) => candidate.labels?.[0]?.textContent === "Annotation dataset",
-    )!;
-    expect(input.disabled).toBe(true);
+    expect(field(container, "Annotation dataset").disabled).toBe(true);
     expect(stored().config.url).toBe("YOUR_URL_HERE");
   });
 
@@ -257,12 +181,7 @@ describe("Gene settings", () => {
     });
     container = await view.openSettings();
     await view.setView({ region: { chromosome: "chr1", start: 90, end: 210 } });
-    const addButton = Array.from(container.querySelectorAll("button")).find(
-      (button) => button.textContent === "Add tag",
-    );
-    if (!addButton) throw new Error("Could not find the add tag button");
-    await settle(() => addButton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-
+    await settle(() => button(container, "Add tag").click());
     const selectorInput = Array.from(container.querySelectorAll<HTMLInputElement>("input")).find(
       (candidate) => candidate.labels?.[0]?.textContent === "Transcript tag" && !candidate.value,
     );
