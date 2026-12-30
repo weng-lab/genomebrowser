@@ -35,9 +35,10 @@ export function ControlTooltip({
   return (
     <Tooltip
       ref={anchor}
-      // A node title keeps its label through the exit transition (an empty string would fade out
-      // a blank box) and, unlike a string, is never copied onto the anchor's native `title`.
-      title={<>{title}</>}
+      // Keep this a node: it holds the label through the exit transition (blanking it would fade
+      // out an empty box), and MUI copies only string titles onto the anchor's native `title`.
+      // An empty label stays "" so MUI still refuses to open it.
+      title={title ? <>{title}</> : ""}
       placement={placement}
       open={open && !disabled}
       onOpen={() => {
