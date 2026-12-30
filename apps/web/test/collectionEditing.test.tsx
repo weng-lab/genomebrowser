@@ -1,44 +1,25 @@
 // @vitest-environment jsdom
 
 // Import first: it mocks the Next.js router before the app's modules load.
-import { route, stubLayout, WorkspaceApp } from "./workspaceApp";
+import { route, WorkspaceApp } from "./workspaceApp";
 import type { TrackMetadata } from "@weng-lab/genomebrowser";
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { act, type ReactNode } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
 import { trackModule } from "../features/browser/trackModules";
 import type { TrackEntry } from "../features/collections/schema";
-import { button, click, enter, field, leave, menuItem, press } from "./domInput";
-import { installSessionServer, type SessionServer } from "./sessionServer";
+import { button, click, enter, field, leave, menuItem, press, waitForUi } from "./domInput";
+import { setupCollectionTest } from "./collectionTest";
+import type { SessionServer } from "./sessionServer";
 import { bigBedWithColumns, trackFiles } from "./trackFiles";
 
 // The Collections page and the workspace are real. Next routing, Clerk, and `fetch` are replaced;
 // see workspaceApp.tsx and sessionServer.ts.
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
-
-let root: Root | undefined;
-let container: HTMLDivElement | undefined;
 let server: SessionServer;
+let render: (content: ReactNode) => void;
 
 beforeEach(() => {
-  server = installSessionServer();
-  server.remoteControl.set("user_alice", false);
-  stubLayout();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
-
-afterEach(() => {
-  act(() => root?.unmount());
-  container?.remove();
-  root = undefined;
-  container = undefined;
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+  ({ server, render } = setupCollectionTest());
 });
 
 const host = "https://data.example.test";
@@ -85,8 +66,8 @@ async function openCollection(entries: TrackEntry[], other?: string) {
       : []),
   ];
   route.reset(`/collections/${collectionId}`);
-  await act(async () => root!.render(<WorkspaceApp />));
-  await vi.waitFor(() => expect(titles()).toHaveLength(entries.length));
+  await act(async () => render(<WorkspaceApp />));
+  await waitForUi(() => expect(titles()).toHaveLength(entries.length));
 }
 
 const text = () => document.body.textContent ?? "";
@@ -113,14 +94,14 @@ const unsaved = () =>
 
 async function openPanel(index: number) {
   await click(rows()[index].querySelector('button[aria-label="Expand"]'));
-  await vi.waitFor(() => expect(panel()).not.toBeNull());
+  await waitForUi(() => expect(panel()).not.toBeNull());
 }
 const select = (index: number) => click(rows()[index].querySelector('input[type="checkbox"]'));
 
 /** Types into a row's cell, from its pencil. */
 async function editCell(index: number, column: string, value: string) {
   await click(cell(index, column).querySelector('button[aria-label^="Edit "]'));
-  const input = await vi.waitFor(() => {
+  const input = await waitForUi(() => {
     const found = cell(index, column).querySelector("input");
     expect(found).not.toBeNull();
     return found!;
@@ -132,7 +113,7 @@ async function editCell(index: number, column: string, value: string) {
 /** Chooses from a dropdown cell's list. */
 async function chooseInCell(index: number, column: string, option: string) {
   await click(cell(index, column).querySelector("button"));
-  const options = await vi.waitFor(() => {
+  const options = await waitForUi(() => {
     const found = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
     expect(found.length).toBeGreaterThan(0);
     return found;
@@ -145,7 +126,7 @@ async function chooseInCell(index: number, column: string, option: string) {
 /** Chooses an item of a column's menu, such as "Rename field". */
 async function chooseFromColumnMenu(column: string, item: string) {
   await click(button(`${column} column menu`));
-  await vi.waitFor(() => expect(menuItem(item)).toBeDefined());
+  await waitForUi(() => expect(menuItem(item)).toBeDefined());
   await click(menuItem(item));
 }
 
@@ -168,8 +149,8 @@ it("saves edits made in quick succession together, sending only what changed, wi
   await chooseInCell(1, "display", "dense");
   await editCell(0, "metadata:Assay", "ATAC-seq");
   // Shown at once, with how it stands beside the name until it's saved.
-  await vi.waitFor(() => expect(titles()).toEqual(["Liver ATACSaving…", "lungSaving…", "peaks"]));
-  await vi.waitFor(() => expect(text()).toContain("Saved 2 tracks"));
+  await waitForUi(() => expect(titles()).toEqual(["Liver ATACSaving…", "lungSaving…", "peaks"]));
+  await waitForUi(() => expect(text()).toContain("Saved 2 tracks"));
   expect(titles()).toEqual(["Liver ATAC", "lung", "peaks"]);
   const [liver, lung] = server.collections[0].tracks;
   expect(server.trackEdits).toEqual([
@@ -183,7 +164,7 @@ it("saves edits made in quick succession together, sending only what changed, wi
   ]);
 
   await click(button("Undo"));
-  await vi.waitFor(() => expect(titles()).toEqual(["liver", "lung", "peaks"]));
+  await waitForUi(() => expect(titles()).toEqual(["liver", "lung", "peaks"]));
   expect([saved(0), saved(1)]).toEqual([signal("liver", { Assay: "ATAC" }), signal("lung")]);
 });
 
@@ -202,7 +183,7 @@ it("changes a type's settings from a row's panel, on every selected track of tha
   await enter(field(panel(), "Minimum"), "0");
   await enter(field(panel(), "Maximum"), "25");
   await leave(field(panel(), "Maximum"));
-  await vi.waitFor(() => expect(text()).toContain("Saved 2 tracks"));
+  await waitForUi(() => expect(text()).toContain("Saved 2 tracks"));
   const range = { yRange: { min: 0, max: 25 } };
   expect(server.collections[0].tracks.map(({ entry }) => entry.config)).toEqual([
     { ...signal("liver").config, ...range },
@@ -214,27 +195,23 @@ it("changes a type's settings from a row's panel, on every selected track of tha
 
   // One Undo takes it back on both, and in the form.
   await click(button("Undo"));
-  await vi.waitFor(() => expect(saved(1)).toEqual(signal("lung")));
+  await waitForUi(() => expect(saved(1)).toEqual(signal("lung")));
   expect(saved(0)).toEqual(signal("liver"));
-  await vi.waitFor(() => expect(field(panel(), "Maximum").value).toBe(""));
+  await waitForUi(() => expect(field(panel(), "Maximum").value).toBe(""));
   await enter(field(panel(), "Height"), "120");
   await leave(field(panel(), "Height"));
-  await vi.waitFor(() => expect(saved(1).base.height).toBe(120));
+  await waitForUi(() => expect(saved(1).base.height).toBe(120));
   await click(button("Undo"));
-  await vi.waitFor(() => expect(field(panel(), "Height").value).toBe("80"));
+  await waitForUi(() => expect(field(panel(), "Height").value).toBe("80"));
 
   // A title is the track's own. It waits for its field to be left, as a sorted row would move.
   const title = field(panel(), "Title");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await enter(title, "Liver, day 3");
-  await act(
-    () =>
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, 600);
-      }),
-  );
+  await act(async () => vi.advanceTimersByTimeAsync(600));
   expect(titles()[0]).toBe("liver");
   await leave(title);
-  await vi.waitFor(() => expect(text()).toContain("Saved Liver, day 3"));
+  await waitForUi(() => expect(text()).toContain("Saved Liver, day 3"));
   expect(titles()).toEqual(["Liver, day 3", "lung", "peaks", "heart"]);
 });
 
@@ -250,7 +227,7 @@ it("changes a track's type to another that reads its file, bringing each type's 
     "Genes (bigGenePred)",
     "cCREs",
   ]);
-  await vi.waitFor(() => expect(titles()[0]).toBe("peaksType not changed"));
+  await waitForUi(() => expect(titles()[0]).toBe("peaksType not changed"));
   expect(unsaved()?.textContent).toContain("1 track has a change that isn’t saved.");
   await openPanel(0);
   expect(panel().querySelector('[role="alert"]')?.textContent).toContain(
@@ -264,14 +241,14 @@ it("changes a track's type to another that reads its file, bringing each type's 
 
   // A type its file has keeps what both types have, and drops what only the old one does.
   await chooseInCell(0, "type", "cCREs");
-  await vi.waitFor(() => expect(text()).toContain("Saved peaks"));
+  await waitForUi(() => expect(text()).toContain("Saved peaks"));
   const { config, ...peaks } = regions("peaks", { Tissue: "Liver" });
   const { bedSchema: _bedSchema, ...shared } = config;
   expect(saved(0)).toEqual({ ...peaks, type: "ccre-bigbed", config: shared });
 
   // Back again, it has the settings it had, without an Undo. A cCRE file isn't offered as genes.
   expect(await chooseInCell(0, "type", "Regions")).toEqual(["Regions", "cCREs"]);
-  await vi.waitFor(() => expect(saved(0)).toEqual(regions("peaks", { Tissue: "Liver" })));
+  await waitForUi(() => expect(saved(0)).toEqual(regions("peaks", { Tissue: "Liver" })));
 });
 
 it("saves a type chosen just before leaving the collection, once its file is checked", async () => {
@@ -293,9 +270,9 @@ it("saves a type chosen just before leaving the collection, once its file is che
     (item) => item.textContent.startsWith("Heart study"),
   );
   await click(other);
-  await vi.waitFor(() => expect(titles()).toEqual([]));
-  answer();
-  await vi.waitFor(() => expect(text()).toContain("Saved peaks"));
+  await waitForUi(() => expect(titles()).toEqual([]));
+  await act(async () => answer());
+  await waitForUi(() => expect(text()).toContain("Saved peaks"));
   expect(saved(0).type).toBe("ccre-bigbed");
 });
 
@@ -312,14 +289,14 @@ it("shows the URL being checked when a row's panel closes and opens again, and s
   await enter(url(), slow);
   await press(url(), "Enter");
   await click(rows()[0].querySelector('button[aria-label="Collapse"]'));
-  await vi.waitFor(() => expect(panel()).toBeNull());
+  await waitForUi(() => expect(panel()).toBeNull());
 
   await openPanel(0);
   expect(url().value).toBe(slow);
   expect(panel().textContent).toContain("Checking the file");
   await enter(url(), second);
   await press(url(), "Enter");
-  await vi.waitFor(() => expect(saved(0).config.url).toBe(second));
+  await waitForUi(() => expect(saved(0).config.url).toBe(second));
 });
 
 it("says a file failed when its row's panel is closed, and why once it opens again", async () => {
@@ -340,10 +317,10 @@ it("says a file failed when its row's panel is closed, and why once it opens aga
   await enter(url(), missing);
   await press(url(), "Enter");
   await click(rows()[0].querySelector('button[aria-label="Collapse"]'));
-  await vi.waitFor(() => expect(panel()).toBeNull());
-  answer();
+  await waitForUi(() => expect(panel()).toBeNull());
+  await act(async () => answer());
   const reason = "The BigWig file request returned HTTP 404.";
-  await vi.waitFor(() => expect(text()).toContain(`liver: ${reason}`));
+  await waitForUi(() => expect(text()).toContain(`liver: ${reason}`));
 
   await openPanel(0);
   expect(url().value).toBe(missing);
@@ -356,7 +333,7 @@ it("offers each track the types its file is likely to be, under the type of file
   await openCollection([signal("liver"), regions("peaks"), genes]);
   const offered = async (index: number) => {
     await click(cell(index, "type").querySelector("button"));
-    const list = await vi.waitFor(() => {
+    const list = await waitForUi(() => {
       const found = document.querySelector('[role="listbox"]');
       expect(found).not.toBeNull();
       return found!;
@@ -366,7 +343,7 @@ it("offers each track the types its file is likely to be, under the type of file
     await click(list.children[0]);
     expect(document.querySelector('[role="listbox"]')).toBe(list);
     await click(list.querySelector('[aria-selected="true"]'));
-    await vi.waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull());
+    await waitForUi(() => expect(document.querySelector('[role="listbox"]')).toBeNull());
     return items;
   };
   expect(await offered(0)).toEqual(["BigWig", "Signal", "Base scores (dynseq)"]);
@@ -429,7 +406,7 @@ it("keeps a layered signal's own signals and colors to it, and its type fixed", 
   await click(labeled("Lung"));
   await click(button("Restore signal defaults", panel()));
   await click(labeled("Fill missing values with zero"));
-  await vi.waitFor(() => expect(saved(1).config.fillWithZero).toBe(true));
+  await waitForUi(() => expect(saved(1).config.fillWithZero).toBe(true));
   // The other track took only the setting that means the same on it.
   expect(saved(1)).toEqual({
     ...plain,
@@ -444,7 +421,7 @@ it("keeps a layered signal's own signals and colors to it, and its type fixed", 
 it("saves a dropdown cell's choice made with Enter, whose key also reaches the grid", async () => {
   await openCollection([signal("liver")]);
   await click(cell(0, "display").querySelector("button"));
-  const dense = await vi.waitFor(() => {
+  const dense = await waitForUi(() => {
     const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
     const found = options.find((option) => option.textContent === "dense");
     expect(found).toBeDefined();
@@ -452,8 +429,8 @@ it("saves a dropdown cell's choice made with Enter, whose key also reaches the g
   });
   act(() => dense.focus());
   await press(dense, "Enter");
-  await vi.waitFor(() => expect(cell(0, "display").textContent).toBe("dense"));
-  await vi.waitFor(() => expect(saved(0).base.display).toBe("dense"));
+  await waitForUi(() => expect(cell(0, "display").textContent).toBe("dense"));
+  await waitForUi(() => expect(saved(0).base.display).toBe("dense"));
 });
 
 it("leaves a track's type as it was when its file's host never answers", async () => {
@@ -461,9 +438,9 @@ it("leaves a track's type as it was when its file's host never answers", async (
   await openCollection([regions("peaks")]);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await chooseInCell(0, "type", "cCREs");
-  await vi.waitFor(() => expect(titles()).toEqual(["peaksChecking…"]));
+  await waitForUi(() => expect(titles()).toEqual(["peaksChecking…"]));
   await act(async () => vi.advanceTimersByTimeAsync(30_000));
-  await vi.waitFor(() => expect(titles()).toEqual(["peaksType not changed"]));
+  await waitForUi(() => expect(titles()).toEqual(["peaksType not changed"]));
   expect(saved(0)).toEqual(regions("peaks"));
 });
 
@@ -474,7 +451,7 @@ it("says a track's type didn't change when making the new track fails after its 
     throw new Error("No such track");
   });
   await chooseInCell(0, "type", "cCREs");
-  await vi.waitFor(() => expect(titles()).toEqual(["peaksType not changed"]));
+  await waitForUi(() => expect(titles()).toEqual(["peaksType not changed"]));
   await openPanel(0);
   expect(panel().querySelector('[role="alert"]')?.textContent).toContain("No such track");
   await click(button("Revert", panel()));
@@ -486,7 +463,7 @@ it("moves and copies no track while its type was refused", async () => {
   server.files.set(`${host}/peaks.bb`, bigBedWithColumns(10, 9));
   await openCollection([regions("peaks"), signal("liver")], "Heart study");
   await chooseInCell(0, "type", "Genes (bigGenePred)");
-  await vi.waitFor(() => expect(titles()[0]).toBe("peaksType not changed"));
+  await waitForUi(() => expect(titles()[0]).toBe("peaksType not changed"));
 
   for (const [transfer, done] of [
     ["Move to collection", "moved"],
@@ -494,9 +471,9 @@ it("moves and copies no track while its type was refused", async () => {
   ]) {
     await select(0);
     await click(button(transfer));
-    await vi.waitFor(() => expect(menuItem("Heart study")).toBeDefined());
+    await waitForUi(() => expect(menuItem("Heart study")).toBeDefined());
     await click(menuItem("Heart study"));
-    await vi.waitFor(() =>
+    await waitForUi(() =>
       expect(text()).toContain(
         `peaks has a change that isn’t saved, so nothing was ${done}. Try again or revert it first.`,
       ),
@@ -517,7 +494,7 @@ it("keeps an edit the server refuses on its row, to try again or revert, and war
   server.refuseTrackEdits = "Your collections are full.";
   await editCell(0, "title", "Liver ATAC");
   await editCell(1, "title", "Lung ATAC");
-  await vi.waitFor(() => expect(titles()).toEqual(["Liver ATACNot saved", "Lung ATACNot saved"]));
+  await waitForUi(() => expect(titles()).toEqual(["Liver ATACNot saved", "Lung ATACNot saved"]));
   expect(unsaved()?.textContent).toContain("2 tracks have changes that aren’t saved.");
   expect(leaving()).toBe(true);
   expect(saved(0).base.title).toBe("liver");
@@ -529,7 +506,7 @@ it("keeps an edit the server refuses on its row, to try again or revert, and war
   expect(titles()).toEqual(["Liver ATACNot saved", "lung"]);
   server.refuseTrackEdits = undefined;
   await click(button("Try again", unsaved()));
-  await vi.waitFor(() => expect(titles()).toEqual(["Liver ATAC", "lung"]));
+  await waitForUi(() => expect(titles()).toEqual(["Liver ATAC", "lung"]));
   expect(saved(0).base.title).toBe("Liver ATAC");
   expect(leaving()).toBe(false);
 });
@@ -539,14 +516,14 @@ it("offers field changes in a metadata column's menu alone, with no empty sectio
   // Each menu's items, with a line for each divider between its sections.
   const menuOf = async (column: string) => {
     await click(button(`${column} column menu`));
-    const list = await vi.waitFor(() => {
+    const list = await waitForUi(() => {
       const found = document.querySelector<HTMLElement>('[role="menu"]');
       expect(found).not.toBeNull();
       return found!;
     });
     const items = [...list.children].map((each) => (each.matches("hr") ? "—" : each.textContent));
     await click(button(`${column} column menu`));
-    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+    await waitForUi(() => expect(document.querySelector('[role="menu"]')).toBeNull());
     return items;
   };
   expect((await menuOf("Display")).slice(0, 4)).toEqual([
@@ -574,10 +551,10 @@ it("adds, sets, renames, and removes metadata fields across a collection", async
   ]);
   // A search hides tracks, and a field still changes on all of them.
   await enter(document.querySelector<HTMLInputElement>('input[placeholder="Search"]')!, "liver");
-  await vi.waitFor(() => expect(titles()).toEqual(["liver"]));
+  await waitForUi(() => expect(titles()).toEqual(["liver"]));
 
   await chooseFromColumnMenu("Assay", "Rename field");
-  const rename = await vi.waitFor(() => {
+  const rename = await waitForUi(() => {
     const form = document.querySelector<HTMLElement>('form[aria-label="Rename Assay"]');
     expect(form).not.toBeNull();
     return form!;
@@ -587,7 +564,7 @@ it("adds, sets, renames, and removes metadata fields across a collection", async
   expect(rename.textContent).toContain("There's already a field named Tissue.");
   await enter(field(rename, "Field name"), "Method");
   await click(button("Rename", rename));
-  await vi.waitFor(() => expect(text()).toContain("Saved 2 tracks"));
+  await waitForUi(() => expect(text()).toContain("Saved 2 tracks"));
   expect([saved(0), saved(1), saved(2)].map(({ metadata }) => metadata)).toEqual([
     { Method: "ATAC", Tissue: "Liver" },
     { Method: "ATAC" },
@@ -595,7 +572,7 @@ it("adds, sets, renames, and removes metadata fields across a collection", async
   ]);
 
   await chooseFromColumnMenu("Method", "Remove field");
-  await vi.waitFor(() => expect(saved(1)).toEqual(signal("lung")));
+  await waitForUi(() => expect(saved(1)).toEqual(signal("lung")));
   expect(saved(0).metadata).toEqual({ Tissue: "Liver" });
 
   // An added field shows a column to fill in before any track has a value.
@@ -605,29 +582,29 @@ it("adds, sets, renames, and removes metadata fields across a collection", async
   await click(button("Add field", add));
   expect(headers()).toContain("Donor");
   await editCell(0, "metadata:Donor", "D1");
-  await vi.waitFor(() => expect(saved(0).metadata).toEqual({ Tissue: "Liver", Donor: "D1" }));
+  await waitForUi(() => expect(saved(0).metadata).toEqual({ Tissue: "Liver", Donor: "D1" }));
 });
 
 it("saves metadata typed in a row's panel once its field is left, and keeps the row in its search", async () => {
   await openCollection([signal("liver", { Tissue: "Liver" }), signal("lung", { Tissue: "Lung" })]);
   await enter(document.querySelector<HTMLInputElement>('input[placeholder="Search"]')!, "liver");
-  await vi.waitFor(() => expect(titles()).toEqual(["liver"]));
+  await waitForUi(() => expect(titles()).toEqual(["liver"]));
   await openPanel(0);
   const value = field(panel().querySelector('fieldset[aria-label="Field 1"]')!, "Value");
   await enter(value, "Hepatic");
   expect(cell(0, "metadata:Tissue").textContent).toBe("Liver");
   await leave(value);
   expect(cell(0, "metadata:Tissue").textContent).toBe("Hepatic");
-  await vi.waitFor(() => expect(saved(0).metadata).toEqual({ Tissue: "Hepatic" }));
+  await waitForUi(() => expect(saved(0).metadata).toEqual({ Tissue: "Hepatic" }));
 
   // Neither its name nor its values say liver now, but it stays until another search.
   const title = field(panel(), "Title");
   await enter(title, "Hepatocytes");
   await press(title, "Enter");
-  await vi.waitFor(() => expect(saved(0).base.title).toBe("Hepatocytes"));
+  await waitForUi(() => expect(saved(0).base.title).toBe("Hepatocytes"));
   expect(titles()).toEqual(["Hepatocytes"]);
   await enter(document.querySelector<HTMLInputElement>('input[placeholder="Search"]')!, "lung");
-  await vi.waitFor(() => expect(titles()).toEqual(["lung"]));
+  await waitForUi(() => expect(titles()).toEqual(["lung"]));
 });
 
 it("saves a new URL only once its file is checked", async () => {
@@ -637,18 +614,18 @@ it("saves a new URL only once its file is checked", async () => {
   await openPanel(0);
   await enter(field(panel(), "URL"), `${host}/missing.bw`);
   await press(field(panel(), "URL"), "Enter");
-  await vi.waitFor(() => expect(button("Check again", panel())).toBeDefined());
+  await waitForUi(() => expect(button("Check again", panel())).toBeDefined());
   expect(server.trackEdits).toEqual([]);
   await enter(field(panel(), "URL"), `${host}/found.bw`);
   await press(field(panel(), "URL"), "Enter");
-  await vi.waitFor(() => expect(saved(0).config.url).toBe(`${host}/found.bw`));
+  await waitForUi(() => expect(saved(0).config.url).toBe(`${host}/found.bw`));
 });
 
 const handles = () => document.querySelectorAll('[title="Drag to reorder"]').length;
 const savedTitles = () => server.collections[0].tracks.map(({ entry }) => entry.base.title);
 async function chooseFromRowMenu(title: string, item: string) {
   await click(button(`Actions for track ${title}`));
-  await vi.waitFor(() => expect(menuItem(item)).toBeDefined());
+  await waitForUi(() => expect(menuItem(item)).toBeDefined());
   await click(menuItem(item));
 }
 
@@ -659,26 +636,26 @@ it("makes the table's sort the collection's order, once it shows every track, wi
   expect(handles()).toBe(4);
 
   await chooseFromColumnMenu("Name", "Sort by ASC");
-  await vi.waitFor(() => expect(titles()).toEqual(["heart", "liver", "lung", "peaks"]));
+  await waitForUi(() => expect(titles()).toEqual(["heart", "liver", "lung", "peaks"]));
   // A dragged row would go back to its place in the sort.
   expect(handles()).toBe(0);
 
   const search = document.querySelector<HTMLInputElement>('input[placeholder="Search"]')!;
   await enter(search, "lung");
-  await vi.waitFor(() => expect(titles()).toEqual(["lung"]));
+  await waitForUi(() => expect(titles()).toEqual(["lung"]));
   expect(saveOrder()?.disabled).toBe(true);
   await enter(search, "");
-  await vi.waitFor(() => expect(titles()).toHaveLength(4));
+  await waitForUi(() => expect(titles()).toHaveLength(4));
 
   await click(saveOrder());
-  await vi.waitFor(() => expect(text()).toContain("Saved the order of Liver study"));
+  await waitForUi(() => expect(text()).toContain("Saved the order of Liver study"));
   expect(savedTitles()).toEqual(["heart", "liver", "lung", "peaks"]);
   expect(titles()).toEqual(["heart", "liver", "lung", "peaks"]);
   expect(saveOrder()).toBeUndefined();
   expect(handles()).toBe(4);
 
   await click(button("Undo"));
-  await vi.waitFor(() => expect(titles()).toEqual(["liver", "heart", "peaks", "lung"]));
+  await waitForUi(() => expect(titles()).toEqual(["liver", "heart", "peaks", "lung"]));
   expect(savedTitles()).toEqual(["liver", "heart", "peaks", "lung"]);
 });
 
@@ -689,28 +666,28 @@ it("saves the order of a grouped table, group by group", async () => {
     signal("lung", { Assay: "DNase" }),
   ]);
   await chooseFromColumnMenu("Assay", "Group by Assay");
-  await vi.waitFor(() => expect(text()).toContain("DNase (2)"));
+  await waitForUi(() => expect(text()).toContain("DNase (2)"));
   await chooseFromColumnMenu("Name", "Sort by DESC");
-  await vi.waitFor(() => expect(button("Save as collection order")).toBeDefined());
+  await waitForUi(() => expect(button("Save as collection order")).toBeDefined());
   await click(button("Save as collection order"));
-  await vi.waitFor(() => expect(text()).toContain("Saved the order of Liver study"));
+  await waitForUi(() => expect(text()).toContain("Saved the order of Liver study"));
   expect(savedTitles()).toEqual(["lung", "liver", "heart"]);
 });
 
 it("moves a track to the top or bottom from its menu, even while a search hides others", async () => {
   await openCollection([signal("liver"), signal("heart"), regions("peaks")]);
   await chooseFromRowMenu("liver", "Move to bottom");
-  await vi.waitFor(() => expect(text()).toContain("Moved liver to the bottom"));
+  await waitForUi(() => expect(text()).toContain("Moved liver to the bottom"));
   expect(savedTitles()).toEqual(["heart", "peaks", "liver"]);
 
   await enter(document.querySelector<HTMLInputElement>('input[placeholder="Search"]')!, "peaks");
-  await vi.waitFor(() => expect(titles()).toEqual(["peaks"]));
+  await waitForUi(() => expect(titles()).toEqual(["peaks"]));
   expect(handles()).toBe(0);
   await chooseFromRowMenu("peaks", "Move to top");
-  await vi.waitFor(() => expect(savedTitles()).toEqual(["peaks", "heart", "liver"]));
+  await waitForUi(() => expect(savedTitles()).toEqual(["peaks", "heart", "liver"]));
 
   await click(button("Actions for track peaks"));
-  await vi.waitFor(() => expect(menuItem("Move to top")).toBeDefined());
+  await waitForUi(() => expect(menuItem("Move to top")).toBeDefined());
   expect(menuItem("Move to top")!.getAttribute("aria-disabled")).toBe("true");
 });
 
@@ -737,7 +714,7 @@ it("drags a row, or every selected one, to where it's dropped, unless Escape end
   await grab(0);
   await pointer(window, "pointermove", 205);
   await pointer(window, "pointerup", 205);
-  await vi.waitFor(() => expect(savedTitles()).toEqual(["B", "C", "A", "D", "E"]));
+  await waitForUi(() => expect(savedTitles()).toEqual(["B", "C", "A", "D", "E"]));
   expect(titles()).toEqual(["B", "C", "A", "D", "E"]);
 
   // Selected rows go together, in the collection's order, wherever the drag starts.
@@ -747,7 +724,7 @@ it("drags a row, or every selected one, to where it's dropped, unless Escape end
   await pointer(window, "pointermove", 590);
   expect(text()).toContain("2 tracks");
   await pointer(window, "pointerup", 590);
-  await vi.waitFor(() => expect(savedTitles()).toEqual(["C", "A", "E", "B", "D"]));
+  await waitForUi(() => expect(savedTitles()).toEqual(["C", "A", "E", "B", "D"]));
 
   await grab(0);
   await pointer(window, "pointermove", 590);
