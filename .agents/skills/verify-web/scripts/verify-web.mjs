@@ -27,6 +27,8 @@ import { promisify } from "node:util";
 import { sessionCookies, testClerk } from "../../../../apps/web/test/testClerk.mts";
 import { postgresUrl, redisUrl as testRedisUrl } from "../../../../apps/web/e2e/services.mts";
 
+import { launchWorktree, removeWorktree } from "./worktree.mjs";
+
 const execFileAsync = promisify(execFile);
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -49,7 +51,7 @@ function usage() {
   console.log(`Usage: verify-web.mjs <command> [options]
 
 Commands:
-  launch [--port <n>] [--run-id <id>] [--signed-out] [--design | --live [--skip-migrate]] [--viewport <WxH>]
+  launch [--worktree] [--port <n>] [--run-id <id>] [--signed-out] [--design | --live [--skip-migrate]] [--viewport <WxH>]
       Start an isolated @weng-lab/web (or Storybook) instance and open a matching Playwright CLI session.
   doctor [--run-id <id>]
       Read-only health check: server process, HTTP readiness, Postgres/Redis, browser session, auth, and git HEAD.
@@ -107,6 +109,7 @@ function loadWebEnv() {
 }
 
 function stateDirFor(runId) {
+  if (!/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(runId)) fail("Invalid verification run ID.");
   return `/tmp/gb-verify-${runId}`;
 }
 
@@ -130,7 +133,9 @@ function loadState(explicitRunId) {
   if (!existsSync(path)) {
     fail(`Run state not found at ${path}. Run \`launch\` first.`);
   }
-  return JSON.parse(readFileSync(path, "utf8"));
+  const state = JSON.parse(readFileSync(path, "utf8"));
+  if (state.runId !== runId) fail("Verification run ID does not match its saved state.");
+  return state;
 }
 
 function saveState(state) {
@@ -483,13 +488,15 @@ function parseViewport(viewportStr) {
 }
 
 async function cmdLaunch(args) {
+  const worktree = extractFlag(args, "--worktree");
+  const runId =
+    extractOption(args, "--run-id") || `${Date.now()}-${randomBytes(2).toString("hex")}`;
+  const launchArgs = [...args];
   const isDesign = extractFlag(args, "--design");
   const signedOut = extractFlag(args, "--signed-out");
   const live = extractFlag(args, "--live");
   const local = !isDesign && !live;
   const skipMigrate = extractFlag(args, "--skip-migrate");
-  const runId =
-    extractOption(args, "--run-id") || `${Date.now()}-${randomBytes(2).toString("hex")}`;
   const portStr = extractOption(args, "--port");
   const port = portStr ? Number(portStr) : isDesign ? DEFAULT_DESIGN_PORT : DEFAULT_PORT;
   const viewport = parseViewport(extractOption(args, "--viewport") || "1440x900");
@@ -504,6 +511,17 @@ async function cmdLaunch(args) {
     );
   }
 
+  if (worktree) {
+    if (isDesign && live) fail("Choose either --design or --live.");
+    if (existsSync(stateDirFor(runId)))
+      fail(`Run ${runId} already exists. Choose another --run-id.`);
+    try {
+      return launchWorktree(REPO_ROOT, fileURLToPath(import.meta.url), runId, launchArgs);
+    } catch (error) {
+      fail(error.message);
+    }
+  }
+
   await requirePlaywright();
 
   const env = local ? process.env : loadWebEnv();
@@ -514,6 +532,10 @@ async function cmdLaunch(args) {
   const logPath = join(stateDir, "server.log");
   const cliConfigPath = join(stateDir, "cli.config.json");
   mkdirSync(stateDir, { recursive: true });
+  const temporaryWorktree = process.env.GB_VERIFY_TEMP_WORKTREE === REPO_ROOT;
+  // Without a workspace marker Playwright keys sessions by installation path.
+  // Both checkouts must find the same browser from the run's scratch directory.
+  if (temporaryWorktree) mkdirSync(join(stateDir, ".playwright"));
   mkdirSync(evidenceDir, { recursive: true });
 
   const clerk = local ? testClerk() : null;
@@ -707,6 +729,7 @@ async function cmdLaunch(args) {
       evidenceDir,
       logPath,
       worktree: REPO_ROOT,
+      temporaryWorktree,
       gitHead: await getGitHead(),
       startedAt: new Date().toISOString(),
     };
@@ -722,7 +745,7 @@ async function cmdLaunch(args) {
     rmSync(stateDir, { recursive: true, force: true });
     const lockHint =
       !isDesign && existsSync(NEXT_DEV_LOCK)
-        ? "\nHint: apps/web/.next/dev/lock exists — another `next dev` instance may already be running in this checkout."
+        ? "\nHint: apps/web/.next/dev/lock exists — another `next dev` instance may already be running in this checkout. Try launch --worktree."
         : "";
     fail(`${error.message}${lockHint}`);
   }
@@ -2272,6 +2295,7 @@ async function cmdCleanup(args) {
 
   await runPlaywrightCli(state.browserSession, stateDir, ["close"], { allowFail: true });
   await killProcessGroup(state.pid);
+  if (state.temporaryWorktree) removeWorktree(REPO_ROOT, state.worktree, state.runId);
 
   rmSync(stateDir, { recursive: true, force: true });
   if (existsSync(LATEST_POINTER) && readFileSync(LATEST_POINTER, "utf8").trim() === state.runId) {

@@ -13,7 +13,7 @@ This skill complements static verification ([verify](../../../docs/contributing/
 
 Before launching, make sure these are ready (from the repository root):
 
-- Build the workspace packages with `pnpm exec turbo run build --filter='@weng-lab/web^...'` after installation or package edits. The default launch needs no `.env.local` or live provider keys.
+- Build the workspace packages with `pnpm exec turbo run build --filter='@weng-lab/web^...'` after installation or package edits. Skip this build for `--worktree`, which builds the snapshot itself. The default launch needs no `.env.local` or live provider keys.
 - PostgreSQL (`127.0.0.1:5432`) is running (`pnpm web db:start` if Docker is available; otherwise verify it is already listening). Redis (`127.0.0.1:6379`) backs live sync and agent control. Override the defaults with `GB_TEST_DATABASE_URL` and `GB_TEST_REDIS_URL`.
 - Workspace dependencies (`@playwright/test`) and Playwright's Chromium binary are installed, and `ffmpeg` is on `PATH` for video recording.
 
@@ -40,7 +40,22 @@ Launch a fresh account at `http://localhost:3099/browser` at `1440x900`. It uses
 
 Ready signal: the command prints JSON containing `runId`, `baseUrl`, `browserSession`, `clerkUserId`, and `evidenceDir` and exits `0`. By then, `http://localhost:<port>/browser` has returned HTTP 200, the Clerk session is hydrated, and the `Account` button is present in the sidebar.
 
-Other launch modes:
+### Verify while another dev server runs
+
+From the original checkout, choose a free port and a unique run ID. Keep using the original script for all commands.
+
+```sh
+.agents/skills/verify-web/scripts/verify-web.mjs launch --worktree --port 3098 --run-id my-check
+.agents/skills/verify-web/scripts/verify-web.mjs doctor --run-id my-check
+.agents/skills/verify-web/scripts/verify-web.mjs browser --run-id my-check snapshot
+.agents/skills/verify-web/scripts/verify-web.mjs cleanup --run-id my-check
+```
+
+`--worktree` creates a detached checkout under `~/.cache` at HEAD with staged and unstaged edits and non-ignored untracked files. Later edits in the original checkout need a fresh launch. The helper installs dependencies with `pnpm install --frozen-lockfile --offline` and builds the web app's workspace dependencies with Turbo. If the store lacks a dependency, run `pnpm install --frozen-lockfile` in the original checkout and retry.
+
+Ignored files stay behind. Only `--worktree --live` copies `apps/web/.env.local` when present, with owner-only access. Live database and migration rules still apply. Cleanup removes the temporary checkout and keeps evidence. A failed setup or launch also removes the checkout.
+
+### Other launch modes
 
 - **Live services.** Use `launch --live` when verifying Clerk sign-in or profile management, real Library data, other SCREEN lookups, or live model behavior. Configure `apps/web/.env.local` as in [the app README](../../../apps/web/README.md) for this mode. It uses the dedicated Clerk dev account `verify-web+clerk_test@example.com`.
 - **Signed-out flows:** `.agents/skills/verify-web/scripts/verify-web.mjs launch --signed-out` (opens `/browser` without signing in and waits for `Sign in to open and save sessions.`).
@@ -51,7 +66,7 @@ Isolation rules:
 
 - Always connect through `localhost`, never `127.0.0.1` — Clerk rejects `127.0.0.1` request URLs.
 - `launch` refuses to start if the chosen port is already occupied. Do not double-drive a user's running `pnpm dev` server.
-- Next.js holds `apps/web/.next/dev/lock` per checkout, so only one `next dev` process can run in the same checkout at a time. Run verification serially in one checkout, or use a separate worktree.
+- Next.js holds `apps/web/.next/dev/lock` per checkout, so only one `next dev` process can run in the same checkout at a time. Use `launch --worktree` to run alongside that server.
 - `verify-web.mjs` always runs `playwright cli` with `--browser=chromium` and `cwd: /tmp/gb-verify-<runId>/` so `.playwright-cli/` stays out of the git worktree and is removed on `cleanup`.
 - Only `--live` reuses the local `genomebrowser` Postgres database, isolated by user identity (`verify-web+clerk_test@example.com`). `launch` records any pre-existing sessions for that user so `cleanup` deletes only sessions created during the run.
 - `launch --live` applies pending migrations to that database, and nothing undoes them. When the branch adds or changes a migration in `apps/web/drizzle/`, [make a copy of the database](../../../apps/web/README.md#try-a-migration-locally) and set `DATABASE_URL` to the copy on the `launch` command. Delete the copy after `cleanup`.
@@ -209,7 +224,7 @@ What `cleanup` does:
 1. Drops the temporary database as the server stops. In `--live` mode it instead calls `DELETE /api/sessions/<id>` for every session created during this run (pass `--all-verify-sessions` to clear orphaned sessions from earlier crashed runs of the verify test user). Never touches any other user's sessions.
 2. Closes only this run's Playwright CLI session (`-s=gb-verify-<runId>`).
 3. Sends `SIGTERM` (then `SIGKILL` after 5s) only to the process group started by `launch`. Never kills by process name.
-4. Deletes `/tmp/gb-verify-<runId>/` runtime scratch state (including `.playwright-cli/`).
+4. Removes the temporary worktree if this run created one. Deletes `/tmp/gb-verify-<runId>/` runtime scratch state (including `.playwright-cli/`).
 5. **Preserves `/tmp/gb-verify-evidence/<runId>/`** and prints the surviving artifact paths and byte sizes. Confirm your proof files appear in that output.
 
 ## Helpers
@@ -218,7 +233,7 @@ All commands live in [scripts/verify-web.mjs](scripts/verify-web.mjs) (executabl
 
 | Command                                                                                                                                       | Purpose                                                                                                                                                                          |
 | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `launch [--port <n>] [--run-id <id>] [--signed-out] [--design OR --live [--skip-migrate]] [--viewport <WxH>]`                                 | Start the local test environment, use `--live` for real providers or `--design` for Storybook, and open an isolated Chromium session.                                            |
+| `launch [--worktree] [--port <n>] [--run-id <id>] [--signed-out] [--design OR --live [--skip-migrate]] [--viewport <WxH>]`                    | Start the local test environment, use `--live` for real providers or `--design` for Storybook, and open an isolated Chromium session.                                            |
 | `doctor [--run-id <id>]`                                                                                                                      | Read-only check of PID, HTTP readiness, Postgres/Redis, `git HEAD`, browser session, and auth state.                                                                             |
 | `browser [--run-id <id>] [--] <args...>`                                                                                                      | Run a Playwright CLI command (or `verify-web` `find`/`wait`/`errors` helper) against this run's isolated session.                                                                |
 | `screenshot [--run-id <id>] <name> [--full]`                                                                                                  | Save a PNG screenshot to `/tmp/gb-verify-evidence/<runId>/<name>.png`.                                                                                                           |
