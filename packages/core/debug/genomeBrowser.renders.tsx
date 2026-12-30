@@ -477,6 +477,26 @@ describe("GenomeBrowser renders with three tracks", () => {
     console.log("committed", counts(committed, "RegionSelection"));
   });
 
+  // A changed highlight style makes an active highlight drag obsolete, so it is discarded.
+  it("discards a region selection when its context changes", async () => {
+    const { probe, browserStore } = await mountBrowser();
+    await probe.measure(() => browserStore.getState().setSelectionMode("highlight"));
+    const svg = document.querySelector<SVGSVGElement>("#browserSVG")!;
+    installSvgCoordinates(svg);
+    const hitArea = svg.querySelector("[data-selection-overlay]")!;
+    await probe.measure(() => {
+      hitArea.dispatchEvent(pointerEvent("pointerdown", 300));
+      document.dispatchEvent(pointerEvent("pointermove", 700));
+    });
+
+    const discarded = await probe.measure(() =>
+      browserStore.getState().setSelectionHighlight({ color: "red", opacity: 0.5, type: "filled" }),
+    );
+
+    expect(svg.querySelector("[data-region-selection]")).toBeNull();
+    console.log("discarded", counts(discarded, "RegionSelection"));
+  });
+
   it("removes a track", async () => {
     const { probe, trackStore } = await mountBrowser();
 
