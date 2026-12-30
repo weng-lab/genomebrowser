@@ -8,6 +8,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import {
+  ColorField,
   createHighlightId,
   formatDisplayRegion,
   type BrowserStoreInstance,
@@ -28,7 +29,8 @@ type FormValues = {
   highlightType: NonNullable<Highlight["type"]>;
   hidden: boolean;
 };
-type FormState = FormValues & { errors: FormErrors };
+// `resets` remounts the color field on a reset, so a draft typed into it goes too.
+type FormState = FormValues & { errors: FormErrors; resets: number };
 type FormAction =
   | {
       type: "fieldChanged";
@@ -48,6 +50,7 @@ const initialFormState: FormState = {
   highlightType: "filled",
   hidden: false,
   errors: {},
+  resets: 0,
 };
 
 function formReducer(state: FormState, action: FormAction): FormState {
@@ -70,7 +73,7 @@ function formReducer(state: FormState, action: FormAction): FormState {
     case "validationFailed":
       return { ...state, errors: action.errors };
     case "reset":
-      return initialFormState;
+      return { ...initialFormState, resets: state.resets + 1 };
   }
 }
 
@@ -102,7 +105,16 @@ export function HighlightForm({
   const addHighlight = useBrowserStore((state) => state.addHighlight);
   const updateHighlight = useBrowserStore((state) => state.updateHighlight);
   const [
-    { name, region: regionInput, color, opacity: opacityInput, highlightType, hidden, errors },
+    {
+      name,
+      region: regionInput,
+      color,
+      opacity: opacityInput,
+      highlightType,
+      hidden,
+      errors,
+      resets,
+    },
     dispatch,
   ] = useReducer(
     formReducer,
@@ -119,6 +131,7 @@ export function HighlightForm({
           highlightType: initialHighlight.type ?? "filled",
           hidden: initialHighlight.hidden === true,
           errors: {},
+          resets: 0,
         }
       : initialFormState,
   );
@@ -227,21 +240,17 @@ export function HighlightForm({
             <MenuItem value="filled">Filled</MenuItem>
             <MenuItem value="outlined">Outlined</MenuItem>
           </TextField>
-          <TextField
-            fullWidth
-            label="Color"
-            onChange={(event) =>
-              dispatch({ type: "fieldChanged", field: "color", value: event.target.value })
-            }
-            size="small"
-            slotProps={{ htmlInput: { "aria-label": "Highlight color" } }}
-            sx={{
-              flex: 1,
-              "& input[type='color']": { cursor: "pointer", minHeight: 32, p: 0.5 },
-            }}
-            type="color"
-            value={color}
-          />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <ColorField
+              key={resets}
+              label="Color"
+              value={color}
+              onCommit={(value) => {
+                dispatch({ type: "fieldChanged", field: "color", value });
+                return { ok: true };
+              }}
+            />
+          </Box>
           <TextField
             error={Boolean(errors.opacity)}
             fullWidth

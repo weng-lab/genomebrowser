@@ -1,11 +1,10 @@
-import type { MutationFailure } from "@weng-lab/genomebrowser";
+import type { MutationFailure } from "../../mutation";
 import { useEffect, useEffectEvent, useState, type KeyboardEvent } from "react";
 
-type DraftCommitResult = { ok: true } | MutationFailure<string>;
+/** What committing a draft returns: accepted, or rejected with an error to show. */
+export type DraftCommitResult = { ok: true } | MutationFailure<string>;
 
 const defaultDebounceMs = 300;
-
-const completeNumberPattern = /^[+-]?(?:\d+|\d+\.\d+|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 export type DraftValidation<Value> = { ok: true; value: Value } | { ok: false; error: string };
 
@@ -93,7 +92,7 @@ export function useDraftController<Raw, Value>(
       setDraft({ ...currentDraft, error: validation.error, pendingRevision: undefined });
       return {
         ok: false,
-        code: "INVALID_TRACK",
+        code: "INVALID_VALUE",
         error: validation.error,
       } satisfies DraftCommitResult;
     }
@@ -196,7 +195,9 @@ export function useDraftController<Raw, Value>(
       flush();
     }
 
-    if (event.key === "Escape") {
+    // Escape belongs to the field only while it has a draft or error to clear. Otherwise it goes
+    // on, so it can close the dialog or popover around the field.
+    if (event.key === "Escape" && (draft?.dirty || draft?.error !== undefined)) {
       event.preventDefault();
       event.stopPropagation();
       cancel();
@@ -211,18 +212,4 @@ export function useDraftController<Raw, Value>(
     keyDown,
     submit,
   };
-}
-
-export function parseFiniteNumber(value: string): DraftValidation<number> {
-  const trimmedValue = value.trim();
-  if (trimmedValue === "") return { ok: false, error: "Enter a number." };
-  if (!completeNumberPattern.test(trimmedValue)) {
-    return { ok: false, error: "Enter a complete number." };
-  }
-
-  const parsedValue = Number(trimmedValue);
-  if (!Number.isFinite(parsedValue)) {
-    return { ok: false, error: "Enter a finite number." };
-  }
-  return { ok: true, value: parsedValue };
 }

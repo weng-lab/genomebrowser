@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 
-import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { button, field, typeInto } from "./fields";
-import { TrackSettingsColorField } from "@weng-lab/genomebrowser-tracks/shared";
+import { ColorField } from "../../src/browser/settings/ColorField";
+import type { DraftCommitResult } from "../../src/browser/settings/draftInput";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -21,10 +20,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("TrackSettingsColorField", () => {
+describe("ColorField", () => {
   it("commits normalized manual values only on blur or Enter and cancels drafts on Escape", () => {
     vi.useFakeTimers();
-    const onCommit = vi.fn<(color: string) => TrackMutationResult>(() => ({ ok: true }));
+    const onCommit = vi.fn<(color: string) => DraftCommitResult>(() => ({ ok: true }));
     mount(<RequiredHarness initialValue="#123456" onCommit={onCommit} />);
     const input = getInput("Track color");
 
@@ -50,19 +49,60 @@ describe("TrackSettingsColorField", () => {
     expect(onCommit).toHaveBeenLastCalledWith("#FEDCBA");
   });
 
+  it("shows a color that isn't six-digit hex without throwing, and replaces it with hex", () => {
+    const onCommit = vi.fn<(color: string) => DraftCommitResult>(() => ({ ok: true }));
+    mount(<ColorField label="Track color" value="red" onCommit={onCommit} />);
+    expect(getInput("Track color").value).toBe("red");
+
+    click(getButton("Open Track color color picker"));
+    const hue = getPickerSlider("Hue");
+    keyDown(hue, "ArrowRight");
+    keyUp(hue, "ArrowRight");
+
+    expect(onCommit).toHaveBeenCalledOnce();
+    expect(onCommit.mock.calls[0]?.[0]).toMatch(/^#[0-9A-F]{6}$/);
+  });
+
+  it("fails constraint validation while its draft is unusable, so a form won't submit it", () => {
+    mount(<RequiredHarness initialValue="#123456" onCommit={() => ({ ok: true })} />);
+    const input = getInput("Track color");
+
+    typeInto(input, "#12");
+    expect(input.validity.valid).toBe(false);
+    expect(input.validationMessage).toContain("Enter a six-digit hexadecimal color");
+
+    typeInto(input, "#654321");
+    blur(input);
+    expect(input.validity.valid).toBe(true);
+  });
+
+  it("lets Escape reach the surrounding dialog when there is no draft to cancel", () => {
+    const outside = vi.fn();
+    mount(
+      <div onKeyDown={(event) => outside(event.key)}>
+        <RequiredHarness initialValue="#123456" onCommit={() => ({ ok: true })} />
+      </div>,
+    );
+    const input = getInput("Track color");
+
+    keyDown(input, "Escape");
+    expect(outside).toHaveBeenCalledWith("Escape");
+
+    outside.mockClear();
+    typeInto(input, "#abc");
+    keyDown(input, "Escape");
+    expect(outside).not.toHaveBeenCalled();
+    expect(input.value).toBe("#123456");
+  });
+
   it("keeps a rejected manual draft over external updates until disabled", () => {
-    const onCommit = (): TrackMutationResult => ({
+    const onCommit = (): DraftCommitResult => ({
       ok: false,
       code: "INVALID_TRACK",
       error: "Core rejected this color.",
     });
     const field = (value: string, disabled = false) => (
-      <TrackSettingsColorField
-        label="Track color"
-        value={value}
-        onCommit={onCommit}
-        disabled={disabled}
-      />
+      <ColorField label="Track color" value={value} onCommit={onCommit} disabled={disabled} />
     );
     mount(field("#123456"));
     const input = getInput("Track color");
@@ -78,13 +118,7 @@ describe("TrackSettingsColorField", () => {
   });
 
   it("opens the visual controls, focuses the picker, and restores focus when closed", () => {
-    mount(
-      <TrackSettingsColorField
-        label="Track color"
-        value="#FF0000"
-        onCommit={() => ({ ok: true })}
-      />,
-    );
+    mount(<ColorField label="Track color" value="#FF0000" onCommit={() => ({ ok: true })} />);
     const opener = getButton("Open Track color color picker");
 
     click(opener);
@@ -103,7 +137,7 @@ describe("TrackSettingsColorField", () => {
   });
 
   it("previews picker changes live and commits normalized colors", () => {
-    const onCommit = vi.fn<(color: string) => TrackMutationResult>(() => ({ ok: true }));
+    const onCommit = vi.fn<(color: string) => DraftCommitResult>(() => ({ ok: true }));
     mount(<RequiredHarness initialValue="#FF0000" onCommit={onCommit} />);
     click(getButton("Open Track color color picker"));
 
@@ -117,12 +151,12 @@ describe("TrackSettingsColorField", () => {
   });
 
   it("returns to the accepted color when a picker mutation is rejected", () => {
-    const onCommit = vi.fn<(color: string) => TrackMutationResult>(() => ({
+    const onCommit = vi.fn<(color: string) => DraftCommitResult>(() => ({
       ok: false,
       code: "INVALID_TRACK",
       error: "Core rejected this color.",
     }));
-    mount(<TrackSettingsColorField label="Track color" value="#FF0000" onCommit={onCommit} />);
+    mount(<ColorField label="Track color" value="#FF0000" onCommit={onCommit} />);
     click(getButton("Open Track color color picker"));
 
     const hue = getPickerSlider("Hue");
@@ -136,11 +170,11 @@ describe("TrackSettingsColorField", () => {
   });
 
   it("synchronizes an open picker after an external update", () => {
-    const onCommit = vi.fn<(color: string) => TrackMutationResult>(() => ({ ok: true }));
-    mount(<TrackSettingsColorField label="Track color" value="#FF0000" onCommit={onCommit} />);
+    const onCommit = vi.fn<(color: string) => DraftCommitResult>(() => ({ ok: true }));
+    mount(<ColorField label="Track color" value="#FF0000" onCommit={onCommit} />);
     click(getButton("Open Track color color picker"));
 
-    rerender(<TrackSettingsColorField label="Track color" value="#00FF00" onCommit={onCommit} />);
+    rerender(<ColorField label="Track color" value="#00FF00" onCommit={onCommit} />);
 
     expect(getInput("Track color").value).toBe("#00FF00");
     expect(getPickerSlider("Hue").getAttribute("aria-valuenow")).toBe("120");
@@ -148,14 +182,9 @@ describe("TrackSettingsColorField", () => {
 
   it("closes and blocks picker interaction when disabled while open", () => {
     vi.useFakeTimers();
-    const onCommit = vi.fn<(color: string) => TrackMutationResult>(() => ({ ok: true }));
+    const onCommit = vi.fn<(color: string) => DraftCommitResult>(() => ({ ok: true }));
     const renderField = (disabled: boolean) => (
-      <TrackSettingsColorField
-        disabled={disabled}
-        label="Track color"
-        value="#FF0000"
-        onCommit={onCommit}
-      />
+      <ColorField disabled={disabled} label="Track color" value="#FF0000" onCommit={onCommit} />
     );
     mount(renderField(false));
     click(getButton("Open Track color color picker"));
@@ -178,11 +207,11 @@ function RequiredHarness({
   onCommit,
 }: {
   initialValue: string;
-  onCommit: (color: string) => TrackMutationResult;
+  onCommit: (color: string) => DraftCommitResult;
 }) {
   const [value, setValue] = useState(initialValue);
   return (
-    <TrackSettingsColorField
+    <ColorField
       label="Track color"
       value={value}
       onCommit={(color) => {
@@ -205,8 +234,30 @@ function rerender(node: React.ReactNode) {
   act(() => root?.render(node));
 }
 
-const getInput = (label: string) => field(container!, label);
-const getButton = (name: string) => button(document.body, name);
+function getInput(label: string) {
+  const input = Array.from(container!.querySelectorAll("input")).find((candidate) =>
+    Array.from(candidate.labels ?? []).some(
+      (item) => item.textContent?.replace(/\s*\*$/, "").trim() === label,
+    ),
+  );
+  if (!input) throw new Error(`No input labeled "${label}"`);
+  return input;
+}
+
+function getButton(name: string) {
+  const element = Array.from(document.body.querySelectorAll("button")).find(
+    (item) => (item.getAttribute("aria-label") ?? item.textContent) === name,
+  );
+  if (!element) throw new Error(`No button named "${name}"`);
+  return element;
+}
+
+function typeInto(input: HTMLInputElement, value: string) {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
 
 function getPicker() {
   const picker = document.body.querySelector<HTMLElement>(

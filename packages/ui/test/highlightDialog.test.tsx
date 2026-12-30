@@ -39,6 +39,51 @@ describe("HighlightDialog", () => {
     expect(getInput("Region").value).toBe("chr2:1200-1500");
     expect(browserStore.getState().highlights).toEqual([]);
   });
+  it("keeps a highlight with an unusable typed color out of the store until it is fixed", () => {
+    const browserStore = createTestStore();
+    mount(<HighlightDialog browserStore={browserStore} open onClose={vi.fn()} />);
+    clickButton("Add New Highlight");
+    setTextInput("Region", "chr2:1200-1500");
+    setTextInput("Color", "#12");
+    blurInput("Color");
+
+    expect(getInput("Color").validity.valid).toBe(false);
+    clickButton("Add Highlight");
+    expect(browserStore.getState().highlights).toEqual([]);
+
+    setTextInput("Color", "#123456");
+    blurInput("Color");
+    clickButton("Add Highlight");
+    expect(browserStore.getState().highlights).toMatchObject([{ color: "#123456" }]);
+  });
+
+  it("clears a typed color draft with the rest of the form", () => {
+    const browserStore = createTestStore();
+    mount(<HighlightDialog browserStore={browserStore} open onClose={vi.fn()} />);
+    clickButton("Add New Highlight");
+    setTextInput("Color", "#zz");
+    blurInput("Color");
+    expect(document.body.textContent).toContain("Enter a six-digit hexadecimal color");
+
+    clickButton("Clear");
+
+    expect(getInput("Color").value).toBe("#3366CC");
+    expect(document.body.textContent).not.toContain("Enter a six-digit hexadecimal color");
+  });
+
+  it("closes on Escape from the color field when it has no draft to cancel", () => {
+    const onClose = vi.fn();
+    mount(<HighlightDialog browserStore={createTestStore()} open onClose={onClose} />);
+    clickButton("Add New Highlight");
+    const color = getInput("Color");
+
+    act(() => {
+      color.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
+    });
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("shows newest highlights first without reordering the store", () => {
     const browserStore = createTestStore();
     for (const id of ["First", "Second", "Third"]) {
@@ -77,6 +122,8 @@ describe("HighlightDialog", () => {
     setTextInput("Name", "Renamed");
     setTextInput("Region", "chr2:301-450");
     setTextInput("Color", "#00aa66");
+    // The color field commits on blur, as clicking Save does in a browser.
+    blurInput("Color");
     const select = document.body.querySelector('[role="combobox"]')!;
     act(() => {
       select.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
@@ -94,7 +141,7 @@ describe("HighlightDialog", () => {
         id: "Original",
         name: "Renamed",
         region: { chromosome: "chr2", start: 300, end: 450 },
-        color: "#00aa66",
+        color: "#00AA66",
         opacity: 0.75,
         type: "outlined",
       },
@@ -315,6 +362,12 @@ function getInput(label: string) {
   );
   if (!input) throw new Error(`Could not find input labeled ${label}`);
   return input;
+}
+
+function blurInput(label: string) {
+  act(() => {
+    getInput(label).dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  });
 }
 
 function setTextInput(label: string, value: string) {

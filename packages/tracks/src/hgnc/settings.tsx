@@ -2,13 +2,12 @@ import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
-import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { ColorField, type TrackSettingsProps } from "@weng-lab/genomebrowser";
 import { checkBigBedLayout } from "../shared/bigBedFileChecks";
 import {
   MaxRowsField,
   TrackBaseSettings,
   TrackRowHeightSettings,
-  TrackSettingsColorField,
   TrackSettingsLayout,
   TrackSettingsMultiSelectField,
   TrackSettingsSection,
@@ -82,7 +81,7 @@ export function HgncSettings(settings: TrackSettingsProps<HgncConfig, HgncFeatur
           labels={{ source: "UCSC feature colors", track: "Track color" }}
           onChange={(colorMode) => updateTrack({ config: { colorMode } })}
         />
-        <TrackSettingsColorField
+        <ColorField
           label="Color"
           value={track.base.color}
           onCommit={(color) => updateTrack({ base: { color }, config: { colorMode: "track" } })}

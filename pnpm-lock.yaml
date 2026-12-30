@@ -465,6 +465,9 @@ importers:
       jiti:
         specifier: ^2.6.2
         version: 2.7.0
+      react-colorful:
+        specifier: ^5.8.0
+        version: 5.8.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       zod:
         specifier: 'catalog:'
         version: 4.4.3
@@ -664,9 +667,6 @@ importers:
       '@weng-lab/genomic-reader':
         specifier: workspace:^2.0.0
         version: link:../reader
-      react-colorful:
-        specifier: ^5.8.0
-        version: 5.8.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       zod:
         specifier: 'catalog:'
         version: 4.4.3
