@@ -124,6 +124,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Save journey screenshots
+        if: matrix.services && github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-journeys
+          path: apps/web/test-results/**/journey-*.png
+          if-no-files-found: warn
+          retention-days: 7
+
   # Branch protection requires this check. A skipped job would count as passing.
   verify:
     name: Verify

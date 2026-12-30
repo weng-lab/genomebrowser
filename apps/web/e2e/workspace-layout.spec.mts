@@ -1,4 +1,4 @@
-import { createSession, expect, test } from "./workspace.mts";
+import { captureJourney, createSession, expect, test } from "./workspace.mts";
 
 test("drag a panel edge, collapse and reopen it, then restore its size and tab on reload", async ({
   page,
@@ -28,6 +28,7 @@ test("drag a panel edge, collapse and reopen it, then restore its size and tab o
   await page.reload();
   await expect(png).toBeChecked();
   await expect.poll(moved).toBe(expected);
+  await captureJourney(page, "resized-download-panel");
 });
 
 test("keyboard resizing leaves room for the genome and keeps the chosen width across pages", async ({

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { createSession, expect, goToRegion, test } from "./workspace.mts";
+import { captureJourney, createSession, expect, goToRegion, test } from "./workspace.mts";
 
 async function addTracks(page: Page) {
   await page.getByRole("button", { name: "Add tracks", exact: true }).click();
@@ -22,7 +22,10 @@ test("edit a file before adding it, reopen and export its measured signal and pe
   await dialog.getByRole("textbox").fill("Test signal");
   await dialog.getByRole("textbox").press("Enter");
   await expect(dialog.getByRole("gridcell", { name: "Test signal", exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "Continue with 2 tracks" }).click();
+  const next = dialog.getByRole("button", { name: "Continue with 2 tracks" });
+  await expect(next).toBeEnabled();
+  await captureJourney(page, "review-tracks");
+  await next.click();
   await dialog.getByRole("button", { name: "Add 2 tracks" }).click();
   await expect(
     page.getByRole("button", { name: "Move or configure track Test signal" }),
@@ -42,6 +45,7 @@ test("edit a file before adding it, reopen and export its measured signal and pe
   expect(svg).toContain("Test signal");
   expect(svg).toContain(">-4.5<");
   expect(svg).toContain('aria-label="alpha"');
+  await captureJourney(page, "signal-and-peaks");
 });
 
 test("retry a workbook import and edit tracks", { tag: "@collection-retry" }, async ({ page }) => {

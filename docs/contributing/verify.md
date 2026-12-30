@@ -14,6 +14,12 @@ Editing a library README or Markdown under its `docs/` still runs formatting and
 - Browser journeys run separately with `pnpm web test:e2e` and `pnpm tracks test:e2e`.
 - Rust converter tests: `cargo test --manifest-path tools/gtf-to-big-gene-pred-plus/Cargo.toml --locked`.
 
+## Review a browser journey
+
+Open the `web-journeys` artifact on a successful pull request run or look under `apps/web/test-results/` after `pnpm web test:e2e`. Inspect the named PNGs at full size for clipped labels, overlaps and obscured controls. CI keeps them for seven days. A failed run has a separate `web-test-results` artifact with traces.
+
+Review the screenshots manually. If you spot a problem, reproduce it with [verify-web](../../.agents/skills/verify-web/SKILL.md) before changing code.
+
 ## Evidence
 
 Show the change working in the PR's **Evidence** section—do not substitute click-through instructions or test-file lists. Match evidence to the change:

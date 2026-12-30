@@ -1,4 +1,4 @@
-import { createSession, expect, test } from "./workspace.mts";
+import { captureJourney, createSession, expect, test } from "./workspace.mts";
 
 test("a hidden group survives a reload and its bookmarks still navigate", async ({ page }) => {
   await createSession(page, "Regulatory regions");
@@ -32,6 +32,7 @@ test("a hidden group survives a reload and its bookmarks still navigate", async 
   await expect(page.getByRole("button", { name: "Show highlights in Targets" })).toBeVisible();
   const group = page.getByRole("list", { name: "Targets" });
   await expect(group.getByRole("button", { name: /^Promoter .*Hidden/ })).toBeVisible();
+  await captureJourney(page, "saved-regions");
   await group.getByRole("button", { name: /^SOX2 .*Hidden/ }).click();
   await expect(
     page.getByRole("button", { name: "Edit region chr3:181,711,925-181,714,436" }),
