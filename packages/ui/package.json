@@ -34,7 +34,7 @@
     "build": "vite build && tsc -p tsconfig.build.json",
     "build:checked": "pnpm typecheck && pnpm build",
     "typecheck": "tsc -b",
-    "test": "vitest run",
+    "test": "tsc -p test && vitest run",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",
     "format": "oxfmt .",

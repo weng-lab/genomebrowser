@@ -31,7 +31,7 @@ vi.mock("@weng-lab/ui-components", () => ({
     const input = props.slotProps?.input;
     return (
       <div
-        {...props.slotProps?.box}
+        onInput={props.slotProps?.box?.onInput}
         role="presentation"
         onKeyDown={(event) => {
           const claimed = (event as typeof event & { defaultMuiPrevented?: boolean })
@@ -369,11 +369,7 @@ it("keeps rejected searches open and reports the validation error", () => {
   const domain = { chromosome: "chrUnknown", start: 40, end: 60 };
   const rejected = store.getState().setRegion(domain);
   expect(rejected.ok).toBe(false);
-  act(() =>
-    searchProps.current!.onResultSelect!({ domain } as Parameters<
-      NonNullable<NonNullable<typeof searchProps.current>["onResultSelect"]>
-    >[0]),
-  );
+  act(() => searchProps.current!.onResultSelect!({ type: "Gene", domain }));
   expect(container.querySelector("[aria-label='Cancel region search']")).toBe(editor);
   expect(store.getState().region).toEqual({ chromosome: "chr1", start: 20, end: 40 });
   if (!rejected.ok) expect(container.textContent).toContain(rejected.error);

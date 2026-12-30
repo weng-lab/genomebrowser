@@ -6,7 +6,7 @@ Run `pnpm format` and `pnpm verify` from the repository root before handoff. If 
 
 CI runs static checks and builds, package tests, web tests and Rust tests on separate runners. Only the web tests start PostgreSQL and Redis. The required **Verify** check needs every group to succeed. Each JavaScript job restores its own Turbo cache and runs the same commands as local verification. Turbo checks task inputs on every run. Repository checks that inspect tracked paths and documentation always run.
 
-Editing a library README or Markdown under its `docs/` still runs formatting and repository checks without rebuilding the library. The generator still checks that the starter includes its required documentation. The UI package builds and type-checks `src/` separately from `test/`, so a UI test edit reruns UI lint, formatting and tests without rebuilding consumers. Keep the UI [cache inputs](../../packages/ui/turbo.json) in sync with its TypeScript and Vite inputs.
+Editing a library README or Markdown under its `docs/` still runs formatting and repository checks without rebuilding the library. The generator still checks that the starter includes its required documentation. The UI test command type-checks `test/` before running Vitest. A UI test edit reruns UI lint, formatting and tests without rebuilding consumers. Keep the UI [cache inputs](../../packages/ui/turbo.json) in sync with its TypeScript and Vite inputs.
 
 `pnpm verify` skips (run when touching those areas, and note any unrun check briefly in the PR's **Risk** section):
 
