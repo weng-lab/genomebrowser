@@ -35,7 +35,9 @@ export function ControlTooltip({
   return (
     <Tooltip
       ref={anchor}
-      title={open && !disabled ? title : ""}
+      // A node title keeps its label through the exit transition (an empty string would fade out
+      // a blank box) and, unlike a string, is never copied onto the anchor's native `title`.
+      title={<>{title}</>}
       placement={placement}
       open={open && !disabled}
       onOpen={() => {
