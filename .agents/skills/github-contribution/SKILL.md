@@ -9,11 +9,14 @@ Use the [contribution guide](../../../docs/contributing/README.md) to choose the
 
 1. Describe the actual change using the matching template in `.github/`. You can open or update a draft before capturing final evidence.
 2. Before opening a ready PR or marking a draft ready, check that the description and [applicable evidence](../../../docs/contributing/verify.md#evidence) are complete and match the latest change. For UI or interaction changes visible in `apps/web`, including package UI, use [verify-web](../verify-web/SKILL.md) for before/after screenshots or a deterministic recording (`verify-web.mjs replay --record`). If capture is blocked, state the exact blocker in `## Evidence` and keep the PR in draft.
-3. Before setting an assignee, resolve the contributor's GitHub login:
-   - Use a login the user named for this work.
-   - Otherwise compare `git var GIT_AUTHOR_IDENT` with `gh api user --jq '{login, name, type}'`. Use that login only when it plausibly belongs to the person asking; a matching name is evidence, not proof.
-   - If the account is a bot or shared, the identities conflict, or it stays unclear, ask and leave the assignee unset. Never assume the repository owner or PR creator, and never change auth or Git identity to make them match.
-   - Assign with `gh pr create --assignee LOGIN` or `gh pr edit N --add-assignee LOGIN`, keep existing assignees, and confirm with `gh pr view N --json assignees`.
+3. Set labels and the assignee on every issue or PR (including drafts) before handoff:
+   - **Labels:** Inspect the linked issue's labels (`gh issue view N --json labels`), `gh label list`, and the changed area(s) (such as `app`, `core`, `tracks`, `ui`, `reader`, `tools`, `agent-dx`, `chore`, `documentation`, `refactor`, or `bug`). Apply all matching labels without dropping existing ones (`gh pr create --label ...` or `gh pr edit N --add-label ...`).
+   - **Assignee:** Resolve the contributor's GitHub login and assign them:
+     - Use a login the user named for this work.
+     - Otherwise compare `git var GIT_AUTHOR_IDENT` with `gh api user --jq '{login, name, type}'`. Use that login only when it plausibly belongs to the person asking; a matching name is evidence, not proof.
+     - If the account is a bot or shared, the identities conflict, or it stays unclear, leave the assignee unset and state why in your handoff. Never assume the repository owner or PR creator, and never change auth or Git identity to make them match.
+     - Assign with `gh pr create --assignee LOGIN` or `gh pr edit N --add-assignee LOGIN`, keeping existing assignees. If you opened the PR with a host/MCP tool that cannot set assignees (such as `pull_request_create`), follow up immediately with `gh pr edit N --add-assignee LOGIN`.
+   - **Verify from GitHub:** Because additive metadata writes can silently be ignored without permission and some host PR tools omit metadata in their responses, always confirm the final state with `gh pr view N --json isDraft,assignees,labels,closingIssuesReferences` (or `gh issue view N --json assignees,labels` for issues) before finishing.
 4. Only post, open, mark ready, request review, or merge when the user authorizes that action. When updating an existing issue or PR, keep unrelated content and metadata.
 
 ## Attaching media
