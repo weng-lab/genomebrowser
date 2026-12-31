@@ -1,5 +1,6 @@
-import { hg38, normalizeRegion, parseDisplayRegion } from "@weng-lab/genomebrowser/genome";
+import { normalizeRegion, parseDisplayRegion } from "@weng-lab/genomebrowser/genome";
 import { z } from "zod";
+import { assemblyDefinition } from "../assemblyDefinitions";
 import { regionSchema } from "../region";
 import { defineStateCommand } from "./define";
 
@@ -34,7 +35,8 @@ export const setRegion = defineStateCommand({
   result: z.strictObject({ region: regionSchema, clamped: z.boolean() }),
   run(snapshot, { region }) {
     const { assembly } = snapshot.browser;
-    if (assembly !== hg38.id) {
+    const definition = assemblyDefinition(assembly);
+    if (!definition) {
       return {
         ok: false,
         code: "UNSUPPORTED_ASSEMBLY",
@@ -49,7 +51,7 @@ export const setRegion = defineStateCommand({
         error: `Chromosome "" is not present in assembly "${assembly}".`,
       };
     }
-    const outcome = normalizeRegion(region, hg38);
+    const outcome = normalizeRegion(region, definition.assembly);
     if (!outcome.ok) return outcome;
     return {
       ok: true,

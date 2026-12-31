@@ -56,7 +56,7 @@ GWAS Catalog is supplied through the Library with a predefined hg38 data source.
 
 ## GENCODE releases
 
-In an hg38 session, open **Tracks** › **Library** › **Gene Annotations** › **GENCODE**. Expand v50, v49, v48, v47, v46, v40, or v29 and choose **Basic** or **Comprehensive**. The Collections page groups the same BigGenePred tracks by release.
+Open **Tracks** › **Library** › **Gene Annotations** › **GENCODE**. For hg38, expand v50, v49, v48, v47, v46, v40, or v29. For mm10, expand vM25. Choose **Basic** or **Comprehensive**. The Collections page groups the same BigGenePred tracks by release.
 
 ## UCSC repeat annotations
 

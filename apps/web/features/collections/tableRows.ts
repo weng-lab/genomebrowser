@@ -1,4 +1,5 @@
-import { builtInTrackFields, type TrackMetadata } from "@weng-lab/genomebrowser";
+import type { TrackMetadata } from "@weng-lab/genomebrowser";
+import { reservedField } from "../browser/trackMetadata";
 import type { LibraryTrackMatch, RequestFile } from "../browser/urlTracks";
 import {
   urlTrackTypeLabels,
@@ -13,6 +14,7 @@ import type { TrackRow } from "./views";
 export type TrackTableRow = {
   id: string;
   title: string;
+  assembly: string;
   /** Its type's name, or undefined until it's known, such as for a URL without a telling extension. */
   type: string | undefined;
   /** The types it can be, its own among them; none when its type is fixed. */
@@ -94,11 +96,10 @@ function fieldKind(values: readonly (string | number | boolean)[]): FieldKind {
   return "text";
 }
 
-// Names a field can't have: the track's own, and one that would replace an object's prototype.
-const reservedNames = new Set<string>([...builtInTrackFields, "__proto__"]);
-
-/** Whether a name is the track's own, which no metadata field can have. */
-export const reservedField = (name: string) => reservedNames.has(name);
+/** Keep old spreadsheet values editable under their original keys, distinct from the assembly. */
+export function metadataLabel(name: string) {
+  return name.toLowerCase() === "assembly" ? `${name} (metadata)` : name;
+}
 
 /** Why a field can't be named `name` beside `fields`, or undefined when it can. */
 export function fieldNameProblem(name: string, fields: readonly TableField[]) {

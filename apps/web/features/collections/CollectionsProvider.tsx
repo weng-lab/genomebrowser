@@ -1,7 +1,15 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { useStore } from "zustand";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { createStore, useStore } from "zustand";
 import { createCollectionsClient } from "./client";
 import {
   createCollectionsStore,
@@ -13,17 +21,38 @@ import {
 function createRegistry() {
   const client = createCollectionsClient();
   const stores = new Map<string, CollectionsStore>();
+  // A collection keeps its assembly while it is being deleted and throughout the Undo offer.
+  const locations = new Map<string, string>();
+  // A mixed import can report one result per assembly. Show each with its own Undo.
+  const notices = createStore<Pick<CollectionsState, "assembly" | "notice" | "undo" | "dismiss">[]>(
+    () => [],
+  );
   return {
+    notices,
     /**
      * What the settings forms of collections' tracks left unfinished when they closed, such as a
      * new file being checked, kept across the workspace's pages as the edits are.
      */
     pendingSettings: new Map<string, unknown>(),
+    knownAssembly: (id: string) => locations.get(id),
+    assemblyOf: client.assemblyOf,
     get(assembly: string) {
       let store = stores.get(assembly);
       if (!store) {
         store = createCollectionsStore({ client, assembly });
         stores.set(assembly, store);
+        store.subscribe((state, previous) => {
+          if (state.collections !== previous.collections) {
+            for (const { id } of state.collections) locations.set(id, assembly);
+          }
+          if (state.notice !== previous.notice) {
+            notices.setState((pending) => {
+              const others = pending.filter((item) => item.assembly !== assembly);
+              const { notice, undo, dismiss } = state;
+              return notice ? [...others, { assembly, notice, undo, dismiss }] : others;
+            }, true);
+          }
+        });
       }
       return store;
     },
@@ -103,4 +132,63 @@ export function useCollections<T>(selector: (state: CollectionsState) => T): T {
   const store = useContext(ScopeContext);
   if (!store) throw new Error("useCollections must be used within CollectionsScope");
   return useStore(store, selector);
+}
+
+/** The next message across the tab's assemblies, with the actions of the store that sent it. */
+export function useCollectionNotice() {
+  const registry = useContext(RegistryContext);
+  if (!registry) throw new Error("Missing CollectionsProvider");
+  return useStore(registry.notices, (pending) => pending[0]);
+}
+
+/** The destinations of a mixed import, subscribed only to the assemblies it contains. */
+export function useCollectionDestinations(assemblies: readonly string[]) {
+  const registry = useContext(RegistryContext);
+  if (!registry) throw new Error("Missing CollectionsProvider");
+  const sources = useMemo(() => {
+    const stores = assemblies.map((id) => registry.get(id));
+    let states = stores.map((store) => store.getState());
+    return {
+      subscribe(notify: () => void) {
+        const unsubscribe = stores.map((store) => store.subscribe(notify));
+        return () => unsubscribe.forEach((stop) => stop());
+      },
+      snapshot() {
+        if (stores.some((store, index) => store.getState() !== states[index]))
+          states = stores.map((store) => store.getState());
+        return states;
+      },
+    };
+  }, [registry, assemblies]);
+  const states = useSyncExternalStore(sources.subscribe, sources.snapshot, sources.snapshot);
+  useEffect(() => {
+    for (const state of states) {
+      // oxlint-disable-next-line typescript/no-floating-promises -- load reports failures in status and always resolves.
+      if (state.status === "idle") void state.load({ joinInFlight: true });
+    }
+  }, [states]);
+  return states;
+}
+
+/** A bare bookmark needs a lookup only if the preferred assembly's list misses the ID. */
+export function useCollectionAssembly(id: string | undefined, preferred: string) {
+  const registry = useContext(RegistryContext);
+  if (!registry) throw new Error("Missing CollectionsProvider");
+  const status = useStore(registry.get(preferred), (state) => state.status);
+  const known = id && registry.knownAssembly(id);
+  const [result, setResult] = useState<{ id: string; assembly?: string }>();
+  useEffect(() => {
+    if (!id || known || status !== "ready") return;
+    const controller = new AbortController();
+    registry.assemblyOf(id, controller.signal).then(
+      ({ assembly }) => {
+        if (!controller.signal.aborted) setResult({ id, assembly });
+      },
+      () => {
+        if (!controller.signal.aborted) setResult({ id });
+      },
+    );
+    return () => controller.abort();
+  }, [registry, id, known, status]);
+  return known ?? (result?.id === id ? result?.assembly : undefined);
 }

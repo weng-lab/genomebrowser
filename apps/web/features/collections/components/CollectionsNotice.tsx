@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { StatusSnackbar } from "../../../shared/ui/StatusSnackbar";
 import { UndoSnackbar } from "../../../shared/ui/UndoSnackbar";
-import { useCollections } from "../CollectionsProvider";
+import { useCollectionNotice, useCollections } from "../CollectionsProvider";
 
 /**
  * What the latest collections operation did, or what was added to the session, at the bottom
@@ -12,9 +12,13 @@ import { useCollections } from "../CollectionsProvider";
  * offer ends. A notice with a link, such as Open after an add, ends when the link is followed.
  */
 export function CollectionsNotice() {
-  const notice = useCollections((state) => state.notice);
-  const undo = useCollections((state) => state.undo);
-  const dismiss = useCollections((state) => state.dismiss);
+  const current = useCollectionNotice();
+  const assembly = useCollections((state) => state.assembly);
+  const notice = current?.notice;
+  const message =
+    notice && current.assembly !== assembly
+      ? `${current.assembly} · ${notice.message}`
+      : notice?.message;
   const router = useRouter();
   const status = notice && !notice.undoable ? notice : undefined;
   const link = notice?.link;
@@ -22,16 +26,16 @@ export function CollectionsNotice() {
     <>
       <UndoSnackbar
         id={notice?.undoable ? notice.key : undefined}
-        message={notice?.undoable ? notice.message : ""}
-        onUndo={() => void undo()}
-        onClose={() => void dismiss()}
+        message={notice?.undoable ? (message ?? "") : ""}
+        onUndo={() => void current?.undo()}
+        onClose={() => void current?.dismiss()}
         horizontal="center"
         action={
           link && {
             label: link.label,
             onClick: () => {
               // oxlint-disable-next-line typescript/no-floating-promises -- Collections operations report failures in the notice and always resolve.
-              void dismiss();
+              void current?.dismiss();
               router.push(link.href);
             },
           }
@@ -39,9 +43,9 @@ export function CollectionsNotice() {
       />
       <StatusSnackbar
         id={status?.key}
-        message={status?.message ?? ""}
+        message={status ? (message ?? "") : ""}
         severity={status?.severity}
-        onClose={() => void dismiss()}
+        onClose={() => void current?.dismiss()}
         horizontal="center"
       />
     </>
