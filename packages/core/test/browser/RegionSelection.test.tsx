@@ -381,6 +381,19 @@ describe("RegionSelection", () => {
     expect(store.getState().highlights[2]?.id).toBe("chr1:126-175 (3)");
   });
 
+  it("keeps a selection distinct from a highlight added while dragging", async () => {
+    await mount({ selectionMode: "highlight" });
+    await startSelection(45, 95);
+    await act(async () => {
+      store.getState().addHighlight({ id: "chr1:126-175", region: initialRegion, color: "#000" });
+      document.dispatchEvent(new MouseEvent("pointerup", { clientX: 95 }));
+    });
+    expect(store.getState().highlights.map(({ id, region }) => [id, region])).toEqual([
+      ["chr1:126-175", initialRegion],
+      ["chr1:126-175 (2)", { chromosome: "chr1", start: 125, end: 175 }],
+    ]);
+  });
+
   it.each(["pointercancel", "blur"])("cancels on %s", async (action) => {
     await mount();
     await startSelection(30, 80);

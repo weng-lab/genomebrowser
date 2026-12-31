@@ -1,18 +1,24 @@
 import {
-  useCallback,
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
-  type RefObject,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { GenomicRegion } from "../../genome/region";
 import { svgPoint } from "../../modules/utils/svg";
-import type { BrowserSelectionMode, SelectionHighlightStyle } from "../state/browserStore";
+import type {
+  BrowserSelectionMode,
+  BrowserStoreInstance,
+  SelectionHighlightStyle,
+} from "../state/browserStore";
 
 import { createHighlightId } from "./createHighlightId";
 import { useGenomeBrowser, useIsInteractionBlocked } from "../state/browserContextState";
+
+/** Shorter drags, in logical SVG units, are treated as clicks and select nothing. */
+const MIN_SELECTION_WIDTH = 4;
 
 type SelectionContext = {
   region: GenomicRegion;
@@ -22,14 +28,15 @@ type SelectionContext = {
   totalHeight: number;
   highlightStyle: SelectionHighlightStyle;
 };
+type SelectionView = SelectionContext & { mode: BrowserSelectionMode; disabled: boolean };
 type Selection = {
   start: number;
   end: number;
   mode: "zoom" | "highlight";
   pointerId: number;
   context: SelectionContext;
-  requestedModeFrom?: BrowserSelectionMode;
 };
+
 export function RegionSelection({
   svg,
   marginWidth,
@@ -47,111 +54,40 @@ export function RegionSelection({
 }) {
   const disabled = useIsInteractionBlocked();
   const { useBrowserStore } = useGenomeBrowser();
-  const setRegion = useBrowserStore((state) => state.setRegion);
   const mode = useBrowserStore((state) => state.selectionMode);
-  const setSelectionMode = useBrowserStore((state) => state.setSelectionMode);
   const highlightStyle = useBrowserStore((state) => state.selectionHighlight);
-  const addHighlight = useBrowserStore((state) => state.addHighlight);
-  const highlights = useBrowserStore((state) => state.highlights);
-
-  const [selection, setSelection] = useState<Selection | null>(null);
-  const session = useRef<Selection | null>(null);
-  const cleanup = useRef<(() => void) | null>(null);
-  const guide = useRef<SVGLineElement | null>(null);
-  const selectionActive = mode !== "pan" && !disabled;
-  const hasValidDimensions = [marginWidth, trackWidth, totalHeight].every(
-    (value) => Number.isFinite(value) && value > 0,
-  );
-  const context: SelectionContext = {
+  const { selection, start } = useRegionSelection({
+    browserStore: useBrowserStore,
     region,
     svg,
     marginWidth,
     trackWidth,
     totalHeight,
     highlightStyle,
-  };
-  const visibleSelection =
-    selection && isSelectionCurrent(selection, context, mode, disabled) ? selection : null;
-  // Discard obsolete state during render so it cannot return if props change back.
-  if (selection && !visibleSelection) setSelection(null);
-  else if (selection?.requestedModeFrom && selection.mode === mode) {
-    // A ruler drag requests Zoom before the store mode update has rendered.
-    setSelection({ ...selection, requestedModeFrom: undefined });
-  }
-
-  const detach = useCallback(() => {
-    cleanup.current?.();
-    cleanup.current = null;
-    session.current = null;
-  }, []);
-  const cancel = useCallback(() => {
-    detach();
-    setSelection(null);
-  }, [detach]);
-
-  // Native listeners must be gone before a changed context can receive input.
-  useLayoutEffect(() => {
-    if (session.current && !isSelectionCurrent(session.current, context, mode, disabled)) detach();
-    else if (session.current?.requestedModeFrom && session.current.mode === mode)
-      session.current = { ...session.current, requestedModeFrom: undefined };
+    mode,
+    disabled,
   });
-  useLayoutEffect(() => detach, [detach]);
-
-  const startSelection = (event: ReactPointerEvent<SVGGElement>, selectionMode = mode) => {
-    if (disabled || !hasValidDimensions || !svg || event.button !== 0 || event.isPrimary === false)
-      return;
-    if (selectionMode === "pan") return;
-    const point = svgPoint(svg, event.clientX, event.clientY);
-    if (
-      !point ||
-      !Number.isFinite(point.x) ||
-      point.x < marginWidth ||
-      point.x > marginWidth + trackWidth
-    )
-      return;
-    event.preventDefault();
-    event.stopPropagation();
-    cancel();
-    const start = point.x;
-    if (selectionMode !== mode) setSelectionMode(selectionMode);
-    session.current = {
-      start,
-      end: start,
-      mode: selectionMode,
-      pointerId: event.pointerId,
-      context,
-      requestedModeFrom: selectionMode !== mode ? mode : undefined,
-    };
-    setSelection(session.current);
-    cleanup.current = listenForSelection(session, setSelection, cancel, (current) => {
-      const selectedRegion = getSelectedRegion(current, region, marginWidth, trackWidth);
-      if (current.mode === "zoom") setRegion(selectedRegion);
-      else
-        addHighlight({
-          ...highlightStyle,
-          id: createHighlightId(selectedRegion, highlights),
-          region: selectedRegion,
-        });
-    });
-  };
+  const guide = useRef<SVGLineElement | null>(null);
+  const selectionActive = mode !== "pan" && !disabled;
+  const validDimensions = hasValidDimensions({ marginWidth, trackWidth, totalHeight });
 
   return (
     <g
       onPointerDownCapture={(event) => {
         if (mode !== "pan" || !(event.target instanceof Element)) return;
         const target = event.target.closest('[data-genomebrowser-selection-mode="zoom"]');
-        if (target && event.currentTarget.contains(target)) startSelection(event, "zoom");
+        if (target && event.currentTarget.contains(target)) start(event, "zoom");
       }}
     >
       <rect
         fill="transparent"
         pointerEvents="all"
-        width={hasValidDimensions ? trackWidth : 0}
-        height={hasValidDimensions ? totalHeight : 0}
-        x={hasValidDimensions ? marginWidth : 0}
+        width={validDimensions ? trackWidth : 0}
+        height={validDimensions ? totalHeight : 0}
+        x={validDimensions ? marginWidth : 0}
       />
       {children}
-      {selectionActive && hasValidDimensions && (
+      {selectionActive && validDimensions && (
         <g data-track-export-exclude="">
           <rect
             data-selection-overlay=""
@@ -161,7 +97,7 @@ export function RegionSelection({
             fill="transparent"
             pointerEvents="all"
             style={{ cursor: "crosshair", touchAction: "none", userSelect: "none" }}
-            onPointerDown={(event) => startSelection(event)}
+            onPointerDown={(event) => start(event, mode)}
             onPointerMove={(event) => {
               if (!svg || !guide.current) return;
               const point = svgPoint(svg, event.clientX, event.clientY);
@@ -199,7 +135,7 @@ export function RegionSelection({
           />
         </g>
       )}
-      {visibleSelection && <SelectionPreview selection={visibleSelection} />}
+      {selection && <SelectionPreview selection={selection} />}
     </g>
   );
 }
@@ -228,67 +164,170 @@ function SelectionPreview({ selection }: { selection: Selection }) {
   );
 }
 
-function listenForSelection(
-  session: RefObject<Selection | null>,
-  onChange: (selection: Selection) => void,
-  cancel: () => void,
-  onComplete: (selection: Selection) => void,
-) {
-  const move = (event: PointerEvent) => {
-    const current = session.current;
-    if (!current || current.pointerId !== event.pointerId) return;
-    const { svg, marginWidth, trackWidth } = current.context;
-    if (!svg) return;
-    const point = svgPoint(svg, event.clientX, event.clientY);
-    if (!point || !Number.isFinite(point.x)) return;
-    session.current = {
-      ...current,
-      end: Math.max(marginWidth, Math.min(marginWidth + trackWidth, point.x)),
-    };
-    onChange(session.current);
-  };
-  const up = (event: PointerEvent) => {
-    if (session.current?.pointerId !== event.pointerId) return;
-    move(event);
-    const current = session.current;
-    cancel();
-    if (current && Math.abs(current.end - current.start) >= 4) onComplete(current);
-  };
-  const pointerCancel = (event: PointerEvent) => {
-    if (session.current?.pointerId === event.pointerId) cancel();
-  };
-  const keyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") cancel();
-  };
-  document.addEventListener("pointermove", move);
-  document.addEventListener("pointerup", up);
-  document.addEventListener("pointercancel", pointerCancel);
-  document.addEventListener("keydown", keyDown);
-  window.addEventListener("blur", cancel);
-  return () => {
-    document.removeEventListener("pointermove", move);
-    document.removeEventListener("pointerup", up);
-    document.removeEventListener("pointercancel", pointerCancel);
-    document.removeEventListener("keydown", keyDown);
-    window.removeEventListener("blur", cancel);
+type SelectionOptions = SelectionView & { browserStore: BrowserStoreInstance };
+
+/** Owns a zoom or highlight drag from pointer down through its commit or cancellation. */
+function useRegionSelection(options: SelectionOptions) {
+  const latest = useRef(options);
+  // One instance keeps the native listeners and their selection across renders.
+  const [machine] = useState(() => createRegionSelection(latest));
+  // Native listeners must be gone before a changed context can receive input.
+  useLayoutEffect(() => {
+    latest.current = options;
+    machine.cancelIfObsolete();
+  });
+  useLayoutEffect(() => machine.cancel, [machine]);
+  const selection = useSyncExternalStore(
+    machine.subscribe,
+    machine.getSelection,
+    machine.getSelection,
+  );
+  // Until the layout effect cancels an obsolete selection, render must not show it.
+  return {
+    selection: selection && isCurrent(selection, options) ? selection : null,
+    start: machine.start,
   };
 }
 
-function isSelectionCurrent(
-  selection: Selection,
-  context: SelectionContext,
-  mode: BrowserSelectionMode,
-  disabled: boolean,
-) {
+// Private implementation of one browser's region selection. Every input path reads and
+// replaces the same selection here; React subscribes to it for the preview.
+function createRegionSelection(latest: { current: SelectionOptions }) {
+  let selection: Selection | null = null;
+  let detach: (() => void) | null = null;
+  const listeners = new Set<() => void>();
+
+  function set(next: Selection | null) {
+    selection = next;
+    for (const listener of listeners) listener();
+  }
+
+  /** Ends the drag exactly once, removing its native listeners before anything else runs. */
+  function finish() {
+    const active = selection;
+    if (!active) return null;
+    detach?.();
+    detach = null;
+    set(null);
+    return active;
+  }
+
+  function cancel() {
+    finish();
+  }
+
+  function commit(active: Selection) {
+    const { region, marginWidth, trackWidth, highlightStyle } = active.context;
+    const selected = getSelectedRegion(active, region, marginWidth, trackWidth);
+    const state = latest.current.browserStore.getState();
+    if (active.mode === "zoom") state.setRegion(selected);
+    else
+      state.addHighlight({
+        ...highlightStyle,
+        id: createHighlightId(selected, state.highlights),
+        region: selected,
+      });
+  }
+
+  function move(event: PointerEvent) {
+    const active = selection;
+    if (!active || active.pointerId !== event.pointerId) return;
+    const { svg, marginWidth, trackWidth } = active.context;
+    if (!svg) return;
+    const point = svgPoint(svg, event.clientX, event.clientY);
+    if (!point || !Number.isFinite(point.x)) return;
+    set({ ...active, end: Math.max(marginWidth, Math.min(marginWidth + trackWidth, point.x)) });
+  }
+
+  function up(event: PointerEvent) {
+    if (selection?.pointerId !== event.pointerId) return;
+    move(event);
+    const completed = finish();
+    if (completed && Math.abs(completed.end - completed.start) >= MIN_SELECTION_WIDTH)
+      commit(completed);
+  }
+
+  function pointerCancel(event: PointerEvent) {
+    if (selection?.pointerId === event.pointerId) cancel();
+  }
+
+  function keyDown(event: KeyboardEvent) {
+    if (event.key === "Escape") cancel();
+  }
+
+  function listen() {
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+    document.addEventListener("pointercancel", pointerCancel);
+    document.addEventListener("keydown", keyDown);
+    window.addEventListener("blur", cancel);
+    return () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      document.removeEventListener("pointercancel", pointerCancel);
+      document.removeEventListener("keydown", keyDown);
+      window.removeEventListener("blur", cancel);
+    };
+  }
+
+  return {
+    getSelection: () => selection,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    cancel,
+    cancelIfObsolete() {
+      if (selection && !isCurrent(selection, latest.current)) cancel();
+    },
+    /**
+     * Starts a drag in `mode`. A ruler drag requests Zoom from Pan; the store applies that
+     * synchronously, so the new mode renders together with the selection.
+     */
+    start(event: ReactPointerEvent<SVGElement>, mode: BrowserSelectionMode) {
+      const { browserStore, mode: currentMode, disabled, ...context } = latest.current;
+      const { svg, marginWidth, trackWidth } = context;
+      if (disabled || mode === "pan" || !hasValidDimensions(context) || !svg) return;
+      if (event.button !== 0 || event.isPrimary === false) return;
+      const point = svgPoint(svg, event.clientX, event.clientY);
+      if (
+        !point ||
+        !Number.isFinite(point.x) ||
+        point.x < marginWidth ||
+        point.x > marginWidth + trackWidth
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancel();
+      if (mode !== currentMode) browserStore.getState().setSelectionMode(mode);
+      detach = listen();
+      set({ start: point.x, end: point.x, mode, pointerId: event.pointerId, context });
+    },
+  };
+}
+
+/** Whether `selection` still belongs to what `view` renders; any change makes it obsolete. */
+function isCurrent(selection: Selection, view: SelectionView) {
+  const { context } = selection;
   return (
-    !disabled &&
-    (selection.mode === mode || selection.requestedModeFrom === mode) &&
-    selection.context.region === context.region &&
-    selection.context.svg === context.svg &&
-    selection.context.marginWidth === context.marginWidth &&
-    selection.context.trackWidth === context.trackWidth &&
-    selection.context.totalHeight === context.totalHeight &&
-    selection.context.highlightStyle === context.highlightStyle
+    !view.disabled &&
+    selection.mode === view.mode &&
+    context.region === view.region &&
+    context.svg === view.svg &&
+    context.marginWidth === view.marginWidth &&
+    context.trackWidth === view.trackWidth &&
+    context.totalHeight === view.totalHeight &&
+    context.highlightStyle === view.highlightStyle
+  );
+}
+
+function hasValidDimensions(
+  dimensions: Pick<SelectionContext, "marginWidth" | "trackWidth" | "totalHeight">,
+) {
+  return [dimensions.marginWidth, dimensions.trackWidth, dimensions.totalHeight].every(
+    (value) => Number.isFinite(value) && value > 0,
   );
 }
 
