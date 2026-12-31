@@ -22,9 +22,22 @@ export const metadataValueInputSchema = z.union([
  * Fields an agent sets. Refining the whole record, not each key, keeps the message: zod reports
  * a failed key only as an invalid key. Removing a field with a built-in name stays allowed.
  */
-export const metadataSetInputSchema = z
+const metadataFields = z
   .record(metadataFieldInputSchema, metadataValueInputSchema)
   .refine(
     (fields) => !builtInTrackFields.some((field) => Object.hasOwn(fields, field)),
     `${new Intl.ListFormat("en-US").format(builtInTrackFields)} name a track's built-in values; use another field name`,
   );
+
+// Zod skips __proto__ when building a record, so check the raw fields first.
+export const metadataSetInputSchema = z.preprocess((fields, ctx) => {
+  if (fields !== null && typeof fields === "object" && Object.hasOwn(fields, "__proto__")) {
+    ctx.addIssue({
+      code: "custom",
+      message: `A field can't be named "__proto__". Choose another name.`,
+      params: { reportToAgent: true },
+    });
+    return z.NEVER;
+  }
+  return fields;
+}, metadataFields);
