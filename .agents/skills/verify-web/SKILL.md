@@ -51,7 +51,9 @@ Isolation rules:
 
 - Always connect through `localhost`, never `127.0.0.1` — Clerk rejects `127.0.0.1` request URLs.
 - `launch` refuses to start if the chosen port is already occupied. Do not double-drive a user's running `pnpm dev` server.
-- Next.js holds `apps/web/.next/dev/lock` per checkout, so only one `next dev` process can run in the same checkout at a time. Run verification serially in one checkout, or use a separate worktree.
+- Use the current checkout for a single task. When starting independent tasks in parallel, give each its own Git worktree.
+- If `next dev` is already running in this checkout, leave it running. Next.js locks the checkout even on a different port. Verify in a temporary worktree with the changes under test, including uncommitted and untracked files. Use a free port. Copy `apps/web/.env.local` only for `--live` and never print or commit it.
+- Run `cleanup` in the same worktree, then remove any temporary worktree you created for verification.
 - `verify-web.mjs` always runs `playwright cli` with `--browser=chromium` and `cwd: /tmp/gb-verify-<runId>/` so `.playwright-cli/` stays out of the git worktree and is removed on `cleanup`.
 - Only `--live` reuses the local `genomebrowser` Postgres database, isolated by user identity (`verify-web+clerk_test@example.com`). `launch` records any pre-existing sessions for that user so `cleanup` deletes only sessions created during the run.
 - `launch --live` applies pending migrations to that database, and nothing undoes them. When the branch adds or changes a migration in `apps/web/drizzle/`, [make a copy of the database](../../../apps/web/README.md#try-a-migration-locally) and set `DATABASE_URL` to the copy on the `launch` command. Delete the copy after `cleanup`.
