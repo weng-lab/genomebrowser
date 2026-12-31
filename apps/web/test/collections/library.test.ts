@@ -163,6 +163,23 @@ describe("Library", () => {
     );
   });
 
+  it("offers only mouse RepeatMasker in mm10 Repeat Annotations", async () => {
+    const repeats = await readLibraryCollection("ucsc-assembly-repeats-mm10");
+    expect(repeats.tracks.map(({ entry }) => entry)).toMatchObject([
+      {
+        type: "repeatmasker",
+        base: { title: "RepeatMasker" },
+        config: {
+          view: "standard",
+          sources: {
+            standard: "https://users.wenglab.org/niship/mm10_ucsc_std_rmsk.bb",
+            joined: "https://users.wenglab.org/niship/mm10_rmsk.bb",
+          },
+        },
+      },
+    ]);
+  });
+
   it("offers Conservation as an hg38 set and Layered H3K27ac as one Library track", async () => {
     const ids = ["cons100way", "wgEncodeReg4MarkH3k27ac"];
     expect(libraryCollections("hg38").filter(({ id }) => ids.includes(id))).toMatchObject([

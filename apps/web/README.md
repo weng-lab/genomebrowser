@@ -60,7 +60,9 @@ Open **Tracks** › **Library** › **Gene Annotations** › **GENCODE**. For hg
 
 ## UCSC repeat annotations
 
-In an hg38 session, open **Tracks** › **Library** › **Repeats and Genome Quality**. **Repeat Annotations** contains Simple Repeats, Segmental Duplications, and RepeatMasker. RepeatMasker’s **Annotation view** setting switches between Standard annotations and Joined repeats. Add the gaps track from **Assembly Gaps**. Select an interval for its annotation details. The tracks use predefined [BigBeds converted from UCSC hg38 tables](../../tools/ucsc-annotations-to-bigbed/README.md).
+In an hg38 or mm10 session, open **Tracks** › **Library** › **Repeats and Genome Quality** › **Repeat Annotations**. Choose **RepeatMasker** and use **Annotation view** in its settings to switch between **Standard annotations** and **Joined repeats**. The mm10 track uses the [UCSC mouse RepeatMasker tables](https://hgdownload.soe.ucsc.edu/goldenPath/mm10/database/).
+
+For hg38, **Repeat Annotations** also contains Simple Repeats and Segmental Duplications. Add the gaps track from **Assembly Gaps**. Select an interval for its annotation details. These tracks use predefined [BigBeds converted from UCSC hg38 tables](../../tools/ucsc-annotations-to-bigbed/README.md).
 
 ## HGNC
 

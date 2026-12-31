@@ -224,6 +224,14 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         load: () => import("./library/ucsc-assembly-repeats.json"),
       },
       {
+        id: "ucsc-assembly-repeats-mm10",
+        assembly: "mm10",
+        name: "Repeat Annotations",
+        description: "UCSC mm10 RepeatMasker standard annotations and joined repeats.",
+        trackCount: 1,
+        load: () => import("./library/ucsc-assembly-repeats-mm10.json"),
+      },
+      {
         id: "problematic",
         assembly: "hg38",
         name: "Problematic Regions",

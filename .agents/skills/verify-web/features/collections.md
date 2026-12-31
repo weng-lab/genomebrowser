@@ -19,4 +19,7 @@ Open **Collections** in the rail to browse the **Tracks and collections** tree. 
 
 ## Live data
 
+In an mm10 session, use `--live` and open **Add tracks** → **Library** → **Repeats and Genome Quality** → **Repeat Annotations**. Add **RepeatMasker** and go to `chr1:2,997,001-3,010,000`. Hover over **L1MdFanc_I** near `chr1:3,000,001` in **Standard annotations**. In track settings, switch **Annotation view** to **Joined repeats**. Check that the three aligned fragments appear together and the tooltip reports 11.3% divergence. Reload and check that the session still shows **Joined repeats**.
+
+
 Use `--live` to inspect real Library rendering. In hg38 try **Gene Annotations** → **MANE** around `chr1:45,320,001-45,370,000` for MUTYH. Add all tracks in **NCBI RefSeq** or **Problematic Regions** to check the resulting set, labels and bracket. Look for duplicates if one member was already in the session.
