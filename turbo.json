@@ -95,7 +95,6 @@
       "inputs": [
         "lint/**",
         ".agents/skills/github-contribution/scripts/**",
-        ".agents/skills/verify-web/scripts/**",
         ".oxlintrc.json",
         "package.json",
         "pnpm-workspace.yaml",

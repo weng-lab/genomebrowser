@@ -33,7 +33,7 @@
     "lint:hosts": "node lint/url-hosts.mjs",
     "lint:deps": "node lint/workspace-deps.mjs",
     "lint:media": "node lint/media-files.mjs",
-    "lint:policy": "node --test lint/policy.test.mjs .agents/skills/github-contribution/scripts/detect-attribution.test.mjs .agents/skills/verify-web/scripts/worktree.test.mjs"
+    "lint:policy": "node --test lint/policy.test.mjs .agents/skills/github-contribution/scripts/detect-attribution.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "catalog:",
