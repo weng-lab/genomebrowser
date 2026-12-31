@@ -76,10 +76,9 @@ const panelHotkeys = {
 
 /** The title row's heading, the workspace's, and its actions: the workspace's, then the page's. */
 function useWorkspaceTitle(pageActions: ReactNode) {
-  const { heading, actions, banner } = useContext(WorkspaceTitleContext);
+  const { heading, actions } = useContext(WorkspaceTitleContext);
   return {
     heading,
-    banner,
     actions: (actions || pageActions) && (
       <>
         {actions}
@@ -112,7 +111,7 @@ export function WorkspacePage({
   surface = "tinted",
   children,
 }: WorkspacePageProps) {
-  const { heading, actions, banner } = useWorkspaceTitle(pageActions);
+  const { heading, actions } = useWorkspaceTitle(pageActions);
   const leftOpen = usePanelState((state) => state.leftOpen);
   const shownLeftId = useShownLeftPanel();
   const toggle = usePanelState((state) => state.toggle);
@@ -204,7 +203,6 @@ export function WorkspacePage({
             clearRightToggle={main !== undefined && !tabs.visible}
             animate={transitionEnabled}
           />
-          {banner}
           <Box
             component="main"
             sx={{

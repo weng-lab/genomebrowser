@@ -60,7 +60,7 @@ export const tokens = {
   },
   /** Corner radii in MUI's 4px spacing units, derived from one scale across the app. */
   radius: {
-    /** Toolbar cards, toggle buttons, snackbars, compact rows (6px). */
+    /** Toolbar cards, toggle buttons, compact rows (6px). */
     control: 1.5,
     /** Buttons, inputs, form cards, alerts, outlined boxes (8px). */
     button: 2,

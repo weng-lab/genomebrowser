@@ -155,18 +155,6 @@ export const theme = createTheme({
         option: { "& .MuiTypography-root + .MuiTypography-root": { marginTop: 6 } },
       },
     },
-    // Snackbars, such as Undo after a deletion, are near-black with a light blue action, which
-    // stays readable on them where the navy primary would not.
-    MuiSnackbarContent: {
-      styleOverrides: {
-        root: ({ theme }) => ({
-          backgroundColor: theme.palette.text.primary,
-          color: theme.palette.primary.contrastText,
-          borderRadius: controlRadius(theme),
-        }),
-        action: ({ theme }) => ({ "& .MuiButton-root": { color: theme.palette.secondary.main } }),
-      },
-    },
     // Data grids sit on the page, so their rows and header take the page's white rather than the
     // paper color, and column dividers use the divider color, which the grid would otherwise
     // lighten almost to white.

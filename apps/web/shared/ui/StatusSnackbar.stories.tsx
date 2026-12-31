@@ -1,19 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
+import { NotificationStack } from "./NotificationStack";
 import { Button } from "./Button";
 import { StatusSnackbar, type StatusSeverity } from "./StatusSnackbar";
 
-function StatusSnackbarExample({
-  severity = "info",
-  horizontal,
-}: {
-  severity?: StatusSeverity;
-  horizontal?: "left" | "center";
-}) {
+function StatusSnackbarExample({ severity = "info" }: { severity?: StatusSeverity }) {
   const [shown, setShown] = useState<number>();
   const count = useRef(0);
   return (
-    <>
+    <NotificationStack>
       <Button
         variant="secondary"
         onClick={() => {
@@ -32,9 +27,8 @@ function StatusSnackbarExample({
         }
         severity={severity}
         onClose={() => setShown(undefined)}
-        horizontal={horizontal}
       />
-    </>
+    </NotificationStack>
   );
 }
 
@@ -50,8 +44,4 @@ export const Default: Story = {};
 
 export const Failure: Story = {
   args: { severity: "error" },
-};
-
-export const Centered: Story = {
-  args: { horizontal: "center" },
 };

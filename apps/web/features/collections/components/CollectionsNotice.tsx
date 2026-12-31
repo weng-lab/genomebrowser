@@ -6,10 +6,8 @@ import { UndoSnackbar } from "../../../shared/ui/UndoSnackbar";
 import { useCollections } from "../CollectionsProvider";
 
 /**
- * What the latest collections operation did, or what was added to the session, at the bottom
- * center: one message at a time, clear of the browser's left panel and its buttons. Deletions,
- * changes to a collection, and adds to the session offer Undo; a deletion goes through once its
- * offer ends. A notice with a link, such as Open after an add, ends when the link is followed.
+ * Collection changes and adds to the session can offer Undo. Only the latest offer
+ * applies. A notice with a link ends when the link is followed.
  */
 export function CollectionsNotice() {
   const notice = useCollections((state) => state.notice);
@@ -25,7 +23,6 @@ export function CollectionsNotice() {
         message={notice?.undoable ? notice.message : ""}
         onUndo={() => void undo()}
         onClose={() => void dismiss()}
-        horizontal="center"
         action={
           link && {
             label: link.label,
@@ -42,7 +39,6 @@ export function CollectionsNotice() {
         message={status?.message ?? ""}
         severity={status?.severity}
         onClose={() => void dismiss()}
-        horizontal="center"
       />
     </>
   );
