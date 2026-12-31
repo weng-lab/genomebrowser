@@ -4,6 +4,7 @@ Open **Collections** in the rail to browse the **Tracks and collections** tree. 
 
 ## What to check
 
+- In Storybook, open **Feedback → Notifications**. Choose **Show error with details** and expand **Details**. Move away and check that the line stays paused until you collapse the details. **Show information** has no disclosure.
 - Create two collections in quick succession. Their notifications stack at the bottom right. Hover one or tab to its dismiss button. Its countdown line pauses while the other card expires. Move away or tab out to resume. Switch to Settings while a notification is visible. It should keep counting down there. Check that dismissing an older notification leaves the newer one in place.
 - Check that Add tracks cards match the Collections icons (inbox for My custom tracks, star for Default tracks, layers for other collections, outlined when empty).
 - Narrow the **Selection** toolbar until the action labels collapse to icons. Hover or focus an icon to see its name immediately. Only the hovered icon should show a tooltip, including disabled actions, and clicking should dismiss it.

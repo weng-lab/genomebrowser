@@ -7,8 +7,14 @@ function Example() {
   return (
     <>
       <Button onClick={() => notify.info("Added 2 tracks")}>Show information</Button>
-      <Button onClick={() => notify.error("Couldn’t add the tracks. Try again.")}>
-        Show error
+      <Button
+        onClick={() =>
+          notify.error("Couldn’t add the tracks.", {
+            details: "The file server didn’t respond. Check the track URLs and try again.",
+          })
+        }
+      >
+        Show error with details
       </Button>
     </>
   );

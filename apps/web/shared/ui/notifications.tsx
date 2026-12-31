@@ -1,6 +1,7 @@
 "use client";
 
 import Close from "@mui/icons-material/Close";
+import ExpandMore from "@mui/icons-material/ExpandMore";
 import ErrorOutline from "@mui/icons-material/ErrorOutline";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import Box from "@mui/material/Box";
@@ -14,7 +15,12 @@ import { theme } from "./theme";
 import { IconButton } from "./IconButton";
 import { tokens } from "./tokens";
 
-type Notice = { id: number; severity: "info" | "error"; message: string };
+type NotificationOptions = {
+  /** User-facing text behind a collapsed disclosure. Line breaks are preserved. */
+  details?: string;
+};
+
+type Notice = NotificationOptions & { id: number; severity: "info" | "error"; message: string };
 
 function createNotifications() {
   const notices = createStore<Notice[]>(() => []);
@@ -22,17 +28,20 @@ function createNotifications() {
   function dismiss(id: number) {
     notices.setState((current) => current.filter((item) => item.id !== id), true);
   }
-  function show(severity: Notice["severity"], message: string) {
+  function show(severity: Notice["severity"], message: string, options?: NotificationOptions) {
     const id = nextId++;
-    notices.setState((current) => [...current, { id, severity, message }], true);
+    notices.setState(
+      (current) => [...current, { id, severity, message, details: options?.details }],
+      true,
+    );
     return () => dismiss(id);
   }
   return {
     notices,
     dismiss,
     notify: {
-      info: (message: string) => show("info", message),
-      error: (message: string) => show("error", message),
+      info: (message: string, options?: NotificationOptions) => show("info", message, options),
+      error: (message: string, options?: NotificationOptions) => show("error", message, options),
     },
   };
 }
@@ -95,13 +104,8 @@ export function NotificationProvider({
 /** Only the stack subscribes. Reporting a message doesn't render the calling component. */
 function Messages({ service }: { service: ReturnType<typeof createNotifications> }) {
   const notices = useStore(service.notices);
-  return notices.map(({ id, severity, message }) => (
-    <Notification
-      key={id}
-      severity={severity}
-      message={message}
-      onClose={() => service.dismiss(id)}
-    />
+  return notices.map(({ id, ...notice }) => (
+    <Notification key={id} {...notice} onClose={() => service.dismiss(id)} />
   ));
 }
 
@@ -110,7 +114,7 @@ const countdown = keyframes`
   to { transform: scaleX(0); }
 `;
 
-type NotificationProps = {
+type NotificationProps = NotificationOptions & {
   message: string;
   severity?: "info" | "error";
   actions?: ReactNode;
@@ -122,6 +126,7 @@ type NotificationProps = {
 /** Key by event. The countdown itself dismisses the card so pause and expiry stay in sync. */
 export function Notification({
   message,
+  details,
   severity = "info",
   actions,
   duration = severity === "error" ? 8000 : 4000,
@@ -162,7 +167,7 @@ export function Notification({
         borderRadius: tokens.radius.button,
         boxShadow: 2,
         typography: "body2",
-        "&:hover > [data-countdown], &:has(:focus-visible) > [data-countdown]": {
+        "&:hover > [data-countdown], &:has(:focus-visible, details[open]) > [data-countdown]": {
           animationPlayState: "paused",
         },
       }}
@@ -170,6 +175,35 @@ export function Notification({
       <Icon fontSize="small" sx={{ color }} />
       <Box sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
         {message}
+        {details?.trim() && (
+          <Box component="details" sx={{ mt: 0.5, "&[open] svg": { transform: "rotate(180deg)" } }}>
+            <Box
+              component="summary"
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                width: "fit-content",
+                cursor: "pointer",
+                color: "primary.main",
+                fontWeight: "fontWeightMedium",
+                "&::-webkit-details-marker": { display: "none" },
+              }}
+            >
+              Details <ExpandMore fontSize="small" />
+            </Box>
+            <Box
+              sx={{
+                mt: 0.5,
+                maxHeight: "min(12em, 35dvh)",
+                overflowY: "auto",
+                whiteSpace: "pre-wrap",
+                color: "text.secondary",
+              }}
+            >
+              {details}
+            </Box>
+          </Box>
+        )}
         {actions && (
           <Box sx={{ display: "flex", flexWrap: "wrap", mt: 0.5, ml: -1.5 }}>{actions}</Box>
         )}
