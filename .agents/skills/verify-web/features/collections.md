@@ -4,8 +4,8 @@ Open **Collections** in the rail to browse the **Tracks and collections** tree. 
 
 ## What to check
 
-- Switch **Assembly** above the tree between Human (GRCh38/hg38) and Mouse (GRCm38/mm10). Check the **Assembly** column in My collections, Library and their track tables. Open a collection link in the other assembly and reload. Its assembly should stay selected and the page should explain why those tracks cannot be added to the open session.
-- In **Add tracks**, check each track's assembly label in both tabs. With a session open the panel follows its assembly. With no session open use the assembly selector to browse either catalog.
+- Switch **Assembly** above the tree between Human (GRCh38/hg38) and Mouse (GRCm38/mm10). Check the **Assembly** column in My collections, Library and their track tables. Use **Manage columns** to hide and show it in a track table. Older metadata named Assembly appears as **Assembly (metadata)** and can be renamed. Open a collection link in the other assembly and reload. Its assembly should stay selected and the page should explain why those tracks cannot be added to the open session.
+- In **Add tracks**, check the assembly in both tabs. With a session open the panel shows the assembly once above the search field. With no session open use the assembly selector to browse either catalog.
 - Expand **Library** → **Gene Annotations** → **GENCODE**. The hg38 releases are v50, v49, v48, v47, v46, v40 and v29. For mm10 expand vM25. Each release offers Basic and Comprehensive. Use `--live` to add a track and check the saved view after reload.
 
 - Check that Add tracks cards match the Collections icons (inbox for My custom tracks, star for Default tracks, layers for other collections, outlined when empty).
@@ -15,11 +15,10 @@ Open **Collections** in the rail to browse the **Tracks and collections** tree. 
 - Use the **In session** column, the selection bar or an **Add tracks** card. Compare adding a track, removing it, undoing, and switching versions of one file. A collection edit can leave a different version in the session. Check both versions after reload before deciding which to keep.
 - Double click a cell or expand a row. Change the file, track type, metadata or display settings. Check edits made just before leaving. When a change is refused, look for **Not saved**, retry or revert, and confirm that navigating away warns about the draft.
 - Select multiple tracks and change a shared setting. Try grouping from a column menu, a filtered sort, dragging rows, and saving the visible order. Change a metadata field's name and check its values in the other rows. Watch for stale selection or focus jumping as rows move.
-- Removing a track and deleting a collection both offer **Undo**. **Recently deleted** at `/collections/trash` offers **Restore** or **Delete forever**. Check recovered contents after reload. Existing session copies survive deleting the source collection.
+- Removing a track and deleting a collection both offer **Undo**. **Recently deleted** at `/collections/trash` offers **Restore** or **Delete forever**. Check recovered contents after reload. Existing session copies survive deleting the source collection. Open an mm10 collection from Add tracks with no session. Delete it, check that My collections stays on mm10, and use Undo to reopen it. Reload a direct link and check the same collection opens.
 
 ## Live data
 
 In an mm10 session, use `--live` and open **Add tracks** → **Library** → **Repeats and Genome Quality** → **Repeat Annotations**. Add **RepeatMasker** and go to `chr1:2,997,001-3,010,000`. Hover over **L1MdFanc_I** near `chr1:3,000,001` in **Standard annotations**. In track settings, switch **Annotation view** to **Joined repeats**. Check that the three aligned fragments appear together and the tooltip reports 11.3% divergence. Reload and check that the session still shows **Joined repeats**.
-
 
 Use `--live` to inspect real Library rendering. In hg38 try **Gene Annotations** → **MANE** around `chr1:45,320,001-45,370,000` for MUTYH. Add all tracks in **NCBI RefSeq** or **Problematic Regions** to check the resulting set, labels and bracket. Look for duplicates if one member was already in the session.

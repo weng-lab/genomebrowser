@@ -18,7 +18,8 @@ import { z } from "zod";
 import type { Identity } from "../../account/server/identity";
 import { maxSessionTracks } from "../../browser/limits";
 import { upgradePreviewBigWig } from "../../browser/snapshot";
-import { startingDefaultTracks } from "../defaultTracks";
+import { assemblyDefinition, type AssemblyDefinition } from "../../browser/assemblyDefinitions";
+import { entryFromTrack } from "../trackEntry";
 import {
   CollectionsError,
   addTracksInputSchema,
@@ -384,7 +385,8 @@ export function createCollections({
    * `touch`, so `updatedAt` equals `createdAt` until a change. They're exempt from the account's
    * limits, or an account at one could never get them, and couldn't list its collections.
    */
-  async function makeBuiltIns(owner: string, assembly: string) {
+  async function makeBuiltIns(owner: string, definition: AssemblyDefinition) {
+    const assembly = definition.assembly.id;
     await db.transaction(async (tx) => {
       await lockOwner(tx, owner);
       // An app version from before Default tracks, sharing the database, can delete it, so this
@@ -421,7 +423,7 @@ export function createCollections({
         await insertTracks(
           tx,
           defaultTracks.id,
-          startingDefaultTracks[assembly].map((entry) => ({ entry })),
+          definition.defaultTracks.map((track) => ({ entry: entryFromTrack(track) })),
         );
     });
   }
@@ -492,11 +494,12 @@ export function createCollections({
       const listed = await listCollections(owner, assembly);
       // Only for assemblies the app supports, as a request can name any and these count toward no
       // limit. Locks only when one is missing, so other listings stay cheap.
+      const definition = assemblyDefinition(assembly);
       const complete =
-        !Object.hasOwn(startingDefaultTracks, assembly) ||
+        !definition ||
         builtInSchema.options.every((each) => listed.some(({ builtIn }) => builtIn === each));
       if (complete) return { collections: listed };
-      await makeBuiltIns(owner, assembly);
+      await makeBuiltIns(owner, definition);
       return { collections: await listCollections(owner, assembly) };
     },
 

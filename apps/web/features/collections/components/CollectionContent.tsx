@@ -81,7 +81,7 @@ export function CollectionContent({ view, onSelect, session, initialSearch = "" 
   const apiRef = useGridApiRef();
   const [panelAnchor, setPanelAnchor] = useState<HTMLElement | null>(null);
 
-  useEffect(() => void load(), [load]);
+  useEffect(() => void load({ joinInFlight: true }), [load]);
   // A Library collection's tracks load when it is first shown.
   const libraryId = view.kind === "libraryCollection" ? view.id : undefined;
   useEffect(() => {

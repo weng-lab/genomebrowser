@@ -277,10 +277,17 @@ it("opens grouped by the collection's grouping, and a group's checkbox selects i
   expect(checkbox("GENCODE (2)").checked).toBe(false);
 });
 
+it("distinguishes a saved Assembly metadata field from the collection assembly", () => {
+  renderGrid([track("old", { Assembly: "legacy value" })]);
+  expect(headers()).toEqual(["Name", "Assembly", "Track type", "File type", "Assembly (metadata)"]);
+  expect(row("old").textContent).toContain("hg38");
+  expect(row("old").textContent).toContain("legacy value");
+});
+
 it("keeps grouped columns hidden, out of the Columns panel, until nothing groups by them", () => {
   renderGrid(uneven, { grouping: ["Source"] });
   chooseFromColumnMenu("Assay", "Manage columns");
-  expect(panelColumns()).toEqual(["Track type", "File type", "Assay"]);
+  expect(panelColumns()).toEqual(["Assembly", "Track type", "File type", "Assay"]);
   act(() => {
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   });
@@ -288,7 +295,7 @@ it("keeps grouped columns hidden, out of the Columns panel, until nothing groups
   chooseFromColumnMenu("Name", "Stop grouping by Source");
   expect(headers()).toEqual(["Name", "Assembly", "Track type", "File type", "Source", "Assay"]);
   chooseFromColumnMenu("Assay", "Manage columns");
-  expect(panelColumns()).toEqual(["Track type", "File type", "Source", "Assay"]);
+  expect(panelColumns()).toEqual(["Assembly", "Track type", "File type", "Source", "Assay"]);
 });
 
 it("shows the former short-label column after ungrouping and keeps the column the user hid", () => {

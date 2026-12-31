@@ -90,7 +90,7 @@ function parseTrackLine(text: string): ParsedLine {
   if (url && !parseUrl(url)) return `bigDataUrl "${url}" is not an absolute HTTP or HTTPS URL.`;
   const request: TrackRequest = { ...(url && { url }), ...(files && { files }) };
 
-  const assembly = settings.get("db");
+  const assembly = settings.get("db")?.toLowerCase();
   if (!assembly || !assemblyDefinition(assembly))
     return `Each track line needs db= followed by a supported assembly (${assemblyIds}).`;
 

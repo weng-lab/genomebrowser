@@ -22,12 +22,7 @@ const maxUploadBytes = 1_000_000;
  * lines (`parseCustomTracks`).
  */
 export function readTracks(text: string): TrackReading {
-  const first = firstLine(text);
-  const table =
-    first !== undefined &&
-    !isUcscLine(first) &&
-    (first.includes("\t") || /^(url|assembly)$/i.test(first.trim()));
-  if (!table) return { ok: true, ...parseCustomTracks(text), unit: "Line" };
+  if (!isTable(text)) return { ok: true, ...parseCustomTracks(text), unit: "Line" };
   const read = readTrackTable(parseDelimited(text, "\t"));
   return read.ok ? { ...read, unit: "Row" } : read;
 }
@@ -118,7 +113,21 @@ function cellText(value: CellValue | null) {
   return value;
 }
 
-const firstLine = (text: string) => text.split(/\r\n|\n|\r/).find((line) => line.trim() !== "");
+/** Show the assembly picker while typing, without parsing the input until Review. */
+export function hasBareTrackUrls(text: string): boolean {
+  return !isTable(text) && /^[^\S\r\n]*https?:\/\//im.test(text);
+}
+
+function isTable(text: string): boolean {
+  const first = firstLine(text);
+  return (
+    first !== undefined &&
+    !isUcscLine(first) &&
+    (first.includes("\t") || /^(url|assembly)$/i.test(first.trim()))
+  );
+}
+
+const firstLine = (text: string) => /^[^\S\r\n]*\S[^\r\n]*/m.exec(text)?.[0];
 
 // UCSC custom track text starts its lines with these, and a table can't be read from them.
 const isUcscLine = (line: string) => /^\s*(?:#|(?:track|browser)(?:\s|$))/.test(line);

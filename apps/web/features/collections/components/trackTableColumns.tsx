@@ -43,7 +43,13 @@ import {
   urlTrackTypeLabels,
   type UrlTrackType,
 } from "../../browser/urlTrackTypes";
-import type { FieldKind, RowStatus, TableField, TrackTableRow } from "../tableRows";
+import {
+  metadataLabel,
+  type FieldKind,
+  type RowStatus,
+  type TableField,
+  type TrackTableRow,
+} from "../tableRows";
 import { listedValues } from "../views";
 import type { ChannelChoice, ColorChoice } from "./TrackEditControls";
 
@@ -342,7 +348,7 @@ function fieldColumnDef(
   const value = ({ metadata }: Partial<TrackTableRow>) => metadata?.[name] ?? undefined;
   const column: GridColDef<TrackTableRow> = {
     field: fieldColumn(name),
-    headerName: name,
+    headerName: metadataLabel(name),
     flex: 1,
     minWidth: 130,
     editable,
@@ -353,7 +359,7 @@ function fieldColumnDef(
       ...row,
       metadata: { ...row.metadata, [name]: value as TrackMetadata[string] },
     }),
-    renderHeader: headerLabel(fieldIcons[values ? "category" : kind], name),
+    renderHeader: headerLabel(fieldIcons[values ? "category" : kind], metadataLabel(name)),
     renderCell: ofTrack((params) => <EditableCell params={params} />),
   };
   if (kind === "number")
@@ -500,7 +506,7 @@ export function tableColumns(options: ColumnOptions): GridColDef<TrackTableRow>[
       renderHeader: headerLabel(Title, "Name"),
       renderCell: ofTrack((params) => <NameCell params={params} status={status} />),
     },
-    { field: "assembly", headerName: "Assembly", width: 115, groupable: false, hideable: false },
+    { field: "assembly", headerName: "Assembly", width: 115, groupable: false },
     ...(status ? [statusColumn] : []),
     ...(session ? [session] : []),
     typeColumn(rows, editable),
