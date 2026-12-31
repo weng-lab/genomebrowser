@@ -2,7 +2,7 @@
 
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { CheckboxField } from "../../../shared/ui/CheckboxField";
 import { ColorDot } from "../../../shared/ui/ColorDot";
@@ -10,9 +10,10 @@ import { InlineAlert } from "../../../shared/ui/InlineAlert";
 import { ModalDialogLayout } from "../../../shared/ui/ModalDialog";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
-import type { ResolvedTrack } from "../../browser/urlTracks";
+import type { ImportedTrack } from "../uploadRows";
 import { urlTrackTypeLabels } from "../../browser/urlTrackTypes";
-import { useCollections } from "../CollectionsProvider";
+import { useCollectionDestinations, useCollections } from "../CollectionsProvider";
+import type { CollectionsState } from "../collectionsStore";
 import {
   collectionNameSchema,
   maxTracksPerRequest,
@@ -24,6 +25,7 @@ import { useSessionTracks, type AddPlan, type OpenSession } from "../sessionTrac
 import { entryFromTrack } from "../trackEntry";
 import { trackFile } from "../trackFile";
 import { trackRow } from "../views";
+import { planLoad } from "../loadTracks";
 
 /**
  * Where added tracks go unless the user chooses otherwise: the open session, as from the Tracks
@@ -108,7 +110,7 @@ function NoteText({ note }: { note: Note }) {
 }
 
 /** The tracks about to be added, each with its color and type. */
-function TrackList({ tracks }: { tracks: readonly ResolvedTrack[] }) {
+function TrackList({ tracks }: { tracks: readonly ImportedTrack[] }) {
   return (
     <Box
       component="ul"
@@ -123,7 +125,7 @@ function TrackList({ tracks }: { tracks: readonly ResolvedTrack[] }) {
         borderRadius: 1,
       }}
     >
-      {tracks.map(({ track, added }) => (
+      {tracks.map(({ track, added, assembly }) => (
         <Box
           component="li"
           key={added.id}
@@ -142,7 +144,7 @@ function TrackList({ tracks }: { tracks: readonly ResolvedTrack[] }) {
             {added.title}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {urlTrackTypeLabels[added.type]}
+            {assembly} · {urlTrackTypeLabels[added.type]}
           </Typography>
         </Box>
       ))}
@@ -151,7 +153,7 @@ function TrackList({ tracks }: { tracks: readonly ResolvedTrack[] }) {
 }
 
 type AddTracksDestinationProps = {
-  tracks: ResolvedTrack[];
+  tracks: ImportedTrack[];
   /** Rows not ready, which aren't added. */
   left: number;
   target: AddTracksTarget;
@@ -165,30 +167,37 @@ type AddTracksDestinationProps = {
  * The collection chosen for the tracks, which starts as the target's, or My custom tracks:
  * what it has room for and leaves out, and saving to it.
  */
-function useCollectionChoice(target: AddTracksTarget, entries: readonly TrackEntry[]) {
-  const collections = useCollections((state) => state.collections);
-  const addTracks = useCollections((state) => state.addTracks);
-  const createCollection = useCollections((state) => state.createCollection);
-  const [chosen, setChoice] = useState(target.kind === "collection" ? target.id : undefined);
+type Choice = { id?: string; name?: string; wanted?: boolean };
+
+function collectionChoice(
+  state: CollectionsState,
+  entries: readonly TrackEntry[],
+  selected: Choice,
+  change: (selection: Choice) => void,
+) {
+  const { collections, addTracks, createCollection, assembly } = state;
+  const chosen = selected.id;
   // The collections can load, or gain or lose the one chosen, while this step is open.
   const offered = chosen === newCollection || collections.some(({ id }) => id === chosen);
   const choice =
     chosen !== undefined && offered
       ? chosen
       : (collections.find(({ builtIn }) => builtIn === "customTracks")?.id ?? newCollection);
-  const [newName, setNewName] = useState("");
+  const newName = selected.name ?? "";
   const collection = collections.find(({ id }) => id === choice);
   const name = collection?.name ?? "the new collection";
   const fresh = newEntries(entries, collection);
   const named = collectionNameSchema.safeParse(newName);
   return {
+    assembly,
     choice,
-    setChoice,
+    setChoice: (id: string) => change({ ...selected, id }),
     newName,
-    setNewName,
+    setNewName: (name: string) => change({ ...selected, name }),
     name,
     /** How many of the tracks it doesn't have yet. */
     fresh: fresh.length,
+    files: new Set(fresh),
     options: [
       ...collections.map(({ id, name }) => ({ value: id, label: name })),
       { value: newCollection, label: "New collection…", divider: true },
@@ -252,13 +261,15 @@ function CollectionChoice({
   busy,
   picked,
   note,
+  multiple,
   onChange,
 }: {
   checked: boolean;
   available: boolean;
   signedOut: boolean;
   busy: boolean;
-  picked: ReturnType<typeof useCollectionChoice>;
+  picked: ReturnType<typeof collectionChoice>;
+  multiple: boolean;
   note: Note;
   onChange: (checked: boolean) => void;
 }) {
@@ -266,7 +277,9 @@ function CollectionChoice({
     <>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
         <CheckboxField
-          label="Save to a collection"
+          label={
+            multiple ? `Save ${picked.assembly} tracks to a collection` : "Save to a collection"
+          }
           checked={checked}
           disabled={!available || busy}
           onChange={onChange}
@@ -317,16 +330,20 @@ function sessionUnavailable(session: OpenSession | undefined, locked: boolean | 
 function useSessionChoice(
   session: OpenSession | undefined,
   target: AddTracksTarget,
-  tracks: readonly ResolvedTrack[],
+  tracks: readonly ImportedTrack[],
   entries: readonly TrackEntry[],
   offerOpen: boolean,
 ) {
   const sessionTracks = useSessionTracks(session, false, { offerOpen, everyCopy: true });
   const [wanted, setWanted] = useState(target.kind === "session");
-  const rows = tracks.map(({ track }, index) =>
-    trackRow({ id: track.base.id, entry: entries[index] }),
+  const rows = tracks.flatMap(({ track, assembly }, index) =>
+    assembly === session?.assembly ? [trackRow({ id: track.base.id, entry: entries[index] })] : [],
   );
-  const unavailable = sessionUnavailable(session, sessionTracks?.locked);
+  const unavailable =
+    sessionUnavailable(session, sessionTracks?.locked) ??
+    (rows.length === 0
+      ? `Your session uses ${session?.assembly}. Only ${session?.assembly} tracks can be added.`
+      : undefined);
   const sending = wanted && !unavailable;
   const plan = sending ? sessionTracks?.planAdd(rows) : undefined;
   return {
@@ -334,6 +351,11 @@ function useSessionChoice(
     setWanted,
     unavailable,
     note: sending ? sessionNote(plan) : {},
+    fresh:
+      sending && sessionTracks
+        ? planLoad(sessionTracks.tracks, rows).fresh.map(({ entry }) => entry)
+        : [],
+    excluded: tracks.length - rows.length,
     /** How many tracks it would add, leaving out the files it shows. */
     adding: plan?.adding ?? 0,
     /** Adds the tracks, returning whether it did, as an agent can take control just before. */
@@ -359,23 +381,45 @@ export function AddTracksDestination({
   onBack,
   onClose,
 }: AddTracksDestinationProps) {
-  const status = useCollections((state) => state.status);
-  const [toCollection, setToCollection] = useState(target.kind === "collection");
+  const currentAssembly = useCollections((state) => state.assembly);
+  const [choices, setChoices] = useState<Record<string, Choice>>({});
+  const assemblies = useMemo(() => [...new Set(tracks.map(({ assembly }) => assembly))], [tracks]);
+  const destinations = useCollectionDestinations(assemblies);
   // The notes as they were when adding began, as each destination then has the tracks.
-  const [adding, setAdding] = useState<{ session: Note; collection: Note }>();
+  const [adding, setAdding] = useState<{ session: Note; collections: Note[] }>();
   const [error, setError] = useState<string>();
   const entries = tracks.map(({ track }) => entryFromTrack(track));
   const toSession = useSessionChoice(session, target, tracks, entries, offerOpen);
-  const picked = useCollectionChoice(target, entries);
-  const saving = toCollection && status === "ready";
-  // The tracks that go somewhere, as each destination leaves out the files it has.
-  const count = Math.max(toSession.adding, saving ? picked.fresh : 0);
+  const picked = destinations.map((state) => {
+    const { assembly, status } = state;
+    const selection = choices[assembly] ?? {
+      id: target.kind === "collection" && currentAssembly === assembly ? target.id : undefined,
+    };
+    const change = (next: Choice) => setChoices((current) => ({ ...current, [assembly]: next }));
+    const wanted = selection.wanted ?? target.kind === "collection";
+    const own = entries.filter((_, index) => tracks[index].assembly === assembly);
+    return {
+      ...collectionChoice(state, own, selection, change),
+      status,
+      saving: wanted && status === "ready",
+      pending: wanted && (status === "idle" || status === "loading"),
+      setWanted: (checked: boolean) => change({ ...selection, wanted: checked }),
+    };
+  });
+  // Count each row going anywhere once, even if both destinations take it.
+  const sending = new Set(toSession.fresh);
+  for (const choice of picked)
+    if (choice.saving) for (const entry of choice.files) sending.add(entry);
+  const count = sending.size;
   const notes = adding ?? {
     session: settledNote(toSession.note, count),
-    collection: saving ? settledNote(picked.note, count) : {},
+    collections: picked.map((choice) => (choice.saving ? settledNote(choice.note, count) : {})),
   };
   const blocked =
-    count === 0 || notes.session.problem !== undefined || notes.collection.problem !== undefined;
+    count === 0 ||
+    notes.session.problem !== undefined ||
+    notes.collections.some((note) => note.problem !== undefined) ||
+    picked.some((choice) => choice.pending);
 
   async function add() {
     setAdding(notes);
@@ -386,12 +430,18 @@ export function AddTracksDestination({
       setError("The tracks couldn't be added to the session, so nothing was added.");
       return;
     }
-    if (saving && picked.fresh > 0 && !(await picked.save())) {
-      setAdding(undefined);
-      setError(
-        `The tracks couldn't be saved to ${picked.name}.${toSession.sending ? " The session has them; adding again leaves those out." : ""}`,
-      );
-      return;
+    for (const choice of picked) {
+      if (!choice.saving || !choice.fresh) continue;
+      if (!(await choice.save())) {
+        setAdding(undefined);
+        setError(
+          `The tracks couldn't be saved to ${choice.name} (${choice.assembly}).` +
+            (picked.length === 1 && toSession.sending
+              ? " The session has them; adding again leaves those out."
+              : " Adding again leaves out tracks already saved."),
+        );
+        return;
+      }
     }
     onClose();
   }
@@ -431,15 +481,24 @@ export function AddTracksDestination({
           note={notes.session}
           onChange={toSession.setWanted}
         />
-        <CollectionChoice
-          checked={saving}
-          available={status === "ready"}
-          signedOut={status === "signed-out"}
-          busy={adding !== undefined}
-          picked={picked}
-          note={notes.collection}
-          onChange={setToCollection}
-        />
+        {session && toSession.excluded > 0 && !toSession.unavailable && (
+          <Typography variant="body2" color="text.secondary">
+            Only {session.assembly} tracks can go into this session.
+          </Typography>
+        )}
+        {picked.map((choice, index) => (
+          <CollectionChoice
+            key={choice.assembly}
+            multiple={picked.length > 1}
+            checked={choice.saving}
+            available={choice.status === "ready"}
+            signedOut={choice.status === "signed-out"}
+            busy={adding !== undefined}
+            picked={choice}
+            note={notes.collections[index]}
+            onChange={choice.setWanted}
+          />
+        ))}
       </Box>
       {error && <InlineAlert severity="error">{error}</InlineAlert>}
     </ModalDialogLayout>

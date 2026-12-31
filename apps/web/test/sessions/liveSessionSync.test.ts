@@ -14,6 +14,7 @@ import { createSessionService } from "../../features/sessions/server/service";
 import { SessionError, type Sessions } from "../../features/sessions/server/sessions";
 import type { SavedSession, SessionInput, SessionUpdate } from "../../features/sessions/schema";
 import { sessionSnapshotSchema, type SessionSnapshot } from "../../features/sessions/snapshot.ts";
+import { runBrowserCommands } from "../../platform/commands";
 import { applyRemoteSnapshot, restore, snapshot } from "../../features/sessions/storeSnapshot";
 import { diffSessionPatch, syncKey, type SessionEvent } from "../../features/sessions/syncSchema";
 import { testNamespace, testRedisUrl } from "../redis";
@@ -329,12 +330,14 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     ["hg38", "chr1\t0\t10", "INVALID_PARAMS"],
     ["hg38", "chr99:1-10", "UNKNOWN_CHROMOSOME"],
     ["hg38", "chrM:16,570", "OUTSIDE_CHROMOSOME"],
-    ["mm10", "chr1:1-10", "UNSUPPORTED_ASSEMBLY"],
+    ["mm10", "chrM:16,300", "OUTSIDE_CHROMOSOME"],
+    ["mm10", "chr22:1-2", "UNKNOWN_CHROMOSOME"],
+    ["mm39", "chr1:1-10", "UNSUPPORTED_ASSEMBLY"],
     ["hg38", { chromosome: "chr1", start: 10, end: 5 }, "INVALID_PARAMS"],
     ["hg38", { chromosome: "chr99", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
     ["hg38", { chromosome: "", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
     ["hg38", { chromosome: "chrM", start: 16_569, end: 20_000 }, "OUTSIDE_CHROMOSOME"],
-    ["mm10", { chromosome: "chr1", start: 0, end: 10 }, "UNSUPPORTED_ASSEMBLY"],
+    ["mm39", { chromosome: "chr1", start: 0, end: 10 }, "UNSUPPORTED_ASSEMBLY"],
   ] as const)(
     "rejects set_region on %s for %j with %s and leaves the session unchanged",
     async (assembly, region, code) => {
@@ -541,6 +544,36 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     await bus.close();
   });
 
+  it("rejects a URL batch with a reserved metadata field before adding any tracks", async () => {
+    const unexpected = () => {
+      throw new Error("Invalid input should stop before the command runs or saves");
+    };
+    const result = await runBrowserCommands(
+      browserCommands,
+      {
+        stores: createStores("hg38")!,
+        exportImage: unexpected,
+        showImage: unexpected,
+        addTracksFromUrls: unexpected,
+      },
+      {
+        name: "add_tracks_from_urls",
+        params: {
+          tracks: [
+            { url: "https://data.example.test/first.bw" },
+            { url: "https://data.example.test/second.bw", metadata: { ["__proto__"]: "x" } },
+          ],
+        },
+      },
+      { signal: new AbortController().signal, save: unexpected },
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      code: "INVALID_PARAMS",
+      error: expect.stringContaining("__proto__"),
+    });
+  });
+
   it("changes no track's metadata when a server state command names a missing track or invalid change", async () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();
@@ -559,6 +592,14 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
       ],
       [{ trackIds: ["genes", "genes"], set: { Interesting: true } }, { code: "INVALID_PARAMS" }],
       [{ trackIds: ["genes"], set: { Cells: ["K562"] } }, { code: "INVALID_PARAMS" }],
+      [
+        { trackIds: ["genes"], set: { ["__proto__"]: "x", Assay: "ChIP-seq" } },
+        { code: "INVALID_PARAMS", error: expect.stringContaining("__proto__") },
+      ],
+      [
+        { trackIds: ["genes"], set: { ["__proto__"]: "x" } },
+        { code: "INVALID_PARAMS", error: expect.stringContaining("__proto__") },
+      ],
       [{ trackIds: ["genes"], set: { id: "mine" } }, { code: "INVALID_PARAMS" }],
       [{ trackIds: ["genes"], set: { title: "Mine" } }, { code: "INVALID_PARAMS" }],
       [{ trackIds: ["genes"], set: { type: "gene" } }, { code: "INVALID_PARAMS" }],

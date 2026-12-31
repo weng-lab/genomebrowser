@@ -1,9 +1,10 @@
 import "server-only";
-import type {
-  AnyStateCommand,
-  CommandOutcome,
-  CommandResult,
-  StateCommandOutcome,
+import {
+  invalidCommandParams,
+  type AnyStateCommand,
+  type CommandOutcome,
+  type CommandResult,
+  type StateCommandOutcome,
 } from "../../../platform/commands";
 import type { SessionMutationOutcome, SessionService } from "../../sessions/server/service";
 import type { SessionSnapshot } from "../../sessions/snapshot.ts";
@@ -26,9 +27,7 @@ export async function runServerStateCommand<AccountApp = never>(
   accountApp?: () => Promise<AccountApp>,
 ): Promise<CommandResult> {
   const parsed = command.params.safeParse(rawParams);
-  if (!parsed.success) {
-    return { ok: false, code: "INVALID_PARAMS", error: "Invalid command parameters" };
-  }
+  if (!parsed.success) return invalidCommandParams(parsed.error);
 
   const run = command.run as (
     snapshot: SessionSnapshot,

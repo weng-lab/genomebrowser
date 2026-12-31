@@ -78,8 +78,8 @@ export type CollectionsState = {
   library: Readonly<Record<string, LibraryLoad>>;
   /** What the user deleted for the assembly, once a view asks for it with `loadTrash`. */
   trash: TrashLoad;
-  /** List the user's collections, once. Later calls refresh them. */
-  load(): Promise<void>;
+  /** A view can join a list already in flight. Explicit refreshes request a fresh list. */
+  load(options?: { joinInFlight?: boolean }): Promise<void>;
   /**
    * Load the tracks of Library collections. Each loads once; one that failed loads again.
    * Resolves their tracks in order, or undefined when any of them couldn't load.
@@ -631,7 +631,8 @@ export function createCollectionsStore({ client, assembly }: CollectionsStoreOpt
       library: {},
       trash: { status: "idle" },
 
-      async load() {
+      async load({ joinInFlight } = {}) {
+        if (joinInFlight && listing) return listing;
         if (!loaded) {
           loaded = true;
           set({ status: "loading" });

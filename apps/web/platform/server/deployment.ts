@@ -25,10 +25,14 @@ export function sessionRedisNamespace(env: NodeJS.ProcessEnv = process.env) {
  * Always comes from deployment configuration, never from an incoming Host or Origin header.
  */
 export function agentAppOrigin(env: NodeJS.ProcessEnv = process.env) {
-  return (
-    env.GB_AGENT_APP_ORIGIN?.trim() ||
-    (env.VERCEL_URL ? `https://${env.VERCEL_URL}` : "http://localhost:3000")
-  );
+  const override = env.GB_AGENT_APP_ORIGIN?.trim();
+  if (override) return override;
+
+  // Production Clerk cookies are scoped to the app's domain.
+  const productionHost =
+    env.VERCEL_ENV === "production" && env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  const host = productionHost || env.VERCEL_URL;
+  return host ? `https://${host}` : "http://localhost:3000";
 }
 
 /**

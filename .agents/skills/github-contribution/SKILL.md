@@ -5,20 +5,31 @@ description: Help draft new genomebrowser feature requests through simple Q&A, a
 
 # GitHub contribution
 
-Follow [contributing](../../../docs/contributing/README.md) and the matching template in `.github/`.
+Use the [contribution guide](../../../docs/contributing/README.md) to choose the PR structure and follow the review lifecycle.
 
-1. Prepare the commit, issue, or PR from the actual change. Follow the template's comments and include matching evidence ([evidence](../../../docs/contributing/verify.md#evidence)). For PRs, write as if showing a manager what you shipped: outcomes in plain English, scannable in under a minute—skip file-by-file diff recaps, test-file lists, and CI logs.
-2. For any PR that changes user-facing UI or interactive behavior in `apps/web` (or `packages/core` / `packages/ui` visible in the app), capture real proof with [verify-web](../verify-web/SKILL.md) **before** opening or updating the PR: before/after screenshots for visual adjustments, or a deterministic `.mp4` recording (`verify-web.mjs replay --record`) for multi-step flows. Do not substitute manual click-through steps. If Playwright Chromium or `ffmpeg` is missing, prompt the user with the install steps in [verify-web](../verify-web/SKILL.md#prerequisites--installing-playwright); if capture remains blocked, state the exact blocker in `## Evidence`.
-3. Before setting an assignee, resolve the contributor's GitHub login:
-   - Use a login the user named for this work.
-   - Otherwise compare `git var GIT_AUTHOR_IDENT` with `gh api user --jq '{login, name, type}'`. Use that login only when it plausibly belongs to the person asking; a matching name is evidence, not proof.
-   - If the account is a bot or shared, the identities conflict, or it stays unclear, ask and leave the assignee unset. Never assume the repository owner or PR creator, and never change auth or Git identity to make them match.
-   - Assign with `gh pr create --assignee LOGIN` or `gh pr edit N --add-assignee LOGIN`, keep existing assignees, and confirm with `gh pr view N --json assignees`.
-4. Post, open, or merge only what the user authorized; implementing code does not authorize any of them. When updating an existing issue or PR, keep unrelated content and metadata.
+1. Describe the actual change using the matching template in `.github/`. You can open or update a draft before capturing final evidence.
+2. Before opening a ready PR or marking a draft ready, check that the description and [applicable evidence](../../../docs/contributing/verify.md#evidence) are complete and match the latest change. For UI or interaction changes visible in `apps/web`, including package UI, use [verify-web](../verify-web/SKILL.md) for before/after screenshots or a deterministic recording (`verify-web.mjs replay --record`). If capture is blocked, state the exact blocker in `## Evidence` and keep the PR in draft.
+3. Set labels and the assignee on every issue or PR (including drafts) before handoff:
+   - **Labels:** Inspect the linked issue's labels (`gh issue view N --json labels`), `gh label list`, and the changed area(s) (such as `app`, `core`, `tracks`, `ui`, `reader`, `tools`, `agent-dx`, `chore`, `documentation`, `refactor`, or `bug`). Apply all matching labels without dropping existing ones (`gh pr create --label ...` or `gh pr edit N --add-label ...`).
+   - **Assignee:** Resolve the contributor's GitHub login and assign them:
+     - Use a login the user named for this work.
+     - Otherwise compare `git var GIT_AUTHOR_IDENT` with `gh api user --jq '{login, name, type}'`. Use that login only when it plausibly belongs to the person asking; a matching name is evidence, not proof.
+     - If the account is a bot or shared, the identities conflict, or it stays unclear, leave the assignee unset and state why in your handoff. Never assume the repository owner or PR creator, and never change auth or Git identity to make them match.
+     - Assign with `gh pr create --assignee LOGIN` or `gh pr edit N --add-assignee LOGIN`, keeping existing assignees. If you opened the PR with a host/MCP tool that cannot set assignees (such as `pull_request_create`), follow up immediately with `gh pr edit N --add-assignee LOGIN`.
+   - **Verify from GitHub:** Because additive metadata writes can silently be ignored without permission and some host PR tools omit metadata in their responses, always confirm the final state with `gh pr view N --json isDraft,assignees,labels,closingIssuesReferences` (or `gh issue view N --json assignees,labels` for issues) before finishing.
+4. Only post, open, mark ready, request review, or merge when the user authorizes that action. When updating an existing issue or PR, keep unrelated content and metadata.
 
 ## Attaching media
 
-Never commit screenshots or recordings to the repository. Upload images and videos to an issue, PR, or comment with `gh`'s `--attach` flag (`gh` 2.99.0+) on `gh pr create`, `gh pr edit`, `gh pr comment`, or `gh issue create`/`comment`. Supported formats: PNG, JPEG, GIF, WebP, and SVG (up to 10 MB), plus MP4, MOV, and WebM videos (10 MB free / 100 MB paid). Reference the local file paths from `verify-web` in the Markdown body (for example in a side-by-side table or `<img src="/tmp/gb-verify-evidence/.../after.png" width="420" alt="..." />`) and pass `--attach <path>` for each file so `gh` uploads it to GitHub and rewrites the path to the hosted asset URL in place, or pass `--attach "/tmp/gb-verify-evidence/.../demo.mp4#Demo"` to append it.
+Never commit screenshots or recordings to the repository. With `gh` 2.99.0+, pass `--attach <path>` once per file when creating, editing, or commenting on a PR or issue. Supported formats include PNG, JPEG, GIF, WebP, and SVG (up to 10 MB), plus MP4, MOV, and WebM videos (10 MB free / 100 MB paid).
+
+- **Screenshots** — Write `![After](./after.png)` in the body and pass `--attach ./after.png`. GitHub CLI rewrites the Markdown image reference in place.
+- **Width-capped images and videos** — GitHub CLI leaves local paths in HTML `<img>` tags and bare video paths unchanged. It appends unmatched uploads to the end of the body. To place them yourself, use two steps:
+
+  1. Upload with `--attach ./after.png --attach ./demo.mp4`. Leave placeholders where the media should appear. For a PR, save the resulting body with `gh pr view N --json body --jq .body > body.md`.
+  2. Move the appended `https://github.com/user-attachments/assets/...` URLs into place. Use the image URL as the `src` in `<img src="URL" width="420" alt="After" />` and put the video URL alone in its own paragraph. Remove the leftover attachment markup and run `gh pr edit N --body-file body.md` without reattaching the files.
+
+For issues, use `gh issue view` and `gh issue edit`. For comments, read and edit the comment itself, leaving the PR or issue description intact.
 
 ## Agent attribution
 

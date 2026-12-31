@@ -30,6 +30,11 @@ import { useTrackDrag } from "./TrackDragArea";
 type TrackSetSectionProps = {
   trackSet: TrackSet;
   pinned: boolean;
+  /**
+   * What it sorts by, shown under its name while a sort is open: its first track's values and
+   * that track's title.
+   */
+  sortValues?: string;
   expanded: boolean;
   onToggle: () => void;
   /** Its tracks' rows, shown while it is expanded. */
@@ -58,6 +63,7 @@ export function TrackSetSection({
   expanded,
   onToggle,
   children,
+  sortValues,
   onToggleHidden,
   onTogglePinned,
   onStep,
@@ -73,7 +79,7 @@ export function TrackSetSection({
         ...drag.listeners,
         ref: drag.ref,
         "data-drag-set": trackSet.id,
-        "aria-keyshortcuts": pinned ? undefined : moveShortcuts,
+        "aria-keyshortcuts": drag.movable ? moveShortcuts : undefined,
         onKeyDown: (event) => {
           const direction = moveDirection(event);
           if (direction === undefined) return;
@@ -87,7 +93,7 @@ export function TrackSetSection({
       tint={theme.palette.action.hover}
       outline={theme.palette.divider}
       title={
-        <>
+        <SectionTitle sortValues={sortValues}>
           <SectionPill name={trackSet.title} />
           <SectionCount value={trackSet.trackIds.length} />
           {pinned || hidden ? (
@@ -95,7 +101,7 @@ export function TrackSetSection({
               {[pinned && "Pinned", hidden && "Hidden"].filter(Boolean).join(" · ")}
             </SectionStatus>
           ) : null}
-        </>
+        </SectionTitle>
       }
       actions={
         <>
@@ -121,6 +127,39 @@ export function TrackSetSection({
     >
       {children}
     </CollapsibleSection>
+  );
+}
+
+/**
+ * The set's name, count, and status in a row, with what it sorts by, if anything, on a line
+ * under them. Spans, inside the header's button.
+ */
+function SectionTitle({ sortValues, children }: { sortValues?: string; children: ReactNode }) {
+  const row = (
+    <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
+      {children}
+    </Box>
+  );
+  if (!sortValues) return row;
+  return (
+    <Box
+      component="span"
+      sx={{ display: "flex", flexDirection: "column", gap: 0.5, minWidth: 0, py: 0.75 }}
+    >
+      {row}
+      <Box
+        component="span"
+        sx={{
+          typography: "caption",
+          color: "text.secondary",
+          textAlign: "start",
+          // Wraps, so a long value and the track it comes from both show.
+          overflowWrap: "anywhere",
+        }}
+      >
+        {sortValues}
+      </Box>
+    </Box>
   );
 }
 

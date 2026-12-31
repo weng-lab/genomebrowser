@@ -1,13 +1,16 @@
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
-import type { TrackMutationResult, TrackSettingsProps } from "@weng-lab/genomebrowser";
+import {
+  ColorField,
+  type TrackMutationResult,
+  type TrackSettingsProps,
+} from "@weng-lab/genomebrowser";
 import {
   BasePairDetailSettings,
   ClampIndicatorSettings,
   MaxRowsField,
   TrackBaseSettings,
-  TrackSettingsColorField,
   TrackSettingsFieldGrid,
   TrackSettingsFieldRow,
   TrackSettingsFullRow,
@@ -84,12 +87,12 @@ export function BamSettings(settings: TrackSettingsProps<BamConfig, BamRecord>) 
       </TrackSettingsSection>
       <TrackSettingsSection title="Strand colors">
         <TrackSettingsFieldRow>
-          <TrackSettingsColorField
+          <ColorField
             label="Forward color"
             value={config.strandColors.forward}
             onCommit={(forward) => updateStrandColors({ forward })}
           />
-          <TrackSettingsColorField
+          <ColorField
             label="Reverse color"
             value={config.strandColors.reverse}
             onCommit={(reverse) => updateStrandColors({ reverse })}

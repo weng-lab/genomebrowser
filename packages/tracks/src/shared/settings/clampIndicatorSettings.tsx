@@ -1,8 +1,7 @@
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
-import type { TrackMutationResult } from "@weng-lab/genomebrowser";
+import { ColorField, type TrackMutationResult } from "@weng-lab/genomebrowser";
 import type { ClampIndicatorConfig } from "../schemas";
-import { TrackSettingsColorField } from "./trackSettingsColorField";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";
 
 export function ClampIndicatorSettings({
@@ -26,7 +25,7 @@ export function ClampIndicatorSettings({
           />
         }
       />
-      <TrackSettingsColorField
+      <ColorField
         label="Clamp indicator color"
         value={config.clampIndicatorColor}
         disabled={!enabled}

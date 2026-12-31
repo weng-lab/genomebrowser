@@ -453,6 +453,38 @@ describe.skipIf(!testServerUrl || !testRedisUrl)("agent endpoints", () => {
     await client.close();
   });
 
+  it.each(["set_track_metadata", "add_tracks_from_urls"])(
+    "rejects a reserved metadata field before dispatching %s",
+    async (name) => {
+      const sessionId = await createSession("user_alice");
+      const client = await agent("user_alice");
+      const { tools } = await client.listTools();
+      const tool = tools.find((tool) => tool.name === name)!;
+      const validate = new AjvJsonSchemaValidator().getValidator(
+        tool.inputSchema as JsonSchemaType,
+      );
+      const args = (metadata: unknown) =>
+        name === "set_track_metadata"
+          ? { sessionId, trackIds: ["signal"], set: metadata }
+          : { sessionId, tracks: [{ url: "https://data.example.test/signal.bw", metadata }] };
+      expect(
+        validate(args({ Assay: "ChIP-seq", Replicate: 1, Flag: true, Note: null })).valid,
+      ).toBe(true);
+      expect(validate(args({ Assay: ["ChIP-seq"] })).valid).toBe(false);
+      expect(validate(args("ChIP-seq")).valid).toBe(false);
+
+      const result = await client.callTool({
+        name,
+        arguments: args({ ["__proto__"]: "x", Assay: "ChIP-seq" }),
+      });
+      await client.close();
+      expect(result).toMatchObject({
+        isError: true,
+        content: [{ text: expect.stringMatching(/field can't be named.*__proto__/) }],
+      });
+    },
+  );
+
   it("gives a tool call its command's time limit, which the MCP route outlasts", async () => {
     const id = await createSession("user_alice");
     const tab = await openTab("user_alice", id);

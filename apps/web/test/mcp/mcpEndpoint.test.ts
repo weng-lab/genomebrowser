@@ -162,7 +162,12 @@ it("runs account tools on the server for the session they name, without a tab", 
     accountApp,
   });
   expect(await client.callTool(listCall(sessionId))).toMatchObject({
-    structuredContent: { assembly: "mm10", collections: [] },
+    structuredContent: {
+      assembly: "mm10",
+      collections: [
+        { id: "gencode-genes-mm10", name: "GENCODE", source: "library", trackCount: 2 },
+      ],
+    },
   });
   expect(accountApp).toHaveBeenCalledExactlyOnceWith(
     "user_alice",
