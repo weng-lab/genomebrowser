@@ -1,10 +1,9 @@
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Switch from "@mui/material/Switch";
-import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { ColorField, type TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
   TrackBaseSettings,
   TrackHeightSettings,
-  TrackSettingsColorField,
   TrackSettingsFieldGrid,
   TrackSettingsLayout,
   TrackSettingsRangeFields,
@@ -183,7 +182,7 @@ function MethylCColorField({
   updateConfig: UpdateConfig;
 }) {
   return (
-    <TrackSettingsColorField
+    <ColorField
       label={label}
       value={colors[color]}
       onCommit={(nextValue) =>

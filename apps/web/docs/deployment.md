@@ -126,7 +126,11 @@ Requests and streams for one session can run in different function instances. Re
 
 ## Collections trash
 
-Deleted collections and tracks wait 30 days in Recently deleted. A daily Vercel cron job, set in `vercel.json`, calls `/api/cron/purge-collections` to delete older ones for good. Set `CRON_SECRET` in Production to a random string of at least 16 characters; Vercel sends it with each call, and the route refuses calls without it. Vercel runs cron jobs only for Production, so Preview's database keeps deleted items until someone runs the job there by hand: `curl -H "Authorization: Bearer $CRON_SECRET" <preview URL>/api/cron/purge-collections`, with the secret set for Preview too. Without `CRON_SECRET`, nothing is purged and deleted items keep counting toward their owners' limits.
+Deleted collections and tracks wait 30 days in Recently deleted. Every day at 09:00 UTC, the `purge-collections` schedule in `vercel.json` calls `GET /api/cron/purge-collections` to permanently delete items at least 30 days old. Keep `requestMethod` set to `GET` because [Vercel Schedules](https://vercel.com/docs/schedules) defaults to `POST`.
+
+Set `CRON_SECRET` in Production to a random string of at least 16 characters. Vercel sends it as a bearer token with each request. Without it, the route refuses the request and deleted items keep counting toward their owners' limits.
+
+Each Preview branch gets its own disabled schedule. Set `CRON_SECRET` for Preview before enabling the schedule or running it manually. To check a deployment, open **Schedules** in the Vercel project, select `purge-collections` for the intended environment, choose **Run Schedule**, and confirm success in the execution history.
 
 ## Gene, SNP, and cCRE search
 
@@ -204,7 +208,7 @@ Set these on Production only and leave Preview on the development resources.
 
 1. **Database.** Production already has its own database. Give it a login with only the privileges the app needs ([Create a database](#create-a-database) lists the grants), and move it to a production instance unless this one is sized and backed up for production. Check the instance's connection limit against expected traffic: each server process holds up to five connections.
 2. **Google access.** Create a production service account with `roles/cloudsql.client`, grant `roles/iam.workloadIdentityUser` on it to `owner:TEAM_SLUG:project:genomebrowser:environment:production`, and remove that subject from the development service account.
-3. **Clerk.** Serve Production on a `wenglab.org` subdomain, configure sign-in methods on the production instance, and switch Production to its keys. Sessions belong to Clerk user IDs, so users on the production instance won't own beta sessions saved under the development instance.
+3. **Clerk.** Serve Production on a `wenglab.org` subdomain, configure sign-in methods on the production instance, and switch Production to its keys. Eve sends Clerk cookies to `https://$VERCEL_PROJECT_PRODUCTION_URL` by default. If Vercel selects a different domain (including a `vercel.app` host), set `GB_AGENT_APP_ORIGIN` in Production to the full Clerk-enabled origin including `https://`. After deploying, start, reopen, and end a conversation on that domain. Sessions belong to Clerk user IDs, so users on the production instance won't own beta sessions saved under the development instance.
 4. **Access.** Decide whether Production stays behind Vercel Authentication or opens to the public.
 
 ## Check a deployment

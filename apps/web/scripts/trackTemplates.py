@@ -33,11 +33,12 @@ TYPES = ["Signal", "Base scores (dynseq)", "Methylation (methylC)", "Regions", "
 VISIBILITIES = ["dense", "squish", "pack", "full"]
 BED_COLUMNS = ["bed3", "bed4", "bed5", "bed6", "bed9"]
 
-# The track's own settings, in columns A to H: header, width, note, dropdown values.
+# The track's own settings, in columns A to I: header, width, note, dropdown values.
 SETTINGS = [
     ("URL", 70, "Required. The file's public URL. A track that reads several files names the others "
      "after it, such as twoBit=URL for dynseq; methylC names each of its files, such as "
      "cpgPlus=URL cpgMinus=URL.", None),
+    ("Assembly", 14, "Required. The assembly of this track, hg38 or mm10.", ["hg38", "mm10"]),
     ("Title", 42, "The track's name. Blank uses the file name.", None),
     ("Track type", 24, "What the track shows. Blank picks the type from the files named, then from the file "
      "extension: Signal for BigWig, Regions for BigBed, and Alignments for BAM. Gene and cCRE files "
@@ -79,29 +80,30 @@ GUIDE_TABLE = [
      "that reads more files names each other one as name=URL after it, separated by spaces, commas, "
      "or line breaks: see Tracks with several files below.",
      "https://downloads.wenglab.org/DNAse_All_ENCODE_MAR20_2024_merged.bw"),
-    ("B", "Title", "No", "The track's name. Blank uses the file name without its extension.",
+    ("B", "Assembly", "Yes", "The reference assembly of the track, hg38 or mm10.", "hg38"),
+    ("C", "Title", "No", "The track's name. Blank uses the file name without its extension.",
      "Aggregate DNase, all ENCODE biosamples"),
-    ("C", "Track type", "No", "What the track shows. BigWig files: Signal, Base scores (dynseq), or "
+    ("D", "Track type", "No", "What the track shows. BigWig files: Signal, Base scores (dynseq), or "
      "Methylation (methylC). BigBed files: Regions, Genes (bigGenePred), or cCREs. BAM files: "
      "Alignments. Blank picks the type from the files named, such as methylC's, then from the file "
      "extension: Signal for .bigWig or .bw, Regions for .bigBed or .bb, and Alignments for .bam.", "Genes (bigGenePred)"),
-    ("D", "Visibility", "No", "dense, squish, pack, or full. Each type shows the nearest display it "
+    ("E", "Visibility", "No", "dense, squish, pack, or full. Each type shows the nearest display it "
      "has. Blank uses the type's default.", "full"),
-    ("E", "Color", "No", "#RRGGBB or R,G,B. Blank uses the type's default color. cCREs and BAM reads "
+    ("F", "Color", "No", "#RRGGBB or R,G,B. Blank uses the type's default color. cCREs and BAM reads "
      "keep their own colors.", "#06da93"),
-    ("E", "Color", "No", "MethylC: a color per channel, as name=color separated by spaces, from cpg, "
+    ("F", "Color", "No", "MethylC: a color per channel, as name=color separated by spaces, from cpg, "
      "chg, chh, and depth (read depth). A channel left out keeps its own color.",
      "cpg=#648bd8 depth=82,82,82"),
-    ("F", "Height", "No", "In pixels. Blank uses the type's default height. The types for BigWig files "
+    ("G", "Height", "No", "In pixels. Blank uses the type's default height. The types for BigWig files "
      "take at least 20. Those for BigBed files keep their number of rows, which grow with it. "
      "BAM sizes itself from its sections and ignores it.", "100"),
-    ("G", "BED columns", "No", "Regions only: bed3, bed4, bed5, bed6, or bed9. Blank reads the columns "
+    ("H", "BED columns", "No", "Regions only: bed3, bed4, bed5, bed6, or bed9. Blank reads the columns "
      "from the file's header.", "bed6"),
-    ("H", "BAI index URL", "No", "Alignments only: the index file's URL, as index=URL in URL. Blank uses "
+    ("I", "BAI index URL", "No", "Alignments only: the index file's URL, as index=URL in URL. Blank uses "
      "the BAM URL with .bai added.", "Leave blank unless the index is somewhere else."),
     ("Tracks with several files",),
     ("A", "URL", "", "BAM: index=URL, the BAI index, and twoBit=URL, a 2bit reference that shows "
-     "mismatches. Dynseq: twoBit=URL, the reference whose letters it draws; blank uses UCSC's hg38.",
+     "mismatches. Dynseq: twoBit=URL, the reference whose letters it draws; blank uses the assembly’s UCSC reference.",
      "https://data.example.org/scores.bw twoBit=https://data.example.org/hg38.2bit"),
     ("A", "URL", "", "MethylC has no main file: name each BigWig you have, at least one, from "
      "cpgPlus, cpgMinus, chgPlus, chgMinus, chhPlus, chhMinus, depthPlus, and depthMinus (CpG, CHG, "
@@ -118,9 +120,9 @@ GUIDE_TABLE = [
 ]
 
 GUIDE_NOTES = [
-    "Add one column for each metadata field, from column I on. A header without a type ending, "
+    "Add one column for each metadata field, from column J on. A header without a type ending, "
     "such as Assay, holds text.",
-    "Only URL is required. A blank cell uses the browser's default for that track, and leaves a "
+    "URL and Assembly are required. A blank cell uses the browser's default for that track, and leaves a "
     "metadata field off it.",
     "A session holds at most 50 tracks. Uploaded files can be at most 1 MB.",
 ]
@@ -284,7 +286,7 @@ def tracks_sheet(wb, metadata=()):
         validation = DataValidation(
             type="list",
             formula1='"' + ",".join(values) + '"',
-            allow_blank=True,
+            allow_blank=header != "Assembly",
             showErrorMessage=True,
             errorStyle="warning",
             errorTitle=header,
@@ -347,7 +349,7 @@ def main():
 
     example = Workbook()
     ws, headers = tracks_sheet(example, EXAMPLE_METADATA)
-    fill_tracks(ws, headers, EXAMPLE_TRACKS)
+    fill_tracks(ws, headers, [{**track, "Assembly": "hg38"} for track in EXAMPLE_TRACKS])
     guide_sheet(example)
     example.save(out / "genome-browser-tracks-example.xlsx")
     print("Wrote", ", ".join(sorted(path.name for path in out.glob("*.xlsx"))), "to", out)

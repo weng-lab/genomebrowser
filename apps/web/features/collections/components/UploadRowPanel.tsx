@@ -46,7 +46,6 @@ import { TrackSettingsForm } from "./TrackSettingsForm";
 
 type UploadRowPanelProps = {
   row: UploadRow;
-  assembly: string;
   /** How many other tracks of its type are selected with it, once they're checked. */
   others: number;
   onEdit: (edit: RowEdit) => void;
@@ -66,17 +65,16 @@ type UploadRowPanelProps = {
  */
 export function UploadRowPanel({
   row,
-  assembly,
   others,
   onEdit,
   onUpdate,
   onFields,
   onRetry,
 }: UploadRowPanelProps) {
-  const { request } = row;
+  const { request, assembly } = row;
   // The metadata as the editor's rows, until it's edited there.
   const stored = useMemo(() => metadataRows(request.metadata), [request.metadata]);
-  const status = rowStatus(row, assembly);
+  const status = rowStatus(row);
   const type = rowType(row);
   const types = offeredTypes(row);
   const header = useHeaderPreset(request.url ?? "", assembly, type === "bigbed");

@@ -26,7 +26,7 @@ function SignalSettings(props: TrackSettingsProps<BigWigConfig, SignalPoint>) {
 
 `TrackBaseSettingsProps` contains the props below. The component reads them without accessing a store.
 
-Title cannot be blank. Display selection appears when there is more than one option and commits immediately, showing returned errors. Title and color use the commit behavior of [TrackSettingsTextField](TrackSettingsTextField.md#commit-behavior) and [TrackSettingsColorField](TrackSettingsColorField.md#commit-behavior).
+Title cannot be blank. Display selection appears when there is more than one option and commits immediately, showing returned errors. Title and color use the commit behavior of [TrackSettingsTextField](TrackSettingsTextField.md#commit-behavior) and core's [ColorField](https://github.com/weng-lab/genomebrowser/blob/main/packages/core/docs/03-reference/03-trackDefinition/ColorField.md#commit-behavior).
 
 | Prop             | Type                                                         | Default  | Description                                          |
 | ---------------- | ------------------------------------------------------------ | -------- | ---------------------------------------------------- |

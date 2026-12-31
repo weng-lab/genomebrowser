@@ -81,6 +81,8 @@ export function createCollectionsClient(base = "/api") {
       request(`/collections?assembly=${encodeURIComponent(assembly)}`, collectionsOverviewSchema, {
         signal,
       }),
+    assemblyOf: (id: string, signal: AbortSignal) =>
+      request(collection(id), z.object({ assembly: z.string() }), { signal }),
     create: (input: CreateCollectionInput) =>
       request("/collections", collectionSchema, { body: input }),
     rename: (id: string, name: string) =>

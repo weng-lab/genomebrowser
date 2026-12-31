@@ -35,6 +35,7 @@ export default defineConfig({
         id === "react" ||
         id === "react-dom" ||
         id === "react/jsx-runtime" ||
+        id === "react-colorful" ||
         id === "zod" ||
         id === "zustand",
       output: {

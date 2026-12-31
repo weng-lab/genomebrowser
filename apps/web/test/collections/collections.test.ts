@@ -72,7 +72,9 @@ describe.skipIf(!testServerUrl)("collections", () => {
       name: "  Liver study ",
       tracks: [track("Liver"), track("Kidney")],
     });
-    await alice().create({ assembly: "mm10", name: "Mouse" });
+    const mouse = await alice().create({ assembly: "mm10", name: "Mouse" });
+    expect(await alice().assemblyOf(mouse.id)).toEqual({ assembly: "mm10" });
+    await expect(bob().assemblyOf(mouse.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
     await bob().create({ assembly: "hg38", name: "Bob's" });
 
     expect(study).toEqual({

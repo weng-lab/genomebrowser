@@ -12,6 +12,7 @@ import {
 } from "@weng-lab/genomebrowser-tracks/methylc";
 import { TrackFileError, rowHeightFromTrackHeight } from "@weng-lab/genomebrowser-tracks/shared";
 import { isHexColor } from "../../platform/color";
+import { assemblyDefinition } from "./assemblyDefinitions";
 import { trackLimitError } from "./limits";
 import { maxTrackMetadataBytes, metadataBytes } from "./trackMetadata";
 import {
@@ -44,6 +45,8 @@ import {
 
 /** Files by URL to add as a track, and the choices that the URLs alone cannot make. */
 export type TrackRequest = {
+  /** When an agent specifies an assembly it must match the session. */
+  assembly?: string;
   /**
    * The main file's URL, which every type has but methylC. Its extension can name the type: a
    * BigWig, BigBed, or BAM file.
@@ -144,15 +147,9 @@ export type CheckContext = {
  */
 export type CheckedFiles = { type: UrlTrackType; config: unknown; fileTitle: string };
 
-// The reference sequence each assembly's tracks default to, where a type needs one. Hosting them
-// ourselves: #686.
-const referenceSequences: Record<string, string> = {
-  hg38: "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.2bit",
-};
-
 /** The 2bit reference sequence a track of the assembly reads when its request names none. */
 export function referenceSequenceUrl(assembly: string): string | undefined {
-  return referenceSequences[assembly];
+  return assemblyDefinition(assembly)?.reference;
 }
 
 // File extensions that name a track type, matched case-insensitively at the end of the path.
@@ -283,6 +280,14 @@ export async function addTracksFromUrls(
   requests: readonly TrackRequest[],
   context: CheckContext,
 ): Promise<UrlTracksOutcome> {
+  const other = requests.find(
+    ({ assembly }) => assembly !== undefined && assembly !== context.assembly,
+  );
+  if (other)
+    return failure(
+      "ASSEMBLY_MISMATCH",
+      `The track uses ${other.assembly}. This session uses ${context.assembly}.`,
+    );
   const refused = limitFailure(trackStore, requests.length);
   if (refused) return refused;
   const checked = await checkTracksFromUrls(requests, context);

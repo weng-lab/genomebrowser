@@ -19,6 +19,7 @@ function entrySource({ config }: TrackEntry) {
  */
 export function savedTableRow(
   track: TrackRow,
+  assembly: string,
   status: RowStatus,
   changingTo?: UrlTrackType,
 ): TrackTableRow {
@@ -26,6 +27,7 @@ export function savedTableRow(
   return {
     id,
     title,
+    assembly,
     type: changingTo ? typeKind(changingTo).kind : kind,
     types: entryTypes(entry),
     fileType,
@@ -43,11 +45,12 @@ export function savedTableRow(
 }
 
 /** A Library track as the table lists it, which can't be edited. */
-export function libraryTableRow(track: TrackRow): TrackTableRow {
+export function libraryTableRow(track: TrackRow, assembly: string): TrackTableRow {
   const { id, title, kind, fileType, entry, inSession } = track;
   return {
     id,
     title,
+    assembly,
     type: kind,
     types: [],
     fileType,
