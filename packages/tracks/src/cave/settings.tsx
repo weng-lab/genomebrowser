@@ -1,8 +1,7 @@
-import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { ColorField, type TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
   TrackBaseSettings,
   TrackHeightSettings,
-  TrackSettingsColorField,
   TrackSettingsFieldRow,
   TrackSettingsLayout,
   TrackSettingsSection,
@@ -73,12 +72,12 @@ function CaveColorSettings({
   return (
     <TrackSettingsSection title="Signal colors">
       <TrackSettingsFieldRow>
-        <TrackSettingsColorField
+        <ColorField
           label="Top color"
           value={config.topColor}
           onCommit={(topColor) => updateTrack({ config: { topColor } })}
         />
-        <TrackSettingsColorField
+        <ColorField
           label="Bottom color"
           value={config.bottomColor}
           onCommit={(bottomColor) => updateTrack({ config: { bottomColor } })}

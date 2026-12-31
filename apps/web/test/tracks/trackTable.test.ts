@@ -1,8 +1,10 @@
 import { expect, it } from "vitest";
-import { readTracks } from "../../features/browser/trackInput";
+import { hasBareTrackUrls, readTracks } from "../../features/browser/trackInput";
 
 const host = "https://data.example.test";
 const row = (...cells: string[]) => cells.join("\t");
+const table = (...cells: string[]) =>
+  row(...cells, cells[0].toLowerCase() === "url" ? "Assembly" : "hg38");
 
 // Each case is text as a spreadsheet copies cells, tab-separated, and the requests it reads as.
 // Expected values follow the table's column schema (#471).
@@ -10,7 +12,7 @@ it.each([
   {
     read: "every column a table can name, without case, as Excel copies cells",
     text: [
-      row(
+      table(
         "url",
         "TITLE",
         "Track Type",
@@ -20,8 +22,8 @@ it.each([
         "BED Columns",
         "BAI index URL",
       ),
-      row(`${host}/p.bb`, "Peaks", "BigBed", "dense", "#3366CC", "24.5", "bed6", ""),
-      row(`${host}/r.bam`, "Reads", "BAM", "pack", "", "", "", `${host}/r.bai`),
+      table(`${host}/p.bb`, "Peaks", "BigBed", "dense", "#3366CC", "24.5", "bed6", ""),
+      table(`${host}/r.bam`, "Reads", "BAM", "pack", "", "", "", `${host}/r.bai`),
       "",
     ].join("\r\n"),
     tracks: [
@@ -52,10 +54,10 @@ it.each([
   {
     read: "named files in the URL cell, beside a main file or without one",
     text: [
-      row("URL", "Track type"),
-      row(`${host}/s.bw twoBit=${host}/hg38.2bit`, "dynseq"),
-      row(`"cpgPlus=${host}/p.bw\ncpgminus=${host}/m.bw"`, "MethylC"),
-      row(`${host}/r.bam, index=${host}/r.bai`, ""),
+      table("URL", "Track type"),
+      table(`${host}/s.bw twoBit=${host}/hg38.2bit`, "dynseq"),
+      table(`"cpgPlus=${host}/p.bw\ncpgminus=${host}/m.bw"`, "MethylC"),
+      table(`${host}/r.bam, index=${host}/r.bai`, ""),
     ].join("\n"),
     tracks: [
       {
@@ -72,10 +74,10 @@ it.each([
   {
     read: "spaces inside a file's URL as part of it",
     text: [
-      "URL",
-      `${host}/My sample.bw`,
-      `${host}/My reads.bam index=${host}/My reads.bai`,
-      `"cpgPlus=${host}/c g.bw\ncpgMinus=${host}/m.bw"`,
+      table("URL"),
+      table(`${host}/My sample.bw`),
+      table(`${host}/My reads.bam index=${host}/My reads.bai`),
+      table(`"cpgPlus=${host}/c g.bw\ncpgMinus=${host}/m.bw"`),
     ].join("\n"),
     tracks: [
       { line: 2, request: { url: `${host}/My sample.bw` } },
@@ -92,10 +94,10 @@ it.each([
   {
     read: "other columns as metadata fields, typed by their names, leaving out empty cells",
     text: [
-      row("URL", "Assay", "Replicate (number)", "Treated (true/false)", "Batch (text)"),
-      row(`${host}/a.bw`, "DNase-seq", "2", "TRUE", "007"),
-      row(`${host}/b.bw`, "", " 1.5 ", "false", ""),
-      row(`${host}/c.bw`, "", "", "", ""),
+      table("URL", "Assay", "Replicate (number)", "Treated (true/false)", "Batch (text)"),
+      table(`${host}/a.bw`, "DNase-seq", "2", "TRUE", "007"),
+      table(`${host}/b.bw`, "", " 1.5 ", "false", ""),
+      table(`${host}/c.bw`, "", "", "", ""),
     ].join("\n"),
     tracks: [
       {
@@ -112,12 +114,12 @@ it.each([
   {
     read: "type names and IDs, R,G,B colors, and BED column counts",
     text: [
-      row("URL", "Track type", "Color", "BED columns"),
-      row(`${host}/g.bb`, "genes (biggenepred)", "0,128,0", ""),
-      row(`${host}/c.bb`, "ccre-bigbed", "", ""),
-      row(`${host}/f.bb`, "", "", "9"),
-      row(`${host}/r.bb`, "cCREs", "", ""),
-      row(`${host}/s.bw`, "Base scores (dynseq)", "", ""),
+      table("URL", "Track type", "Color", "BED columns"),
+      table(`${host}/g.bb`, "genes (biggenepred)", "0,128,0", ""),
+      table(`${host}/c.bb`, "ccre-bigbed", "", ""),
+      table(`${host}/f.bb`, "", "", "9"),
+      table(`${host}/r.bb`, "cCREs", "", ""),
+      table(`${host}/s.bw`, "Base scores (dynseq)", "", ""),
     ].join("\n"),
     tracks: [
       { line: 2, request: { url: `${host}/g.bb`, type: "gene", color: "#008000" } },
@@ -130,10 +132,10 @@ it.each([
   {
     read: "methylC's colors by channel, as hex or R,G,B with or without spaces, separated by spaces, commas, or lines",
     text: [
-      row("URL", "Color"),
-      row(`cpgPlus=${host}/c.bw`, "CpG=#648BD8 depth=82,82,82"),
-      row(`cpgPlus=${host}/c.bw`, '"chg=#ff944d,chh=255,0,255\ndepth=#525252"'),
-      row(`cpgPlus=${host}/c.bw`, "cpg=255, 0, 0 chg=0, 128, 0, depth=#525252"),
+      table("URL", "Color"),
+      table(`cpgPlus=${host}/c.bw`, "CpG=#648BD8 depth=82,82,82"),
+      table(`cpgPlus=${host}/c.bw`, '"chg=#ff944d,chh=255,0,255\ndepth=#525252"'),
+      table(`cpgPlus=${host}/c.bw`, "cpg=255, 0, 0 chg=0, 128, 0, depth=#525252"),
     ].join("\n"),
     tracks: [
       {
@@ -162,9 +164,9 @@ it.each([
   {
     read: "quoted cells holding tabs, line breaks, and quotes, numbering rows as the spreadsheet does",
     text: [
-      row("URL", "Title"),
-      row(`${host}/a.bw`, '"Two\nlines"'),
-      row(`${host}/b.bw`, '"Tab\there, ""quoted"""'),
+      table("URL", "Title"),
+      table(`${host}/a.bw`, '"Two\nlines"'),
+      table(`${host}/b.bw`, '"Tab\there, ""quoted"""'),
     ].join("\n"),
     tracks: [
       { line: 2, request: { url: `${host}/a.bw`, title: "Two\nlines" } },
@@ -173,7 +175,7 @@ it.each([
   },
   {
     read: "one copied column, blank rows, and empty trailing columns",
-    text: ["", "URL", `${host}/a.bw`, "", `${host}/b.bw`].join("\n"),
+    text: ["", table("URL"), table(`${host}/a.bw`), "", table(`${host}/b.bw`)].join("\n"),
     tracks: [
       { line: 3, request: { url: `${host}/a.bw` } },
       { line: 5, request: { url: `${host}/b.bw` } },
@@ -181,16 +183,54 @@ it.each([
   },
   {
     read: "a selection that ends in empty columns",
-    text: [row("URL", "Title", "", ""), row(`${host}/a.bw`, "A", "", "")].join("\n"),
+    text: [table("URL", "Title", "", ""), table(`${host}/a.bw`, "A", "", "")].join("\n"),
     tracks: [{ line: 2, request: { url: `${host}/a.bw`, title: "A" } }],
   },
 ])("reads $read", ({ text, tracks }) => {
-  expect(readTracks(text)).toEqual({ ok: true, tracks, errors: [], unit: "Row" });
+  expect(readTracks(text)).toEqual({
+    ok: true,
+    tracks: tracks.map((track) => ({ ...track, assembly: "hg38" })),
+    errors: [],
+    unit: "Row",
+  });
+});
+
+it("requires an Assembly column and checks every row independently", () => {
+  expect(readTracks(row("URL", "Title"))).toMatchObject({
+    ok: false,
+    error: expect.stringContaining("Assembly"),
+  });
+  const result = readTracks(
+    [
+      row("URL", "Assembly"),
+      row(`${host}/a.bw`, "MM10"),
+      row(`${host}/b.bw`, ""),
+      row(`${host}/c.bw`, "mm39"),
+      row(`${host}/d.bw`, "Hg38"),
+    ].join("\n"),
+  );
+  expect(result).toMatchObject({
+    ok: true,
+    tracks: [
+      { assembly: "mm10", line: 2 },
+      { assembly: "hg38", line: 5 },
+    ],
+    errors: [{ line: 3 }, { line: 4 }],
+  });
+});
+
+it("offers a URL assembly choice only for bare files, including mixed input", () => {
+  const url = `${host}/s.bw`;
+  const line = `track db=HG38 bigDataUrl=${url}`;
+  expect(hasBareTrackUrls(line)).toBe(false);
+  expect(hasBareTrackUrls(`# comment\n${line}\n  ${url}`)).toBe(true);
+  expect(hasBareTrackUrls(`URL\n${url}`)).toBe(false);
+  expect(hasBareTrackUrls(`URL\tAssembly\n${url}\tmm10`)).toBe(false);
 });
 
 it("reads UCSC text with tabs as lines, not as a table", () => {
   const text = [
-    row("track", "type=bigWig", `bigDataUrl=${host}/s.bw`),
+    row("track", "db=mm10", "type=bigWig", `bigDataUrl=${host}/s.bw`),
     row("#", "Peaks"),
     `${host}/a.bw`,
   ].join("\n");
@@ -198,7 +238,7 @@ it("reads UCSC text with tabs as lines, not as a table", () => {
   expect(readTracks(text)).toEqual({
     ok: true,
     tracks: [
-      { line: 1, request: { url: `${host}/s.bw`, type: "bigwig" } },
+      { line: 1, assembly: "mm10", request: { url: `${host}/s.bw`, type: "bigwig" } },
       { line: 3, request: { url: `${host}/a.bw` } },
     ],
     errors: [],
@@ -208,7 +248,7 @@ it("reads UCSC text with tabs as lines, not as a table", () => {
 
 it("reports each row that can't become a track, and reads the others", () => {
   const text = [
-    row(
+    table(
       "URL",
       "Track type",
       "Visibility",
@@ -218,27 +258,27 @@ it("reports each row that can't become a track, and reads the others", () => {
       "Treated (true/false)",
       "BAI index URL",
     ),
-    row(`${host}/good.bw`, "", "", "", "", "", "", ""),
-    row("", "BigWig", "", "", "", "", "", ""),
-    row("ftp://data.example.test/s.bw", "", "", "", "", "", "", ""),
-    row(`${host}/s.bw`, "bigWig 6", "", "", "", "", "", ""),
-    row(`${host}/s.bw`, "", "tall", "", "", "", "", ""),
-    row(`${host}/s.bw`, "", "", "green", "", "", "", ""),
-    row(`${host}/s.bb`, "", "", "", "bed12", "", "", ""),
-    row(`${host}/s.bw`, "", "", "", "", "1,000", "", ""),
-    row(`${host}/s.bw`, "", "", "", "", "", "yes", ""),
-    row(`${host}/r.bam`, "", "", "", "", "", "", "data/r.bai"),
-    row(`${host}/r.bam index=${host}/a.bai`, "", "", "", "", "", "", `${host}/b.bai`),
-    row(`${host}/s.bw bigwig=${host}/t.bw`, "", "", "", "", "", "", ""),
-    row(`${host}/s.bw ${host}/t.bw`, "", "", "", "", "", "", ""),
-    row(`${host}/s.bw`, "", "", "cpg=#648bd8 red=#ff0000", "", "", "", ""),
-    row(`${host}/s.bw`, "", "", "cpg=#648bd8 cpg=#000000", "", "", "", ""),
-    row(`${host}/s.bw`, "", "", "depth=grey", "", "", "", ""),
+    table(`${host}/good.bw`, "", "", "", "", "", "", ""),
+    table("", "BigWig", "", "", "", "", "", ""),
+    table("ftp://data.example.test/s.bw", "", "", "", "", "", "", ""),
+    table(`${host}/s.bw`, "bigWig 6", "", "", "", "", "", ""),
+    table(`${host}/s.bw`, "", "tall", "", "", "", "", ""),
+    table(`${host}/s.bw`, "", "", "green", "", "", "", ""),
+    table(`${host}/s.bb`, "", "", "", "bed12", "", "", ""),
+    table(`${host}/s.bw`, "", "", "", "", "1,000", "", ""),
+    table(`${host}/s.bw`, "", "", "", "", "", "yes", ""),
+    table(`${host}/r.bam`, "", "", "", "", "", "", "data/r.bai"),
+    table(`${host}/r.bam index=${host}/a.bai`, "", "", "", "", "", "", `${host}/b.bai`),
+    table(`${host}/s.bw bigwig=${host}/t.bw`, "", "", "", "", "", "", ""),
+    table(`${host}/s.bw ${host}/t.bw`, "", "", "", "", "", "", ""),
+    table(`${host}/s.bw`, "", "", "cpg=#648bd8 red=#ff0000", "", "", "", ""),
+    table(`${host}/s.bw`, "", "", "cpg=#648bd8 cpg=#000000", "", "", "", ""),
+    table(`${host}/s.bw`, "", "", "depth=grey", "", "", "", ""),
     // Missing a slash, which `URL` would read.
-    row("https:/data.example.test/s.bw", "", "", "", "", "", "", ""),
+    table("https:/data.example.test/s.bw", "", "", "", "", "", "", ""),
   ].join("\n");
   const height = readTracks(
-    [row("URL", "Height"), row(`${host}/s.bw`, "0"), row(`${host}/s.bw`, "tall")].join("\n"),
+    [table("URL", "Height"), table(`${host}/s.bw`, "0"), table(`${host}/s.bw`, "tall")].join("\n"),
   );
   expect(height).toMatchObject({
     errors: [
@@ -249,7 +289,7 @@ it("reports each row that can't become a track, and reads the others", () => {
 
   expect(readTracks(text)).toEqual({
     ok: true,
-    tracks: [{ line: 2, request: { url: `${host}/good.bw` } }],
+    tracks: [{ line: 2, assembly: "hg38", request: { url: `${host}/good.bw` } }],
     errors: [
       { line: 3, message: expect.stringContaining("The URL is empty") },
       { line: 4, message: expect.stringContaining('URL: "ftp://data.example.test/s.bw" is not') },

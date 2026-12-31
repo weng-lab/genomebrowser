@@ -9,8 +9,8 @@ Pick the outcome closest to the change. Run the linked journey from the reposito
 | [Workspace panels](browser-navigation.md#panels) | [Drag, resize and reopen](../../../../apps/web/e2e/workspace-layout.spec.mts) | Reduced motion, narrow windows, keyboard focus |
 | [Manage tracks](manage-tracks.md) | [Set and child visibility](../../../../apps/web/e2e/browser-navigation.spec.mts) | Drag previews, pinned sets, sorting and Undo |
 | [Saved regions](saved-regions.md) | [Reopen a group and recover from invalid input](../../../../apps/web/e2e/saved-regions.spec.mts) | Overlapping highlights, group focus, keyboard dismissal |
-| [Add custom tracks](add-tracks.md) | [Paste files and import a workbook](../../../../apps/web/e2e/add-tracks.spec.mts) | Mixed valid and invalid rows, interrupted edits, large tables |
-| [Collections](collections.md) | [Copy, delete and restore](../../../../apps/web/e2e/collections.spec.mts), [switch versions](../../../../apps/web/e2e/add-tracks.spec.mts) | Partial failures, filtering and bulk edits |
+| [Add custom tracks](add-tracks.md) | [Paste files and import a workbook](../../../../apps/web/e2e/add-tracks.spec.mts) | Assembly defaults, mixed imports and Undo, interrupted edits and large tables |
+| [Collections](collections.md) | [Copy, delete and restore](../../../../apps/web/e2e/collections.spec.mts), [switch versions](../../../../apps/web/e2e/add-tracks.spec.mts) | Switch assemblies, delete and undo in mm10, browse GENCODE releases, filter and edit in bulk |
 | [Remote control](remote-control.md) and [AI Assist](agent-chat.md) | [Stop, revoke access and export](../../../../apps/web/e2e/remote-control-and-agent.spec.mts) | An open dialog, a second tab, approvals and canceled work |
 
 ## Explore and show the result

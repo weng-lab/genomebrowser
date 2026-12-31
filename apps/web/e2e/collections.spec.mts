@@ -1,5 +1,35 @@
 import { captureJourney, createSession, expect, test } from "./workspace.mts";
 
+test("keep a mouse collection open through deletion and Undo from a bare link", async ({
+  page,
+}) => {
+  await page.goto("/collections?assembly=mm10");
+  await page.getByRole("button", { name: "Add collection", exact: true }).click();
+  await page.getByRole("textbox", { name: "Collection name" }).fill("Mouse study");
+  await page.getByRole("button", { name: "Create collection" }).click();
+  const study = page.getByRole("treeitem", { name: "Mouse study 0" });
+  await study.click();
+  await expect(page.getByRole("heading", { name: "Mouse study", exact: true })).toBeVisible();
+  await page.goto(new URL(page.url()).pathname);
+  await expect(page.getByRole("heading", { name: "Mouse study", exact: true })).toBeVisible();
+  const assembly = page.getByRole("combobox", { name: /^Assembly/ });
+  await expect(assembly).toContainText("mm10");
+  await page.getByRole("button", { name: "Add tracks", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add custom tracks" });
+  await dialog.getByRole("textbox").fill("https://data.example.test/peaks.bb");
+  await expect(dialog.getByRole("combobox", { name: "Assembly for file URLs" })).toContainText(
+    "mm10",
+  );
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Actions for collection Mouse study" }).click();
+  await page.getByRole("menuitem", { name: "Delete collection" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete collection" }).click();
+  await expect(study).toHaveCount(0);
+  await expect(assembly).toContainText("mm10");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Mouse study", exact: true })).toBeVisible();
+});
+
 test("restore a deleted collection with its tracks after a reload", async ({ page }) => {
   await createSession(page, "Collections");
   await page.getByRole("link", { name: "Collections", exact: true }).click();

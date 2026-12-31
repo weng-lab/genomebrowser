@@ -3,13 +3,12 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { ColorField, type TrackSettingsProps } from "@weng-lab/genomebrowser";
 import { checkBigBedLayout } from "../shared/bigBedFileChecks";
 import { maxDetailedRowsSchema } from "../shared/layout";
 import {
   TrackBaseSettings,
   TrackRowHeightSettings,
-  TrackSettingsColorField,
   TrackSettingsFieldRow,
   TrackSettingsLayout,
   TrackSettingsMultiSelectField,
@@ -204,7 +203,7 @@ export function DbSnpSettings(settings: TrackSettingsProps<DbSnpConfig, DbSnpVar
             labels={{ mean: "Mean", max: "Peak" }}
             onChange={(graphAggregation) => change({ graphAggregation })}
           />
-          <TrackSettingsColorField
+          <ColorField
             label="Graph color"
             value={track.base.color}
             onCommit={(color) => updateTrack({ base: { color } })}
