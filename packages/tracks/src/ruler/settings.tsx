@@ -2,13 +2,12 @@ import Box from "@mui/material/Box";
 import Switch from "@mui/material/Switch";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Typography from "@mui/material/Typography";
-import type { TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { ColorField, type TrackSettingsProps } from "@weng-lab/genomebrowser";
 import { checkTwoBitFile } from "../shared/fileChecks";
 import {
   BasePairDetailSettings,
   TrackBaseSettings,
   TrackHeightSettings,
-  TrackSettingsColorField,
   TrackSettingsLayout,
   TrackSettingsSection,
   TrackSettingsUrlField,
@@ -44,7 +43,7 @@ export function RulerSettings(settings: TrackSettingsProps<RulerConfig>) {
         </TrackSettingsSection>
       )}
       <TrackSettingsSection title="Sequence appearance">
-        <TrackSettingsColorField
+        <ColorField
           label="Sequence highlight color"
           value={track.config.sequenceHighlightColor}
           onCommit={(value) => updateTrack({ config: { sequenceHighlightColor: value } })}

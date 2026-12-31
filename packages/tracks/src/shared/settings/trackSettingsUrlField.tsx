@@ -2,12 +2,12 @@ import Button from "@mui/material/Button";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
 import {
+  useDraftController,
   usePendingSetting,
   type TrackMutationResult,
   type TrackSource,
 } from "@weng-lab/genomebrowser";
 import { useEffect, useRef, useState } from "react";
-import { useDraftController } from "./draftInput";
 
 /**
  * Reads a URL's file and rejects, saying why, when the track couldn't use it. What it resolves to

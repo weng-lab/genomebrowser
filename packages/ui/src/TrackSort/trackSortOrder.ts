@@ -38,11 +38,17 @@ export function trackSortValueTypes(
 }
 
 /**
- * Sorts standalone tracks and whole track sets. Each set uses its first child in
- * the current order, and keeps its internal order. A pinned item stays at the top.
- * Missing values sort last in either direction, and ties keep the current order.
+ * The track IDs in the order `applyTrackSort` would commit, without changing the store: for a
+ * host that shows a sort before applying it. Sorts standalone tracks and whole track sets. Each
+ * set uses its first child in the current order, and keeps its internal order. A pinned item
+ * stays at the top. Missing values sort last in either direction, and ties keep the current order.
  */
-export function getTrackSortOrder(state: SortState, rules: readonly TrackSortRule[]) {
+export function getTrackSortOrder(state: SortState, rules: readonly TrackSortRule[]): string[] {
+  return sortTrackBlocks(state, rules).ids;
+}
+
+/** `getTrackSortOrder` with each track by ID and how many pinned tracks lead, for the preview. */
+export function sortTrackBlocks(state: SortState, rules: readonly TrackSortRule[]) {
   const { byId, pinnedIds, sortable } = getSortBlocks(state);
   const ordered = sortTrackItems(sortable, rules, ({ firstTrack }) => firstTrack);
   return {
@@ -58,7 +64,7 @@ export function applyTrackSort(
   rules: readonly TrackSortRule[],
 ): TrackMutationResult {
   const state = trackStore.getState();
-  return state.reorderTracks(getTrackSortOrder(state, rules).ids);
+  return state.reorderTracks(getTrackSortOrder(state, rules));
 }
 
 function getSortBlocks(state: SortState) {

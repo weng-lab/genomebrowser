@@ -1,10 +1,10 @@
-import type {
-  TrackBaseUpdate,
-  TrackMutationResult,
-  TrackSettingsProps,
+import {
+  ColorField,
+  type TrackBaseUpdate,
+  type TrackMutationResult,
+  type TrackSettingsProps,
 } from "@weng-lab/genomebrowser";
 import { useState, type ReactNode } from "react";
-import { TrackSettingsColorField } from "./trackSettingsColorField";
 import { TrackSettingsSelectField } from "./trackSettingsSelectField";
 import { TrackSettingsTextField } from "./trackSettingsTextField";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";
@@ -37,7 +37,7 @@ export function TrackBaseSettings({
           onCommit={(title) => updateTrack({ base: { title } })}
         />
         {showColor && (
-          <TrackSettingsColorField
+          <ColorField
             label="Color"
             value={track.base.color}
             onCommit={(color) => updateTrack({ base: { color } })}

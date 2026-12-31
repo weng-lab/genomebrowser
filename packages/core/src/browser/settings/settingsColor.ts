@@ -9,3 +9,8 @@ export function getReadableTextColor(background: string) {
   const blue = Number.parseInt(background.slice(5, 7), 16);
   return red * 0.299 + green * 0.587 + blue * 0.114 > 186 ? "#000000" : "#ffffff";
 }
+
+/** The color as uppercase `#RRGGBB`, or `undefined` when it isn't a six-digit hex color. */
+export function normalizeHexColor(value: string) {
+  return isHexColor(value) ? value.toUpperCase() : undefined;
+}
