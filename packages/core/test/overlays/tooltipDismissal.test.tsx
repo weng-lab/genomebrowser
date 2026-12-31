@@ -179,3 +179,32 @@ it("supports fresh keyboard hints and dismisses them when the pointer moves else
   await advance(250);
   expect(document.querySelector('[role="tooltip"]')).toBeNull();
 });
+
+it("keeps a control hint's label while it fades after the pointer leaves", async () => {
+  const button = container.querySelector('[aria-label="Actions for track One"]')!;
+  await act(async () => button.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+  await advance(150);
+  await act(async () => document.dispatchEvent(new MouseEvent("pointermove", { bubbles: true })));
+  await advance(20);
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Actions for One");
+  await advance(250);
+  expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  // A dismissed hint must not fall back to the browser's native title tooltip.
+  expect(button.getAttribute("title")).toBeNull();
+});
+
+it("keeps a control hint's label while it fades as its menu opens", async () => {
+  const button = container.querySelector<HTMLButtonElement>(
+    '[aria-label="Actions for track One"]',
+  )!;
+  await act(async () => button.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+  await advance(150);
+  await act(async () => button.click());
+  await advance(20);
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Actions for One");
+  expect(button.getAttribute("title")).toBeNull();
+  await advance(250);
+  expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  expect(button.getAttribute("title")).toBeNull();
+});

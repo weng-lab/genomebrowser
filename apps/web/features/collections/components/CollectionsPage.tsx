@@ -16,6 +16,7 @@ import { TrashContent } from "./TrashContent";
 type CollectionsPageProps = {
   /** The assembly whose collections and Library the page shows, such as the open session's. */
   assembly: string;
+  onAssembly: (assembly: string) => void;
   /**
    * The open session, which the page adds tracks to and marks the tracks it has, or undefined
    * while none is open. The app passes it in, as collections don't depend on sessions.
@@ -35,6 +36,7 @@ type CollectionsPageProps = {
  */
 export function CollectionsPage({
   assembly,
+  onAssembly,
   session,
   view,
   onSelect,
@@ -43,7 +45,9 @@ export function CollectionsPage({
   return (
     <CollectionsScope assembly={assembly}>
       <CollectionsLayout
+        key={assembly}
         chosen={view}
+        onAssembly={onAssembly}
         onSelect={onSelect}
         session={session}
         initialSearch={initialSearch}
@@ -55,11 +59,13 @@ export function CollectionsPage({
 
 function CollectionsLayout({
   chosen,
+  onAssembly,
   onSelect,
   session,
   initialSearch,
 }: {
   chosen: CollectionsView;
+  onAssembly: (assembly: string) => void;
   onSelect: (view: CollectionsView) => void;
   session: OpenSession | undefined;
   initialSearch: string | undefined;
@@ -71,7 +77,10 @@ function CollectionsLayout({
   return (
     <WorkspacePage
       title={collectionsPageName}
-      left={{ title: "Browse", children: <CollectionTree view={view} onSelect={onSelect} /> }}
+      left={{
+        title: "Browse",
+        children: <CollectionTree view={view} onSelect={onSelect} onAssembly={onAssembly} />,
+      }}
       surface="plain"
     >
       {view.kind === "trash" ? (
@@ -93,7 +102,7 @@ function CollectionsLayout({
 /**
  * The view to show for the one chosen. Signed out, the user has only the Library. A collection
  * deleted elsewhere, or here, shows the user's collections; Undo brings it back. A Library
- * collection or group of another assembly than the session's shows the Library.
+ * collection or group outside the assembly being browsed shows the Library.
  */
 function shownView(
   chosen: CollectionsView,

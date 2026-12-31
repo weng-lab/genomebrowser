@@ -127,6 +127,7 @@ export function CollectionGrid({
         />
       ),
     },
+    { field: "assembly", headerName: "Assembly", width: 115 },
     {
       field: "type",
       headerName: "Type",
@@ -227,6 +228,7 @@ export function LibraryGrid({
         />
       ),
     },
+    { field: "assembly", headerName: "Assembly", width: 115 },
   ];
   if (showGroup)
     columns.push({

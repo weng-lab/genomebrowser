@@ -29,6 +29,7 @@ import type { TrackRow } from "./views";
  * says so now, for what runs later, such as a notice's Undo.
  */
 export type OpenSession = {
+  assembly: string;
   trackStore: TrackStoreInstance;
   signal: AbortSignal;
   locked: boolean;

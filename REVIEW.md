@@ -1,6 +1,6 @@
 # Reviewing pull requests
 
-Post a finding only if the author would be glad to hear it before merging.
+See the [contribution guide](docs/contributing/README.md#from-draft-to-merge) for how to claim a review and follow up. Focus human review on the value of the change, architecture, public API, evidence, and risk.
 
 ## Read first
 
@@ -36,7 +36,7 @@ For bug fixes look for a brief account of the failure on unfixed code and the re
 ## Reporting findings
 
 - Cite a specific file and line as evidence for every finding. Read the implementation and callers instead of guessing from symbol or file names.
-- Start the review summary with a finding count (for example, `1 blocking, 2 non-blocking`) and state plainly when there is nothing to fix.
+- Automated code review reports only concrete problems introduced or worsened by the PR that must be fixed before merge. Explain the impact and the smallest fix. If there are no blockers, post nothing.
 - Flag the whole class of bug when a pattern repeats across the diff—listing every affected site—so the author or agent can fix all instances in one round.
 - Check existing review threads before commenting and do not repeat findings that are already posted (or resolved, unless new evidence contradicts them).
 
@@ -45,17 +45,12 @@ For bug fixes look for a brief account of the failure on unfixed code and the re
 - Gaps named in **Risk** or tracked in a follow-up issue.
 - Anything `pnpm verify` checks.
 - Generated files (`pnpm-lock.yaml`, `apps/web/drizzle/meta/`, `apps/web/public/templates/*.xlsx`); review the migration SQL and `apps/web/scripts/trackTemplates.py` instead.
-- More than three **Non-blocking** findings.
 
 ## Known pitfalls (verify before reporting)
 
 - MUI dialogs unmount content only after the exit transition finishes, so a form can still run during fade-out.
 - Check what `@weng-lab/ui-components` sends in its locked `pnpm-lock.yaml` version (`dist` code) before reporting a request shape mismatch.
 - `inert` covers a `<dialog open>` rendered in place; only `showModal()` escapes an inert ancestor.
-
-## What people review
-
-People focus on what the review agent can't judge: whether the change is worth building, architecture/public API others will depend on, and the **Evidence** (screenshots, video, or before/after measurements) and **Risk** sections.
 
 ## Maintaining this guide
 

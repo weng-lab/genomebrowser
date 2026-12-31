@@ -49,6 +49,7 @@ import { entryFromTrack } from "./trackEntry";
  */
 export type UploadRow = {
   id: string;
+  assembly: string;
   request: TrackRequest;
   check: RowCheck;
   fields?: readonly TrackMetadataRow[];
@@ -81,8 +82,9 @@ export function keyRequest(key: string): TrackRequest {
 }
 
 /** Rows for tracks read from pasted text, in order, each waiting for its check. */
-export function uploadRows(tracks: readonly ParsedTrack[]): UploadRow[] {
-  return tracks.map(({ request }) => ({
+export function uploadRows(tracks: readonly ParsedTrack[], urlAssembly: string): UploadRow[] {
+  return tracks.map(({ request, assembly }) => ({
+    assembly: assembly ?? urlAssembly,
     id: crypto.randomUUID(),
     request,
     check: { key: filesKey(request), state: "checking" },
@@ -96,10 +98,10 @@ export function rowType({ request, check }: UploadRow): UrlTrackType | undefined
 }
 
 /** A row's status: checking, ready, or why it can't be added. */
-export function rowStatus(row: UploadRow, assembly: string): RowStatus {
+export function rowStatus(row: UploadRow): RowStatus {
   const { request, check } = row;
   // Problems found without reading the files show at once, even while a check runs.
-  const named = requestFiles(request, assembly);
+  const named = requestFiles(request, row.assembly);
   if (!named.ok) return failedStatus(named);
   const problem = requestProblem(request, named.type);
   if (problem) return failedStatus(problem);
@@ -319,10 +321,13 @@ export function updateRow(
 }
 
 /** The tracks the ready rows make, in order, leaving out rows that aren't ready. */
-export function readyTracks(rows: readonly UploadRow[], assembly: string): ResolvedTrack[] {
-  return rows.flatMap((row) =>
-    rowStatus(row, assembly).kind === "ready" ? (rowTrack(row) ?? []) : [],
-  );
+export type ImportedTrack = ResolvedTrack & { assembly: string };
+
+export function readyTracks(rows: readonly UploadRow[]): ImportedTrack[] {
+  return rows.flatMap((row) => {
+    const track = rowStatus(row).kind === "ready" && rowTrack(row);
+    return track ? [{ ...track, assembly: row.assembly }] : [];
+  });
 }
 
 /** A row as the table shows it. */
@@ -330,6 +335,7 @@ export function uploadTableRow(row: UploadRow, status: RowStatus): TrackTableRow
   const type = rowType(row);
   return {
     id: row.id,
+    assembly: row.assembly,
     title: rowTitle(row),
     type: type && urlTrackTypeLabels[type],
     types: offeredTypes(row),

@@ -74,10 +74,17 @@ export function CollectionTracks({ collectionId, ...props }: CollectionTracksPro
 /** The Library's tracks. Signed out, there is nothing to act with, so they are only listed. */
 function LibraryTracks(props: TracksProps) {
   const { apiRef, panelAnchor, tracks, rows, initialGrouping, selected, onSelect, empty } = props;
+  const assembly = useCollections((state) => state.assembly);
   const signedIn = useCollections((state) => state.status !== "signed-out");
   const { sessionColumn, renderActions, menu } = useRowActions(props, undefined);
-  const allRows = useMemo(() => tracks.map(libraryTableRow), [tracks]);
-  const shownRows = useMemo(() => rows.map(libraryTableRow), [rows]);
+  const allRows = useMemo(
+    () => tracks.map((track) => libraryTableRow(track, assembly)),
+    [tracks, assembly],
+  );
+  const shownRows = useMemo(
+    () => rows.map((track) => libraryTableRow(track, assembly)),
+    [rows, assembly],
+  );
   // In the order the Library's files give them.
   const fields = useMemo(() => tableFields(tracks.map(({ entry }) => entry)), [tracks]);
   return (
@@ -111,10 +118,16 @@ function OwnTracks({ collectionId, ...given }: TracksProps & { collectionId: str
   const props = { ...given, actions: useSavedTypeActions(given.actions, typeChanges) };
   const { apiRef, panelAnchor, tracks, rows, initialGrouping, selected, onSelect, empty } = props;
   const { sessionColumn, renderActions, menu } = useRowActions(props, collectionId);
+  const assembly = useCollections((state) => state.assembly);
   const tableRow = useCallback(
     (track: TrackRow) =>
-      savedTableRow(track, statuses.get(track.id) ?? saved, typeChanges.get(track.id)?.type),
-    [statuses, typeChanges],
+      savedTableRow(
+        track,
+        assembly,
+        statuses.get(track.id) ?? saved,
+        typeChanges.get(track.id)?.type,
+      ),
+    [assembly, statuses, typeChanges],
   );
   const allRows = useMemo(() => tracks.map(tableRow), [tracks, tableRow]);
   const shownRows = useMemo(() => rows.map(tableRow), [rows, tableRow]);
