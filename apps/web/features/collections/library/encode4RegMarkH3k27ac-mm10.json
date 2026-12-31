@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "assembly": "mm10",
+  "id": "encode4RegMarkH3k27ac-mm10",
+  "label": "Layered ENCODE4 H3K27ac",
+  "description": "Organ-averaged H3K27ac ChIP-seq enrichment from UCSC ENCODE4 Regulation for mm10.",
+  "tracks": [
+    {
+      "type": "bigwig",
+      "base": {
+        "id": "encode4RegMarkH3k27ac",
+        "title": "Layered ENCODE4 H3K27ac",
+        "display": "full",
+        "height": 50,
+        "color": "#9b9b12"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/brainH3K27ac.bw",
+        "signal": {
+          "assembly": "mm10",
+          "defaultHeight": 50,
+          "primary": {
+            "id": "encode4RegMarkH3k27acBrain",
+            "label": "Brain",
+            "color": "#9b9b12",
+            "category": "Tissue and Primary Cell",
+            "defaultSelected": true
+          },
+          "overlays": [
+            {
+              "id": "encode4RegMarkH3k27acAdipose",
+              "label": "Adipose",
+              "color": "#ff7727",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/adiposeH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acBoneMarrow",
+              "label": "Bone marrow",
+              "color": "#b87878",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/boneMarrowH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acConnectiveTissue",
+              "label": "Connective tissue",
+              "color": "#8a87a9",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/connectiveTissueH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acEmbryo",
+              "label": "Embryo",
+              "color": "#769e65",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/embryoH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acEpithelium",
+              "label": "Epithelium",
+              "color": "#dd7e6b",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/epitheliumH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acHeart",
+              "label": "Heart",
+              "color": "#7432a5",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/heartH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acIntestine",
+              "label": "Intestine",
+              "color": "#795ca6",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/intestineH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acKidney",
+              "label": "Kidney",
+              "color": "#5ca199",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/kidneyH3K27ac.bw",
+              "defaultSelected": true
+            },
+            {
+              "id": "encode4RegMarkH3k27acLimb",
+              "label": "Limb",
+              "color": "#5f58ed",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/limbH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acLiver",
+              "label": "Liver",
+              "color": "#899852",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/liverH3K27ac.bw",
+              "defaultSelected": true
+            },
+            {
+              "id": "encode4RegMarkH3k27acLung",
+              "label": "Lung",
+              "color": "#82a32d",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/lungH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acPlacenta",
+              "label": "Placenta",
+              "color": "#68ab47",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/placentaH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acSmallIntestine",
+              "label": "Small intestine",
+              "color": "#626229",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/smallIntestineH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acSpleen",
+              "label": "Spleen",
+              "color": "#889d61",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/spleenH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acStomach",
+              "label": "Stomach",
+              "color": "#919063",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/stomachH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acTestis",
+              "label": "Testis",
+              "color": "#8b8c8c",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/testisH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acThymus",
+              "label": "Thymus",
+              "color": "#8e7cc3",
+              "category": "Tissue and Primary Cell",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/thymusH3K27ac.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acAllBlood",
+              "label": "Blood",
+              "color": "#fe4bad",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/bloodH3K27acAll.bw",
+              "defaultSelected": true
+            },
+            {
+              "id": "encode4RegMarkH3k27acAllEmbryo",
+              "label": "Embryo",
+              "color": "#769e65",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/embryoH3K27acAll.bw",
+              "defaultSelected": false
+            },
+            {
+              "id": "encode4RegMarkH3k27acAllSpleen",
+              "label": "Spleen",
+              "color": "#889d61",
+              "category": "All Biosamples",
+              "url": "https://hgdownload.soe.ucsc.edu/gbdb/mm10/encode4/regulation/organAve/spleenH3K27acAll.bw",
+              "defaultSelected": false
+            }
+          ]
+        }
+      },
+      "metadata": {
+        "Category": "Regulation"
+      }
+    }
+  ]
+}

@@ -166,6 +166,13 @@ it("runs account tools on the server for the session they name, without a tab", 
       assembly: "mm10",
       collections: [
         { id: "gencode-genes-mm10", name: "GENCODE", source: "library", trackCount: 2 },
+        {
+          id: "encode4RegMarkH3k27ac-mm10",
+          name: "Layered ENCODE4 H3K27ac",
+          source: "library",
+          trackCount: 1,
+        },
+        { id: "cons60way", name: "Conservation", source: "library", trackCount: 2 },
       ],
     },
   });

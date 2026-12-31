@@ -163,6 +163,52 @@ describe("Library", () => {
     );
   });
 
+  it("offers the two mm10 60-way scores as a set and the mouse H3K27ac signals as one track", async () => {
+    const ids = ["cons60way", "encode4RegMarkH3k27ac-mm10"];
+    expect(libraryCollections("mm10").filter(({ id }) => ids.includes(id))).toMatchObject([
+      { name: "Layered ENCODE4 H3K27ac", group: { id: "regulation-epigenomics" }, trackCount: 1 },
+      { name: "Conservation", group: { id: "evolutionary-conservation" }, trackCount: 2 },
+    ]);
+    expect(libraryCollections("hg38").some(({ id }) => ids.includes(id))).toBe(false);
+
+    const conservation = await readLibraryCollection(ids[0]);
+    expect(libraryTrackSetTitle(conservation.tracks.map(({ id }) => id))).toBe("Conservation");
+    expect(conservation.tracks.map(({ entry }) => entry)).toMatchObject([
+      {
+        type: "bigwig",
+        base: { title: "60-way phyloP Scores" },
+        config: {
+          url: "https://hgdownload.soe.ucsc.edu/goldenPath/mm10/phyloP60way/mm10.60way.phyloP60way.bw",
+          signal: { assembly: "mm10" },
+        },
+      },
+      {
+        type: "bigwig",
+        base: { title: "60-way phastCons Scores" },
+        config: {
+          url: "https://hgdownload.soe.ucsc.edu/goldenPath/mm10/phastCons60way/mm10.60way.phastCons.bw",
+          signal: { assembly: "mm10" },
+        },
+      },
+    ]);
+
+    const layered = await readLibraryCollection(ids[1]);
+    expect(libraryTrackSetTitle(layered.tracks.map(({ id }) => id))).toBeUndefined();
+    const { url, signal } = bigWigModule.configSchema.parse(layered.tracks[0].entry.config);
+    expect(signal?.assembly).toBe("mm10");
+    if (!signal) throw new Error("The overlay needs its packaged signal configuration.");
+    const sources = [{ ...signal.primary, url }, ...signal.overlays];
+    expect(sources).toHaveLength(21);
+    expect(
+      sources.every(({ url }) => url.includes("/gbdb/mm10/encode4/regulation/organAve/")),
+    ).toBe(true);
+    expect(
+      sources
+        .filter(({ defaultSelected }) => defaultSelected)
+        .map(({ url }) => url.split("/").at(-1)),
+    ).toEqual(["brainH3K27ac.bw", "kidneyH3K27ac.bw", "liverH3K27ac.bw", "bloodH3K27acAll.bw"]);
+  });
+
   it("offers Conservation as an hg38 set and Layered H3K27ac as one Library track", async () => {
     const ids = ["cons100way", "wgEncodeReg4MarkH3k27ac"];
     expect(libraryCollections("hg38").filter(({ id }) => ids.includes(id))).toMatchObject([

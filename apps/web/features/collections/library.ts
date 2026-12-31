@@ -123,6 +123,15 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         trackCount: 1,
         load: () => import("./library/wgEncodeReg4MarkH3k27ac.json"),
       },
+      {
+        id: "encode4RegMarkH3k27ac-mm10",
+        assembly: "mm10",
+        name: "Layered ENCODE4 H3K27ac",
+        description:
+          "Organ-averaged H3K27ac ChIP-seq enrichment from UCSC ENCODE4 Regulation for mm10.",
+        trackCount: 1,
+        load: () => import("./library/encode4RegMarkH3k27ac-mm10.json"),
+      },
     ],
   },
   {
@@ -138,6 +147,16 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         trackCount: 3,
         addsAsTrackSet: true,
         load: () => import("./library/cons100way.json"),
+      },
+      {
+        id: "cons60way",
+        assembly: "mm10",
+        name: "Conservation",
+        description:
+          "Basewise phyloP and phastCons scores from the mm10 60-way vertebrate alignment.",
+        trackCount: 2,
+        addsAsTrackSet: true,
+        load: () => import("./library/cons60way.json"),
       },
     ],
   },

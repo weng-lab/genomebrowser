@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "assembly": "mm10",
+  "id": "cons60way",
+  "label": "Conservation",
+  "description": "Basewise phyloP and phastCons scores from the mm10 60-way vertebrate alignment.",
+  "tracks": [
+    {
+      "type": "bigwig",
+      "base": {
+        "id": "phyloP60way",
+        "title": "60-way phyloP Scores",
+        "display": "full",
+        "height": 50,
+        "color": "#3c3c8c"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/goldenPath/mm10/phyloP60way/mm10.60way.phyloP60way.bw",
+        "signal": {
+          "assembly": "mm10",
+          "defaultHeight": 50,
+          "primary": {
+            "id": "phyloP60way",
+            "label": "phyloP score",
+            "color": "#3c3c8c"
+          }
+        },
+        "defaultRange": {
+          "min": -0.5,
+          "max": 4
+        },
+        "negativeColor": "#8c3c3c"
+      },
+      "metadata": {
+        "Category": "Comparative Genomics"
+      }
+    },
+    {
+      "type": "bigwig",
+      "base": {
+        "id": "phastCons60way",
+        "title": "60-way phastCons Scores",
+        "display": "full",
+        "height": 40,
+        "color": "#468246"
+      },
+      "config": {
+        "url": "https://hgdownload.soe.ucsc.edu/goldenPath/mm10/phastCons60way/mm10.60way.phastCons.bw",
+        "signal": {
+          "assembly": "mm10",
+          "defaultHeight": 40,
+          "primary": {
+            "id": "phastCons60way",
+            "label": "phastCons score",
+            "color": "#468246"
+          }
+        },
+        "defaultRange": {
+          "min": 0,
+          "max": 1
+        },
+        "negativeColor": "#824646"
+      },
+      "metadata": {
+        "Category": "Comparative Genomics"
+      }
+    }
+  ]
+}

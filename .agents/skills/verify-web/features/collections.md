@@ -19,4 +19,6 @@ Open **Collections** in the rail to browse the **Tracks and collections** tree. 
 
 ## Live data
 
+In an mm10 session, use `--live` and add both tracks from **Library → Evolutionary Conservation → Conservation**. Check that 60-way phyloP and phastCons share a bracket. Add **Regulation and Epigenomics → Layered ENCODE4 H3K27ac**. Check that **Signals** starts with Brain, Kidney, Liver, and Blood (all biosamples) selected. Select Heart, reload, and check that the fifth signal and the conservation set persist.
+
 Use `--live` to inspect real Library rendering. In hg38 try **Gene Annotations** → **MANE** around `chr1:45,320,001-45,370,000` for MUTYH. Add all tracks in **NCBI RefSeq** or **Problematic Regions** to check the resulting set, labels and bracket. Look for duplicates if one member was already in the session.
