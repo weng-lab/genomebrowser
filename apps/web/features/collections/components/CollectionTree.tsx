@@ -12,12 +12,15 @@ import { useSimpleTreeViewApiRef } from "@mui/x-tree-view/hooks";
 import { SimpleTreeView } from "@mui/x-tree-view/SimpleTreeView";
 import { TreeItem, treeItemClasses } from "@mui/x-tree-view/TreeItem";
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { SelectField } from "../../../shared/ui/SelectField";
+import { assemblyOptions } from "../../browser/assemblyDefinitions";
 import { useCollections } from "../CollectionsProvider";
 import { libraryGroups } from "../library";
 import type { CollectionsView } from "../views";
 import { CollectionIcon } from "./CollectionIcon";
 
 type CollectionTreeProps = {
+  onAssembly: (assembly: string) => void;
   view: CollectionsView;
   onSelect: (view: CollectionsView) => void;
 };
@@ -38,7 +41,7 @@ const itemId = (view: CollectionsView) => ("id" in view ? `${view.kind}:${view.i
  * groups and their collections. Each collection shows how many tracks it has; sections and groups
  * show no count, as a total of tracks there would read as a count of collections.
  */
-export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
+export function CollectionTree({ view, onSelect, onAssembly }: CollectionTreeProps) {
   const assembly = useCollections((state) => state.assembly);
   const status = useCollections((state) => state.status);
   const collections = useCollections((state) => state.collections);
@@ -75,6 +78,14 @@ export function CollectionTree({ view, onSelect }: CollectionTreeProps) {
       aria-label="Tracks and collections"
       sx={{ px: 1, py: 1, flexGrow: 1, minHeight: 0, overflowY: "auto" }}
     >
+      <Box sx={{ px: 0.5, pt: 0.5, pb: 1 }}>
+        <SelectField
+          label="Assembly"
+          options={assemblyOptions}
+          value={assembly}
+          onChange={onAssembly}
+        />
+      </Box>
       {status !== "signed-out" && (
         <>
           <TreeSection

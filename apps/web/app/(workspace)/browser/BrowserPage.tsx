@@ -6,7 +6,7 @@ import Layers from "@mui/icons-material/Layers";
 import type { AnyTrackInstance, TrackStore } from "@weng-lab/genomebrowser";
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { AgentPanel } from "../../../features/agent/components/AgentPanel";
-import { supportedAssemblies } from "../../../features/browser/assemblies";
+import { supportedAssemblies } from "../../../features/browser/assemblyDefinitions";
 import {
   browserPanels,
   browserTabs,
@@ -186,15 +186,18 @@ const selectTrackSets = (state: TrackStore) => state.trackSets;
  * from it, so it waits while an agent has control.
  */
 function SessionTracksPanel() {
+  const assembly = useSession(
+    ({ active }) => active?.stores.useBrowserStore.getState().assembly.id,
+  );
   const trackStore = useSession(({ active }) => active?.stores.useTrackStore);
   const signal = useSession(({ active }) => active?.signal);
   const { held, control } = useAgentControl();
   const session = useMemo(
     () =>
-      trackStore && signal
-        ? { trackStore, signal, locked: held, isLocked: control.held }
+      trackStore && signal && assembly
+        ? { trackStore, signal, assembly, locked: held, isLocked: control.held }
         : undefined,
-    [trackStore, signal, held, control],
+    [trackStore, signal, assembly, held, control],
   );
   return (
     <AgentControlBoundary

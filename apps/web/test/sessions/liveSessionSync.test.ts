@@ -328,12 +328,14 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     ["hg38", "chr1\t0\t10", "INVALID_PARAMS"],
     ["hg38", "chr99:1-10", "UNKNOWN_CHROMOSOME"],
     ["hg38", "chrM:16,570", "OUTSIDE_CHROMOSOME"],
-    ["mm10", "chr1:1-10", "UNSUPPORTED_ASSEMBLY"],
+    ["mm10", "chrM:16,300", "OUTSIDE_CHROMOSOME"],
+    ["mm10", "chr22:1-2", "UNKNOWN_CHROMOSOME"],
+    ["mm39", "chr1:1-10", "UNSUPPORTED_ASSEMBLY"],
     ["hg38", { chromosome: "chr1", start: 10, end: 5 }, "INVALID_PARAMS"],
     ["hg38", { chromosome: "chr99", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
     ["hg38", { chromosome: "", start: 0, end: 10 }, "UNKNOWN_CHROMOSOME"],
     ["hg38", { chromosome: "chrM", start: 16_569, end: 20_000 }, "OUTSIDE_CHROMOSOME"],
-    ["mm10", { chromosome: "chr1", start: 0, end: 10 }, "UNSUPPORTED_ASSEMBLY"],
+    ["mm39", { chromosome: "chr1", start: 0, end: 10 }, "UNSUPPORTED_ASSEMBLY"],
   ] as const)(
     "rejects set_region on %s for %j with %s and leaves the session unchanged",
     async (assembly, region, code) => {

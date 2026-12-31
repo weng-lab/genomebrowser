@@ -1,4 +1,12 @@
+import { builtInTrackFields } from "@weng-lab/genomebrowser/genome";
 import { maxSessionBytes, maxSessionTracks } from "./limits";
+
+// The browser's own fields and a name that would replace an object's prototype.
+const reservedNames = new Set([...builtInTrackFields, "__proto__"]);
+
+export function reservedField(name: string) {
+  return reservedNames.has(name) || name.toLowerCase() === "assembly";
+}
 
 export type MetadataValue = string | number | boolean | null;
 export type MetadataRecord = Record<string, MetadataValue>;

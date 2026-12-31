@@ -2,6 +2,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { supportedAssemblies } from "../../features/browser/assemblyDefinitions";
 import { readTrackFile, readTracks } from "../../features/browser/trackInput";
 import { requestType } from "../../features/browser/urlTracks";
 import {
@@ -36,13 +37,24 @@ function dropdowns(name: string) {
 
 it("reads each of the template's columns as the track setting it names", async () => {
   const header = await workbookText("genome-browser-tracks-template.xlsx");
-  const track = [`${host}/r.bam`, "Reads", "BAM", "pack", "#3366cc", "40", "bed6", `${host}/r.bai`];
+  const track = [
+    `${host}/r.bam`,
+    "mm10",
+    "Reads",
+    "BAM",
+    "pack",
+    "#3366cc",
+    "40",
+    "bed6",
+    `${host}/r.bai`,
+  ];
 
   expect(readTracks(`${header}\n${track.join("\t")}`)).toEqual({
     ok: true,
     tracks: [
       {
         line: 2,
+        assembly: "mm10",
         request: {
           url: `${host}/r.bam`,
           title: "Reads",
@@ -111,6 +123,7 @@ it.each(workbooks)(
     };
 
     expect(dropdowns(name)).toEqual({
+      [rows("Assembly")]: supportedAssemblies.map(({ id }) => id),
       [rows("Track type")]: Object.values(urlTrackTypeLabels),
       [rows("Visibility")]: trackVisibilitySchema.options,
       [rows("BED columns")]: bigBedPresetSchema.options,

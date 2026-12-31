@@ -364,7 +364,7 @@ it.each([
 it("refuses to open a session for an unsupported assembly without saving it", async () => {
   const id = server.add("Mouse", {
     ...defaults(),
-    browser: { ...defaults().browser, assembly: "mm10" },
+    browser: { ...defaults().browser, assembly: "mm39" },
   });
   await state().open(id);
   expect(state()).toMatchObject({
@@ -1033,8 +1033,14 @@ it("creates a session with the assembly's defaults after saving the active one",
   expect(shown.at(-1)).toBe(created.id);
 
   await state().create({ name: "Mouse", assembly: "mm10" });
-  expect(state().error).toBe("The mm10 assembly is not supported.");
-  expect(state().active!.id).toBe(created.id);
+  const mouse = state().active!;
+  expect(server.stored.get(mouse.id)?.snapshot).toEqual(snapshot(createStores("mm10")!));
+  await state().open(created.id);
+  await state().open(mouse.id);
+  expect(state().active!.stores.useBrowserStore.getState().assembly.id).toBe("mm10");
+  await state().create({ name: "Unknown", assembly: "mm39" });
+  expect(state().error).toBe("The mm39 assembly is not supported.");
+  expect(state().active!.id).toBe(mouse.id);
 });
 
 it("creates no session while the active one cannot be saved", async () => {

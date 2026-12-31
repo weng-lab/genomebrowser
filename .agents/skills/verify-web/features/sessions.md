@@ -4,6 +4,7 @@ Use the session menu beside the title on any page, or open **Sessions** in the l
 
 ## What to check
 
+- Choose **Human (GRCh38/hg38)** or **Mouse (GRCm38/mm10)** in both new-session forms. Check the assembly in the session list and the starting region after reopening. With untouched defaults, hg38 starts with GENCODE 50 basic and Human cCREs. With `--live`, mm10 starts with GENCODE M25 basic and Mouse cCREs.
 - New sessions start with Coordinates and copies of the assembly's **Default tracks** in collection order. Editing the defaults affects future sessions. Older sessions keep their tracks and saved settings.
 - A row opens the session. Opening from Settings or Collections keeps that page. Reloading a page without a session ID restores the tab's last session. Try a fresh tab and an explicit session URL separately.
 - **Save a copy** opens a separate editable session. Try a change on the copy and check the original. Delete from the row menu and check **Undo**. **Delete all sessions** asks first and can keep the current session when there are others.

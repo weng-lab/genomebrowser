@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "assembly": "mm10",
+  "id": "gencode-genes-mm10",
+  "label": "GENCODE",
+  "description": "GENCODE Basic and Comprehensive gene annotations for mouse release vM25 (mm10).",
+  "tracks": [
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-M25-basic",
+        "title": "GENCODE M25 basic",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/mouse.gencode.vM25.basic.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE",
+        "Release": "vM25",
+        "Annotation set": "Basic"
+      }
+    },
+    {
+      "type": "gene",
+      "base": {
+        "id": "gencode-M25-comprehensive",
+        "title": "GENCODE M25 comprehensive",
+        "display": "merged",
+        "height": 60,
+        "color": "#444444"
+      },
+      "config": {
+        "url": "https://users.wenglab.org/niship/gencodefiles/mouse.gencode.vM25.comprehensive.annotation.bb"
+      },
+      "metadata": {
+        "Source": "GENCODE",
+        "Release": "vM25",
+        "Annotation set": "Comprehensive"
+      }
+    }
+  ],
+  "grouping": ["Release"]
+}

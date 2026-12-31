@@ -58,7 +58,7 @@ export function TrashContent({ onSelect }: { onSelect: (view: CollectionsView) =
   }>();
 
   // The tree lists the user's collections, which a restore adds to.
-  useEffect(() => void load(), [load]);
+  useEffect(() => void load({ joinInFlight: true }), [load]);
   useEffect(() => void loadTrash(), [loadTrash]);
 
   const entries = trash.status === "ready" ? trashEntries(trash.trash) : [];
