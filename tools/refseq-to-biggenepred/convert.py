@@ -1,4 +1,4 @@
-"""Convert the UCSC hg38 RefSeq All and Curated table dumps to BigGenePred BigBeds."""
+"""Convert the UCSC RefSeq All and Curated table dumps to BigGenePred BigBeds."""
 
 import argparse
 import gzip
@@ -9,21 +9,14 @@ import subprocess
 import tempfile
 from urllib.request import urlopen
 
-UCSC = "https://hgdownload.soe.ucsc.edu/goldenPath/hg38"
-SOURCES = {
-    "ncbiRefSeq.txt.gz": f"{UCSC}/database/ncbiRefSeq.txt.gz",
-    "ncbiRefSeqCurated.txt.gz": f"{UCSC}/database/ncbiRefSeqCurated.txt.gz",
-    "chromInfo.txt.gz": f"{UCSC}/database/chromInfo.txt.gz",
-    "bigGenePred.as": "https://genome.ucsc.edu/goldenPath/help/examples/bigGenePred.as",
-}
 TABLES = ("ncbiRefSeqCurated", "ncbiRefSeq")
 
 
-def source_file(name: str, work: Path, source_dir: Path | None) -> Path:
+def source_file(name: str, url: str, work: Path, source_dir: Path | None) -> Path:
     if source_dir is not None and (source_dir / name).is_file():
         return source_dir / name
     path = work / name
-    with urlopen(SOURCES[name], timeout=60) as response, path.open("wb") as output:
+    with urlopen(url, timeout=60) as response, path.open("wb") as output:
         shutil.copyfileobj(response, output)
     return path
 
@@ -85,18 +78,28 @@ def convert(table: str, inputs: dict[str, Path], sizes: Path, work: Path) -> tup
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output_dir", type=Path, help="Directory for the two generated .bb files")
-    parser.add_argument("--source-dir", type=Path, help="Reuse matching UCSC downloads from this folder")
+    parser.add_argument("--assembly", choices=("hg38", "mm10"), default="hg38", help="UCSC assembly (default: hg38)")
+    parser.add_argument("--source-dir", type=Path, help="Reuse downloads for the selected assembly from this folder")
     args = parser.parse_args()
     for tool in ("genePredToBigGenePred", "bedToBigBed", "sort"):
         if shutil.which(tool) is None:
             parser.error(f"{tool} must be available on PATH")
 
+    database = f"https://hgdownload.soe.ucsc.edu/goldenPath/{args.assembly}/database"
+    sources = {
+        "ncbiRefSeq.txt.gz": f"{database}/ncbiRefSeq.txt.gz",
+        "ncbiRefSeqCurated.txt.gz": f"{database}/ncbiRefSeqCurated.txt.gz",
+        "chromInfo.txt.gz": f"{database}/chromInfo.txt.gz",
+        "bigGenePred.as": "https://genome.ucsc.edu/goldenPath/help/examples/bigGenePred.as",
+    }
     args.output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output_dir, prefix=".refseq-build-") as temporary:
         work = Path(temporary)
-        inputs = {name: source_file(name, work, args.source_dir) for name in SOURCES}
+        inputs = {
+            name: source_file(name, url, work, args.source_dir) for name, url in sources.items()
+        }
         # UCSC chromInfo includes alternate and patch sequences present in RefSeq.
-        sizes = work / "hg38.chrom.sizes"
+        sizes = work / f"{args.assembly}.chrom.sizes"
         with gzip.open(inputs["chromInfo.txt.gz"], "rt", encoding="utf-8") as records:
             with sizes.open("w", encoding="utf-8") as dest:
                 for line in records:

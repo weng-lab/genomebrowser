@@ -23,4 +23,6 @@ Open **Collections** in the rail to browse the **Tracks and collections** tree. 
 
 ## Live data
 
+In an mm10 session, use `--live` and open **Add tracks** → **Library** → **Gene Annotations** → **NCBI RefSeq**. Add both tracks and go to `chr1:3,100,001-3,220,000`. Check the shared bracket and look for **XR_003949180.1** in **RefSeq All** only. Reload to check that both tracks persist.
+
 Use `--live` to inspect real Library rendering. In hg38 try **Gene Annotations** → **MANE** around `chr1:45,320,001-45,370,000` for MUTYH. Add all tracks in **NCBI RefSeq** or **Problematic Regions** to check the resulting set, labels and bracket. Look for duplicates if one member was already in the session.

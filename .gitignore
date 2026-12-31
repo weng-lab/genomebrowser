@@ -55,3 +55,4 @@ test-results/
 
 # Generated UCSC RefSeq track data
 /apps/web/public/refseq/hg38/
+/apps/web/public/refseq/mm10/

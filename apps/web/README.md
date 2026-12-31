@@ -68,10 +68,10 @@ In an hg38 session, open **Add tracks** › **Library** › **Gene Annotations**
 
 ## NCBI RefSeq tracks
 
-In an hg38 session, open **Tracks** and find **NCBI RefSeq** under **Library** › **Gene Annotations**.
+In an hg38 or mm10 session, open **Add tracks** and find **NCBI RefSeq** under **Library** › **Gene Annotations**.
 Open it and click **Add all 2 tracks** to add RefSeq Curated and RefSeq All as a track set, or add either track on its own.
 Adding both at once from the Collections page groups them the same way.
-The set uses hosted BigGenePred files [generated from the UCSC hg38 tables](../../tools/refseq-to-biggenepred/README.md).
+The set uses BigGenePred files [generated from the UCSC tables for the selected assembly](../../tools/refseq-to-biggenepred/README.md).
 
 ## Run locally
 

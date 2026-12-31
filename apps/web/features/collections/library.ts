@@ -100,6 +100,15 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         load: () => import("./library/ncbi-refseq.json"),
       },
       {
+        id: "ncbi-refseq-mm10",
+        assembly: "mm10",
+        name: "NCBI RefSeq",
+        description: "RefSeq Curated and RefSeq All mouse gene annotations from UCSC (mm10).",
+        trackCount: 2,
+        addsAsTrackSet: true,
+        load: () => import("./library/ncbi-refseq-mm10.json"),
+      },
+      {
         id: "hgnc",
         assembly: "hg38",
         name: "HGNC",

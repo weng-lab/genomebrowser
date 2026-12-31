@@ -166,6 +166,7 @@ it("runs account tools on the server for the session they name, without a tab", 
       assembly: "mm10",
       collections: [
         { id: "gencode-genes-mm10", name: "GENCODE", source: "library", trackCount: 2 },
+        { id: "ncbi-refseq-mm10", name: "NCBI RefSeq", source: "library", trackCount: 2 },
       ],
     },
   });

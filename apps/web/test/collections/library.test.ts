@@ -307,6 +307,31 @@ describe("Library", () => {
     });
   });
 
+  it("offers mouse RefSeq tracks together or separately with mm10 sources", async () => {
+    const id = "ncbi-refseq-mm10";
+    expect(libraryCollections("mm10").find((collection) => collection.id === id)).toMatchObject({
+      group: { name: "Gene Annotations" },
+      name: "NCBI RefSeq",
+      trackCount: 2,
+    });
+    expect(libraryCollections("hg38").some((collection) => collection.id === id)).toBe(false);
+    const { tracks } = await readLibraryCollection(id);
+    expect(tracks.map(({ entry }) => entry)).toMatchObject([
+      {
+        type: "gene",
+        base: { title: "RefSeq Curated" },
+        config: { url: "https://users.wenglab.org/niship/mm10ncbiRefSeqCurated.bb" },
+      },
+      {
+        type: "gene",
+        base: { title: "RefSeq All" },
+        config: { url: "https://users.wenglab.org/niship/mm10ncbiRefSeq.bb" },
+      },
+    ]);
+    expect(libraryTrackSetTitle(tracks.map(({ id }) => id))).toBe("NCBI RefSeq");
+    expect(libraryTrackSetTitle([tracks[0].id])).toBeUndefined();
+  });
+
   it("names a track set only for every track of a collection that adds as one", () => {
     const curated = "ncbi-refseq::curated";
     const all = "ncbi-refseq::all";
