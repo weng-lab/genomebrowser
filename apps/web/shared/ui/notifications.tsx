@@ -5,12 +5,12 @@ import ExpandMore from "@mui/icons-material/ExpandMore";
 import ErrorOutline from "@mui/icons-material/ErrorOutline";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import Box from "@mui/material/Box";
-import Portal from "@mui/material/Portal";
 import { keyframes, ThemeProvider } from "@mui/material/styles";
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import { NotificationPortal } from "./NotificationPortal";
 import { theme } from "./theme";
 import { IconButton } from "./IconButton";
 import { tokens } from "./tokens";
@@ -22,7 +22,7 @@ type NotificationOptions = {
 
 type Notice = NotificationOptions & { id: number; severity: "info" | "error"; message: string };
 
-function createNotifications() {
+function createNotifications(scope?: string | null) {
   const notices = createStore<Notice[]>(() => []);
   let nextId = 0;
   function dismiss(id: number) {
@@ -37,6 +37,7 @@ function createNotifications() {
     return () => dismiss(id);
   }
   return {
+    scope,
     notices,
     dismiss,
     notify: {
@@ -66,14 +67,15 @@ export function NotificationProvider({
   children: ReactNode;
   scope?: string | null;
 }) {
-  const service = useMemo(createNotifications, [scope]);
+  const [service, setService] = useState(() => createNotifications(scope));
+  if (service.scope !== scope) setService(createNotifications(scope));
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   return (
     <Container value={container}>
       <NotificationsContext value={service.notify}>{children}</NotificationsContext>
       <ThemeProvider theme={theme}>
-        <Messages key={scope} service={service} />
-        <Portal>
+        <Messages service={service} />
+        <NotificationPortal>
           <Box
             ref={setContainer}
             role="region"
@@ -95,7 +97,7 @@ export function NotificationProvider({
               m: -1,
             }}
           />
-        </Portal>
+        </NotificationPortal>
       </ThemeProvider>
     </Container>
   );
@@ -116,6 +118,8 @@ const countdown = keyframes`
 
 type NotificationProps = NotificationOptions & {
   message: string;
+  /** Hide a pending decision during a retry, preserving whether it was minimized. */
+  hidden?: boolean;
   severity?: "info" | "error";
   actions?: ReactNode;
   /** Milliseconds. Use null for a decision that must stay available until resolved. */
@@ -126,6 +130,7 @@ type NotificationProps = NotificationOptions & {
 /** Key by event. The countdown itself dismisses the card so pause and expiry stay in sync. */
 export function Notification({
   message,
+  hidden,
   details,
   severity = "info",
   actions,
@@ -134,7 +139,7 @@ export function Notification({
 }: NotificationProps) {
   const container = useContext(Container);
   const [state, setState] = useState<"open" | "minimized" | "closed">("open");
-  if (!container || state === "closed") return null;
+  if (hidden || !container || state === "closed") return null;
   const minimized = state === "minimized";
   const error = severity === "error";
   const Icon = error ? ErrorOutline : InfoOutlined;

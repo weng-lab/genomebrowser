@@ -99,3 +99,23 @@ test("hovering a notification pauses only that card until the pointer leaves", a
   await page.getByRole("button", { name: "Add collection", exact: true }).hover();
   await expect(second).toHaveCount(0);
 });
+
+test("a notification remains reachable when another dialog opens", async ({ page }) => {
+  await page.goto("/collections");
+  const add = page.getByRole("button", { name: "Add collection", exact: true });
+  await add.click();
+  const name = page.getByRole("textbox", { name: "Collection name" });
+  await name.fill("New collection");
+  await page.getByRole("button", { name: "Create collection" }).click();
+  const notice = page.getByRole("status").filter({ hasText: "Created collection New collection" });
+  await expect(notice).toBeVisible();
+
+  await add.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Cancel" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(notice.getByRole("button", { name: "Dismiss notification" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(notice).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+});

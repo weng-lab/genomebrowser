@@ -18,26 +18,26 @@ export function SessionNotifications({ children }: { children: ReactNode }) {
 
 function SessionAlert() {
   const error = useSession((session) => session.error);
-  const unsaveable = useSession(
-    (session) => session.saveStatus === "failed" || session.saveStatus === "conflict",
-  );
-  const conflict = useSession((session) => session.saveStatus === "conflict");
+  const status = useSession((session) => session.saveStatus);
+  const id = useSession((session) => session.active?.id);
+  const unsaveable = status === "failed" || status === "conflict";
   const overwrite = useSession((session) => session.overwrite);
   const close = useSession((session) => session.close);
   const notify = useNotifications();
   useEffect(() => {
     if (error && !unsaveable) return notify.error(error);
   }, [error, unsaveable, notify]);
-  if (!unsaveable) return null;
+  if (!status || status === "saved") return null;
   return (
     <Notification
-      key={error}
+      key={id}
+      hidden={!unsaveable}
       severity="error"
       message={error ?? "Changes to this session have not been saved."}
       duration={null}
       actions={
         <>
-          {conflict && (
+          {status === "conflict" && (
             <Button variant="danger-ghost" size="small" onClick={() => void overwrite()}>
               Save over it
             </Button>

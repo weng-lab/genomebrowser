@@ -1,6 +1,7 @@
 import { grey } from "@mui/material/colors";
 import { alpha, createTheme, type Theme } from "@mui/material/styles";
 import type {} from "@mui/x-data-grid-premium/themeAugmentation";
+import { moveNotificationsIntoModal } from "./NotificationPortal";
 import { tokens } from "./tokens";
 
 declare module "@mui/material/styles" {
@@ -103,6 +104,7 @@ export const theme = createTheme({
     },
   },
   components: {
+    MuiModal: { defaultProps: { slotProps: { root: { ref: moveNotificationsIntoModal } } } },
     // The browser toolbar centers sections that wrap onto a new line.
     GbControlToolbar: { styleOverrides: { root: { justifyContent: "center" } } },
     // Control groups, such as the browser toolbar sections, are paper cards.
