@@ -179,6 +179,24 @@ describe("list_collections", () => {
             description:
               "GENCODE Basic and Comprehensive gene annotations for mouse release vM25 (mm10).",
           },
+          {
+            id: "encode4RegMarkH3k27ac-mm10",
+            name: "Layered ENCODE4 H3K27ac",
+            source: "library",
+            trackCount: 1,
+            group: "Regulation and Epigenomics",
+            description:
+              "Organ-averaged H3K27ac ChIP-seq enrichment from UCSC ENCODE4 Regulation for mm10.",
+          },
+          {
+            id: "cons60way",
+            name: "Conservation",
+            source: "library",
+            trackCount: 2,
+            group: "Evolutionary Conservation",
+            description:
+              "Basewise phyloP and phastCons scores from the mm10 60-way vertebrate alignment.",
+          },
         ],
       },
     });

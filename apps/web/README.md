@@ -136,6 +136,8 @@ The browser supplies track-set controls, and the app shows a set's settings in a
 
 In hg38, **Library → Evolutionary Conservation → Conservation** adds 100-way phyloP Scores, 100-way phastCons Scores, and phastCons Conserved Elements as one track set. **Library → Regulation and Epigenomics → Layered ENCODE4 H3K27ac** adds one track with independently selectable organ and biosample signals.
 
+In mm10, **Conservation** adds the 60-way phyloP and phastCons scores as a two-track set. **Layered ENCODE4 H3K27ac** offers 21 mouse signals. Brain, Kidney, Liver, and Blood (all biosamples) are selected by default. Use **Signals** in the track settings to choose which signals to overlay.
+
 ## Tests
 
 `pnpm web test` runs the app's tests. Database tests are skipped unless `GB_TEST_DATABASE_URL` is set, and relay and MCP tests are skipped unless `GB_TEST_REDIS_URL` is set. CI always runs them. With the compose services:
