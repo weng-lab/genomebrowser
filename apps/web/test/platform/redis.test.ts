@@ -7,7 +7,7 @@ import { createRedisConnection } from "../../platform/server/redis";
 
 // Answer node-redis's handshake, then accept commands without necessarily replying.
 // These test commands have single-line arguments, so we can read RESP arrays by line.
-async function redisServer() {
+async function redisServer(handshakeDelayMs = 0) {
   const sockets = new Set<Socket>();
   const commands: string[] = [];
   let connections = 0;
@@ -24,10 +24,13 @@ async function redisServer() {
       } else if (!line.startsWith("$")) {
         command ||= line;
         if (--remaining > 0) return;
-        if (command === "HELLO" || command === "CLIENT") socket.write("+OK\r\n");
-        else {
+        if (command === "HELLO" || command === "CLIENT") {
+          setTimeout(() => socket.write("+OK\r\n"), handshakeDelayMs);
+        } else {
           commands.push(command.toUpperCase());
-          if (line !== "stall") socket.write("+OK\r\n");
+          const reply = command.toUpperCase() === "PUBLISH" ? ":1\r\n" : "+OK\r\n";
+          if (line === "slow") setTimeout(() => socket.write(reply), 350);
+          else if (line !== "stall") socket.write(reply);
         }
       }
     });
@@ -64,13 +67,52 @@ it("expires a written access command, replacing only the stalled connection", as
   try {
     expect(await get("warm")).toBe("OK");
     expect(await get("quick", timeoutMs)).toBe("OK");
-    await delay(timeoutMs * 2);
-    expect(await get("idle")).toBe("OK");
+    const idle = await withAgentRedis(
+      async (client) => {
+        await delay(timeoutMs * 2);
+        return client.get("idle");
+      },
+      { timeoutMs },
+    );
+    expect(idle).toBe("OK");
     expect(server.connections()).toBe(1);
     await expectTimeout(get("stall", timeoutMs));
     expect(server.commands).toEqual(["GET", "GET", "GET", "GET"]);
     expect(await get("fresh")).toBe("OK");
     expect(server.connections()).toBe(2);
+  } finally {
+    vi.unstubAllEnvs();
+    await closeAccessRedis();
+    server.close();
+  }
+});
+
+it("gives a one-use access command its full reply budget after a slow handshake", async () => {
+  const server = await redisServer(350);
+  vi.stubEnv("REDIS_URL", server.url);
+  try {
+    const value = await withAgentRedis((client) => client.getDel("slow"), { timeoutMs });
+    expect(value).toBe("OK");
+    expect(server.commands).toEqual(["GETDEL"]);
+  } finally {
+    vi.unstubAllEnvs();
+    await closeAccessRedis();
+    server.close();
+  }
+});
+
+it("lets another access command finish when a shorter deadline expires", async () => {
+  const server = await redisServer();
+  vi.stubEnv("REDIS_URL", server.url);
+  try {
+    await withAgentRedis((client) => client.get("warm"));
+    const [short, other] = await Promise.allSettled([
+      withAgentRedis((client) => client.get("slow"), { timeoutMs: 100 }),
+      withAgentRedis((client) => client.getDel("slow")),
+    ]);
+    expect(short).toMatchObject({ status: "rejected", reason: { name: "TimeoutError" } });
+    expect(other).toEqual({ status: "fulfilled", value: "OK" });
+    expect(server.commands).toEqual(["GET", "GET", "GETDEL"]);
   } finally {
     vi.unstubAllEnvs();
     await closeAccessRedis();
@@ -94,6 +136,44 @@ it("stops waiting for a written command when the caller cancels", async () => {
   }
 });
 
+it("keeps the publisher when a caller aborts just after receiving its reply", async () => {
+  const server = await redisServer();
+  const connection = createRedisConnection({ url: server.url, timeoutMs });
+  try {
+    const { publisher } = await connection.connect();
+    const caller = new AbortController();
+    const client = publisher.withCommandOptions({ abortSignal: caller.signal });
+    const receivers = await client.publish("channel", "done");
+    caller.abort();
+    expect(receivers).toBe(1);
+    expect(publisher.isOpen).toBe(true);
+  } finally {
+    await connection.close();
+    server.close();
+  }
+});
+
+it("lets a publisher wait longer than the connection timeout when its caller allows it", async () => {
+  const server = await redisServer();
+  const connection = createRedisConnection({ url: server.url, timeoutMs: 150 });
+  try {
+    const { publisher } = await connection.connect();
+    const cancelled = AbortSignal.abort();
+    await expect(
+      publisher.withCommandOptions({ abortSignal: cancelled }).publish("channel", "skip"),
+    ).rejects.toBe(cancelled.reason);
+    const reply = publisher
+      .withCommandOptions({ abortSignal: AbortSignal.timeout(1_500) })
+      .publish("channel", "slow");
+    await expect(reply).resolves.toBe(1);
+    expect(server.commands).toEqual(["PUBLISH"]);
+    expect(server.connections()).toBe(2);
+  } finally {
+    await connection.close();
+    server.close();
+  }
+});
+
 it.each(["PUBLISH", "SUBSCRIBE"])("expires a written %s and reconnects", async (command) => {
   const server = await redisServer();
   const connection = createRedisConnection({ url: server.url, timeoutMs });
@@ -104,16 +184,18 @@ it.each(["PUBLISH", "SUBSCRIBE"])("expires a written %s and reconnects", async (
     const pending =
       command === "PUBLISH"
         ? publisher
-            .withCommandOptions({ abortSignal: new AbortController().signal })
+            .withCommandOptions({ abortSignal: AbortSignal.timeout(timeoutMs) })
             .publish("channel", "stall")
         : subscriber.subscribe("stall", () => {});
     await expectTimeout(pending);
     expect(server.commands).toEqual([command]);
-    expect(disconnected).toHaveBeenCalledOnce();
+    expect(disconnected).toHaveBeenCalledTimes(command === "SUBSCRIBE" ? 1 : 0);
+    expect(publisher.isOpen).toBe(command !== "PUBLISH");
+    expect(subscriber.isOpen).toBe(command !== "SUBSCRIBE");
     const fresh = await connection.connect();
     expect(fresh.publisher.isOpen).toBe(true);
     expect(fresh.subscriber.isOpen).toBe(true);
-    expect(server.connections()).toBeGreaterThan(2);
+    expect(server.connections()).toBe(3);
   } finally {
     await connection.close();
     server.close();

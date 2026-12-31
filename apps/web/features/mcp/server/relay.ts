@@ -18,8 +18,16 @@ type RelayRedisPublisher = {
   };
 };
 type RelayRedisSubscriber = {
-  subscribe(channel: string, listener: (message: string) => void): Promise<unknown>;
-  unsubscribe(channel: string, listener: (message: string) => void): Promise<unknown>;
+  subscribe(
+    channel: string,
+    listener: (message: string) => void,
+    deadline: AbortSignal,
+  ): Promise<unknown>;
+  unsubscribe(
+    channel: string,
+    listener: (message: string) => void,
+    deadline: AbortSignal,
+  ): Promise<unknown>;
 };
 export type RelayRedisClients = {
   publisher: RelayRedisPublisher;
@@ -30,7 +38,7 @@ export type CommandRelayOptions = {
   /** Shared Redis connection pair managed by the caller so the relay and session bus share sockets. */
   connection: {
     connect(): Promise<RelayRedisClients>;
-    onDisconnect(listener: () => void): () => void;
+    onDisconnect(listener: (reason: "error" | "end") => void): () => void;
   };
   /** Prefix for every Redis key and channel. Deployments that must not reach each other's tabs use different ones. */
   namespace: string;
@@ -183,15 +191,30 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
 
   const timed = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
 
+  // node-redis restores subscriptions after a transient socket error. Only a
+  // discarded subscriber permanently loses the tab and reply channels.
+  const onSubscriberEnd = (stop: () => void) =>
+    options.connection.onDisconnect((reason) => {
+      if (reason === "end") stop();
+    });
+
   /** Listen on `channel` until the enclosing scope closes. */
-  const subscribe = (channel: string, listener: (message: string) => void) =>
+  const subscribe = (
+    channel: string,
+    listener: (message: string) => void,
+    deadline = AbortSignal.timeout(timeoutMs),
+  ) =>
     Effect.gen(function* () {
       yield* Effect.addFinalizer(() =>
         Effect.sync(() =>
-          background(({ subscriber }) => subscriber.unsubscribe(channel, listener), "unsubscribe"),
+          background(
+            ({ subscriber }) =>
+              subscriber.unsubscribe(channel, listener, AbortSignal.timeout(timeoutMs)),
+            "unsubscribe",
+          ),
         ),
       );
-      yield* redis(({ subscriber }) => subscriber.subscribe(channel, listener));
+      yield* redis(({ subscriber }) => subscriber.subscribe(channel, listener, deadline));
     });
 
   function dispatch(
@@ -203,6 +226,7 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
     if (closed) return Promise.resolve(failure("RELAY_UNAVAILABLE", "The command relay is closed"));
     const commandId = randomUUID();
     const expiresAt = Date.now() + commandTimeoutMs;
+    const deadline = AbortSignal.timeout(commandTimeoutMs);
     let delivered = false;
 
     const run = Effect.gen(function* () {
@@ -231,16 +255,24 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
       const gone = new Set<string>();
 
       // Listen before publishing, so an immediate reply or disconnect is not missed.
-      yield* subscribe(key.reply(sessionId, commandId), (message) => {
-        const result = commandResultSchema.safeParse(parseJson(message));
-        finish(
-          result.success ? result.data : failure("INVALID_REPLY", "The tab replied invalidly"),
-        );
-      });
-      yield* subscribe(key.disconnected(sessionId), (owner) => {
-        if (owner === target) finish(disconnected());
-        else gone.add(owner);
-      });
+      yield* subscribe(
+        key.reply(sessionId, commandId),
+        (message) => {
+          const result = commandResultSchema.safeParse(parseJson(message));
+          finish(
+            result.success ? result.data : failure("INVALID_REPLY", "The tab replied invalidly"),
+          );
+        },
+        deadline,
+      );
+      yield* subscribe(
+        key.disconnected(sessionId),
+        (owner) => {
+          if (owner === target) finish(disconnected());
+          else gone.add(owner);
+        },
+        deadline,
+      );
       const message: CommandMessage = { commandId, ...command, expiresAt };
       const deliver = Effect.gen(function* () {
         const owner = yield* redis(({ publisher }, signal) =>
@@ -283,6 +315,8 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
     });
 
     const stop = new AbortController();
+    const lost = new AbortController();
+    const stopDisconnect = onSubscriberEnd(() => lost.abort());
     const bounded = Effect.scoped(run).pipe(
       Effect.timeoutOrElse({
         duration: commandTimeoutMs,
@@ -303,10 +337,20 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
     const result = Effect.runPromise(
       Effect.raceAll([
         bounded,
+        aborted(
+          lost.signal,
+          failure(
+            "RELAY_UNAVAILABLE",
+            "Lost the command reply channel. The command may already have run.",
+          ),
+        ),
         aborted(signal, failure("CANCELLED", "The command was cancelled")),
         aborted(stop.signal, failure("RELAY_UNAVAILABLE", "The command relay is closed")),
       ]),
-    ).finally(() => dispatches.delete(stop));
+    ).finally(() => {
+      stopDisconnect();
+      dispatches.delete(stop);
+    });
     dispatches.set(stop, result);
     return result;
   }
@@ -331,7 +375,7 @@ export function createCommandRelay(options: CommandRelayOptions): CommandRelay {
     );
     // A discarded subscriber loses this stream's channel. Let the tab reattach
     // instead of renewing a lease that can no longer receive commands.
-    const stopDisconnect = options.connection.onDisconnect(end);
+    const stopDisconnect = onSubscriberEnd(end);
     const settled = () => {
       stopDisconnect();
       streams.delete(end);
