@@ -1,4 +1,5 @@
 import type { TrackMetadata } from "@weng-lab/genomebrowser";
+import { assemblyDefinition, assemblyIds } from "./assemblyDefinitions";
 import { leastHeight } from "./trackModules";
 import { parseUrl, requestType, type TrackRequest } from "./urlTracks";
 import {
@@ -14,6 +15,8 @@ export type ParsedTrack = {
   /** The line it came from, counting from 1. */
   line: number;
   request: TrackRequest;
+  /** A bare URL takes the assembly selected for URLs in the dialog. */
+  assembly?: string;
   /** UCSC's `priority`. `sortByPriority` orders tracks by it. */
   priority?: number;
 };
@@ -26,6 +29,7 @@ export type LineError = { line: number; message: string };
  * them. A bare URL leaves the type, title, and other choices to the URL. A `track` line maps its
  * UCSC settings onto a request:
  *
+ * - `db`, the required assembly ID
  * - `bigDataUrl`, the main file, and `name`
  * - the track's other files by the names table cells give them: `index` (or UCSC's
  *   `bigDataIndex`), `twoBit`, and methylC's `cpgPlus` to `depthMinus`, which stand in for
@@ -86,6 +90,10 @@ function parseTrackLine(text: string): ParsedLine {
   if (url && !parseUrl(url)) return `bigDataUrl "${url}" is not an absolute HTTP or HTTPS URL.`;
   const request: TrackRequest = { ...(url && { url }), ...(files && { files }) };
 
+  const assembly = settings.get("db")?.toLowerCase();
+  if (!assembly || !assemblyDefinition(assembly))
+    return `Each track line needs db= followed by a supported assembly (${assemblyIds}).`;
+
   const type = settings.get("type");
   if (type !== undefined) {
     const parsed = parseType(type);
@@ -127,11 +135,11 @@ function parseTrackLine(text: string): ParsedLine {
   if (Object.keys(metadata).length > 0) request.metadata = metadata;
 
   const priority = settings.get("priority");
-  if (priority === undefined) return { request };
+  if (priority === undefined) return { request, assembly };
   const rank = Number(priority);
   if (priority.trim() === "" || !Number.isFinite(rank))
     return `priority "${priority}" is not a number.`;
-  return { request, priority: rank };
+  return { request, assembly, priority: rank };
 }
 
 /** A track line's named files, if it names any, or why one can't be read. */
@@ -170,6 +178,7 @@ function readSettings(text: string): Map<string, string> | string {
     if (bare !== undefined && /^["']/.test(bare))
       return `The value of ${name} opens a quote that doesn't close.`;
     previous = name.toLowerCase();
+    if (previous === "db" && settings.has(previous)) return "Give db only once per track line.";
     settings.set(previous, doubleQuoted ?? singleQuoted ?? bare);
   }
   return settings;

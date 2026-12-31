@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FormCard, FormCardActions } from "../../../shared/ui/FormCard";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { TextField } from "../../../shared/ui/TextField";
-import { supportedAssemblies } from "../../browser/assemblies";
+import { assemblyOptions, supportedAssemblies } from "../../browser/assemblyDefinitions";
 import { useSession } from "../SessionProvider";
 import { useCreateDisabled } from "./sessionListStyles";
 
@@ -50,7 +50,7 @@ export function NewSessionForm({ id, onCancel, onCreate }: NewSessionFormProps) 
       <SelectField
         label="Assembly"
         value={assembly}
-        options={supportedAssemblies.map(({ id, label }) => ({ value: id, label }))}
+        options={assemblyOptions}
         onChange={setAssembly}
       />
       <FormCardActions submitLabel="Create" submitDisabled={disabled} onCancel={onCancel} />

@@ -18,13 +18,15 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button } from "../../../shared/ui/Button";
 import { IconButton } from "../../../shared/ui/IconButton";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
+import { SelectField } from "../../../shared/ui/SelectField";
+import { assemblyOptions } from "../../browser/assemblyDefinitions";
 import { SearchField } from "../../../shared/ui/SearchField";
 import { StatusMessage } from "../../../shared/ui/StatusMessage";
 import { visuallyHidden } from "../../../shared/ui/theme";
 import { tokens } from "../../../shared/ui/tokens";
 import { maxSessionTracks } from "../../browser/limits";
 import { CollectionsRequestError } from "../client";
-import { useCollections } from "../CollectionsProvider";
+import { CollectionsScope, useCollections } from "../CollectionsProvider";
 import type { CollectionsState } from "../collectionsStore";
 import { libraryGroups } from "../library";
 import { collectionsPageName, viewPath } from "../routes";
@@ -61,15 +63,32 @@ const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`
  * as collections don't depend on sessions.
  */
 export function CollectionTracksPanel({ session }: { session: OpenSession | undefined }) {
+  const [browse, setBrowse] = useState(assemblyOptions[0].value);
+  const assembly = session?.assembly ?? browse;
+  return (
+    <CollectionsScope assembly={assembly}>
+      <ScopedPanel key={assembly} session={session} onAssembly={setBrowse} />
+    </CollectionsScope>
+  );
+}
+
+function ScopedPanel({
+  session,
+  onAssembly,
+}: {
+  session: OpenSession | undefined;
+  onAssembly: (assembly: string) => void;
+}) {
   const status = useCollections((state) => state.status);
   const load = useCollections((state) => state.load);
+  const assembly = useCollections((state) => state.assembly);
   const [search, setSearch] = useState("");
   // Signed out, there's only the Library, so it shows until the user picks a tab.
   const [chosenTab, setTab] = useState<PanelTab>();
   const tab = chosenTab ?? (status === "signed-out" ? "library" : "mine");
   const [saving, setSaving] = useState(false);
   const [addingCustom, setAddingCustom] = useAddingCustom(session);
-  useEffect(() => void load(), [load]);
+  useEffect(() => void load({ joinInFlight: true }), [load]);
   // The browser beside the panel shows what's added, so an add offers Undo but no Open.
   const own = useSessionTracks(session, false, { offerOpen: false });
   const shared = useSessionTracks(session, true, { offerOpen: false });
@@ -125,6 +144,18 @@ export function CollectionTracksPanel({ session }: { session: OpenSession | unde
             />
           ))}
         </Tabs>
+        {session ? (
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
+            Assembly {assembly}
+          </Typography>
+        ) : (
+          <SelectField
+            label="Assembly"
+            options={assemblyOptions}
+            value={assembly}
+            onChange={onAssembly}
+          />
+        )}
         <SearchField
           label="Search tracks"
           placeholder={
@@ -166,7 +197,15 @@ export function CollectionTracksPanel({ session }: { session: OpenSession | unde
         }}
       >
         <SaveButton reason={saveBlocked(session, own, status)} onClick={() => setSaving(true)} />
-        <Button component={NextLink} href={viewPath(browseView)} size="small">
+        <Button
+          component={NextLink}
+          href={
+            session || assembly === assemblyOptions[0].value
+              ? viewPath(browseView)
+              : `${viewPath(browseView)}?assembly=${encodeURIComponent(assembly)}`
+          }
+          size="small"
+        >
           Browse all in {collectionsPageName}
         </Button>
       </Box>
@@ -340,7 +379,10 @@ function usePanelLists({
       session: own,
       // While searching, what the search finds is listed when a session could take it.
       listed: fitsSession(searching ? matches.length : tracks.length),
-      href: link(viewPath({ kind: "collection", id })),
+      href: `${viewPath({ kind: "collection", id })}?${new URLSearchParams({
+        assembly,
+        ...(searching && { search: query }),
+      })}`,
     };
   });
   const hits = new Map(

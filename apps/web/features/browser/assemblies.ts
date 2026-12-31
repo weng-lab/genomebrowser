@@ -1,15 +1,16 @@
 import {
   createBrowserStore,
   createTrackStore,
-  hg38,
   type GenomeBrowserStores,
 } from "@weng-lab/genomebrowser";
 import { firstPartyTrackModules } from "@weng-lab/genomebrowser-tracks";
-import { ccreBigBedModule } from "@weng-lab/genomebrowser-tracks/ccre";
-import { geneModule } from "@weng-lab/genomebrowser-tracks/gene";
 import { rulerModule } from "@weng-lab/genomebrowser-tracks/ruler";
+import { assemblyDefinition } from "./assemblyDefinitions";
 import { createRegionGroupStore, type RegionGroupStoreInstance } from "./regions/regionGroups";
 import { withScreenDetails } from "./screenDetails";
+import { trackModule } from "./trackModules";
+
+export { supportedAssemblies } from "./assemblyDefinitions";
 
 /** A session's browser and track stores, with the groups of its saved regions. */
 export type SessionStores = GenomeBrowserStores & {
@@ -20,37 +21,6 @@ export type SessionStores = GenomeBrowserStores & {
 const rulerId = "ruler";
 const createRuler = () =>
   rulerModule.create({ base: { id: rulerId, title: "Coordinates" }, config: {} });
-
-/**
- * The app's starting view for each assembly it supports, and the tracks of `createStores` below
- * the ruler. A new session gets the account's Default tracks instead, which start as copies of
- * these: change them together.
- */
-const starters = {
-  hg38: {
-    assembly: hg38,
-    label: "Human (GRCh38/hg38)",
-    region: { chromosome: "chr12", start: 53_372_922, end: 53_423_700 },
-    tracks: () => [
-      geneModule.create({
-        base: { id: "genes", title: "GENCODE 50 basic", display: "merged" },
-        config: {
-          url: "https://users.wenglab.org/niship/gencodefiles/human.gencode.v50.basic.annotation.bb",
-        },
-      }),
-      ccreBigBedModule.create({
-        base: { id: "ccres", title: "Human cCREs" },
-        config: { url: "https://downloads.wenglab.org/GRCh38-cCREs.DCC.bigBed" },
-      }),
-    ],
-  },
-};
-
-/** Assemblies a new session can use, for choosing one. */
-export const supportedAssemblies = Object.values(starters).map(({ assembly, label }) => ({
-  id: assembly.id,
-  label,
-}));
 
 /**
  * New browser, track, and region-group stores for an assembly, starting at its default
@@ -68,8 +38,11 @@ export function createRulerStores(assemblyId: string): SessionStores | undefined
 }
 
 function storesWith(assemblyId: string, { onlyRuler }: { onlyRuler: boolean }) {
-  const starter = Object.values(starters).find(({ assembly }) => assembly.id === assemblyId);
+  const starter = assemblyDefinition(assemblyId);
   if (!starter) return undefined;
+  const tracks = onlyRuler
+    ? []
+    : starter.defaultTracks.map(({ type, ...input }) => trackModule(type)!.create(input));
   const useBrowserStore = createBrowserStore({
     assembly: starter.assembly,
     region: starter.region,
@@ -78,7 +51,7 @@ function storesWith(assemblyId: string, { onlyRuler }: { onlyRuler: boolean }) {
     useBrowserStore,
     useTrackStore: createTrackStore({
       modules: withScreenDetails(firstPartyTrackModules, starter.assembly.id),
-      tracks: [createRuler(), ...(onlyRuler ? [] : starter.tracks())],
+      tracks: [createRuler(), ...tracks],
       pinnedTrackIds: [rulerId],
     }),
     useRegionGroupStore: createRegionGroupStore(useBrowserStore),
