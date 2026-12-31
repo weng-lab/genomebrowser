@@ -38,7 +38,7 @@ export { TrackRowLayoutSettings } from "./trackRowLayoutSettings";
 // First-party controls. The public shared entry point lists its exports explicitly.
 export { BasePairDetailSettings } from "./basePairDetailSettings";
 export { ClampIndicatorSettings } from "./clampIndicatorSettings";
-export { parseFiniteNumber } from "./draftInput";
+export { parseFiniteNumber } from "./numberInput";
 export { MaxRowsField } from "./rowFields";
 export { TrackSettingsMultiSelectField } from "./trackSettingsMultiSelectField";
 export { TrackSettingsSelectField } from "./trackSettingsSelectField";

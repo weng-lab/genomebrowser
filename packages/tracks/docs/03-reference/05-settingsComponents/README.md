@@ -11,11 +11,11 @@ Import components and their supporting types from `@weng-lab/genomebrowser-track
 - [TrackSettingsNumberField](TrackSettingsNumberField.md)
 - [TrackSettingsUrlField](TrackSettingsUrlField.md)
 - [TrackSettingsRangeFields](TrackSettingsRangeFields.md)
-- [TrackSettingsColorField](TrackSettingsColorField.md)
+- [TrackSettingsColorField](TrackSettingsColorField.md) (deprecated)
 
 ## Fields
 
-Choose a text, number, URL, range, or color field for the value being edited. Return core mutation results from its commit callback so the field can accept the edit or show an error.
+Choose a text, number, URL, or range field for the value being edited. For a color, use core's [`ColorField`](https://github.com/weng-lab/genomebrowser/blob/main/packages/core/docs/03-reference/03-trackDefinition/ColorField.md), which every module form here uses. Return core mutation results from a field's commit callback so it can accept the edit or show an error.
 
 ## Accessibility
 

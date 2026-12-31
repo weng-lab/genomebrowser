@@ -1,4 +1,5 @@
 import { createClient } from "redis";
+import { countingProxy } from "../redisProxy";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRedisConnection, type RedisConnection } from "../../platform/server/redis";
 import {
@@ -301,6 +302,59 @@ describe.skipIf(!testRedisUrl)("command relay", () => {
     });
     expect(await commands.reply(id, { commandId, result: { ok: true, value: 1 } })).toBe(true);
     expect(await result).toEqual({ ok: true, value: 1 });
+  });
+
+  it("fails an in-flight dispatch when its own reply subscriber is discarded", async () => {
+    const namespace = testNamespace();
+    const agent = relay({ namespace });
+    const browser = relay({ namespace });
+    const id = session();
+    const tab = await attachTab(browser, id);
+    if (tab === "taken") throw new Error("Tab was refused");
+    const result = agent.dispatch(id, setRegion, never());
+    await tab.command();
+    const clients = await connections[0].connect();
+    clients.destroy();
+    expect(await result).toMatchObject({ ok: false, code: "RELAY_UNAVAILABLE" });
+  });
+
+  it("keeps the tab and its pending command through a transient Redis reconnect", async () => {
+    const proxy = await countingProxy(testRedisUrl!);
+    const namespace = testNamespace();
+    const commands = relay({ namespace, url: proxy.url, commandTimeoutMs: 5_000 });
+    const other = relay({ namespace });
+    try {
+      const id = session();
+      const tab = await attachTab(commands, id);
+      if (tab === "taken") throw new Error("Tab was refused");
+      const result = commands.dispatch(id, setRegion, never());
+      const { commandId } = await tab.command();
+      proxy.cut();
+      await vi.waitFor(() => expect(proxy.connections()).toBe(4));
+      const reply = { commandId, result: { ok: true, value: "saved" } } as const;
+      await vi.waitFor(async () => expect(await other.reply(id, reply)).toBe(true));
+      expect(await result).toEqual(reply.result);
+      const next = other.dispatch(id, setRegion, never());
+      const nextCommand = await Promise.race([tab.command(), tab.ended]);
+      if (!nextCommand) throw new Error("A transient socket error closed the tab stream");
+      await other.reply(id, { ...reply, commandId: nextCommand.commandId });
+      expect(await next).toEqual(reply.result);
+    } finally {
+      await commands.close();
+      await connections[0].close();
+      await proxy.close();
+    }
+  });
+
+  it("lets a tab reattach when the shared subscriber is discarded", async () => {
+    const commands = relay();
+    const id = session();
+    const tab = await attachTab(commands, id);
+    if (tab === "taken") throw new Error("Tab was refused");
+    const clients = await connections[0].connect();
+    clients.destroy();
+    await tab.ended;
+    await expect.poll(() => attachTab(commands, id)).not.toBe("taken");
   });
 
   it("ends a tab stream when its lifetime ends, freeing the session for its reconnect", async () => {

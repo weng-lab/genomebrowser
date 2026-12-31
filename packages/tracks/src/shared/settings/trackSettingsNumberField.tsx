@@ -1,6 +1,10 @@
 import TextField from "@mui/material/TextField";
-import type { TrackMutationResult } from "@weng-lab/genomebrowser";
-import { parseFiniteNumber, useDraftController, type DraftValidation } from "./draftInput";
+import {
+  useDraftController,
+  type DraftValidation,
+  type TrackMutationResult,
+} from "@weng-lab/genomebrowser";
+import { parseFiniteNumber } from "./numberInput";
 
 export type TrackSettingsNumberFieldProps = {
   disabled?: boolean;

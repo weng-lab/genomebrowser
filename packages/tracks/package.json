@@ -137,7 +137,6 @@
     "@dnd-kit/sortable": "catalog:",
     "@dnd-kit/utilities": "catalog:",
     "@weng-lab/genomic-reader": "workspace:^2.0.0",
-    "react-colorful": "^5.8.0",
     "zod": "catalog:"
   },
   "devDependencies": {

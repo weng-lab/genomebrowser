@@ -21,7 +21,7 @@ export const setTrackMetadata = defineStateCommand({
     set: metadataSetInputSchema
       .optional()
       .describe(
-        'Fields to add or replace, such as { "Interesting": true } or { "Status": "abnormal" }. Values are text, numbers, true or false, or null. "id", "title", and "type" are reserved for the track\'s own values.',
+        'Fields to add or replace, such as { "Interesting": true } or { "Status": "abnormal" }. Values are text, numbers, true or false, or null. "id", "title", and "type" are reserved for the track\'s own values. "__proto__" is also reserved.',
       ),
     remove: z
       .array(metadataFieldInputSchema)

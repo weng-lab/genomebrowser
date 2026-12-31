@@ -2,9 +2,13 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import FormHelperText from "@mui/material/FormHelperText";
 import TextField from "@mui/material/TextField";
-import type { TrackMutationResult } from "@weng-lab/genomebrowser";
+import {
+  useDraftController,
+  type DraftValidation,
+  type TrackMutationResult,
+} from "@weng-lab/genomebrowser";
 import { useId } from "react";
-import { parseFiniteNumber, useDraftController, type DraftValidation } from "./draftInput";
+import { parseFiniteNumber } from "./numberInput";
 import { TrackSettingsFieldRow } from "./trackSettingsFieldGrid";
 
 type CompleteRange = { min: number; max: number };

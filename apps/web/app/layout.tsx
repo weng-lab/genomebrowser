@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { signInPath } from "../features/account/signIn";
+import { AppNotifications } from "./AppNotifications";
 import { MuiXLicense } from "./MuiXLicense";
 import "./globals.css";
 
@@ -21,7 +22,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <MuiXLicense />
         <ClerkProvider signInUrl={signInPath}>
-          <AppRouterCacheProvider>{children}</AppRouterCacheProvider>
+          <AppRouterCacheProvider>
+            <AppNotifications>{children}</AppNotifications>
+          </AppRouterCacheProvider>
         </ClerkProvider>
       </body>
     </html>

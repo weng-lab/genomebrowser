@@ -4,7 +4,11 @@ Open **Collections** in the rail to browse the **Tracks and collections** tree. 
 
 ## What to check
 
+- In Storybook, open **Feedback → Notifications**. Choose **Show error with details** and expand **Details**. Move away and check that the line stays paused until you collapse the details. **Show information** has no disclosure.
+- Create two collections in quick succession. Their notifications stack at the bottom right. Hover one or tab to its dismiss button. Its countdown line pauses while the other card expires. Move away or tab out to resume. Switch to Settings while a notification is visible. It should keep counting down there. Check that dismissing an older notification leaves the newer one in place.
+- While a collection confirmation is visible, open **Add collection** again. Tab from **Cancel** to **Dismiss notification**. Press Escape to dismiss only the confirmation. The dialog should stay open.
 - Switch **Assembly** above the tree between Human (GRCh38/hg38) and Mouse (GRCm38/mm10). Check the **Assembly** column in My collections, Library and their track tables. Use **Manage columns** to hide and show it in a track table. Older metadata named Assembly appears as **Assembly (metadata)** and can be renamed. Open a collection link in the other assembly and reload. Its assembly should stay selected and the page should explain why those tracks cannot be added to the open session.
+- Save a mouse track from a human session. Check that the offer to undo the save and the confirmation after **Undo** both say **mm10**. Confirm the mouse collection is empty afterward.
 - In **Add tracks**, check the assembly in both tabs. With a session open the panel shows the assembly once above the search field. With no session open use the assembly selector to browse either catalog.
 - Expand **Library** → **Gene Annotations** → **GENCODE**. The hg38 releases are v50, v49, v48, v47, v46, v40 and v29. For mm10 expand vM25. Each release offers Basic and Comprehensive. Use `--live` to add a track and check the saved view after reload.
 

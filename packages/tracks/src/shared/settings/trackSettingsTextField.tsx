@@ -1,6 +1,9 @@
 import TextField from "@mui/material/TextField";
-import type { TrackMutationResult } from "@weng-lab/genomebrowser";
-import { useDraftController, type DraftValidation } from "./draftInput";
+import {
+  useDraftController,
+  type DraftValidation,
+  type TrackMutationResult,
+} from "@weng-lab/genomebrowser";
 
 export type TrackSettingsTextFieldProps = {
   autoComplete?: string;

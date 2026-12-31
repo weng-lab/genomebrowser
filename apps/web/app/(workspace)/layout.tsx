@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SaveStatus } from "../../features/sessions/components/SaveStatus";
+import { SessionNotifications } from "../../features/sessions/components/SessionNotifications";
 import { Workspace } from "../../shared/workspace/Workspace";
 import { WorkspaceAccountControls } from "./WorkspaceAccountControls";
 import { WorkspaceProviders } from "./WorkspaceProviders";
@@ -13,11 +14,11 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
       <Workspace
         navigation={navigation}
         brand={brand}
-        footer={<WorkspaceAccountControls />}
-        heading={<WorkspaceSessionSwitcher />}
-        actions={<SaveStatus />}
+        footer={<WorkspaceAccountControls key="account" />}
+        heading={<WorkspaceSessionSwitcher key="switcher" />}
+        actions={<SaveStatus key="save" />}
       >
-        {children}
+        <SessionNotifications>{children}</SessionNotifications>
       </Workspace>
     </WorkspaceProviders>
   );

@@ -4,6 +4,9 @@ Use the session menu beside the title on any page, or open **Sessions** in the l
 
 ## What to check
 
+- Block session creation on Collections. Look for one error at the bottom right. Switch to Settings and Browser before the eight seconds run out. The error follows you without restarting its countdown. Retry with requests allowed and check that the error clears.
+- When a save fails, **Close without saving** is available on every page. Open **Add custom tracks** before a save fails. Check that the error is announced and you can tab to **Close without saving** while the dialog stays open. A conflict also offers **Save over it**.
+- With AI Assist open, minimize a save warning and check that **Send** is reachable. Edit again. The old error should stay quiet while saving. If the save fails again, the warning stays minimized until you choose **Show error**. A successful save clears it.
 - Choose **Human (GRCh38/hg38)** or **Mouse (GRCm38/mm10)** in both new-session forms. Check the assembly in the session list and the starting region after reopening. With untouched defaults, hg38 starts with GENCODE 50 basic and Human cCREs. With `--live`, mm10 starts with GENCODE M25 basic and Mouse cCREs.
 - New sessions start with Coordinates and copies of the assembly's **Default tracks** in collection order. Editing the defaults affects future sessions. Older sessions keep their tracks and saved settings.
 - A row opens the session. Opening from Settings or Collections keeps that page. Reloading a page without a session ID restores the tab's last session. Try a fresh tab and an explicit session URL separately.
