@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import type { TrackMutationResult } from "@weng-lab/genomebrowser";
-import { bigWigModule, type BigWigConfig } from "@weng-lab/genomebrowser-tracks/bigwig";
 import {
-  TrackSettingsColorFieldProvider,
-  type TrackSettingsColorFieldProps,
-} from "@weng-lab/genomebrowser-tracks/shared";
+  ColorFieldProvider,
+  type ColorFieldProps,
+  type DraftCommitResult,
+} from "@weng-lab/genomebrowser";
+import { bigWigModule, type BigWigConfig } from "@weng-lab/genomebrowser-tracks/bigwig";
 import { act, type ComponentType } from "react";
 import { expect, it } from "vitest";
 import { mountTrack } from "../mountTrack";
@@ -12,7 +12,7 @@ import { button, enter, field, typeInto } from "../settings/fields";
 
 async function openSignal(
   config: Partial<BigWigConfig> = {},
-  hostColor?: ComponentType<TrackSettingsColorFieldProps>,
+  hostColor?: ComponentType<ColorFieldProps>,
 ) {
   const view = await mountTrack({
     module: bigWigModule,
@@ -30,11 +30,7 @@ async function openSignal(
     region: { chromosome: "chr1", start: 0, end: 100 },
     wrap:
       hostColor &&
-      ((browser) => (
-        <TrackSettingsColorFieldProvider component={hostColor}>
-          {browser}
-        </TrackSettingsColorFieldProvider>
-      )),
+      ((browser) => <ColorFieldProvider component={hostColor}>{browser}</ColorFieldProvider>),
   });
   const dialog = await view.openSettings();
   const stored = () => bigWigModule.validate(view.trackStore.getState().getTrack("signal"));
@@ -42,8 +38,8 @@ async function openSignal(
 }
 
 it("commits through a host color control but rejects its edits to disabled fields", async () => {
-  let result: TrackMutationResult | undefined;
-  function Swatch({ label, value, onCommit }: TrackSettingsColorFieldProps) {
+  let result: DraftCommitResult | undefined;
+  function Swatch({ label, value, onCommit }: ColorFieldProps) {
     return (
       <button
         type="button"

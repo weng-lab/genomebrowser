@@ -7,11 +7,10 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import SvgIcon from "@mui/material/SvgIcon";
 import TextField from "@mui/material/TextField";
-import { useGenomeBrowser, type TrackSettingsProps } from "@weng-lab/genomebrowser";
+import { ColorField, useGenomeBrowser, type TrackSettingsProps } from "@weng-lab/genomebrowser";
 import {
   TrackBaseSettings,
   TrackRowLayoutSettings,
-  TrackSettingsColorField,
   TrackSettingsFieldGrid,
   TrackSettingsFieldRow,
   TrackSettingsFullRow,
@@ -131,7 +130,7 @@ export function GeneSettings(settings: GeneSettingsProps) {
                   updateTrack({ config: { geneName: event.target.value || undefined } })
                 }
               />
-              <TrackSettingsColorField
+              <ColorField
                 label="Highlight color"
                 value={track.config.highlightColor}
                 onCommit={(highlightColor) => updateTrack({ config: { highlightColor } })}
@@ -341,7 +340,7 @@ function TagColorRow({
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <TrackSettingsFieldRow>
           <TagField options={options} value={tag} onChange={onTagChange} />
-          <TrackSettingsColorField label={`${tag} color`} value={color} onCommit={onColorChange} />
+          <ColorField label={`${tag} color`} value={color} onCommit={onColorChange} />
         </TrackSettingsFieldRow>
       </Box>
       <RemoveTagButton label={tag} onClick={onRemove} />
@@ -368,7 +367,7 @@ function PendingTagColorRow({
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <TrackSettingsFieldRow>
           <TagField autoFocus options={options} value={null} onChange={onTagChange} />
-          <TrackSettingsColorField
+          <ColorField
             label="Tag color"
             value={color}
             onCommit={(nextColor) => {

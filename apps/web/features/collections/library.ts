@@ -72,6 +72,16 @@ const libraryIndex: (LibraryGroup & { collections: IndexEntry[] })[] = [
         load: () => import("./library/gencode-genes.json"),
       },
       {
+        id: "gencode-genes-mm10",
+        assembly: "mm10",
+        name: "GENCODE",
+        description:
+          "GENCODE Basic and Comprehensive gene annotations for mouse release vM25 (mm10).",
+        trackCount: 2,
+        groupedTrackLabel: "Annotation set",
+        load: () => import("./library/gencode-genes-mm10.json"),
+      },
+      {
         id: "mane",
         assembly: "hg38",
         name: "MANE",

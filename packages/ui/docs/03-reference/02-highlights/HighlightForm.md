@@ -70,11 +70,13 @@ The form reads `initialHighlight` once, when it mounts. MUI's `Dialog` unmounts 
 
 The fields are Name, Region, Type, Color, Opacity (%), and Hidden. They follow the same rules as in [`HighlightDialog`](HighlightDialog.md): Name edits the highlight's `name`, which need not be unique, and a blank name becomes the coordinates with the core package's `createHighlightId`; the region must fit within the store's assembly; opacity is a number from 0 to 100; and Hidden sets `hidden`, which keeps the highlight in the store without drawing it. A new highlight's ID is its coordinates, named the same way. An edit keeps the highlight's ID. Invalid input stays in the form with a message on its field. **Use Current Region** fills the region with the browser's current view.
 
+Color is core's [`ColorField`](https://github.com/weng-lab/genomebrowser/blob/main/packages/core/docs/03-reference/03-trackDefinition/ColorField.md): a `#RRGGBB` text field with a visual picker, the same field as in track settings. Typed colors apply to the form on blur or Enter; picked colors apply as they change. While the color field shows an error, the form doesn't add or save, and **Clear** clears the typed color too. To show your own color control instead, wrap the form in core's [`ColorFieldProvider`](https://github.com/weng-lab/genomebrowser/blob/main/packages/core/docs/03-reference/03-trackDefinition/ColorField.md#host-color-control).
+
 When adding, the form starts with a blue Filled highlight at 20% opacity. **Add Highlight** adds it with the store's `addHighlight` and resets the form; **Clear** resets the form without adding. When editing, the form starts with the highlight's name, or its ID when it has none. The Region field takes focus and **Save changes** replaces the highlight with the store's `updateHighlight`, keeping its ID, its position, and any fields the form does not show. A rejected add or edit stays in the form with the store's message above the fields.
 
 ## Accessibility
 
-Every field has a visible label, and validation messages stay attached to their fields. The color field is named “Highlight color”.
+Every field has a visible label, and validation messages stay attached to their fields. The color field is named “Color”, and its swatch button “Open Color color picker”.
 
 ## Related reference
 

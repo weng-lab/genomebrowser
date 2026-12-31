@@ -156,7 +156,7 @@ describe("list_collections", () => {
     });
   });
 
-  it("lists only the user's collections for an assembly the Library has nothing for", async () => {
+  it("lists the user's mouse collections before the mm10 Library", async () => {
     const mouse = collection("Mouse signals", [entry("Cortex")], { assembly: "mm10" });
     const result = await runAccountCommand(
       listCollections,
@@ -168,7 +168,18 @@ describe("list_collections", () => {
       ok: true,
       value: {
         assembly: "mm10",
-        collections: [{ id: mouse.id, name: "Mouse signals", source: "mine", trackCount: 1 }],
+        collections: [
+          { id: mouse.id, name: "Mouse signals", source: "mine", trackCount: 1 },
+          {
+            id: "gencode-genes-mm10",
+            name: "GENCODE",
+            source: "library",
+            trackCount: 2,
+            group: "Gene Annotations",
+            description:
+              "GENCODE Basic and Comprehensive gene annotations for mouse release vM25 (mm10).",
+          },
+        ],
       },
     });
   });

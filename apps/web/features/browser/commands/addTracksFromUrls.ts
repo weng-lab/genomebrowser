@@ -32,6 +32,13 @@ const files = z
   );
 
 const track = z.strictObject({
+  assembly: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The file's assembly. Omit to use the session's assembly. A different assembly refuses the entire batch.",
+    ),
   url: z
     .string()
     .min(1)
