@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createRedisConnection, type RedisConnection } from "../../platform/server/redis";
-import { sessionRedisNamespace } from "../../platform/server/deployment";
 import { createStores } from "../../features/browser/assemblies";
 import { browserCommands } from "../../features/browser/commands";
 import { runServerStateCommand } from "../../features/mcp/server/stateCommands";
@@ -16,7 +15,12 @@ import type { SavedSession, SessionInput, SessionUpdate } from "../../features/s
 import { sessionSnapshotSchema, type SessionSnapshot } from "../../features/sessions/snapshot.ts";
 import { runBrowserCommands } from "../../platform/commands";
 import { applyRemoteSnapshot, restore, snapshot } from "../../features/sessions/storeSnapshot";
-import { diffSessionPatch, syncKey, type SessionEvent } from "../../features/sessions/syncSchema";
+import {
+  diffSessionPatch,
+  sessionEventSchema,
+  syncKey,
+  type SessionEvent,
+} from "../../features/sessions/syncSchema";
 import { testNamespace, testRedisUrl } from "../redis";
 
 const runStateCommand = (
@@ -118,6 +122,13 @@ function createEventCollector() {
     },
   };
 }
+
+it("accepts revision hints from a newer build without forwarding unknown fields", () => {
+  const hint = { type: "updated", revision: 2, saveId: crypto.randomUUID() };
+  expect(sessionEventSchema.parse(hint)).toEqual({ type: "updated", revision: 2 });
+  expect(sessionEventSchema.safeParse({ ...hint, revision: -1 }).success).toBe(false);
+  expect(sessionEventSchema.safeParse({ type: "unknown" }).success).toBe(false);
+});
 
 describe("live session sync (SessionService + MemorySessionBus)", () => {
   it("merges concurrent patches and broadcasts lightweight revision hints", async () => {
@@ -794,16 +805,8 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
 });
 
 describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
-  const prefix = testNamespace();
-  const namespaceFor = (deployment: string) => {
-    const env: NodeJS.ProcessEnv = {
-      NODE_ENV: "production",
-      VERCEL_ENV: "production",
-      VERCEL_DEPLOYMENT_ID: deployment,
-    };
-    return `${prefix}:${sessionRedisNamespace(env)}`;
-  };
-  const namespace = namespaceFor("new");
+  // Both instances serve the same database. Deployment tests cover how they choose the namespace.
+  const namespace = testNamespace();
   let connA: RedisConnection;
   let connB: RedisConnection;
   let busA: SessionBus;
@@ -813,7 +816,7 @@ describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
     connA = createRedisConnection({ url: testRedisUrl! });
     connB = createRedisConnection({ url: testRedisUrl! });
     busA = createRedisSessionBus({ connection: connA, namespace });
-    busB = createRedisSessionBus({ connection: connB, namespace: namespaceFor("old") });
+    busB = createRedisSessionBus({ connection: connB, namespace });
   });
 
   afterAll(async () => {

@@ -88,7 +88,7 @@ export function createMemorySessionBus(): SessionBus {
 export type RedisSessionBusOptions = {
   /** Shared Redis connection pair managed by the caller. */
   connection: SharedRedisConnection;
-  /** Prefix for every Redis channel so environments stay isolated. */
+  /** Shared by instances that publish and subscribe to the same session events. */
   namespace: string;
   /** Timeout for individual Redis publish commands. Defaults to 5 seconds. */
   timeoutMs?: number;

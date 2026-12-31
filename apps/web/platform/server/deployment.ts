@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getVercelOidcToken } from "@vercel/oidc";
 
 // Imported by both Next.js and Eve's Nitro runtime, so this file cannot import `server-only`.
@@ -14,10 +15,28 @@ export function agentRedisNamespace(env: NodeJS.ProcessEnv = process.env) {
   return `gb:${namespace ?? "local"}`;
 }
 
-/** Session rows are shared across deployments of each environment, including all preview branches. */
+/** Session event channels span deployments of the same project, target environment and database. */
 export function sessionRedisNamespace(env: NodeJS.ProcessEnv = process.env) {
-  const environment = env.VERCEL_ENV?.trim();
-  return environment ? `gb:env:${environment}` : `gb:${env.GB_AGENT_NAMESPACE?.trim() || "local"}`;
+  const project = env.VERCEL_PROJECT_ID;
+  const environment = env.VERCEL_ENV;
+  // Local dev servers and tests can inherit Vercel settings but have their own Redis namespace.
+  if (
+    env.NODE_ENV !== "production" ||
+    !project ||
+    (environment !== "production" && environment !== "preview")
+  ) {
+    return agentRedisNamespace(env);
+  }
+
+  // Match connectDatabase's precedence. A branch can override the database within Preview.
+  const database = env.INSTANCE_CONNECTION_NAME
+    ? [env.INSTANCE_CONNECTION_NAME, env.DB_NAME]
+    : [env.DATABASE_URL];
+  if (database.some((value) => !value)) return agentRedisNamespace(env);
+
+  // Keep connection strings and credentials out of Redis channel names.
+  const scope = JSON.stringify([project, env.VERCEL_TARGET_ENV || environment, ...database]);
+  return `gb:db:${createHash("sha256").update(scope).digest("hex")}`;
 }
 
 /**
