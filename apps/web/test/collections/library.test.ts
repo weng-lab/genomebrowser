@@ -144,7 +144,7 @@ describe("Library", () => {
     },
   );
 
-  it("offers RepeatMasker with both sources alongside the other Repeat Annotations", async () => {
+  it("lists the hg38 repeat annotations and gaps in their respective collections", async () => {
     const gaps = await readLibraryCollection("assembly-gaps");
     const repeats = await readLibraryCollection("ucsc-assembly-repeats");
     expect(gaps.tracks.map(({ entry }) => entry.config.dataset)).toEqual(["gap"]);
@@ -153,15 +153,31 @@ describe("Library", () => {
       "Segmental Duplications",
       "RepeatMasker",
     ]);
-    const repeatMasker = repeats.tracks[2].entry;
-    expect(repeatMasker).toMatchObject({ type: "repeatmasker", config: { view: "standard" } });
-    const file = trackFile(repeatMasker);
-    expect(file).toContain("hg38_ucsc_std_rmsk.bb");
-    expect(file).toContain("hg38_rmsk.bb");
-    expect(trackFile({ ...repeatMasker, config: { ...repeatMasker.config, view: "joined" } })).toBe(
-      file,
-    );
   });
+
+  it.each([
+    ["hg38", "ucsc-assembly-repeats", 3],
+    ["mm10", "ucsc-assembly-repeats-mm10", 1],
+  ] as const)(
+    "keeps one RepeatMasker file identity across views for %s",
+    async (assembly, id, count) => {
+      const { tracks } = await readLibraryCollection(id);
+      expect(tracks).toHaveLength(count);
+      const repeats = tracks.filter(({ entry }) => entry.type === "repeatmasker");
+      expect(repeats).toHaveLength(1);
+      const repeatMasker = repeats[0].entry;
+      expect(repeatMasker).toMatchObject({
+        base: { title: "RepeatMasker" },
+        config: { view: "standard" },
+      });
+      const file = trackFile(repeatMasker);
+      expect(file).toContain(`${assembly}_ucsc_std_rmsk.bb`);
+      expect(file).toContain(`${assembly}_rmsk.bb`);
+      expect(
+        trackFile({ ...repeatMasker, config: { ...repeatMasker.config, view: "joined" } }),
+      ).toBe(file);
+    },
+  );
 
   it("offers Conservation as an hg38 set and Layered H3K27ac as one Library track", async () => {
     const ids = ["cons100way", "wgEncodeReg4MarkH3k27ac"];

@@ -179,6 +179,14 @@ describe("list_collections", () => {
             description:
               "GENCODE Basic and Comprehensive gene annotations for mouse release vM25 (mm10).",
           },
+          {
+            id: "ucsc-assembly-repeats-mm10",
+            name: "Repeat Annotations",
+            source: "library",
+            trackCount: 1,
+            group: "Repeats and Genome Quality",
+            description: "UCSC mm10 RepeatMasker standard annotations and joined repeats.",
+          },
         ],
       },
     });

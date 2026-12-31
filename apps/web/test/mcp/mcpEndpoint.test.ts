@@ -166,6 +166,12 @@ it("runs account tools on the server for the session they name, without a tab", 
       assembly: "mm10",
       collections: [
         { id: "gencode-genes-mm10", name: "GENCODE", source: "library", trackCount: 2 },
+        {
+          id: "ucsc-assembly-repeats-mm10",
+          name: "Repeat Annotations",
+          source: "library",
+          trackCount: 1,
+        },
       ],
     },
   });

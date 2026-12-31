@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "assembly": "mm10",
+  "id": "ucsc-assembly-repeats-mm10",
+  "label": "Repeat Annotations",
+  "description": "UCSC mm10 RepeatMasker standard annotations and joined repeats.",
+  "tracks": [
+    {
+      "type": "repeatmasker",
+      "base": {
+        "id": "repeatmasker",
+        "title": "RepeatMasker",
+        "display": "full",
+        "height": 240,
+        "color": "#333333"
+      },
+      "config": {
+        "sources": {
+          "standard": "https://users.wenglab.org/niship/mm10_ucsc_std_rmsk.bb",
+          "joined": "https://users.wenglab.org/niship/mm10_rmsk.bb"
+        },
+        "view": "standard"
+      },
+      "metadata": {
+        "Source": "UCSC"
+      }
+    }
+  ]
+}
