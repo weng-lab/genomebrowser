@@ -5,16 +5,16 @@ description: Help draft new genomebrowser feature requests through simple Q&A, a
 
 # GitHub contribution
 
-Follow [contributing](../../../docs/contributing/README.md) and the matching template in `.github/`.
+Use the [contribution guide](../../../docs/contributing/README.md) to choose the PR structure and follow the review lifecycle.
 
-1. Prepare the commit, issue, or PR from the actual change. Follow the template's comments and include matching evidence ([evidence](../../../docs/contributing/verify.md#evidence)). For PRs, write as if showing a manager what you shipped: outcomes in plain English, scannable in under a minute—skip file-by-file diff recaps, test-file lists, and CI logs.
-2. For any PR that changes user-facing UI or interactive behavior in `apps/web` (or `packages/core` / `packages/ui` visible in the app), capture real proof with [verify-web](../verify-web/SKILL.md) **before** opening or updating the PR: before/after screenshots for visual adjustments, or a deterministic `.mp4` recording (`verify-web.mjs replay --record`) for multi-step flows. Do not substitute manual click-through steps. If Playwright Chromium or `ffmpeg` is missing, prompt the user with the install steps in [verify-web](../verify-web/SKILL.md#prerequisites--installing-playwright); if capture remains blocked, state the exact blocker in `## Evidence`.
+1. Describe the actual change using the matching template in `.github/`. You can open or update a draft before capturing final evidence.
+2. Before opening a ready PR or marking a draft ready, check that the description and [applicable evidence](../../../docs/contributing/verify.md#evidence) are complete and match the latest change. For UI or interaction changes visible in `apps/web`, including package UI, use [verify-web](../verify-web/SKILL.md) for before/after screenshots or a deterministic recording (`verify-web.mjs replay --record`). If capture is blocked, state the exact blocker in `## Evidence` and keep the PR in draft.
 3. Before setting an assignee, resolve the contributor's GitHub login:
    - Use a login the user named for this work.
    - Otherwise compare `git var GIT_AUTHOR_IDENT` with `gh api user --jq '{login, name, type}'`. Use that login only when it plausibly belongs to the person asking; a matching name is evidence, not proof.
    - If the account is a bot or shared, the identities conflict, or it stays unclear, ask and leave the assignee unset. Never assume the repository owner or PR creator, and never change auth or Git identity to make them match.
    - Assign with `gh pr create --assignee LOGIN` or `gh pr edit N --add-assignee LOGIN`, keep existing assignees, and confirm with `gh pr view N --json assignees`.
-4. Post, open, or merge only what the user authorized; implementing code does not authorize any of them. When updating an existing issue or PR, keep unrelated content and metadata.
+4. Only post, open, mark ready, request review, or merge when the user authorizes that action. When updating an existing issue or PR, keep unrelated content and metadata.
 
 ## Attaching media
 

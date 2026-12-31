@@ -117,25 +117,32 @@ describe("Library", () => {
     expect(libraryTrackSetTitle(tracks.map(({ id }) => id))).toBe(name);
   });
 
-  it("offers Basic and Comprehensive GENCODE tracks grouped by release", async () => {
-    const gencode = await readLibraryCollection("gencode-genes");
-    expect(gencode.grouping).toEqual(["Release"]);
-    const collection = libraryCollections("hg38").find(({ id }) => id === "gencode-genes");
-    const labelBy = collection?.groupedTrackLabel;
-    expect(shortTrackLabels(gencode.grouping, labelBy)).toEqual({
-      groupBy: "Release",
-      labelBy: "Annotation set",
-    });
-    expect(shortTrackLabels([...gencode.grouping, "Source"], labelBy)).toBeUndefined();
-    const byRelease = Map.groupBy(gencode.tracks, (track) => track.entry.metadata?.Release);
-    expect([...byRelease.keys()]).toEqual(["v50", "v49", "v48", "v47", "v46", "v40", "v29"]);
-    for (const tracks of byRelease.values()) {
-      expect(tracks.map(({ entry }) => entry.metadata?.["Annotation set"])).toEqual([
-        "Basic",
-        "Comprehensive",
-      ]);
-    }
-  });
+  it.each([
+    ["hg38", "gencode-genes", ["v50", "v49", "v48", "v47", "v46", "v40", "v29"]],
+    ["mm10", "gencode-genes-mm10", ["vM25"]],
+  ] as const)(
+    "offers Basic and Comprehensive GENCODE tracks grouped by release for %s",
+    async (assembly, id, releases) => {
+      const gencode = await readLibraryCollection(id);
+      expect(gencode.grouping).toEqual(["Release"]);
+      const collection = libraryCollections(assembly).find((item) => item.id === id);
+      expect(collection?.group.name).toBe("Gene Annotations");
+      const labelBy = collection?.groupedTrackLabel;
+      expect(shortTrackLabels(gencode.grouping, labelBy)).toEqual({
+        groupBy: "Release",
+        labelBy: "Annotation set",
+      });
+      expect(shortTrackLabels([...gencode.grouping, "Source"], labelBy)).toBeUndefined();
+      const byRelease = Map.groupBy(gencode.tracks, (track) => track.entry.metadata?.Release);
+      expect([...byRelease.keys()]).toEqual(releases);
+      for (const tracks of byRelease.values()) {
+        expect(tracks.map(({ entry }) => entry.metadata?.["Annotation set"])).toEqual([
+          "Basic",
+          "Comprehensive",
+        ]);
+      }
+    },
+  );
 
   it("offers RepeatMasker with both sources alongside the other Repeat Annotations", async () => {
     const gaps = await readLibraryCollection("assembly-gaps");

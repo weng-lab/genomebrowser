@@ -18,7 +18,8 @@ import { z } from "zod";
 import type { Identity } from "../../account/server/identity";
 import { maxSessionTracks } from "../../browser/limits";
 import { upgradePreviewBigWig } from "../../browser/snapshot";
-import { startingDefaultTracks } from "../defaultTracks";
+import { assemblyDefinition, type AssemblyDefinition } from "../../browser/assemblyDefinitions";
+import { entryFromTrack } from "../trackEntry";
 import {
   CollectionsError,
   addTracksInputSchema,
@@ -78,6 +79,8 @@ export type Collections = {
    * makes the built-in ones, for an assembly the app supports.
    */
   list(assembly: string): Promise<CollectionsOverview>;
+  /** Resolve a direct link without listing another assembly or creating built-in collections. */
+  assemblyOf(id: string): Promise<{ assembly: string }>;
   /** Create a collection, with tracks when given. */
   create(input: CreateCollectionInput): Promise<Collection>;
   rename(id: string, input: { name: string }): Promise<Collection>;
@@ -382,7 +385,8 @@ export function createCollections({
    * `touch`, so `updatedAt` equals `createdAt` until a change. They're exempt from the account's
    * limits, or an account at one could never get them, and couldn't list its collections.
    */
-  async function makeBuiltIns(owner: string, assembly: string) {
+  async function makeBuiltIns(owner: string, definition: AssemblyDefinition) {
+    const assembly = definition.assembly.id;
     await db.transaction(async (tx) => {
       await lockOwner(tx, owner);
       // An app version from before Default tracks, sharing the database, can delete it, so this
@@ -419,7 +423,7 @@ export function createCollections({
         await insertTracks(
           tx,
           defaultTracks.id,
-          startingDefaultTracks[assembly].map((entry) => ({ entry })),
+          definition.defaultTracks.map((track) => ({ entry: entryFromTrack(track) })),
         );
     });
   }
@@ -474,16 +478,28 @@ export function createCollections({
   }
 
   return {
+    async assemblyOf(id) {
+      const owner = await actingUser();
+      if (!collectionIdSchema.safeParse(id).success) throw notFound();
+      const [found] = await db
+        .select({ assembly: collectionsTable.assembly })
+        .from(collectionsTable)
+        .where(and(eq(collectionsTable.id, id), eq(collectionsTable.owner, owner), liveCollection));
+      if (!found) throw notFound();
+      return found;
+    },
+
     async list(assembly) {
       const owner = await actingUser();
       const listed = await listCollections(owner, assembly);
       // Only for assemblies the app supports, as a request can name any and these count toward no
       // limit. Locks only when one is missing, so other listings stay cheap.
+      const definition = assemblyDefinition(assembly);
       const complete =
-        !Object.hasOwn(startingDefaultTracks, assembly) ||
+        !definition ||
         builtInSchema.options.every((each) => listed.some(({ builtIn }) => builtIn === each));
       if (complete) return { collections: listed };
-      await makeBuiltIns(owner, assembly);
+      await makeBuiltIns(owner, definition);
       return { collections: await listCollections(owner, assembly) };
     },
 

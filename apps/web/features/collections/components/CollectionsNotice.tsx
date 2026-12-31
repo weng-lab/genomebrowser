@@ -2,22 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { UndoSnackbar } from "../../../shared/ui/UndoSnackbar";
-import { useCollections } from "../CollectionsProvider";
+import { useCollectionNotice } from "../CollectionsProvider";
 
-/**
- * Collection changes and adds to the session can offer Undo. Only the latest offer
- * applies. A notice with a link ends when the link is followed.
- */
+/** Each assembly keeps its latest Undo offer. Following its link ends the offer. */
 export function CollectionsNotice() {
-  const notice = useCollections((state) => state.notice);
-  const undo = useCollections((state) => state.undo);
-  const dismiss = useCollections((state) => state.dismiss);
+  const notice = useCollectionNotice();
   const router = useRouter();
-  const link = notice?.link;
+  if (!notice) return null;
+  const { link, undo, dismiss } = notice;
   return (
     <UndoSnackbar
-      id={notice?.undoable ? notice.key : undefined}
-      message={notice?.undoable ? notice.message : ""}
+      id={notice.key}
+      message={notice.message}
       onUndo={() => void undo()}
       onClose={() => void dismiss()}
       action={
