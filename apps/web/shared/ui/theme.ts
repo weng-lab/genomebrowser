@@ -1,6 +1,7 @@
 import { grey } from "@mui/material/colors";
 import { alpha, createTheme, type Theme } from "@mui/material/styles";
 import type {} from "@mui/x-data-grid-premium/themeAugmentation";
+import { moveNotificationsIntoModal } from "./NotificationPortal";
 import { tokens } from "./tokens";
 
 declare module "@mui/material/styles" {
@@ -103,6 +104,7 @@ export const theme = createTheme({
     },
   },
   components: {
+    MuiModal: { defaultProps: { slotProps: { root: { ref: moveNotificationsIntoModal } } } },
     // The browser toolbar centers sections that wrap onto a new line.
     GbControlToolbar: { styleOverrides: { root: { justifyContent: "center" } } },
     // Control groups, such as the browser toolbar sections, are paper cards.
@@ -153,18 +155,6 @@ export const theme = createTheme({
     MuiAutocomplete: {
       styleOverrides: {
         option: { "& .MuiTypography-root + .MuiTypography-root": { marginTop: 6 } },
-      },
-    },
-    // Snackbars, such as Undo after a deletion, are near-black with a light blue action, which
-    // stays readable on them where the navy primary would not.
-    MuiSnackbarContent: {
-      styleOverrides: {
-        root: ({ theme }) => ({
-          backgroundColor: theme.palette.text.primary,
-          color: theme.palette.primary.contrastText,
-          borderRadius: controlRadius(theme),
-        }),
-        action: ({ theme }) => ({ "& .MuiButton-root": { color: theme.palette.secondary.main } }),
       },
     },
     // Data grids sit on the page, so their rows and header take the page's white rather than the

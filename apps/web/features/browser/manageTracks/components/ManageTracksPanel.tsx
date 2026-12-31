@@ -21,7 +21,7 @@ import { neighbors, useRowFocus } from "../../../../shared/ui/rowFocus";
 import { rowListSx } from "../../../../shared/ui/rowList";
 import { EmptyState } from "../../../../shared/ui/EmptyState";
 import { SectionHeader } from "../../../../shared/ui/SectionHeader";
-import { StatusSnackbar } from "../../../../shared/ui/StatusSnackbar";
+import { useNotifications } from "../../../../shared/ui/notifications";
 import { visuallyHidden } from "../../../../shared/ui/theme";
 import { UndoSnackbar } from "../../../../shared/ui/UndoSnackbar";
 import {
@@ -77,9 +77,6 @@ type OpenForm = { kind: "sort" } | { kind: "set"; trackId?: string; opener: HTML
 
 /** The last removal, which its notice offers to undo. */
 type Removal = { id: string; message: string; removed: RemovedTracks };
-
-/** The last failure, which its notice reports. */
-type Failure = { id: string; message: string };
 
 /** Said when a move is tried while the list shows a sort that is not applied. */
 const frozenMessage = "Apply or discard the sort to move tracks.";
@@ -149,7 +146,7 @@ export function ManageTracksPanel({
   );
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [removal, setRemoval] = useState<Removal>();
-  const [failure, setFailure] = useState<Failure>();
+  const notify = useNotifications();
   const sortButton = useRef<HTMLButtonElement>(null);
   const setButton = useRef<HTMLButtonElement>(null);
   const sortFormId = useId();
@@ -165,7 +162,7 @@ export function ManageTracksPanel({
       : title(source.id);
 
   const report = (result: TrackListResult) => {
-    if (!result.ok) setFailure({ id: crypto.randomUUID(), message: result.error });
+    if (!result.ok) notify.error(result.error);
     return result.ok;
   };
   const remove = (trackIds: readonly string[]) => {
@@ -425,12 +422,6 @@ export function ManageTracksPanel({
         onUndo={undo}
         onClose={() => setRemoval(undefined)}
         focusAfterUndo={() => listRef.current}
-      />
-      <StatusSnackbar
-        id={failure?.id}
-        message={failure?.message ?? ""}
-        severity="error"
-        onClose={() => setFailure(undefined)}
       />
     </Box>
   );

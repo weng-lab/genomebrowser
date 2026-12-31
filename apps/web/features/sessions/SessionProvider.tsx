@@ -12,7 +12,6 @@ import {
 } from "react";
 import { useStore } from "zustand";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
-import { UndoSnackbar } from "../../shared/ui/UndoSnackbar";
 import type { TrackStoreInstance } from "@weng-lab/genomebrowser";
 import { createRulerStores, createStores } from "../browser/assemblies";
 import { sessionIdSchema } from "./schema";
@@ -158,8 +157,6 @@ export function SessionProvider({
   return (
     <SessionContext value={session.store}>
       <HoldContext value={setHold}>{children}</HoldContext>
-      {/* Here rather than in a list, so it outlasts the menu or panel the deletion came from. */}
-      <SessionDeleted />
       <ConfirmDialog
         open={prompt !== undefined}
         title="Switch sessions?"
@@ -170,33 +167,6 @@ export function SessionProvider({
         onClose={stay}
       />
     </SessionContext>
-  );
-}
-
-/**
- * Offers to undo the latest deletion, of one session or many, which goes through once the
- * offer ends.
- */
-function SessionDeleted() {
-  // The deleted sessions name the offer: each deletion takes away different ones.
-  const id = useSession(({ deleted }) => deleted?.map(({ id }) => id).join(" "));
-  const message = useSession(({ deleted }) =>
-    deleted?.length === 1 ? `Deleted ${deleted[0].name}` : `Deleted ${deleted?.length} sessions`,
-  );
-  const first = useSession(({ deleted }) => deleted?.[0].id);
-  const undoDelete = useSession((state) => state.undoDelete);
-  const confirmDelete = useSession((state) => state.confirmDelete);
-  return (
-    <UndoSnackbar
-      id={id}
-      message={message}
-      onUndo={() => void undoDelete()}
-      onClose={() => void confirmDelete()}
-      // The first restored session's actions, where a listed session shows them.
-      focusAfterUndo={() =>
-        document.querySelector<HTMLElement>(`[data-session-actions="${first}"]`)
-      }
-    />
   );
 }
 

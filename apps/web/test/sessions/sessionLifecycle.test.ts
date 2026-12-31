@@ -920,6 +920,7 @@ it("refuses to resend edits too large to save, and saves once they are changed",
 
   title("Short ruler");
   expect(state().saveStatus).toBe("saving");
+  expect(state().error).toBeUndefined();
   await vi.waitFor(() => expect(state().saveStatus).toBe("saved"));
   expect(savedTitle()).toBe("Short ruler");
   expect(state().error).toBeUndefined();
