@@ -722,7 +722,7 @@ async function cmdLaunch(args) {
     rmSync(stateDir, { recursive: true, force: true });
     const lockHint =
       !isDesign && existsSync(NEXT_DEV_LOCK)
-        ? "\nHint: apps/web/.next/dev/lock exists — another `next dev` instance may already be running in this checkout. See “Verify alongside a running dev server” in .agents/skills/verify-web/SKILL.md."
+        ? "\nHint: apps/web/.next/dev/lock exists — another `next dev` instance may already be running in this checkout. See the worktree guidance under Isolation rules in .agents/skills/verify-web/SKILL.md."
         : "";
     fail(`${error.message}${lockHint}`);
   }
