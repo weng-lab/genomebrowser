@@ -179,6 +179,14 @@ describe("list_collections", () => {
             description:
               "GENCODE Basic and Comprehensive gene annotations for mouse release vM25 (mm10).",
           },
+          {
+            id: "ncbi-refseq-mm10",
+            name: "NCBI RefSeq",
+            source: "library",
+            trackCount: 2,
+            group: "Gene Annotations",
+            description: "RefSeq Curated and RefSeq All mouse gene annotations from UCSC (mm10).",
+          },
         ],
       },
     });
