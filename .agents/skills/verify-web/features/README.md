@@ -10,7 +10,7 @@ Pick the outcome closest to the change. Run the linked journey from the reposito
 | [Manage tracks](manage-tracks.md) | [Set and child visibility](../../../../apps/web/e2e/browser-navigation.spec.mts) | Drag previews, pinned sets, sorting and Undo |
 | [Saved regions](saved-regions.md) | [Reopen a group and recover from invalid input](../../../../apps/web/e2e/saved-regions.spec.mts) | Overlapping highlights, group focus, keyboard dismissal |
 | [Add custom tracks](add-tracks.md) | [Paste files and import a workbook](../../../../apps/web/e2e/add-tracks.spec.mts) | Mixed valid and invalid rows, interrupted edits, large tables |
-| [Collections](collections.md) | [Copy, delete and restore](../../../../apps/web/e2e/collections.spec.mts), [switch versions](../../../../apps/web/e2e/add-tracks.spec.mts) | Stacked notifications, partial failures, filtering and bulk edits |
+| [Collections](collections.md) | [Copy, delete and restore](../../../../apps/web/e2e/collections.spec.mts), [switch versions](../../../../apps/web/e2e/add-tracks.spec.mts) | Notifications across pages, partial failures, filtering and bulk edits |
 | [Remote control](remote-control.md) and [AI Assist](agent-chat.md) | [Stop, revoke access and export](../../../../apps/web/e2e/remote-control-and-agent.spec.mts) | An open dialog, a second tab, approvals and canceled work |
 
 ## Explore and show the result

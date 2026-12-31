@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Button } from "./Button";
-import { Notification } from "./NotificationStack";
+import { Notification } from "./notifications";
 
 type UndoSnackbarProps = {
   /**

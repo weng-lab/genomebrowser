@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
-import { NotificationStack } from "./NotificationStack";
+import { NotificationProvider } from "./notifications";
 import { Button } from "./Button";
 import { UndoSnackbar } from "./UndoSnackbar";
 
@@ -8,7 +8,7 @@ function UndoSnackbarExample({ action }: { action?: { label: string; onClick: ()
   const [deleted, setDeleted] = useState<number>();
   const count = useRef(0);
   return (
-    <NotificationStack>
+    <NotificationProvider>
       <Button
         variant="secondary"
         onClick={() => {
@@ -25,7 +25,7 @@ function UndoSnackbarExample({ action }: { action?: { label: string; onClick: ()
         onClose={() => setDeleted(undefined)}
         action={action && { ...action, onClick: () => setDeleted(undefined) }}
       />
-    </NotificationStack>
+    </NotificationProvider>
   );
 }
 

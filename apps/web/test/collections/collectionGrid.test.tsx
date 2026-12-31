@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { NotificationProvider } from "../../shared/ui/notifications";
 import { useGridApiRef, type GridApi } from "@mui/x-data-grid-premium";
 import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -96,11 +97,13 @@ function renderGrid(
   root = createRoot(container);
   act(() =>
     root?.render(
-      <CollectionsProvider>
-        <CollectionsScope assembly="hg38">
-          <Page />
-        </CollectionsScope>
-      </CollectionsProvider>,
+      <NotificationProvider>
+        <CollectionsProvider>
+          <CollectionsScope assembly="hg38">
+            <Page />
+          </CollectionsScope>
+        </CollectionsProvider>
+      </NotificationProvider>,
     ),
   );
   return {

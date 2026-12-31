@@ -4,7 +4,7 @@ Open **Collections** in the rail to browse the **Tracks and collections** tree. 
 
 ## What to check
 
-- Create two collections in quick succession. Their notifications stack at the bottom right. Hover one or tab to its dismiss button. Its countdown line pauses while the other card expires. Move away or tab out to resume. Check that dismissing an older notification leaves the newer one in place.
+- Create two collections in quick succession. Their notifications stack at the bottom right. Hover one or tab to its dismiss button. Its countdown line pauses while the other card expires. Move away or tab out to resume. Switch to Settings while a notification is visible. It should keep counting down there. Check that dismissing an older notification leaves the newer one in place.
 - Check that Add tracks cards match the Collections icons (inbox for My custom tracks, star for Default tracks, layers for other collections, outlined when empty).
 - Narrow the **Selection** toolbar until the action labels collapse to icons. Hover or focus an icon to see its name immediately. Only the hovered icon should show a tooltip, including disabled actions, and clicking should dismiss it.
 - **My custom tracks** receives custom files by default. **Default tracks** supplies copies for new sessions in that assembly. These built-in collections cannot be deleted or renamed. Compare a new session with one created before an edit.

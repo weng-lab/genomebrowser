@@ -1,18 +1,18 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Notification, NotificationStack } from "../../../shared/ui/NotificationStack";
+import { useEffect, type ReactNode } from "react";
+import { Notification, useNotifications } from "../../../shared/ui/notifications";
 import { UndoSnackbar } from "../../../shared/ui/UndoSnackbar";
 import { Button } from "../../../shared/ui/Button";
 import { useSession } from "../SessionProvider";
 
 export function SessionNotifications({ children }: { children: ReactNode }) {
   return (
-    <NotificationStack>
+    <>
       <SessionAlert />
       <SessionDeleted />
       {children}
-    </NotificationStack>
+    </>
   );
 }
 
@@ -24,30 +24,27 @@ function SessionAlert() {
   const conflict = useSession((session) => session.saveStatus === "conflict");
   const overwrite = useSession((session) => session.overwrite);
   const close = useSession((session) => session.close);
-  if (!error && !unsaveable) return null;
+  const notify = useNotifications();
+  useEffect(() => {
+    if (error && !unsaveable) return notify.error(error);
+  }, [error, unsaveable, notify]);
+  if (!unsaveable) return null;
   return (
     <Notification
-      key={unsaveable ? "save" : error}
       severity="error"
       message={error ?? "Changes to this session have not been saved."}
-      duration={unsaveable ? null : undefined}
+      duration={null}
       actions={
-        unsaveable && (
-          <>
-            {conflict && (
-              <Button variant="danger-ghost" size="small" onClick={() => void overwrite()}>
-                Save over it
-              </Button>
-            )}
-            <Button
-              variant="danger-ghost"
-              size="small"
-              onClick={() => void close({ discard: true })}
-            >
-              Close without saving
+        <>
+          {conflict && (
+            <Button variant="danger-ghost" size="small" onClick={() => void overwrite()}>
+              Save over it
             </Button>
-          </>
-        )
+          )}
+          <Button variant="danger-ghost" size="small" onClick={() => void close({ discard: true })}>
+            Close without saving
+          </Button>
+        </>
       }
     />
   );

@@ -5,45 +5,104 @@ import ErrorOutline from "@mui/icons-material/ErrorOutline";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import Box from "@mui/material/Box";
 import Portal from "@mui/material/Portal";
-import { keyframes } from "@mui/material/styles";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { keyframes, ThemeProvider } from "@mui/material/styles";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
+import { theme } from "./theme";
 import { IconButton } from "./IconButton";
 import { tokens } from "./tokens";
 
+type Notice = { id: number; severity: "info" | "error"; message: string };
+
+function createNotifications() {
+  const notices = createStore<Notice[]>(() => []);
+  let nextId = 0;
+  function dismiss(id: number) {
+    notices.setState((current) => current.filter((item) => item.id !== id), true);
+  }
+  function show(severity: Notice["severity"], message: string) {
+    const id = nextId++;
+    notices.setState((current) => [...current, { id, severity, message }], true);
+    return () => dismiss(id);
+  }
+  return {
+    notices,
+    dismiss,
+    notify: {
+      info: (message: string) => show("info", message),
+      error: (message: string) => show("error", message),
+    },
+  };
+}
+
+export type Notifications = ReturnType<typeof createNotifications>["notify"];
+const NotificationsContext = createContext<Notifications | null>(null);
+
+/** Call notify.info(message) or notify.error(message). Each returns a function to dismiss just that card. */
+export function useNotifications(): Notifications {
+  const notify = useContext(NotificationsContext);
+  if (!notify) throw new Error("useNotifications requires a NotificationProvider");
+  return notify;
+}
+
 const Container = createContext<HTMLDivElement | null>(null);
 
-/** One destination for notices from any panel, outside scrolling and clipped content. */
-export function NotificationStack({ children }: { children: ReactNode }) {
+/** Account changes isolate pending callbacks and clear the stack without remounting the app. */
+export function NotificationProvider({
+  children,
+  scope,
+}: {
+  children: ReactNode;
+  scope?: string | null;
+}) {
+  const service = useMemo(createNotifications, [scope]);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   return (
     <Container value={container}>
-      {children}
-      <Portal>
-        <Box
-          ref={setContainer}
-          role="region"
-          aria-label="Notifications"
-          sx={{
-            position: "fixed",
-            zIndex: "snackbar",
-            right: { xs: 8, sm: 24 },
-            bottom: { xs: 8, sm: 24 },
-            display: "flex",
-            flexDirection: "column",
-            gap: 1,
-            width: 380,
-            maxWidth: "calc(100% - 16px)",
-            maxHeight: "calc(100dvh - 64px)",
-            overflowY: "auto",
-            pointerEvents: "none",
-            p: 1,
-            m: -1,
-          }}
-        />
-      </Portal>
+      <NotificationsContext value={service.notify}>{children}</NotificationsContext>
+      <ThemeProvider theme={theme}>
+        <Messages key={scope} service={service} />
+        <Portal>
+          <Box
+            ref={setContainer}
+            role="region"
+            aria-label="Notifications"
+            sx={{
+              position: "fixed",
+              zIndex: "snackbar",
+              right: { xs: 8, sm: 24 },
+              bottom: { xs: 8, sm: 24 },
+              display: "flex",
+              flexDirection: "column",
+              gap: 1,
+              width: 380,
+              maxWidth: "calc(100% - 16px)",
+              maxHeight: "calc(100dvh - 64px)",
+              overflowY: "auto",
+              pointerEvents: "none",
+              p: 1,
+              m: -1,
+            }}
+          />
+        </Portal>
+      </ThemeProvider>
     </Container>
   );
+}
+
+/** Only the stack subscribes. Reporting a message doesn't render the calling component. */
+function Messages({ service }: { service: ReturnType<typeof createNotifications> }) {
+  const notices = useStore(service.notices);
+  return notices.map(({ id, severity, message }) => (
+    <Notification
+      key={id}
+      severity={severity}
+      message={message}
+      onClose={() => service.dismiss(id)}
+    />
+  ));
 }
 
 const countdown = keyframes`

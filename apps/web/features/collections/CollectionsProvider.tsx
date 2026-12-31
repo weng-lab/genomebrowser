@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
+import { useNotifications, type Notifications } from "../../shared/ui/notifications";
 import { createCollectionsClient } from "./client";
 import {
   createCollectionsStore,
@@ -10,7 +11,7 @@ import {
 } from "./collectionsStore";
 
 /** The tab's collections stores, one per assembly, made when a view first asks for one. */
-function createRegistry() {
+function createRegistry(notify: Notifications) {
   const client = createCollectionsClient();
   const stores = new Map<string, CollectionsStore>();
   return {
@@ -23,6 +24,11 @@ function createRegistry() {
       let store = stores.get(assembly);
       if (!store) {
         store = createCollectionsStore({ client, assembly });
+        // Report each operation once, even if its page closed while the request was in flight.
+        store.subscribe(({ notice }, previous) => {
+          if (notice && !notice.undoable && notice !== previous.notice)
+            notify[notice.severity](notice.message);
+        });
         stores.set(assembly, store);
       }
       return store;
@@ -54,7 +60,8 @@ const ScopeContext = createContext<CollectionsStore | null>(null);
  * them.
  */
 export function CollectionsProvider({ children }: { children: ReactNode }) {
-  const [registry] = useState(createRegistry);
+  const notify = useNotifications();
+  const [registry] = useState(() => createRegistry(notify));
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (registry.hasUnsavedEdits()) event.preventDefault();
