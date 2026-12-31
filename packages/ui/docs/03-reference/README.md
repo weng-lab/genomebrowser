@@ -40,7 +40,7 @@ Every current public export has one canonical destination below.
 | Track sorting       | `TrackSortLevel`                                          | [Sort levels](06-trackSorting/TrackSortForm.md#tracksortlevel)                                                        |
 | Track sorting       | `TrackSortOption`                                         | [Sort options](06-trackSorting/TrackSortDialog.md#tracksortoption)                                                    |
 | Track sorting       | `TrackSortValue`                                          | [Sort values](06-trackSorting/TrackSortDialog.md#tracksortvalue)                                                      |
-| Track sorting       | `applyTrackSort`                                          | [Sorting without the dialog](06-trackSorting/TrackSortDialog.md#applytracksort)                                       |
+| Track sorting       | `applyTrackSort`, `getTrackSortOrder`                     | [Sorting without the dialog](06-trackSorting/TrackSortDialog.md#applytracksort)                                       |
 | Track sorting       | `TrackSortRule`, `TrackSortDirection`                     | [Sort rules](06-trackSorting/TrackSortDialog.md#tracksortrule-and-tracksortdirection)                                 |
 | Chromosome overview | `CytobandColors`                                          | [Stain colors](04-chromosomeOverview/Cytobands.md#cytobandcolors)                                                     |
 | Track selection     | `TrackSelect`, `TrackSelectProps`                         | [TrackSelect](03-trackSelection/TrackSelect.md#trackselectprops)                                                      |

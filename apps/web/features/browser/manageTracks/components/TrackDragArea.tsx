@@ -16,7 +16,15 @@ import Paper from "@mui/material/Paper";
 import { alpha } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import type { TrackBlock, TrackMoveDestination, TrackMoveSource } from "@weng-lab/genomebrowser";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { useDragSensors } from "../../../../shared/ui/dragSensors";
 import { getTrackListDrop, type ListBlock, type TrackListDrop } from "../trackDrop";
@@ -30,7 +38,12 @@ export type TrackDragAreaProps = {
   onDrop: (source: TrackMoveSource, destination: TrackMoveDestination | undefined) => void;
   /** The list, whose rows drag with `useTrackDrag`. */
   children: ReactNode;
+  /** No row drags, such as while a sort is shown before it is applied. */
+  frozen?: boolean;
 };
+
+/** Whether the area's rows are frozen, which `useTrackDrag` reads. */
+const FrozenContext = createContext(false);
 
 /**
  * Drags Manage tracks' rows to move tracks and sets, as the browser's own drag does. It owns the
@@ -39,7 +52,13 @@ export type TrackDragAreaProps = {
  * the row's title and what the drop does, and leaves the move to `onDrop`. The list scrolls
  * when the pointer nears its edges.
  */
-export function TrackDragArea({ blocks, title, onDrop, children }: TrackDragAreaProps) {
+export function TrackDragArea({
+  blocks,
+  title,
+  onDrop,
+  children,
+  frozen = false,
+}: TrackDragAreaProps) {
   const sensors = useDragSensors();
   const area = useRef<HTMLDivElement>(null);
   const [source, setSource] = useState<TrackMoveSource>();
@@ -118,7 +137,7 @@ export function TrackDragArea({ blocks, title, onDrop, children }: TrackDragArea
       onDragCancel={cancel}
     >
       <Box ref={area} sx={{ position: "relative" }}>
-        {children}
+        <FrozenContext value={frozen}>{children}</FrozenContext>
         {drop ? <DropMarker marker={drop.marker} /> : null}
       </Box>
       {/* On the body, so no transformed ancestor, such as a sliding panel, offsets it. */}
@@ -136,15 +155,17 @@ export function TrackDragArea({ blocks, title, onDrop, children }: TrackDragArea
 
 /**
  * Makes a row drag with its track or set: spread `listeners` on the row's button, which takes
- * `ref`, and dim the row while `isDragging`.
+ * `ref`, and dim the row while `isDragging`. It doesn't drag while `disabled`, such as while it
+ * is pinned, or while its area is frozen; `movable` says whether it can move.
  */
 export function useTrackDrag(source: TrackMoveSource, disabled: boolean) {
+  const frozen = use(FrozenContext);
   const { setNodeRef, listeners, isDragging } = useDraggable({
     id: `${source.kind}:${source.id}`,
     data: source,
-    disabled,
+    disabled: disabled || frozen,
   });
-  return { ref: setNodeRef, listeners, isDragging };
+  return { ref: setNodeRef, listeners, isDragging, movable: !disabled && !frozen };
 }
 
 /**
