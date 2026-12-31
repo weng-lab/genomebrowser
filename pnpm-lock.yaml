@@ -735,7 +735,7 @@ importers:
         specifier: 'catalog:'
         version: 3.2.2(react@19.3.0)
       '@weng-lab/genomebrowser':
-        specifier: workspace:^2.0.0
+        specifier: workspace:^
         version: link:../core
       '@weng-lab/genomic-reader':
         specifier: workspace:^2.0.0
