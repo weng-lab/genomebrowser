@@ -1,4 +1,5 @@
-import { builtInTrackFields, type TrackMetadata } from "@weng-lab/genomebrowser";
+import type { TrackMetadata } from "@weng-lab/genomebrowser";
+import { reservedField } from "./trackMetadata";
 import { isHexColor } from "../../platform/color";
 import { assemblyDefinition, assemblyIds } from "./assemblyDefinitions";
 import { hexColor, type LineError, type ParsedTrack } from "./customTracks";
@@ -54,10 +55,6 @@ const headersByField = new Map(requestColumns.map(([header, field]) => [field, h
 
 // A metadata column's name may end in its type; without one, it holds text.
 const typedHeader = /^(.*?)\s*\((text|number|true\/false)\)$/i;
-// Names a metadata field can't have: the track's own fields, and one that would replace an
-// object's prototype.
-const reservedNames = new Set([...builtInTrackFields, "__proto__"]);
-
 const presets = new Map<string, BigBedPreset>(
   bigBedPresetSchema.options.flatMap((preset) => [
     [preset, preset],
@@ -131,10 +128,7 @@ function readHeader(
     const column = readColumn(name);
     if (column.field === "metadata" && column.name === "")
       return `Column ${letter}, "${name}", needs a field name before its type.`;
-    if (
-      column.field === "metadata" &&
-      (reservedNames.has(column.name) || column.name.toLowerCase() === "assembly")
-    )
+    if (column.field === "metadata" && reservedField(column.name))
       return `Column ${letter} can't be named "${column.name}", which is reserved. Rename it.`;
     const label = column.field === "metadata" ? column.name : headersByField.get(column.field)!;
     const first = named.get(label);
@@ -169,7 +163,7 @@ function readRow(row: readonly string[], columns: readonly (Column | undefined)[
     if (!column || cell === "") continue;
     switch (column.field) {
       case "assembly":
-        assembly = cell;
+        assembly = cell.toLowerCase();
         break;
       case "url": {
         const files = readFileList(cell);

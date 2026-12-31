@@ -25,7 +25,6 @@ export function SessionCollectionsPage() {
   const params = useSearchParams();
   const initialSearch = params.get("search") ?? undefined;
   const requested = assemblyDefinition(params.get("assembly") ?? "")?.assembly.id;
-  const own = useCollectionAssembly(view.kind === "collection" ? view.id : undefined);
   const libraryAssembly =
     view.kind === "libraryCollection"
       ? libraryCollections().find(({ id }) => id === view.id)?.assembly
@@ -37,8 +36,9 @@ export function SessionCollectionsPage() {
     ({ active }) => active?.stores.useBrowserStore.getState().assembly.id,
   );
   const fallback = sessionAssembly ?? supportedAssemblies[0].id;
-  const assembly =
-    libraryAssembly ?? assemblyDefinition(own.assembly ?? "")?.assembly.id ?? requested ?? fallback;
+  const preferred = requested ?? fallback;
+  const own = useCollectionAssembly(view.kind === "collection" ? view.id : undefined, preferred);
+  const assembly = libraryAssembly ?? assemblyDefinition(own ?? "")?.assembly.id ?? preferred;
   const session = useMemo(
     () =>
       trackStore && signal && sessionAssembly
@@ -46,7 +46,6 @@ export function SessionCollectionsPage() {
         : undefined,
     [trackStore, signal, sessionAssembly, held, control],
   );
-  if (own.loading) return <p role="status">Opening collection…</p>;
   return (
     <CollectionsPage
       assembly={assembly}
@@ -61,7 +60,9 @@ export function SessionCollectionsPage() {
         const path = viewPath(next);
         if (path !== pathname)
           router.push(
-            assembly === fallback ? path : `${path}?assembly=${encodeURIComponent(assembly)}`,
+            assembly === fallback && next.kind !== "collection"
+              ? path
+              : `${path}?assembly=${encodeURIComponent(assembly)}`,
           );
       }}
     />

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readTracks } from "../../features/browser/trackInput";
+import { hasBareTrackUrls, readTracks } from "../../features/browser/trackInput";
 
 const host = "https://data.example.test";
 const row = (...cells: string[]) => cells.join("\t");
@@ -203,10 +203,10 @@ it("requires an Assembly column and checks every row independently", () => {
   const result = readTracks(
     [
       row("URL", "Assembly"),
-      row(`${host}/a.bw`, "mm10"),
+      row(`${host}/a.bw`, "MM10"),
       row(`${host}/b.bw`, ""),
       row(`${host}/c.bw`, "mm39"),
-      row(`${host}/d.bw`, "hg38"),
+      row(`${host}/d.bw`, "Hg38"),
     ].join("\n"),
   );
   expect(result).toMatchObject({
@@ -217,6 +217,15 @@ it("requires an Assembly column and checks every row independently", () => {
     ],
     errors: [{ line: 3 }, { line: 4 }],
   });
+});
+
+it("offers a URL assembly choice only for bare files, including mixed input", () => {
+  const url = `${host}/s.bw`;
+  const line = `track db=HG38 bigDataUrl=${url}`;
+  expect(hasBareTrackUrls(line)).toBe(false);
+  expect(hasBareTrackUrls(`# comment\n${line}\n  ${url}`)).toBe(true);
+  expect(hasBareTrackUrls(`URL\n${url}`)).toBe(false);
+  expect(hasBareTrackUrls(`URL\tAssembly\n${url}\tmm10`)).toBe(false);
 });
 
 it("reads UCSC text with tabs as lines, not as a table", () => {

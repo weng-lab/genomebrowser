@@ -140,7 +140,7 @@ it.each([
 it("requires a supported db on each UCSC line and leaves bare URLs for the picker", () => {
   const { tracks, errors } = parseCustomTracks(
     [
-      `track db=mm10 bigDataUrl=${host}/mouse.bw`,
+      `track db=MM10 bigDataUrl=${host}/mouse.bw`,
       `track bigDataUrl=${host}/missing.bw`,
       `track db=mm39 bigDataUrl=${host}/unknown.bw`,
       `${host}/bare.bw`,

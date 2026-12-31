@@ -118,6 +118,23 @@ test("retry a workbook import and edit tracks", { tag: "@collection-retry" }, as
   ).toHaveCount(0);
 });
 
+test("undo a mouse save from a human session", async ({ page }) => {
+  await createSession(page, "Human study");
+  const dialog = await addTracks(page);
+  await dialog
+    .getByRole("textbox")
+    .fill("track db=MM10 bigDataUrl=https://data.example.test/peaks.bb");
+  await dialog.getByRole("button", { name: "Review", exact: true }).click();
+  await dialog.getByRole("button", { name: "Continue with 1 track" }).click();
+  await dialog.getByRole("checkbox", { name: "Save to a collection" }).check();
+  await dialog.getByRole("button", { name: "Add 1 track" }).click();
+  await expect(page.getByText("mm10 · Added peaks to My custom tracks")).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText("mm10 · Restored", { exact: true })).toBeVisible();
+  await page.goto("/collections?assembly=mm10");
+  await expect(page.getByRole("treeitem", { name: "My custom tracks 0" })).toBeVisible();
+});
+
 test("save tracks by assembly and add only the matching file to the session", async ({ page }) => {
   await createSession(page, "Human study");
   const dialog = await addTracks(page);
@@ -128,6 +145,8 @@ test("save tracks by assembly and add only the matching file to the session", as
   await paste.fill("https://data.example.test/peaks.bb");
   await assembly.click();
   await page.getByRole("option", { name: "Mouse (GRCm38/mm10)" }).click();
+  await expect(assembly).toContainText("mm10");
+  await expect(page.getByRole("listbox")).toBeHidden();
   await dialog.getByRole("button", { name: "Review", exact: true }).click();
   await expect(dialog.getByRole("gridcell", { name: "mm10", exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Continue with 1 track" }).click();

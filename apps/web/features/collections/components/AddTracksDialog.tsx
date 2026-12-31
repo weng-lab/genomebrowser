@@ -12,8 +12,9 @@ import { SelectField } from "../../../shared/ui/SelectField";
 import { assemblyIds, assemblyOptions } from "../../browser/assemblyDefinitions";
 import { TextField } from "../../../shared/ui/TextField";
 import { sortByPriority, type LineError } from "../../browser/customTracks";
-import { readTrackFile, readTracks } from "../../browser/trackInput";
+import { hasBareTrackUrls, readTrackFile, readTracks } from "../../browser/trackInput";
 import { checkRequestFiles, requestFiles } from "../../browser/urlTracks";
+import { useCollections } from "../CollectionsProvider";
 import { createCheckQueue, type CheckQueue } from "../checkQueue";
 import { findLibraryOnlyTrack } from "../libraryOnlyTracks";
 import { maxTracksPerRequest } from "../schema";
@@ -83,7 +84,9 @@ function AddTracksForm({
   offerOpen,
   onClose,
 }: Omit<AddTracksDialogProps, "open">) {
-  const [urlAssembly, setUrlAssembly] = useState(assemblyOptions[0].value);
+  const assembly = useCollections((state) => state.assembly);
+  const [chosenAssembly, setUrlAssembly] = useState<string>();
+  const urlAssembly = chosenAssembly ?? assembly;
   const [step, setStep] = useState<Step>("paste");
   const [text, setText] = useState("");
   // The lines or table rows that can't be tracks, which stop the review.
@@ -105,8 +108,8 @@ function AddTracksForm({
     );
   }, []);
 
-  const input = useMemo(() => readTracks(text), [text]);
-  const hasUrls = input.ok && input.tracks.some(({ assembly }) => !assembly);
+  const hasUrls = step === "paste" && hasBareTrackUrls(text);
+  const imported = useMemo(() => (step === "confirm" ? readyTracks(rows) : []), [step, rows]);
 
   function review(reading: ReturnType<typeof readTracks>) {
     setFailedLines(undefined);
@@ -288,7 +291,7 @@ function AddTracksForm({
   if (step === "confirm")
     return (
       <AddTracksDestination
-        tracks={readyTracks(ready)}
+        tracks={imported}
         left={failed.length + checking}
         target={target}
         session={session}
@@ -314,7 +317,11 @@ function AddTracksForm({
             <Button variant="neutral" onClick={onClose}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={() => review(input)} disabled={text.trim() === ""}>
+            <Button
+              variant="primary"
+              onClick={() => review(readTracks(text))}
+              disabled={text.trim() === ""}
+            >
               Review
             </Button>
           </>

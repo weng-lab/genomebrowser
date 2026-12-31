@@ -88,7 +88,7 @@ function ScopedPanel({
   const tab = chosenTab ?? (status === "signed-out" ? "library" : "mine");
   const [saving, setSaving] = useState(false);
   const [addingCustom, setAddingCustom] = useAddingCustom(session);
-  useEffect(() => void load(), [load]);
+  useEffect(() => void load({ joinInFlight: true }), [load]);
   // The browser beside the panel shows what's added, so an add offers Undo but no Open.
   const own = useSessionTracks(session, false, { offerOpen: false });
   const shared = useSessionTracks(session, true, { offerOpen: false });
@@ -144,7 +144,11 @@ function ScopedPanel({
             />
           ))}
         </Tabs>
-        {!session && (
+        {session ? (
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
+            Assembly {assembly}
+          </Typography>
+        ) : (
           <SelectField
             label="Assembly"
             options={assemblyOptions}
@@ -375,7 +379,10 @@ function usePanelLists({
       session: own,
       // While searching, what the search finds is listed when a session could take it.
       listed: fitsSession(searching ? matches.length : tracks.length),
-      href: link(viewPath({ kind: "collection", id })),
+      href: `${viewPath({ kind: "collection", id })}?${new URLSearchParams({
+        assembly,
+        ...(searching && { search: query }),
+      })}`,
     };
   });
   const hits = new Map(
