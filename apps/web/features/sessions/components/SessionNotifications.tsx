@@ -31,6 +31,7 @@ function SessionAlert() {
   if (!unsaveable) return null;
   return (
     <Notification
+      key={error}
       severity="error"
       message={error ?? "Changes to this session have not been saved."}
       duration={null}

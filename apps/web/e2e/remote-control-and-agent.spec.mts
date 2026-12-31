@@ -159,6 +159,12 @@ test(
 
       const alert = page.getByRole("alert").filter({ hasText: "too large or invalid to save" });
       await expect(alert).toBeVisible();
+      await alert.getByRole("button", { name: "Minimize notification" }).click();
+      const chat = page.getByRole("tabpanel", { name: "AI Assist" });
+      await chat.getByRole("textbox", { name: "Message the agent" }).fill("Show genes");
+      await chat.getByRole("button", { name: "Send" }).click({ trial: true });
+      await page.getByRole("button", { name: "Show error" }).click();
+      await expect(alert).toBeVisible();
       await page.getByRole("link", { name: "Collections", exact: true }).click();
       await expect(page.getByRole("button", { name: "Add collection", exact: true })).toBeVisible();
       await expect(alert).toBeVisible();

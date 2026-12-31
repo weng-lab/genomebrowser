@@ -133,13 +133,14 @@ export function Notification({
   onClose,
 }: NotificationProps) {
   const container = useContext(Container);
-  const [closed, setClosed] = useState(false);
-  if (!container || closed) return null;
+  const [state, setState] = useState<"open" | "minimized" | "closed">("open");
+  if (!container || state === "closed") return null;
+  const minimized = state === "minimized";
   const error = severity === "error";
   const Icon = error ? ErrorOutline : InfoOutlined;
   const color = error ? "error.main" : "primary.main";
   function dismiss() {
-    setClosed(true);
+    setState("closed");
     onClose?.();
   }
   return createPortal(
@@ -159,7 +160,8 @@ export function Notification({
         flexShrink: 0,
         pointerEvents: "auto",
         overflow: "hidden",
-        p: 1.5,
+        alignSelf: minimized ? "flex-end" : "stretch",
+        p: minimized ? 1 : 1.5,
         bgcolor: "background.paper",
         color: "text.primary",
         border: 1,
@@ -172,8 +174,8 @@ export function Notification({
         },
       }}
     >
-      <Icon fontSize="small" sx={{ color }} />
-      <Box sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+      {!minimized && <Icon fontSize="small" sx={{ color }} />}
+      <Box hidden={minimized} sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
         {message}
         {details?.trim() && (
           <Box component="details" sx={{ mt: 0.5, "&[open] svg": { transform: "rotate(180deg)" } }}>
@@ -208,7 +210,17 @@ export function Notification({
           <Box sx={{ display: "flex", flexWrap: "wrap", mt: 0.5, ml: -1.5 }}>{actions}</Box>
         )}
       </Box>
-      {duration !== null && (
+      {duration === null ? (
+        <IconButton
+          size="small"
+          label={minimized ? (error ? "Show error" : "Show information") : "Minimize notification"}
+          aria-expanded={!minimized}
+          onClick={() => setState(minimized ? "open" : "minimized")}
+          sx={{ m: -0.5 }}
+        >
+          {minimized ? <Icon fontSize="small" sx={{ color }} /> : <ExpandMore fontSize="small" />}
+        </IconButton>
+      ) : (
         <>
           <IconButton size="small" label="Dismiss notification" onClick={dismiss} sx={{ m: -0.5 }}>
             <Close fontSize="small" />

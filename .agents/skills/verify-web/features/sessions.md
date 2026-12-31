@@ -5,7 +5,7 @@ Use the session menu beside the title on any page, or open **Sessions** in the l
 ## What to check
 
 - Block session creation on Collections. Look for one error at the bottom right. Switch to Settings and Browser before the eight seconds run out. The error follows you without restarting its countdown. Retry with requests allowed and check that the error clears.
-- When a save fails, **Close without saving** is available on every page. These actions stay until the save issue is resolved. A conflict also offers **Save over it**.
+- When a save fails, **Close without saving** is available on every page. With AI Assist open, minimize the warning, check that **Send** is reachable, then choose **Show error** in the same corner to restore the actions without losing edits. A conflict also offers **Save over it**.
 - New sessions start with Coordinates and copies of the assembly's **Default tracks** in collection order. Editing the defaults affects future sessions. Older sessions keep their tracks and saved settings.
 - A row opens the session. Opening from Settings or Collections keeps that page. Reloading a page without a session ID restores the tab's last session. Try a fresh tab and an explicit session URL separately.
 - **Save a copy** opens a separate editable session. Try a change on the copy and check the original. Delete from the row menu and check **Undo**. **Delete all sessions** asks first and can keep the current session when there are others.
