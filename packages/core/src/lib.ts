@@ -87,6 +87,15 @@ export type { GenomicRegion, RegionErrorCode, RegionResult } from "./genome/regi
 export { TrackSettingsPanel } from "./browser/settings/TrackSettingsPanel";
 export { TrackSettingsSection } from "./browser/settings/TrackSettingsSection";
 export type { TrackSettingsSectionProps } from "./browser/settings/TrackSettingsSection";
+export { ColorField, ColorFieldProvider } from "./browser/settings/ColorField";
+export type { ColorFieldProps, ColorFieldProviderProps } from "./browser/settings/ColorField";
+export { useDraftController } from "./browser/settings/draftInput";
+export type {
+  DraftCommitResult,
+  DraftController,
+  DraftControllerOptions,
+  DraftValidation,
+} from "./browser/settings/draftInput";
 export { defineTrackModule } from "./modules/defineTrackModule";
 export { fetchOnChange } from "./modules/fetchOnChange";
 export type {

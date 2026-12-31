@@ -4,11 +4,11 @@ import Box from "@mui/material/Box";
 import FormHelperText from "@mui/material/FormHelperText";
 import Typography from "@mui/material/Typography";
 import { createTheme, ThemeProvider, type ThemeOptions } from "@mui/material/styles";
-import type { TrackMutationResult } from "@weng-lab/genomebrowser";
 import {
-  TrackSettingsColorFieldProvider,
-  type TrackSettingsColorFieldProps,
-} from "@weng-lab/genomebrowser-tracks/shared";
+  ColorFieldProvider,
+  type ColorFieldProps,
+  type TrackMutationResult,
+} from "@weng-lab/genomebrowser";
 import { useState, type ReactNode } from "react";
 import { swatchColors } from "../../../shared/ui/color";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
@@ -30,9 +30,7 @@ export type SettingsPaneAction = Omit<SectionAction, "onClick"> & {
 export function SettingsPaneTheme({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider theme={paneTheme}>
-      <TrackSettingsColorFieldProvider component={TrackColorField}>
-        {children}
-      </TrackSettingsColorFieldProvider>
+      <ColorFieldProvider component={TrackColorField}>{children}</ColorFieldProvider>
     </ThemeProvider>
   );
 }
@@ -77,7 +75,7 @@ export function SettingsPane({
 }
 
 /** A track color as the app's swatches, with any other color from the + picker. */
-function TrackColorField({ label, value, disabled, onCommit }: TrackSettingsColorFieldProps) {
+function TrackColorField({ label, value, disabled, onCommit }: ColorFieldProps) {
   // Why the last choice was refused. It is forgotten once the color changes another way, so it
   // never comes back if the color returns to the one it was refused for.
   const [failure, setFailure] = useState<{ value: string; error: string }>();
