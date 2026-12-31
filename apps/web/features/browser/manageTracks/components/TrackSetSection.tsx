@@ -153,9 +153,8 @@ function SectionTitle({ sortValues, children }: { sortValues?: string; children:
           typography: "caption",
           color: "text.secondary",
           textAlign: "start",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
+          // Wraps, so a long value and the track it comes from both show.
+          overflowWrap: "anywhere",
         }}
       >
         {sortValues}

@@ -30,11 +30,13 @@ export function getSortPreview(
   rules: readonly TrackSortRule[],
 ): SortPreview {
   const byId = new Map(state.tracks.map((track) => [track.base.id, track]));
-  const values: Record<string, string | null> = {};
-  for (const { pinned, trackIds } of getTrackBlocks(state)) {
-    const first = byId.get(trackIds[0]);
-    if (first) values[first.base.id] = pinned ? null : sortValuesLabel(first, rules);
-  }
+  // Built from entries, so an ID such as `__proto__` becomes a key rather than a prototype.
+  const values = Object.fromEntries(
+    getTrackBlocks(state).flatMap(({ pinned, trackIds }) => {
+      const first = byId.get(trackIds[0]);
+      return first ? [[first.base.id, pinned ? null : sortValuesLabel(first, rules)]] : [];
+    }),
+  ) as Record<string, string | null>;
   return { order: getTrackSortOrder(state, rules), values };
 }
 

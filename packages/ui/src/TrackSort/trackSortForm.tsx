@@ -119,11 +119,12 @@ export function TrackSortFormParts({
   // move by other means. Moving them back to that order later does not confirm it again.
   const [appliedOrder, setAppliedOrder] = useState<readonly string[]>();
   if (appliedOrder !== undefined && !sameOrder(order, appliedOrder)) setAppliedOrder(undefined);
-  // The host's sort the last Apply order ran with. A host that keeps the sort can change it
-  // without an edit here, such as by clearing it; the confirmation and error then no longer
-  // describe it, so they show only while it is the same.
-  const [appliedSort, setAppliedSort] = useState(sort);
-  const current = appliedSort === sort;
+  // The levels the last Apply order ran with. A host that keeps the sort can change it without
+  // an edit here, such as by clearing it, and an option can stop being offered; the
+  // confirmation and error then no longer describe the sort, so they show only while its
+  // levels are the same.
+  const [appliedLevels, setAppliedLevels] = useState<readonly TrackSortLevel[]>([]);
+  const current = sameLevels(levels, appliedLevels);
   const applied = appliedOrder !== undefined && current;
   const fieldsRef = useRef<HTMLDivElement>(null);
   // Where focus goes once a removed row's Remove button is gone: the next row's option, or
@@ -188,7 +189,8 @@ export function TrackSortFormParts({
     edit((current) => current.map((level) => (level.id === id ? { ...level, direction } : level)));
 
   const apply = () => {
-    setAppliedSort(sort);
+    const ran = rows.map(({ id, direction }) => ({ id, direction }));
+    setAppliedLevels(ran);
     const result = applyTrackSort(trackStore, rows);
     // `reorderTracks` can refuse an invalid order; nothing is applied then.
     if (!result.ok) {
@@ -198,7 +200,7 @@ export function TrackSortFormParts({
     }
     setError(undefined);
     setAppliedOrder(trackStore.getState().order);
-    onApplied?.(rows.map(({ id, direction }) => ({ id, direction })));
+    onApplied?.(ran);
   };
 
   const fields = (
@@ -248,6 +250,13 @@ export function TrackSortFormParts({
     </Stack>
   );
   return <>{layout({ fields, actions })}</>;
+}
+
+function sameLevels(a: readonly TrackSortLevel[], b: readonly TrackSortLevel[]) {
+  return (
+    a.length === b.length &&
+    a.every(({ id, direction }, index) => id === b[index]?.id && direction === b[index]?.direction)
+  );
 }
 
 function sameOrder(a: readonly string[], b: readonly string[]) {

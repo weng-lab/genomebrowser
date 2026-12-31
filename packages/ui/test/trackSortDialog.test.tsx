@@ -441,6 +441,42 @@ describe("TrackSortForm in a host's own panel", () => {
     expect(container!.textContent).not.toContain("Order applied.");
   });
 
+  it("confirms an applied order by its levels, not by the host's array", () => {
+    const trackStore = createStore();
+    // A host that copies the sort on each render and keeps the levels it applied.
+    function Host() {
+      const [sort, setSort] = useState<readonly TrackSortLevel[]>([]);
+      return (
+        <TrackSortForm
+          trackStore={trackStore}
+          options={options}
+          sort={[...sort]}
+          onChange={setSort}
+          onApplied={setSort}
+        />
+      );
+    }
+    mount(<Host />);
+    addOption("Assay");
+    clickButton("Apply order");
+    expect(container!.textContent).toContain("Order applied.");
+  });
+
+  it("stops confirming an applied order once its options stop being offered", () => {
+    const trackStore = createStore();
+    const sort: TrackSortLevel[] = [{ id: "assay", direction: "ascending" }];
+    const form = (offered: TrackSortOption[]) => (
+      <TrackSortForm trackStore={trackStore} options={offered} sort={sort} />
+    );
+    mount(form(options));
+    clickButton("Apply order");
+    expect(container!.textContent).toContain("Order applied.");
+
+    act(() => root!.render(form([options[0]])));
+    expect(priorityLabels()).toEqual([]);
+    expect(container!.textContent).not.toContain("Order applied.");
+  });
+
   it("follows track changes in the kinds of value each option holds", () => {
     const values = new Map<string, TrackSortValue>([
       ["pinned", "two"],

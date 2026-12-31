@@ -132,7 +132,8 @@ export function TrackRow(props: TrackRowProps) {
           secondary={status || undefined}
           slotProps={{
             primary: { noWrap: true, sx: { opacity: hidden ? 0.6 : 1 } },
-            secondary: { noWrap: true, variant: "caption", display: "block" },
+            // Wraps, so a long sort value shows the part that sets the order, often its end.
+            secondary: { variant: "caption", display: "block", sx: { overflowWrap: "anywhere" } },
           }}
           sx={{ my: 0 }}
         />

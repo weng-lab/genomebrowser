@@ -92,3 +92,18 @@ it("names a missing value, and numbers and true or false by their option", () =>
   expect(sortValuesLabel(track, rules(title))).toBe("");
   expect(sortValuesLabel(track, rules(title, biosample))).toBe("K562");
 });
+
+it("keeps the values of a track whose ID is an object key, such as __proto__", () => {
+  const store = trackStore();
+  const genes = store.getState().getTrack("genes")!;
+  store.getState().addTrack({
+    ...genes,
+    base: { ...genes.base, id: "__proto__", title: "proto" },
+    metadata: { Biosample: "K562" },
+  });
+  const preview = getSortPreview(store.getState(), [{ option: biosample, direction: "ascending" }]);
+  // The panel reads the preview after a JSON round trip.
+  const values = (JSON.parse(JSON.stringify(preview)) as typeof preview).values;
+  expect(Object.hasOwn(values, "__proto__")).toBe(true);
+  expect(values["__proto__"]).toBe("K562");
+});
