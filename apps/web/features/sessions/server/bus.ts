@@ -3,6 +3,9 @@ import { parseJson } from "../../../platform/parseJson";
 import { sessionEventSchema, type SessionEvent } from "../syncSchema";
 
 type BusRedisPublisher = {
+  readonly isReady: boolean;
+  once(event: "ready", listener: () => void): unknown;
+  off(event: "ready", listener: () => void): unknown;
   withCommandOptions(options: { abortSignal: AbortSignal }): {
     publish(channel: string, message: string): Promise<unknown>;
   };
@@ -125,6 +128,21 @@ export function createRedisSessionBus(options: RedisSessionBusOptions): SessionB
       async function send(signal?: AbortSignal) {
         const { publisher } = await connect();
         signal?.throwIfAborted();
+        // connect() can return the same offline client while node-redis reconnects.
+        // Wait only on the retry, within its existing deadline.
+        if (signal && !publisher.isReady) {
+          await new Promise<void>((resolve) => {
+            const done = () => {
+              publisher.off("ready", done);
+              signal.removeEventListener("abort", done);
+              resolve();
+            };
+            publisher.once("ready", done);
+            signal.addEventListener("abort", done, { once: true });
+          });
+          signal.throwIfAborted();
+        }
+        if (closed) return;
         await publisher
           .withCommandOptions({ abortSignal: signal ?? AbortSignal.timeout(timeoutMs) })
           .publish(eventChannel(id), JSON.stringify(event));

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { countingProxy } from "../redisProxy";
 import { createRedisConnection, type RedisConnection } from "../../platform/server/redis";
 import { createStores } from "../../features/browser/assemblies";
 import { browserCommands } from "../../features/browser/commands";
@@ -840,18 +841,10 @@ describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
     await Promise.all([connA.close(), connB.close()]);
   });
 
-  it("delivers a saved revision to another instance after one failed publish", async () => {
-    const connect = vi.fn<SharedRedisConnection["connect"]>(connA.connect).mockResolvedValueOnce({
-      subscriber: (await connA.connect()).subscriber,
-      publisher: {
-        withCommandOptions: () => ({
-          publish: async () => {
-            throw new Error("Transient publish failure");
-          },
-        }),
-      },
-    });
-    const bus = createRedisSessionBus({ namespace, connection: { ...connA, connect } });
+  it("delivers a saved revision while the cached publisher reconnects", async () => {
+    const proxy = await countingProxy(testRedisUrl!);
+    const connection = createRedisConnection({ url: proxy.url });
+    const bus = createRedisSessionBus({ namespace, connection });
     const sessions = createMemorySessions();
     const writer = createSessionService({ sessions, bus });
     const reader = createSessionService({ sessions, bus: busB });
@@ -860,9 +853,13 @@ describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
     const events = createEventCollector();
     try {
       await reader.subscribe(id, events.push, tab.signal, { sinceRevision: 1 });
+      await connection.connect();
+      // Drop the writer's sockets just before the save. node-redis reconnects
+      // the same cached publisher while the reader stays subscribed.
+      proxy.cut();
       const clientId = crypto.randomUUID();
       await writer.patch(id, { clientId, saveId: crypto.randomUUID(), patch: { name: "Saved" } });
-      // Redis preserves order on this publisher. A missed hint would leave this marker first.
+      // A missed hint leaves this marker first in the reader queue.
       await busA.publish(id, { type: "collections-changed" });
       expect(await events.next()).toEqual({
         type: "updated",
@@ -872,6 +869,8 @@ describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
     } finally {
       tab.abort();
       await bus.close();
+      await connection.close();
+      await proxy.close();
     }
   });
 
