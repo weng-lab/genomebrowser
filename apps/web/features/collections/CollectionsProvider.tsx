@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { createStore, useStore } from "zustand";
+import { useNotifications, type Notifications } from "../../shared/ui/notifications";
 import { createCollectionsClient } from "./client";
 import {
   createCollectionsStore,
@@ -17,8 +18,13 @@ import {
   type CollectionsStore,
 } from "./collectionsStore";
 
+function noticeMessage(message: string, assembly: string, visibleAssembly: string | undefined) {
+  return assembly === visibleAssembly ? message : `${assembly} · ${message}`;
+}
+
 /** The tab's collections stores, one per assembly, made when a view first asks for one. */
-function createRegistry() {
+function createRegistry(notify: Notifications) {
+  let visibleAssembly: string | undefined;
   const client = createCollectionsClient();
   const stores = new Map<string, CollectionsStore>();
   // A collection keeps its assembly while it is being deleted and throughout the Undo offer.
@@ -29,6 +35,12 @@ function createRegistry() {
   );
   return {
     notices,
+    showAssembly(assembly: string) {
+      visibleAssembly = assembly;
+      return () => {
+        visibleAssembly = undefined;
+      };
+    },
     /**
      * What the settings forms of collections' tracks left unfinished when they closed, such as a
      * new file being checked, kept across the workspace's pages as the edits are.
@@ -45,13 +57,17 @@ function createRegistry() {
           if (state.collections !== previous.collections) {
             for (const { id } of state.collections) locations.set(id, assembly);
           }
-          if (state.notice !== previous.notice) {
-            notices.setState((pending) => {
-              const others = pending.filter((item) => item.assembly !== assembly);
-              const { notice, undo, dismiss } = state;
-              return notice ? [...others, { assembly, notice, undo, dismiss }] : others;
-            }, true);
+          const { notice, undo, dismiss } = state;
+          if (notice === previous.notice) return;
+          // Report completed operations once, even if their page closed during the request.
+          if (notice && !notice.undoable) {
+            notify[notice.severity](noticeMessage(notice.message, assembly, visibleAssembly));
           }
+          if (!notice?.undoable && !previous.notice?.undoable) return;
+          notices.setState((pending) => {
+            const others = pending.filter((item) => item.assembly !== assembly);
+            return notice?.undoable ? [...others, { assembly, notice, undo, dismiss }] : others;
+          }, true);
         });
       }
       return store;
@@ -83,7 +99,8 @@ const ScopeContext = createContext<CollectionsStore | null>(null);
  * them.
  */
 export function CollectionsProvider({ children }: { children: ReactNode }) {
-  const [registry] = useState(createRegistry);
+  const notify = useNotifications();
+  const [registry] = useState(() => createRegistry(notify));
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (registry.hasUnsavedEdits()) event.preventDefault();
@@ -134,11 +151,21 @@ export function useCollections<T>(selector: (state: CollectionsState) => T): T {
   return useStore(store, selector);
 }
 
-/** The next message across the tab's assemblies, with the actions of the store that sent it. */
+/** The next Undo offer across the tab's assemblies, with the actions of the store that sent it. */
 export function useCollectionNotice() {
   const registry = useContext(RegistryContext);
   if (!registry) throw new Error("Missing CollectionsProvider");
-  return useStore(registry.notices, (pending) => pending[0]);
+  const assembly = useCollections((state) => state.assembly);
+  useEffect(() => registry.showAssembly(assembly), [registry, assembly]);
+  const current = useStore(registry.notices, (pending) => pending[0]);
+  if (!current?.notice) return;
+  const { notice, undo, dismiss } = current;
+  return {
+    ...notice,
+    message: noticeMessage(notice.message, current.assembly, assembly),
+    undo,
+    dismiss,
+  };
 }
 
 /** The destinations of a mixed import, subscribed only to the assemblies it contains. */

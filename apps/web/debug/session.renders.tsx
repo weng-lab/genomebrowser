@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { NotificationProvider } from "../shared/ui/notifications";
 import { setTestPathname } from "../test/workspaceFixture";
 import { renderWithProbe, type Probe } from "@weng-lab/render-probe";
 import { useParams } from "next/navigation";
@@ -51,10 +52,12 @@ function BrowserRoute() {
 async function mount(sessionId?: string) {
   setTestPathname(sessionId ? `/browser/${sessionId}` : "/browser");
   mounted = await renderWithProbe(
-    <WorkspaceLayout>
-      <BrowserRoute />
-      <RemoteControlReader />
-    </WorkspaceLayout>,
+    <NotificationProvider>
+      <WorkspaceLayout>
+        <BrowserRoute />
+        <RemoteControlReader />
+      </WorkspaceLayout>
+    </NotificationProvider>,
   );
   if (sessionId) await vi.waitFor(() => expect(heading()).toBe("Alpha"));
   return mounted;

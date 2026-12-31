@@ -76,3 +76,46 @@ test("restore a deleted collection with its tracks after a reload", async ({ pag
   await page.getByRole("button", { name: /^Gene Annotations/ }).click();
   await expect(card(/^GENCODE/).getByTestId("LayersIcon")).toBeVisible();
 });
+
+test("hovering a notification pauses only that card until the pointer leaves", async ({ page }) => {
+  await page.goto("/collections");
+  const notifications = page.getByRole("region", { name: "Notifications" });
+  const create = async (name: string) => {
+    await page.getByRole("button", { name: "Add collection", exact: true }).click();
+    await page.getByRole("textbox", { name: "Collection name" }).fill(name);
+    await page.getByRole("button", { name: "Create collection" }).click();
+    const notice = notifications
+      .getByRole("status")
+      .filter({ hasText: `Created collection ${name}` });
+    await expect(notice).toBeVisible();
+    return notice;
+  };
+  const first = await create("Promoters");
+  const second = await create("Enhancers");
+  await second.hover();
+  await expect(first).toBeVisible();
+  await expect(first).toHaveCount(0);
+  await expect(second).toBeVisible();
+  await page.getByRole("button", { name: "Add collection", exact: true }).hover();
+  await expect(second).toHaveCount(0);
+});
+
+test("a notification remains reachable when another dialog opens", async ({ page }) => {
+  await page.goto("/collections");
+  const add = page.getByRole("button", { name: "Add collection", exact: true });
+  await add.click();
+  const name = page.getByRole("textbox", { name: "Collection name" });
+  await name.fill("New collection");
+  await page.getByRole("button", { name: "Create collection" }).click();
+  const notice = page.getByRole("status").filter({ hasText: "Created collection New collection" });
+  await expect(notice).toBeVisible();
+
+  await add.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Cancel" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(notice.getByRole("button", { name: "Dismiss notification" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(notice).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+});

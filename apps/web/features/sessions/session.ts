@@ -411,9 +411,15 @@ export function createSession({
         // Only while this instance is active: the session may be closed and reopened.
         onStatus(saveStatus, failure) {
           if (current?.scope !== sessionScope) return;
+          // Clear a refused save as the next attempt starts. A failed switch or
+          // close during background retries still needs its own explanation.
+          const previous = get().saveStatus;
+          const resumed =
+            (previous === "failed" || previous === "conflict") &&
+            (saveStatus === "saving" || saveStatus === "retrying");
+          if (errorBanner.tag === "save" && (saveStatus === "saved" || resumed))
+            return setError({ tag: "none" }, { saveStatus });
           set({ saveStatus });
-          // Once every edit is saved, a failure to save them no longer applies.
-          if (saveStatus === "saved") clearSaveError();
           if ((saveStatus !== "failed" && saveStatus !== "conflict") || !failure) return;
           let message: string;
           if (failure.code === "NOT_FOUND")
