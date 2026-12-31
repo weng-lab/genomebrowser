@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { countingProxy } from "../redisProxy";
 import { createRedisConnection, type RedisConnection } from "../../platform/server/redis";
 import { createStores } from "../../features/browser/assemblies";
 import { browserCommands } from "../../features/browser/commands";
@@ -7,6 +8,7 @@ import {
   createMemorySessionBus,
   createRedisSessionBus,
   type SessionBus,
+  type SharedRedisConnection,
 } from "../../features/sessions/server/bus";
 import { openSessionEventStream } from "../../features/sessions/server/http";
 import { createSessionService } from "../../features/sessions/server/service";
@@ -804,6 +806,34 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
   });
 });
 
+it("keeps a committed save successful when the single retry stalls reconnecting", async () => {
+  const connect = vi
+    .fn<SharedRedisConnection["connect"]>()
+    .mockRejectedValueOnce(new Error("Unavailable"))
+    .mockImplementation(() => new Promise(() => {}));
+  const bus = createRedisSessionBus({
+    namespace: testNamespace(),
+    connection: { connect, onDisconnect: () => () => {} },
+    timeoutMs: 20,
+  });
+  const service = createSessionService({ sessions: createMemorySessions(), bus });
+  const { id } = await service.create({ name: "Retry", snapshot: defaultSnapshot() });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await service.patch(id, {
+      clientId: crypto.randomUUID(),
+      saveId: crypto.randomUUID(),
+      patch: { name: "Saved" },
+    });
+    expect(await service.load(id)).toMatchObject({ name: "Saved", revision: 2 });
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledWith("Session bus publish failed", expect.anything());
+  } finally {
+    log.mockRestore();
+    await bus.close();
+  }
+});
+
 describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
   // Both instances serve the same database. Deployment tests cover how they choose the namespace.
   const namespace = testNamespace();
@@ -822,6 +852,39 @@ describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
   afterAll(async () => {
     await Promise.all([busA.close(), busB.close()]);
     await Promise.all([connA.close(), connB.close()]);
+  });
+
+  it("delivers a saved revision while the cached publisher reconnects", async () => {
+    const proxy = await countingProxy(testRedisUrl!);
+    const connection = createRedisConnection({ url: proxy.url });
+    const bus = createRedisSessionBus({ namespace, connection });
+    const sessions = createMemorySessions();
+    const writer = createSessionService({ sessions, bus });
+    const reader = createSessionService({ sessions, bus: busB });
+    const { id } = await writer.create({ name: "Retry", snapshot: defaultSnapshot() });
+    const tab = new AbortController();
+    const events = createEventCollector();
+    try {
+      await reader.subscribe(id, events.push, tab.signal, { sinceRevision: 1 });
+      await connection.connect();
+      // Drop the writer's sockets just before the save. node-redis reconnects
+      // the same cached publisher while the reader stays subscribed.
+      proxy.cut();
+      const clientId = crypto.randomUUID();
+      await writer.patch(id, { clientId, saveId: crypto.randomUUID(), patch: { name: "Saved" } });
+      // A missed hint leaves this marker first in the reader queue.
+      await busA.publish(id, { type: "collections-changed" });
+      expect(await events.next()).toEqual({
+        type: "updated",
+        revision: 2,
+        sourceClientId: clientId,
+      });
+    } finally {
+      tab.abort();
+      await bus.close();
+      await connection.close();
+      await proxy.close();
+    }
   });
 
   it("delivers lightweight pub/sub revision hints between two separate server instances", async () => {

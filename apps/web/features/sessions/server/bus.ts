@@ -3,6 +3,9 @@ import { parseJson } from "../../../platform/parseJson";
 import { sessionEventSchema, type SessionEvent } from "../syncSchema";
 
 type BusRedisPublisher = {
+  readonly isReady: boolean;
+  once(event: "ready", listener: () => void): unknown;
+  off(event: "ready", listener: () => void): unknown;
   withCommandOptions(options: { abortSignal: AbortSignal }): {
     publish(channel: string, message: string): Promise<unknown>;
   };
@@ -122,13 +125,47 @@ export function createRedisSessionBus(options: RedisSessionBusOptions): SessionB
 
   return {
     async publish(id, event) {
-      try {
+      async function send(signal?: AbortSignal) {
         const { publisher } = await connect();
+        signal?.throwIfAborted();
+        // connect() can return the same offline client while node-redis reconnects.
+        // Wait only on the retry, within its existing deadline.
+        if (signal && !publisher.isReady) {
+          await new Promise<void>((resolve) => {
+            const done = () => {
+              publisher.off("ready", done);
+              signal.removeEventListener("abort", done);
+              resolve();
+            };
+            publisher.once("ready", done);
+            signal.addEventListener("abort", done, { once: true });
+          });
+          signal.throwIfAborted();
+        }
+        if (closed) return;
         await publisher
-          .withCommandOptions({ abortSignal: AbortSignal.timeout(timeoutMs) })
+          .withCommandOptions({ abortSignal: signal ?? AbortSignal.timeout(timeoutMs) })
           .publish(eventChannel(id), JSON.stringify(event));
+      }
+
+      try {
+        await send();
       } catch (error) {
-        console.error("Session bus publish failed", error);
+        if (closed || event.type !== "updated") {
+          console.error("Session bus publish failed", error);
+          return;
+        }
+        // Subscribers ignore duplicate revisions. Bound the retry including reconnect
+        // so a Redis outage doesn't hold up the already committed save.
+        const signal = AbortSignal.timeout(Math.min(timeoutMs, 500));
+        const expired = new Promise<never>((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+        try {
+          await Promise.race([send(signal), expired]);
+        } catch (retryError) {
+          console.error("Session bus publish failed", retryError);
+        }
       }
     },
 
