@@ -95,6 +95,20 @@ describe("ColorField", () => {
     expect(input.value).toBe("#123456");
   });
 
+  it("leaves Enter on the picker button alone so the browser can open the picker", () => {
+    const onCommit = vi.fn<(color: string) => DraftCommitResult>(() => ({ ok: true }));
+    mount(<RequiredHarness initialValue="#123456" onCommit={onCommit} />);
+
+    // jsdom doesn't turn Enter on a button into a click, so check that nothing cancels it.
+    const enter = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter" });
+    act(() => {
+      getButton("Open Track color color picker").dispatchEvent(enter);
+    });
+
+    expect(enter.defaultPrevented).toBe(false);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it("keeps a rejected manual draft over external updates until disabled", () => {
     const onCommit = (): DraftCommitResult => ({
       ok: false,

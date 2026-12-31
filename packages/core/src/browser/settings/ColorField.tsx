@@ -192,7 +192,9 @@ function ColorFieldSession(props: ColorFieldProps) {
         required
         size="small"
         slotProps={{
-          htmlInput: { inputMode: "text", spellCheck: false },
+          // On the input, not the TextField: the picker button sits inside the field, and the draft's
+          // Enter handler would otherwise cancel that button's click.
+          htmlInput: { inputMode: "text", spellCheck: false, onKeyDown: controller.keyDown },
           input: {
             startAdornment: (
               <InputAdornment position="start">
@@ -233,7 +235,6 @@ function ColorFieldSession(props: ColorFieldProps) {
         value={controller.value}
         onBlur={controller.blur}
         onChange={(event) => controller.change(event.target.value)}
-        onKeyDown={controller.keyDown}
       />
       <Popover
         anchorEl={anchorElement}
