@@ -122,7 +122,13 @@ Sessions belong to Clerk user IDs, so users of one instance never see sessions s
 
 Set `REDIS_URL` to a Redis server that supports publish/subscribe and Lua scripts over TCP, such as a Redis database from the Vercel Marketplace. HTTP-only Redis APIs do not work. Use `rediss://` when the provider requires TLS.
 
-Requests and streams for one session can run in different function instances. Redis publishes each saved revision to every instance streaming that session's events, so all its open tabs stay in sync, and passes browser-only agent commands and replies between an MCP call and the client's command stream. It holds no application data, only short-lived leases naming each session's connection. Every key starts with the deployment's namespace, so Preview and Production can share a server without one deployment's agents reaching another's clients. Without `REDIS_URL`, sessions still save and agent state tools still run, but tabs sync only within one instance and browser-only tools fail.
+Redis broadcasts session revisions and deletions across deployments of the same project, target environment and database. This keeps tabs connected to an older deployment up to date during a rollout. The channel prefix includes a hash of the [Vercel project ID and target environment](https://vercel.com/docs/environment-variables/system-environment-variables) (`VERCEL_PROJECT_ID` and `VERCEL_TARGET_ENV`, falling back to `VERCEL_ENV` for the target) and the database configuration.
+
+For Cloud SQL, the database is identified by `INSTANCE_CONNECTION_NAME` and `DB_NAME`. For direct PostgreSQL connections, changing any part of `DATABASE_URL` changes the prefix. Local development and tests keep their own Redis namespaces.
+
+Preview branches that share a database intentionally receive each other's events. An incorrect deletion or revision from one preview can affect tabs on another. Give a branch its own database to isolate its session events. Keep existing event types and required fields compatible during rollouts. Readers ignore extra fields on known events.
+
+Browser-only agent commands, replies, connection leases, and scoped credentials stay separate per deployment. Preview and Production can share a Redis server without one deployment's agents reaching another's clients. Without `REDIS_URL`, sessions still save and agent state tools still run, but tabs sync only within one instance and browser-only tools fail.
 
 ## Collections trash
 

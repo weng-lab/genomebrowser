@@ -12,6 +12,7 @@ const env = {
   NODE_ENV: "development",
   REDIS_URL: redisUrl,
   VERCEL_DEPLOYMENT_ID: "",
+  VERCEL_ENV: "",
   VERCEL_URL: "",
   VERCEL: "",
   GB_AGENT_NAMESPACE: process.env.GB_E2E_NAMESPACE ?? `e2e-${crypto.randomUUID()}`,
