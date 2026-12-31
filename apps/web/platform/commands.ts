@@ -34,6 +34,19 @@ export type CommandResult = z.infer<typeof commandResultSchema>;
 export type CommandReply = z.infer<typeof commandReplySchema>;
 
 export type CommandFailure = { ok: false; code: string; error: string };
+
+/** Only pass through validation messages explicitly marked for the agent. */
+export function invalidCommandParams(error: z.ZodError): CommandFailure {
+  const reason = error.issues.find(
+    (issue) => issue.code === "custom" && issue.params?.reportToAgent === true,
+  );
+  return {
+    ok: false,
+    code: "INVALID_PARAMS",
+    error: reason?.message ?? "Invalid command parameters",
+  };
+}
+
 export type CommandOutcome<Value> = { ok: true; value: Value } | CommandFailure;
 export type StateCommandOutcome<Snapshot, Value> =
   | { ok: true; value: Value; snapshot?: Snapshot }
@@ -285,9 +298,7 @@ export async function runBrowserCommands<Snapshot, App>(
   );
   if (!command) return undefined;
   const params = command.params.safeParse(message.params);
-  if (!params.success) {
-    return { ok: false, code: "INVALID_PARAMS", error: "Invalid command parameters" };
-  }
+  if (!params.success) return invalidCommandParams(params.error);
   // TypeScript cannot relate a looked-up command to its own parameter schema.
   const run = command.run as (
     app: App,

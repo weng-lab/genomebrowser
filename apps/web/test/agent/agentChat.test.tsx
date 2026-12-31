@@ -529,7 +529,16 @@ describe.skipIf(!available)("Eve agent chat", () => {
         "x-genomebrowser-session-id": sessionId,
       },
     });
-    await (await client.sessions.attach(ended!).end()).result();
+    const conversation = client.sessions.attach(ended!);
+    await conversation.end();
+    // The end delivery only reads events already written, so follow the session until it ends.
+    let sawEnd = false;
+    for await (const event of conversation.stream({ signal: AbortSignal.timeout(15_000) })) {
+      if (event.type !== "session.ended") continue;
+      sawEnd = true;
+      break;
+    }
+    expect(sawEnd).toBe(true);
 
     mountedView = await mountView(
       <AgentChat sessionId={sessionId} signal={lifetime.signal} connected />,

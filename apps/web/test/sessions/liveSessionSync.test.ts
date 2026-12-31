@@ -13,8 +13,14 @@ import { createSessionService } from "../../features/sessions/server/service";
 import { SessionError, type Sessions } from "../../features/sessions/server/sessions";
 import type { SavedSession, SessionInput, SessionUpdate } from "../../features/sessions/schema";
 import { sessionSnapshotSchema, type SessionSnapshot } from "../../features/sessions/snapshot.ts";
+import { runBrowserCommands } from "../../platform/commands";
 import { applyRemoteSnapshot, restore, snapshot } from "../../features/sessions/storeSnapshot";
-import { diffSessionPatch, syncKey, type SessionEvent } from "../../features/sessions/syncSchema";
+import {
+  diffSessionPatch,
+  sessionEventSchema,
+  syncKey,
+  type SessionEvent,
+} from "../../features/sessions/syncSchema";
 import { testNamespace, testRedisUrl } from "../redis";
 
 const runStateCommand = (
@@ -116,6 +122,13 @@ function createEventCollector() {
     },
   };
 }
+
+it("accepts revision hints from a newer build without forwarding unknown fields", () => {
+  const hint = { type: "updated", revision: 2, saveId: crypto.randomUUID() };
+  expect(sessionEventSchema.parse(hint)).toEqual({ type: "updated", revision: 2 });
+  expect(sessionEventSchema.safeParse({ ...hint, revision: -1 }).success).toBe(false);
+  expect(sessionEventSchema.safeParse({ type: "unknown" }).success).toBe(false);
+});
 
 describe("live session sync (SessionService + MemorySessionBus)", () => {
   it("merges concurrent patches and broadcasts lightweight revision hints", async () => {
@@ -542,6 +555,36 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
     await bus.close();
   });
 
+  it("rejects a URL batch with a reserved metadata field before adding any tracks", async () => {
+    const unexpected = () => {
+      throw new Error("Invalid input should stop before the command runs or saves");
+    };
+    const result = await runBrowserCommands(
+      browserCommands,
+      {
+        stores: createStores("hg38")!,
+        exportImage: unexpected,
+        showImage: unexpected,
+        addTracksFromUrls: unexpected,
+      },
+      {
+        name: "add_tracks_from_urls",
+        params: {
+          tracks: [
+            { url: "https://data.example.test/first.bw" },
+            { url: "https://data.example.test/second.bw", metadata: { ["__proto__"]: "x" } },
+          ],
+        },
+      },
+      { signal: new AbortController().signal, save: unexpected },
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      code: "INVALID_PARAMS",
+      error: expect.stringContaining("__proto__"),
+    });
+  });
+
   it("changes no track's metadata when a server state command names a missing track or invalid change", async () => {
     const sessions = createMemorySessions();
     const bus = createMemorySessionBus();
@@ -560,6 +603,14 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
       ],
       [{ trackIds: ["genes", "genes"], set: { Interesting: true } }, { code: "INVALID_PARAMS" }],
       [{ trackIds: ["genes"], set: { Cells: ["K562"] } }, { code: "INVALID_PARAMS" }],
+      [
+        { trackIds: ["genes"], set: { ["__proto__"]: "x", Assay: "ChIP-seq" } },
+        { code: "INVALID_PARAMS", error: expect.stringContaining("__proto__") },
+      ],
+      [
+        { trackIds: ["genes"], set: { ["__proto__"]: "x" } },
+        { code: "INVALID_PARAMS", error: expect.stringContaining("__proto__") },
+      ],
       [{ trackIds: ["genes"], set: { id: "mine" } }, { code: "INVALID_PARAMS" }],
       [{ trackIds: ["genes"], set: { title: "Mine" } }, { code: "INVALID_PARAMS" }],
       [{ trackIds: ["genes"], set: { type: "gene" } }, { code: "INVALID_PARAMS" }],
@@ -754,6 +805,7 @@ describe("live session sync (SessionService + MemorySessionBus)", () => {
 });
 
 describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
+  // Both instances serve the same database. Deployment tests cover how they choose the namespace.
   const namespace = testNamespace();
   let connA: RedisConnection;
   let connB: RedisConnection;
@@ -793,6 +845,9 @@ describe.skipIf(!testRedisUrl)("RedisSessionBus cross-instance pub/sub", () => {
     });
 
     expect(await received).toEqual({ type: "updated", revision: 2, sourceClientId });
+
+    await serviceA.remove(created.id);
+    expect(await eventsOnB.next()).toEqual({ type: "deleted", sessionId: created.id });
 
     controller.abort();
   });

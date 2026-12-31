@@ -90,7 +90,7 @@ const track = z.strictObject({
   metadata: metadataSetInputSchema
     .optional()
     .describe(
-      'Fields describing the track, such as { "Cell type": "K562", "Assay": "ChIP-seq" }. Values are text, numbers, true or false, or null. "id", "title", and "type" are reserved for the track\'s own values.',
+      'Fields describing the track, such as { "Cell type": "K562", "Assay": "ChIP-seq" }. Values are text, numbers, true or false, or null. "id", "title", and "type" are reserved for the track\'s own values. "__proto__" is also reserved.',
     ),
 });
 
