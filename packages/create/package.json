@@ -15,7 +15,6 @@
     "dist",
     "template/collections",
     "template/docs",
-    "template/schemas",
     "template/src",
     "template/AGENTS.md",
     "template/CLAUDE.md",

@@ -1,9 +1,11 @@
 import { execFile } from "node:child_process";
-import { cp, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { expect, onTestFinished, test } from "vitest";
+import { createProject } from "../src/create.js";
 
 const execute = promisify(execFile);
 
@@ -63,6 +65,25 @@ test("exits with an error and preserves files in a non-empty directory", async (
   });
   expect(await readFile(path.join(target, "keep.txt"), "utf8")).toBe("keep");
   await expect(readFile(path.join(target, "package.json"))).rejects.toMatchObject({
+    code: "ENOENT",
+  });
+});
+
+test("uses the installed tracks schema for the default collection", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "create-genomebrowser-"));
+  onTestFinished(() => rm(root, { force: true, recursive: true }));
+  await createProject(root);
+
+  const dependencies = path.resolve(import.meta.dirname, "../template/node_modules");
+  await symlink(dependencies, path.join(root, "node_modules"), "junction");
+  const collection = path.join(root, "collections/default-tracks.json");
+  const { $schema } = JSON.parse(await readFile(collection, "utf8"));
+  expect(await realpath(path.resolve(path.dirname(collection), $schema))).toBe(
+    createRequire(collection).resolve("@weng-lab/genomebrowser-tracks/trackCollection.schema.json"),
+  );
+  await expect(
+    readFile(path.join(root, "schemas/trackCollection.schema.json")),
+  ).rejects.toMatchObject({
     code: "ENOENT",
   });
 });
