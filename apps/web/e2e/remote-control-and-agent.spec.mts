@@ -7,19 +7,22 @@ test("account settings keep wrapped help separate from headings and status", asy
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
 
+  await expect(page.getByRole("heading", { name: "Account settings", level: 1 })).toBeVisible();
   const remote = page.getByRole("region", { name: "Remote control" });
   const removals = page.getByRole("region", { name: "Agent removals" });
   const preferences = page.getByRole("form", { name: "Agent preferences" });
-  await expect(remote.getByRole("switch")).toBeEnabled();
+  const toggle = remote.getByRole("switch");
+  await expect(toggle).toBeEnabled();
+  await expect(remote.getByRole("status")).toHaveText("Connected");
   await expect(removals.getByRole("combobox")).toHaveAccessibleDescription(/AI Assist asks/);
 
   for (const [section, above, help, described = section] of [
-    [remote, remote.getByRole("status"), /^Saved for your account/],
-    [removals, removals.getByRole("heading", { level: 2 }), /^Whether agents may remove/],
+    [remote, toggle, /^Turning this off/],
+    [removals, removals.getByRole("heading", { level: 2 }), /^Applies immediately/],
     [
       preferences,
       preferences.getByRole("heading", { level: 2 }),
-      /^Tell the agent/,
+      /^The agent reads/,
       preferences.getByRole("textbox", { name: "Preferences" }),
     ],
   ] as const) {
@@ -28,6 +31,19 @@ test("account settings keep wrapped help separate from headings and status", asy
     const description = await section.getByText(help).boundingBox();
     expect(description!.y).toBeGreaterThan(top!.y + top!.height);
   }
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  const input = preferences.getByRole("textbox", { name: "Preferences" });
+  const save = preferences.getByRole("button", { name: "Save preferences" });
+  await input.fill("Use hg38");
+  await preferences.getByRole("button", { name: "Discard" }).click();
+  await expect(input).toHaveValue("");
+  await expect(save).toBeDisabled();
+  await input.fill("Use hg38");
+  await save.click();
+  await expect(preferences.getByRole("status")).toHaveText("Saved");
+  await page.reload();
+  await expect(input).toHaveValue("Use hg38");
 });
 
 test("an agent can be stopped after leaving the browser, then navigate and save again", async ({

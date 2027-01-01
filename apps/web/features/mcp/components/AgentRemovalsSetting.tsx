@@ -19,9 +19,9 @@ const options: readonly SelectOption<AgentRemovals>[] = [
 ];
 
 const explanations: Record<AgentRemovals, string> = {
-  ask: "AI Assist asks you before each removal. Agents connected another way can't remove anything.",
+  ask: "AI Assist asks first. Other agents can’t remove anything.",
   allow:
-    "Agents remove without asking. What they remove from collections waits in Recently deleted; tracks removed from a session can only be added again.",
+    "Agents can remove without asking. Restore collections and their tracks from Recently deleted. Add removed session tracks back manually.",
   never: "Agents can't remove anything.",
 };
 
@@ -92,25 +92,16 @@ export function AgentRemovalsSetting() {
   const error = "error" in state ? state.error : undefined;
 
   return (
-    <Box
-      component="section"
-      aria-labelledby={heading}
-      aria-describedby={description}
-      sx={{ p: 1, mt: 2 }}
-    >
-      <Typography id={heading} variant="subtitle2" component="h2">
+    <Box component="section" aria-labelledby={heading} aria-describedby={description}>
+      <Typography id={heading} variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>
         Agent removals
       </Typography>
-      <Typography
-        id={description}
-        variant="body2"
-        color="text.secondary"
-        sx={{ mt: 1.25, mb: 1.5 }}
-      >
-        Whether agents may remove tracks from your sessions and collections, and delete collections.
+      <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25, mb: 2 }}>
+        Applies immediately to deleting collections and removing tracks from sessions or
+        collections.
       </Typography>
       <SelectField
-        label="When an agent removes something"
+        label="Removal permission"
         value={value}
         options={options}
         onChange={choose}
@@ -118,7 +109,7 @@ export function AgentRemovalsSetting() {
         helperText={
           state.status === "saved" || state.status === "saving" ? explanations[value] : ""
         }
-        sx={{ maxWidth: 360 }}
+        sx={{ maxWidth: 448 }}
       />
       {status && <StatusMessage message={status} />}
       {error && (

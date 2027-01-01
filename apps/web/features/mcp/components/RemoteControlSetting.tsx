@@ -22,24 +22,27 @@ export function RemoteControlSetting() {
   const description = useId();
   const { state, preference } = useRemoteControl();
   return (
-    <Box component="section" aria-labelledby={heading} aria-describedby={description} sx={{ p: 1 }}>
-      <Typography id={heading} variant="subtitle2" component="h2">
-        Remote control
-      </Typography>
+    <Box component="section" aria-labelledby={heading} aria-describedby={description}>
+      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
+        <Typography id={heading} variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>
+          Remote control
+        </Typography>
+        <StatusMessage
+          message={
+            preference.status === "saved" ? stateLabels[state] : preferenceLabels[preference.status]
+          }
+        />
+      </Box>
       <SwitchField
-        sx={{ my: 0.75 }}
+        sx={{ mt: 1.25, mr: 0 }}
         label="Allow agents to control my open session"
         checked={preference.enabled}
         disabled={preference.status !== "saved"}
         onChange={(checked) => preference.setEnabled(checked)}
       />
-      <StatusMessage
-        message={
-          preference.status === "saved" ? stateLabels[state] : preferenceLabels[preference.status]
-        }
-      />
       <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
-        Saved for your account. Browsing and saving sessions work either way.
+        Turning this off blocks AI Assist and other agents from acting in any session. You can still
+        browse and save.
       </Typography>
       {preference.error && (
         <InlineAlert

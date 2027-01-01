@@ -4,8 +4,9 @@ An account starts with **Allow agents to control my open session** enabled in **
 
 ## Settings
 
-- Narrow the window to 390 px. Under **Remote control**, check for space between the connection status and the account note. Under **Agent removals**, check that the heading and wrapped explanation stay separate. The help below the dropdown should describe the selected policy. Under **Agent preferences**, compare the space above the explanation with the space between its wrapped lines.
-- Change the switch and removal policy, then reload. Both save immediately. **Agent preferences** only changes after **Save**. Try **Discard** with a draft.
+- Narrow the window to 390 px. Look for **Account settings** above one column. Check that the connection status beside **Remote control** and the switch label wrap without touching the help text. Under **Agent removals**, check that the heading and wrapped explanation stay separate. The help below the dropdown should describe the selected policy. Under **Agent preferences**, compare the space above the explanation with the space between its wrapped lines.
+- Change the switch and removal policy, then reload. Both save immediately. **Agent preferences** only changes after **Save preferences**. At 320 px, scroll to **Discard** and check that it restores the saved text. Simulate a failed save and check that the draft remains editable and the error is visible.
+- Turning off remote control blocks AI Assist and external agents across sessions. You can still stop a running task and browse manually.
 
 ## What to check
 
