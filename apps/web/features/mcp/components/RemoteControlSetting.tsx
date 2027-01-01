@@ -16,7 +16,7 @@ const preferenceLabels = {
   unavailable: "Unavailable",
 };
 
-/** Account preference controlling whether agents may control the open session. */
+/** Account preference controlling whether agents may control this account’s sessions. */
 export function RemoteControlSetting() {
   const heading = useId();
   const description = useId();
@@ -24,7 +24,7 @@ export function RemoteControlSetting() {
   return (
     <Box component="section" aria-labelledby={heading} aria-describedby={description}>
       <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
-        <Typography id={heading} variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>
+        <Typography id={heading} variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
           Remote control
         </Typography>
         <StatusMessage
@@ -35,7 +35,8 @@ export function RemoteControlSetting() {
       </Box>
       <SwitchField
         sx={{ mt: 1.25, mr: 0 }}
-        label="Allow agents to control my open session"
+        label="Allow agents to control my sessions"
+        describedBy={description}
         checked={preference.enabled}
         disabled={preference.status !== "saved"}
         onChange={(checked) => preference.setEnabled(checked)}

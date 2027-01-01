@@ -10,7 +10,7 @@ export default function SettingsPage() {
   return (
     <WorkspacePage title="Settings">
       <Stack sx={{ maxWidth: 736, mx: "auto", px: 1, py: 2, gap: 3 }}>
-        <Typography component="h1" variant="h6" sx={{ fontWeight: 600 }}>
+        <Typography component="h2" variant="h6" sx={{ fontWeight: 600 }}>
           Account settings
         </Typography>
         <RemoteControlSetting />

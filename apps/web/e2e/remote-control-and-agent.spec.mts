@@ -7,22 +7,41 @@ test("account settings keep wrapped help separate from headings and status", asy
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
 
-  await expect(page.getByRole("heading", { name: "Account settings", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Account settings", level: 2 })).toBeVisible();
   const remote = page.getByRole("region", { name: "Remote control" });
   const removals = page.getByRole("region", { name: "Agent removals" });
   const preferences = page.getByRole("form", { name: "Agent preferences" });
-  const toggle = remote.getByRole("switch");
+  const label = "Allow agents to control my sessions";
+  const toggle = remote.getByRole("switch", { name: label });
+  await expect(toggle).toHaveAccessibleDescription(
+    /Turning this off blocks AI Assist and other agents/,
+  );
   await expect(toggle).toBeEnabled();
   await expect(remote.getByRole("status")).toHaveText("Connected");
   await expect(removals.getByRole("combobox")).toHaveAccessibleDescription(/AI Assist asks/);
 
+  await page.setViewportSize({ width: 320, height: 720 });
+  const switchLabel = remote.getByText(label, { exact: true });
+  const lines = await switchLabel.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getClientRects().length;
+  });
+  expect(lines).toBeGreaterThan(1);
+  const labelBox = await switchLabel.boundingBox();
+  for (const above of [remote.getByRole("heading", { level: 3 }), remote.getByRole("status")]) {
+    const box = await above.boundingBox();
+    expect(labelBox!.y).toBeGreaterThan(box!.y + box!.height);
+  }
+
   for (const [section, above, help, described = section] of [
-    [remote, toggle, /^Turning this off/],
-    [removals, removals.getByRole("heading", { level: 2 }), /^Applies immediately/],
+    [remote, switchLabel, /^Turning this off/],
+    [removals, removals.getByRole("heading", { level: 3 }), /^Controls whether/],
     [
       preferences,
-      preferences.getByRole("heading", { level: 2 }),
-      /^The agent reads/,
+      preferences.getByRole("heading", { level: 3 }),
+      /^AI Assist reads/,
       preferences.getByRole("textbox", { name: "Preferences" }),
     ],
   ] as const) {
@@ -32,7 +51,6 @@ test("account settings keep wrapped help separate from headings and status", asy
     expect(description!.y).toBeGreaterThan(top!.y + top!.height);
   }
 
-  await page.setViewportSize({ width: 320, height: 720 });
   const input = preferences.getByRole("textbox", { name: "Preferences" });
   const save = preferences.getByRole("button", { name: "Save preferences" });
   await input.fill("Use hg38");
@@ -98,7 +116,7 @@ test("agent control dismisses a deletion and the user can revoke access", async 
 
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     const permission = page.getByRole("switch", {
-      name: "Allow agents to control my open session",
+      name: "Allow agents to control my sessions",
     });
     await permission.uncheck();
     await expect(permission).toBeEnabled();

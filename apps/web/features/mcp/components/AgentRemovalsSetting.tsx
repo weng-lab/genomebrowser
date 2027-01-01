@@ -22,7 +22,7 @@ const explanations: Record<AgentRemovals, string> = {
   ask: "AI Assist asks first. Other agents can’t remove anything.",
   allow:
     "Agents can remove without asking. Restore collections and their tracks from Recently deleted. Add removed session tracks back manually.",
-  never: "Agents can't remove anything.",
+  never: "Agents can’t remove anything.",
 };
 
 type State =
@@ -93,12 +93,12 @@ export function AgentRemovalsSetting() {
 
   return (
     <Box component="section" aria-labelledby={heading} aria-describedby={description}>
-      <Typography id={heading} variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>
+      <Typography id={heading} variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
         Agent removals
       </Typography>
       <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25, mb: 2 }}>
-        Applies immediately to deleting collections and removing tracks from sessions or
-        collections.
+        Controls whether agents can delete collections or remove tracks from sessions and
+        collections. Changes save immediately.
       </Typography>
       <SelectField
         label="Removal permission"

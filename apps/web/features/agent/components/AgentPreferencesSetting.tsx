@@ -84,11 +84,11 @@ export function AgentPreferencesSetting() {
 
   return (
     <Box component="form" onSubmit={save} aria-labelledby={heading}>
-      <Typography id={heading} variant="subtitle1" component="h2" sx={{ fontWeight: 600 }}>
+      <Typography id={heading} variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
         Agent preferences
       </Typography>
       <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25, mb: 2 }}>
-        The agent reads these instructions before every message in every session.
+        AI Assist reads these preferences before each message in every session.
       </Typography>
       <TextField
         label="Preferences"
