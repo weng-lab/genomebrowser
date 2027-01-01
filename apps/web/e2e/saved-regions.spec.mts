@@ -14,7 +14,9 @@ test("a hidden group survives a reload and its bookmarks still navigate", async 
 
   await page.getByRole("button", { name: "Add group", exact: true }).click();
   const groupName = page.getByRole("textbox", { name: "Group name" });
+  await expect(groupName).toBeFocused();
   await groupName.fill("Draft");
+  await expect(page.locator("label").filter({ hasText: "Group name (optional)" })).toBeVisible();
   await page.getByRole("checkbox", { name: /Promoter/ }).check();
   await page.getByRole("checkbox", { name: /SOX2/ }).check();
   await page.getByRole("button", { name: "Create group" }).click();

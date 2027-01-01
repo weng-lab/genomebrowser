@@ -20,7 +20,7 @@ type FieldGroupProps = {
 
 /**
  * Fields for one way of giving a region, set into a larger form: the fields, why they do not
- * apply, then Apply and Cancel. Escape here leaves the fields, not the form.
+ * apply, then Cancel and Apply. Escape here leaves the fields, not the form.
  */
 export function FieldGroup({ label, error, onCancel, framed = true, children }: FieldGroupProps) {
   return (

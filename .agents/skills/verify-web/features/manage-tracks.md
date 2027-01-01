@@ -4,6 +4,7 @@
 
 ## What to check
 
+- In **New track set**, check that **Track set name (optional)** stays visible while typing. Leave it blank to use the suggested name. Tab through the tracks to **Cancel**, then **Create set**. Cancel should leave the track list unchanged.
 - Use **New track set**, a track's **New set with this track** action, or drag one standalone track over another's middle. The outline previews grouping. The edges preview reordering. Try switching between the two before dropping, then cancel a drag with Escape.
 - Move a row from its menu, drag it, or use Alt+Shift+Arrow. Check the resulting order in the drawing, the list and the reopened session. Try a long press on touch. Moving within a set, including at its boundaries, should only reorder its members.
 - Hide a child, hide its set and show the set again. Check that the child stays hidden. Pinning a member pins its set. Check locked and pinned sets when choosing a destination.

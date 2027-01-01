@@ -1,10 +1,23 @@
 "use client";
 
+import { createTheme, ThemeProvider, type ThemeOptions } from "@mui/material/styles";
 import { DownloadImageForm, type DownloadImageChoices } from "@weng-lab/genomebrowser-ui";
 import { z } from "zod";
+import { theme } from "../../../shared/ui/theme";
+import { baseButtonSx } from "../../../shared/ui/tokens";
 import { useTabMemory } from "../../../shared/workspace/panels/tabMemory";
 import { useBrowserSvgRef } from "../../../features/browser/BrowserSvg";
 import { BrowserToolTab } from "./BrowserToolTab";
+
+// Match the app's compact primary action only inside this host of the package form.
+const downloadTheme = createTheme(theme, {
+  components: {
+    MuiButton: {
+      defaultProps: { size: "small", disableElevation: true },
+      styleOverrides: { root: ({ theme }) => theme.unstable_sx(baseButtonSx) },
+    },
+  },
+} satisfies ThemeOptions);
 
 /** The choices made last, as the tab remembers them. */
 const choicesSchema = z
@@ -30,12 +43,14 @@ export function DownloadImageTab() {
   return (
     <BrowserToolTab>
       {(stores) => (
-        <DownloadImageForm
-          browserStore={stores.useBrowserStore}
-          svgRef={svgRef}
-          defaultChoices={choices}
-          onChoicesChange={setChoices}
-        />
+        <ThemeProvider theme={downloadTheme}>
+          <DownloadImageForm
+            browserStore={stores.useBrowserStore}
+            svgRef={svgRef}
+            defaultChoices={choices}
+            onChoicesChange={setChoices}
+          />
+        </ThemeProvider>
       )}
     </BrowserToolTab>
   );

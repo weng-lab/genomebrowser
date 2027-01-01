@@ -40,8 +40,11 @@ test("edit a file before adding it, reopen and export its measured signal and pe
 
   await page.getByRole("button", { name: "Download", exact: true }).click();
   const pending = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download SVG" }).click();
+  const exportButton = page.getByRole("button", { name: "Download SVG" });
+  await expect(exportButton).toBeEnabled();
+  await exportButton.press("Enter");
   const download = await pending;
+  await expect(exportButton).toBeFocused();
   expect(download.suggestedFilename()).toContain("chr1_1-100");
   const svg = await readFile(await download.path(), "utf8");
   // The reader fixtures start with a negative signal and a BED interval called alpha.

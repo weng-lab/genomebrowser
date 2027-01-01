@@ -4,6 +4,7 @@ Use the session menu beside the title on any page, or open **Sessions** in the l
 
 ## What to check
 
+- In **New session**, tab from Assembly through **Cancel** to **Create**. Cancel leaves the current session open. Enter in the name field creates a session.
 - Block session creation on Collections. Look for one error at the bottom right. Switch to Settings and Browser before the eight seconds run out. The error follows you without restarting its countdown. Retry with requests allowed and check that the error clears.
 - When a save fails, **Close without saving** is available on every page. Open **Add custom tracks** before a save fails. Check that the error is announced and you can tab to **Close without saving** while the dialog stays open. A conflict also offers **Save over it**.
 - With AI Assist open, minimize a save warning and check that **Send** is reachable. Edit again. The old error should stay quiet while saving. If the save fails again, the warning stays minimized until you choose **Show error**. A successful save clears it.
