@@ -54,7 +54,7 @@ export type FormCardActionsProps = {
   align?: "start" | "end";
 };
 
-/** The card's primary submit button, then Cancel. */
+/** Cancel followed by the card's primary submit button. */
 export function FormCardActions({
   submitLabel,
   submitDisabled,
@@ -62,12 +62,12 @@ export function FormCardActions({
   align = "start",
 }: FormCardActionsProps) {
   return (
-    <Box sx={{ display: "flex", justifyContent: `flex-${align}`, gap: 1 }}>
+    <Box sx={{ display: "flex", flexWrap: "wrap", justifyContent: `flex-${align}`, gap: 1 }}>
+      <Button type="button" variant="neutral" size="small" onClick={onCancel}>
+        Cancel
+      </Button>
       <Button type="submit" variant="primary" size="small" disabled={submitDisabled}>
         {submitLabel}
-      </Button>
-      <Button variant="neutral" size="small" onClick={onCancel}>
-        Cancel
       </Button>
     </Box>
   );

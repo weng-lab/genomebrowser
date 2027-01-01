@@ -20,10 +20,17 @@ test("showing a saved track set keeps its individually hidden track hidden", asy
   await page.getByRole("button", { name: "Manage tracks", exact: true }).click();
   const panel = page.getByRole("tabpanel", { name: "Manage tracks" });
   await panel.getByRole("button", { name: "New track set" }).click();
-  await panel.getByRole("textbox", { name: "Track set name" }).fill("Annotations");
+  const name = panel.getByRole("textbox", { name: "Track set name (optional)" });
+  await expect(name).toBeFocused();
+  await name.fill("Annotations");
+  await expect(
+    panel.locator("label").filter({ hasText: "Track set name (optional)" }),
+  ).toBeVisible();
   await panel.getByRole("checkbox", { name: "GENCODE 50 basic" }).check();
   await panel.getByRole("checkbox", { name: "Human cCREs" }).check();
-  await panel.getByRole("button", { name: "Create set" }).click();
+  await panel.getByRole("button", { name: "Cancel", exact: true }).press("Tab");
+  await expect(panel.getByRole("button", { name: "Create set" })).toBeFocused();
+  await name.press("Enter");
   await panel.getByRole("button", { name: "Hide Human cCREs" }).click();
   await panel.getByRole("button", { name: "Hide track set Annotations" }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();

@@ -53,14 +53,15 @@ export function NewTrackSetForm({
       onCancel={onCancel}
     >
       <TextField
-        placeholder={`${defaultTitle} (optional)`}
+        label="Track set name (optional)"
+        placeholder={defaultTitle}
         value={title}
         onChange={(event) => setTitle(event.target.value)}
         size="small"
         fullWidth
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- The form opens, from the user's click, to name the set.
         autoFocus
-        slotProps={{ htmlInput: { "aria-label": "Track set name" } }}
+        slotProps={{ inputLabel: { shrink: true } }}
       />
       {candidates.length > 0 ? (
         <Box component="fieldset" sx={{ m: 0, p: 0, border: 0, minWidth: 0 }}>

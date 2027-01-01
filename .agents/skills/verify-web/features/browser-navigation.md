@@ -16,4 +16,4 @@ Use **Hide** and **Show** on each side, drag the interior separator or focus it 
 
 ## Export
 
-**Download** opens **Download image** in the right panel. Wait for loaded tracks. Choose SVG or PNG and change the title and ruler options. Open the actual download and compare its locus, features, text, colors and scale to the workspace. Check negative signal and the last visible interval near the edge. A filename or enabled button alone cannot establish that the data rendered.
+**Download** opens **Download image** in the right panel. Wait for loaded tracks. Choose SVG or PNG and change the title and ruler options. Check that the compact **Download SVG** or **Download PNG** button keeps its icon. Activate it with the keyboard. The download starts immediately, focus stays on the button and the panel stays open. Open the actual download and compare its locus, features, text, colors and scale to the workspace. Check negative signal and the last visible interval near the edge. A filename or enabled button alone cannot establish that the data rendered.

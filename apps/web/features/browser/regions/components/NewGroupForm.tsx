@@ -77,14 +77,15 @@ export function NewGroupForm({
       onCancel={onCancel}
     >
       <TextField
-        placeholder={`${defaults.name} (optional)`}
+        label="Group name (optional)"
+        placeholder={defaults.name}
         value={name}
         onChange={(event) => setName(event.target.value)}
         size="small"
         fullWidth
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- The form opens, from the user's click, to name the group.
         autoFocus
-        slotProps={{ htmlInput: { "aria-label": "Group name" } }}
+        slotProps={{ inputLabel: { shrink: true } }}
       />
       <SwatchPicker
         label="Group color"
