@@ -1,8 +1,6 @@
 "use client";
 
 import Check from "@mui/icons-material/Check";
-import ContentCopy from "@mui/icons-material/ContentCopy";
-import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
@@ -99,7 +97,6 @@ function SessionActions({ id, name }: { id: string; name: string | undefined }) 
       dataAttributes={{ "data-session-actions": id }}
     >
       <MenuAction
-        icon={<ContentCopy fontSize="small" />}
         label="Save a copy"
         onClick={() => {
           // oxlint-disable-next-line typescript/no-floating-promises -- Session operations observe Effect failures and always resolve.
@@ -107,7 +104,6 @@ function SessionActions({ id, name }: { id: string; name: string | undefined }) 
         }}
       />
       <MenuAction
-        icon={<DeleteOutline fontSize="small" />}
         label="Delete"
         tone="danger"
         onClick={() => {

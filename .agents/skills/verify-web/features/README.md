@@ -4,7 +4,7 @@ Pick the outcome closest to the change. Run the linked journey from the reposito
 
 | Product area | Repeatable example | Where to look beyond the example |
 | --- | --- | --- |
-| [Sessions](sessions.md) | [Live edits, copies, deletion and sign-out](../../../../apps/web/e2e/sessions.spec.mts) | Separate tabs, slow saves, session errors on any page, switching with work in progress |
+| [Sessions](sessions.md) | [Live edits, copies, deletion and sign-out](../../../../apps/web/e2e/sessions.spec.mts) | Row menu focus, separate tabs, slow saves, session errors on any page, switching with work in progress |
 | [Browser and export](browser-navigation.md) | [Navigate](../../../../apps/web/e2e/browser-navigation.spec.mts), [export real data](../../../../apps/web/e2e/add-tracks.spec.mts) | Hit targets, clipped glyphs and tooltips, downloaded image |
 | [Workspace panels](browser-navigation.md#panels) | [Drag, resize and reopen](../../../../apps/web/e2e/workspace-layout.spec.mts) | Reduced motion, narrow windows, keyboard focus |
 | [Manage tracks](manage-tracks.md) | [Set and child visibility](../../../../apps/web/e2e/browser-navigation.spec.mts) | Drag previews, pinned sets, sorting and Undo |

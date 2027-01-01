@@ -9,18 +9,22 @@ const meta = {
   title: "Overlays/ActionMenu",
   component: ActionMenu,
   args: {
-    label: "Actions for session Alpha",
-    children: (
-      <>
-        <MenuAction icon={<ContentCopy fontSize="small" />} label="Save a copy" onClick={fn()} />
-        <MenuAction
-          icon={<DeleteOutline fontSize="small" />}
-          label="Delete"
-          tone="danger"
-          onClick={fn()}
-        />
-      </>
-    ),
+    label: "Item actions",
+    children: [
+      <MenuAction
+        key="copy"
+        icon={<ContentCopy fontSize="small" />}
+        label="Duplicate"
+        onClick={fn()}
+      />,
+      <MenuAction
+        key="delete"
+        icon={<DeleteOutline fontSize="small" />}
+        label="Delete"
+        tone="danger"
+        onClick={fn()}
+      />,
+    ],
   },
 } satisfies Meta<typeof ActionMenu>;
 

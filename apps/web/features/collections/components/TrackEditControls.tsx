@@ -16,6 +16,7 @@ import { Button } from "../../../shared/ui/Button";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { SwatchPicker } from "../../../shared/ui/SwatchPicker";
 import { TextField } from "../../../shared/ui/TextField";
+import { tokens } from "../../../shared/ui/tokens";
 import {
   methylCChannelLabels,
   methylCChannelSchema,
@@ -30,6 +31,8 @@ import {
 } from "../tableRows";
 import type { RowEdit } from "../trackEdits";
 import { BarButton } from "./SelectionToolbar";
+
+const editorSlotProps = { paper: { sx: { borderRadius: tokens.radius.overlay } } };
 
 /**
  * What to change on the chosen tracks together: their color, display, height, or a metadata field.
@@ -119,6 +122,7 @@ export function SelectionEdits({
         open={setting !== undefined}
         anchorEl={setting}
         onClose={() => setSetting(undefined)}
+        slotProps={editorSlotProps}
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
       >
         {setting && (
@@ -163,6 +167,7 @@ function HeightAction({
         open={anchor !== undefined}
         anchorEl={anchor}
         onClose={() => setAnchor(undefined)}
+        slotProps={editorSlotProps}
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
       >
         {anchor && (
@@ -420,6 +425,7 @@ export function ColorPopover({
       open={choice !== undefined}
       anchorEl={choice?.anchor}
       onClose={onClose}
+      slotProps={editorSlotProps}
       anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
     >
       <Box sx={[swatchPopoverSx, { gap: 1 }]}>
@@ -464,6 +470,7 @@ export function ChannelColorsPopover({
       open={anchor !== undefined && colors !== undefined}
       anchorEl={anchor}
       onClose={onClose}
+      slotProps={editorSlotProps}
       anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
     >
       <Box sx={[swatchPopoverSx, { gap: 1.25 }]}>
@@ -518,6 +525,7 @@ export function FieldPopover({
       open={anchor !== undefined}
       anchorEl={anchor}
       onClose={onClose}
+      slotProps={editorSlotProps}
       anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
       transformOrigin={{ vertical: "top", horizontal: "right" }}
     >
