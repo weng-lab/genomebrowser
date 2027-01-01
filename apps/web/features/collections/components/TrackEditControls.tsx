@@ -16,6 +16,7 @@ import { Button } from "../../../shared/ui/Button";
 import { SelectField } from "../../../shared/ui/SelectField";
 import { SwatchPicker } from "../../../shared/ui/SwatchPicker";
 import { TextField } from "../../../shared/ui/TextField";
+import { tokens } from "../../../shared/ui/tokens";
 import {
   methylCChannelLabels,
   methylCChannelSchema,
@@ -164,6 +165,7 @@ function HeightAction({
         anchorEl={anchor}
         onClose={() => setAnchor(undefined)}
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        slotProps={{ paper: { sx: { borderRadius: tokens.radius.overlay } } }}
       >
         {anchor && (
           <HeightForm

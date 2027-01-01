@@ -30,7 +30,13 @@ test("a copy can be deleted and restored without changing the original", async (
   await createSession(page, "Reference");
   const original = page.url();
   await page.getByRole("button", { name: "Sessions", exact: true }).click();
-  await page.getByRole("button", { name: "Actions for session Reference" }).click();
+  const actions = page.getByRole("button", { name: "Actions for session Reference" });
+  await actions.click();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeFocused();
+  await actions.press("Enter");
   await page.getByRole("menuitem", { name: "Save a copy" }).click();
   await expect(page.getByRole("heading", { name: "Copy of Reference" })).toBeVisible();
   await expect(page).not.toHaveURL(original);

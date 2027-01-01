@@ -40,6 +40,14 @@ test("restore a deleted collection with its tracks after a reload", async ({ pag
   await page.getByRole("treeitem", { name: "Default tracks 2" }).click();
   const gene = page.getByRole("row").filter({ hasText: "GENCODE 50 basic" });
   await gene.getByRole("checkbox", { name: "Select row" }).check();
+  const height = page.getByRole("button", { name: "Height", exact: true });
+  await height.click();
+  const pixels = page.getByRole("spinbutton", { name: "Height in pixels" });
+  await pixels.fill("0");
+  await pixels.press("Enter");
+  await expect(page.getByText(/Enter at least .* pixels\./)).toBeVisible();
+  await pixels.press("Escape");
+  await expect(height).toBeFocused();
   await page.getByRole("button", { name: "Copy to collection" }).click();
   await page.getByText("New collection…", { exact: true }).click();
   await page.getByRole("textbox", { name: "Collection name" }).fill("My genes");
