@@ -7,6 +7,7 @@ pnpm monorepo for an embeddable React genome browser.
 Take implementation patterns from the code. Read [docs/glossary.md](docs/glossary.md) first on most tasks so terms match, then only what the change needs:
 
 - React, embedded UI, and web-agent invariants: [code standards](docs/design/code-standards.md)
+- For web forms, menus, and editors, see the [design system examples](docs/design/design-system.md#common-web-tasks).
 - Package roles and where features/components belong: [architecture](docs/design/architecture.md), [feature placement](docs/design/feature-placement.md)
 - Adding a first-party track or changing its schema: [track registration and verification](docs/tooling/README.md#first-party-tracks)
 - Start bug fixes with [fix-bug](.agents/skills/fix-bug/SKILL.md) before editing the implementation.
