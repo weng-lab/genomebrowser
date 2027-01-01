@@ -20,8 +20,8 @@ type RegionSearchFieldsProps = {
 
 /**
  * One box for a region, by coordinates such as `chr11:5,225,001-5,305,000`, pasted whole, or by
- * a gene's name, which suggests genes as it is typed; why it does not apply; then Apply and
- * Cancel.
+ * a gene's name, which suggests genes as it is typed; why it does not apply; then Cancel and
+ * Apply.
  */
 export function RegionSearchFields({ search, onCancel, framed }: RegionSearchFieldsProps) {
   const { text, error, genes, loading, change, searchingGenes } = search;
