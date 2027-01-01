@@ -2,6 +2,27 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import type { Page } from "@playwright/test";
 import { captureJourney, createSession, expect, goToRegion, test } from "./workspace.mts";
 
+test("account settings keep wrapped help separate from headings and status", async ({ page }) => {
+  await createSession(page, "Settings");
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const remote = page.getByRole("region", { name: "Remote control" });
+  const removals = page.getByRole("region", { name: "Agent removals" });
+  await expect(remote.getByRole("switch")).toBeEnabled();
+  await expect(removals.getByRole("combobox")).toHaveAccessibleDescription(/AI Assist asks/);
+
+  for (const [section, above, help] of [
+    [remote, remote.getByRole("status"), /^Saved for your account/],
+    [removals, removals.getByRole("heading", { level: 2 }), /^Whether agents may remove/],
+  ] as const) {
+    await expect(section).toHaveAccessibleDescription(help);
+    const top = await above.boundingBox();
+    const description = await section.getByText(help).boundingBox();
+    expect(description!.y).toBeGreaterThan(top!.y + top!.height);
+  }
+});
+
 test("an agent can be stopped after leaving the browser, then navigate and save again", async ({
   page,
 }) => {

@@ -40,6 +40,7 @@ const message = (error: unknown) =>
  */
 export function AgentRemovalsSetting() {
   const heading = useId();
+  const description = useId();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   // The save in flight, so leaving the page stops it.
@@ -91,11 +92,21 @@ export function AgentRemovalsSetting() {
   const error = "error" in state ? state.error : undefined;
 
   return (
-    <Box component="section" aria-labelledby={heading} sx={{ p: 1, mt: 2 }}>
+    <Box
+      component="section"
+      aria-labelledby={heading}
+      aria-describedby={description}
+      sx={{ p: 1, mt: 2 }}
+    >
       <Typography id={heading} variant="subtitle2" component="h2">
         Agent removals
       </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+      <Typography
+        id={description}
+        variant="body2"
+        color="text.secondary"
+        sx={{ mt: 0.75, mb: 1.5 }}
+      >
         Whether agents may remove tracks from your sessions and collections, and delete collections.
       </Typography>
       <SelectField

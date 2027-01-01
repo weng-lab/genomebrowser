@@ -2,6 +2,11 @@
 
 An account starts with **Allow agents to control my open session** enabled in **Settings**. **AI Assist** shows the connection state and the current session ID. Use the same server and session as the browser. Redis must be available.
 
+## Settings
+
+- Narrow the window to 390 px. Under **Remote control**, check for space between the connection status and the account note. Under **Agent removals**, check that the heading and wrapped explanation stay separate. The help below the dropdown should describe the selected policy.
+- Change the switch and removal policy, then reload. Both save immediately. **Agent preferences** only changes after **Save**. Try **Discard** with a draft.
+
 ## What to check
 
 - With the same session open twice, one tab runs browser tools. Close the connected tab and watch the second take over. State tools can operate without an attached tab. Try disabling remote control, reloading and saving a user edit while access stays off.

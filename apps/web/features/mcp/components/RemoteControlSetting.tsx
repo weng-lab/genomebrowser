@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
@@ -17,11 +18,16 @@ const preferenceLabels = {
 
 /** Account preference controlling whether agents may control the open session. */
 export function RemoteControlSetting() {
+  const heading = useId();
+  const description = useId();
   const { state, preference } = useRemoteControl();
   return (
-    <Box sx={{ p: 1 }}>
-      <Typography variant="subtitle2">Remote control</Typography>
+    <Box component="section" aria-labelledby={heading} aria-describedby={description} sx={{ p: 1 }}>
+      <Typography id={heading} variant="subtitle2" component="h2">
+        Remote control
+      </Typography>
       <SwitchField
+        sx={{ my: 0.75 }}
         label="Allow agents to control my open session"
         checked={preference.enabled}
         disabled={preference.status !== "saved"}
@@ -32,7 +38,7 @@ export function RemoteControlSetting() {
           preference.status === "saved" ? stateLabels[state] : preferenceLabels[preference.status]
         }
       />
-      <Typography variant="body2" color="text.secondary">
+      <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
         Saved for your account. Browsing and saving sessions work either way.
       </Typography>
       {preference.error && (
