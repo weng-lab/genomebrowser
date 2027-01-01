@@ -83,16 +83,16 @@ export function AgentPreferencesSetting() {
   }[state.status];
 
   return (
-    <Box component="form" onSubmit={save} aria-labelledby={heading} sx={{ p: 1, mt: 2 }}>
-      <Typography id={heading} variant="subtitle2" component="h2">
+    <Box component="form" onSubmit={save} aria-labelledby={heading}>
+      <Typography id={heading} variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
         Agent preferences
       </Typography>
-      <Typography id={description} variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        Tell the agent how you like to work, such as your usual assembly, preferred track colors, or
-        how much to explain. It reads these before every message in every session.
+      <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25, mb: 2 }}>
+        For AI Assist across all sessions.
       </Typography>
       <TextField
         label="Preferences"
+        placeholder="Example: Use hg38 by default."
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         disabled={saved === undefined || busy}
@@ -104,9 +104,9 @@ export function AgentPreferencesSetting() {
         minRows={3}
         maxRows={10}
       />
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
+      <Stack direction="row" alignItems="center" sx={{ mt: 1, gap: 1, flexWrap: "wrap" }}>
         <Button type="submit" size="small" variant="primary" disabled={!changed || busy}>
-          Save
+          Save preferences
         </Button>
         {changed && (
           <Button

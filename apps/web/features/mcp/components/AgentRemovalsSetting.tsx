@@ -19,10 +19,10 @@ const options: readonly SelectOption<AgentRemovals>[] = [
 ];
 
 const explanations: Record<AgentRemovals, string> = {
-  ask: "AI Assist asks you before each removal. Agents connected another way can't remove anything.",
+  ask: "Agents other than AI Assist can’t remove anything.",
   allow:
-    "Agents remove without asking. What they remove from collections waits in Recently deleted; tracks removed from a session can only be added again.",
-  never: "Agents can't remove anything.",
+    "No approval needed. Restore collections and their tracks from Recently deleted. Re-add session tracks manually.",
+  never: "Includes AI Assist and external agents.",
 };
 
 type State =
@@ -40,6 +40,7 @@ const message = (error: unknown) =>
  */
 export function AgentRemovalsSetting() {
   const heading = useId();
+  const description = useId();
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   // The save in flight, so leaving the page stops it.
@@ -91,15 +92,15 @@ export function AgentRemovalsSetting() {
   const error = "error" in state ? state.error : undefined;
 
   return (
-    <Box component="section" aria-labelledby={heading} sx={{ p: 1, mt: 2 }}>
-      <Typography id={heading} variant="subtitle2" component="h2">
+    <Box component="section" aria-labelledby={heading} aria-describedby={description}>
+      <Typography id={heading} variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
         Agent removals
       </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-        Whether agents may remove tracks from your sessions and collections, and delete collections.
+      <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25, mb: 2 }}>
+        Covers collections, collection tracks and session tracks. Changes save immediately.
       </Typography>
       <SelectField
-        label="When an agent removes something"
+        label="Removal permission"
         value={value}
         options={options}
         onChange={choose}
@@ -107,7 +108,7 @@ export function AgentRemovalsSetting() {
         helperText={
           state.status === "saved" || state.status === "saving" ? explanations[value] : ""
         }
-        sx={{ maxWidth: 360 }}
+        sx={{ maxWidth: 448 }}
       />
       {status && <StatusMessage message={status} />}
       {error && (

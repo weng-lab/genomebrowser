@@ -1,6 +1,6 @@
 # AI Assist
 
-Open **AI Assist** from the title row or the right panel launcher. A signed-in user needs an open session and [remote control](remote-control.md). The conversation belongs to that session. **Settings** also has **Agent preferences**, with Save and Discard for up to 1,000 characters.
+Open **AI Assist** from the title row or the right panel launcher. A signed-in user needs an open session and [remote control](remote-control.md). The conversation belongs to that session. **Settings** also has **Agent preferences**, where **Save preferences** saves up to 1,000 characters for AI Assist across sessions. **Discard** restores the last saved text.
 
 ## Local prompts
 

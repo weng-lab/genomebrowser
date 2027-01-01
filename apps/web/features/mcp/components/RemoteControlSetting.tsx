@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { InlineAlert } from "../../../shared/ui/InlineAlert";
@@ -15,25 +16,33 @@ const preferenceLabels = {
   unavailable: "Unavailable",
 };
 
-/** Account preference controlling whether agents may control the open session. */
+/** Account preference controlling whether agents may control this account’s sessions. */
 export function RemoteControlSetting() {
+  const heading = useId();
+  const description = useId();
   const { state, preference } = useRemoteControl();
   return (
-    <Box sx={{ p: 1 }}>
-      <Typography variant="subtitle2">Remote control</Typography>
+    <Box component="section" aria-labelledby={heading}>
+      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
+        <Typography id={heading} variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
+          Remote control
+        </Typography>
+        <StatusMessage
+          message={
+            preference.status === "saved" ? stateLabels[state] : preferenceLabels[preference.status]
+          }
+        />
+      </Box>
       <SwitchField
-        label="Allow agents to control my open session"
+        sx={{ mt: 1.25, mr: 0 }}
+        label="Allow agents to control my sessions"
+        describedBy={description}
         checked={preference.enabled}
         disabled={preference.status !== "saved"}
         onChange={(checked) => preference.setEnabled(checked)}
       />
-      <StatusMessage
-        message={
-          preference.status === "saved" ? stateLabels[state] : preferenceLabels[preference.status]
-        }
-      />
-      <Typography variant="body2" color="text.secondary">
-        Saved for your account. Browsing and saving sessions work either way.
+      <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
+        Turning this off blocks AI Assist and other agents. You can still browse and save.
       </Typography>
       {preference.error && (
         <InlineAlert
