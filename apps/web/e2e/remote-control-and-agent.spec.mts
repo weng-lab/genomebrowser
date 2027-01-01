@@ -9,14 +9,21 @@ test("account settings keep wrapped help separate from headings and status", asy
 
   const remote = page.getByRole("region", { name: "Remote control" });
   const removals = page.getByRole("region", { name: "Agent removals" });
+  const preferences = page.getByRole("form", { name: "Agent preferences" });
   await expect(remote.getByRole("switch")).toBeEnabled();
   await expect(removals.getByRole("combobox")).toHaveAccessibleDescription(/AI Assist asks/);
 
-  for (const [section, above, help] of [
+  for (const [section, above, help, described = section] of [
     [remote, remote.getByRole("status"), /^Saved for your account/],
     [removals, removals.getByRole("heading", { level: 2 }), /^Whether agents may remove/],
+    [
+      preferences,
+      preferences.getByRole("heading", { level: 2 }),
+      /^Tell the agent/,
+      preferences.getByRole("textbox", { name: "Preferences" }),
+    ],
   ] as const) {
-    await expect(section).toHaveAccessibleDescription(help);
+    await expect(described).toHaveAccessibleDescription(help);
     const top = await above.boundingBox();
     const description = await section.getByText(help).boundingBox();
     expect(description!.y).toBeGreaterThan(top!.y + top!.height);

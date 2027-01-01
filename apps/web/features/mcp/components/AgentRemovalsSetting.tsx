@@ -105,7 +105,7 @@ export function AgentRemovalsSetting() {
         id={description}
         variant="body2"
         color="text.secondary"
-        sx={{ mt: 0.75, mb: 1.5 }}
+        sx={{ mt: 1.25, mb: 1.5 }}
       >
         Whether agents may remove tracks from your sessions and collections, and delete collections.
       </Typography>

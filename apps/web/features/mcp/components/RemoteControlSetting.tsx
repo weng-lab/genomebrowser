@@ -38,7 +38,7 @@ export function RemoteControlSetting() {
           preference.status === "saved" ? stateLabels[state] : preferenceLabels[preference.status]
         }
       />
-      <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+      <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
         Saved for your account. Browsing and saving sessions work either way.
       </Typography>
       {preference.error && (

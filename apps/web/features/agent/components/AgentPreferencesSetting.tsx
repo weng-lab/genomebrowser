@@ -87,7 +87,7 @@ export function AgentPreferencesSetting() {
       <Typography id={heading} variant="subtitle2" component="h2">
         Agent preferences
       </Typography>
-      <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 0.75, mb: 1 }}>
+      <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25, mb: 1 }}>
         Tell the agent how you like to work, such as your usual assembly, preferred track colors, or
         how much to explain. It reads these before every message in every session.
       </Typography>

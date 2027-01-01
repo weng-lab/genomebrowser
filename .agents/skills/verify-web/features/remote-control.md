@@ -4,7 +4,7 @@ An account starts with **Allow agents to control my open session** enabled in **
 
 ## Settings
 
-- Narrow the window to 390 px. Under **Remote control**, check for space between the connection status and the account note. Under **Agent removals**, check that the heading and wrapped explanation stay separate. The help below the dropdown should describe the selected policy.
+- Narrow the window to 390 px. Under **Remote control**, check for space between the connection status and the account note. Under **Agent removals**, check that the heading and wrapped explanation stay separate. The help below the dropdown should describe the selected policy. Under **Agent preferences**, compare the space above the explanation with the space between its wrapped lines.
 - Change the switch and removal policy, then reload. Both save immediately. **Agent preferences** only changes after **Save**. Try **Discard** with a draft.
 
 ## What to check
