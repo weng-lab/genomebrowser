@@ -22,7 +22,7 @@ export function RemoteControlSetting() {
   const description = useId();
   const { state, preference } = useRemoteControl();
   return (
-    <Box component="section" aria-labelledby={heading} aria-describedby={description}>
+    <Box component="section" aria-labelledby={heading}>
       <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
         <Typography id={heading} variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>
           Remote control
@@ -42,8 +42,7 @@ export function RemoteControlSetting() {
         onChange={(checked) => preference.setEnabled(checked)}
       />
       <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>
-        Turning this off blocks AI Assist and other agents from acting in any session. You can still
-        browse and save.
+        Turning this off blocks AI Assist and other agents. You can still browse and save.
       </Typography>
       {preference.error && (
         <InlineAlert

@@ -19,10 +19,10 @@ const options: readonly SelectOption<AgentRemovals>[] = [
 ];
 
 const explanations: Record<AgentRemovals, string> = {
-  ask: "AI Assist asks first. Other agents can’t remove anything.",
+  ask: "Agents other than AI Assist can’t remove anything.",
   allow:
-    "Agents can remove without asking. Restore collections and their tracks from Recently deleted. Add removed session tracks back manually.",
-  never: "Agents can’t remove anything.",
+    "No approval needed. Restore collections and their tracks from Recently deleted. Re-add session tracks manually.",
+  never: "Includes AI Assist and external agents.",
 };
 
 type State =
@@ -97,8 +97,7 @@ export function AgentRemovalsSetting() {
         Agent removals
       </Typography>
       <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25, mb: 2 }}>
-        Controls whether agents can delete collections or remove tracks from sessions and
-        collections. Changes save immediately.
+        Covers collections, collection tracks and session tracks. Changes save immediately.
       </Typography>
       <SelectField
         label="Removal permission"

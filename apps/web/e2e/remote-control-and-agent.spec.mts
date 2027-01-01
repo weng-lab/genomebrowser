@@ -14,12 +14,12 @@ test("account settings keep wrapped help separate from headings and status", asy
   const preferences = page.getByRole("form", { name: "Agent preferences" });
   const label = "Allow agents to control my sessions";
   const toggle = remote.getByRole("switch", { name: label });
-  await expect(toggle).toHaveAccessibleDescription(
-    /Turning this off blocks AI Assist and other agents/,
-  );
+  await expect(remote).toHaveAccessibleDescription("");
   await expect(toggle).toBeEnabled();
   await expect(remote.getByRole("status")).toHaveText("Connected");
-  await expect(removals.getByRole("combobox")).toHaveAccessibleDescription(/AI Assist asks/);
+  await expect(removals.getByRole("combobox")).toHaveAccessibleDescription(
+    /Agents other than AI Assist can’t remove anything/,
+  );
 
   await page.setViewportSize({ width: 320, height: 720 });
   const switchLabel = remote.getByText(label, { exact: true });
@@ -36,12 +36,12 @@ test("account settings keep wrapped help separate from headings and status", asy
   }
 
   for (const [section, above, help, described = section] of [
-    [remote, switchLabel, /^Turning this off/],
-    [removals, removals.getByRole("heading", { level: 3 }), /^Controls whether/],
+    [remote, switchLabel, /^Turning this off blocks AI Assist and other agents/, toggle],
+    [removals, removals.getByRole("heading", { level: 3 }), /^Covers collections/],
     [
       preferences,
       preferences.getByRole("heading", { level: 3 }),
-      /^AI Assist reads/,
+      /^For AI Assist across all sessions/,
       preferences.getByRole("textbox", { name: "Preferences" }),
     ],
   ] as const) {

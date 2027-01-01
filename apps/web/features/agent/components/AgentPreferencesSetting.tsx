@@ -88,11 +88,11 @@ export function AgentPreferencesSetting() {
         Agent preferences
       </Typography>
       <Typography id={description} variant="body2" color="text.secondary" sx={{ mt: 1.25, mb: 2 }}>
-        AI Assist reads these preferences before each message in every session.
+        For AI Assist across all sessions.
       </Typography>
       <TextField
         label="Preferences"
-        placeholder="For example, use hg38 by default and keep explanations brief."
+        placeholder="Example: Use hg38 by default."
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         disabled={saved === undefined || busy}
